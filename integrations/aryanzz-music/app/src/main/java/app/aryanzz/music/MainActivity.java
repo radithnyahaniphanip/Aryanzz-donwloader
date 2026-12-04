@@ -1854,13 +1854,17 @@ public final class MainActivity extends ComponentActivity {
                 .append(track.playableUrl().isEmpty()
                         ? "Katalog saja — audio tidak tersedia untuk diputar."
                         : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
-        details.append("\n\nPemutaran ARYANZZ Music dilakukan di dalam aplikasi.");
-        details.append(" Pemutaran hanya tersedia jika sumber menyediakan audio yang dapat diputar. ARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
-        new AlertDialog.Builder(this)
+        details.append("\n\nPemutaran langsung di ARYANZZ hanya tersedia jika sumber menyediakan stream yang dapat diputar.");
+        details.append(" Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi. Akses lagu penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
+        details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
+        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
-                .setPositiveButton("Tutup", null)
-                .show();
+                .setNegativeButton("Tutup", null);
+        if (track.sourceUrl != null && track.sourceUrl.startsWith("https://")) {
+            dialog.setPositiveButton("Buka layanan resmi", (ignored, which) -> openExternalUrl(track.sourceUrl));
+        }
+        dialog.show();
     }
 
     private void toggleFavorite(MusicTrack track) {
