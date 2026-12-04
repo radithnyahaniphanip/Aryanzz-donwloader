@@ -39,7 +39,7 @@ function outbound(text){
  container.className="music-result-links";
  for(const [label,url] of [
   ["Cari lirik di Google","https://www.google.com/search?q="+encodeURIComponent('"'+text.slice(0,90)+'" lyrics')],
-  ["YouTube","https://www.youtube.com/results?search_query="+q],
+  
   ["Spotify","https://open.spotify.com/search/"+q],
   ["SoundCloud","https://soundcloud.com/search/sounds?q="+q],
   ["Apple Music","https://music.apple.com/us/search?term="+q]
