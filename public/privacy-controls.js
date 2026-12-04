@@ -86,8 +86,13 @@ function build(){
  const notice=document.createElement("aside");notice.id="aryNotifications";
  notice.className="ary-notifications-panel";notice.hidden=true;
  notice.setAttribute("role","dialog");notice.setAttribute("aria-label","Pusat notifikasi");
- notice.innerHTML=`<div class="ary-notif-head"><div><small>ARYANZZ · AKTIVITAS</small><h2>Pusat notifikasi</h2></div><button type="button" id="aryNotifClose" aria-label="Tutup notifikasi">✕</button></div>
- <div class="ary-notif-actions"><button type="button" id="aryNotifReadAll">Tandai semua dibaca</button><button type="button" data-notif-filter="all" class="active">Semua</button><button type="button" data-notif-filter="update">Update</button><button type="button" data-notif-filter="fix">Perbaikan</button><button type="button" data-notif-filter="feature">Fitur</button><button type="button" data-notif-filter="download">Unduhan</button></div>
+ notice.innerHTML=`<div class="ary-notif-head">
+ <div class="ary-notif-brand"><span class="ary-notif-brand-icon" aria-hidden="true">✦</span><div><small>ARYANZZ · SYSTEM CENTER</small><h2>Update & Notifikasi</h2><p>Informasi fitur, perbaikan, pemeliharaan, dan aktivitas akun.</p></div></div>
+ <div class="ary-notif-head-side"><span class="ary-notif-live"><i></i> LIVE</span><button type="button" id="aryNotifClose" aria-label="Tutup notifikasi">✕</button></div>
+ </div>
+ <div class="ary-notif-overview"><div><small>Belum dibaca</small><b id="aryNotifUnreadCount">0</b></div><div><small>Status sinkronisasi</small><b id="aryNotifSyncStatus">Memeriksa…</b></div></div>
+ <div class="ary-notif-toolbar"><button type="button" id="aryNotifReadAll">Tandai semua dibaca</button><span>FILTER AKTIVITAS</span></div>
+ <div class="ary-notif-actions"><button type="button" data-notif-filter="all" class="active">Semua</button><button type="button" data-notif-filter="update">Pembaruan</button><button type="button" data-notif-filter="fix">Perbaikan</button><button type="button" data-notif-filter="maintenance">Maintenance</button><button type="button" data-notif-filter="feature">Fitur baru</button><button type="button" data-notif-filter="download">Unduhan</button></div>
  <div id="aryNotifList" class="ary-notif-list" aria-live="polite"></div>`;
  document.body.append(notice);
  void checkSecurity();
