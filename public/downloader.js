@@ -1175,8 +1175,11 @@
   async function inspectServerMp4(raw,timeout=38000){
     try{
       const data=await postJson("/api/info",{url:raw},timeout);
+      const backendReady=data.providerName==="Self-hosted yt-dlp"&&data.providerReady===true;
+      if(!backendReady)return {id:"",heights:[],audioAvailable:false,backendReady:false,error:String(data.error||"Backend yt-dlp + FFmpeg belum terhubung.").slice(0,240)};
       const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
-      return {id:"",heights,audioAvailable:data.audioAvailable===true,error:heights.length||data.audioAvailable?"":"Backend tidak menemukan format MP4 atau audio yang dapat diproses."};
+      const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
+      return {id:"",heights,audioAvailable,backendReady:true,error:heights.length||audioAvailable?"":"Backend tidak menemukan format MP4 atau audio yang dapat diproses."};
     }catch(error){
       return {id:"",heights:[],audioAvailable:false,error:String(error?.message||error||"Backend ekstraksi belum tersedia.").slice(0,240)};
     }
@@ -2201,7 +2204,11 @@ function socialNetworkPlan(selected=0){
         try{
           const recovered=await postJson("/api/info",{url:url.href},fast?22000:30000);
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
-          if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
+          if(recovered.providerName==="Self-hosted yt-dlp"&&recovered.providerReady===true){
+            const heights=[...new Set(files.map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
+            info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,
+              serverMp4Heights:heights,serverMp3Available:recovered.audioAvailable===true,providerName:"Self-hosted yt-dlp",providerReady:true};
+          }else if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
               ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase()))){
             info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,providerName:"Public API",providerReady:true};
           }
@@ -2209,12 +2216,13 @@ function socialNetworkPlan(selected=0){
           info={...info,publicFallbackError:String(error?.message||error).slice(0,120)};
         }
       }
-      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&requestedMediaMode!=="audio"&&
-         !youtubeRestoredMp4Formats(info).length){
+      const hasHybridAudio=Array.isArray(info?.formats)&&info.formats.some(item=>item?.mode==="audio"&&(item.url||item.downloadUrl));
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&
+         (!youtubeRestoredMp4Formats(info).length||(!hasHybridAudio&&info.serverMp3Available!==true))){
         intro.textContent="Sumber MP4 utama belum menyediakan file · memeriksa format MP4 tambahan…";
         try{
           const serverMp4=await inspectServerMp4(url.href,38000);
-          info={...info,serverMp4Heights:serverMp4.heights,serverMp3Available:serverMp4.audioAvailable===true,serverMp4Error:serverMp4.error,
+          info={...info,serverMp4Heights:serverMp4.heights,serverMp3Available:serverMp4.backendReady===true&&serverMp4.audioAvailable===true,serverMp4Error:serverMp4.error,
             serverMp4Code:serverMp4.code,serverMp4RetryAfterSeconds:serverMp4.retryAfterSeconds};
           if(serverMp4.heights.length)intro.textContent="Format MP4 asli tersedia · pilih kualitas untuk membuat file.";
         }catch(error){
