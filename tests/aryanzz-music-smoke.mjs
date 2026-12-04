@@ -205,7 +205,8 @@ assert.ok(!service.includes("ResolvingDataSource")&&!service.includes("resolveSt
 assert.ok(youtube.includes("?alt=json"));
 assert.ok(youtube.includes("currentWebVersion"));
 assert.ok(youtube.includes("musicResponsiveListItemRenderer"));
-assert.ok(track.includes("aryanzz-ytmusic"));
+assert.ok(!track.includes("aryanzz-ytmusic://")&&!service.includes("aryanzz-ytmusic"),
+  "No custom YouTube audio scheme may enter the Media3 playback service.");
 assert.ok(main.includes("showTrackSourceInfo(failedTrack)") && main.includes("Online music playback failed for ") &&
  main.includes("ARYANZZ tetap di dalam aplikasi"), "If playback fails and no alternative matches, show an in-app notice rather than opening an external music app.");
 assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
