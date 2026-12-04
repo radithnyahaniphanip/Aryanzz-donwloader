@@ -96,10 +96,14 @@ assert.equal(calls,0);
 // an undeclared 'text' variable. Catch this without requiring a browser.
 const costBlock=client.slice(client.indexOf("function updateCost(){"),client.indexOf("function toggleHistory("));
 assert.ok(costBlock.includes('const text=prompt.value.trim();'),"Cost preview must define its own composer text");
-assert.ok(costBlock.includes('video?((localVisualOnly||!videoEnabled)&&freeVisualIntent(text)?0:videoCostNow())'),
- "Premium video must not be advertised as free merely because the prompt mentions 3D or animation");
+assert.ok(costBlock.includes("video?videoCostNow()"),
+ "Every premium video prompt must show its actual cost; no removed local renderer may appear free.");
+assert.ok(costBlock.includes("freeVideoUnavailable")&&costBlock.includes("Mode video tanpa kredit belum tersedia"),
+ "Explicit free video requests must be labeled unavailable before any credit charge.");
 assert.ok(costBlock.includes("videoUnavailable"),
- "The composer must distinguish an unavailable premium video provider from a free local preview");
+ "The composer must distinguish an unavailable premium video provider.");
+assert.ok(!client.includes("offerCreativeFallback")&&!client.includes('post("creative/jobs"'),
+ "The client must not advertise a removed creative fallback endpoint.");
 assert.ok(costBlock.includes('image?(listed?.image??COST.image)'),
  "An image request typed into chat must display the image price, not the chat price");
 assert.ok(!costBlock.includes('if(voice&&!voiceScript){note('),

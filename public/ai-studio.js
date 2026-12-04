@@ -141,10 +141,6 @@ function videoRequestedDuration(text){
 const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
-const freeLandscapeIntent=text=>String(text||"").trim().length>0&&/pemandangan|alam\b|gunung|pegunungan|pantai|laut|hutan|danau|sawah|bukit|air terjun|sungai|salju|gurun|landscape|scenery|nature|mountain|beach|ocean|forest|lake|river|desert|sunset|sunrise/i.test(String(text||""))&&!/fotorealisti[ks]|photorealistic|live.action/i.test(String(text||""))&&(!/\bpremium\b/i.test(String(text||""))||freeMediaIntent(text));
-const studioVisualIntent=text=>/\b(?:cinematic|sinematik|3d|abstrak|abstract|sculpture|patung|tekstur|texture|geometris|geometric)\b/i.test(text)&&!/\b(?:orang|manusia|kucing|anjing|mobil|motor|gedung|rumah|robot|hewan|karakter|person|woman|man|cat|dog|car|building|character|animal|fotorealistik|photorealistic)\b/i.test(text);
-const genericVideoIntent=text=>/^(?:(?:tolong|coba|please|aku mau|aku ingin|saya mau)\s+)*(?:buat(?:kan|in)?|bikin(?:kan|in)?|generate|create)\s+(?:sebuah\s+)?video(?:\s+(?:dong|ya|aja|gratis|free|untukku|durasi|selama|\d{1,3}\s*(?:detik|menit|seconds?|minutes?|secs?)|(?:9\s*:\s*16|16\s*:\s*9|1\s*:\s*1)))*[.!?]*$/i.test(String(text||"").trim());
-const freeVisualIntent=text=>freeLandscapeIntent(text)||studioVisualIntent(text)||genericVideoIntent(text);
 const VIDEO_STYLE_GUIDES=Object.freeze({
  "2d":"2D animated film, hand-drawn line art, clean cel shading, expressive character poses, layered backgrounds, consistent character design and smooth frame-to-frame motion.",
  "3d":"High-quality 3D animated film, detailed modeled characters and environments, believable rigged motion, physically based materials, expressive animation and cinematic lighting.",
@@ -303,13 +299,13 @@ function buildChoices(){
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
  const videoOpt=mode.querySelector('option[value="video"]');
- if(videoOpt){videoOpt.disabled=!videoEnabled&&!localVisualOnly;videoOpt.textContent=localVisualOnly?"🎬 Video lokal · gaya terbatas":videoEnabled?"🎬 Buat video AI · 2D/3D":"🎬 Video AI · perlu aktivasi";}
+ if(videoOpt){videoOpt.disabled=!videoEnabled;videoOpt.textContent=videoEnabled?"🎬 Buat video AI · 2D/3D":"🎬 Video AI · perlu aktivasi";}
  const videoModeButton=modeMenu?.querySelector('[data-ai-mode="video"]');
- if(videoModeButton){videoModeButton.disabled=!videoEnabled&&!localVisualOnly;videoModeButton.title=videoModeButton.disabled?"Generator video belum diaktifkan oleh Owner.":"";}
+ if(videoModeButton){videoModeButton.disabled=!videoEnabled;videoModeButton.title=videoModeButton.disabled?"Generator video belum diaktifkan oleh Owner.":"";}
  const voiceOpt=mode.querySelector('option[value="voice"]');
- if(voiceOpt){voiceOpt.disabled=false;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ MP3 Voice · perlu aktivasi";}
+ if(voiceOpt){voiceOpt.disabled=!voiceEnabled;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ Voice over · perlu aktivasi";}
  const musicOpt=mode.querySelector('option[value="music"]');
- if(musicOpt){musicOpt.disabled=false;musicOpt.textContent=musicEnabled?"🎹 Musik original MP3":"🎹 Musik MP3 · perlu aktivasi";}
+ if(musicOpt){musicOpt.disabled=!musicEnabled;musicOpt.textContent=musicEnabled?"🎹 Musik original MP3":"🎹 Musik · perlu aktivasi";}
  // Model selection is membership-gated; media credits remain separately metered.
  renderModelPicker();
  updateCost();
@@ -473,14 +469,15 @@ function updateCost(){
  const nativeMime=nativeMediaMime(localMedia);
  const cost=localMedia?(localMedia.kind==="video"?(videoReferenceIntent?15+videoCostNow():15):nativeMime?5:0):
   referenceEdit?(listed?.image??COST.image):photoAttachment?.kind==="images"?(enhanceLocal?0:5*photoAttachment.photos.length):
-  video?((localVisualOnly||!videoEnabled)&&freeVisualIntent(text)?0:videoCostNow()):music?(freeMediaIntent(text)?0:60):voice?(freeMediaIntent(text)?0:voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
+  video?videoCostNow():music?60:voice?(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):
   image?(listed?.image??COST.image):exactMath?1:chatCost;
- const freeVisualVideo=video&&!localMedia&&!photoAttachment&&(localVisualOnly||!videoEnabled)&&freeVisualIntent(text);
- const videoUnavailable=video&&!videoEnabled&&!localVisualOnly;
+ const videoUnavailable=video&&(localVisualOnly||!videoEnabled);
+ const freeVideoUnavailable=video&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
+ const voiceUnavailable=voice&&!voiceEnabled,musicUnavailable=music&&!musicEnabled;
  const freeSound=(music||voice)&&!localMedia&&!photoAttachment&&freeMediaIntent(text);
  const displayedCost=cost;
- $("aryAiCost").textContent=videoUnavailable?"Generator video belum aktif":freeVisualVideo?"0 Credits · Video lokal "+videoRequestedDuration(text)+" dtk":video&&(localVisualOnly||!videoEnabled)?"0 Credits · Video lokal terbatas":freeSound?"0 Credits · MP3 sintetis":formulaPoster?"Gambar rumus PNG · "+displayedCost+" Credits":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over MP3":image?"gambar":"pesan");
- $("aryAiSend").title="Proses ("+displayedCost+" Credits)";
+ $("aryAiCost").textContent=videoUnavailable?"Generator video belum aktif":freeVideoUnavailable?"Mode video tanpa kredit belum tersedia":freeSound?"Mode audio tanpa kredit belum tersedia":musicUnavailable?"Generator musik belum aktif":voiceUnavailable?"Generator voice-over belum aktif":formulaPoster?"Gambar rumus PNG · "+displayedCost+" Credits":localMedia?(nativeMime?(localMedia.kind==="video"?"15 Credits · analisis video + audio Gemini":"5 Credits · analisis audio Gemini"):(localMedia.kind==="video"?"±15 Credits / 3 frame":"0 Credits · pratinjau audio")):enhanceLocal?"0 Credits · foto lokal":displayedCost+" Credits / "+(video?"video":music?"musik original":voice?"voice over":image?"gambar":"pesan");
+ $("aryAiSend").title=videoUnavailable||freeVideoUnavailable||freeSound||musicUnavailable||voiceUnavailable?"Layanan media tidak tersedia":"Proses ("+displayedCost+" Credits)";
  const modelLabel=modelChoice.selectedOptions[0]?.textContent?.replace(/^ARYANZZ\s*/,"").replace(/\s*🔒.*$/,"")||"Shiro ARYANZZ";
  const effortLabel=effortChoice.selectedOptions[0]?.textContent||"Rendah";
  $("aryAiAdvancedSummary").textContent=modelLabel+" · "+effortLabel+" ⌄";
@@ -1063,64 +1060,6 @@ function showMediaOutput(data,kind,description,src,pending,requestedView,autoApp
   ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
 }
-// Genuine but deliberately modest, free creative recovery. User confirms the
-// fallback; we never silently swap a premium AI video for a title-card clip.
-function offerCreativeFallback(kind,source,voiceScript="",requestedView=viewVersion,automatic=false){
- if(!["video","voice","music"].includes(kind)||requestedView!==viewVersion)return;
- const duration=kind==="video"?videoRequestedDuration(source):null;
- const generic=kind==="video"&&genericVideoIntent(source);
- const renderPrompt=generic?source+" — pemandangan gunung dan danau saat matahari terbit, cinematic":source;
- const names={video:(freeLandscapeIntent(renderPrompt)?"Animasi pemandangan ":"Studi bentuk 3D abstrak bertekstur ")+duration+" detik + musik original",voice:"MP3 voice-over sintetis",music:"MP3 instrumental original sederhana"};
- const card=addMessage("assistant",(automatic?(kind==="video"?(generic?"Aku pilih konsep pemandangan gunung dan danau saat matahari terbit. ":"")+"Aku akan membuat video ilustrasi lokal dengan gerakan kamera dan musik original. ":kind==="voice"?"Aku akan menyusun naskah dan membuat voice-over sintetis. ":"Aku akan membuat instrumental original sintetis. "):"Penyedia media premium belum berhasil membuat file. Alternatif yang bisa dicoba: ")+names[kind]+
-  ". Ini generator cadangan lokal Railway, bukan kualitas model video/musik AI premium. Maksimal 3 file gratis per akun setiap hari.");
- const bubble=card.querySelector(".ary-ai-bubble");
- const panel=document.createElement("div");panel.className="ary-ai-recovery";
- const button=document.createElement("button");button.type="button";
- button.textContent="Buat "+names[kind]+" (gratis, tanpa kredit)";
- const info=document.createElement("small");info.setAttribute("role","status");info.setAttribute("aria-live","polite");
- info.textContent="File asli baru ditawarkan setelah server selesai merender.";
- panel.append(button,info);bubble?.append(panel);
- button.addEventListener("click",async()=>{
-  if(button.disabled)return;button.disabled=true;
-  info.textContent="Menyiapkan pekerjaan media cadangan…";
-  try{
-   const job=await post("creative/jobs",{kind,prompt:String(renderPrompt||"").slice(0,900),...(kind==="video"?{duration}:{}),
-    text:kind==="voice"?String(voiceScript||"").slice(0,1100):"",ratio:/\b9\s*:\s*16\b/.test(source)?"9:16":/\b1\s*:\s*1\b/.test(source)?"1:1":/\b16\s*:\s*9\b/.test(source)?"16:9":videoRatio?.value||"16:9"});
-   if(!/^[a-f0-9-]{36}$/.test(String(job.id||"")))throw Error("Server tidak memberikan ID pekerjaan valid.");
-   let ready=null;
-   for(let attempt=0;attempt<(kind==="video"?Math.max(90,Math.ceil(duration*2)):90);attempt++){
-    if(requestedView!==viewVersion)return;
-    await new Promise(resolve=>setTimeout(resolve,1400));
-    const state=await api("creative/jobs/"+job.id);
-    if(state.status==="failed")throw Error(state.error||"Generator cadangan gagal.");
-    if(state.status==="ready"&&state.fileReady){ready=state;break;}
-    info.textContent=kind==="video"?"Merender adegan, gerakan kamera, dan soundtrack MP4…":"Membuat file "+kind.toUpperCase()+" asli di server…";
-   }
-   if(!ready)throw Error("Batas waktu generator cadangan tercapai. File belum siap.");
-   const url="/api/ai/creative/jobs/"+job.id+"/file";
-   const player=document.createElement(kind==="video"?"video":"audio");
-   player.controls=true;player.preload="metadata";player.src=url;player.style.maxWidth="100%";
-   if(kind==="video"){player.playsInline=true;player.style.width="100%";}
-   else player.style.width="100%";
-   const link=document.createElement("a");link.className="ary-ai-download-link";
-   link.href=url;link.download="aryanzz-cadangan-"+kind+"."+(kind==="video"?"mp4":"mp3");
-   link.textContent="⬇ Simpan "+(kind==="video"?"MP4":"MP3")+" hasil cadangan";
-   panel.append(player,link);
-   if(kind==="voice"&&job.script){
-    const details=document.createElement("details"),summary=document.createElement("summary");
-    summary.textContent="Baca naskah yang dibuat";
-    const paragraph=document.createElement("p");paragraph.textContent=job.script;
-    details.append(summary,paragraph);panel.append(details);
-   }
-   info.textContent="File sudah selesai dibuat. Simpan sebelum tautan kedaluwarsa (10 menit).";
-   button.hidden=true;followLiveEdge();note("Media cadangan siap diunduh. Tidak ada kredit AI yang dipotong.");
-  }catch(error){
-   info.textContent="Cadangan belum berhasil: "+String(error?.message||error).slice(0,220);
-   button.disabled=false;note(info.textContent,true);
-  }finally{if(automatic)setBusy(false);}
- });
- if(automatic)button.click();
-}
 async function listThreads(){
  const data=await api("threads");threadList.replaceChildren();
  threadRows=Array.isArray(data.threads)?data.threads:[];
@@ -1392,36 +1331,30 @@ async function send(){
  const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if((music||voice)&&freeMediaIntent(text)&&!attachment&&!file&&!localMedia){
-  if(document.activeElement===prompt)prompt.blur();followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
-  addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
-  offerCreativeFallback(music?"music":"voice",text,voiceScript,viewVersion,true);return;
+  note(music?"Generator musik tanpa kredit belum tersedia. Gunakan penyedia musik AI aktif dan Credits.":"Voice-over MP3 tanpa kredit belum tersedia. Gunakan penyedia voice AI aktif dan Credits.",true);
+  return;
  }
- if(music&&(!musicEnabled||credits<60)){
-  note("Musik premium memerlukan 60 kredit dan penyedia aktif. Alternatif instrumental MP3 sederhana tersedia tanpa kredit.",true);
-  offerCreativeFallback("music",text,"",viewVersion);return;
- }
- if(voice&&(!voiceEnabled||credits<(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24))){
-  note("Voice premium memerlukan kredit dan penyedia aktif. Suara sintetis MP3 cadangan dapat dicoba tanpa kredit.",true);
-  offerCreativeFallback("voice",text,voiceScript,viewVersion);return;
+ if(music&&!musicEnabled){note("Generator musik original MP3 belum diaktifkan.",true);return;}
+ if(music&&credits<60){note("Credits tidak cukup untuk membuat musik original MP3. Diperlukan 60 Credits.",true);return;}
+ if(voice&&!voiceEnabled){note("Generator voice-over MP3 belum diaktifkan.",true);return;}
+ if(voice&&credits<(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24)){
+  note("Credits tidak cukup untuk membuat voice-over MP3. Periksa biaya pada composer.",true);return;
  }
  if(video&&(videoRequestedDuration(text)>120||videoRequestedDuration(text)<1||!Number.isInteger(videoRequestedDuration(text)))){note("Durasi otomatis maksimum 120 detik per permintaan. Pilih 1–120 detik.",true);return;}
  if(videoReferenceIntent&&(localVisualOnly||!videoEnabled||freeMediaIntent(text))){
-  note("Video dari referensi membutuhkan generator video AI aktif dan Credits untuk analisis frame serta render MP4. Mode lokal gratis tidak dapat merender referensi video.",true);
+  note("Video dari referensi membutuhkan generator video AI aktif dan Credits untuk analisis frame serta render MP4.",true);
   return;
  }
- const useLocalVideo=video&&(localVisualOnly||!videoEnabled||freeMediaIntent(text));
- if(useLocalVideo){
-  if(!freeVisualIntent(text)){
-   note("Mode video tanpa kredit hanya mendukung pemandangan alam atau bentuk 3D abstrak. Untuk animasi karakter, horor, anime, atau trailer game, gunakan generator video AI yang aktif.",true);
-   return;
-  }
-  if(document.activeElement===prompt)prompt.blur();
-  followLiveEdge(true);setBusy(true);messages.querySelector(".ary-ai-empty")?.remove();
-  addMessage("user",text);prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
-  offerCreativeFallback("video",text,"",viewVersion,true);return;
+ if(video&&(localVisualOnly||!videoEnabled)){
+  note("Generator video AI belum aktif. Tidak ada file yang dibuat dan tidak ada Credits yang dipotong.",true);
+  return;
+ }
+ if(video&&freeMediaIntent(text)){
+  note("Mode video tanpa kredit belum tersedia. Video animasi 2D/3D memerlukan generator AI aktif dan Credits. Tidak ada Credits yang dipotong.",true);
+  return;
  }
  if(video&&credits<(videoReferenceIntent?15+videoCostNow():videoCostNow())){
-  note(videoReferenceIntent?"Video referensi memerlukan 15 Credits untuk analisis frame ditambah "+videoCostNow()+" Credits untuk render MP4. Tambah saldo sebelum mengirim.":"Credits tidak cukup untuk generator video AI. Tambah Credits atau gunakan mode video lokal dengan gaya yang didukung.",true);
+  note(videoReferenceIntent?"Video referensi memerlukan 15 Credits untuk analisis frame ditambah "+videoCostNow()+" Credits untuk render MP4. Tambah saldo sebelum mengirim.":"Credits tidak cukup untuk generator video AI. Tambah saldo sebelum membuat video.",true);
   return;
  }
  // Credits and model restrictions are validated on the server for all accounts.
@@ -1645,7 +1578,6 @@ async function send(){
     (error.message):
     error.message+diagnosis+refund,true);
    if(voice)offerDeviceSpeech(voiceScript);
-   if(video||voice||music)offerCreativeFallback(video?"video":voice?"voice":"music",text,voiceScript,requestedView);
   }else{progress?.cancel();note("Permintaan sebelumnya gagal: "+error.message,true);}
   void wallet(true);
  }finally{stopThinking();setBusy(false);}

@@ -194,7 +194,7 @@ async function check(browser,label,width,height,mobile){
 
    // Mock a verified Starter member with promo Credits. Verify the seven
    // paid Shiro reasoning levels and reject a 9-minute clip before any provider
-   // request. The local FFmpeg renderer below remains a separate non-AI tool.
+   // request. Free creative fallback was removed because its server endpoint is unavailable.
    let generatedVideos=0;
    await page.route("**/api/ai/wallet",async route=>route.fulfill({
     status:200,headers:{"x-aryanzz-qa-wallet":"mocked"},contentType:"application/json",
@@ -277,28 +277,25 @@ async function check(browser,label,width,height,mobile){
    assert.match(durationGuard.status,/120 detik|maksimum/i,"Long-video request must be rejected before provider or credit request: "+JSON.stringify(durationGuard));
    assert.equal(generatedVideos,0,"Over-120-second video must be rejected before provider/credit request");
    console.log("PASS paid Starter UI mock: Shiro plus seven reasoning levels, separate local renderer, 9-minute safe rejection");
-   // Free visual creation must be routed directly to the zero-credit renderer,
-   // never to the paid video provider. Keep all requests mocked in this guest QA.
+   // The removed Railway fallback must not be offered. An explicit free request
+   // is rejected before any API call, keeps the prompt visible, and never reaches
+   // the paid provider or spends Credits.
    let freeJobs=0;
-   const creativeId=uuid(501);
    await page.route("**/api/ai/creative/jobs",async route=>{
-    const body=route.request().postDataJSON();freeJobs++;
-    assert.equal(body.kind,"video");assert.match(body.prompt,/pemandangan/i);
-    assert.equal(body.ratio,"9:16");
-    await route.fulfill({status:202,contentType:"application/json",body:JSON.stringify({ok:true,id:creativeId,status:"queued"})});
+    freeJobs++;
+    await route.fulfill({status:503,contentType:"application/json",body:JSON.stringify({ok:false,code:"AI_CREATIVE_FALLBACK_UNAVAILABLE"})});
    });
-   await page.route("**/api/ai/creative/jobs/"+creativeId,route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true,id:creativeId,status:"ready",fileReady:true,duration:12})}));
-   await page.route("**/api/ai/creative/jobs/"+creativeId+"/file",route=>route.fulfill({status:404,body:"mock file: binary is tested separately"}));
-   await page.locator("#aryAiPrompt").fill("Buat video pemandangan pantai 9:16");
-   assert.match(await page.locator("#aryAiCost").textContent(),/0 Credits.*Video lokal/);
+   const freePrompt="Buat video pemandangan pantai 9:16 gratis";
+   await page.locator("#aryAiPrompt").fill(freePrompt);
+   assert.match(await page.locator("#aryAiCost").textContent(),/Mode video tanpa kredit belum tersedia/);
+   const freeStatusBefore=await page.locator("#aryAiStatus").textContent();
    await page.locator("#aryAiSend").click();
-   const freeResult=page.locator("#aryAiMessages .ary-ai-recovery").last();
-   await freeResult.locator("a[download]").waitFor({state:"visible",timeout:15000});
-   assert.equal(freeJobs,1);assert.equal(generatedVideos,0);
-   assert.equal(await page.locator("#aryAiPrompt").inputValue(),"");
-   assert.equal(await page.evaluate(()=>document.activeElement?.id==="aryAiPrompt"),false,"Completion must not reopen the mobile keyboard");
-   console.log("PASS free landscape prompt automatically submits one zero-credit job; no paid provider or forced keyboard focus");
-
+   await page.waitForFunction(previous=>document.querySelector("#aryAiStatus")?.textContent!==previous,freeStatusBefore,{timeout:5000}).catch(()=>{});
+   assert.match(await page.locator("#aryAiStatus").textContent(),/Mode video tanpa kredit belum tersedia/i);
+   assert.equal(await page.locator("#aryAiPrompt").inputValue(),freePrompt,"A rejected free request must remain editable in the composer.");
+   assert.equal(freeJobs,0,"The removed creative fallback API must never be called.");
+   assert.equal(generatedVideos,0,"An explicit free request must never reach the paid video provider.");
+   console.log("PASS explicit free video request is rejected honestly before billing or provider calls");
 
 
   }
