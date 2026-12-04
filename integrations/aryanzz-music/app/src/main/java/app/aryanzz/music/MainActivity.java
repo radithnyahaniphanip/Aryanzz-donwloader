@@ -74,6 +74,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
@@ -89,6 +90,9 @@ public final class MainActivity extends ComponentActivity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
+    // Interactive searches must not wait behind the startup/trending catalogue queue.
+    private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
+    private final List<Future<?>> searchTasks = new ArrayList<>();
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
     private final LruCache<String, Bitmap> artworkCache = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
@@ -279,6 +283,7 @@ public final class MainActivity extends ComponentActivity {
         SessionToken token = new SessionToken(this, new ComponentName(this, MusicPlaybackService.class));
         controllerFuture = new MediaController.Builder(this, token).buildAsync();
         controllerFuture.addListener(() -> {
+            if (activityDestroyed || isFinishing() || isDestroyed()) return;
             try {
                 controller = controllerFuture.get();
                 controller.addListener(playerListener);
@@ -291,7 +296,9 @@ public final class MainActivity extends ComponentActivity {
                     playTrack(track, queue);
                 }
             } catch (Exception e) {
-                toast("Pemutar belum dapat disiapkan. Coba buka ulang aplikasi.");
+                if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
+                    toast("Pemutar belum dapat disiapkan. Coba buka ulang aplikasi.");
+                }
             }
         }, ContextCompat.getMainExecutor(this));
     }
@@ -316,6 +323,25 @@ public final class MainActivity extends ComponentActivity {
         updateNavigation();
         updateMiniPlayer();
         scroll.scrollTo(0, 0);
+    }
+
+    private void refreshCurrentPagePreservingScroll() {
+        if (activityDestroyed || scroll == null || pageHost == null) return;
+        final String target = page;
+        final int previousY = scroll.getScrollY();
+        showPage(target);
+        scroll.post(() -> {
+            if (!activityDestroyed && target.equals(page) && scroll != null) {
+                scroll.scrollTo(0, previousY);
+            }
+        });
+    }
+
+    private void cancelSearchTasks() {
+        for (Future<?> task : searchTasks) {
+            if (task != null) task.cancel(true);
+        }
+        searchTasks.clear();
     }
 
     private LinearLayout buildHomePage() {
@@ -1160,6 +1186,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
         main.post(() -> {
+            if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (incoming != null) {
                 for (MusicTrack track : incoming) {
                     boolean exists = false;
@@ -1171,17 +1198,19 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
             if (completedSources.incrementAndGet() >= 5) trendingLoadComplete = true;
-            if ("home".equals(page)) showPage("home");
+            if ("home".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
 
     private void searchAllSources(String query) {
         if (query == null || query.trim().isEmpty()) return;
+        cancelSearchTasks();
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
         collectionResults.clear();
         final int requestId = ++searchGeneration;
+        final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
         toast("Mencari di beberapa katalog musik…");
@@ -1214,7 +1243,7 @@ public final class MainActivity extends ComponentActivity {
         io.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
-                tracks.addAll(OpenverseSource.search(query.trim(), 20, openverseSourceFilter));
+                tracks.addAll(OpenverseSource.search(query.trim(), 20, sourceFilter));
             } catch (Exception error) {
                 Log.w(TAG, "Openverse audio search failed.", error);
             }
@@ -1255,6 +1284,7 @@ public final class MainActivity extends ComponentActivity {
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
                                       List<MusicCollection> collections, int[] completedSources) {
         main.post(() -> {
+            if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
@@ -1279,7 +1309,8 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if ("search".equals(page)) showPage("search");
+            if (completedSources[0] >= 6) searchTasks.clear();
+            if ("search".equals(page)) refreshCurrentPagePreservingScroll();
             if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
@@ -1309,6 +1340,7 @@ public final class MainActivity extends ComponentActivity {
             }
             List<MusicTrack> finalTracks = tracks;
             main.post(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 if (finalTracks.isEmpty()) {
                     toast("Lagu dalam koleksi ini belum dapat dimuat.");
                     return;
@@ -1377,6 +1409,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        // A deliberate user retry is a new playback attempt, not a continuation of the old failure.
+        playbackFallbackAttempted.remove(track.key());
         if (track.playableUrl().isEmpty()) {
             if (!track.sourceUrl.isEmpty()) showTrackSourceInfo(track);
             else toast("Sumber ini hanya menyediakan data katalog, bukan audio untuk diputar.");
@@ -1913,6 +1947,7 @@ public final class MainActivity extends ComponentActivity {
             }
             LyricsSource.LyricsResult finalResult = result;
             main.post(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
                 if (finalResult == null || !finalResult.hasLyrics()) {
                     new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
@@ -2294,6 +2329,8 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        searchGeneration++;
+        cancelSearchTasks();
         main.removeCallbacks(progressTick);
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
@@ -2302,6 +2339,7 @@ public final class MainActivity extends ComponentActivity {
             equalizer = null;
         }
         io.shutdownNow();
+        searchIo.shutdownNow();
         artworkIo.shutdownNow();
         super.onDestroy();
     }
