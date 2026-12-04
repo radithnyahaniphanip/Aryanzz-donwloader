@@ -42,7 +42,7 @@ const mp3Start=search.indexOf("async function saveVerifiedSearchMp3(");
 const mp3End=search.indexOf("function render(",mp3Start);
 const mp3=search.slice(mp3Start,mp3End);
 assert.ok(mp3.includes("recordedUrl.protocol!==\"https:\"")&&
- mp3.includes('recordedUrl.hostname.toLowerCase()!==original.hostname.toLowerCase()')&&
+ mp3.includes("recordedUrl.href!==original.href")&&
  mp3.includes('file.searchParams.get("mode")!=="audio"')&&
  mp3.includes('file.searchParams.get("ext")!=="mp3"')&&
  mp3.includes("recordedUrl.href!==original.href"),
@@ -54,7 +54,7 @@ assert.ok(mp3.includes("window.ARYANZZAudioMP3.downloadSmart")&&
  audio.includes('const endpoint=id?API:"/api/scrapr/public/audio"')&&
  audio.includes('if(!complete)throw Error'),
  "Eligible public audio and YouTube sources use the real MP3 job and wait for a complete file");
-assert.ok(audio.includes("sameAudioPlatform")&&audio.includes("Spotify share URL must never silently turn into a YouTube/TikTok remix"),
+assert.ok(audio.includes("sameAudioPlatform")&&audio.includes("Respect the source identity")&&audio.includes("Spotify share URL must never silently turn"),
  "MP3 search never substitutes a similarly titled track from another platform");
 
 // Playlist rows use the same full checker for each YouTube item, not a separate downloader.
