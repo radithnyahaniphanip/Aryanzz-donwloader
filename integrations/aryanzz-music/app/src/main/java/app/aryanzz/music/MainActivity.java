@@ -969,7 +969,7 @@ public final class MainActivity extends ComponentActivity {
                     || "wikimedia_commons".equals(track.source)) {
                 playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
             } else if ("youtube_music".equals(track.source)) {
-                playbackLabel = "STREAM TERGANTUNG AKSES SUMBER";
+                playbackLabel = "BUKA PEMUTAR RESMI";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -1856,6 +1856,9 @@ public final class MainActivity extends ComponentActivity {
                         : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
         details.append("\n\nPemutaran langsung di ARYANZZ hanya tersedia jika sumber menyediakan stream yang dapat diputar.");
         details.append(" Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi. Akses lagu penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
+        if ("youtube_music".equals(track.source)) {
+            details.append(" Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi. Untuk pemutaran langsung di ARYANZZ, pilih versi yang tersedia dari Audius atau katalog berlisensi terbuka.");
+        }
         details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
