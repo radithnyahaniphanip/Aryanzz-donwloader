@@ -389,6 +389,7 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/status"&&request.method==="GET"){
   const aiBindingReady=typeof env.AI?.run==="function";
   return reply({ok:true,ready:providerStatus(env).auto,
+   localVisualOnly:env.ARYANZZ_LOCAL_VISUAL_ONLY==="true",
    videoEnabled:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(aiBindingReady&&env.ARYANZZ_VIDEO_ENABLED==="true"||configuredXaiVideo(env)),
    voiceEnabled:aiBindingReady&&env.ARYANZZ_VOICE_ENABLED==="true",
    musicEnabled:aiBindingReady&&env.ARYANZZ_MUSIC_ENABLED==="true",
