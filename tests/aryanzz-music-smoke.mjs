@@ -305,4 +305,14 @@ assert.ok(main.includes("searchResultsAutoScrolled")
   && main.includes("scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect)"),
   "The first online search results should scroll into view without losing the user's scroll position on later updates.");
 
+assert.ok(shazam.includes("mergeAppleArtwork") && shazam.includes("findAppleMatch"),
+  "Shazam chart rows must be enriched with matching Apple Music cover art and official previews.");
+assert.ok(main.includes("findSameTitleAppleTrack") && main.includes("AppleMusicSource.search(query, 10)"),
+  "Tapping a Shazam chart item must resolve the exact song against Apple's official preview catalogue.");
+assert.ok(main.includes("GradientDrawable.OVAL") && main.includes("artworkRotation.setDuration(24000L)"),
+  "Now Playing must use a circular album cover with a slow rotation while audio is playing.");
+assert.ok(main.includes("visualizerAnimations.add(pulse)") && main.includes("updatePlaybackAnimations()")
+  && main.includes("stopPlaybackAnimations()"),
+  "Now Playing must animate its audio visualizer and clean up animations on pause or navigation.");
+
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
