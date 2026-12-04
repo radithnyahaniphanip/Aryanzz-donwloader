@@ -44,9 +44,8 @@ const mp3=search.slice(mp3Start,mp3End);
 assert.ok(mp3.includes("recordedUrl.protocol!==\"https:\"")&&
  mp3.includes("recordedUrl.href!==original.href")&&
  mp3.includes('file.searchParams.get("mode")!=="audio"')&&
- mp3.includes('file.searchParams.get("ext")!=="mp3"')&&
- mp3.includes("recordedUrl.href!==original.href"),
- "Title-search MP3 download is bound to the exact original host and MP3 format");
+ mp3.includes('file.searchParams.get("ext")!=="mp3"'),
+ "Title-search MP3 download is bound to the exact original URL and MP3 format");
 assert.ok(mp3.includes('check.valid!==true')&&mp3.includes('check.extension||"").toLowerCase()!=="mp3"')&&
  mp3.includes('check.mimeType||"").toLowerCase().startsWith("audio/mpeg")'),
  "A title-search MP3 cannot be saved until server probe confirms the actual MP3 bytes");
