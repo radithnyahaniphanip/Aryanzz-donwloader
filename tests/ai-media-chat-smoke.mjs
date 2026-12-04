@@ -75,13 +75,14 @@ assert.ok(!client.includes('window.aryanzzShowPanel("home")'),"Music download mu
 assert.ok(client.includes('ary-ai-media-featured'),"Featured album-art music card required");
 assert.ok(css.includes('ary-ai-music-bars')&&css.includes('aryAiWave'),"Active song card visual animation required");
 assert.ok(client.includes('scoreMatch(b,intent.query)-scoreMatch(a,intent.query)'),"Artist results must rank official channels above covers");
-assert.ok(client.includes("mp3.downloadSmart({url:item.url},button,feedback,192,report)"),"Song-card MP3 uses existing Railway job instead of searching only preexisting MP3 files");
+assert.ok(client.includes("mp3.downloadSmart({url:item.url},button,feedback,192,report)"),"Song-card MP3 uses the verified direct-source downloader, not a server-side conversion job");
 assert.ok(client.includes('progressWrap.hidden=false;progressBar.value=0;'),"MP3 card must show a real 0% progress bar");
-assert.ok(client.includes('progressLabel.textContent=value+"%'),"MP3 percentage must derive from the backend job");
+assert.ok(client.includes('progressLabel.textContent=value+"%'),"MP3 percentage must come from the downloader progress callback");
 assert.ok(css.includes('ary-ai-media-convert-progress')&&css.includes('aria-ai-does-not-exist')===false,"Progress UI styles must be provided");
 const audioEngine=read("public/audio-direct-mp3.js");
 assert.ok(audioEngine.includes('onProgress({percent:100,stage:"ready"})'),"100% requires an actual ready MP3 job");
-assert.ok(audioEngine.includes('onProgress({percent,stage:String(state.status||"processing")})'),"Progress is based on true Railway job state");
+assert.ok(audioEngine.includes('onProgress({percent:10,stage:"verifying"})')&&audioEngine.includes('onProgress({percent:100,stage:"ready"})'),"Progress must reflect direct-source verification and completed file readiness, not a third-party job");
+assert.ok(!audioEngine.includes("/api/scrapr/")&&!audioEngine.includes("Railway"),"AI media chat MP3 must not depend on a third-party conversion backend");
 assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
  "Shiro chat requires verified active membership before any AI inference.");
 assert.ok(server.includes("allowedChatProviders(env,user,membership)"),
