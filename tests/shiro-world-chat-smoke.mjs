@@ -95,7 +95,7 @@ assert.equal(chatAfter.access.daily.remaining,9);
 assert.equal(chatAfter.roomId,"global");
 const partyPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Halo Party!",room:"party"})}),db,{id:"user-1",role:"member"},{},chatNow);
 assert.equal(partyPost.status,200);
-const partyFeed=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat?room=party"),db,{id:"user-1",role:"member"},{},now)).json();
+const partyFeed=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat?room=party"),db,{id:"user-1",role:"member"},{},chatNow)).json();
 assert.equal(partyFeed.messages.length,1);
 assert.equal(partyFeed.messages[0].message,"Halo Party!");
 assert.equal(partyFeed.onlineCount,1);
