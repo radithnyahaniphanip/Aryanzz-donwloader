@@ -2591,17 +2591,24 @@ function socialNetworkPlan(selected=0){
           sourceHead.append(details);audioCard.append(sourceHead);box.append(audioCard);
           const audioEngine=window.ARYANZZAudioMP3;
           const direct=!!audioEngine?.canDownload?.(url.href);
-          const recognizedTitle=!!audioEngine?.usefulTrackTitle?.(info.title||"");
-          const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3");
-          downloadButton.type="button";
           const feedback=make("div","ary-audio-one-tap-state muted","");
           feedback.setAttribute("aria-live","polite");
-          if(info.offlineMetadataOnly||window.ARYANZZ_NETWORK_MODE==="offline")
-            feedback.textContent="Info tersimpan · gunakan Online untuk unduh MP3.";
-          downloadButton.addEventListener("click",()=>audioEngine?.downloadSmart?.({
-            url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
-          },downloadButton,feedback,192));
-          audioCard.append(downloadButton,feedback);
+          if(direct){
+            const downloadButton=make("button","primary ary-audio-one-tap","⬇ Download MP3");
+            downloadButton.type="button";
+            if(info.offlineMetadataOnly||window.ARYANZZ_NETWORK_MODE==="offline")
+              feedback.textContent="Info tersimpan · gunakan Online untuk unduh MP3.";
+            downloadButton.addEventListener("click",()=>audioEngine?.downloadSmart?.({
+              url:url.href,title:info.title||"",artist:info.artist||info.uploader||"",platform:selectedPlatform
+            },downloadButton,feedback,192));
+            audioCard.append(downloadButton);
+          }else{
+            feedback.classList.add("warning");
+            feedback.textContent=selectedPlatform==="spotify"
+              ?"Spotify dapat diputar melalui pemutar resminya, tetapi tidak menyediakan file MP3 unduhan. Gunakan pemutar resmi di bawah."
+              :"Sumber ini belum menyediakan jalur MP3 publik yang didukung. Pemutar resmi tetap dapat digunakan jika tersedia.";
+          }
+          audioCard.append(feedback);
           const playerHost=make("div","ary-audio-source-player");
           const playerMounted=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,url.href,{
             title:info.title||"Audio",platform:catalogPlatform?.name||selectedPlatform,thumbnail:info.thumbnail

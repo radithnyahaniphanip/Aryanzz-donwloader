@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const search=read("public/v674.js");
+const downloader=read("public/downloader.js");
+const playlist=read("public/playlist-workspace.js");
+const mp3=read("public/audio-direct-mp3.js");
+const worker=read("src/scrapr-integration.js");
+
+const helperStart=search.indexOf("function inspectSearchResultInDownloader(");
+const helperEnd=search.indexOf("// The Search result MP4 action",helperStart);
+assert.ok(helperStart>=0&&helperEnd>helperStart,"Search results must share one link-checker handoff");
+const helper=search.slice(helperStart,helperEnd);
+const calls=[];
+const input={value:"",dispatchEvent:event=>calls.push(["input",event.type])};
+const analyze={click:()=>calls.push(["analyze"])};
+const result={scrollIntoView:options=>calls.push(["scroll",options.block])};
+const windowMock={};
+const lookup=id=>({url:input,analyze,downloadResult:result}[id]||null);
+const inspect=new Function("$","platforms","setPlatform","setMode","window","Event",
+  "const SEARCH_PLATFORM_ALIASES={youtube:'youtube',tiktok:'tiktok'};"+helper+
+  ";return inspectSearchResultInDownloader;")(
+    lookup,{youtube:{},tiktok:{}},
+    (id,options)=>calls.push(["platform",id,options.preserveLink,options.preserveOutput]),
+    mode=>calls.push(["mode",mode]),windowMock,Event
+  );
+assert.equal(inspect({url:"https://www.youtube.com/watch?v=YE7VzlLtp-4"},"youtube","audio"),true);
+assert.equal(input.value,"https://www.youtube.com/watch?v=YE7VzlLtp-4");
+assert.deepEqual(windowMock.ARYANZZMediaIntent,{url:input.value,mode:"audio"});
+assert.ok(calls.some(item=>item[0]==="mode"&&item[1]==="link"));
+assert.ok(calls.some(item=>item[0]==="platform"&&item[1]==="youtube"&&item[2]===true&&item[3]===true));
+assert.ok(calls.some(item=>item[0]==="analyze"),"The shared handoff must start the full link checker");
+assert.equal(inspect({url:"http://www.youtube.com/watch?v=YE7VzlLtp-4"},"youtube","video"),false,
+  "Search handoff must reject non-HTTPS source URLs");
+assert.equal(inspect({url:"https://user:pass@youtube.com/watch?v=YE7VzlLtp-4"},"youtube","video"),false,
+  "Search handoff must reject credential-bearing source URLs");
+
+assert.ok(search.includes('String(proof.extension||"").toLowerCase()!=="mp4"')&&
+  search.includes('startsWith("video/mp4")'),
+  "Title-search MP4 must verify both MP4 extension and video MIME before downloading");
+assert.ok(search.includes('link.searchParams.get("source")')&&
+  search.includes('allowed[source]?.some(domain=>validHost(recordedSource.hostname.toLowerCase(),domain))'),
+  "Title-search MP4 must remain bound to the selected platform's original source");
+assert.ok(search.includes('inspectSearchResultInDownloader(item,source,"video")')&&
+  search.includes("MP4 langsung belum tersedia"),
+  "A missing progressive MP4 must fall back to the full link checker, which can inspect adaptive streams");
+assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"video")')&&
+  search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
+  "Video and audio title-search results must use the same tested link handoff");
+
+const audioStart=downloader.indexOf("const audioOnlyCatalog=");
+const audioEnd=downloader.indexOf("if(isYouTube){",audioStart);
+const audioCard=downloader.slice(audioStart,audioEnd);
+assert.ok(audioStart>=0&&audioEnd>audioStart);
+assert.ok(audioCard.includes("if(direct){")&&
+  audioCard.indexOf('make("button","primary ary-audio-one-tap"')>audioCard.indexOf("if(direct){"),
+  "Metadata-only platforms must not display a broken Download MP3 button");
+assert.ok(audioCard.includes("Spotify dapat diputar melalui pemutar resminya")&&
+  audioCard.includes("tidak menyediakan file MP3 unduhan"),
+  "Spotify must keep its official player and clearly avoid promising an MP3 file");
+
+assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"video"))')&&
+  playlist.includes('audio.addEventListener("click",()=>openAudio(item))')&&
+  playlist.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}'),
+  "Playlist item MP4 and MP3 actions must hand off to the same link-checker pipeline");
+assert.ok(mp3.includes("async function downloadSmart")&&
+  mp3.includes('const endpoint=id?API:"/api/scrapr/public/audio"')&&
+  mp3.includes('const href=endpoint+"/jobs/"+job.id+"/file"')&&
+  mp3.includes('if(!complete)throw Error'),
+  "Link and title MP3 paths must wait for a genuine ready MP3 job before exposing a file");
+assert.ok(worker.includes("handleScraprYoutubeAudio")&&worker.includes("handleScraprYoutubeMp4")&&
+  worker.includes("MP4_INVALID_FILE_RESPONSE")&&worker.includes("MP3_INVALID_FILE_RESPONSE"),
+  "The same-origin Worker proxy must preserve separate MP4 and MP3 content validation");
+
+console.log("ARYANZZ media path regression passed: direct links, playlist handoff, title search fallback, verified MP4 and honest MP3 availability.");

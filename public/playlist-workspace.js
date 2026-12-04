@@ -40,6 +40,13 @@ function activate(shouldActivate=true){
  }else if(modeOn){
   modeOn=false;window.ARYANZZPlaylistMode=false;reset();panel.hidden=true;query.value="";
   document.body.dataset.aryanzzMediaMode="link";
+  const mediaCard=document.querySelector("#home .v674-download");
+  if(mediaCard)mediaCard.dataset.mode="link";
+  for(const b of [linkTab,titleTab,tab]){
+   b.classList.toggle("active",b===linkTab);
+   b.setAttribute("aria-selected",String(b===linkTab));
+  }
+  $("aryWorkspaceHeadline").textContent="Unduh dari tautan";
   $("downloadResult")?.style.removeProperty("display");
  }
 }

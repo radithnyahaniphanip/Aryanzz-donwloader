@@ -439,6 +439,24 @@ card.append(title,note,open);results.append(card);
 function safeImageProxy(raw){
 try{const url=new URL(raw,location.origin);return url.origin===location.origin&&["/api/social-image-file","/api/image/file"].includes(url.pathname)?url.href:""}catch{return ""}
 }
+function inspectSearchResultInDownloader(item,platform,mode="video"){
+ const input=$("url");
+ if(!input||!item?.url)return false;
+ let source;try{source=new URL(item.url)}catch{return false}
+ if(source.protocol!=="https:"||source.username||source.password||source.port)return false;
+ const selectedSource=SEARCH_PLATFORM_ALIASES[platform]||platform;
+ if(platforms[selectedSource])setPlatform(selectedSource,{preserveLink:true,preserveOutput:true});
+ setMode("link");
+ input.value=source.href;
+ input.dispatchEvent(new Event("input",{bubbles:true}));
+ window.ARYANZZMediaIntent={url:source.href,mode};
+ window.ARYANZZ_REQUESTED_MEDIA_MODE=mode;
+ const analyze=$("analyze");
+ if(!analyze)return false;
+ analyze.click();
+ $("downloadResult")?.scrollIntoView({behavior:"smooth",block:"nearest"});
+ return true;
+}
 // The Search result MP4 action never invents a download URL. It resolves the
 // actual public posting and asks the existing safe media proxy to verify bytes.
 async function downloadSearchResultMp4(item,platform,button,status){
@@ -488,13 +506,21 @@ async function downloadSearchResultMp4(item,platform,button,status){
   if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
   status.textContent="Memvalidasi file MP4 sebelum download…";
   const link=new URL(media.downloadUrl,location.origin);
+  if(link.origin!==location.origin||link.pathname!=="/api/social-file")
+   throw new Error("Tautan MP4 tidak melewati pemeriksa media ARYANZZ.");
+  const recordedSource=new URL(link.searchParams.get("source")||"");
+  if(recordedSource.protocol!=="https:"||recordedSource.href!==post.href||
+    !allowed[source]?.some(domain=>validHost(recordedSource.hostname.toLowerCase(),domain)))
+   throw new Error("Tautan sumber file MP4 tidak sama persis dengan hasil pencarian.");
   const probe=new URL(link.href);probe.searchParams.set("probe","1");
   const validation=await fetch(probe.href,{
     signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(18000)]),
     headers:{accept:"application/json"},cache:"no-store"
   });
   const proof=await validation.json().catch(()=>({}));
-  if(!validation.ok||proof.valid!==true)throw new Error(proof.error||"Stream MP4 tidak lolos validasi atau penyedia menolak koneksi.");
+  if(!validation.ok||proof.valid!==true||String(proof.extension||"").toLowerCase()!=="mp4"||
+    !String(proof.mimeType||"").toLowerCase().startsWith("video/mp4"))
+   throw new Error(proof.error||"File yang dikembalikan bukan MP4 asli yang terverifikasi.");
   if(ctl.signal.aborted||requestNumber!==searchRequestId)return;
   const download=document.createElement("a");
   download.href=link.href;
@@ -502,7 +528,11 @@ async function downloadSearchResultMp4(item,platform,button,status){
   document.body.append(download);download.click();download.remove();
   status.textContent="MP4 "+(media.height?media.height+"p ":"")+"diverifikasi · unduhan diserahkan ke Chrome.";
  }catch(error){
-  if(!ctl.signal.aborted&&requestNumber===searchRequestId)status.textContent="MP4 belum bisa diunduh: "+String(error.message||error).slice(0,190);
+  if(!ctl.signal.aborted&&requestNumber===searchRequestId){
+   status.textContent="MP4 langsung belum tersedia. Membuka pemeriksa lengkap agar ARYANZZ dapat mencoba format lain yang benar-benar tersedia…";
+   if(!inspectSearchResultInDownloader(item,source,"video"))
+    status.textContent="MP4 belum bisa diunduh: "+String(error.message||error).slice(0,190);
+  }
  }finally{
   mp4SearchControllers.delete(ctl);
   if(requestNumber===searchRequestId){button.disabled=false;button.textContent=original;}
@@ -517,8 +547,12 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   if(original.protocol!=="https:"||file.origin!==location.origin||file.pathname!=="/api/social-file")
    throw Error("Tautan file bukan berasal dari pemeriksa media ARYANZZ.");
   const recorded=file.searchParams.get("source");
-  if(recorded&&new URL(recorded).hostname!==original.hostname)
-   throw Error("Identitas platform tidak sama dengan tautan sumber.");
+  let recordedUrl;
+  try{recordedUrl=new URL(recorded||"")}catch{throw Error("Bukti tautan sumber asli tidak tersedia.");}
+  if(recordedUrl.protocol!=="https:"||recordedUrl.href!==original.href||
+    recordedUrl.username||recordedUrl.password||recordedUrl.port||
+    file.searchParams.get("mode")!=="audio"||file.searchParams.get("ext")!=="mp3")
+   throw Error("Tautan sumber atau format MP3 tidak sama persis dengan hasil pencarian.");
   const probe=new URL(file.href);
   probe.searchParams.set("probe","1");
   const result=await fetch(probe.href,{cache:"no-store",
@@ -609,13 +643,8 @@ if(searchType?.value==="audio"){
   },action,feedback,192);
  });
  else if(needsSourceCheck)action.addEventListener("click",()=>{
-  const input=$("url");if(!input||!item.url)return;
-  if(platforms[targetPlatform])setPlatform(targetPlatform);
-  setMode("link");input.value=item.url;
-  window.ARYANZZMediaIntent={url:item.url,mode:"audio"};
-  window.ARYANZZ_REQUESTED_MEDIA_MODE="audio";
-  $("analyze")?.click();
-  $("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"});
+  if(!inspectSearchResultInDownloader(item,targetPlatform,"audio"))
+   feedback.textContent="Tautan audio tidak valid atau pemeriksa media belum tersedia.";
  });
  actions.append(playHost,action);
  card.append(actions,feedback);
@@ -631,7 +660,7 @@ if(searchType?.value==="audio"&&item.mediaMode==="audio"&&item.verified&&item.pr
 try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin===location.origin&&audioUrl.pathname==="/api/social-file"){const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=audioUrl.href;player.setAttribute("aria-label","Pratinjau audio "+(item.title||"hasil pencarian"));player.style.cssText="display:block;width:100%;margin:10px 0";card.append(player);}}catch{}
 }
 pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa & buat MP3":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
-pick.addEventListener("click",()=>{const input=$("url");if(!input||!item.url)return;const source=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;if(platforms[source])setPlatform(source);setMode("link");input.value=item.url;$("analyze")?.click();$("downloadResult")?.scrollIntoView({behavior:"auto",block:"nearest"})});
+pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,"video"));
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
 const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);
