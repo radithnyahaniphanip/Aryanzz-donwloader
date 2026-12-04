@@ -163,6 +163,14 @@ const fallbackHandler = main.slice(main.indexOf("private void handleYouTubePlayb
 assert.ok(fallbackHandler.includes("activityDestroyed || isFinishing() || isDestroyed()"), "Playback fallback must not update a destroyed Activity.");
 assert.ok(fallbackHandler.includes("RejectedExecutionException"), "Playback fallback must handle executor shutdown races without crashing.");
 assert.ok(main.includes("findSameTitleAudiusTrack"));
+assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)"), "Interactive catalogue searches need their own bounded executor so they are not queued behind trending requests.");
+assert.ok(main.includes("private final List<Future<?>> searchTasks = new ArrayList<>()"), "Search requests must be tracked so stale work can be cancelled.");
+assert.ok(main.includes("cancelSearchTasks();") && main.includes("searchTasks.add(searchIo.submit("), "Starting a new search must cancel previous provider requests.");
+assert.ok(main.includes("final String sourceFilter = openverseSourceFilter"), "Each search must use the source filter captured when it started.");
+assert.ok(main.includes("refreshCurrentPagePreservingScroll()"), "Incremental provider results must not reset the user's scroll position.");
+assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"), "Asynchronous UI callbacks must not update a destroyed Activity.");
+assert.ok(main.includes("playbackFallbackAttempted.remove(track.key())"), "A deliberate manual retry must be allowed after an earlier playback fallback attempt.");
+assert.ok(main.includes("searchIo.shutdownNow()"), "Search executor must stop with the Activity lifecycle.");
 assert.ok(main.includes("normalizeTrackTitle"));
 assert.ok(main.includes('sourceLabel(fallback.source)'));
 assert.ok(main.includes("Memutar versi yang cocok dari "));
