@@ -88,6 +88,7 @@ jobs:
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-music-smoke.mjs
           node tests/arya-glass-bento-smoke.mjs
+          node tests/self-hosted-downloader-server-smoke.mjs
           node tests/donghua-api-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
