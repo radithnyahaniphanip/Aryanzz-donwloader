@@ -790,11 +790,26 @@
   async function probeYoutubeTrack(item,info){
     const direct=browserHybridMediaUrl(item.url,item.instance||info.instance);
     if(!direct)return null;
-    const target="/api/youtube/hybrid/file?url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-preflight")+"&instance="+encodeURIComponent(item.instance||info.instance||"")+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video");
+    const instance=item.instance||info.instance||"";
+    const params="url="+encodeURIComponent(direct.href)+"&ext="+encodeURIComponent(item.ext)+"&title="+encodeURIComponent((info.title||"youtube")+"-preflight")+"&instance="+encodeURIComponent(instance)+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video");
+    const target="/api/youtube/hybrid/file?"+params;
+    const browserTarget="/api/youtube/hybrid/browser-file?"+params;
     try{
       const response=await fetch(target+"&probe=1",{cache:"no-store",signal:downloadTimeoutSignal(12000)});
       const check=await response.json().catch(()=>({}));
       if(response.ok&&check.ok)return {target,totalBytes:Number(check.totalBytes)||0,status:Number(check.status)||0,resolvedUrl:check.resolvedUrl||"",resolvedInstance:check.resolvedInstance||"",resolvedProvider:check.resolvedProvider||""};
+    }catch(error){if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");}
+    // Adaptive tracks use the same phone-network fallback as progressive MP4.
+    try{
+      if(!await waitForServiceWorkerController())return null;
+      const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(12000)});
+      if(!browserProbe.ok||browserProbe.status!==206)return null;
+      const contentType=String(browserProbe.headers.get("content-type")||"").toLowerCase();
+      if(contentType.startsWith("text/")||contentType.includes("application/json"))return null;
+      const prefix=new Uint8Array(await browserProbe.arrayBuffer());
+      if(!directMediaSignatureMatches(prefix,item.ext))return null;
+      const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
+      return {target:browserTarget,totalBytes:Number(totalMatch?.[1])||0,status:206,resolvedUrl:direct.href,resolvedInstance:instance,resolvedProvider:"browser",browserStream:true,browserTarget,signatureValid:true};
     }catch(error){if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");}
     return null;
   }
