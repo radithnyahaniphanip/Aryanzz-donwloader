@@ -73,7 +73,7 @@ jobs:
       - name: Probe YouTube Music catalogue (best effort; unofficial interface)
         continue-on-error: true
         run: node tests/ytmusic-live-smoke.mjs
-      - name: Verify YouTube Music official playback handoff
+      - name: Verify YouTube Music official in-app embedded playback
         run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
@@ -254,7 +254,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery with official-player handoff, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music provides official 30-second previews when available and official full-track handoff. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
+          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music provides official 30-second previews when available and loads its official full-track page inside ARYANZZ; full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF
