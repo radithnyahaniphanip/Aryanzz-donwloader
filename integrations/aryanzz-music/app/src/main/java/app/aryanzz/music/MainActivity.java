@@ -751,7 +751,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
         addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("ARYANZZ Music menggabungkan katalog YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan audio lokal. Katalog terbuka menampilkan atribusi serta tautan lisensi. Pemutaran YouTube Music memakai antarmuka internal yang tidak resmi dan dapat berubah sewaktu-waktu.")
+                        .setMessage("ARYANZZ Music menggabungkan penemuan katalog YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan audio lokal. Katalog terbuka menampilkan atribusi serta tautan lisensi. Lagu YouTube Music tanpa stream resmi dibuka melalui pemutar YouTube Music; lagu komersial mengikuti akun dan ketentuan penyedia.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
