@@ -509,9 +509,9 @@ async function downloadSearchResultMp4(item,platform,button,status){
   if(link.origin!==location.origin||link.pathname!=="/api/social-file")
    throw new Error("Tautan MP4 tidak melewati pemeriksa media ARYANZZ.");
   const recordedSource=new URL(link.searchParams.get("source")||"");
-  if(recordedSource.protocol!=="https:"||
+  if(recordedSource.protocol!=="https:"||recordedSource.href!==post.href||
     !allowed[source]?.some(domain=>validHost(recordedSource.hostname.toLowerCase(),domain)))
-   throw new Error("Identitas platform file MP4 tidak sama dengan hasil pencarian.");
+   throw new Error("Tautan sumber file MP4 tidak sama persis dengan hasil pencarian.");
   const probe=new URL(link.href);probe.searchParams.set("probe","1");
   const validation=await fetch(probe.href,{
     signal:AbortSignal.any([ctl.signal,AbortSignal.timeout(18000)]),
@@ -549,10 +549,10 @@ async function saveVerifiedSearchMp3(item,button,feedback){
   const recorded=file.searchParams.get("source");
   let recordedUrl;
   try{recordedUrl=new URL(recorded||"")}catch{throw Error("Bukti tautan sumber asli tidak tersedia.");}
-  if(recordedUrl.protocol!=="https:"||recordedUrl.username||recordedUrl.password||recordedUrl.port||
-    recordedUrl.hostname.toLowerCase()!==original.hostname.toLowerCase()||
+  if(recordedUrl.protocol!=="https:"||recordedUrl.href!==original.href||
+    recordedUrl.username||recordedUrl.password||recordedUrl.port||
     file.searchParams.get("mode")!=="audio"||file.searchParams.get("ext")!=="mp3")
-   throw Error("Identitas sumber atau format MP3 tidak sama dengan hasil pencarian.");
+   throw Error("Tautan sumber atau format MP3 tidak sama persis dengan hasil pencarian.");
   const probe=new URL(file.href);
   probe.searchParams.set("probe","1");
   const result=await fetch(probe.href,{cache:"no-store",
