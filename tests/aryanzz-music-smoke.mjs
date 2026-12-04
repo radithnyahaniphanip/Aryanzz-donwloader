@@ -335,8 +335,9 @@ assert.ok(main.includes("openProviderInApp(address, provider[0])")
 assert.ok(officialPlayer.includes("isAllowedUrl") && officialPlayer.includes("allowedHost")
   &&officialPlayer.includes("MIXED_CONTENT_NEVER_ALLOW")
   &&officialPlayer.includes("setAllowFileAccess(false)")
-  &&officialPlayer.includes("setAllowContentAccess(false)"),
-  "The in-app provider player must enforce HTTPS host allowlists and WebView security settings.");
+  &&officialPlayer.includes("setAllowContentAccess(false)")
+  &&officialPlayer.includes('"jamendo.com"')&&officialPlayer.includes('"freesound.org"'),
+  "The in-app provider player must enforce HTTPS host allowlists and WebView security settings for supported providers.");
 assert.ok(officialPlayer.includes("onYouTubeWatch") || officialPlayer.includes("isYouTubeWatch"),
   "YouTube watch links inside provider search must be converted to the official embedded player.");
 assert.ok(main.includes("addPersonalRecommendations") && main.includes("recommendationSeedArtist")
@@ -345,4 +346,4 @@ assert.ok(main.includes("addPersonalRecommendations") && main.includes("recommen
 assert.ok(main.includes("Player.REPEAT_MODE_ONE") && main.includes('"↻1"'),
   "Repeat controls must cycle through off, repeat-all and repeat-one.");
 
-console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
+console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, in-app official playback, personalized recommendations, repeat modes, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
