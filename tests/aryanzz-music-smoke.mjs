@@ -345,5 +345,18 @@ assert.ok(main.includes("addPersonalRecommendations") && main.includes("recommen
   "Home must show personalized recommendations derived from local listening history and favorites.");
 assert.ok(main.includes("Player.REPEAT_MODE_ONE") && main.includes('"↻1"'),
   "Repeat controls must cycle through off, repeat-all and repeat-one.");
+assert.ok(main.includes("showQueueDialog")&&main.includes("controller.removeMediaItem(index)")
+  &&main.includes("controller.clearMediaItems()"),
+  "The full player must expose a working queue with track selection and removal.");
+assert.ok(main.includes("showPlaybackSpeedDialog")&&main.includes("new PlaybackParameters(speeds[which])")
+  &&main.includes("showSleepTimerDialog")&&main.includes("startSleepTimer")
+  &&main.includes("showVolumeDialog")&&main.includes("controller.setVolume(progress / 100f)"),
+  "The full player must expose speed, sleep timer and volume controls.");
+assert.ok(main.includes("private GradientDrawable glassCard")
+  &&main.includes("Color.argb(232, 75, 55, 47)")
+  &&main.includes('pill("☷  Antrean"')
+  &&main.includes('pill("◷  Timer"'),
+  "The native player should use the glass-card visual layer and expose advanced playback controls.");
+
 
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, in-app official playback, personalized recommendations, repeat modes, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
