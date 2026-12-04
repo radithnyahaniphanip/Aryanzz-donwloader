@@ -494,4 +494,15 @@ public final class YouTubeMusicSource {
         }
         return output.toString(StandardCharsets.UTF_8.name());
     }
+
+    /** Search results keep song rows and album/artist/playlist rows distinct. */
+    public static final class CatalogResults {
+        public final List<MusicTrack> tracks;
+        public final List<MusicCollection> collections;
+
+        public CatalogResults(List<MusicTrack> tracks, List<MusicCollection> collections) {
+            this.tracks = tracks == null ? new ArrayList<>() : tracks;
+            this.collections = collections == null ? new ArrayList<>() : collections;
+        }
+    }
 }
