@@ -499,3 +499,11 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
  .ary-world-chat-sync{display:none}
 }
 @media(prefers-reduced-motion:reduce){.ary-world-chat-rooms button{transition:none}}
+
+/* Shiro video generation controls: style presets and clear provider state. */
+.ary-ai-video-options{display:grid;grid-template-columns:1fr;gap:8px;margin:12px 0;padding:13px;border:1px solid rgba(116,148,197,.26);border-radius:15px;background:rgba(10,25,44,.72)}
+.ary-ai-video-options label{display:block;margin-top:4px;color:#b9cbe5;font-size:11px;font-weight:800}
+.ary-ai-video-options select{width:100%;min-height:42px;padding:9px 11px;border:1px solid rgba(128,157,205,.32);border-radius:10px;background:#13243d;color:#edf4ff;font:600 12px/1.4 system-ui,sans-serif}
+.ary-ai-video-options p{margin:4px 0 0;color:#90a8ca;font-size:10px;line-height:1.55}
+.ary-ai-mode-menu [data-ai-mode="video"]:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:520px){.ary-ai-video-options{padding:11px}}
