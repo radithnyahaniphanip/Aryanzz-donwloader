@@ -4,7 +4,7 @@ import {
  SHIRO_PROFILE_MUTES,isShiroProfileAction,classifyShiroProfileContent,
  classifyShiroAvatarAssessment,recordShiroProfileViolation,shiroProfileState
 } from "../src/shiro-profile-moderation.js";
-import {WORLD_CHAT_COST,classifyWorldChatMessage,handleWorldChat} from "../src/ai-world-chat.js";
+import {WORLD_CHAT_COST,WORLD_CHAT_FREE_DAILY_MESSAGES,WORLD_CHAT_ROOMS,classifyWorldChatMessage,worldChatWibState,handleWorldChat} from "../src/ai-world-chat.js";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 
@@ -23,6 +23,17 @@ assert.equal(classifyShiroAvatarAssessment("SAFE").safe,true);
 assert.equal(classifyShiroAvatarAssessment("hasil tidak jelas").safe,null);
 assert.equal(classifyShiroAvatarAssessment("The image is safe").safe,null,"Ambiguous model output must fail closed.");
 assert.equal(WORLD_CHAT_COST,5);
+assert.equal(WORLD_CHAT_FREE_DAILY_MESSAGES,10);
+assert.deepEqual(WORLD_CHAT_ROOMS.map(room=>room.id),["global","lounge","party","guild"]);
+const beforeOpen=worldChatWibState(Date.parse("2026-12-04T03:59:00+07:00"));
+assert.equal(beforeOpen.open,false);
+assert.equal(beforeOpen.opensAt,Date.parse("2026-12-04T04:00:00+07:00"));
+assert.equal(worldChatWibState(Date.parse("2026-12-04T04:00:00+07:00")).open,true);
+assert.equal(worldChatWibState(Date.parse("2026-12-04T17:59:00+07:00")).open,true);
+const afterClose=worldChatWibState(Date.parse("2026-12-04T18:00:00+07:00"));
+assert.equal(afterClose.open,false);
+assert.equal(afterClose.opensAt,Date.parse("2026-12-05T04:00:00+07:00"));
+assert.equal(afterClose.resetAt,Date.parse("2026-12-05T00:00:00+07:00"));
 assert.equal(classifyWorldChatMessage("Halo semuanya!").ok,true);
 assert.equal(classifyWorldChatMessage("Tautan pornografi xxx").ok,false);
 assert.equal(classifyWorldChatMessage("a".repeat(20)).ok,false);
@@ -74,10 +85,34 @@ const chatResult=await chatPost.json();
 assert.equal(chatResult.ok,true);
 assert.equal(chatResult.cost,5);
 assert.equal(chatResult.balance,995,"Every successful World Chat message must debit exactly 5 Credits.");
-const chatAfter=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"})).json();
+const chatAfter=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"},{},now)).json();
 assert.equal(chatAfter.messages.length,1);
 assert.equal(chatAfter.messages[0].message,"Halo dunia!");
 assert.equal(chatAfter.messages[0].displayName,"Test User");
+assert.equal(chatAfter.access.isFree,true);
+assert.equal(chatAfter.access.daily.remaining,9);
+assert.equal(chatAfter.roomId,"global");
+const partyPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Halo Party!",room:"party"})}),db,{id:"user-1",role:"member"},{},now);
+assert.equal(partyPost.status,200);
+const partyFeed=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat?room=party"),db,{id:"user-1",role:"member"},{},now)).json();
+assert.equal(partyFeed.messages.length,1);
+assert.equal(partyFeed.messages[0].message,"Halo Party!");
+assert.equal(partyFeed.onlineCount,1);
+for(let i=0;i<8;i++){
+ const sent=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Pesan gratis "+i})}),db,{id:"user-1",role:"member"},{},now+i*5000);
+ assert.equal(sent.status,200);
+}
+const dailyBlocked=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Pesan ke-11"})}),db,{id:"user-1",role:"member"},{},now+50000);
+assert.equal(dailyBlocked.status,429);
+assert.equal((await dailyBlocked.json()).code,"WORLD_CHAT_FREE_DAILY_LIMIT");
+const timeBlocked=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Sudah malam"})}),db,{id:"user-1",role:"member"},{},Date.parse("2026-12-03T18:00:00+07:00"));
+assert.equal(timeBlocked.status,403);
+assert.equal((await timeBlocked.json()).code,"WORLD_CHAT_FREE_WINDOW_CLOSED");
+sqlite.exec("INSERT INTO auth_users(id,email,full_name,role,created_at,updated_at) VALUES('paid-1','paid@example.test','Paid User','member',1764720000000,1764720000000)");
+sqlite.exec("INSERT INTO ai_membership_access(user_id,tier,period,expires_at,updated_at,source_order_id) VALUES('paid-1','pro','monthly',1893456000000,1764720000000,'order-paid-1')");
+const paidPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Anggota tetap bisa chat malam"})}),db,{id:"paid-1",role:"member"},{},Date.parse("2026-12-03T22:00:00+07:00"));
+assert.equal(paidPost.status,200,"Paid members must not inherit the free schedule or free daily cap.");
+
 sqlite.close();
 
 const studio=read("src/ai-studio.js");
@@ -99,6 +134,11 @@ assert.ok(worldBrowser.includes("const shouldPoll=!!active&&!document.hidden"),"
 assert.ok(html.includes('data-panel="worldChat"')&&html.includes('id="worldChat"')&&html.includes('/world-chat.js'),"World Chat must be available from Tools and loaded.");
 assert.ok(css.includes("gap:20px")&&css.includes("min-height:54px")&&css.includes(".ary-world-chat[hidden]"),"Chat spacing and hidden panel styling must be present.");
 assert.ok(html.includes("ary-world-chat-gamebar")&&html.includes("GLOBAL LOBBY")&&html.includes("WORLD FEED"),"World Chat must expose its global game-style lobby and message feed.");
+assert.ok(html.includes('data-world-room="global"')&&html.includes('data-world-room="party"')&&html.includes('data-world-room="guild"'),"World Chat must expose selectable global, party and guild-style channels.");
+assert.ok(html.includes('id="worldChatOnlineCount"')&&html.includes('id="worldChatAccess"'),"World Chat must show real room presence and free-window/quota state.");
+assert.ok(worldBrowser.includes("worldChatFreeDaily")===false&&worldBrowser.includes("data-world-room")&&worldBrowser.includes("applyAccess(data.access)"),"World Chat must use server-enforced channel and quota state rather than trusting client-side time.");
+assert.ok(css.includes(".ary-world-chat-rooms")&&css.includes(".ary-world-chat-playerbar"),"MMORPG-inspired channel and player status UI must be styled.");
+
 assert.ok(html.includes('id="worldChatJumpLatest"')&&html.includes('id="worldChatConnection"')&&html.includes('id="worldChatCharCount"'),"World Chat must include the unread, connection and composer status controls.");
 assert.ok(css.includes("aryWorldLobbyPulse")&&css.includes("aryWorldMessageIn")&&css.includes("@media(prefers-reduced-motion:reduce)"),"World Chat animations must be subtle and respect reduced-motion preferences.");
 assert.ok(css.includes(".ary-world-chat-jump")&&css.includes(".ary-world-chat-connection.is-offline")&&css.includes(".ary-world-chat-compose-meta"),"World Chat must style unread, offline and composer states.");
