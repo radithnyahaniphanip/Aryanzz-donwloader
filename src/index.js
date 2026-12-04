@@ -6450,7 +6450,7 @@ const workerHandler = {async fetch(request,env){
     const maintenanceMessage=String(env.ARYANZZ_MAINTENANCE_MESSAGE||"Beberapa layanan ARYANZZ sedang dipelihara. Fitur lain yang tidak terdampak tetap dapat digunakan.").replace(/[<>]/g,"").slice(0,300);
     const maintenance={
       active:maintenanceActive,
-      id:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_ID||env.ARYANZZ_MAINTENANCE_STARTS_AT||env.ARYANZZ_BUILD_VERSION||BUILD_VERSION).slice(0,100):"",
+      id:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_ID||env.ARYANZZ_MAINTENANCE_STARTS_AT||maintenanceMessage).slice(0,100):"",
       message:maintenanceActive?maintenanceMessage:"",
       startsAt:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_STARTS_AT||"").slice(0,40):"",
       endsAt:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_ENDS_AT||"").slice(0,40):""
