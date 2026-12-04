@@ -197,18 +197,20 @@ assert.ok(main.includes('details.append("\\nAtribusi: ").append(track.attributio
 assert.ok(main.includes('details.append("\\nTautan lisensi: ").append(track.licenseUrl)'), "Track source details must expose the license URL.");
 assert.ok(main.includes("ARYANZZ mempertahankan informasi lisensi dan atribusi"), "Copyright messaging must distinguish catalogue metadata from ownership.");
 assert.ok(main.includes("Tautan sumber: "), "Source reference URL must remain visible for provenance.");
-assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."), "Catalogue-only tracks must be clearly distinguished from playable audio.");
+assert.ok(main.includes("Metadata katalog — bukan stream audio penuh."), "Catalogue-only tracks must be clearly distinguished from playable audio.");
 assert.ok(main.includes("showTrackSourceInfo"));
-assert.ok(main.includes("ⓘ Info"));
+assert.ok(main.includes("showTrackActionsDialog(currentTrack)"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
-assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes('playbackLabel = "BUKA YOUTUBE MUSIC RESMI"')
-  &&main.includes("Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi.")
+assert.ok(main.includes("showTrackSourceInfo(track)") && main.includes("Info sumber katalog"));
+assert.ok(main.includes('playbackLabel = "CARI VERSI PENUH · YOUTUBE MUSIC RESMI"')
+  &&main.includes("jika tidak tersedia, gunakan pemutar YouTube Music resmi.")
   &&main.includes('dialog.setPositiveButton("Buka layanan resmi"')
   &&main.includes("openExternalUrl(track.sourceUrl)"),
-  "YouTube Music catalogue entries must show and expose an explicit official-player handoff.");
-assert.ok(main.includes("Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi."),"Catalogue-only results must explain the official full-playback route");
+  "YouTube Music catalogue entries must search for a full-length alternative and expose an explicit official-player handoff.");
+assert.ok(main.includes("Jika tidak ditemukan, gunakan layanan Apple Music resmi.")
+  && main.includes("jika tidak tersedia, gunakan pemutar YouTube Music resmi."),
+  "Catalogue-only results must explain the official full-playback route when no matching stream exists.");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/browse"));
 assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
