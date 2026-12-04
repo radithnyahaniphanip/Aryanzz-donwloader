@@ -506,12 +506,8 @@ async function platformMediaInfo(request,env){
   const expectedEntry=expected&&expected!=="all"?PLATFORM_CATALOG_BY_ID.get(expected):null;
   if(expected&&expected!=="all"&&!expectedEntry)
     return json({ok:false,error:"Platform pilihan tidak ditemukan di katalog ARYANZZ. Periksa ulang tautan atau pilih Semua Platform."},400);
-  if(key==="aio"){
-    if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))
-      return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
-        const original=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-    return original;
-  }
+  if(key==="aio"&&expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))
+    return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
@@ -540,6 +536,10 @@ async function platformMediaInfo(request,env){
       providerReady:heights.length>0||audioAvailable,serverMp4Heights:heights,serverMp3Available:audioAvailable,
       formats,message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
     });
+  }
+
+  if(key==="aio"){
+    return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
 
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
