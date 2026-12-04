@@ -106,8 +106,12 @@ assert.ok(archive.includes('!normalized.contains("/by-nc")'));
 assert.ok(archive.includes("archive.org/download/"));
 assert.ok(archive.includes("choosePlayableFile"));
 assert.ok(main.includes("AppleMusicSource.search"));
-assert.ok(apple.includes('item.optString("previewUrl", "")')&&apple.includes("Apple Music preview")&&apple.includes("30000L"),
- "Apple Music preview URLs must be played inside ARYANZZ when available, with a 30-second preview duration");
+assert.ok(apple.includes('item.optString("previewUrl", "")')&&apple.includes("Apple Music preview")&&apple.includes("30 detik"),
+ "Apple Music preview URLs must be played inside ARYANZZ when supplied by Apple.");
+assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
+ "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
+assert.ok(main.includes('dialog.setPositiveButton("Buka layanan resmi"')&&main.includes("openExternalUrl(track.sourceUrl)"),
+ "Catalogue-only songs must provide an official provider handoff for full playback under the user's provider account.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
 assert.ok(main.includes("activityDestroyed"));
@@ -184,9 +188,9 @@ assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."),
 assert.ok(main.includes("showTrackSourceInfo"));
 assert.ok(main.includes("ⓘ Info"));
 assert.ok(main.includes("Intent.ACTION_VIEW"));
-assert.ok(!main.includes("openTrackSource("),"Tapping an unplayable song must not launch YouTube Music, Apple Music, or a browser");
+assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes("Pemutaran ARYANZZ Music dilakukan di dalam aplikasi."),"Source information must stay inside the app");
+assert.ok(main.includes("Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi."),"Catalogue-only results must explain the official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/player"));
 assert.ok(youtube.includes("?alt=json"));
