@@ -6445,7 +6445,18 @@ const workerHandler = {async fetch(request,env){
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
-  if(url.pathname==="/api/health"&&request.method==="GET")return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api"});
+  if(url.pathname==="/api/health"&&request.method==="GET"){
+    const maintenanceActive=["true","1","on"].includes(String(env.ARYANZZ_MAINTENANCE_MODE||"").trim().toLowerCase());
+    const maintenanceMessage=String(env.ARYANZZ_MAINTENANCE_MESSAGE||"Beberapa layanan ARYANZZ sedang dipelihara. Fitur lain yang tidak terdampak tetap dapat digunakan.").replace(/[<>]/g,"").slice(0,300);
+    const maintenance={
+      active:maintenanceActive,
+      id:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_ID||env.ARYANZZ_MAINTENANCE_STARTS_AT||maintenanceMessage).slice(0,100):"",
+      message:maintenanceActive?maintenanceMessage:"",
+      startsAt:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_STARTS_AT||"").slice(0,40):"",
+      endsAt:maintenanceActive?String(env.ARYANZZ_MAINTENANCE_ENDS_AT||"").slice(0,40):""
+    };
+    return json({ok:true,service:"ARYANZZ",version:"V2",publicVersion:"V2",buildId:env.ARYANZZ_BUILD_VERSION||BUILD_VERSION,securityActive:true,mode:"cloudflare-worker-zero-server-hybrid",directMediaDownload:true,selfHostedDownloader:false,youtubeDownloader:true,youtubeApiKeyConfigured:!!String(env.YOUTUBE_API_KEY||env.YOUTUBE_DATA_API_KEY||"").trim(),cobalt:false,paidYoutubeProvider:false,musicRecognitionConfigured:!!env.AUDD_API_TOKEN,musicFallbackReady:false,musicVideoRecognitionReady:false,platformExtraction:true,platformBackend:"public-free-community-api",maintenance});
+  }
   if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);

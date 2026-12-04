@@ -236,6 +236,27 @@ async function releaseDetailsForVersion(version){
    });
  }catch{return []}
 }
+const MAINTENANCE_STATE_KEY="aryanzz:maintenance-state:v1";
+function readMaintenanceState(){
+ try{const value=JSON.parse(localStorage.getItem(MAINTENANCE_STATE_KEY)||"null");return value&&typeof value==="object"?value:{active:false,id:""}}catch{return {active:false,id:""}}
+}
+function writeMaintenanceState(value){try{localStorage.setItem(MAINTENANCE_STATE_KEY,JSON.stringify(value))}catch{}}
+function checkMaintenance(data){
+ const current=data?.maintenance&&typeof data.maintenance==="object"?data.maintenance:{};
+ const active=current.active===true,previous=readMaintenanceState();
+ if(active){
+  const id=String(current.id||current.startsAt||current.message||"active").slice(0,100);
+  if(!previous.active||previous.id!==id){
+   const message=String(current.message||"Beberapa layanan sedang dipelihara. Layanan yang tidak terdampak tetap dapat digunakan.").slice(0,300);
+   const details=["Status pemeliharaan berasal dari konfigurasi server ARYANZZ.",current.startsAt?"Mulai: "+String(current.startsAt).slice(0,40):"Waktu mulai tidak ditentukan.",current.endsAt?"Perkiraan selesai: "+String(current.endsAt).slice(0,40):"Waktu selesai belum ditentukan."];
+   notifyUpdate("maintenance","Pemeliharaan ARYANZZ berlangsung",message,"maintenance-start-"+id,details);
+  }
+  writeMaintenanceState({active:true,id});
+ }else if(previous.active){
+  notifyUpdate("maintenance","Pemeliharaan ARYANZZ selesai","Status server menyatakan pemeliharaan telah berakhir. Periksa kembali layanan yang sebelumnya terdampak.","maintenance-end-"+String(previous.id||"unknown"),["Pemeriksaan ini berasal dari status server ARYANZZ.","Jika halaman masih bermasalah, muat ulang dan periksa koneksi."]);
+  writeMaintenanceState({active:false,id:""});
+ }
+}
 async function checkVersion(){
  if(checking||updating||document.visibilityState==="hidden")return;
  const now=Date.now();
@@ -246,6 +267,7 @@ async function checkVersion(){
   const response=await fetch("/api/health?version_check="+now,{cache:"no-store",credentials:"same-origin"});
   if(!response.ok)return;
   const data=await response.json();
+  checkMaintenance(data);
   const latest=String(data?.buildId||"").trim();
   if(!/^\d+\.\d+\.\d+$/.test(latest))return;
   if(latest===localVersion){
