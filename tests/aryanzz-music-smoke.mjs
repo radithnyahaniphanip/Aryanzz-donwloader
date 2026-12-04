@@ -224,6 +224,8 @@ assert.ok(service.includes("DefaultDataSource.Factory")&&!service.includes("Reso
 assert.ok(!service.includes("aryanzz-ytmusic")&&!track.includes("aryanzz-ytmusic://"),
   "No custom YouTube extraction scheme may enter the playback pipeline.");
 assert.ok(gradle.includes("media3-exoplayer")&&gradle.includes("media3-session"));
+assert.ok(workflow.includes('if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then')&&workflow.includes("adb uninstall app.aryanzz.tube"),
+  "Debug preview builds must clean-install rather than attempt an upgrade across a different signing certificate.");
 assert.ok(main.includes("/tracks/trending?limit="));
 assert.ok(main.includes("/tracks/search?query="));
 assert.ok(lyrics.includes('BASE_URL + "search?q="'));
