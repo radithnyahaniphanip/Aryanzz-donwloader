@@ -275,7 +275,8 @@ assert.ok(workflow.includes("versionCode=200"));
 assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'), "The live Audius probe must hand a verified stream to the emulator playback test.");
-assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("hint_fragment=\"Tambah streaming URL\"")
+assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("KEYCODE_BACK")
+  &&playbackSmoke.includes("hint_fragment=\"Tambah streaming URL\"")
   &&playbackSmoke.includes("text_fragment=\"Pustaka\"")&&playbackSmoke.includes("ARYANZZ_QA_SAMPLE")
   &&main.includes('addUrl.setContentDescription("Tambah streaming URL")'),
   "Android playback QA must navigate through the accessible Pustaka stream-URL control.");
