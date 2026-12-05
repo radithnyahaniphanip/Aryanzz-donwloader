@@ -1336,7 +1336,7 @@ public final class MainActivity extends ComponentActivity {
                         showTrackSourceInfo(playable);
                     }
                 } else {
-                    toast("Cover atau preview resmi belum ditemukan. Coba cari judulnya di tab Cari.");
+                    toast("Lagu belum ditemukan. Coba cari judulnya di tab Cari.");
                 }
             });
         });
