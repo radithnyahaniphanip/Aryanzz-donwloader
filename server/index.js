@@ -26,7 +26,14 @@ app.use(cors({ origin(origin, cb) {
   return cb(new Error("Origin tidak diizinkan"));
 } }));
 app.use(express.json({ limit: "20kb" }));
-app.use("/api", rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }));
+app.use("/api", rateLimit({
+  windowMs: 60_000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Public health checks must not consume the small budget reserved for actual media work.
+  skip: req => req.originalUrl.split("?")[0] === "/api/health"
+}));
 
 const ALLOWED = ["youtube.com","youtu.be","youtube-nocookie.com","tiktok.com","instagram.com","threads.net","facebook.com","fb.watch","pinterest.com","pin.it","x.com","twitter.com","reddit.com","redd.it","vimeo.com","dailymotion.com","dai.ly","soundcloud.com","twitch.tv","streamable.com","tumblr.com","bilibili.com","b23.tv","vk.com","ok.ru","rutube.ru","likee.video","snapchat.com","imgur.com","bandcamp.com","mixcloud.com","ted.com","archive.org","loom.com","rumble.com","odysee.com","weibo.com","xiaohongshu.com"];
 function validateUrl(raw) {
