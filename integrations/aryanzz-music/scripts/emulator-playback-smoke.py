@@ -122,7 +122,7 @@ if not TRACK_TITLE or not TRACK_ARTIST:
 # Prefer the visible text label, but also accept the parent navigation cell's
 # content description. This keeps the test stable if Android exposes the
 # clickable LinearLayout rather than its child TextView in the accessibility tree.
-search_tab = wait_for_node(text_fragment="Cari", timeout=20)
+search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=20)
 tap_node(search_tab)
 query_field = wait_for_node(
     hint_fragment="Ketik judul lagu atau artis",
@@ -216,7 +216,7 @@ print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist
 
 # Return to the Home tab after the catalogue search before exercising
 # the separate user-supplied HTTPS stream path.
-home_tab = wait_for_node(text_fragment="Beranda", timeout=20)
+home_tab = wait_for_node(text_fragment="Beranda", class_name="android.widget.LinearLayout", timeout=20)
 tap_node(home_tab)
 time.sleep(2)
 # Recover only the emulator launcher ANR overlay; do not dismiss or mask
