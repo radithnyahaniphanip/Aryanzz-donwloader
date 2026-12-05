@@ -84,7 +84,7 @@ try {
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
     return audio && !audio.paused && audio.currentTime > 0.1;
-  }, { timeout: 12000 });
+  }, null, { timeout: 12000 });
   await page.locator("#loadLyricsButton").click();
   await page.waitForFunction(() => document.querySelectorAll("#lyricsContent .lyric-line").length === 2);
   await page.locator("#panelFavorite").click();
@@ -92,7 +92,7 @@ try {
   await page.locator("#results .track-card").nth(1).locator(".track-actions button").nth(1).click();
   assert.equal(await page.locator("#queueCount").textContent(), "2");
 
-  await page.addInitScript(() => { window.prompt = () => "QA Playlist"; });
+  page.on("dialog", dialog => dialog.accept("QA Playlist"));
   await page.locator("#addPlaylistButton").click();
   assert.equal(await page.locator("#playlistCount").textContent(), "1");
 
