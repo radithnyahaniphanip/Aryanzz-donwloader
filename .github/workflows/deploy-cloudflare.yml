@@ -1014,7 +1014,7 @@ jobs:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-threads-user-links.mjs
       - name: Full diagnostic matrix for all dedicated provider choices
-        if: success() && github.event_name == 'push'
+        if: success() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[FULL_PROVIDER_MATRIX]')))
         continue-on-error: true
         timeout-minutes: 18
         env:
