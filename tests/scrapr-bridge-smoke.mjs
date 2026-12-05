@@ -15,10 +15,16 @@ const methodRows=[
  {method:"instagram.save",group:"instagram",inputType:"url",enabled:true},
  {method:"resolver.mediafire",group:"resolver",inputType:"url",enabled:true},
  {method:"youtube.ytmp3",group:"youtube",inputType:"url",enabled:true},
- {method:"bilibili.download",group:"bilibili",inputType:"url",enabled:true}
+ {method:"bilibili.download",group:"bilibili",inputType:"url",enabled:true},
+ {method:"applemusic.download",group:"applemusic",inputType:"url",enabled:true},
+ {method:"pixiv.download",group:"pixiv",inputType:"url",enabled:true},
+ {method:"resolver.pixeldrain",group:"resolver",inputType:"url",enabled:true}
 ];
 assert.deepEqual(scraprMethodCandidates(methodRows,"tiktok").map(x=>x.method),["tiktok.snaptik"]);
 assert.deepEqual(scraprMethodCandidates(methodRows,"mediafire").map(x=>x.method),["resolver.mediafire"]);
+assert.deepEqual(scraprMethodCandidates(methodRows,"applemusic").map(x=>x.method),["applemusic.download"]);
+assert.deepEqual(scraprMethodCandidates(methodRows,"pixiv").map(x=>x.method),["pixiv.download"]);
+assert.deepEqual(scraprMethodCandidates(methodRows,"pixeldrain").map(x=>x.method),["resolver.pixeldrain"]);
 assert.deepEqual(scraprMethodCandidates(methodRows,"youtube"),[],"YouTube must stay on its dedicated official/public pipeline.");
 
 const mockLibrary={
