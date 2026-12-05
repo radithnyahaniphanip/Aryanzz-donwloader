@@ -148,12 +148,29 @@ if (!report.playlists.youtube.results) {
   }
 }
 report.playlists.spotify = await playlistSearch("spotify", "lofi hip hop playlist");
-const spotifyMusic = await requestJson("/api/music/search?query=" + encodeURIComponent("lofi hip hop"), {}, 25000);
+const spotifyMusic = await requestJson("/api/music/search?query=" + encodeURIComponent("Tabola Bale"), {}, 25000);
 const spotifyTracks = Array.isArray(spotifyMusic.data.results) ? spotifyMusic.data.results : Array.isArray(spotifyMusic.data.items) ? spotifyMusic.data.items : [];
 report.playlists.spotifyTrackSearch = { http: spotifyMusic.response.status, ok: spotifyMusic.response.ok && spotifyMusic.data.ok !== false, results: spotifyTracks.length, code: spotifyMusic.data.code || null, source: spotifyMusic.data.source || null, error: spotifyMusic.data.error || null };
 const spotifyUrl = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M";
 const spotifyEmbed = await requestJson("/api/playlist/resolve?url=" + encodeURIComponent(spotifyUrl), {}, 25000);
-report.playlists.spotifyEmbed = { http: spotifyEmbed.response.status, ok: spotifyEmbed.response.ok && spotifyEmbed.data.ok !== false, canDownload: spotifyEmbed.data.canDownload === true, embedAvailable: Boolean(spotifyEmbed.data.embedUrl || spotifyEmbed.data.embedUrl === ""), title: spotifyEmbed.data.title || null, error: spotifyEmbed.data.error || null };
+const spotifyEmbedUrl = "https://open.spotify.com/embed/playlist/37i9dQZF1DXcBWIGoYBM5M";
+let spotifyEmbedHttp = 0;
+try {
+  const response = await fetch(spotifyEmbedUrl, { headers: { accept: "text/html" }, redirect: "follow", cache: "no-store", signal: signal(12000) });
+  spotifyEmbedHttp = response.status;
+  await response.body?.cancel().catch(() => {});
+} catch {}
+report.playlists.spotifyEmbed = {
+  http: spotifyEmbed.response.status,
+  ok: spotifyEmbed.response.ok && spotifyEmbed.data.ok !== false,
+  canDownload: spotifyEmbed.data.canDownload === true,
+  metadataAvailable: Boolean(spotifyEmbed.data.title),
+  officialEmbedUrl: spotifyEmbedUrl,
+  officialEmbedHttp,
+  officialEmbedReady: spotifyEmbedHttp === 200,
+  title: spotifyEmbed.data.title || null,
+  error: spotifyEmbed.data.error || null
+};
 
 console.log("LIVE_SEARCH_PLAYLIST_REPORT " + JSON.stringify(report));
 
