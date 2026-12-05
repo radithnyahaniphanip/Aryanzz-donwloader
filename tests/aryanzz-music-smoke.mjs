@@ -359,9 +359,9 @@ assert.ok(main.includes("searchResultsAutoScrolled")
   "The first online search results should scroll into view without losing the user's scroll position on later updates.");
 
 assert.ok(shazam.includes("mergeAppleArtwork") && shazam.includes("findAppleMatch"),
-  "Shazam chart rows must be enriched with matching Apple Music cover art and official previews.");
+  "Shazam chart rows must be enriched with matching Apple Music cover art and official track links.");
 assert.ok(main.includes("findSameTitleAppleTrack") && main.includes("AppleMusicSource.search(query, 10)"),
-  "Tapping a Shazam chart item must resolve the exact song against Apple's official preview catalogue.");
+  "Tapping a Shazam chart item must resolve the exact song against Apple's official song catalogue.");
 assert.ok(main.includes("GradientDrawable.OVAL") && main.includes("artworkRotation.setDuration(24000L)"),
   "Now Playing must use a circular album cover with a slow rotation while audio is playing.");
 assert.ok(main.includes("visualizerAnimations.add(pulse)") && main.includes("updatePlaybackAnimations()")
