@@ -109,6 +109,7 @@ try{
     headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.222"},
     body:JSON.stringify({url:"https://www.tiktok.com/video/8876543210987654321",expectedPlatform:"tiktok"})
   }),{});
+  if(embedResponse.status!==200)console.error("TIKTOK_EMBED_FALLBACK_DIAGNOSTIC",await embedResponse.clone().text());
   assert.equal(embedResponse.status,200,"public TikTok oEmbed should provide a playback-only fallback");
   const embedInfo=await embedResponse.json();
   assert.equal(embedInfo.providerName,"TikTok Embed Player");
