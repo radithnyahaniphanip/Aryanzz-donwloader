@@ -21,8 +21,8 @@ public final class ShazamSource {
         }
         if (shazam.isEmpty()) return AppleMusicSource.topCharts(limit);
 
-        // Shazam's CSV chart has titles and artists but no cover art or playable preview.
-        // Enrich the chart from Apple's public catalogue feed without extracting audio.
+        // Shazam's CSV chart has titles and artists but no cover art.
+        // Enrich chart entries with artwork and official Apple Music links only.
         try {
             List<MusicTrack> apple = AppleMusicSource.topCharts(limit);
             if (!apple.isEmpty()) return mergeAppleArtwork(shazam, apple);
@@ -41,9 +41,7 @@ public final class ShazamSource {
                 enriched.add(chartTrack);
                 continue;
             }
-            String provider = match.playableUrl().isEmpty()
-                    ? "Shazam Charts Indonesia · Apple Music catalog"
-                    : "Shazam Charts Indonesia · Apple Music preview 30 detik";
+            String provider = "Shazam Charts Indonesia · Apple Music";
             enriched.add(new MusicTrack(match.id, match.title, match.artist, match.album,
                     match.artworkUrl, match.streamUrl, "apple_catalog", match.sourceUrl,
                     match.durationMs, false, provider, "", "", ""));

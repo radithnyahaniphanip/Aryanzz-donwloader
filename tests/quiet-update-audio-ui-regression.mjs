@@ -19,19 +19,19 @@ const musicMaintenanceCss=read("public/aryanzz-music-maintenance.css");
 assert.ok(home.includes('href="/youtube-app.html"')
  && home.includes('id="aryanzzMusicShortcut"')
  && home.includes("<b>ARYANZZ Music</b>")
+ && home.includes("Aplikasi musik · sedang disempurnakan")
  && !home.includes('<dialog id="aryanzzMusicDialog"')
- && !home.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
- "The homepage must link directly to the public ARYANZZ Music landing page and remove the obsolete maintenance dialog");
-assert.ok(tubeLanding.includes('<meta name="robots" content="index,follow">')
- && tubeLanding.includes("<title>ARYANZZ Music — Pemutar Musik Android</title>")
- && tubeLanding.includes('<h1 id="musicTitle">')
- && tubeLanding.includes('id="downloadButton"')
- && tubeLanding.includes('fetch("/api/tube/update"')
- && tubeLanding.includes('target.pathname !== "/api/tube/apk"')
- && !tubeLanding.includes("github.com/releases/download"),
- "The public Music landing page must show the verified release action without exposing a raw APK asset URL");
+ "The homepage must identify ARYANZZ Music as under development and avoid obsolete app shortcuts");
+assert.ok(tubeLanding.includes('<meta name="robots" content="noindex,nofollow">')
+ && tubeLanding.includes("<title>ARYANZZ Music — Dalam Perbaikan</title>")
+ && tubeLanding.includes("<h1>ARYANZZ Music</h1>")
+ && tubeLanding.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+ && !tubeLanding.includes("downloadButton")
+ && !tubeLanding.includes("/api/tube/apk")
+ && !tubeLanding.includes("github.com"),
+ "The Music landing page must remain maintenance-only without a public APK action");
 
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");

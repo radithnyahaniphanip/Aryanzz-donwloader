@@ -874,11 +874,11 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-release-smoke.mjs
-      - name: Verify ARYANZZ Music landing and verified public distribution
+      - name: Verify ARYANZZ Music remains in development mode
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
-          MUSIC_EXPECT_PUBLIC: "true"
+          MUSIC_EXPECT_PUBLIC: "false"
         run: node tests/live-tube-private-smoke.mjs
       - name: Verify live Donghua catalogue, metadata, posters and episode servers
         env:

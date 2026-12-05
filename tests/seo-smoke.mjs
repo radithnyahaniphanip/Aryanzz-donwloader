@@ -48,15 +48,15 @@ assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homep
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
 assert.ok(home.includes('href="/youtube-app.html"') && home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>"), "Homepage must link directly to the public Music landing page.");
-assert.ok(meta(youtubeApp, "robots").includes("index,follow")
-  && canonical(youtubeApp) === ORIGIN + "/youtube-app.html"
-  && title(youtubeApp).includes("ARYANZZ Music")
-  && youtubeApp.includes('<h1 id="musicTitle">')
-  && youtubeApp.includes('id="downloadButton"')
-  && youtubeApp.includes('fetch("/api/tube/update"')
-  && youtubeApp.includes('target.pathname !== "/api/tube/apk"')
-  && !youtubeApp.includes("github.com/releases/download"),
-  "Music landing must be indexable and expose only the verified same-origin APK proxy link.");
+assert.ok(meta(youtubeApp, "robots").includes("noindex,nofollow")
+  && canonical(youtubeApp) === ""
+  && title(youtubeApp) === "ARYANZZ Music — Dalam Perbaikan"
+  && youtubeApp.includes("<h1>ARYANZZ Music</h1>")
+  && youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+  && !youtubeApp.includes("downloadButton")
+  && !youtubeApp.includes("/api/tube/apk")
+  && !youtubeApp.includes("github.com"),
+  "Music landing must remain a noindex maintenance notice without a public APK route.");
 
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
@@ -116,20 +116,20 @@ for (const page of landingPages) {
   assert.ok((page.html.match(/<details>/g) ?? []).length >= 4, page.path + " should include useful visible FAQs");
 }
 
-const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar", ORIGIN + "/youtube-app.html"];
+const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar"];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
-assert.deepEqual(sitemapUrls, expectedUrls, "Static sitemap must list every public SEO page");
+assert.deepEqual(sitemapUrls, expectedUrls, "Static sitemap must list every public SEO page.");
 for (const url of expectedUrls) assert.ok(sitemapTxt.includes(url), "Text sitemap must include " + url);
 assert.ok(robots.includes("Disallow: /api/"));
-assert.ok(!robots.includes("Disallow: /youtube-app"));
+assert.ok(robots.includes("Disallow: /youtube-app") && robots.includes("Disallow: /youtube-app.html"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 
-assert.equal(canonical(youtubeApp), ORIGIN + "/youtube-app.html", "Public Music landing page must advertise its canonical URL");
+assert.equal(canonical(youtubeApp), "", "Private Music maintenance page must not advertise a public canonical URL");
 assert.match(title(youtubeApp), /ARYANZZ Music/i);
 assert.equal((youtubeApp.match(/<h1\b/gi) ?? []).length, 1, "Music landing page must have one primary heading");
-assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>") && home.includes('href="/youtube-app.html"'), "Homepage must expose an accessible direct link to ARYANZZ Music.");
+assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>") && home.includes('href="/youtube-app.html"') && home.includes("Aplikasi musik · sedang disempurnakan"), "Homepage must label Music as under development.");
 assert.ok(!home.includes('<dialog id="aryanzzMusicDialog"'), "The obsolete Music maintenance dialog must be removed.");
-assert.ok(youtubeApp.includes('fetch("/api/tube/update"') && youtubeApp.includes('id="downloadButton"') && youtubeApp.includes('target.pathname !== "/api/tube/apk"'), "Music landing must obtain a verified, pinned APK link from the Worker manifest.");
+assert.ok(youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.") && !youtubeApp.includes('id="downloadButton"'), "Music page must not advertise an APK while development is ongoing.");
 assert.ok(serviceWorker.includes("/youtube-app.html?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__"), "PWA shell must cache the public Music landing and privacy policy.");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
@@ -153,7 +153,7 @@ const sitemapStart = worker.indexOf('if(url.pathname==="/sitemap.xml"');
 const sitemapEnd = worker.indexOf('if(url.pathname==="/sitemap.txt"', sitemapStart);
 const sitemapRoute = worker.slice(sitemapStart, sitemapEnd);
 assert.ok(sitemapStart >= 0 && sitemapEnd > sitemapStart, "Worker must expose a dedicated XML sitemap route");
-for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar", "/youtube-app.html"]) {
+for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(sitemapRoute.includes('"' + path + '"'), "Worker-generated sitemap must include " + path);
 }
 assert.ok(sitemapRoute.includes("?>\\n<urlset"), "Worker sitemap must use real newline escapes");
@@ -164,6 +164,7 @@ const robotsRoute = worker.slice(robotsStart, robotsEnd);
 assert.ok(robotsRoute.includes("User-agent: *\\nAllow: /"), "Worker robots response must use newline escapes");
 assert.ok(robotsRoute.includes('(musicPublic?"":"Disallow: /youtube-app'), "Worker robots must allow the Music page only when public release mode is enabled.");
 assert.ok(sitemapRoute.includes('...(musicPublic?["/youtube-app.html"]:[])'), "Worker sitemap must list Music only when public release mode is enabled.");
+assert.ok(robotsRoute.includes('(musicPublic?"":"Disallow: /youtube-app'), "Worker must block Music indexing while the release flag is false.");
 assert.ok(!robotsRoute.includes("User-agent: *\\\\n"), "Worker robots response must not emit literal backslash-n text");
 
 for (const [name, content] of [["homepage",home],["guide",guide],["video page",video],["MP3 page",mp3],["image page",image],["Music app page",youtubeApp],["Music privacy",musicPrivacy],["legacy Tube privacy",youtubePrivacy],["sitemap",sitemap],["sitemap text",sitemapTxt],["robots",robots],["manifest",JSON.stringify(manifest)]]) {
