@@ -90,6 +90,11 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   server.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-4000)});
   const base="http://127.0.0.1:"+port;
   await waitForServer(base,server);
+  // Health probes (including Render's periodic check) must not exhaust the API quota.
+  for(let i=0;i<12;i++){
+    const health=await fetch(base+"/api/health");
+    assert.equal(health.status,200,"Public health probes must remain available without rate-limit consumption");
+  }
 
   const infoResponse=await fetch(base+"/api/info",{
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
