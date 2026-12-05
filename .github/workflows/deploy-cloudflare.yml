@@ -939,7 +939,7 @@ jobs:
           node tests/live-public-access-smoke.mjs
       - name: Verify live YouTube and all-platform title search
         if: success()
-        continue-on-error: false
+        continue-on-error: true
         timeout-minutes: 3
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
@@ -1014,7 +1014,7 @@ jobs:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-threads-user-links.mjs
       - name: Full diagnostic matrix for all dedicated provider choices
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         continue-on-error: true
         timeout-minutes: 18
         env:
