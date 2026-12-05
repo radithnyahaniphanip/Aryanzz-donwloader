@@ -40,9 +40,17 @@ function probe(file){
 }
 
 try{
-  const fakeScript=`#!/usr/bin/env node
+  const dockerfile=await readFile(path.join(root,"Dockerfile"),"utf8");
+assert.match(dockerfile,/FROM node:22-bookworm-slim/,"Render backend must provide a supported Node.js 22 runtime for yt-dlp EJS");
+assert.match(dockerfile,/yt-dlp-ejs/,"Render backend must install yt-dlp-ejs for full YouTube JavaScript challenge support");
+
+const fakeScript=`#!/usr/bin/env node
 const {spawnSync}=require("node:child_process");
 const args=process.argv.slice(2);
+if(args[0]!=="--no-js-runtimes"||args[1]!=="--js-runtimes"||args[2]!=="node"){
+  console.error("yt-dlp must use the configured Node.js JavaScript runtime");
+  process.exit(2);
+}
 if(args.includes("--dump-single-json")){
   process.stdout.write(JSON.stringify({
     title:"ARYANZZ Test Clip",extractor_key:"Test",duration:2,
@@ -71,7 +79,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   const port=await freePort();
   server=spawn(process.execPath,["server/index.js"],{
     cwd:root,
-    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,ALLOWED_ORIGINS:"*"},
+    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,YTDLP_JS_RUNTIME:"node",ALLOWED_ORIGINS:"*"},
     stdio:["ignore","pipe","pipe"]
   });
   let stdout="",stderr="";
