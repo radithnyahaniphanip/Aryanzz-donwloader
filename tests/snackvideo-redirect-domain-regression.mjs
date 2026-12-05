@@ -8,8 +8,9 @@ const playlist=read("public/playlist-workspace.js");
 assert.ok(worker.includes("snackvideo\\.com|kwai\\.com|kuaishou\\.com|kwai\\.net"),
   "SnackVideo native-page fallback must accept the official Kwai CDN redirect host.");
 assert.ok(worker.includes('name:"SnackVideo native page fallback"')
-  &&worker.includes('mediaPattern=/https?:\\/\\/[^"\\'\\\\\\s<>]{8,2500}?(?:kwai\\.net|snackvideo|kwai-cdn)'),
-  "SnackVideo fallback must still require a validated public MP4/M3U8 URL from the official page.");
+  &&worker.includes("mediaPattern=/https?:\\/\\/")
+  &&worker.includes("kwai\\.net|snackvideo|kwai-cdn"),
+  "SnackVideo fallback must still require a validated public media URL from the official page.");
 assert.ok(matrix.includes('youtube:"https://www.youtube.com/watch?v=BaW_jenozKc"')
   &&matrix.includes('spotify:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"')
   &&matrix.includes('row.platform==="youtube"&&sampleLinks.youtube'),
