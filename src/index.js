@@ -484,7 +484,7 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
   try{
     const endpoint=new URL("https://open.spotify.com/oembed");
     endpoint.searchParams.set("url",externalUrl);
-    const response=await fetch(endpoint.href,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(5000)});
+    const response=await fetch(endpoint.href,{headers:{accept:"application/json","x-goog-api-key":apiKey},cache:"no-store",signal:AbortSignal.timeout(5000)});
     if(response.ok){
       const data=await response.json().catch(()=>({}));
       title=String(data.title||title).slice(0,300);
@@ -1829,7 +1829,7 @@ async function youtubeDataApiSearch(query,env={},request=null,timeoutMs=8500){
   const endpoint=new URL("https://www.googleapis.com/youtube/v3/search");
   for(const [name,value] of Object.entries({
     part:"snippet",type:"video",maxResults:"20",q:normalized,
-    regionCode:"ID",relevanceLanguage:"id",safeSearch:"moderate",videoEmbeddable:"true",key:apiKey
+    regionCode:"ID",relevanceLanguage:"id",safeSearch:"moderate",videoEmbeddable:"true"
   }))endpoint.searchParams.set(name,value);
   try{
     const response=await fetch(endpoint.href,{
