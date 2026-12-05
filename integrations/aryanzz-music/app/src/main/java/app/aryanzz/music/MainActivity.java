@@ -2230,16 +2230,18 @@ public final class MainActivity extends ComponentActivity {
         if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
             details.append("\n\nTautan sumber: ").append(track.sourceUrl);
         }
+        boolean officialPlayerAvailable = InAppOfficialPlayerActivity.supportsTrack(
+                track.source, track.sourceUrl, track.id);
         details.append("\n\nStatus audio: ")
-                .append(track.playableUrl().isEmpty()
-                        ? "Katalog saja — audio tidak tersedia untuk diputar."
-                        : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
-        details.append("\n\nPemutaran langsung di ARYANZZ hanya aktif jika sumber menyediakan stream yang boleh diputar.");
-        details.append(" Untuk katalog komersial, ARYANZZ memuat pemutar resmi di dalam aplikasi; akses penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
+                .append(!track.playableUrl().isEmpty()
+                        ? "Stream langsung tersedia."
+                        : officialPlayerAvailable
+                        ? "Pemutar resmi tersedia di dalam ARYANZZ."
+                        : "Katalog saja — audio tidak tersedia untuk diputar.");
         if ("youtube_music".equals(track.source)) {
             details.append(" Video musik dimuat memakai pemutar resmi YouTube yang disematkan di halaman ARYANZZ. ARYANZZ tidak mengekstrak audio atau mengunduh stream YouTube; dukungan background mengikuti batasan pemutar resmi.");
         } else if ("apple_catalog".equals(track.source)) {
-            details.append(" Halaman lagu Apple Music dibuka di dalam ARYANZZ. Pemutaran penuh memerlukan akses Apple Music yang sesuai; preview resmi tetap dibatasi durasi yang disediakan Apple.");
+            details.append(" Halaman lagu Apple Music dibuka di dalam ARYANZZ. Pemutaran penuh mengikuti akses akun, wilayah, dan ketentuan Apple Music.");
         }
         details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi dari sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
