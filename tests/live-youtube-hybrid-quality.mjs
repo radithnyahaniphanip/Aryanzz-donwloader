@@ -162,7 +162,8 @@ if (audioFormat) {
 
 const low = report.qualities.find(item => item.height === 480 && item.status === "source-stream-probe-passed");
 if (low) {
-  const format = videoFormats.find(item => Number(item.height) === 480 && (item.videoOnly === false || audioFormats.length));
+  const format = videoFormats.find(item => Number(item.height) === 480 && item.ext === "mp4" && (item.videoOnly === false || audioFormats.some(audio => audio.instance && audio.instance === item.instance)))
+    || videoFormats.find(item => Number(item.height) === 480 && item.ext === "mp4" && item.videoOnly === false);
   if (format) {
     const dir = mkdtempSync(join(tmpdir(), "aryanzz-live-480-"));
     try {
@@ -198,7 +199,7 @@ if (low) {
       rmSync(dir, { recursive: true, force: true });
     }
   } else {
-    report.full480Download = { status: "not-run", reason: "No 480p MP4 format with an audio path was returned." };
+    report.full480Download = { status: "failed", error: "No 480p MP4 source with a matching audio track or embedded audio was returned." };
   }
 } else {
   report.full480Download = { status: "not-run", reason: "This YouTube source does not expose a verified 480p MP4 stream." };
@@ -250,6 +251,6 @@ report.downloadableWithinWorkerCap = report.qualities.map(item => ({ height: ite
 console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify(report));
 const failed = report.qualities.filter(item => item.status !== "source-stream-probe-passed");
 if (failed.length) throw new Error("One or more MP4 source qualities failed live stream verification: " + failed.map(item => item.height + "p").join(", "));
-if (report.full480Download?.status === "failed") throw new Error("Full 480p MP4 download/mux failed: " + report.full480Download.error);
+if (report.full480Download?.status !== "passed") throw new Error("Full 480p MP4 download/mux did not pass: " + String(report.full480Download?.error || report.full480Download?.reason || report.full480Download?.status));
 if (report.audioTrackProbe.status === "failed") throw new Error("Hybrid audio track failed live stream verification.");
-if (report.fullMp3Download?.status === "failed") throw new Error("Full MP3 download/conversion failed: " + report.fullMp3Download.error);
+if (report.fullMp3Download?.status !== "passed") throw new Error("Full MP3 download/conversion did not pass: " + String(report.fullMp3Download?.error || report.fullMp3Download?.reason || report.fullMp3Download?.status));
