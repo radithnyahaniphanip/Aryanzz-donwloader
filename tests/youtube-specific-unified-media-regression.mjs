@@ -7,7 +7,7 @@ const worker=read("src/index.js");
 assert.ok(ui.includes("YOUTUBE_SERVER_VERIFICATION_REQUIRED"),"Server anti-bot verification must not be misreported as a private video");
 assert.ok(ui.includes("function youtubeCandidateQualityOrder")&&ui.includes("function youtubeRestoredMp4Formats"),
  "Native MP4 formats must be ranked and restored from actual provider metadata");
-assert.ok(ui.includes("function downloadServerMp4")&&ui.includes("function downloadSelfHostedFile")&&ui.includes('target.searchParams.set("mode",mode==="audio"?"audio":"video")'),
+assert.ok(ui.includes("function downloadServerMp4")&&ui.includes("function downloadSelfHostedFile")&&ui.includes('/api/youtube/server/mp4/jobs')&&ui.includes('/api/youtube/server/audio/jobs')&&ui.includes("handoffDownloadToChrome(container,fileUrl,filename"),
  "If a public native stream is unavailable, the downloader may use only the configured same-origin yt-dlp + FFmpeg backend");
 assert.ok(!ui.includes("/api/scrapr/"),
  "The YouTube UI must not route media requests through Scrapr endpoints");

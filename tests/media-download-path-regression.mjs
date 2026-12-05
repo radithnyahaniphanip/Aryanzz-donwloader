@@ -8,6 +8,8 @@ const playlist=read("public/playlist-workspace.js");
 const mp3=read("public/audio-direct-mp3.js");
 const worker=read("src/index.js");
 const backend=read("server/index.js");
+const youtubeBridge=read("src/scrapr-youtube.js");
+const youtubeAudio=read("integrations/scrapr-bridge/youtube-audio.cjs");
 
 const helperStart=search.indexOf("function inspectSearchResultInDownloader(");
 const helperEnd=search.indexOf("// The Search result MP4 action",helperStart);
@@ -74,10 +76,14 @@ assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
   worker.includes('url.pathname==="/api/scrapr/resolve"')&&
   worker.includes("verified:false,providerVerified:false"),
   "Scrapr may supply candidates only; the Worker still validates actual MP4/MP3 bytes through the same-origin media proxy");
-assert.ok(downloader.includes('target.searchParams.set("bitrate",String([128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192))'),
-  "The selected MP3 bitrate must be included in the native Chrome download URL");
+assert.ok(downloader.includes("const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality}")&&downloader.includes("body:JSON.stringify(payload)"),
+  "The selected MP3 bitrate must be included in the same-origin Railway job-creation POST body");
+assert.ok(youtubeBridge.includes("payload = {videoId,bitrate}")&&youtubeBridge.includes("/youtube/audio/jobs"),
+  "The Cloudflare Worker must forward the selected MP3 bitrate to the authenticated Railway audio job");
+assert.ok(youtubeAudio.includes('job.bitrate+"K"')&&youtubeAudio.includes('--audio-format","mp3"'),
+  "The Railway audio worker must apply the selected bitrate when creating the MP3");
 assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
-  "The Cloudflare Worker must forward the selected MP3 bitrate to Render");
+  "The legacy configured platform backend must preserve the selected MP3 bitrate");
 assert.ok(backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
   "The Render backend must extract audio-only and apply the requested MP3 bitrate");
 assert.ok(backend.includes('"--format",`bv[height=${height}]+ba/b[height=${height}]`')
