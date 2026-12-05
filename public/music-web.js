@@ -515,6 +515,7 @@
       AUDIO.load();
       $("playButton").disabled = false;
       $("seekBar").disabled = false;
+      $("volumeBar").disabled = false;
       try {
         await AUDIO.play();
         $("playButton").textContent = "Ⅱ";
@@ -531,10 +532,14 @@
       $("playButton").disabled = true;
       $("playButton").textContent = "▣";
       $("seekBar").disabled = true;
+      $("volumeBar").disabled = true;
       $("elapsedTime").textContent = "—";
       $("durationTime").textContent = "—";
       $("searchStatus").textContent = "Pemutar resmi " + track.provider + " dimuat di dalam ARYANZZ. Gunakan kontrol dari penyedia.";
     } else {
+      $("playButton").disabled = true;
+      $("seekBar").disabled = true;
+      $("volumeBar").disabled = true;
       toast("Sumber ini hanya menyediakan katalog, bukan audio yang dapat diputar.");
     }
     renderResults();
