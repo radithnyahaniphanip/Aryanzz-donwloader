@@ -140,6 +140,7 @@ jobs:
         run: |
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-music-smoke.mjs
+          node tests/aryanzz-music-web-smoke.mjs
           node tests/arya-glass-bento-smoke.mjs
           node tests/self-hosted-downloader-server-smoke.mjs
           node tests/donghua-api-smoke.mjs
