@@ -86,7 +86,7 @@ async function verifiedBandcampMp3Fallback(source,status){
  if(!(host==="bandcamp.com"||host.endsWith(".bandcamp.com")))return false;
  const data=await jsonRequest("/api/platform/info",{
   method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({url:source,expectedPlatform:"bandcamp",fast:false})
+  body:JSON.stringify({url:source,expectedPlatform:"bandcamp",fast:true})
  });
  if(data.platform!=="bandcamp"||!Array.isArray(data.formats))return false;
  for(const file of data.formats){
@@ -121,16 +121,27 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
  if(status){status.classList?.remove?.("is-ready","warning");status.textContent="Memeriksa apakah sumber menyediakan file MP3 asli…";}
  if(typeof onProgress==="function")onProgress({percent:10,stage:"verifying"});
  try{
-  const data=await jsonRequest("/api/platform/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:source,fast:false})});
-  const candidates=(Array.isArray(data.formats)?data.formats:[]).filter(f=>f.mode==="audio"&&f.verified===true&&f.ext==="mp3"&&f.mimeType==="audio/mpeg"&&f.downloadUrl);
-  let verified=null;
-  for(const file of candidates.slice(0,4)){
-   let url,sourceUrl;try{url=new URL(file.downloadUrl);sourceUrl=new URL(url.searchParams.get("source")||"");}catch{continue;}
-   if(url.origin!==location.origin||url.pathname!=="/api/social-file"||sourceUrl.hostname.toLowerCase()!==new URL(source).hostname.toLowerCase()||url.searchParams.get("mode")!=="audio"||url.searchParams.get("ext")!=="mp3")continue;
-   const probe=new URL(url.href);probe.searchParams.set("probe","1");
-   const proof=await jsonRequest(probe.href);
-   if(proof.valid===true&&proof.mimeType==="audio/mpeg"&&proof.extension==="mp3"){verified={url:url.href,title:data.title||"Audio MP3"};break;}
+  const requestInfo=fast=>jsonRequest("/api/platform/info",{
+   method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({url:source,fast}),
+   signal:AbortSignal.timeout(fast?18000:35000)
+  });
+  let data=await requestInfo(true);
+  let candidates=(Array.isArray(data.formats)?data.formats:[]).filter(f=>f.mode==="audio"&&f.verified===true&&f.ext==="mp3"&&f.mimeType==="audio/mpeg"&&f.downloadUrl);
+  if(!candidates.length){
+   data=await requestInfo(false);
+   candidates=(Array.isArray(data.formats)?data.formats:[]).filter(f=>f.mode==="audio"&&f.verified===true&&f.ext==="mp3"&&f.mimeType==="audio/mpeg"&&f.downloadUrl);
   }
+  const proofs=await Promise.all(candidates.slice(0,3).map(async file=>{
+   let url,sourceUrl;try{url=new URL(file.downloadUrl);sourceUrl=new URL(url.searchParams.get("source")||"");}catch{return null;}
+   if(url.origin!==location.origin||url.pathname!=="/api/social-file"||sourceUrl.hostname.toLowerCase()!==new URL(source).hostname.toLowerCase()||url.searchParams.get("mode")!=="audio"||url.searchParams.get("ext")!=="mp3")return null;
+   const probe=new URL(url.href);probe.searchParams.set("probe","1");
+   try{
+    const proof=await jsonRequest(probe.href,{signal:AbortSignal.timeout(12000)});
+    return proof.valid===true&&proof.mimeType==="audio/mpeg"&&proof.extension==="mp3"?{url:url.href,title:data.title||"Audio MP3"}:null;
+   }catch{return null;}
+  }));
+  const verified=proofs.find(Boolean)||null;
   if(!verified&&await verifiedBandcampMp3Fallback(source,status)){if(button)button.textContent="⬇ Unduh MP3 lagi";return true;}
   if(!verified)throw Error("Sumber tidak menyediakan MP3 asli yang lolos pemeriksaan. ARYANZZ tidak akan mengubah metadata katalog menjadi file palsu.");
   if(status){status.replaceChildren();status.classList.add("is-ready");const preview=new URL(verified.url);preview.searchParams.set("preview","1");mountPlayer(status,preview.href,{title:verified.title,platform:new URL(source).hostname});}
