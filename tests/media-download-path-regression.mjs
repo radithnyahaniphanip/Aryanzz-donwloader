@@ -78,5 +78,10 @@ assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
   "The Cloudflare Worker must forward the selected MP3 bitrate to Render");
 assert.ok(backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
   "The Render backend must extract audio-only and apply the requested MP3 bitrate");
+assert.ok(mp3.includes("let data,deepAttempted=false")&&
+  mp3.includes("try{data=await requestInfo(true);}")&&
+  mp3.includes("catch{")&&mp3.includes("data=await requestInfo(false);")&&
+  mp3.includes("if(!candidates.length&&!deepAttempted)"),
+  "A fast MP3 metadata timeout or provider throttle must trigger exactly one full extraction fallback");
 
 console.log("ARYANZZ media path regression passed: direct links, playlist handoff, title search fallback, verified MP4 and honest MP3 availability.");

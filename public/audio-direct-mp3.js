@@ -126,9 +126,15 @@ async function download(raw,button,status,bitrate=192,onProgress=null){
    body:JSON.stringify({url:source,fast}),
    signal:AbortSignal.timeout(fast?18000:35000)
   });
-  let data=await requestInfo(true);
+  let data,deepAttempted=false;
+  try{data=await requestInfo(true);}
+  catch{
+   // A fast timeout or provider throttle must not prevent one full extraction attempt.
+   data=await requestInfo(false);
+   deepAttempted=true;
+  }
   let candidates=(Array.isArray(data.formats)?data.formats:[]).filter(f=>f.mode==="audio"&&f.verified===true&&f.ext==="mp3"&&f.mimeType==="audio/mpeg"&&f.downloadUrl);
-  if(!candidates.length){
+  if(!candidates.length&&!deepAttempted){
    data=await requestInfo(false);
    candidates=(Array.isArray(data.formats)?data.formats:[]).filter(f=>f.mode==="audio"&&f.verified===true&&f.ext==="mp3"&&f.mimeType==="audio/mpeg"&&f.downloadUrl);
   }
