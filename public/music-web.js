@@ -46,6 +46,11 @@
       return url.href;
     } catch { return ""; }
   }
+  function safeStreamUrl(value, local = false) {
+    const raw = String(value || "");
+    if (local && raw.startsWith("blob:")) return raw;
+    return secureUrl(raw);
+  }
   function encode(value) { return encodeURIComponent(String(value || "")); }
   function timeLabel(seconds) {
     const n = Number(seconds);
@@ -82,7 +87,7 @@
       artwork: secureUrl(data.artwork || data.thumbnail || ""),
       source: text(data.source || "unknown", 32),
       provider: text(data.provider || data.source || "Music source", 80),
-      streamUrl: secureUrl(data.streamUrl || ""),
+      streamUrl: safeStreamUrl(data.streamUrl || "", Boolean(data.local)),
       sourceUrl: secureUrl(data.sourceUrl || data.url || ""),
       embedUrl: secureUrl(data.embedUrl || ""),
       duration: Math.max(0, Number(data.duration) || 0),
