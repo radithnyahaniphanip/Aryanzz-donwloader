@@ -71,9 +71,19 @@ export function createTikwmClient({
         data=await request();
       }
 
-      cache.set(key,{data,expiresAt:now()+Math.max(0,cacheTtlMs)});
-      while(cache.size>Math.max(1,maxCacheEntries)){
-        cache.delete(cache.keys().next().value);
+      const hasMedia=(
+        (Array.isArray(data.images)&&data.images.length>0)
+        ||(Array.isArray(data.media)&&data.media.some(group=>Array.isArray(group?.variants)&&group.variants.length>0))
+        ||(Array.isArray(data.downloads)&&data.downloads.length>0)
+        ||["hdplay","play","wmplay"].some(field=>typeof data[field]==="string"&&/^https:\/\//i.test(data[field]))
+      );
+      // Do not cache a successful metadata response that contains no media.
+      // Photo Mode can become available through a later provider response.
+      if(hasMedia){
+        cache.set(key,{data,expiresAt:now()+Math.max(0,cacheTtlMs)});
+        while(cache.size>Math.max(1,maxCacheEntries)){
+          cache.delete(cache.keys().next().value);
+        }
       }
       return data;
     });
