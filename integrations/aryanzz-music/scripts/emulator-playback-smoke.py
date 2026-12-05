@@ -215,10 +215,11 @@ if not search_playing:
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
 # The full player intentionally hides bottom navigation on short screens.
-# Return to Home, then use the stable Pustaka navigation cell and its URL action.
-back_button = wait_for_node(text_fragment="Kembali", class_name="android.widget.TextView", timeout=20)
-tap_node(back_button)
+# Use Android Back, which maps to MainActivity.onBackPressed(), rather than
+# relying on a decorative TextView being exposed by every UIAutomator version.
+subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True, timeout=15)
 time.sleep(2)
+wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
 # Recover only the emulator launcher ANR overlay; do not dismiss or mask
 # an ARYANZZ process crash.
 recover_launcher_anr()
