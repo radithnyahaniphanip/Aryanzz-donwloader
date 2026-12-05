@@ -257,7 +257,14 @@ jobs:
       - name: Read ARYANZZ Music public-release gate
         id: music-release-gate
         run: |
-          if grep -Eq '^[[:space:]]*ARYANZZ_MUSIC_PUBLIC_RELEASE[[:space:]]*=[[:space:]]*"true"[[:space:]]*
+          if grep -Fq 'ARYANZZ_MUSIC_PUBLIC_RELEASE = "true"' wrangler.toml; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish verified ARYANZZ Music release
+        if: github.ref == 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release' && steps.music-release-gate.outputs.enabled == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
