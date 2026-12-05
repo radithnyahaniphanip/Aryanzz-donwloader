@@ -52,10 +52,10 @@ export function createTikwmClient({
         const message=String(payload?.msg||payload?.message||"respons tidak berisi data media").slice(0,120);
         if(!response.ok||!payload||Number(payload.code)!==0||!payload.data||typeof payload.data!=="object"){
           const error=new Error("TikWM HTTP "+response.status+": "+message);
-          if(response.status===429||/rate.?limit|too many requests|free api limit.{0,32}1 request\s*\/\s*second/i.test(message))
-            error.code="TIKWM_RATE_LIMIT";
-          else if(/free api limit.{0,32}10000 request.{0,12}1 day|daily (?:api )?limit|daily quota/i.test(message))
+          if(/free api limit.{0,32}10000 request.{0,12}1 day|daily (?:api )?limit|daily quota/i.test(message))
             error.code="TIKWM_DAILY_LIMIT";
+          else if(response.status===429||/rate.?limit|too many requests|free api limit.{0,32}1 request\s*\/\s*second/i.test(message))
+            error.code="TIKWM_RATE_LIMIT";
           throw error;
         }
         return payload.data;
