@@ -5,7 +5,7 @@ const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.d
 const dedicated=PLATFORM_CATALOG.filter(platform=>platform.providerKey!=="aio");
 const imagePlatforms=dedicated.filter(platform=>!platform.aliasOf&&platform.mediaModes?.includes("image"));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const sampleLinks={tiktok:"https://vt.tiktok.com/ZSPNASKHN/",instagram:"https://www.instagram.com/p/Dek72MYE141/",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
+const sampleLinks={tiktok:"https://vt.tiktok.com/ZSPNASKHN/",instagram:"https://www.instagram.com/reel/DUtY_OyjMwq/",threads:"https://www.threads.com/share/_hmjQ-mLv",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp"};
 const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"travel Bali",instagramlite:"travel Bali",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"video lucu Indonesia",facebooklite:"video lucu Indonesia",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"lofi hip hop",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
 const imageSearchQueries={tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"kucing lucu",instagramlite:"kucing lucu",capcut:"wallpaper aesthetic",pinterest:"aesthetic wallpaper",facebook:"kucing lucu",facebooklite:"kucing lucu",x:"wallpaper",threads:"aesthetic"};
 
