@@ -121,7 +121,7 @@ try{
   const youtubeSocialData=await youtubeSocialTitleSearch.json();
   assert.ok(youtubeSocialData.results.some(item=>item.platform==="youtube"&&/tabola bale/i.test(item.title)),"Selecting YouTube in the UI must display official YouTube results inside ARYANZZ: "+JSON.stringify({fallbackAttempted:youtubeSocialData.youtubeFallbackAttempted,fallbackCount:youtubeSocialData.youtubeFallbackCandidateCount,variants:youtubeSocialData.searchVariants,diagnostics:youtubeSocialData.providerDiagnostics,results:youtubeSocialData.results}));
   assert.ok(youtubeSocialData.results.some(item=>item.searchOnly===true),"YouTube search results remain available even if the download stream has not yet been verified");
-  assert.ok(youtubeSocialData.results.some(item=>item.searchProvider==="YouTube Data API"),"Official YouTube Data API results must fill the public-provider gap when the community search providers are rate-limited");
+  assert.ok(youtubeSocialData.results.some(item=>item.searchProvider==="YouTube Data API"),"Official YouTube Data API results must fill the public-provider gap when the community search providers are rate-limited: "+JSON.stringify({requests:youtubeDataApiRequests,candidates:youtubeSocialData.youtubeDataApiCandidateCount,providers:youtubeSocialData.results.map(item=>item.searchProvider),results:youtubeSocialData.results.map(item=>({title:item.title,url:item.url}))}));
   assert.ok(youtubeSocialData.youtubeDataApiCandidateCount>0&&youtubeDataApiRequests===1,"Official YouTube API fallback must be observable and quota-cached");
   console.log("✔ Selected YouTube uses official Data API fallback when public search providers are rate-limited");
 
