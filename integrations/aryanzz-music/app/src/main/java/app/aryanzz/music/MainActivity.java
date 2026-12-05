@@ -294,6 +294,8 @@ public final class MainActivity extends ComponentActivity {
             cell.addView(icon);
             cell.addView(name);
             cell.setPadding(dp(3), dp(5), dp(3), dp(4));
+            cell.setContentDescription(item[1]);
+            cell.setFocusable(true);
             cell.setOnClickListener(v -> showPage(item[2]));
             bottomNav.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
