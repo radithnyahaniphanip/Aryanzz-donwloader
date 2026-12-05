@@ -97,8 +97,12 @@ export async function scraprBridgeResolve(env, method, input, options = {}) {
   try { url = new URL(String(input||"")); } catch {
     return {ok:false,status:400,data:{ok:false,error:"Tautan sumber tidak valid."}};
   }
-  if (!["https:","http:"].includes(url.protocol) || url.username || url.password || url.port) {
-    return {ok:false,status:400,data:{ok:false,error:"Hanya tautan publik HTTP/HTTPS yang diizinkan."}};
+  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g,"").replace(/\\.$/,"");
+  const isIpLiteral = /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host) || host.includes(":");
+  const isPrivateName = host === "localhost" || /\\.(?:localhost|local|internal|test|invalid)$/.test(host);
+  if (!["https:","http:"].includes(url.protocol) || url.username || url.password || url.port ||
+      !host || isIpLiteral || isPrivateName) {
+    return {ok:false,status:400,data:{ok:false,error:"Hanya domain publik HTTP/HTTPS yang diizinkan; alamat IP dan host internal ditolak."}};
   }
   return scraprBridgeRequest(env,"/resolve",{method:"POST",timeoutMs:options.timeoutMs||30000,
     body:{method,input:url.href,format:options.format==="mp3"?"mp3":"mp4",quality:String(options.quality||"320").slice(0,3)}});
