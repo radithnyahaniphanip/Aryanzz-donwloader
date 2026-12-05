@@ -26,7 +26,11 @@ function apply(){
   const searchMatch=!query||card.textContent.toLowerCase().includes(query);
   const show=categoryMatch&&searchMatch;
   card.hidden=!show;
-  if(show)visible++;
+  if(show){
+   card.style.setProperty("--i",String(Math.min(visible,14)));
+   card.classList.add("ary-tool-visible");
+   visible++;
+  }else card.classList.remove("ary-tool-visible");
  });
  updateFilterCounts(items);
  if(empty){empty.hidden=visible>0;empty.textContent=query?"Tidak ada alat yang cocok. Coba kata kunci lain.":"Belum ada alat pada kategori ini."}
@@ -44,6 +48,25 @@ filters.addEventListener("click",event=>{
  apply();
 });
 input.addEventListener("input",apply);
+
+// Keyboard shortcuts: / focuses tool search; Escape clears search or resets category.
+document.addEventListener("keydown",event=>{
+ if(event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey)return;
+ const target=event.target;
+ const editing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+ if(event.key==="/"&&!editing){event.preventDefault();input.focus();input.select();return;}
+ if(event.key==="Escape"&&document.activeElement===input){
+  if(input.value){input.value="";apply();}
+  else if(category!=="all"){
+   category="all";
+   filters.querySelectorAll("[data-tool-filter]").forEach(item=>{
+    const active=item.dataset.toolFilter==="all";
+    item.classList.toggle("active",active);item.setAttribute("aria-pressed",String(active));
+   });
+   apply();
+  }
+ }
+});
 
 /* Sits outside panels so lazy-loaded modules cannot replace the return path. */
 const backbar=document.createElement("div");
@@ -65,7 +88,7 @@ function syncBackbar(){
  backbar.hidden=!active||!!excluded;
 }
 const panelObserver=new MutationObserver(syncBackbar);
-root.querySelectorAll(":scope > .panel").forEach(panel=>panelObserver.observe(panel,{attributes:true,attributeFilter:["class"]}));
+panelObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
 syncBackbar();
 const gridObserver=new MutationObserver(apply);
 gridObserver.observe(grid,{childList:true,subtree:true});
