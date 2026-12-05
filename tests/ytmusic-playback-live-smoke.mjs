@@ -30,7 +30,9 @@ assert.ok(player.includes("isYouTubeWatch(uri)")&&player.includes("embedFromWatc
 assert.ok(player.includes("allowedHost")&&player.includes("MIXED_CONTENT_NEVER_ALLOW")
   &&player.includes("setAllowFileAccess(false)")&&player.includes("setAllowContentAccess(false)"),
   "The in-app player must only navigate to allowlisted HTTPS providers with WebView file access disabled.");
-assert.ok(main.includes("openProviderInApp(address, provider[0])"),
+assert.ok(main.includes("openProviderInApp(")
+  && main.includes("provider[1] + encoded + provider[2]")
+  && main.includes("InAppOfficialPlayerActivity.class"),
   "Provider search chips must remain inside ARYANZZ.");
 
 console.log("PASS YouTube Music catalogue discovery and official embedded playback inside ARYANZZ; no external app handoff, audio extraction or DRM bypass.");
