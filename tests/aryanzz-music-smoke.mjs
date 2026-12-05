@@ -37,9 +37,11 @@ assert.ok(glassCss.includes("feTurbulence") && glassCss.includes("@keyframes ary
 assert.ok(glassJs.includes('".music-hero-copy"') && glassJs.includes('".music-source-card"')
   && glassJs.includes('".music-install"'),
   "The Music hero, source cards and install panel must receive the shared reveal animation.");
-assert.ok(musicLanding.includes("Pemutaran penuh bergantung pada akun, langganan, wilayah, dan ketentuan Apple Music.")
-  && !musicLanding.includes("Lagu penuh mengikuti akses dan langganan Apple Music. Lagu penuh mengikuti"),
-  "Apple Music full playback must be described accurately without duplicated copy.");
+assert.ok(musicLanding.includes('<meta name="robots" content="noindex,nofollow">')
+  && musicLanding.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+  && !musicLanding.includes("downloadButton")
+  && !musicLanding.includes("30 detik"),
+  "The Music landing must remain a minimal private-development notice, not a public marketing or download page.");
 assert.ok(main.includes("Color.rgb(7, 10, 18)"));
 assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
