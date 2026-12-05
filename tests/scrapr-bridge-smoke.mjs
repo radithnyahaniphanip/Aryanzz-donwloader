@@ -69,11 +69,11 @@ globalThis.fetch=async(input,init={})=>{
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
- const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token"};
+ const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
  assert.equal((await scraprBridgeStatus(env)).online,true);
  assert.equal((await scraprBridgeCatalog(env,{refresh:true})).ok,true);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://www.tiktok.com/@demo/video/1234567890123456789")).ok,true);
- assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token"));
+ assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token-12345678901234567890"));
 
  const denied=await scraprBridgeResolve(env,"tiktok.snaptik","http://127.0.0.1/private");
  assert.equal(denied.ok,false);
