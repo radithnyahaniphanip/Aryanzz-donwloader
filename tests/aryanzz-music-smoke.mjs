@@ -34,6 +34,17 @@ assert.ok(main.includes("YOUR SOUND, YOUR SPACE"));
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
+assert.ok(playbackSmoke.includes('wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout"')
+  &&playbackSmoke.includes('["adb", "shell", "input", "keyevent", "KEYCODE_BACK"]')
+  &&playbackSmoke.includes('wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout"')
+  &&!playbackSmoke.includes('wait_for_node(text_fragment="Beranda", class_name="android.widget.LinearLayout"'),
+  "Android emulator smoke must use Android Back to leave the full player before opening Pustaka.");
+assert.ok(main.includes("screenHeightDp < 720f ? 190 : 250") && main.includes("dp(artworkSize + 28)"),
+  "Now Playing artwork must scale down on shorter phone screens to keep transport controls visible.");
+assert.ok(main.includes('bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE)'),
+  "The Now Playing screen must hide bottom navigation so transport controls are not obscured on phone screens.");
+assert.ok(main.includes("cell.setContentDescription(item[1])") && main.includes("cell.setFocusable(true)"),
+  "Bottom navigation items must expose stable accessibility descriptions for TalkBack and emulator automation.");
 assert.ok(!main.includes("PURPLE"));
 assert.ok(!main.includes('case "profile"'));
 assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
@@ -265,7 +276,11 @@ assert.ok(workflow.includes("versionCode=200"));
 assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'), "The live Audius probe must hand a verified stream to the emulator playback test.");
-assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Streaming URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("KEYCODE_BACK")
+  &&playbackSmoke.includes("hint_fragment=\"Tambah streaming URL\"")
+  &&playbackSmoke.includes("text_fragment=\"Pustaka\"")&&playbackSmoke.includes("ARYANZZ_QA_SAMPLE")
+  &&main.includes('addUrl.setContentDescription("Tambah streaming URL")'),
+  "Android playback QA must navigate through the accessible Pustaka stream-URL control.");
 assert.ok(playbackSmoke.includes("search_button = wait_for_node") && playbackSmoke.includes("tap_node(search_button)") && playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"), "Android QA must search and select a real Audius catalogue result inside the app before testing direct stream playback.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing") && playbackSmoke.includes("catalogue-playback-media-session.txt"), "Android QA must verify the selected catalogue result advances the MediaSession.");
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),

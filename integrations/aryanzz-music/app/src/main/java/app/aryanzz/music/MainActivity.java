@@ -294,6 +294,8 @@ public final class MainActivity extends ComponentActivity {
             cell.addView(icon);
             cell.addView(name);
             cell.setPadding(dp(3), dp(5), dp(3), dp(4));
+            cell.setContentDescription(item[1]);
+            cell.setFocusable(true);
             cell.setOnClickListener(v -> showPage(item[2]));
             bottomNav.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
@@ -327,6 +329,9 @@ public final class MainActivity extends ComponentActivity {
     private void showPage(String target) {
         if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
         page = target;
+        if (bottomNav != null) {
+            bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
+        }
         stopPlaybackAnimations();
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
@@ -391,6 +396,8 @@ public final class MainActivity extends ComponentActivity {
         TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(22, 15, 12));
         TextView addUrl = pill("↗ Streaming URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
+        addUrl.setContentDescription("Tambah streaming URL");
+        addUrl.setFocusable(true);
         actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(49), 1));
         LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(0, dp(49), 1);
         urlParams.setMargins(dp(9), 0, 0, 0);
@@ -799,6 +806,8 @@ public final class MainActivity extends ComponentActivity {
         TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(22, 15, 12));
         TextView addUrl = pill("＋ Tambah URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
+        addUrl.setContentDescription("Tambah streaming URL");
+        addUrl.setFocusable(true);
         actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(48), 1));
         LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(0, dp(48), 1);
         urlParams.setMargins(dp(9), 0, 0, 0);
@@ -920,6 +929,8 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout buildNowPlayingPage() {
         LinearLayout view = column();
         TextView back = text("‹  Kembali", 12, ACCENT, true);
+        back.setContentDescription("Kembali ke beranda");
+        back.setFocusable(true);
         view.addView(back);
         back.setOnClickListener(v -> showPage("home"));
         TextView eyebrow = text("NOW PLAYING", 10, MUTED, true);
@@ -932,6 +943,9 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
+        float screenHeightDp = getResources().getDisplayMetrics().heightPixels
+                / getResources().getDisplayMetrics().density;
+        int artworkSize = screenHeightDp < 720f ? 190 : 250;
         FrameLayout artFrame = new FrameLayout(this);
         GradientDrawable artBackground = glassCard(
                 Color.argb(225, 165, 102, 73), Color.argb(224, 23, 26, 36),
@@ -945,9 +959,10 @@ public final class MainActivity extends ComponentActivity {
         art.setBackground(vinylMask);
         art.setClipToOutline(true);
         nowPlayingArtwork = art;
-        FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.CENTER);
+        FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(
+                dp(artworkSize), dp(artworkSize), Gravity.CENTER);
         artFrame.addView(art, artParams);
-        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(278));
+        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkSize + 28));
         afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
         loadArtwork(art, currentTrack.artworkUrl);

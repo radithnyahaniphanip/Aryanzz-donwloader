@@ -236,6 +236,17 @@ jobs:
             adb shell dumpsys media_session > build-artifacts/media-session-api33.txt
             grep -q "app.aryanzz.tube" build-artifacts/media-session-api33.txt
             ! grep -E 'FATAL EXCEPTION.*app.aryanzz.tube|Process: app.aryanzz.tube' build-artifacts/logcat-api33.txt
+      - name: Upload Android emulator diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-music-emulator-diagnostics
+          path: |
+            build-artifacts/
+            integrations/aryanzz-music/app/build/reports/
+          if-no-files-found: warn
+          retention-days: 7
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
