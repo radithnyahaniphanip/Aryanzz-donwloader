@@ -69,6 +69,7 @@ try{
  assert.equal(platformResponse.status,200,"AIO platforms should fall back to the authenticated Scrapr bridge.");
  const platformData=await platformResponse.json();
  assert.equal(platformData.scraprBridge,true);
+assert.equal(platformData.formats.find(item=>item.mode==="video").verified,false,"Provider metadata must not be treated as a verified MP4 file.");
  assert.equal(platformData.provider,"Scrapr Bridge");
  assert.ok(platformData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.downloadUrl.includes("/api/social-file")));
 }finally{globalThis.fetch=originalFetch;}
