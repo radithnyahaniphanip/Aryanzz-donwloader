@@ -106,6 +106,11 @@ await page.route("https://embed.music.apple.com/**", route => route.fulfill({
 await page.route("https://open.spotify.com/embed/**", route => route.fulfill({
   status: 200, contentType: "text/html", body: "<!doctype html><title>Spotify official embed QA</title>"
 }));
+await page.route("https://open.spotify.com/oembed**", route => route.fulfill(json({
+  title: "Demo Spotify Playlist",
+  author_name: "Demo Curator",
+  thumbnail_url: "https://images.example.com/spotify-playlist.jpg"
+})));
 await page.route("https://lrclib.net/**", route => route.fulfill(json({
   trackName: "Demo Track One",
   artistName: "Demo Artist",
@@ -172,6 +177,15 @@ try {
   await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("open.spotify.com/embed/track/"));
   assert.equal(await page.locator("#playButton").isDisabled(), true);
+  await page.locator("#closePanel").click();
+
+  await page.locator('[data-source="spotify"]').click();
+  await page.locator("#searchInput").fill("https://open.spotify.com/playlist/1234567890123456789012");
+  await page.locator("#searchForm button[type=submit]").click();
+  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
+  assert.match(await page.locator("#results .track-card .track-info strong").textContent(), /Demo Spotify Playlist/);
+  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("open.spotify.com/embed/playlist/"));
   await page.locator("#closePanel").click();
 
   await page.locator('[data-source="apple"]').click();
