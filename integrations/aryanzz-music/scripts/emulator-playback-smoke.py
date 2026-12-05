@@ -70,6 +70,19 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
         if node is not None:
             return node
         time.sleep(0.8)
+    # Preserve the exact UI hierarchy, screenshot and logcat when a selector
+    # changes, so a failed emulator run is diagnosable rather than a blind retry.
+    label = re.sub(r"[^a-z0-9]+", "-", str(text_fragment or hint_fragment or class_name or "unknown").lower()).strip("-")[:48]
+    if last_root is not None:
+        (ARTIFACTS / ("ui-timeout-" + label + ".xml")).write_text(
+            ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
+        )
+    with open(ARTIFACTS / ("ui-timeout-" + label + ".png"), "wb") as image_file:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                       stderr=subprocess.DEVNULL, timeout=30)
+    with open(ARTIFACTS / ("ui-timeout-" + label + "-logcat.txt"), "w", encoding="utf-8") as log_file:
+        subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
+                       stderr=subprocess.DEVNULL, timeout=45)
     raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
 
 def recover_launcher_anr():
@@ -106,7 +119,10 @@ TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
 if not TRACK_TITLE or not TRACK_ARTIST:
     raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
 
-search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.TextView", timeout=20)
+# Prefer the visible text label, but also accept the parent navigation cell's
+# content description. This keeps the test stable if Android exposes the
+# clickable LinearLayout rather than its child TextView in the accessibility tree.
+search_tab = wait_for_node(text_fragment="Cari", timeout=20)
 tap_node(search_tab)
 query_field = wait_for_node(
     hint_fragment="Ketik judul lagu atau artis",
