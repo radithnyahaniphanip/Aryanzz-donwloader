@@ -59,6 +59,8 @@ try{
  assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token"));
  const denied=await scraprBridgeResolve(env,"tiktok.snaptik","http://127.0.0.1/private");
  assert.equal(denied.ok,false);
+ assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","http://localhost/private")).ok,false);
+ assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://192.168.1.10/private")).ok,false);
 
  const request=new Request("https://aryanzz.example/api/scrapr/status");
  const statusResponse=await worker.fetch(request,env);
