@@ -81,3 +81,11 @@ A green catalogue probe verifies discovery or metadata availability only; it doe
 The Android release workflow is the source of truth for public APK distribution. A preview/feature-branch build is never published. The main-branch release must pass stable signing verification, in-place upgrade over the previous `app.aryanzz.tube` installation, real Audius playback with advancing position, and Android 13 launch/MediaSession checks. Even after those checks pass, the immutable GitHub release tag and SHA-256 metadata are published only when `ARYANZZ_MUSIC_PUBLIC_RELEASE` is explicitly set to `true`; the current development setting is `false`.
 
 The website's `/api/tube/update` endpoint accepts only a published `aryanzz-music-{versionCode}` release with the expected APK asset and GitHub SHA-256 digest. A green source-validation run or an APK build artifact alone does not mean the public release is available.
+
+
+## QA status — 5 December 2026
+
+- The signed Music APK preview from PR #568 passed source/privacy checks, live Audius/Openverse/Internet Archive/Wikimedia/Apple/Shazam/YouTube Music catalogue probes, exact Audius title-and-artist selection, actual playback with an advancing Android MediaSession, and Android 13 compatibility. The artifact was retained for QA; the PR workflow did not publish a public release.
+- A main-branch emulator run on the same release line stopped at an outdated UIAutomator selector for the search tab. The selector has since been made resilient to the parent navigation layout; the main-branch Android QA is being rerun before any public release.
+- ARYANZZ_MUSIC_PUBLIC_RELEASE remains false. The website landing page and APK update endpoint therefore stay private while development continues.
+- Commercial YouTube Music and Apple Music playback remains inside their official players. Native full-track playback is limited to authorized direct streams, local files, and openly licensed sources; no DRM or subscription bypass is implemented.
