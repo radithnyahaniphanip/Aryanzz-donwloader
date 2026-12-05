@@ -1209,7 +1209,7 @@ public final class MainActivity extends ComponentActivity {
             } else if ("apple_catalog".equals(track.source)) {
                 playbackLabel = track.playableUrl().isEmpty()
                         ? "PUTAR APPLE MUSIC DI DALAM ARYANZZ"
-                        : "PREVIEW 30 DETIK · FULL DI ARYANZZ";
+                        : "PREVIEW 30 DETIK · FULL VIA APPLE MUSIC";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -1292,6 +1292,8 @@ public final class MainActivity extends ComponentActivity {
                 && track.provider.startsWith("Shazam Charts Indonesia");
         if ("shazam_chart".equals(track.source) || enrichedChart) {
             resolveShazamChartTrack(track);
+        } else if ("apple_catalog".equals(track.source) && !track.playableUrl().isEmpty()) {
+            showAppleMusicPlaybackOptions(track, queue);
         } else if (track.playableUrl().isEmpty()
                 && InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id)) {
             openOfficialPlayer(track);
@@ -1300,6 +1302,30 @@ public final class MainActivity extends ComponentActivity {
         } else {
             playTrack(track, queue);
         }
+    }
+
+    private void showAppleMusicPlaybackOptions(MusicTrack track, List<MusicTrack> queue) {
+        if (track == null) return;
+        boolean hasOfficialPlayer = InAppOfficialPlayerActivity.supportsTrack(
+                track.source, track.sourceUrl, track.id);
+        String fullLabel = hasOfficialPlayer
+                ? "Buka pemutar penuh Apple Music"
+                : "Info sumber resmi";
+        String message = "Apple hanya menyediakan preview resmi 30 detik untuk lagu ini. "
+                + "Untuk versi penuh, buka pemutar resmi Apple Music di dalam ARYANZZ. "
+                + "Pemutaran penuh mengikuti akun, langganan, wilayah, dan ketentuan Apple Music.";
+        new AlertDialog.Builder(this)
+                .setTitle(track.title)
+                .setMessage(message)
+                .setPositiveButton("Putar preview 30 detik", (dialog, which) ->
+                        playTrack(track, queue == null || queue.isEmpty()
+                                ? Collections.singletonList(track) : queue))
+                .setNegativeButton(fullLabel, (dialog, which) -> {
+                    if (hasOfficialPlayer) openOfficialPlayer(track);
+                    else showTrackSourceInfo(track);
+                })
+                .setNeutralButton("Batal", null)
+                .show();
     }
 
     private void loadShazamCharts() {
@@ -1357,9 +1383,11 @@ public final class MainActivity extends ComponentActivity {
                 if (playable != null) {
                     trackIndex.put(playable.key(), playable);
                     if (!playable.playableUrl().isEmpty()) {
-                        playTrack(playable, queue.isEmpty()
+                        handleTrackTap(playable, queue.isEmpty()
                                 ? Collections.singletonList(playable) : queue);
-                        toast("Memutar preview resmi yang tersedia.");
+                    } else if (InAppOfficialPlayerActivity.supportsTrack(
+                            playable.source, playable.sourceUrl, playable.id)) {
+                        openOfficialPlayer(playable);
                     } else {
                         showTrackSourceInfo(playable);
                     }
