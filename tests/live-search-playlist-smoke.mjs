@@ -70,6 +70,47 @@ for (const [name, path, body] of audioQueries) {
   }
 }
 
+async function externalJson(url, timeoutMs = 18000) {
+  const response = await fetch(url, { headers: { accept: "application/json" }, cache: "no-store", signal: signal(timeoutMs) });
+  const data = await response.json().catch(() => ({}));
+  return { response, data };
+}
+function allowedOpenverseLicense(item) {
+  const code = String(item.license || "").toLowerCase();
+  const url = String(item.license_url || "").toLowerCase();
+  return ["cc0", "publicdomain", "public-domain", "by", "ccby", "by-sa", "ccby-sa"].includes(code)
+    || (/creativecommons\\.org\\/licenses\\/by(?:-sa)?\\//.test(url) && !/by-nc|by-nd|non.?commercial|no.?derivatives/.test(url))
+    || /creativecommons\\.org\\/publicdomain\\//.test(url);
+}
+report.searches.musicProviders = {};
+try {
+  const audius = await externalJson("https://discoveryprovider.audius.co/v1/tracks/search?query=" + encodeURIComponent("lofi hip hop") + "&limit=12&sort_method=relevant&app_name=ARYANZZMusic");
+  const tracks = Array.isArray(audius.data.data) ? audius.data.data.filter(item => item && item.id && item.is_streamable !== false) : [];
+  report.searches.musicProviders.audius = { http: audius.response.status, ok: audius.response.ok, results: tracks.length, first: tracks[0] ? { title: tracks[0].title, artist: tracks[0].user?.name || null } : null };
+} catch (error) {
+  report.searches.musicProviders.audius = { error: String(error?.message || error).slice(0, 180) };
+}
+try {
+  const openverse = await externalJson("https://api.openverse.org/v1/audio/?q=" + encodeURIComponent("lofi hip hop") + "&category=music&filter_dead=true&page_size=16");
+  const tracks = Array.isArray(openverse.data.results) ? openverse.data.results.filter(allowedOpenverseLicense) : [];
+  report.searches.musicProviders.openverse = { http: openverse.response.status, ok: openverse.response.ok, results: tracks.length, first: tracks[0] ? { title: tracks[0].title, creator: tracks[0].creator, license: tracks[0].license } : null };
+} catch (error) {
+  report.searches.musicProviders.openverse = { error: String(error?.message || error).slice(0, 180) };
+}
+try {
+  const apple = await externalJson("https://itunes.apple.com/search?term=" + encodeURIComponent("lofi hip hop") + "&entity=song&limit=12");
+  const tracks = Array.isArray(apple.data.results) ? apple.data.results : [];
+  report.searches.musicProviders.apple = { http: apple.response.status, ok: apple.response.ok, results: tracks.length, first: tracks[0] ? { title: tracks[0].trackName, artist: tracks[0].artistName } : null };
+} catch (error) {
+  report.searches.musicProviders.apple = { error: String(error?.message || error).slice(0, 180) };
+}
+try {
+  const spotify = await externalJson("https://open.spotify.com/oembed?url=" + encodeURIComponent("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"));
+  report.searches.musicProviders.spotifyEmbed = { http: spotify.response.status, ok: spotify.response.ok, title: spotify.data.title || null, author: spotify.data.author_name || null };
+} catch (error) {
+  report.searches.musicProviders.spotifyEmbed = { error: String(error?.message || error).slice(0, 180) };
+}
+
 const image = await postJson("/api/image/search", { platform: "all", query: "cat" }, 35000);
 const imageGroups = Array.isArray(image.data.results) ? image.data.results : [];
 const firstImage = imageGroups.find(group => Array.isArray(group.images) && group.images.length)?.images?.[0] || null;
@@ -117,6 +158,7 @@ console.log("LIVE_SEARCH_PLAYLIST_REPORT " + JSON.stringify(report));
 assert.ok(report.searches.video.ok && report.searches.video.results > 0, "Video title search returned no results.");
 const audio = report.searches.audio_all?.results ? report.searches.audio_all : report.searches.audio_soundcloud;
 assert.ok(audio?.ok && audio.results > 0, "Audio title search returned no results from global or SoundCloud search.");
+assert.ok((report.searches.musicProviders.audius?.results || 0) + (report.searches.musicProviders.openverse?.results || 0) > 0, "Music player could not retrieve any real Audius or openly licensed Openverse audio results.");
 assert.ok(report.searches.image.ok && report.searches.image.results > 0, "Image title search returned no verified results.");
 assert.ok(report.searches.image.downloadReady === true, "Image preview/download proxy did not return a real image with an attachment response.");
 
