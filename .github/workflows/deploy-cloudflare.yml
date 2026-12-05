@@ -165,7 +165,6 @@ jobs:
         run: node tests/aryanzz-music-web-browser-smoke.mjs
       - name: Verify live video, audio, image and playlist search
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2'
-        continue-on-error: true
         timeout-minutes: 5
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
@@ -179,7 +178,6 @@ jobs:
         run: node tests/live-youtube-scrapr-backend.mjs
       - name: Verify live YouTube MP4 qualities from 480p through 8K
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2'
-        continue-on-error: true
         timeout-minutes: 8
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
