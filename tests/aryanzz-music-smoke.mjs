@@ -393,7 +393,7 @@ assert.ok(main.includes("showPlaybackSpeedDialog")&&main.includes("new PlaybackP
   &&main.includes("showVolumeDialog")&&main.includes("controller.setVolume(progress / 100f)"),
   "The full player must expose speed, sleep timer and volume controls.");
 assert.ok(main.includes("private GradientDrawable glassCard")
-  &&main.includes("Color.argb(232, 75, 55, 47)")
+  &&main.includes("Color.argb(232, 30, 52, 77)")
   &&main.includes('pill("☷  Antrean"')
   &&main.includes('pill("◷  Timer"'),
   "The native player should use the glass-card visual layer and expose advanced playback controls.");
