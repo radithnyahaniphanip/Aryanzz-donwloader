@@ -48,13 +48,18 @@ try{
 }finally{await new Promise(resolve=>server.close(resolve));}
 
 const originalFetch=globalThis.fetch;
-let calls=[];
+let calls=[],singleUrlResponse=false;
 globalThis.fetch=async(input,init={})=>{
  const url=String(input);
- calls.push({url,authorization:new Headers(init.headers||{}).get("authorization")});
+ calls.push({url,authorization:new Headers(init.headers||{}).get("authorization"),body:init.body?JSON.parse(init.body):null});
  if(url==="https://scrapr.example/health")return new Response(JSON.stringify({ok:true,version:"1.6.0",methodCount:8}),{status:200,headers:{"content-type":"application/json"}});
  if(url==="https://scrapr.example/catalog")return new Response(JSON.stringify({ok:true,methods:methodRows}),{status:200,headers:{"content-type":"application/json"}});
- if(url==="https://scrapr.example/resolve")return new Response(JSON.stringify({ok:true,title:"TikTok demo",downloads:[{url:"https://cdn.example.org/video.mp4",type:"video",quality:"720p"}]}),{status:200,headers:{"content-type":"application/json"}});
+ if(url==="https://scrapr.example/resolve"){
+  const request=init.body?JSON.parse(init.body):{};
+  if(singleUrlResponse)return new Response(JSON.stringify({ok:true,title:"Bilibili direct URL",url:"https://cdn.example.org/direct.mp4",type:"video"}),{status:200,headers:{"content-type":"application/json"}});
+  if(request.method==="applemusic.download")return new Response(JSON.stringify({ok:true,title:"Apple Music audio",downloads:[{url:"https://cdn.example.org/song.mp3",type:"audio",quality:"MP3"}]}),{status:200,headers:{"content-type":"application/json"}});
+  return new Response(JSON.stringify({ok:true,title:"TikTok demo",downloads:[{url:"https://cdn.example.org/video.mp4",type:"video",quality:"720p"}]}),{status:200,headers:{"content-type":"application/json"}});
+ }
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
@@ -63,6 +68,8 @@ try{
  assert.equal((await scraprBridgeCatalog(env,{refresh:true})).ok,true);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://www.tiktok.com/@demo/video/1234567890123456789")).ok,true);
  assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token"));
+ assert.ok(calls.some(x=>x.body?.method==="applemusic.download"&&x.body?.format==="mp3"),"Audio-only providers must receive an MP3 request");
+
  const denied=await scraprBridgeResolve(env,"tiktok.snaptik","http://127.0.0.1/private");
  assert.equal(denied.ok,false);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","http://localhost/private")).ok,false);
@@ -82,6 +89,22 @@ try{
 assert.equal(platformData.formats.find(item=>item.mode==="video").verified,false,"Provider metadata must not be treated as a verified MP4 file.");
  assert.equal(platformData.provider,"Scrapr Bridge");
  assert.ok(platformData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.downloadUrl.includes("/api/social-file")));
+ const appleResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({url:"https://music.apple.com/us/album/example/1234567890",expectedPlatform:"all"})
+ }),env);
+ assert.equal(appleResponse.status,200);
+ const appleData=await appleResponse.json();
+ assert.ok(appleData.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"),"Audio-only platform results must expose the actual MP3 candidate");
+ singleUrlResponse=true;
+ const directResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({url:"https://www.bilibili.com/video/BV1xx411c7mD",expectedPlatform:"all"})
+ }),env);
+ assert.equal(directResponse.status,200);
+ const directData=await directResponse.json();
+ assert.ok(directData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"),"Single direct URLs returned by a provider must be normalized");
+
 }finally{globalThis.fetch=originalFetch;}
 
 
