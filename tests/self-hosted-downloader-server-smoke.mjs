@@ -142,7 +142,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   await writeFile(outputMp4,new Uint8Array(await mp4Response.arrayBuffer()));
   assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes");
   assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe");
-   const videoArgs=(await readFile(argsCapture,"utf8")).trim().split(/\\r?\\n/).map(line=>JSON.parse(line)).at(-1);
+   const videoArgs=(await readFile(argsCapture,"utf8")).trim().split(/\r?\n/).map(line=>JSON.parse(line)).at(-1);
    assert.equal(videoArgs[videoArgs.indexOf("--format")+1],"bv[height=720]+ba/b[height=720]","MP4 must request the exact selected video height with a separate audio fallback");
    assert.ok(videoArgs.includes("--remux-video")&&videoArgs[videoArgs.indexOf("--remux-video")+1]==="mp4","MP4 should remux compatible streams without re-encoding");
    assert.equal(videoArgs.includes("--recode-video"),false,"MP4 should not force a slow full video re-encode");
