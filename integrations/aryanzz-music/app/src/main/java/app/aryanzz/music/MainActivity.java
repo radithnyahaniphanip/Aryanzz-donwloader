@@ -1332,13 +1332,15 @@ public final class MainActivity extends ComponentActivity {
         new AlertDialog.Builder(this)
                 .setTitle(track.title)
                 .setMessage(message)
-                .setPositiveButton("Putar preview 30 detik", (dialog, which) ->
-                        playTrack(track, queue == null || queue.isEmpty()
-                                ? Collections.singletonList(track) : queue))
-                .setNegativeButton(fullLabel, (dialog, which) -> {
+                // Make the full official in-app player the primary action.
+                // Apple preview remains available only as an explicit secondary choice.
+                .setPositiveButton(hasOfficialPlayer ? "PUTAR LAGU PENUH DI ARYANZZ" : fullLabel, (dialog, which) -> {
                     if (hasOfficialPlayer) openOfficialPlayer(track);
                     else showTrackSourceInfo(track);
                 })
+                .setNegativeButton("Preview resmi 30 detik", (dialog, which) ->
+                        playTrack(track, queue == null || queue.isEmpty()
+                                ? Collections.singletonList(track) : queue))
                 .setNeutralButton("Batal", null)
                 .show();
     }
