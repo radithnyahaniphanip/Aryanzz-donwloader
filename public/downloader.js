@@ -859,7 +859,7 @@
                 await browserProbe.body?.cancel().catch(()=>{});
                 throw new Error(detail.error||"Jalur jaringan HP tidak mendukung Range (HTTP "+browserProbe.status+").");
               }
-              const range=String(browserProbe.headers.get("content-range")||"").match(/^bytes\\s+0-(\\d+)\\/(\\d+)$/i);
+              const range=String(browserProbe.headers.get("content-range")||"").match(/^bytes\s+0-(\d+)\/(\d+)$/i);
               const prefix=new Uint8Array(await browserProbe.arrayBuffer());
               if(!range||Number(range[2])!==total||!directMediaSignatureMatches(prefix,item.ext))
                 throw new Error("Pemeriksaan awal stream melalui jaringan HP tidak cocok dengan file sumber.");
