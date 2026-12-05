@@ -83,9 +83,22 @@ function verifyMp4(bytes, expectedHeight) {
 }
 
 const infoUrl = base + "/api/youtube/hybrid/info?url=" + encodeURIComponent(videoUrl);
-const { response: infoResponse, data: info } = await json(infoUrl, 45000);
-const formats = Array.isArray(info.formats) ? info.formats : [];
-const videoFormats = formats.filter(item => item?.mode === "video" && ["mp4", "webm"].includes(item.ext) && expected.includes(Number(item.height)));
+let infoResponse = null, info = {}, formats = [], videoFormats = [];
+const infoAttempts = [];
+for (let attempt = 0; attempt < 3; attempt++) {
+  try {
+    const result = await json(infoUrl, 45000);
+    infoResponse = result.response;
+    info = result.data;
+    formats = Array.isArray(info.formats) ? info.formats : [];
+    videoFormats = formats.filter(item => item?.mode === "video" && ["mp4", "webm"].includes(item.ext) && expected.includes(Number(item.height)));
+    infoAttempts.push({ attempt: attempt + 1, http: infoResponse.status, providerReady: info.providerReady === true, formatCount: formats.length, videoFormatCount: videoFormats.length, providers: (info.providers || []).map(item => ({ provider: item.provider, formatCount: item.formatCount })) });
+    if (infoResponse.ok && info.ok !== false && videoFormats.length) break;
+  } catch (error) {
+    infoAttempts.push({ attempt: attempt + 1, error: String(error?.message || error).slice(0, 180) });
+  }
+  if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 2500));
+}
 const mp4Heights = [...new Set(videoFormats.filter(item => item.ext === "mp4").map(item => Number(item.height)))].sort((a, b) => a - b);
 const webmHeights = [...new Set(videoFormats.filter(item => item.ext === "webm").map(item => Number(item.height)))].sort((a, b) => a - b);
 const available = [...new Set(videoFormats.map(item => Number(item.height)))].sort((a, b) => a - b);
@@ -99,11 +112,18 @@ const report = {
   webmSourceHeights: webmHeights,
   webmOnlyHeights: webmHeights.filter(height => !mp4Heights.includes(height)),
   mp4OutputHeightsTested: available,
-  missingMp4HeightsOnThisSource: expected.filter(height => !available.includes(height)),
+  missingMp4HeightsOnThisSource: expected.filter(height => !mp4Heights.includes(height)),
+  formatCandidates: expected.map(height => ({
+    height,
+    formats: videoFormats.filter(item => Number(item.height) === height).map(item => ({
+      ext: item.ext, videoOnly: Boolean(item.videoOnly), sizeBytes: Number(item.sizeBytes) || null,
+      bitrate: Number(item.bitrate) || null, provider: item.provider || null, instance: item.instance || null
+    }))
+  })),
   qualities: []
 };
 if (!infoResponse.ok || info.ok === false || !formats.length) {
-  console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify({ ...report, error: info.error || info.providerMessage || "No provider returned downloadable formats.", diagnostics: (info.diagnostics || []).slice(0, 8) }));
+  console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify({ ...report, infoAttempts, error: info.error || info.providerMessage || "No provider returned downloadable video formats.", formats: formats.slice(0, 8).map(item => ({ mode: item.mode, ext: item.ext, height: item.height, provider: item.provider, instance: item.instance })), diagnostics: (info.diagnostics || []).slice(0, 12) }));
   throw new Error("Production hybrid YouTube provider returned no downloadable formats for the test source.");
 }
 assert.ok(videoFormats.length > 0, "The test source returned no genuine MP4/WebM video tracks from 480p to 8K.");
