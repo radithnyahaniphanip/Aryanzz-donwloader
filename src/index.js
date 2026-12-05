@@ -11,6 +11,7 @@ import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
+import { fetchTikwmData } from "./tikwm-client.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -2882,16 +2883,6 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
     if(platformIdForUrl(finalUrl)===key)return finalUrl;
   }catch{}
   return canonical;
-}
-async function fetchTikwmData(rawUrl,timeoutMs=10000){
-  const endpoint=new URL("https://www.tikwm.com/api/");
-  endpoint.searchParams.set("url",rawUrl);
-  endpoint.searchParams.set("hd","1");
-  const response=await fetch(endpoint.href,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36"},signal:AbortSignal.timeout(timeoutMs),cache:"no-store"});
-  const payload=await response.json().catch(()=>null);
-  if(!response.ok||!payload||Number(payload.code)!==0||!payload.data||typeof payload.data!=="object")
-    throw new Error("TikWM HTTP "+response.status+": "+String(payload?.msg||payload?.message||"respons tidak berisi data media").slice(0,100));
-  return payload.data;
 }
 function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
   const media=[],seen=new Set();
