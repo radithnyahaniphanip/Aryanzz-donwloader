@@ -280,16 +280,40 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music provides official 30-second previews when available and loads its official full-track page inside ARYANZZ; full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
+          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music uses the full official in-app player as the primary action; the official 30-second preview is secondary when available. Full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF
           )"
+          METADATA="build-artifacts/aryanzz-music-update.json"
+          APK_URL="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/$TAG/aryanzz-music.apk"
+          export VERSION_CODE VERSION_NAME TAG SHA256 NOTES APK_URL METADATA
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          const manifest = {
+            ok: true,
+            product: "music",
+            versionCode: Number(process.env.VERSION_CODE),
+            versionName: process.env.VERSION_NAME,
+            apkUrl: process.env.APK_URL,
+            sha256: process.env.SHA256,
+            releaseNotes: process.env.NOTES,
+            publishedAt: new Date().toISOString()
+          };
+          if (!Number.isSafeInteger(manifest.versionCode) || manifest.versionCode < 200000 ||
+              !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
+              manifest.apkUrl !== "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" +
+                process.env.TAG + "/aryanzz-music.apk") {
+            throw new Error("ARYANZZ Music release manifest failed validation.");
+          }
+          fs.writeFileSync(process.env.METADATA, JSON.stringify(manifest, null, 2) + "\\n");
+          NODE
+          test -s "$METADATA"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
+            gh release upload "$TAG" "$APK" "$METADATA" --clobber
             gh release edit "$TAG" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" "$APK" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
+            gh release create "$TAG" "$APK" "$METADATA" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
           fi
-          gh release view "$TAG" --json tagName,name,isDraft,isPrerelease,assets --jq '. as $r | {tag:$r.tagName,name:$r.name,draft:$r.isDraft,prerelease:$r.isPrerelease,apk:([$r.assets[] | select(.name=="aryanzz-music.apk") | {name,size,state}][0])}'
+          gh release view "$TAG" --json tagName,name,isDraft,isPrerelease,assets --jq '. as $r | {tag:$r.tagName,name:$r.name,draft:$r.isDraft,prerelease:$r.isPrerelease,apk:([$r.assets[] | select(.name=="aryanzz-music.apk") | {name,size,state}][0]),metadata:([$r.assets[] | select(.name=="aryanzz-music-update.json") | {name,size,state}][0])}'
           echo "Published verified ARYANZZ Music release: $TAG ($VERSION_NAME)"
