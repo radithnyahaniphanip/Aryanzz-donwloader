@@ -1,5 +1,5 @@
 (()=>{"use strict";
-const KEY="aryanzz.theme-studio.v94",MOTION_KEY="aryanzz.motion.enabled.v3",DESIGN_KEY="aryanzz.design.studio.v1";
+const KEY="aryanzz.theme-studio.v94",MOTION_KEY="aryanzz.motion.enabled.v3",EFFECTS_KEY="aryanzz:visual-effects:v1",DESIGN_KEY="aryanzz.design.studio.v1";
 const $=id=>document.getElementById(id);
 const presets={
  midnight:{accent:"#8b5cf6",background:"#080d1c",surface:"#111c33"},
@@ -15,14 +15,18 @@ const valid=v=>/^#[0-9a-f]{6}$/i.test(v||"");
 const clamp=(v,min,max)=>Math.min(max,Math.max(min,Number(v)||0));
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"null");return v&&valid(v.accent)&&valid(v.background)&&valid(v.surface)?v:presets.midnight}catch{return presets.midnight}};
 const readDesign=()=>{try{const v=JSON.parse(localStorage.getItem(DESIGN_KEY)||"null");if(!v||!valid(v.borderColor)||!valid(v.bgA)||!valid(v.bgB))return {...designDefaults};return {...designDefaults,...v,borderStyle:borderStyles.has(v.borderStyle)?v.borderStyle:"solid",bgStyle:bgStyles.has(v.bgStyle)?v.bgStyle:"gradient",effect:effects.has(v.effect)?v.effect:"none",borderWidth:clamp(v.borderWidth,0,6),radius:clamp(v.radius,8,32),speed:clamp(v.speed,.5,2),intensity:clamp(v.intensity,0,100)}}catch{return {...designDefaults}}};
-function applyMotion(enabled,save=true){
- const active=!!enabled,toggle=$("aryMotionToggle"),state=$("aryMotionState");
- document.body.classList.toggle("ary-motion-enabled",active);
- document.body.classList.toggle("ary-reduced-motion",!active);
- document.body.dataset.motion=active?"on":"off";
+function applyMotion(enabled,save=true,emit=true){
+ const active=!!enabled,mode=active?"full":"reduced",root=document.documentElement,body=document.body;
+ const toggle=$("aryMotionToggle"),state=$("aryMotionState");
+ root.dataset.aryaEffects=mode;root.dataset.aryHomeMotion=active?"on":"off";
+ body.dataset.aryaEffects=mode;
+ body.classList.toggle("ary-motion-enabled",active);
+ body.classList.toggle("ary-reduced-motion",!active);
+ body.dataset.motion=active?"on":"off";
  if(toggle)toggle.checked=active;
  if(state)state.textContent=active?"Aktif":"Nonaktif";
- if(save)try{localStorage.setItem(MOTION_KEY,active?"1":"0")}catch{}
+ if(save)try{localStorage.setItem(MOTION_KEY,active?"1":"0");localStorage.setItem(EFFECTS_KEY,mode)}catch{}
+ if(emit)window.dispatchEvent(new CustomEvent("arya:effects-change",{detail:{mode,source:"theme-studio"}}));
 }
 function apply(v,save=true){
  if(!valid(v.accent)||!valid(v.background)||!valid(v.surface))return false;
@@ -104,9 +108,13 @@ function init(){
  $("aryDesignReset")?.addEventListener("click",()=>{applyDesign({...designDefaults});sayDesign("Pengaturan border dan background dikembalikan ke gaya awal.")});
  const saved=read();apply(saved,false);
  const savedMotion=(()=>{try{return localStorage.getItem(MOTION_KEY)}catch{return null}})();
- applyMotion(savedMotion===null?true:savedMotion==="1",false);
+ const savedEffects=(()=>{try{return localStorage.getItem(EFFECTS_KEY)}catch{return null}})();
+ const prefersReduced=(()=>{try{return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches}catch{return false}})();
+ const motionEnabled=savedEffects==="full"?true:savedEffects==="reduced"?false:savedMotion===null?!prefersReduced:savedMotion==="1";
+ applyMotion(motionEnabled,false,false);
  applyDesign(readDesign(),false);
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
-window.addEventListener("storage",e=>{if(e.key===KEY)apply(read(),false);if(e.key===MOTION_KEY)applyMotion(e.newValue==="1",false);if(e.key===DESIGN_KEY)applyDesign(readDesign(),false)});
+window.addEventListener("arya:effects-change",event=>{if(event.detail?.source!=="theme-studio")applyMotion(event.detail?.mode==="full",false,false)});
+window.addEventListener("storage",e=>{if(e.key===KEY)apply(read(),false);if(e.key===MOTION_KEY||e.key===EFFECTS_KEY){const mode=(()=>{try{const saved=localStorage.getItem(EFFECTS_KEY);if(saved==="full"||saved==="reduced")return saved;const legacy=localStorage.getItem(MOTION_KEY);return legacy==="1"?"full":legacy==="0"?"reduced":null}catch{return null}})();applyMotion(mode?mode==="full":!prefersReduced,false,true)}if(e.key===DESIGN_KEY)applyDesign(readDesign(),false)});
 })();
