@@ -22,6 +22,7 @@
     shuffle: false,
     lyrics: [],
     lyricMode: "none",
+    activeLyricIndex: -1,
     toastTimer: 0,
     searchGeneration: 0
   };
@@ -496,6 +497,7 @@
     state.current = track;
     state.lyrics = [];
     state.lyricMode = "none";
+    state.activeLyricIndex = -1;
     $("lyricsContent").textContent = "Lirik belum dimuat untuk lagu ini.";
     if (!track.local) {
       state.history = [track, ...state.history.filter(item => trackKey(item) !== trackKey(track))].slice(0, 40);
@@ -731,6 +733,8 @@
     for (let i = 0; i < state.lyrics.length; i++) {
       if (state.lyrics[i].time <= current) active = i; else break;
     }
+    if (active === state.activeLyricIndex) return;
+    state.activeLyricIndex = active;
     document.querySelectorAll(".lyric-line").forEach(node => node.classList.toggle("is-active", Number(node.dataset.index) === active));
     if (active >= 0) {
       const node = document.querySelector('.lyric-line[data-index="' + active + '"]');
