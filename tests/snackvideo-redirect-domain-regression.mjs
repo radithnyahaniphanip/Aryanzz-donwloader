@@ -1,0 +1,21 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const worker=read("src/index.js");
+const matrix=read("tests/live-platform-matrix.mjs");
+const downloader=read("public/downloader.js");
+const playlist=read("public/playlist-workspace.js");
+assert.ok(worker.includes("snackvideo\\.com|kwai\\.com|kuaishou\\.com|kwai\\.net"),
+  "SnackVideo native-page fallback must accept the official Kwai CDN redirect host.");
+assert.ok(worker.includes('name:"SnackVideo native page fallback"')
+  &&worker.includes('mediaPattern=/https?:\\/\\/[^"\\'\\\\\\s<>]{8,2500}?(?:kwai\\.net|snackvideo|kwai-cdn)'),
+  "SnackVideo fallback must still require a validated public MP4/M3U8 URL from the official page.");
+assert.ok(matrix.includes('youtube:"https://www.youtube.com/watch?v=BaW_jenozKc"')
+  &&matrix.includes('spotify:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"')
+  &&matrix.includes('row.platform==="youtube"&&sampleLinks.youtube'),
+  "The provider matrix must test a known YouTube sample and a public Spotify playlist instead of reporting empty search results as extraction failures.");
+assert.ok(downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl')
+  &&downloader.includes("Spotify diputar melalui pemutar resminya di halaman ini")
+  &&playlist.includes("function officialEmbed(raw)"),
+  "Spotify must retain its official in-page player fallback without promising MP3 extraction.");
+console.log("PASS SnackVideo official Kwai CDN redirect, known YouTube extraction sample, and Spotify official embed diagnostics.");
