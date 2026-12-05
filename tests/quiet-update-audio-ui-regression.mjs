@@ -16,28 +16,22 @@ const audioCss=read("public/audio-result-clean.css");
 const tubeLanding=read("public/youtube-app.html");
 const musicMaintenanceJs=read("public/aryanzz-music-maintenance.js");
 const musicMaintenanceCss=read("public/aryanzz-music-maintenance.css");
-assert.ok(!home.includes('href="/youtube-app.html"')
+assert.ok(home.includes('href="/youtube-app.html"')
  && home.includes('id="aryanzzMusicShortcut"')
  && home.includes("<b>ARYANZZ Music</b>")
- && home.includes('<dialog id="aryanzzMusicDialog"')
- && home.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+ && !home.includes('<dialog id="aryanzzMusicDialog"')
+ && !home.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
- "The homepage must show the ARYANZZ Music maintenance shortcut and dialog without exposing a direct app landing link");
-assert.ok(tubeLanding.includes('<meta name="robots" content="noindex,nofollow">')
- && tubeLanding.includes("<title>ARYANZZ Music — Dalam Perbaikan</title>")
- && tubeLanding.includes("<h1>ARYANZZ Music</h1>")
- && tubeLanding.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
- && !tubeLanding.includes("downloadApk")
- && !tubeLanding.includes("/api/tube/apk")
- && !tubeLanding.includes("github.com"),
- "The private Music landing page must remain noindex and maintenance-only without an APK download");
-assert.ok(musicMaintenanceJs.includes("dialog.showModal()")
- && musicMaintenanceJs.includes("dialog.close()")
- && musicMaintenanceJs.includes('trigger.focus({ preventScroll: true })'),
- "The Music maintenance dialog must open, close and restore keyboard focus");
-assert.ok(musicMaintenanceCss.includes(".aryanzz-music-dialog::backdrop"),
- "The Music maintenance dialog must retain its branded responsive styling");
+ "The homepage must link directly to the public ARYANZZ Music landing page and remove the obsolete maintenance dialog");
+assert.ok(tubeLanding.includes('<meta name="robots" content="index,follow">')
+ && tubeLanding.includes("<title>ARYANZZ Music — Pemutar Musik Android</title>")
+ && tubeLanding.includes('<h1 id="musicTitle">')
+ && tubeLanding.includes('id="downloadButton"')
+ && tubeLanding.includes('fetch("/api/tube/update"')
+ && tubeLanding.includes('target.pathname !== "/api/tube/apk"')
+ && !tubeLanding.includes("github.com/releases/download"),
+ "The public Music landing page must show the verified release action without exposing a raw APK asset URL");
 
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
