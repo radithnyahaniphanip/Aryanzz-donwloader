@@ -101,7 +101,7 @@ export async function handleWorldChat(request,db,user,env={},now=Date.now()){
   const [messages,balance,access,onlineCount]=await Promise.all([
    messageRows(db,roomId),creditBalance(db,user.id),accessFor(db,user,now),touchPresence(db,user.id,roomId,now)
   ]);
-  return json({ok:true,messages,balance,cost:WORLD_CHAT_COST,ownUserId:user.id,roomId,rooms:WORLD_CHAT_ROOMS,onlineCount,access,updatedAt:now});
+  return json({ok:true,messages,balance,cost:access.isFree?0:WORLD_CHAT_COST,ownUserId:user.id,roomId,rooms:WORLD_CHAT_ROOMS,onlineCount,access,updatedAt:now});
  }
  if(request.method!=="POST")return json({ok:false,code:"METHOD_NOT_ALLOWED",error:"Metode tidak didukung."},405);
  const body=await bodyOf(request);
@@ -130,12 +130,14 @@ export async function handleWorldChat(request,db,user,env={},now=Date.now()){
    error:"Batas 10 pesan gratis hari ini sudah habis. Kuota direset pukul 00.00 WIB; chat tersedia kembali pukul 04.00 WIB.",
    access:await accessFor(db,user,now),resetAt:access.window.resetAt},429);
  }
- let reservation;
- try{reservation=await reserveCredits(db,user.id,WORLD_CHAT_COST,"world_chat_message");}
- catch(error){if(dailyReservation)await dailyReservation.refund();throw error;}
- if(!reservation){
-  if(dailyReservation)await dailyReservation.refund();
-  return json({ok:false,code:"INSUFFICIENT_CREDITS",error:"Saldo tidak cukup. Setiap pesan Obrolan Dunia memerlukan 5 Credits.",balance:await creditBalance(db,user.id),cost:WORLD_CHAT_COST},402);
+ let reservation=null;
+ if(!access.isFree){
+  try{reservation=await reserveCredits(db,user.id,WORLD_CHAT_COST,"world_chat_message");}
+  catch(error){if(dailyReservation)await dailyReservation.refund();throw error;}
+  if(!reservation){
+   if(dailyReservation)await dailyReservation.refund();
+   return json({ok:false,code:"INSUFFICIENT_CREDITS",error:"Saldo tidak cukup. Setiap pesan Obrolan Dunia memerlukan 5 Credits.",balance:await creditBalance(db,user.id),cost:WORLD_CHAT_COST},402);
+  }
  }
  const id=crypto.randomUUID();
  let inserted=false;
@@ -146,10 +148,10 @@ export async function handleWorldChat(request,db,user,env={},now=Date.now()){
   const [balance,onlineCount,nextAccess]=await Promise.all([
    creditBalance(db,user.id),touchPresence(db,user.id,roomId,now),accessFor(db,user,now)
   ]);
-  return json({ok:true,message:row,balance,cost:WORLD_CHAT_COST,roomId,onlineCount,access:nextAccess});
+  return json({ok:true,message:row,balance,cost:access.isFree?0:WORLD_CHAT_COST,roomId,onlineCount,access:nextAccess});
  }catch(error){
   if(!inserted){
-   const outcomes=await Promise.allSettled([reservation.refund(),dailyReservation?.refund?.()]);
+   const outcomes=await Promise.allSettled([reservation?.refund?.(),dailyReservation?.refund?.()]);
    for(const outcome of outcomes)if(outcome.status==="rejected")console.error("[ARYANZZ_WORLD_CHAT] refund_failed");
   }
   throw error;

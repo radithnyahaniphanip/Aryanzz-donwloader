@@ -39,6 +39,11 @@ function probe(file){
   assert.equal(result.status,0,"ffprobe must accept the downloaded file: "+String(result.stderr||"").slice(-500));
   return String(result.stdout||"").trim();
 }
+function probeHeight(file){
+  const result=spawnSync("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=height","-of","default=noprint_wrappers=1:nokey=1",file],{encoding:"utf8"});
+  assert.equal(result.status,0,"ffprobe must inspect the MP4 video stream: "+String(result.stderr||"").slice(-500));
+  return Number(String(result.stdout||"").trim());
+}
 
 try{
   const dockerfile=await readFile(path.join(root,"Dockerfile"),"utf8");
@@ -58,8 +63,7 @@ if(args.includes("--dump-single-json")){
   process.stdout.write(JSON.stringify({
     title:"ARYANZZ Test Clip",extractor_key:"Test",duration:2,
     formats:[
-      {height:480,vcodec:"mpeg4",acodec:"none"},
-      {height:720,vcodec:"mpeg4",acodec:"none"},
+      ...[144,240,360,480,720,1080,1440,2160,4320].map(height=>({height,vcodec:"h264",acodec:"none"})),
       {vcodec:"none",acodec:"mp3"}
     ]
   }),()=>process.exit(0));
@@ -69,9 +73,13 @@ const outputIndex=args.indexOf("-o");
 const output=outputIndex>=0?args[outputIndex+1]:"";
 if(!output)throw new Error("Missing output path");
 const audio=args.includes("--audio-format");
+const formatIndex=args.indexOf("--format");
+const format=formatIndex>=0?String(args[formatIndex+1]||""):"";
+const requestedHeight=Number(format.match(/height=(\\d+)/)?.[1]||720);
+const dimensions={144:"256x144",240:"426x240",360:"640x360",480:"854x480",720:"1280x720",1080:"1920x1080",1440:"2560x1440",2160:"3840x2160",4320:"7680x4320"};
 const command=audio
   ? ["-hide_banner","-loglevel","error","-f","lavfi","-i","sine=frequency=440:duration=1","-codec:a","libmp3lame","-q:a","5","-y",output]
-  : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=320x240:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-shortest","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
+  : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s="+(dimensions[requestedHeight]||"1280x720")+":r=1:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-frames:v","1","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
 const result=spawnSync("ffmpeg",command,{stdio:"ignore"});
 if(result.status!==0)throw new Error("ffmpeg failed to create test media");
 }
@@ -104,7 +112,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   const info=await infoResponse.json();
   assert.equal(info.ok,true);
   assert.equal(info.audioAvailable,true);
-  assert.deepEqual(info.formats.map(item=>item.height),[480,720]);
+  assert.deepEqual(info.formats.map(item=>item.height),[144,240,360,480,720,1080,1440,2160,4320]);
 
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
@@ -130,15 +138,22 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
   }
 
-  const mp4Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"video",quality:"720",title:"ARYANZZ Test Clip"}),{
-    headers:{authorization:"Bearer "+token}
-  });
-  assert.equal(mp4Response.status,200,await mp4Response.clone().text());
-  assert.match(mp4Response.headers.get("content-type")||"",/video\/mp4/i);
-  assert.match(String(mp4Response.headers.get("content-disposition")||""),/\.mp4/i);
-  await writeFile(outputMp4,new Uint8Array(await mp4Response.arrayBuffer()));
-  assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes");
-  assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe");
+  for(const quality of [144,240,360,480,720,1080,1440,2160,4320]){
+    const mp4Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"video",quality:String(quality),title:"ARYANZZ Test Clip"}),{
+      headers:{authorization:"Bearer "+token}
+    });
+    assert.equal(mp4Response.status,200,await mp4Response.clone().text());
+    assert.match(mp4Response.headers.get("content-type")||"",/video\/mp4/i);
+    assert.match(String(mp4Response.headers.get("content-disposition")||""),/\.mp4/i);
+    await writeFile(outputMp4,new Uint8Array(await mp4Response.arrayBuffer()));
+    assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes at "+quality+"p");
+    assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe at "+quality+"p");
+    assert.equal(probeHeight(outputMp4),quality,"FFprobe must confirm the exact requested "+quality+"p output.");
+    const videoArgs=(await readFile(argsCapture,"utf8")).trim().split(/\r?\n/).map(line=>JSON.parse(line)).at(-1);
+    assert.equal(videoArgs[videoArgs.indexOf("--format")+1],`bv[height=${quality}]+ba/b[height=${quality}]`,"MP4 must request exact "+quality+"p video with a separate audio fallback");
+    assert.ok(videoArgs.includes("--remux-video")&&videoArgs[videoArgs.indexOf("--remux-video")+1]==="mp4","MP4 should remux compatible streams without re-encoding");
+    assert.equal(videoArgs.includes("--recode-video"),false,"MP4 should not force a slow full video re-encode");
+  }
 
 
 

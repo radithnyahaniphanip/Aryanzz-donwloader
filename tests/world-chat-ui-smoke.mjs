@@ -21,6 +21,7 @@ assert.ok(script.includes('roomLabels={global:"GLOBAL LOBBY",lounge:"LOUNGE",par
   &&script.includes("setPolling")&&script.includes("MAX_VISIBLE_MESSAGES=100"),
   "World Chat must retain its four channels, visibility-aware polling and bounded message feed.");
 assert.ok(backend.includes("WORLD_CHAT_COST=5")&&backend.includes("WORLD_CHAT_FREE_DAILY_MESSAGES=FREE_MESSAGES")
-  &&backend.includes("worldChatWibState")&&backend.includes("reserveFreeDailyMessage"),
-  "World Chat must keep server-enforced credits, daily quota and WIB access windows.");
+  &&backend.includes("worldChatWibState")&&backend.includes("reserveFreeDailyMessage")
+  &&backend.includes("cost:access.isFree?0:WORLD_CHAT_COST")&&script.includes("Gratis · tanpa Credits"),
+  "World Chat must enforce free messages without Credits, retain paid Credits and apply server-side WIB access windows.");
 console.log("PASS ARYANZZ World Chat responsive game-lobby UI, PWA cache, accessibility, rooms and server access rules.");
