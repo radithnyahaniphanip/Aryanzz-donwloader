@@ -1076,8 +1076,6 @@ public final class MainActivity extends ComponentActivity {
             actionParams.setMargins(dp(4), 0, dp(4), 0);
             more.addView(action, actionParams);
         }
-        boolean hasSource = currentTrack.sourceUrl != null && currentTrack.sourceUrl.startsWith("https://");
-        source.setVisibility(hasSource ? View.VISIBLE : View.GONE);
         LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
         moreParams.setMargins(0, dp(9), 0, 0);
         view.addView(more, moreParams);
