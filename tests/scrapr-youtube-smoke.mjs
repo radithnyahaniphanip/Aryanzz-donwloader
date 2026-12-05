@@ -23,12 +23,22 @@ assert.match(audioSource,/--js-runtimes","node/);
 
 const originalFetch=globalThis.fetch;
 let calls=[];
+let mp4Blocked=false;
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));
   const headers=new Headers(init.headers||{});
   calls.push({url:url.href,method:init.method||"GET",authorization:headers.get("authorization"),range:headers.get("range"),body:init.body?JSON.parse(init.body):null});
   if(url.pathname==="/youtube/mp4/qualities"){
-    return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
+    if(mp4Blocked) return new Response(JSON.stringify({
+      ok:false,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",
+      error:"YouTube meminta verifikasi keamanan dari koneksi server Railway."
+    }),{status:503,headers:{"content-type":"application/json"}});
+    return new Response(JSON.stringify({
+      ok:true,id:videoId,title:"Demo video",duration:120,
+      thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",
+      heights:[360,720,720,123],maximumHeight:720,
+      sourceVideoTracks:4,sourceAudioTracks:2
+    }),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/audio/health"){
     return new Response(JSON.stringify({ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65}),{status:200,headers:{"content-type":"application/json"}});
@@ -120,6 +130,15 @@ try {
   const workerData=await workerInfo.json();
   assert.equal(workerData.providerName,"Self-hosted yt-dlp");
   assert.equal(workerData.serverMp3Available,true);
+
+  mp4Blocked=true;
+  const blockedInfo=await scraprYoutubeInfo("https://www.youtube.com/watch?v="+videoId,env);
+  assert.equal(blockedInfo.providerReady,true);
+  assert.equal(blockedInfo.serverMp4Code,"YOUTUBE_SERVER_VERIFICATION_REQUIRED");
+  assert.equal(blockedInfo.serverMp3Available,false);
+  assert.equal(blockedInfo.audioAvailable,false);
+  assert.equal(blockedInfo.formats.length,0);
+  assert.match(blockedInfo.serverMp3Error,/verifikasi keamanan/i);
 } finally {
   globalThis.fetch=originalFetch;
 }
