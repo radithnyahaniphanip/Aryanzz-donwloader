@@ -368,4 +368,16 @@ assert.ok(main.includes("private GradientDrawable glassCard")
   "The native player should use the glass-card visual layer and expose advanced playback controls.");
 
 
+assert.ok(service.includes("super.onStartCommand(intent, flags, startId)")
+  && service.includes("Math.min(delayMs, 24L * 60L * 60L * 1000L)")
+  && service.includes("cancelSleepTimer();\n        timerHandler.removeCallbacksAndMessages(null);"),
+  "The service must safely process timer commands, cap the delay, and clean up its Handler.");
+assert.ok(main.includes("startService(command)") && main.includes("ACTION_CANCEL_SLEEP_TIMER"),
+  "The Activity must send explicit start/cancel commands to the playback service.");
+assert.ok(workflow.includes("push:\n    branches: [main]")
+  && workflow.includes("pull_request:\n    branches: [main]"),
+  "Music Android QA must run on production pushes and pull requests.");
+assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"),
+  "Push and pull-request Android QA jobs must use distinct concurrency groups.");
+
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, in-app official playback, personalized recommendations, repeat modes, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
