@@ -11,6 +11,7 @@ import os from "node:os";
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const YTDLP = process.env.YTDLP_PATH || "yt-dlp";
+const YTDLP_JS_RUNTIME = process.env.YTDLP_JS_RUNTIME || "node";
 const API_TOKEN = process.env.PLATFORM_API_TOKEN || "";
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "*").split(",").map(x => x.trim());
 const TEMP = path.join(os.tmpdir(), "aryanzz-downloads");
@@ -39,7 +40,7 @@ function validateUrl(raw) {
 }
 function run(args, timeout = 180000) {
   return new Promise((resolve,reject) => {
-    const child = spawn(YTDLP,args,{stdio:["ignore","pipe","pipe"]});
+    const child = spawn(YTDLP,["--no-js-runtimes","--js-runtimes",YTDLP_JS_RUNTIME,...args],{stdio:["ignore","pipe","pipe"]});
     let stdout="",stderr="",done=false;
     const timer=setTimeout(()=>{child.kill("SIGKILL");finish(new Error("Waktu proses habis. Coba kualitas lebih rendah."));},timeout);
     function finish(err,val){if(done)return;done=true;clearTimeout(timer);err?reject(err):resolve(val);}
