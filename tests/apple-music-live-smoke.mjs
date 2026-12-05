@@ -50,7 +50,8 @@ async function searchApple(query, country) {
   assert.ok(Array.isArray(data.results), "Apple catalogue search must return a results array");
   return data.results;
 }
-const normalize = value => String(value || "").toLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim().replace(/\\s+/g, " ");
+const normalize = value => String(value || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+assert.equal(normalize("Tabola Bale!"), "tabola bale", "Artwork matching must normalize Unicode text and whitespace correctly.");
 let tabolaResults = await searchApple("Tabola Bale", "id");
 if (!tabolaResults.length) tabolaResults = await searchApple("Tabola Bale", "us");
 const tabola = tabolaResults.find(item =>

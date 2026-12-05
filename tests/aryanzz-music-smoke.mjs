@@ -284,9 +284,10 @@ assert.ok(youtubePlayback.includes("official embedded playback inside ARYANZZ")
  "YouTube Music live smoke must verify the official embedded player stays inside ARYANZZ without private stream extraction.");
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
-assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*', 'aryanzz-music-3-playback-first']"), "Music QA should run on main, Music feature branches, and the playback-first rebuild branch.");
-assert.ok(!workflow.includes("\n  pull_request:"), "Feature Music QA must not duplicate the same branch run through both push and pull_request events.");
-assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"), "Manual and push Music QA jobs must not cancel each other through a shared concurrency key.");
+assert.ok(workflow.includes("push:\n    branches: [main]") && workflow.includes("pull_request:\n    branches: [main]"),
+  "Music QA must validate production pushes and feature pull requests without duplicate feature-branch push runs.");
+assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"),
+  "Push, pull-request and manual Music QA jobs must use distinct concurrency groups.");
 assert.ok(worker.includes("aryanzz-(music|tube)-") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-music-update.json") && worker.includes("product,downloadUrl:pinned.href"), "Worker update manifest must resolve Music and legacy Tube tags to their correct signed APK assets.");
 assert.ok(worker.includes('method:isHead?"GET":request.method') && worker.includes('range="bytes=0-0"') && worker.includes("content-range"), "APK HEAD checks must safely probe GitHub release assets with a one-byte GET and validate the full file size.");
 assert.ok(worker.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE") && worker.includes("ARYANZZ_MUSIC_MIN_PUBLIC_VERSION") && worker.includes("taggedResponse.ok") && worker.includes("asset?.digest"), "Music public downloads require a product-specific release gate and SHA-256 metadata.");
@@ -348,6 +349,14 @@ assert.ok(main.includes("Player.REPEAT_MODE_ONE") && main.includes('"↻1"'),
 assert.ok(main.includes("showQueueDialog")&&main.includes("controller.removeMediaItem(index)")
   &&main.includes("controller.clearMediaItems()"),
   "The full player must expose a working queue with track selection and removal.");
+assert.ok(main.includes("playbackSpeedLabel") && main.includes("nowSpeedButton.setText(playbackSpeedLabel(speeds[which]))"),
+  "The full-player speed control must display the selected speed immediately, including fractional values.");
+assert.ok(service.includes("ACTION_SET_SLEEP_TIMER") && service.includes("timerHandler.postDelayed")
+  && service.includes("player.pause()") && service.includes("ACTION_CANCEL_SLEEP_TIMER"),
+  "The sleep timer must live in the playback service so Activity recreation does not cancel it.");
+assert.ok(main.includes("MusicPlaybackService.ACTION_SET_SLEEP_TIMER")
+  && !main.slice(main.indexOf("protected void onDestroy()"), main.indexOf("protected void onDestroy()") + 900).includes("cancelSleepTimer()"),
+  "Destroying the Activity must not cancel the service-owned sleep timer.");
 assert.ok(main.includes("showPlaybackSpeedDialog")&&main.includes("new PlaybackParameters(speeds[which])")
   &&main.includes("showSleepTimerDialog")&&main.includes("startSleepTimer")
   &&main.includes("showVolumeDialog")&&main.includes("controller.setVolume(progress / 100f)"),
@@ -358,5 +367,17 @@ assert.ok(main.includes("private GradientDrawable glassCard")
   &&main.includes('pill("◷  Timer"'),
   "The native player should use the glass-card visual layer and expose advanced playback controls.");
 
+
+assert.ok(service.includes("super.onStartCommand(intent, flags, startId)")
+  && service.includes("Math.min(delayMs, 24L * 60L * 60L * 1000L)")
+  && service.includes("cancelSleepTimer();\n        timerHandler.removeCallbacksAndMessages(null);"),
+  "The service must safely process timer commands, cap the delay, and clean up its Handler.");
+assert.ok(main.includes("startService(command)") && main.includes("ACTION_CANCEL_SLEEP_TIMER"),
+  "The Activity must send explicit start/cancel commands to the playback service.");
+assert.ok(workflow.includes("push:\n    branches: [main]")
+  && workflow.includes("pull_request:\n    branches: [main]"),
+  "Music Android QA must run on production pushes and pull requests.");
+assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"),
+  "Push and pull-request Android QA jobs must use distinct concurrency groups.");
 
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, in-app official playback, personalized recommendations, repeat modes, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
