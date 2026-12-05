@@ -5,7 +5,9 @@
   document.documentElement.classList.add("ary-motion-ready");
   const selector=[
     ".v6-download","#allTools .v674-tools-head","#allTools .v674-tool-grid>.tool",
-    ".home-shortcuts .shortcut",".ary-seo-guide-card","#musicFinder .music-card",
+    ".home-shortcuts .shortcut",".ary-seo-guide-card",
+    ".music-hero-copy",".music-release-card",".music-feature-grid .music-card",
+    ".music-source-card",".music-install","#musicFinder .music-card",
     "#musicFinder .music-result",".music-video-result","#musicYoutubePlayer","#musicSpotifyPlayer",".ary-playlist-item",".ary-playlist-result",
     "#downloadResult .youtube-result",".content-section",".faq"
   ].join(",");
