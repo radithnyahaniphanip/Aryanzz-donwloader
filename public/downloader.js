@@ -3245,7 +3245,7 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       const progressMeta = make("small","download-progress-meta","Siap diunduh.");
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
-      const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
+      const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[];
       const audioChoices=!directMedia&&sourceAudioChoices.length
         ?[["mp3","MP3 · Konversi audio"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]
         :!directMedia&&hasPublicMp3Source?[["mp3","MP3 · server audio"]]:sourceAudioChoices;
