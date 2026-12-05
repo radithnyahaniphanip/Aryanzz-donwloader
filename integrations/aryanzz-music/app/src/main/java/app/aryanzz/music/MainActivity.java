@@ -937,6 +937,9 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
+        float screenHeightDp = getResources().getDisplayMetrics().heightPixels
+                / getResources().getDisplayMetrics().density;
+        int artworkSize = screenHeightDp < 720f ? 190 : 250;
         FrameLayout artFrame = new FrameLayout(this);
         GradientDrawable artBackground = glassCard(
                 Color.argb(225, 165, 102, 73), Color.argb(224, 23, 26, 36),
@@ -950,9 +953,10 @@ public final class MainActivity extends ComponentActivity {
         art.setBackground(vinylMask);
         art.setClipToOutline(true);
         nowPlayingArtwork = art;
-        FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(dp(250), dp(250), Gravity.CENTER);
+        FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(
+                dp(artworkSize), dp(artworkSize), Gravity.CENTER);
         artFrame.addView(art, artParams);
-        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(278));
+        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkSize + 28));
         afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
         loadArtwork(art, currentTrack.artworkUrl);
