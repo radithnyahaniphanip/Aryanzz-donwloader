@@ -1235,8 +1235,12 @@
     return await downloadSelfHostedFile(raw,"video",height,bar,progressText,progressMeta,info);
   }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
-    if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady)
-      return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info,audioBitrate);
+    if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady){
+      if(mode==="audio"&&info.serverMp3Available===true)
+        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
+      if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||720))
+        return await downloadSelfHostedFile(url,"video",quality,bar,progressText,progressMeta,info,audioBitrate);
+    }
     if(info.providerName!=="Hybrid"||!info.providerReady){
       if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||480))
         return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
