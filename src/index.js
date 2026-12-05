@@ -1407,7 +1407,7 @@ async function platformStatus(env){
     ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":"public-community-api",mode:configured?"hybrid":"zero-server",
     engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":"Cloudflare Worker + public free community extractor",
     selfHostedDownloader:configured,platformBackendConfigured:configured,
-    scraprBridge:{configured:scraprConfigured,tokenConfigured:Boolean(String(env?.SCRAPR_BRIDGE_TOKEN||"").trim())},
+    scraprBridge:{configured:scraprConfigured,tokenConfigured:String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
