@@ -143,7 +143,9 @@ const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
 const VIDEO_STYLE_GUIDES=Object.freeze({
  "2d":"2D animated film, hand-drawn line art, clean cel shading, expressive character poses, layered backgrounds, consistent character design and smooth frame-to-frame motion.",
- "3d":"High-quality 3D animated film, detailed modeled characters and environments, believable rigged motion, physically based materials, expressive animation and cinematic lighting.",
+ "3d":"High-quality 3D animated feature film, detailed modeled characters and environments, believable rigged body and facial motion, physically based materials, consistent character identity, expressive acting, cinematic camera movement and carefully controlled lighting.",
+ "mythos":"Mythos fantasy animation in premium 3D: ancient celestial architecture, mysterious runes, monumental temples, ethereal skies, magical particles, richly layered environments and elegant cinematic camera movement. Keep the same characters and visual identity throughout the clip; no random scene changes.",
+ "legends":"Legends epic 3D animation: heroic fantasy world, vast kingdoms, legendary creatures, dramatic landscapes, detailed armor and fabric, believable character motion, atmospheric scale, volumetric cinematic light and coherent visual storytelling. Preserve character proportions and continuity.",
  anime:"Original anime-inspired animation, expressive faces, dynamic composition, carefully painted backgrounds and consistent character design.",
  horror:"Cinematic horror animation, eerie atmosphere, suspenseful pacing, controlled shadows, unsettling environment details and deliberate camera movement; avoid gratuitous gore.",
  game:"Premium video-game cinematic trailer, detailed 3D environment, dramatic camera movement, real-time game-engine visual language and strong visual storytelling.",
