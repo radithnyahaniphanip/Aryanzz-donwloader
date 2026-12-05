@@ -44,9 +44,10 @@ assert.ok(main.includes("Color.rgb(7, 10, 18)"));
 assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
 assert.ok(officialPlayer.includes("Color.rgb(7, 10, 18)") && officialPlayer.includes("Color.rgb(96, 222, 216)"), "Official in-app player must share the ARYANZZ midnight glass palette.");
-assert.ok(main.includes("WELCOME TO YOUR MUSIC SPACE"));
-assert.ok(main.includes("Musik favoritmu,\\ndalam satu tempat."));
-assert.ok(main.includes("YOUR SOUND, YOUR SPACE"));
+assert.ok(main.includes('serifText("Dengarkan musik.", 27, TEXT, true)'));
+assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
+assert.ok(!main.includes("WELCOME TO YOUR MUSIC SPACE"));
+assert.ok(!main.includes("YOUR SOUND, YOUR SPACE"));
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
@@ -118,17 +119,14 @@ assert.ok(lyrics.includes("candidateArtist.isEmpty()"));
 assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
-assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
-assert.ok(main.includes("PUTAR RESMI DI DALAM ARYANZZ")
-  &&main.includes("PUTAR APPLE MUSIC DI DALAM ARYANZZ")
-  &&main.includes("PREVIEW 30 DETIK · FULL VIA APPLE MUSIC")
-  &&main.includes("private void showAppleMusicPlaybackOptions")
-  &&main.includes("PUTAR LAGU PENUH DI ARYANZZ")
-  &&main.includes('.setPositiveButton(hasOfficialPlayer ? "PUTAR LAGU PENUH DI ARYANZZ"')
-  &&main.includes('setNegativeButton("Preview resmi 30 detik"')
-  &&main.includes("langganan, wilayah, dan ketentuan Apple Music"),
-  "Full official Apple Music in-app playback must be the primary action; the 30-second preview is secondary and explicitly labelled.");
-assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
+assert.ok(main.includes('else if ("apple_catalog".equals(track.source)) {')
+  &&main.includes("playAppleCatalogTrack(track)")
+  &&main.includes("openOfficialPlayer(track)")
+  &&officialPlayer.includes("apple.com")
+  &&officialPlayer.includes("Apple Music pages are loaded from Apple's own domain")
+  &&officialPlayer.includes("account, subscription, region and playback restrictions"),
+  "Apple catalogue tracks must open Apple's official player inside ARYANZZ without deceptive preview or full-playback labels.");
+assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
@@ -228,15 +226,17 @@ assert.ok(main.includes("ARYANZZ mempertahankan informasi lisensi dan atribusi")
 assert.ok(main.includes("Tautan sumber: "), "Source reference URL must remain visible for provenance.");
 assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."), "Catalogue-only tracks must be clearly distinguished from playable audio.");
 assert.ok(main.includes("showTrackSourceInfo"));
-assert.ok(main.includes("ⓘ Info"));
+assert.ok(main.includes('pill("ⓘ", PANEL, TEXT)') && main.includes('pill("⋯", PANEL, TEXT)')
+  && main.includes("showPlayerMoreDialog")
+  && main.includes('setTitle("Kontrol pemutar")'),
+  "Now Playing secondary actions must be icon-only and advanced controls must be grouped.");
 assert.ok(main.includes("Intent.ACTION_VIEW"));
 assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes('playbackLabel = "PUTAR RESMI DI DALAM ARYANZZ"')
-  &&main.includes("pemutar resmi YouTube yang disematkan di halaman ARYANZZ")
-  &&main.includes("openOfficialPlayer(track)")
+assert.ok(main.includes("openOfficialPlayer(track)")
   &&officialPlayer.includes("youtube-nocookie.com/embed/")
-  &&officialPlayer.includes("setMediaPlaybackRequiresUserGesture(true)"),
+  &&officialPlayer.includes("setMediaPlaybackRequiresUserGesture(true)")
+  &&officialPlayer.includes("visible, official YouTube embedded player inside ARYANZZ"),
   "YouTube Music catalogue entries must use a visible official embedded player inside ARYANZZ without external app handoff or autoplay.");
 assert.ok(main.includes("ARYANZZ memuat pemutar resmi di dalam aplikasi"),"Catalogue-only results must explain the in-app official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
@@ -334,7 +334,7 @@ assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ git
 assert.ok(worker.includes("aryanzz-(music|tube)-") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-music-update.json") && worker.includes("product,downloadUrl:pinned.href"), "Worker update manifest must resolve Music and legacy Tube tags to their correct signed APK assets.");
 assert.ok(worker.includes('method:isHead?"GET":request.method') && worker.includes('range="bytes=0-0"') && worker.includes("content-range"), "APK HEAD checks must safely probe GitHub release assets with a one-byte GET and validate the full file size.");
 assert.ok(worker.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE") && worker.includes("ARYANZZ_MUSIC_MIN_PUBLIC_VERSION") && worker.includes("taggedResponse.ok") && worker.includes("asset?.digest"), "Music public downloads require a product-specific release gate and SHA-256 metadata.");
-assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "true"') && wrangler.includes('ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"') && wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'), "Production and preview Music release gates must be separate.");
+assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"') && wrangler.includes('ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"'), "Music must remain private until explicit release approval.");
 const localImportStart = main.indexOf("private void addLocalAudio(");
 const localImportEnd = main.indexOf("private void showAddStreamDialog(", localImportStart);
 const localImport = main.slice(localImportStart, localImportEnd);
