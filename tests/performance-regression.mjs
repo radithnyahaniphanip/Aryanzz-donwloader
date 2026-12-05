@@ -16,7 +16,7 @@ const checks=[
  ["Image link inspection still runs and uses a separate timeout",downloader.includes("imageExtractionPromise")&&downloader.includes("isTikTokPhotoPost")&&downloader.includes("imageCheckTimeout=fast?9000")&&downloader.includes("!fast&&error?.name===\"TimeoutError\"")],
  ["Worker title search runs six independent lookups concurrently and bounds provider waits",server.includes("async function boundedLookup(inputs,task,parallel=6)")&&server.includes("AbortSignal.timeout(4600)")],
  ["Title search skips redundant engines when results already meet relevance threshold",server.includes("const enoughFirstPass=")&&server.includes("const enoughSecondPass=")&&server.includes("enoughFirstPass?[]")&&server.includes("enoughSecondPass?[]")],
- ["YouTube search providers launch concurrently, without eight download probes",server.includes("const [hybridPages,directYoutube]=await Promise.all(")&&server.includes("Promise.all(youtubeTerms.slice(0,2).map(term=>hybridYouTubeSearch(term)))")&&server.includes('freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500)')&&!server.includes("const fallbackChecked=await Promise.all(youtubeFallbackCandidates.slice(0,8)")],
+ ["YouTube search providers launch concurrently, without eight download probes",server.includes("const [hybridPages,directYoutube,youtubeDataApi]=await Promise.all(")&&server.includes("Promise.all(youtubeTerms.slice(0,2).map(term=>hybridYouTubeSearch(term)))")&&server.includes('freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500)')&&server.includes("youtubeDataApiSearch(query,env,request,8500)")&&!server.includes("const fallbackChecked=await Promise.all(youtubeFallbackCandidates.slice(0,8)")],
  ["Title search never mislabels an unchecked result as a verified download",server.includes("verified:false,downloadable:false,searchOnly:true")&&server.includes("const verificationLimit=0")],
  ["Image title discovery preserves platform filters and signature verification",server.includes("const pending=targetedAllPlatforms.filter(")&&server.includes("verifySocialImageSearchResult(item,request.url)")&&server.includes("verifiedImages=(await Promise.all(")],
  ["Network cache writes no longer delay API responses to phones",network.includes("void storeApiCache(key,data,response.status)")&&network.includes("void storeLibrary(body,data)")],
@@ -42,7 +42,7 @@ const checks=[
    serviceWorker.includes('ARYANZZ belum terhubung')],
  ["Private APIs and account requests cannot use stale PWA fallback",
    serviceWorker.indexOf('if(u.pathname.startsWith("/api/"))return;')<serviceWorker.indexOf('fallbackAfterMs=installed?6500:12000')],
- ["All earlier public features retain their endpoints",html.includes('id="platformPicker"')&&html.includes('id="titleSearchBtn"')&&server.includes('async function searchSocial(request)')&&server.includes('async function socialImageSearch(request)')]
+ ["All earlier public features retain their endpoints",html.includes('id="platformPicker"')&&html.includes('id="titleSearchBtn"')&&server.includes('async function searchSocial(request,env={})')&&server.includes('async function socialImageSearch(request)')]
 ];
 for(const [label,ok] of checks){assert.ok(ok,label);console.log("✔ "+label);}
 console.log("ARYANZZ V2 speed optimizations regression checks passed.");
