@@ -545,7 +545,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
 
 async function scraprBridgeStatusResponse(env){
   const [health,catalog]=await Promise.all([scraprBridgeStatus(env),scraprBridgeCatalog(env,{refresh:true})]);
-  return json({ok:health.online===true,service:"ARYANZZ Scrapr Bridge",configured:health.configured,
+  return json({ok:health.online===true&&catalog.ok===true,service:"ARYANZZ Scrapr Bridge",configured:health.configured,
     online:health.online,version:health.version||null,methodCount:health.methodCount||catalog.methods.length||0,
     catalogReady:catalog.ok,enabledMethodCount:catalog.methods.length,
     authConfigured:health.authConfigured===true,error:health.error||catalog.error||null});
