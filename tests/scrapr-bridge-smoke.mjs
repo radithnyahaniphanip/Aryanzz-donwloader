@@ -3,10 +3,10 @@ import {scraprBridgeOrigin,scraprBridgeConfigured,scraprMethodCandidates,scraprB
 import {createApp} from "../integrations/scrapr-bridge/server.cjs";
 import worker from "../src/index.js";
 
-assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"https://scrapr.example");
-assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
-assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
-assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"https://scrapr.example");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
 assert.equal(scaprBridgeConfigured({}),false);
 assert.equal(scaprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
 const methodRows=[
@@ -23,7 +23,8 @@ assert.deepEqual(scraprMethodCandidates(methodRows,"youtube"),[],"YouTube must s
 
 const mockLibrary={
  tiktok:{snaptik:async input=>({status:true,result:{title:"TikTok demo",downloads:[{url:"https://cdn.example.org/video.mp4",type:"video",quality:"720p"}]}})},
- resolver:{mediafire:async input=>({status:true,result:{title:"MediaFire demo",downloads:[{url:"https://cdn.example.org/file.mp4",type:"video",quality:"MP4"}]}})}
+ resolver:{mediafire:async input=>({status:true,result:{title:"MediaFire demo",downloads:[{url:"https://cdn.example.org/file.mp4",type:"video",quality:"MP4"}]}})},
+ bilibili:{download:async input=>({status:true,result:{title:"Bilibili demo",downloads:[{url:"https://cdn.example.org/bilibili.mp4",type:"video",quality:"720p"}]}})}
 };
 const server=createApp({library:mockLibrary,token:""});
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
