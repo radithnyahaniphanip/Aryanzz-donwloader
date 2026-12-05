@@ -70,8 +70,10 @@ assert.ok(mp3.includes("async function downloadSmart")&&mp3.includes("publicAudi
   "MP3 downloads require a same-source public MP3 file, not a third-party conversion job");
 assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
   worker.includes("detectSocialMediaSignature(prefix,mode)")&&
-  worker.includes("x-aryanzz-media-validation")&&!worker.includes("/api/scrapr/"),
-  "The Worker validates actual MP4/MP3 bytes and exposes no Scrapr routes");
+  worker.includes("x-aryanzz-media-validation")&&
+  worker.includes('url.pathname==="/api/scrapr/resolve"')&&
+  worker.includes("verified:false,providerVerified:false"),
+  "Scrapr may supply candidates only; the Worker still validates actual MP4/MP3 bytes through the same-origin media proxy");
 assert.ok(downloader.includes('target.searchParams.set("bitrate",String([128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192))'),
   "The selected MP3 bitrate must be included in the native Chrome download URL");
 assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
