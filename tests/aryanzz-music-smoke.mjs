@@ -107,10 +107,11 @@ assert.ok(main.includes("PUTAR RESMI DI DALAM ARYANZZ")
   &&main.includes("PUTAR APPLE MUSIC DI DALAM ARYANZZ")
   &&main.includes("PREVIEW 30 DETIK · FULL VIA APPLE MUSIC")
   &&main.includes("private void showAppleMusicPlaybackOptions")
-  &&main.includes("Putar preview 30 detik")
-  &&main.includes("Buka pemutar penuh Apple Music")
+  &&main.includes("PUTAR LAGU PENUH DI ARYANZZ")
+  &&main.includes('.setPositiveButton(hasOfficialPlayer ? "PUTAR LAGU PENUH DI ARYANZZ"')
+  &&main.includes('setNegativeButton("Preview resmi 30 detik"')
   &&main.includes("langganan, wilayah, dan ketentuan Apple Music"),
-  "Commercial catalogue tracks must use the in-app official player while Apple's 30-second previews remain clearly labelled.");
+  "Full official Apple Music in-app playback must be the primary action; the 30-second preview is secondary and explicitly labelled.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
