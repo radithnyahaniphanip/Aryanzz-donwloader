@@ -7,8 +7,8 @@ assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"h
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
-assert.equal(scaprBridgeConfigured({}),false);
-assert.equal(scaprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
+assert.equal(scraprBridgeConfigured({}),false);
+assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
 const methodRows=[
  {method:"tiktok.snaptik",group:"tiktok",inputType:"url",enabled:true},
  {method:"tiktok.search",group:"tiktok",inputType:"query",enabled:true},
