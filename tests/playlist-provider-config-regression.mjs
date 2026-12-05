@@ -8,14 +8,14 @@ const playlistUi=read("public/playlist-workspace.js");
 const worker=read("src/index.js");
 assert.ok(worker.includes('url.pathname==="/api/music/search"&&request.method==="GET"')
  && worker.includes("SPOTIFY_PUBLIC_TRACK_SEARCH_FALLBACK")
- && worker.includes('searchSocial(fallbackRequest)')
+ && worker.includes('searchSocial(fallbackRequest,env)')
  && worker.includes('https://open.spotify.com/track/') && worker.includes('track\\/([A-Za-z0-9]{22})')
  && worker.includes('https://open.spotify.com/embed/track/')
  && worker.includes("mp3ExportFromSpotify:false"),
  "Spotify title search must fall back to real public track URLs and official in-app embeds when API credentials are unavailable, without advertising MP3 export.");
 assert.ok(worker.includes('url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"").toLowerCase()==="spotify"')
  && worker.includes("SPOTIFY_PUBLIC_PLAYLIST_SEARCH_FALLBACK")
- && worker.includes('searchSocial(fallbackRequest)')
+ && worker.includes('searchSocial(fallbackRequest,env)')
  && worker.includes("(playlist|album)")
  && worker.includes("([A-Za-z0-9]{22})")
  && worker.includes('url:"https://open.spotify.com/"+type+"/"+id'),
