@@ -37,6 +37,8 @@ assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
 assert.ok(playbackSmoke.includes('wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout"')
   &&playbackSmoke.includes('wait_for_node(text_fragment="Beranda", class_name="android.widget.LinearLayout"'),
   "Android emulator navigation smoke must target the accessible clickable navigation cells.");
+assert.ok(main.includes("screenHeightDp < 720f ? 190 : 250") && main.includes("dp(artworkSize + 28)"),
+  "Now Playing artwork must scale down on shorter phone screens to keep transport controls visible.");
 assert.ok(main.includes('bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE)'),
   "The Now Playing screen must hide bottom navigation so transport controls are not obscured on phone screens.");
 assert.ok(main.includes("cell.setContentDescription(item[1])") && main.includes("cell.setFocusable(true)"),
