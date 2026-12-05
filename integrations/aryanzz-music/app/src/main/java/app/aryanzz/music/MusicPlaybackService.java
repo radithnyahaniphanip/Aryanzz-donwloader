@@ -1,5 +1,9 @@
 package app.aryanzz.music;
 
+import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
@@ -14,6 +18,12 @@ import androidx.media3.session.MediaSessionService;
 
 @UnstableApi
 public final class MusicPlaybackService extends MediaSessionService {
+    public static final String ACTION_SET_SLEEP_TIMER = "app.aryanzz.music.action.SET_SLEEP_TIMER";
+    public static final String ACTION_CANCEL_SLEEP_TIMER = "app.aryanzz.music.action.CANCEL_SLEEP_TIMER";
+    public static final String EXTRA_SLEEP_TIMER_DELAY_MS = "sleep_timer_delay_ms";
+
+    private final Handler timerHandler = new Handler(Looper.getMainLooper());
+    private Runnable sleepTimerRunnable;
     private ExoPlayer player;
     private MediaSession mediaSession;
     private static volatile int audioSessionId = 0;
@@ -41,6 +51,33 @@ public final class MusicPlaybackService extends MediaSessionService {
         mediaSession = new MediaSession.Builder(this, player).build();
     }
 
+    @Override
+    public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
+        int result = super.onStartCommand(intent, flags, startId);
+        if (intent == null || intent.getAction() == null) return result;
+        if (ACTION_SET_SLEEP_TIMER.equals(intent.getAction())) {
+            scheduleSleepTimer(intent.getLongExtra(EXTRA_SLEEP_TIMER_DELAY_MS, 0L));
+        } else if (ACTION_CANCEL_SLEEP_TIMER.equals(intent.getAction())) {
+            cancelSleepTimer();
+        }
+        return result;
+    }
+
+    private void scheduleSleepTimer(long delayMs) {
+        cancelSleepTimer();
+        if (delayMs <= 0L) return;
+        sleepTimerRunnable = () -> {
+            if (player != null) player.pause();
+            sleepTimerRunnable = null;
+        };
+        timerHandler.postDelayed(sleepTimerRunnable, Math.min(delayMs, 24L * 60L * 60L * 1000L));
+    }
+
+    private void cancelSleepTimer() {
+        if (sleepTimerRunnable != null) timerHandler.removeCallbacks(sleepTimerRunnable);
+        sleepTimerRunnable = null;
+    }
+
     @Nullable
     @Override
     public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
@@ -49,6 +86,8 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        cancelSleepTimer();
+        timerHandler.removeCallbacksAndMessages(null);
         audioSessionId = 0;
         if (mediaSession != null) mediaSession.release();
         if (player != null) player.release();
