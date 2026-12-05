@@ -94,7 +94,11 @@ assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriorit
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
 assert.ok(main.includes("PUTAR RESMI DI DALAM ARYANZZ")
   &&main.includes("PUTAR APPLE MUSIC DI DALAM ARYANZZ")
-  &&main.includes("PREVIEW 30 DETIK · FULL DI ARYANZZ"),
+  &&main.includes("PREVIEW 30 DETIK · FULL VIA APPLE MUSIC")
+  &&main.includes("private void showAppleMusicPlaybackOptions")
+  &&main.includes("Putar preview 30 detik")
+  &&main.includes("Buka pemutar penuh Apple Music")
+  &&main.includes("langganan, wilayah, dan ketentuan Apple Music"),
   "Commercial catalogue tracks must use the in-app official player while Apple's 30-second previews remain clearly labelled.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
@@ -322,8 +326,10 @@ assert.ok(main.includes("visualizerAnimations.add(pulse)") && main.includes("upd
   "Now Playing must animate its audio visualizer and clean up animations on pause or navigation.");
 
 assert.ok(main.includes('track.provider.startsWith("Shazam Charts Indonesia")')
-  && main.includes("Retain the chart-feed preview"),
-  "Enriched chart entries must still resolve exact metadata while retaining a chart preview during temporary search outages.");
+  && main.includes("Retain the chart-feed preview")
+  && main.includes("handleTrackTap(playable, queue.isEmpty()")
+  && !main.includes('toast("Memutar preview resmi yang tersedia.")'),
+  "Enriched chart entries must offer the same preview/full official-player choice instead of silently starting a 30-second preview.");
 assert.ok(main.includes("!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()"),
   "Now Playing must display the source/preview label even when a separate license string is not provided.");
 
