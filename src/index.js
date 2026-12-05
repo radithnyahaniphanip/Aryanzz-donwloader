@@ -6658,7 +6658,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
   if(url.pathname.startsWith("/api/youtube/server/")){
-    if(request.method==="POST"&&/\\/jobs$/.test(url.pathname)&&socialRateLimited(request))return json({ok:false,error:"Batas pembuatan unduhan YouTube tercapai. Tunggu sebentar lalu coba lagi."},429);
+    if(request.method==="POST"&&/\/jobs$/.test(url.pathname)&&socialRateLimited(request))return json({ok:false,error:"Batas pembuatan unduhan YouTube tercapai. Tunggu sebentar lalu coba lagi."},429);
     const proxied=await handleScraprYoutubeRoute(request,env,url.pathname);
     if(proxied)return proxied;
     return json({ok:false,error:"Rute unduhan YouTube tidak ditemukan."},404);
