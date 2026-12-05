@@ -215,15 +215,17 @@ if not search_playing:
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
 # The full player intentionally hides bottom navigation on short screens.
-# Use its visible Back control to return to Home before exercising the
-# separate user-supplied HTTPS stream path.
+# Return to Home, then use the stable Pustaka navigation cell and its URL action.
 back_button = wait_for_node(text_fragment="Kembali", class_name="android.widget.TextView", timeout=20)
 tap_node(back_button)
 time.sleep(2)
 # Recover only the emulator launcher ANR overlay; do not dismiss or mask
 # an ARYANZZ process crash.
 recover_launcher_anr()
-stream_button = wait_for_node(text_fragment="Streaming URL", timeout=30)
+library_tab = wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
+tap_node(library_tab)
+time.sleep(2)
+stream_button = wait_for_node(hint_fragment="Tambah streaming URL", class_name="android.widget.TextView", timeout=30)
 tap_node(stream_button)
 wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
 
