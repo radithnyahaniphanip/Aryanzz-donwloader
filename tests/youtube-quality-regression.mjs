@@ -54,7 +54,7 @@ assert.match(worker, /const innerTubeLive=innerTube\.results\.find\(item=>item\.
 assert.match(worker, /const liveStateSource=available\.find\(item=>item\.isLive\|\|item\.isUpcoming\|\|item\.isLiveArchive\)/, "An explicit Live state from a community provider must not be overridden by non-live fallback metadata");
 assert.match(worker, /hybridPipedRegistryCache=\[\.\.\.new Set\(\[\.\.\.safe,\.\.\.fallback\]\)\]/, "Freshly discovered public Piped instances must be prioritized over stale fallback hosts");
 assert.match(worker, /hybridProbeGroup\(piped\.slice\(0,16\)/, "Piped failover must probe a broader but bounded set of current instances");
-assert.match(worker, /hybridProbeGroup\(inv\.slice\(0,6\)/, "Invidious failover must use a bounded, responsive provider set");
+assert.match(worker, /hybridProbeGroup\(inv\.slice\(0,8\)/, "Invidious failover must probe a broader but bounded set of healthy instances");
 assert.match(worker, /attempt\?3000:5000/, "Public provider retries must have bounded timeouts so Live detection does not time out in the browser");
 
 const qualityOrder = new Function("return (" + functionSource(downloader, "youtubeCandidateQualityOrder", "  ") + ");")();
