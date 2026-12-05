@@ -1269,7 +1269,10 @@ async function proxyPlatformDownload(request,env){
   const mode=url.searchParams.get("mode")==="audio"?"audio":"video";
   const quality=String(url.searchParams.get("quality")||"720");
   const title=String(url.searchParams.get("title")||"").slice(0,120);
+  const requestedBitrate=Number(url.searchParams.get("bitrate"));
+  const bitrate=String([128,192,256,320].includes(requestedBitrate)?requestedBitrate:192);
   const params=new URLSearchParams({url:raw,mode,quality});
+  if(mode==="audio")params.set("bitrate",bitrate);
   if(title)params.set("title",title);
   const origin=platformBackendOrigin(env);
   try{
