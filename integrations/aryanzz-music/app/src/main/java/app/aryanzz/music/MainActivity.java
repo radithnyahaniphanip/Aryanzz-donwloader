@@ -396,6 +396,8 @@ public final class MainActivity extends ComponentActivity {
         TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(22, 15, 12));
         TextView addUrl = pill("↗ Streaming URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
+        addUrl.setContentDescription("Tambah streaming URL");
+        addUrl.setFocusable(true);
         actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(49), 1));
         LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(0, dp(49), 1);
         urlParams.setMargins(dp(9), 0, 0, 0);
@@ -804,6 +806,8 @@ public final class MainActivity extends ComponentActivity {
         TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(22, 15, 12));
         TextView addUrl = pill("＋ Tambah URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
+        addUrl.setContentDescription("Tambah streaming URL");
+        addUrl.setFocusable(true);
         actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(48), 1));
         LinearLayout.LayoutParams urlParams = new LinearLayout.LayoutParams(0, dp(48), 1);
         urlParams.setMargins(dp(9), 0, 0, 0);
