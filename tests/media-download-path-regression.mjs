@@ -78,6 +78,9 @@ assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
   "The Cloudflare Worker must forward the selected MP3 bitrate to Render");
 assert.ok(backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
   "The Render backend must extract audio-only and apply the requested MP3 bitrate");
+assert.ok(backend.includes('"--format",`bv[height=${height}]+ba/b[height=${height}]`')
+  &&backend.includes('"--remux-video","mp4"')&&!backend.includes('"--recode-video","mp4"'),
+  "The Render backend must select the exact requested MP4 resolution and remux without a slow full re-encode.");
 assert.ok(mp3.includes("let data,deepAttempted=false")&&
   mp3.includes("try{data=await requestInfo(true);}")&&
   mp3.includes("catch{")&&mp3.includes("data=await requestInfo(false);")&&
