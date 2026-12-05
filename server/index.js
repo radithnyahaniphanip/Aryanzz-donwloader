@@ -172,10 +172,12 @@ async function handleMediaDownload(req,res){
     const url=validateUrl(req.body?.url||req.query?.url);
     const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
     const height=qualityHeight(req.body?.quality??req.query?.quality);
+    const requestedBitrate=Number(req.body?.bitrate??req.query?.bitrate);
+    const audioBitrate=[128,192,256,320].includes(requestedBitrate)?requestedBitrate:192;
     const id=randomUUID();
     output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
     const args=mode==="audio"
-      ? ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality","0","-o",output,url]
+      ? ["--no-warnings","--no-playlist","--format","bestaudio/best","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality",audioBitrate+"K","-o",output,url]
       : ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-f",`bv*[height<=${height}][ext=mp4]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/best[height<=${height}]`,"--merge-output-format","mp4","--recode-video","mp4","-o",output,url];
     await run(args,240000);
     if(!existsSync(output))throw new Error("File hasil tidak ditemukan.");
