@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
 import {scraprYoutubeInfo,handleScraprYoutubeRoute,youtubeVideoId} from "../src/scrapr-youtube.js";
 import worker from "../src/index.js";
 
@@ -12,6 +13,13 @@ assert.equal(youtubeVideoId("https://www.youtube.com/shorts/"+videoId),videoId);
 assert.equal(youtubeVideoId("https://evil.example/watch?v="+videoId),"");
 assert.equal(youtubeVideoId("https://youtube.com/watch?v=bad"),"");
 assert.equal(youtubeVideoId("http://localhost/watch?v="+videoId),"");
+
+const dockerfile=await readFile(new URL("../integrations/scrapr-bridge/Dockerfile",import.meta.url),"utf8");
+const mp4Source=await readFile(new URL("../integrations/scrapr-bridge/youtube-mp4.cjs",import.meta.url),"utf8");
+const audioSource=await readFile(new URL("../integrations/scrapr-bridge/youtube-audio.cjs",import.meta.url),"utf8");
+assert.match(dockerfile,/yt-dlp-ejs/);
+assert.match(mp4Source,/--js-runtimes","node/);
+assert.match(audioSource,/--js-runtimes","node/);
 
 const originalFetch=globalThis.fetch;
 let calls=[];
