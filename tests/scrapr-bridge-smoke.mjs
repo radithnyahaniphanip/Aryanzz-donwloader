@@ -7,6 +7,7 @@ assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"ht
 assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
 assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
 assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
+assert.equal(scaprBridgeConfigured({}),false);
 assert.equal(scaprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
 const methodRows=[
  {method:"tiktok.snaptik",group:"tiktok",inputType:"url",enabled:true},
