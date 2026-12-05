@@ -79,19 +79,20 @@ assert.equal((await shiroProfileState(db,"user-1",now+1000)).banned,true);
 const chatNow=Date.parse("2026-12-04T12:00:00+07:00");
 const chatBefore=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"},{},chatNow)).json();
 assert.equal(chatBefore.ok,true,"A permanently muted Shiro user must still be able to read World Chat.");
-assert.equal(chatBefore.cost,5);
+assert.equal(chatBefore.cost,0,"Free World Chat must not charge Credits.");
 const chatPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Halo dunia!"})}),db,{id:"user-1",role:"member"},{},chatNow);
 assert.equal(chatPost.status,200);
 const chatResult=await chatPost.json();
 assert.equal(chatResult.ok,true);
-assert.equal(chatResult.cost,5);
-assert.equal(chatResult.balance,995,"Every successful World Chat message must debit exactly 5 Credits.");
+assert.equal(chatResult.cost,0,"Free World Chat messages must cost zero Credits.");
+assert.equal(chatResult.balance,1000,"Free World Chat must not debit the user wallet.");
 const chatAfter=await (await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat"),db,{id:"user-1",role:"member"},{},chatNow)).json();
 assert.equal(chatAfter.messages.length,1);
 assert.equal(chatAfter.messages[0].message,"Halo dunia!");
 assert.equal(chatAfter.messages[0].displayName,"Test User");
 assert.equal(chatAfter.access.isFree,true);
 assert.equal(chatAfter.access.daily.remaining,9);
+assert.equal(chatAfter.balance,1000,"Free daily quota must be independent from Credits.");
 assert.equal(chatAfter.roomId,"global");
 const partyPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Halo Party!",room:"party"})}),db,{id:"user-1",role:"member"},{},chatNow);
 assert.equal(partyPost.status,200);
@@ -113,6 +114,9 @@ sqlite.exec("INSERT INTO auth_users(id,email,full_name,role,created_at,updated_a
 sqlite.exec("INSERT INTO ai_membership_access(user_id,tier,period,expires_at,updated_at,source_order_id) VALUES('paid-1','pro','monthly',1893456000000,1764720000000,'order-paid-1')");
 const paidPost=await handleWorldChat(new Request("https://aryanzz.test/api/ai/world-chat",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({message:"Anggota tetap bisa chat malam"})}),db,{id:"paid-1",role:"member"},{},Date.parse("2026-12-03T22:00:00+07:00"));
 assert.equal(paidPost.status,200,"Paid members must not inherit the free schedule or free daily cap.");
+const paidResult=await paidPost.json();
+assert.equal(paidResult.cost,5,"Paid members retain the existing 5-Credit message price.");
+assert.equal(paidResult.balance,995,"Paid members are charged according to the existing Credits policy.");
 
 sqlite.close();
 
