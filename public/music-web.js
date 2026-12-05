@@ -257,20 +257,57 @@
     });
   }
 
+  function spotifyResource(rawUrl) {
+    const sourceUrl = secureUrl(rawUrl);
+    if (!sourceUrl) return null;
+    try {
+      const parsed = new URL(sourceUrl);
+      if (parsed.hostname !== "open.spotify.com") return null;
+      const parts = parsed.pathname.split("/").filter(Boolean);
+      const index = parts.findIndex(part => ["track", "album", "playlist", "episode", "show"].includes(part));
+      if (index < 0 || !/^[A-Za-z0-9]{22}$/.test(parts[index + 1] || "")) return null;
+      return { type: parts[index], id: parts[index + 1], sourceUrl: "https://open.spotify.com/" + parts[index] + "/" + parts[index + 1] };
+    } catch { return null; }
+  }
+
+  async function spotifyTrackFromUrl(rawUrl) {
+    const resource = spotifyResource(rawUrl);
+    if (!resource) return null;
+    let metadata = {};
+    try {
+      metadata = await fetchJson("https://open.spotify.com/oembed?url=" + encode(resource.sourceUrl), {}, 12000);
+    } catch {}
+    return makeTrack({
+      id: resource.id, title: metadata.title || "Spotify " + resource.type,
+      artist: metadata.author_name || "Spotify",
+      artwork: metadata.thumbnail_url || "",
+      sourceUrl: resource.sourceUrl,
+      embedUrl: "https://open.spotify.com/embed/" + resource.type + "/" + resource.id + "?theme=0",
+      source: "spotify", provider: "Spotify official player", kind: resource.type
+    });
+  }
+
   async function searchSpotify(query) {
-    const payload = await fetchJson("/api/music/search?query=" + encode(query), { credentials: "same-origin" });
+    const direct = await spotifyTrackFromUrl(query);
+    if (direct) return [direct];
+    let payload;
+    try {
+      payload = await fetchJson("/api/music/search?query=" + encode(query), { credentials: "same-origin" });
+    } catch (error) {
+      if (/HTTP 503/.test(String(error?.message || error))) {
+        throw new Error("Pencarian judul Spotify memerlukan akses API resmi. Tempel tautan Spotify untuk membuka pemutar resminya.");
+      }
+      throw error;
+    }
     const rows = Array.isArray(payload.results) ? payload.results : Array.isArray(payload.items) ? payload.items : [];
     return rows.flatMap(item => {
-      const sourceUrl = secureUrl(item.url);
-      if (!sourceUrl) return [];
-      const parsed = new URL(sourceUrl);
-      if (parsed.hostname !== "open.spotify.com") return [];
-      const match = parsed.pathname.match(/\/track\/([A-Za-z0-9]{22})/);
-      if (!match) return [];
-      const embedUrl = "https://open.spotify.com/embed/track/" + match[1] + "?theme=0";
+      const resource = spotifyResource(item.url);
+      if (!resource || resource.type !== "track") return [];
       return [makeTrack({
-        id: match[1], title: item.title, artist: item.artist || item.channel || "Spotify",
-        artwork: item.thumbnail, sourceUrl, embedUrl, source: "spotify", provider: "Spotify",
+        id: resource.id, title: item.title, artist: item.artist || item.channel || "Spotify",
+        artwork: item.thumbnail, sourceUrl: resource.sourceUrl,
+        embedUrl: "https://open.spotify.com/embed/track/" + resource.id + "?theme=0",
+        source: "spotify", provider: "Spotify official player",
         duration: Number(item.duration) || 0
       })];
     });
