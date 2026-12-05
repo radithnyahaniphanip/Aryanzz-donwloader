@@ -1,6 +1,6 @@
 # ARYANZZ V2 — Scrapr Hub (Node.js bridge)
 
-This is an OPTIONAL Node.js service. Cloudflare Workers cannot directly run all Axios, Cheerio, Node crypto and browser-automation modules from the complete @coflyn/scrapr library. Existing ARYANZZ downloaders remain unchanged.
+This is the Node.js provider bridge connected to the ARYANZZ Worker. Cloudflare Workers cannot directly run all Axios, Cheerio, Node crypto and browser-automation modules from the complete @coflyn/scrapr library. The Worker uses it as a bounded fallback for platforms with a matching exported method; dedicated YouTube and Spotify routes remain separate.
 
 ## Attribution and source
 
@@ -40,7 +40,7 @@ Security: allowlisted methods + platform domains, token authentication, max 3 si
 
 - Most scrapr methods accept a public POST URL, not a search title. Only methods named .search accept queries (anime, manga etc). This library does not implement general TikTok title search.
 - YouTube may reject file streams with HTTP 403. Scrapr cannot guarantee otherwise.
-- All exported library methods become visible to the connected Hub, but some upstream provider functions can be broken, rate-limited or require optional dependencies.
+- Only methods present in the live catalogue and matching a platform's allowlisted group are attempted. Some upstream provider functions can be broken, rate-limited or require optional dependencies; 200 catalogue entries do not mean 200 fully verified downloaders.
 - resolver.unshorten is deliberately disabled by default: upstream can follow arbitrary shortlink redirects and would need per-hop SSRF protection and restricted egress before exposing to public users.
 - This provider is an automatic fallback for platform links that the primary ARYANZZ extractors cannot handle. YouTube and Spotify remain on their dedicated routes. It does NOT replace original ARYANZZ /api/youtube, accounts, membership or checkout.
 
