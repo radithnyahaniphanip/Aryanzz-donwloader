@@ -10,7 +10,19 @@ const { chromium } = await import(modulePath);
 const publicRoot = fileURLToPath(new URL("../public/", import.meta.url));
 const wav = makeWav(3);
 const server = createServer(async (req, res) => {
-  const pathname = new URL(req.url || "/", "http://127.0.0.1").pathname;
+  const requestUrl = new URL(req.url || "/", "http://127.0.0.1");
+  const pathname = requestUrl.pathname;
+  if (pathname === "/api/music/search") {
+    res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+    res.end(JSON.stringify({ results: [{
+      id: "spotify-demo-track",
+      title: "Demo Spotify Track",
+      artist: "Demo Artist",
+      url: "https://open.spotify.com/track/1234567890123456789012",
+      thumbnail: "https://images.example.com/spotify.jpg"
+    }] }));
+    return;
+  }
   const allowed = new Set(["/music-preview.html", "/music-web.css", "/music-web.js"]);
   if (!allowed.has(pathname)) { res.writeHead(404); res.end("Not found"); return; }
   const file = resolve(publicRoot, pathname.slice(1));
@@ -51,8 +63,40 @@ await page.route("https://api.audius.co/**", async route => {
   await route.fulfill(json({ data: [row("qa-track-1", "Demo Track One"), row("qa-track-2", "Demo Track Two")] }));
 });
 await page.route("https://discoveryprovider.audius.co/**", route => route.fulfill(json({ data: [] })));
-await page.route("https://api.openverse.org/**", route => route.fulfill(json({ results: [] })));
+await page.route("https://api.openverse.org/**", route => route.fulfill(json({
+  results: [{
+    id: "openverse-demo-track",
+    title: "Demo Open License Track",
+    creator: "Creative Artist",
+    url: "https://media.example.com/openverse-demo.wav",
+    foreign_landing_url: "https://example.com/openverse/demo",
+    thumbnail: "https://images.example.com/openverse.jpg",
+    license: "by",
+    license_version: "4.0",
+    license_url: "https://creativecommons.org/licenses/by/4.0/",
+    provider: "Openverse"
+  }]
+})));
+await page.route("https://media.example.com/**", route => route.fulfill({
+  status: 200, contentType: "audio/wav", headers: { "access-control-allow-origin": "*" }, body: wav
+}));
+await page.route("https://itunes.apple.com/search**", route => route.fulfill(json({
+  results: [{
+    trackId: 1234567890,
+    trackName: "Demo Apple Track",
+    artistName: "Demo Artist",
+    trackViewUrl: "https://music.apple.com/us/album/demo-apple-track/1234567890?i=1234567890",
+    artworkUrl100: "https://images.example.com/apple.jpg",
+    trackTimeMillis: 180000
+  }]
+})));
 await page.route("https://images.example.com/**", route => route.fulfill({ status: 404, body: "" }));
+await page.route("https://embed.music.apple.com/**", route => route.fulfill({
+  status: 200, contentType: "text/html", body: "<!doctype html><title>Apple official embed QA</title>"
+}));
+await page.route("https://open.spotify.com/embed/**", route => route.fulfill({
+  status: 200, contentType: "text/html", body: "<!doctype html><title>Spotify official embed QA</title>"
+}));
 await page.route("https://lrclib.net/**", route => route.fulfill(json({
   trackName: "Demo Track One",
   artistName: "Demo Artist",
@@ -107,6 +151,33 @@ try {
   });
   assert.equal(await page.locator("#playButton").isDisabled(), true);
 
+  await page.locator('[data-source="spotify"]').click();
+  await page.locator("#searchInput").fill("demo spotify");
+  await page.locator("#searchForm button[type=submit]").click();
+  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
+  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("open.spotify.com/embed/track/"));
+  assert.equal(await page.locator("#playButton").isDisabled(), true);
+
+  await page.locator('[data-source="apple"]').click();
+  await page.locator("#searchInput").fill("demo apple");
+  await page.locator("#searchForm button[type=submit]").click();
+  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
+  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("embed.music.apple.com"));
+  assert.equal(await page.locator("#playButton").isDisabled(), true);
+
+  await page.locator('[data-source="openverse"]').click();
+  await page.locator("#searchInput").fill("demo open license");
+  await page.locator("#searchForm button[type=submit]").click();
+  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
+  assert.match(await page.locator("#results .track-card .track-license").textContent(), /BY 4.0/i);
+  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => {
+    const audio = document.querySelector("#audioPlayer");
+    return audio && !audio.paused && audio.currentTime > 0.1;
+  }, null, { timeout: 12000 });
+
   await page.locator("#localFileInput").setInputFiles({
     name: "local-demo.wav", mimeType: "audio/wav", buffer: wav
   });
@@ -115,7 +186,7 @@ try {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   assert.equal(overflow, false, "Mobile Music preview must not overflow horizontally.");
   assert.deepEqual(errors, [], "Music preview should not throw browser-side exceptions.");
-  console.log("PASS ARYANZZ Music browser QA: Audius audio playback, synced lyrics, favorites, queue, playlist, official YouTube embed, local audio and mobile layout.");
+  console.log("PASS ARYANZZ Music browser QA: Audius audio playback, synced lyrics, favorites, queue, playlist, official YouTube, Spotify and Apple embeds, Openverse licensed audio, local audio and mobile layout.");
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
