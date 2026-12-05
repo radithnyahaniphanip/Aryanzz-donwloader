@@ -13,6 +13,7 @@ import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
 import {scraprBridgeConfigured,scraprBridgeStatus,scraprBridgeCatalog,scraprMethodCandidates,scraprBridgeResolve} from "./scrapr-bridge.js";
+import {scraprYoutubeInfo,handleScraprYoutubeRoute} from "./scrapr-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -1351,6 +1352,10 @@ async function proxyPlatform(request,env,path){
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
   if(!platformBackendConfigured(env)){
+    if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
+      const serverInfo=await scraprYoutubeInfo(body.url,env);
+      if(serverInfo?.providerReady)return json(serverInfo);
+    }
     if(path==="/api/download")return json({error:"Backend ekstraksi belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
@@ -1403,11 +1408,15 @@ async function platformStatus(env){
   const dedicated=platforms.filter(platform=>platform.extractorStatus==="dedicated").length;
   const configured=platformBackendConfigured(env);
   const scraprConfigured=scraprBridgeConfigured(env);
+  const scraprTokenConfigured=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
+  const railwayYoutubeBackendConfigured=scraprConfigured&&scraprTokenConfigured;
   return json({
-    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":"public-community-api",mode:configured?"hybrid":"zero-server",
-    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":"Cloudflare Worker + public free community extractor",
+    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":railwayYoutubeBackendConfigured?"railway-scrapr-ytdlp":"public-community-api",
+    mode:configured?"hybrid":railwayYoutubeBackendConfigured?"railway-ytdlp-fallback":"zero-server",
+    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":railwayYoutubeBackendConfigured?"Railway yt-dlp + FFmpeg melalui Scrapr Bridge · fallback YouTube":"Cloudflare Worker + public free community extractor",
     selfHostedDownloader:configured,platformBackendConfigured:configured,
-    scraprBridge:{configured:scraprConfigured,tokenConfigured:String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24},
+    youtubeServerBackendConfigured:railwayYoutubeBackendConfigured,
+    scraprBridge:{configured:scraprConfigured,tokenConfigured:scraprTokenConfigured,youtubeMp4:railwayYoutubeBackendConfigured,youtubeMp3:railwayYoutubeBackendConfigured},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
@@ -6652,6 +6661,12 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/social-file"&&request.method==="GET")return socialMediaFile(request);
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
+  if(url.pathname.startsWith("/api/youtube/server/")){
+    if(request.method==="POST"&&/\/jobs$/.test(url.pathname)&&socialRateLimited(request))return json({ok:false,error:"Batas pembuatan unduhan YouTube tercapai. Tunggu sebentar lalu coba lagi."},429);
+    const proxied=await handleScraprYoutubeRoute(request,env,url.pathname);
+    if(proxied)return proxied;
+    return json({ok:false,error:"Rute unduhan YouTube tidak ditemukan."},404);
+  }
   if(url.pathname==="/api/info"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/info");if(proxied)return proxied;return info(request);}
   if(url.pathname==="/api/direct-file"&&request.method==="GET")return download(request);
   if(url.pathname==="/api/download"&&request.method==="GET"){

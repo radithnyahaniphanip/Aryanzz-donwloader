@@ -11,7 +11,7 @@ This is the Node.js provider bridge connected to the ARYANZZ Worker. Cloudflare 
 
 ## Deploy Node bridge
 
-Use a Node.js 20+ web service (Render, another container host or VPS). Set its root directory to integrations/scrapr-bridge.
+Use a Node.js 20+ web service. The existing production deployment is the Railway service `scrapr-node` in project `aryanzz-scrapr-bridge`, with root directory `integrations/scrapr-bridge`.
 
 1. Install packages: npm install --omit=dev
 2. Keep internal authentication enabled. Set a 24+ character SCRAPR_BRIDGE_TOKEN on Railway and as a Cloudflare Worker Secret with the same value. The bridge keeps rate limits, URL allowlists, disabled unsafe shortlink redirect, and max 3 concurrent provider calls.
@@ -20,28 +20,37 @@ Use a Node.js 20+ web service (Render, another container host or VPS). Set its r
 5. Deploy ARYANZZ Worker as usual. The existing deployment uses --keep-vars.
 6. Check the bridge from the Worker with GET /api/scrapr/status. GET /api/scrapr/catalog lists the authenticated methods; pasted-link extraction uses the bridge automatically as a fallback when a dedicated provider cannot resolve the platform.
 
-No working Railway Node host = NO WORKING Scrapr extractor. The Worker reports a disconnected bridge instead of inventing results. This change does not deploy a Node server automatically.
+No working Railway Node host = NO WORKING Scrapr extractor. The Worker reports a disconnected bridge instead of inventing results. The existing Railway service is already deployed; merging changes under `integrations/scrapr-bridge/` triggers its configured rebuild. Do not create a duplicate service.
 
 ## API
 
-Internal Node backend:
+Internal Node backend (all except /health require Authorization: Bearer <SCRAPR_BRIDGE_TOKEN>):
 - GET /health (public readiness only)
-- GET /catalog with Authorization: Bearer <SCRAPR_BRIDGE_TOKEN>
-- POST /resolve with same authorization; JSON example: {"method":"tiktok.snaptik","input":"https://www.tiktok.com/@example/video/1234567890123456789","format":"mp4"}
+- GET /catalog (authenticated method catalogue)
+- POST /resolve with {"method":"tiktok.snaptik","input":"https://www.tiktok.com/@example/video/1234567890123456789","format":"mp4"}
+- GET /youtube/mp4/qualities?id=<11-character-video-id>
+- POST /youtube/mp4/jobs with {"videoId":"<id>","height":720}; poll GET /youtube/mp4/jobs/:id and retrieve GET /youtube/mp4/jobs/:id/file
+- GET /youtube/audio/health
+- POST /youtube/audio/jobs with {"videoId":"<id>","bitrate":192}; poll GET /youtube/audio/jobs/:id and retrieve GET /youtube/audio/jobs/:id/file
 
 Cloudflare same-origin proxy endpoints:
 - GET /api/scrapr/status (health + catalog readiness)
 - GET /api/scrapr/catalog (authenticated method catalogue)
 - POST /api/scrapr/resolve with {"url":"public platform URL"} (automatic method selection and same-origin media proxy URLs)
+- POST /api/youtube/server/mp4/jobs, GET /api/youtube/server/mp4/jobs/:id, GET /api/youtube/server/mp4/jobs/:id/file
+- POST /api/youtube/server/audio/jobs, GET /api/youtube/server/audio/jobs/:id, GET /api/youtube/server/audio/jobs/:id/file
+- POST /api/info with {"url":"https://www.youtube.com/watch?v=<id>"} returns available yt-dlp qualities and MP3 readiness
+
+The Worker keeps the Railway token server-side. Browser requests use only ARYANZZ same-origin routes. File responses preserve Range/Content-Range so Chrome can resume large downloads.
 
 Security: allowlisted methods + platform domains, token authentication, max 3 simultaneous provider calls, limited requests per minute, 35-second response limit. Host the Node service with restricted outbound networking because third-party scraping methods may redirect, or require a browser/extra runtime packages.
 
 ## Limitations
 
 - Most scrapr methods accept a public POST URL, not a search title. Only methods named .search accept queries (anime, manga etc). This library does not implement general TikTok title search.
-- YouTube may reject file streams with HTTP 403. Scrapr cannot guarantee otherwise.
+- YouTube can still reject a specific video or require verification; the dedicated yt-dlp route returns the provider's bounded error instead of claiming a file was created.
 - Only methods present in the live catalogue and matching a platform's allowlisted group are attempted. Some upstream provider functions can be broken, rate-limited or require optional dependencies; 200 catalogue entries do not mean 200 fully verified downloaders.
 - resolver.unshorten is deliberately disabled by default: upstream can follow arbitrary shortlink redirects and would need per-hop SSRF protection and restricted egress before exposing to public users.
-- This provider is an automatic fallback for platform links that the primary ARYANZZ extractors cannot handle. YouTube and Spotify remain on their dedicated routes. It does NOT replace original ARYANZZ /api/youtube, accounts, membership or checkout.
+- This provider is an automatic fallback for platform links that the primary ARYANZZ extractors cannot handle. YouTube MP4/MP3 uses the dedicated yt-dlp + FFmpeg job routes, while Spotify remains on its dedicated routes. The YouTube job service uses yt-dlp-ejs with the Node JavaScript runtime; MP4 is limited to 30 minutes/380 MB and one active job, MP3 to 30 minutes/65 MB. It does NOT replace ARYANZZ accounts, membership or checkout.
 
 Run regression tests at repository root with: node tests/scrapr-bridge-smoke.mjs

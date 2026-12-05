@@ -114,7 +114,7 @@ function createYoutubeMp4Service(options={}){
     const task=(async()=>{
       const input="https://www.youtube.com/watch?v="+id;
       const common=["--dump-single-json","--skip-download","--no-playlist",
-        "--no-warnings","--socket-timeout","12","--extractor-retries","1"];
+        "--no-warnings","--js-runtimes","node","--socket-timeout","12","--extractor-retries","1"];
       let output;
       try{
         output=await command([...common,input],17000);
@@ -197,7 +197,7 @@ function createYoutubeMp4Service(options={}){
       // using FFmpeg, instead of incorrectly reporting no MP4. It must keep
       // the EXACT requested source height; no low-res stream is relabelled 8K.
       const compatible="bv"+quality+"+ba/b"+quality;
-      const common=["--no-playlist","--no-warnings","--no-part",
+      const common=["--no-playlist","--no-warnings","--no-part","--js-runtimes","node",
         "--socket-timeout","15","--retries","1","--fragment-retries","1",
         "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION];
       const errors=[];
