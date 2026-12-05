@@ -101,6 +101,13 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   assert.equal(info.audioAvailable,true);
   assert.deepEqual(info.formats.map(item=>item.height),[480,720]);
 
+  const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
+  assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
+  const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
+    headers:{authorization:"Bearer "+token}
+  });
+  assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
+
   for(const bitrate of [128,192,256,320]){
     const mp3Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio",bitrate:String(bitrate),title:"ARYANZZ Test Clip"}),{
       headers:{authorization:"Bearer "+token}
@@ -128,12 +135,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes");
   assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe");
 
-  const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
-  assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
-  const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
-    headers:{authorization:"Bearer "+token}
-  });
-  assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
+
 
   console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
 }finally{
