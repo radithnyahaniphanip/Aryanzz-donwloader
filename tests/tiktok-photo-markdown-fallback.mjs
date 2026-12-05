@@ -78,9 +78,9 @@ try{
     throw new Error("Unexpected mocked fetch: "+url.href);
   };
 
-  async function extract(){
+  async function extract(rawUrl=photoUrl){
     const requestUrl=new URL("https://aryanzz.example/api/image/extract");
-    requestUrl.searchParams.set("url",photoUrl);
+    requestUrl.searchParams.set("url",rawUrl);
     return worker.fetch(new Request(requestUrl.href),{});
   }
   function assertGallery(data){
@@ -133,13 +133,14 @@ try{
   assert.equal(tikwmCalls,5);
 
   tikwmMode="empty";
-  const unavailableResponse=await extract();
+  const noGalleryUrl=photoUrl+"?empty-gallery=1";
+  const unavailableResponse=await extract(noGalleryUrl);
   assert.equal(unavailableResponse.status,503,"temporary provider limits must not be mislabeled as a missing public gallery (404)");
   const unavailable=await unavailableResponse.json();
   assert.equal(unavailable.code,"PROVIDER_TEMPORARILY_UNAVAILABLE");
   assert.equal(unavailable.retryable,true);
   assert.ok(unavailable.error.includes("membatasi permintaan"));
-  assert.equal(unavailable.sourceUrl,photoUrl);
+  assert.equal(unavailable.sourceUrl,noGalleryUrl);
   assert.equal(tikwmCalls,6);
   console.log("ARYANZZ TikTok Photo Mode layered relays, TikWM fallback and honest retryable provider-outage response regression passed.");
 }finally{
