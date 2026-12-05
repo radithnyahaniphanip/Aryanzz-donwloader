@@ -26,8 +26,10 @@ const liveSmoke = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", 
 const playbackSmoke = read("scripts/emulator-playback-smoke.py");
 
 assert.ok(strings.includes("ARYANZZ Music"));
-assert.ok(main.includes("Color.rgb(20, 19, 18)"));
-assert.ok(main.includes("Color.rgb(195, 107, 73)"));
+assert.ok(main.includes("Color.rgb(7, 10, 18)"));
+assert.ok(main.includes("Color.rgb(96, 222, 216)"));
+assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
+assert.ok(officialPlayer.includes("Color.rgb(7, 10, 18)") && officialPlayer.includes("Color.rgb(96, 222, 216)"), "Official in-app player must share the ARYANZZ midnight glass palette.");
 assert.ok(main.includes("WELCOME TO YOUR MUSIC SPACE"));
 assert.ok(main.includes("Musik favoritmu,\\ndalam satu tempat."));
 assert.ok(main.includes("YOUR SOUND, YOUR SPACE"));
