@@ -1809,7 +1809,71 @@ function parseGoogleSocialVideoResults(html,platform,query,seen,desiredMode="vid
   }
   return out;
 }
-async function searchSocial(request){
+const YOUTUBE_DATA_SEARCH_CACHE=new Map();
+const YOUTUBE_DATA_SEARCH_IP_LIMITS=new Map();
+function allowYoutubeDataApiSearch(request){
+  const ip=String(request?.headers?.get("cf-connecting-ip")||request?.headers?.get("x-forwarded-for")||"worker-global").split(",")[0].trim().slice(0,80)||"worker-global";
+  const now=Date.now();
+  const recent=(YOUTUBE_DATA_SEARCH_IP_LIMITS.get(ip)||[]).filter(timestamp=>now-timestamp<300000);
+  const limit=ip==="worker-global"?10:4;
+  if(recent.length>=limit)return false;
+  recent.push(now);
+  YOUTUBE_DATA_SEARCH_IP_LIMITS.set(ip,recent);
+  if(YOUTUBE_DATA_SEARCH_IP_LIMITS.size>500){for(const [key,value] of YOUTUBE_DATA_SEARCH_IP_LIMITS)if(!value.some(timestamp=>now-timestamp<300000))YOUTUBE_DATA_SEARCH_IP_LIMITS.delete(key);}
+  return true;
+}
+async function youtubeDataApiSearch(query,env={},request=null,timeoutMs=8500){
+  const apiKey=String(env?.YOUTUBE_API_KEY||env?.YOUTUBE_DATA_API_KEY||"").trim();
+  if(!apiKey)return [];
+  const normalized=String(query||"").replace(/\s+/g," ").trim().slice(0,120);
+  if(normalized.length<2)return [];
+  const cacheKey=normalized.toLocaleLowerCase("id-ID");
+  const now=Date.now();
+  const cached=YOUTUBE_DATA_SEARCH_CACHE.get(cacheKey);
+  if(cached&&cached.expires>now)return cached.results.map(item=>({...item}));
+  if(!allowYoutubeDataApiSearch(request))return [];
+  if(YOUTUBE_DATA_SEARCH_CACHE.size>400){
+    for(const [key,value] of YOUTUBE_DATA_SEARCH_CACHE)if(value.expires<=now)YOUTUBE_DATA_SEARCH_CACHE.delete(key);
+  }
+  const endpoint=new URL("https://www.googleapis.com/youtube/v3/search");
+  for(const [name,value] of Object.entries({
+    part:"snippet",type:"video",maxResults:"20",q:normalized,
+    regionCode:"ID",relevanceLanguage:"id",safeSearch:"moderate",videoEmbeddable:"true"
+  }))endpoint.searchParams.set(name,value);
+  try{
+    const response=await fetch(endpoint.href,{
+      headers:{accept:"application/json","x-goog-api-key":apiKey},cache:"no-store",
+      signal:AbortSignal.timeout(Math.max(1000,Math.min(12000,Number(timeoutMs)||8500)))
+    });
+    if(!response.ok)return [];
+    const data=await response.json().catch(()=>({}));
+    const results=(Array.isArray(data?.items)?data.items:[]).map(row=>{
+      const videoId=String(row?.id?.videoId||"").trim();
+      const snippet=row?.snippet||{};
+      const title=decodeSearchHtml(String(snippet.title||"")).trim().slice(0,220);
+      const url=videoId?"https://www.youtube.com/watch?v="+videoId:"";
+      if(!title||!/^[A-Za-z0-9_-]{11}$/.test(videoId))return null;
+      const thumbnailCandidates=snippet.thumbnails||{};
+      const rawThumbnail=String(thumbnailCandidates.high?.url||thumbnailCandidates.medium?.url||thumbnailCandidates.default?.url||"");
+      let thumbnail="";
+      try{
+        const parsed=new URL(rawThumbnail);
+        if(parsed.protocol==="https:"&&/(^|\.)ytimg\.com$/i.test(parsed.hostname))thumbnail=parsed.href;
+      }catch{}
+      return {
+        title,url,thumbnail,channel:String(snippet.channelTitle||"").slice(0,120),
+        snippet:String(snippet.description||"").slice(0,500),
+        publishedAt:String(snippet.publishedAt||"").slice(0,40),
+        platform:"youtube",mediaMode:"video",verified:false,downloadable:false,
+        searchOnly:true,searchProvider:"YouTube Data API"
+      };
+    }).filter(Boolean);
+    YOUTUBE_DATA_SEARCH_CACHE.set(cacheKey,{expires:now+300000,results});
+    return results.map(item=>({...item}));
+  }catch{return []}
+}
+
+async function searchSocial(request,env={}){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const platform=String(body?.platform||"").toLowerCase(),query=String(body?.query||"").replace(/\s+/g," ").trim();
   const requestedMode=String(body?.mediaType||"").toLowerCase();
@@ -2027,9 +2091,10 @@ async function searchSocial(request){
         :[query,query+" official video",query+" video",query+" lagu",query+" song",query+" DJ remix",...variants])
         .map(value=>String(value||"").replace(/\s+/g," ").trim())
         .filter((value,index,array)=>value.length>=2&&array.indexOf(value)===index).slice(0,platform==="all"?4:6);
-      const [hybridPages,directYoutube]=await Promise.all([
+      const [hybridPages,directYoutube,youtubeDataApi]=await Promise.all([
         Promise.all(youtubeTerms.slice(0,2).map(term=>hybridYouTubeSearch(term))),
-        freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500)
+        freeYouTubeSearchItems(query,youtubeTerms.slice(0,platform==="all"?3:4),platform==="all"?7600:8500),
+        youtubeDataApiSearch(query,env,request,8500)
       ]);
       const rawFallback=[];
       for(const page of hybridPages)for(const item of page?.results||[]){
@@ -2037,6 +2102,9 @@ async function searchSocial(request){
       }
       for(const item of directYoutube){
         if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",snippet:item.channel||"YouTube video",searchProvider:item.searchProvider||"YouTube public search"});}
+      }
+      for(const item of youtubeDataApi){
+        if(item?.url&&!seen.has(item.url)){seen.add(item.url);rawFallback.push({...item,platform:"youtube",searchProvider:"YouTube Data API"});}
       }
       youtubeFallbackCandidates=rawFallback.filter(item=>strictTitleIntentScore(query,item.title,item.snippet||"")>=0.7);
       youtubeFallbackCandidateCount=youtubeFallbackCandidates.length;
@@ -2081,7 +2149,7 @@ async function searchSocial(request){
     const verifiedCount=resultsWithThumbnails.filter(item=>item.verified===true&&item.downloadable===true).length;
     const verificationFailedCount=Math.max(0,checked.length-verifiedResults.length);
     const unsupportedCandidateCount=Math.max(0,candidates.length-platformScopedCandidates.length);
-    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssQueryCount,rssPages,rssNonEmpty,rssCandidateCount,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
+    return json({ok:true,platform,query,mediaType:desiredMode,results:resultsWithThumbnails,candidateCount:candidates.length+youtubeFallbackCandidateCount,ddgCandidateCount,bingCandidateCount,relevantCount:relevantCandidates.length,thumbnailCount:resultsWithThumbnails.filter(item=>item.thumbnail).length,verifiedCount,searchOnlyCount,unavailableCount:Math.max(0,relevantCandidates.length+youtubeFallbackCandidateCount-resultsWithThumbnails.length),unsupportedCandidateCount,verificationFailedCount,fallbackUsed,youtubeFallbackAttempted,youtubeFallbackCandidateCount,youtubeDataApiCandidateCount:youtubeFallbackCandidates.filter(item=>item.searchProvider==="YouTube Data API").length,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length,candidateSamples:candidates.slice(0,5).map(item=>({title:item.title,url:item.url,score:publicSearchRelevance(query,item.title+" "+item.snippet)})),providerDiagnostics:{rssRequested,rssQueryCount,rssPages,rssNonEmpty,rssCandidateCount,youtubeDataApiCandidateCount:youtubeFallbackCandidates.filter(item=>item.searchProvider==="YouTube Data API").length,ddgPages:pages.length,ddgNonEmpty:pages.filter(Boolean).length,bingPages:bingPages.length,bingNonEmpty:bingPages.filter(Boolean).length,googlePages:googlePages.length,googleNonEmpty:googlePages.filter(Boolean).length,googleCandidateCount,ddgResultLinkCount:pages.reduce((sum,page)=>sum+[...page.matchAll(/class=["'][^"']*\bresult__a\b/gi)].length,0),bingCandidateCount,tiktokPublicPage:tiktokPageDiagnostics,youtubeFallbackAttempted,youtubeFallbackCandidateCount,platformSearchTargetCount:searchTargets.length,searchEngineQueryCount:searchTerms.length*searchSites.length+bingQueries.length+googleQueries.length},searchVariants:variants,verification:"download-verified-on-search-or-selection",verificationLimit,searchScope:fallbackUsed?"selected-platform-with-youtube-fallback":platform==="all"?"per-platform-public-search":"selected-provider-platform",returnedPublicResults:resultsWithThumbnails.length,verifiedChecks:checked.length});  }catch(error){return json({error:"Pencarian publik gagal dijangkau. Coba lagi nanti. "+String(error?.message||error).slice(0,100)},502)}
 }
 
 function imageSafeFilename(title,index,ext){
@@ -6515,7 +6583,7 @@ const workerHandler = {async fetch(request,env){
           ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
         body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
       });
-      const fallback=await searchSocial(fallbackRequest);
+      const fallback=await searchSocial(fallbackRequest,env);
       const data=await fallback.json().catch(()=>({}));
       const tracks=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
         let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
@@ -6554,7 +6622,7 @@ const workerHandler = {async fetch(request,env){
           ...(request.headers.get("cf-connecting-ip")?{"cf-connecting-ip":request.headers.get("cf-connecting-ip")}:{})},
         body:JSON.stringify({platform:"spotify",query,mediaType:"audio"})
       });
-      const fallback=await searchSocial(fallbackRequest);
+      const fallback=await searchSocial(fallbackRequest,env);
       const data=await fallback.json().catch(()=>({}));
       const playlists=(Array.isArray(data.results)?data.results:[]).flatMap(item=>{
         let parsed;try{parsed=new URL(String(item?.url||""))}catch{return []}
@@ -6583,7 +6651,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/status"&&request.method==="GET")return musicStatus(env);
   if(url.pathname==="/api/media/playlist-search"&&request.method==="POST")return searchYouTubePlaylists(request,env);
   if(url.pathname==="/api/search"&&request.method==="POST")return searchYouTube(request,env);
-  if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request);
+  if(url.pathname==="/api/social/search"&&request.method==="POST")return searchSocial(request,env);
   if(url.pathname==="/api/social/images"&&request.method==="POST")return socialImageInfo(request);
   if(url.pathname==="/api/social/image-search"&&request.method==="POST")return socialImageSearch(request);
   if(url.pathname==="/api/social-image-file"&&request.method==="GET")return socialImageFile(request);
