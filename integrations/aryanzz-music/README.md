@@ -4,7 +4,7 @@ ARYANZZ Music replaces the former ARYANZZ Tube product direction with an origina
 
 ## Product direction
 
-- Original premium charcoal-and-terracotta interface matching the ARYANZZ Music preview: warm brown hero card, serif headlines, rounded track rows, a three-destination bottom bar, a persistent mini-player, and a full now-playing screen.
+- Original midnight-glass interface with a deep navy base, cyan/violet accents, translucent gradient surfaces, fine luminous borders, restrained grain on the web landing, bento-inspired discovery cards, rounded track rows, a three-destination bottom bar, persistent mini-player, and full now-playing screen.
 - Search the mixed YouTube Music catalogue for songs, music videos, albums, artists, and playlists; open album/playlist pages and queue their tracks.
 - Discover YouTube Music charts and load selected catalogue entries in a visible official YouTube embedded player inside ARYANZZ. No external YouTube app or browser is launched for track playback; ARYANZZ does not extract or download YouTube audio.
 - Search Apple's public iTunes song catalogue by title or artist. For commercial tracks, make the full official Apple Music player inside ARYANZZ the primary action; full-length playback depends on the user's Apple Music access, region, and subscription. Keep Apple's official 30-second preview as an explicitly secondary option only when Apple supplies a preview URL.
