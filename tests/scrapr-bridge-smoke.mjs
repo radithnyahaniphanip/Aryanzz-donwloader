@@ -68,7 +68,6 @@ try{
  assert.equal((await scraprBridgeCatalog(env,{refresh:true})).ok,true);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://www.tiktok.com/@demo/video/1234567890123456789")).ok,true);
  assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token"));
- assert.ok(calls.some(x=>x.body?.method==="applemusic.download"&&x.body?.format==="mp3"),"Audio-only providers must receive an MP3 request");
 
  const denied=await scraprBridgeResolve(env,"tiktok.snaptik","http://127.0.0.1/private");
  assert.equal(denied.ok,false);
@@ -96,6 +95,7 @@ assert.equal(platformData.formats.find(item=>item.mode==="video").verified,false
  assert.equal(appleResponse.status,200);
  const appleData=await appleResponse.json();
  assert.ok(appleData.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"),"Audio-only platform results must expose the actual MP3 candidate");
+ assert.ok(calls.some(x=>x.body?.method==="applemusic.download"&&x.body?.format==="mp3"),"Audio-only providers must receive an MP3 request");
  singleUrlResponse=true;
  const directResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
   method:"POST",headers:{"content-type":"application/json"},
