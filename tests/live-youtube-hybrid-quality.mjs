@@ -1,0 +1,176 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+
+const base = String(process.env.WORKER_URL || "https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/+$/, "");
+const videoId = process.env.YOUTUBE_TEST_VIDEO_ID || "aqz-KE-bpKQ";
+const videoUrl = "https://www.youtube.com/watch?v=" + videoId;
+const timeout = ms => AbortSignal.timeout(ms);
+const expected = [480, 720, 1080, 1440, 2160, 4320];
+
+async function json(url, timeoutMs = 35000) {
+  const response = await fetch(url, { headers: { accept: "application/json" }, cache: "no-store", signal: timeout(timeoutMs) });
+  const data = await response.json().catch(() => ({}));
+  return { response, data };
+}
+function fileRoute(format, info, probe) {
+  const params = new URLSearchParams({
+    url: format.url,
+    ext: format.ext,
+    title: "ARYANZZ-Quality-QA",
+    instance: format.instance || info.instance || "",
+    videoId,
+    height: String(Number(format.height) || 0),
+    mode: format.mode || "video"
+  });
+  if (probe) params.set("probe", "1");
+  return base + "/api/youtube/hybrid/file?" + params.toString();
+}
+async function probeFormat(format, info) {
+  const result = await json(fileRoute(format, info, true), 35000);
+  if (!result.response.ok || result.data.ok !== true || result.data.signatureValid !== true) {
+    throw new Error("HTTP " + result.response.status + ": " + String(result.data.error || "Media signature verification failed").slice(0, 220));
+  }
+  return {
+    status: result.response.status,
+    ext: format.ext,
+    height: Number(format.height) || 0,
+    videoOnly: Boolean(format.videoOnly),
+    contentType: result.data.contentType || null,
+    totalBytes: Number(result.data.totalBytes) || Number(result.data.contentLength) || null,
+    provider: result.data.resolvedProvider || format.provider || null,
+    signatureValid: result.data.signatureValid === true
+  };
+}
+async function downloadTrack(format, info, maxBytes) {
+  const response = await fetch(fileRoute(format, info, false), { cache: "no-store", signal: timeout(180000) });
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error("HTTP " + response.status + ": " + String(data.error || "Track download failed").slice(0, 220));
+  }
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > maxBytes) throw new Error("Track " + declared + " bytes exceeds the " + maxBytes + " byte live-QA cap.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > maxBytes) throw new Error("Downloaded track is empty or exceeds the live-QA cap.");
+  return bytes;
+}
+function ffprobe(path) {
+  const run = spawnSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", path], { encoding: "utf8", timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
+  if (run.status !== 0) throw new Error("ffprobe failed: " + String(run.stderr || run.error || "unknown").slice(0, 220));
+  return JSON.parse(run.stdout);
+}
+function verifyMp4(bytes, expectedHeight) {
+  assert.ok(bytes.length >= 12 && bytes.toString("ascii", 4, 8) === "ftyp", "Output does not have an MP4 ftyp signature.");
+  const dir = mkdtempSync(join(tmpdir(), "aryanzz-hybrid-mp4-"));
+  try {
+    const output = join(dir, "quality-" + expectedHeight + ".mp4");
+    writeFileSync(output, bytes);
+    const metadata = ffprobe(output);
+    const streams = Array.isArray(metadata.streams) ? metadata.streams : [];
+    const video = streams.find(item => item.codec_type === "video");
+    const audio = streams.find(item => item.codec_type === "audio");
+    assert.ok(video, "Output MP4 has no video stream.");
+    assert.equal(Number(video.height), expectedHeight, "Output MP4 height differs from the selected source quality.");
+    assert.ok(audio, "Output MP4 has no audio stream.");
+    assert.match(String(metadata.format?.format_name || ""), /mp4|mov/i, "Output container is not MP4.");
+    return { bytes: bytes.length, width: Number(video.width) || null, height: Number(video.height), audioCodec: audio.codec_name || null, format: metadata.format?.format_name || null };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const infoUrl = base + "/api/youtube/hybrid/info?url=" + encodeURIComponent(videoUrl);
+const { response: infoResponse, data: info } = await json(infoUrl, 45000);
+const formats = Array.isArray(info.formats) ? info.formats : [];
+const mp4Formats = formats.filter(item => item?.mode === "video" && item.ext === "mp4" && expected.includes(Number(item.height)));
+const webmHeights = [...new Set(formats.filter(item => item?.mode === "video" && item.ext === "webm" && expected.includes(Number(item.height))).map(item => Number(item.height)))].sort((a, b) => a - b);
+const available = [...new Set(mp4Formats.map(item => Number(item.height)))].sort((a, b) => a - b);
+const report = {
+  videoId,
+  title: info.title || null,
+  metadataHttp: infoResponse.status,
+  providerReady: info.providerReady === true,
+  providers: Array.isArray(info.providers) ? info.providers.map(item => ({ provider: item.provider, formatCount: item.formatCount })) : [],
+  mp4AvailableHeights: available,
+  webmOnlyHeights: webmHeights.filter(height => !available.includes(height)),
+  missingMp4HeightsOnThisSource: expected.filter(height => !available.includes(height)),
+  qualities: []
+};
+if (!infoResponse.ok || info.ok === false || !formats.length) {
+  console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify({ ...report, error: info.error || info.providerMessage || "No provider returned downloadable formats.", diagnostics: (info.diagnostics || []).slice(0, 8) }));
+  throw new Error("Production hybrid YouTube provider returned no downloadable formats for the test source.");
+}
+
+for (const height of available) {
+  const candidates = mp4Formats.filter(item => Number(item.height) === height).slice(0, 3);
+  let passed = null, errors = [];
+  for (const candidate of candidates) {
+    try { passed = await probeFormat(candidate, info); break; }
+    catch (error) { errors.push(String(error?.message || error).slice(0, 220)); }
+  }
+  report.qualities.push({
+    height,
+    status: passed ? "mp4-stream-probe-passed" : "mp4-stream-probe-failed",
+    ...passed,
+    errors: passed ? [] : errors
+  });
+  await new Promise(resolve => setTimeout(resolve, 500));
+}
+
+const audioFormats = formats.filter(item => item?.mode === "audio" && ["m4a", "mp3", "webm", "opus", "ogg"].includes(item.ext));
+let audioProbe = null;
+if (audioFormats.length) {
+  for (const candidate of audioFormats.slice(0, 3)) {
+    try { audioProbe = await probeFormat(candidate, info); break; }
+    catch {}
+  }
+}
+report.audioTrackProbe = audioProbe ? { status: "passed", ...audioProbe } : { status: audioFormats.length ? "failed" : "not-offered" };
+
+const low = report.qualities.find(item => item.height === 480 && item.status === "mp4-stream-probe-passed");
+if (low) {
+  const format = mp4Formats.find(item => Number(item.height) === 480 && (item.videoOnly === false || audioFormats.length));
+  if (format) {
+    const dir = mkdtempSync(join(tmpdir(), "aryanzz-live-480-"));
+    try {
+      const videoBytes = await downloadTrack(format, info, 180 * 1024 * 1024);
+      const videoPath = join(dir, "video." + format.ext);
+      writeFileSync(videoPath, videoBytes);
+      let outputPath = videoPath;
+      if (format.videoOnly) {
+        const audio = audioFormats.find(item => item.ext === "m4a") || audioFormats.find(item => item.ext === "mp3") || audioFormats[0];
+        if (!audio) throw new Error("480p video is video-only and no audio track is available.");
+        const audioBytes = await downloadTrack(audio, info, 80 * 1024 * 1024);
+        const audioPath = join(dir, "audio." + audio.ext);
+        writeFileSync(audioPath, audioBytes);
+        outputPath = join(dir, "final-480.mp4");
+        let mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
+        if (mux.status !== 0) {
+          mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
+        }
+        if (mux.status !== 0) throw new Error("FFmpeg could not mux the live 480p source into MP4.");
+      } else {
+        outputPath = join(dir, "final-480.mp4");
+        writeFileSync(outputPath, videoBytes);
+      }
+      const finalBytes = readFileSync(outputPath);
+      report.full480Download = { status: "passed", ...verifyMp4(finalBytes, 480) };
+    } catch (error) {
+      report.full480Download = { status: "failed", error: String(error?.message || error).slice(0, 260) };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  } else {
+    report.full480Download = { status: "not-run", reason: "No 480p MP4 format with an audio path was returned." };
+  }
+} else {
+  report.full480Download = { status: "not-run", reason: "This YouTube source does not expose a verified 480p MP4 stream." };
+}
+
+console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify(report));
+const failed = report.qualities.filter(item => item.status !== "mp4-stream-probe-passed");
+if (failed.length) throw new Error("One or more MP4 source qualities failed live stream verification: " + failed.map(item => item.height + "p").join(", "));
+if (report.full480Download?.status === "failed") throw new Error("Full 480p MP4 download/mux failed: " + report.full480Download.error);
+if (report.audioTrackProbe.status === "failed") throw new Error("Hybrid audio track failed live stream verification.");
