@@ -1724,6 +1724,13 @@ function socialNetworkPlan(selected=0){
           handoffDownloadToChrome(container,downloadUrl.href,filename,bar,progressText,progressMeta,{size,exact:sizeExact,reason});
           remember(url,filename,mode,quality);return filename;
         };
+        // The Worker already verified the actual media signature. Let Chrome stream
+        // progressive MP4/native MP3 instead of assembling multi-megabyte Blobs in RAM.
+        // Adaptive video-only sources still use the mux path to preserve their audio.
+        if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)
+          return nativeHandoff("MP4 progresif tervalidasi. Chrome mengunduh stream langsung tanpa merakit Blob di memori.");
+        if(mode==="audio"&&(check.extension==="mp3"||requestedAudioFormat!=="mp3"))
+          return nativeHandoff("Audio asli tervalidasi. Chrome mengunduh langsung tanpa konversi ulang.");
         if(size>180*1024*1024)return nativeHandoff("File besar dialihkan ke Chrome agar RAM HP tidak penuh.");
         const selectedProfile=Number(document.getElementById("aryDownloadSpeed")?.value)||0;
         const networkPlan=socialNetworkPlan(selectedProfile);

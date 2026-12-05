@@ -96,11 +96,17 @@ function render(){
   const card=node("article");
   const type=["update","fix","feature","maintenance","download"].includes(n.type)?n.type:"info";
   card.className="ary-notif-item type-"+type+(n.read?"":" unread");
+  const meta=node("span",({update:"PEMBARUAN",fix:"PERBAIKAN",feature:"FITUR BARU",maintenance:"PEMELIHARAAN",download:"AKTIVITAS UNDUHAN"}[type]||"INFORMASI"));
+  meta.className="ary-notif-type";
   const title=node("b",n.title),body=node("p",n.body);
-  card.append(title,body);
+  card.append(meta,title,body);
   if(Array.isArray(n.details)&&n.details.length){
    const more=node("details");more.className="ary-notif-changelog";
-   const summary=node("summary","Lihat apa saja yang diperbarui ("+n.details.length+")");more.append(summary);
+   more.addEventListener("toggle",()=>{
+    if(!more.open)return;
+    list.querySelectorAll(".ary-notif-changelog[open]").forEach(other=>{if(other!==more)other.open=false});
+   });
+   const summary=node("summary","Rincian perubahan · "+n.details.length);more.append(summary);
    const ul=node("ul");ul.className="ary-notif-detail-list";
    for(const detail of n.details.slice(0,8))ul.append(node("li",detail));
    more.append(ul);card.append(more);
@@ -109,7 +115,7 @@ function render(){
    const action=node("button",String(n.action.label||"Pasang pembaruan"));
    action.type="button";action.className="ary-notif-action";
    action.dataset.version=String(n.action.version);
-   action.style.cssText="display:flex;align-items:center;justify-content:center;width:100%;min-height:40px;margin-top:9px;padding:9px 12px;border:0;border-radius:10px;background:linear-gradient(110deg,#8259ef,#328de8);color:#fff;font:800 12px/1.3 system-ui,sans-serif;cursor:pointer";
+   action.setAttribute("aria-label","Pasang pembaruan ARYANZZ versi "+n.action.version);
    action.addEventListener("click",event=>{
     event.stopPropagation();if(action.disabled)return;
     action.disabled=true;action.textContent="Memasang pembaruan…";

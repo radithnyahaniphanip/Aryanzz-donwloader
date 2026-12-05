@@ -512,7 +512,7 @@ async function platformMediaInfo(request,env){
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
   if(platformBackendConfigured(env)){
-    const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?90000:120000);
+    const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
     if(response&&response.ok){
       const data=await response.json().catch(()=>({}));
       const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[360,480,720,1080,1440,2160].includes(height)))].sort((a,b)=>a-b);
@@ -1028,9 +1028,11 @@ function socialFileName(value,ext){
   return base+"."+ext;
 }
 async function fetchSocialHeaders(url,init,timeoutMs=25000){
-  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(new Error("Waktu respons provider habis.")),timeoutMs);
+  const parent=init?.signal,abortParent=()=>controller.abort(parent?.reason||new Error("Permintaan media dibatalkan."));
+  if(parent?.aborted)abortParent();else parent?.addEventListener("abort",abortParent,{once:true});
   try{return await fetch(url,{...init,signal:controller.signal});}
-  finally{clearTimeout(timer);}
+  finally{clearTimeout(timer);parent?.removeEventListener("abort",abortParent);}
 }
 async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
   const sourceOrigin=new URL(sourceUrl).origin,mediaOrigin=mediaUrl.origin;
@@ -1043,14 +1045,14 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
   ];
   // A preflight only checks the first bytes. Bound retries so a slow CDN cannot hold the preview UI open.
   const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,fastProbe?2:3);
-  const requestTimeout=fastProbe?3200:7500;
+  const requestTimeout=fastProbe?5500:11000;
   const diagnostics=[];
-  const attempt=async(profile,requestedRange)=>{
+  const attempt=async(profile,requestedRange,signal)=>{
     let current=mediaUrl;
     for(let hop=0;hop<6;hop++){
       const headers={...baseHeaders,...profile.headers};
       if(requestedRange)headers.range=requestedRange;
-      const response=await fetchSocialHeaders(current.href,{method:"GET",headers,redirect:"manual",cache:"no-store"},requestTimeout);
+      const response=await fetchSocialHeaders(current.href,{method:"GET",headers,redirect:"manual",cache:"no-store",signal},requestTimeout);
       if([301,302,303,307,308].includes(response.status)){
         const location=response.headers.get("location");
         if(!location){await response.body?.cancel().catch(()=>{});throw new Error("CDN media mengirim pengalihan tanpa alamat tujuan.");}
@@ -1069,17 +1071,31 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
     }
     throw new Error("Terlalu banyak pengalihan dari CDN media.");
   };
-  for(const profile of uniqueProfiles){
-    try{const response=await attempt(profile,rangeHeader);if(response)return response;}
-    catch(error){diagnostics.push(profile.name+": "+String(error?.message||error).slice(0,100));}
-  }
-  if(rangeHeader&&options.allowFullFallback===true){
-    for(const profile of uniqueProfiles){
-      try{const response=await attempt(profile,null);if(response)return response;}
-      catch(error){diagnostics.push(profile.name+" tanpa Range: "+String(error?.message||error).slice(0,100));}
+  const raceProfiles=async(requestedRange)=>{
+    const controllers=uniqueProfiles.map(()=>new AbortController());
+    let winner=null;
+    const tasks=uniqueProfiles.map((profile,index)=>attempt(profile,requestedRange,controllers[index].signal).then(async response=>{
+      if(!response)throw new Error(profile.name+" menolak permintaan.");
+      if(winner){await response.body?.cancel().catch(()=>{});throw new Error("Profil provider lain lebih cepat.");}
+      return {response,index};
+    }).catch(error=>{
+      if(error?.name!=="AbortError")diagnostics.push(profile.name+": "+String(error?.message||error).slice(0,100));
+      throw error;
+    }));
+    try{
+      winner=await Promise.any(tasks);
+      controllers.forEach((controller,index)=>{if(index!==winner.index)controller.abort();});
+      return winner.response;
+    }catch{
+      controllers.forEach(controller=>controller.abort());
+      return null;
     }
-  }
+  };
+  let upstream=await raceProfiles(rangeHeader);
+  if(!upstream&&rangeHeader&&options.allowFullFallback===true)upstream=await raceProfiles(null);
+  if(upstream)return upstream;
   throw new Error("CDN menolak variasi permintaan media"+(diagnostics.length?": "+diagnostics.slice(0,6).join("; ").slice(0,420):"."));
+
 }
 async function readSocialChunk(reader,idleMs=60000){
   let timer;
