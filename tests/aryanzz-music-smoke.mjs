@@ -24,8 +24,22 @@ const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf
 const youtubePlayback = readFileSync(new URL("../tests/ytmusic-playback-live-smoke.mjs", import.meta.url), "utf8");
 const liveSmoke = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", import.meta.url), "utf8");
 const playbackSmoke = read("scripts/emulator-playback-smoke.py");
+const musicLanding = readFileSync(new URL("../public/youtube-app.html", import.meta.url), "utf8");
+const glassCss = readFileSync(new URL("../public/arya-glass-bento.css", import.meta.url), "utf8");
+const glassJs = readFileSync(new URL("../public/arya-glass-bento.js", import.meta.url), "utf8");
 
 assert.ok(strings.includes("ARYANZZ Music"));
+assert.ok(musicLanding.includes('href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__"')
+  && musicLanding.includes('src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__"'),
+  "The Music landing page must load the shared glass, grain and motion system.");
+assert.ok(glassCss.includes("feTurbulence") && glassCss.includes("@keyframes aryaGlassSweep"),
+  "The shared visual layer must retain its fine-grain texture and restrained glass sweep.");
+assert.ok(glassJs.includes('".music-hero-copy"') && glassJs.includes('".music-source-card"')
+  && glassJs.includes('".music-install"'),
+  "The Music hero, source cards and install panel must receive the shared reveal animation.");
+assert.ok(musicLanding.includes("Pemutaran penuh bergantung pada akun, langganan, wilayah, dan ketentuan Apple Music.")
+  && !musicLanding.includes("Lagu penuh mengikuti akses dan langganan Apple Music. Lagu penuh mengikuti"),
+  "Apple Music full playback must be described accurately without duplicated copy.");
 assert.ok(main.includes("Color.rgb(7, 10, 18)"));
 assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
