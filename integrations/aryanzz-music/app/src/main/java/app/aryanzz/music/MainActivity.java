@@ -1124,12 +1124,6 @@ public final class MainActivity extends ComponentActivity {
         TextView artist = text(track.artist, 10, MUTED, false);
         artist.setMaxLines(1);
         card.addView(artist);
-        if (!track.license.isEmpty()) {
-            String provider = track.provider.isEmpty() ? "Openverse" : track.provider;
-            TextView rights = text(provider + " · " + track.license, 9, MUTED, false);
-            rights.setMaxLines(1);
-            card.addView(rights);
-        }
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(145), -2);
         cp.setMargins(0, 0, dp(9), 0);
         card.setOnClickListener(v -> handleTrackTap(track, queue));
@@ -1303,7 +1297,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari cover dan preview resmi…");
+        toast("Mencari lagu dan sampul resmi…");
         io.execute(() -> {
             List<MusicTrack> matches = new ArrayList<>();
             MusicTrack selected = null;
@@ -1316,7 +1310,7 @@ public final class MainActivity extends ComponentActivity {
             }
             if (selected == null && "apple_catalog".equals(chartTrack.source)
                     && !chartTrack.playableUrl().isEmpty()) {
-                // Retain the chart-feed preview if the detail search is temporarily unavailable.
+                // Keep the exact chart entry for official-player resolution if detail lookup is unavailable.
                 selected = chartTrack;
             }
             if (selected == null) {
