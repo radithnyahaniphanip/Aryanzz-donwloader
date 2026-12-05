@@ -284,9 +284,10 @@ assert.ok(youtubePlayback.includes("official embedded playback inside ARYANZZ")
  "YouTube Music live smoke must verify the official embedded player stays inside ARYANZZ without private stream extraction.");
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
-assert.ok(workflow.includes("push:\n    branches: [main, 'feature/aryanzz-music-*', 'aryanzz-music-3-playback-first']"), "Music QA should run on main, Music feature branches, and the playback-first rebuild branch.");
-assert.ok(!workflow.includes("\n  pull_request:"), "Feature Music QA must not duplicate the same branch run through both push and pull_request events.");
-assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"), "Manual and push Music QA jobs must not cancel each other through a shared concurrency key.");
+assert.ok(workflow.includes("push:\n    branches: [main]") && workflow.includes("pull_request:\n    branches: [main]"),
+  "Music QA must validate production pushes and feature pull requests without duplicate feature-branch push runs.");
+assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"),
+  "Push, pull-request and manual Music QA jobs must use distinct concurrency groups.");
 assert.ok(worker.includes("aryanzz-(music|tube)-") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-music-update.json") && worker.includes("product,downloadUrl:pinned.href"), "Worker update manifest must resolve Music and legacy Tube tags to their correct signed APK assets.");
 assert.ok(worker.includes('method:isHead?"GET":request.method') && worker.includes('range="bytes=0-0"') && worker.includes("content-range"), "APK HEAD checks must safely probe GitHub release assets with a one-byte GET and validate the full file size.");
 assert.ok(worker.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE") && worker.includes("ARYANZZ_MUSIC_MIN_PUBLIC_VERSION") && worker.includes("taggedResponse.ok") && worker.includes("asset?.digest"), "Music public downloads require a product-specific release gate and SHA-256 metadata.");
