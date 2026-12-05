@@ -166,7 +166,7 @@ report.playlists.spotifyEmbed = {
   canDownload: spotifyEmbed.data.canDownload === true,
   metadataAvailable: Boolean(spotifyEmbed.data.title),
   officialEmbedUrl: spotifyEmbedUrl,
-  officialEmbedHttp,
+  officialEmbedHttp: spotifyEmbedHttp,
   officialEmbedReady: spotifyEmbedHttp === 200,
   title: spotifyEmbed.data.title || null,
   error: spotifyEmbed.data.error || null
