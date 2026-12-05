@@ -7,7 +7,7 @@ const downloader=read("public/downloader.js");
 const playlist=read("public/playlist-workspace.js");
 assert.ok(worker.includes("snackvideo\\.com|kwai\\.com|kuaishou\\.com|kwai\\.net"),
   "SnackVideo native-page fallback must accept the official Kwai CDN redirect host.");
-assert.ok(worker.includes('name:"SnackVideo native page fallback"')
+assert.ok(worker.includes('providerName:"SnackVideo native page fallback"')
   &&worker.includes("mediaPattern=/https?:\\/\\/")
   &&worker.includes("kwai\\.net|snackvideo|kwai-cdn"),
   "SnackVideo fallback must still require a validated public media URL from the official page.");
