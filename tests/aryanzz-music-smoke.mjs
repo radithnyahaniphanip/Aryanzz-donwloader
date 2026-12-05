@@ -275,7 +275,10 @@ assert.ok(workflow.includes("versionCode=200"));
 assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
 assert.ok(workflow.includes("aryanzz-music-home.png"));
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.txt"') && liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'), "The live Audius probe must hand a verified stream to the emulator playback test.");
-assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("Streaming URL") && playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
+assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("hint_fragment=\"Tambah streaming URL\"")
+  &&playbackSmoke.includes("text_fragment=\"Pustaka\"")&&playbackSmoke.includes("ARYANZZ_QA_SAMPLE")
+  &&main.includes('addUrl.setContentDescription("Tambah streaming URL")'),
+  "Android playback QA must navigate through the accessible Pustaka stream-URL control.");
 assert.ok(playbackSmoke.includes("search_button = wait_for_node") && playbackSmoke.includes("tap_node(search_button)") && playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"), "Android QA must search and select a real Audius catalogue result inside the app before testing direct stream playback.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing") && playbackSmoke.includes("catalogue-playback-media-session.txt"), "Android QA must verify the selected catalogue result advances the MediaSession.");
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
