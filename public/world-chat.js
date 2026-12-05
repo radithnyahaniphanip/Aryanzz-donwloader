@@ -17,8 +17,8 @@ const channelName=document.getElementById("worldChatChannelName");
 const feedChannel=document.getElementById("worldChatFeedChannel");
 if(!feed||!form||!input||!sendButton||!status||!balanceLabel)return;
 const known=new Set(),roomLabels={global:"GLOBAL LOBBY",lounge:"LOUNGE",party:"PARTY CHANNEL",guild:"GUILD CHANNEL"};
-let ownUserId="",poller=null,loading=false,sending=false,firstLoad=true,unreadCount=0,currentRoom="global",canSend=true;
-const COST=5,sendButtonLabel=sendButton.textContent||"Kirim pesan · 5 Credits",MAX_VISIBLE_MESSAGES=100;
+let ownUserId="",poller=null,loading=false,sending=false,firstLoad=true,unreadCount=0,currentRoom="global",canSend=true,currentAccess=null,currentBalance=null;
+const COST=5,MAX_VISIBLE_MESSAGES=100;
 function say(message,bad=false){status.textContent=String(message||"");status.classList.toggle("is-error",!!bad);}
 function setConnection(online){
  if(connection){connection.textContent=online?"TERHUBUNG":"TERPUTUS";connection.classList.toggle("is-offline",!online);}
@@ -30,18 +30,23 @@ function updateComposerState(){
  const length=input.value.length;
  if(charCount){charCount.textContent=length+"/500";charCount.classList.toggle("is-near-limit",length>450);}
  input.disabled=sending||!canSend;
- if(!sending){sendButton.disabled=!input.value.trim()||!canSend;sendButton.textContent=canSend?sendButtonLabel:"Chat terkunci";}
+ if(!sending){sendButton.disabled=!input.value.trim()||!canSend;sendButton.textContent=canSend?(currentAccess?.isFree?"Kirim pesan · Gratis":"Kirim pesan · 5 Credits"):"Chat terkunci";}
+}
+function renderBalance(){
+ if(!Number.isFinite(currentBalance))return;
+ const price=currentAccess?.isFree?"Gratis · tanpa Credits":COST+" Credits/pesan";
+ balanceLabel.textContent="Saldo: "+currentBalance.toLocaleString("id-ID")+" Credits · "+price;
 }
 function updateBalance(value){
  const balance=Number(value);if(!Number.isFinite(balance))return;
- balanceLabel.textContent="Saldo: "+balance.toLocaleString("id-ID")+" Credits · "+COST+" Credits/pesan";
+ currentBalance=balance;renderBalance();
  const aiBalance=document.getElementById("aryAiBalance"),profileBalance=document.getElementById("aryAiProfileBalance");
  if(aiBalance)aiBalance.textContent=String(balance);if(profileBalance)profileBalance.textContent=String(balance);
  window.dispatchEvent(new CustomEvent("aryanzz:ai-wallet-updated",{detail:{balance,source:"world-chat"}}));
 }
 function applyAccess(access){
- if(!access){canSend=true;return;}
- canSend=access.canSend!==false;
+ if(!access){canSend=true;currentAccess=null;updateComposerState();renderBalance();return;}
+ currentAccess=access;canSend=access.canSend!==false;renderBalance();
  if(access.isFree){
   const used=Number(access.daily?.used||0),remaining=Number(access.daily?.remaining||0),max=Number(access.daily?.max||10);
   const open=!!access.window?.open;
@@ -132,7 +137,7 @@ form.addEventListener("submit",async event=>{
   updateBalance(data.balance);updatePresence(data.onlineCount);applyAccess(data.access);
   input.value="";input.style.height="54px";
   if(data.access?.isFree&&!data.access?.canSend)applyAccess(data.access);
-  else say("Pesan terkirim. 5 Credits digunakan.");
+  else say(data.access?.isFree?"Pesan terkirim. Tidak menggunakan Credits.":"Pesan terkirim. 5 Credits digunakan.");
   scrollToLatest();
  }catch(error){
   setConnection(!!error.status);if(Number.isFinite(Number(error.balance)))updateBalance(error.balance);
