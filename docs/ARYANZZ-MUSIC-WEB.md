@@ -4,7 +4,7 @@
 
 - Preview page: /music-preview.html
 - Main public Music landing: /youtube-app.html remains a maintenance page while ARYANZZ_MUSIC_PUBLIC_RELEASE = "false".
-- The preview is noindex,nofollow and is not linked from the public homepage.
+- The preview is noindex,nofollow and is not linked from the public homepage. It is not password-protected; anyone who knows the URL can open it, so do not put private data in this page.
 
 ## Features
 
