@@ -84,17 +84,20 @@ function verifyMp4(bytes, expectedHeight) {
 const infoUrl = base + "/api/youtube/hybrid/info?url=" + encodeURIComponent(videoUrl);
 const { response: infoResponse, data: info } = await json(infoUrl, 45000);
 const formats = Array.isArray(info.formats) ? info.formats : [];
-const mp4Formats = formats.filter(item => item?.mode === "video" && item.ext === "mp4" && expected.includes(Number(item.height)));
-const webmHeights = [...new Set(formats.filter(item => item?.mode === "video" && item.ext === "webm" && expected.includes(Number(item.height))).map(item => Number(item.height)))].sort((a, b) => a - b);
-const available = [...new Set(mp4Formats.map(item => Number(item.height)))].sort((a, b) => a - b);
+const videoFormats = formats.filter(item => item?.mode === "video" && ["mp4", "webm"].includes(item.ext) && expected.includes(Number(item.height)));
+const mp4Heights = [...new Set(videoFormats.filter(item => item.ext === "mp4").map(item => Number(item.height)))].sort((a, b) => a - b);
+const webmHeights = [...new Set(videoFormats.filter(item => item.ext === "webm").map(item => Number(item.height)))].sort((a, b) => a - b);
+const available = [...new Set(videoFormats.map(item => Number(item.height)))].sort((a, b) => a - b);
 const report = {
   videoId,
   title: info.title || null,
   metadataHttp: infoResponse.status,
   providerReady: info.providerReady === true,
   providers: Array.isArray(info.providers) ? info.providers.map(item => ({ provider: item.provider, formatCount: item.formatCount })) : [],
-  mp4AvailableHeights: available,
-  webmOnlyHeights: webmHeights.filter(height => !available.includes(height)),
+  mp4SourceHeights: mp4Heights,
+  webmSourceHeights: webmHeights,
+  webmOnlyHeights: webmHeights.filter(height => !mp4Heights.includes(height)),
+  mp4OutputHeightsTested: available,
   missingMp4HeightsOnThisSource: expected.filter(height => !available.includes(height)),
   qualities: []
 };
@@ -102,10 +105,10 @@ if (!infoResponse.ok || info.ok === false || !formats.length) {
   console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify({ ...report, error: info.error || info.providerMessage || "No provider returned downloadable formats.", diagnostics: (info.diagnostics || []).slice(0, 8) }));
   throw new Error("Production hybrid YouTube provider returned no downloadable formats for the test source.");
 }
-assert.ok(mp4Formats.length > 0, "The test source returned no genuine MP4 video tracks from 480p to 8K.");
+assert.ok(videoFormats.length > 0, "The test source returned no genuine MP4/WebM video tracks from 480p to 8K.");
 
 for (const height of available) {
-  const candidates = mp4Formats.filter(item => Number(item.height) === height).slice(0, 3);
+  const candidates = videoFormats.filter(item => Number(item.height) === height).sort((a, b) => (a.ext === "mp4" ? 0 : 1) - (b.ext === "mp4" ? 0 : 1)).slice(0, 3);
   let passed = null, errors = [];
   for (const candidate of candidates) {
     try { passed = await probeFormat(candidate, info); break; }
@@ -132,7 +135,7 @@ report.audioTrackProbe = audioProbe ? { status: "passed", ...audioProbe } : { st
 
 const low = report.qualities.find(item => item.height === 480 && item.status === "mp4-stream-probe-passed");
 if (low) {
-  const format = mp4Formats.find(item => Number(item.height) === 480 && (item.videoOnly === false || audioFormats.length));
+  const format = videoFormats.find(item => Number(item.height) === 480 && (item.videoOnly === false || audioFormats.length));
   if (format) {
     const dir = mkdtempSync(join(tmpdir(), "aryanzz-live-480-"));
     try {
@@ -152,6 +155,10 @@ if (low) {
           mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
         }
         if (mux.status !== 0) throw new Error("FFmpeg could not mux the live 480p source into MP4.");
+      } else if (format.ext === "webm") {
+        outputPath = join(dir, "final-480.mp4");
+        const convert = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", outputPath], { encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
+        if (convert.status !== 0) throw new Error("FFmpeg could not remux the live 480p WebM source into MP4.");
       } else {
         outputPath = join(dir, "final-480.mp4");
         writeFileSync(outputPath, videoBytes);
@@ -172,7 +179,7 @@ if (low) {
 
 const high = report.qualities.find(item => item.height === 4320 && item.status === "mp4-stream-probe-passed");
 if (high) {
-  const format = mp4Formats.find(item => Number(item.height) === 4320);
+  const format = videoFormats.find(item => Number(item.height) === 4320);
   const maxBytes = 380 * 1024 * 1024;
   if (Number(high.totalBytes) > maxBytes) {
     report.full8kDownload = { status: "skipped-over-backend-cap", bytes: Number(high.totalBytes), maxBytes };
@@ -193,6 +200,10 @@ if (high) {
         let mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
         if (mux.status !== 0) mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
         if (mux.status !== 0) throw new Error("FFmpeg could not mux the live 8K source into MP4.");
+      } else if (format.ext === "webm") {
+        outputPath = join(dir, "final-8k.mp4");
+        const convert = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", outputPath], { encoding: "utf8", timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
+        if (convert.status !== 0) throw new Error("FFmpeg could not remux the live 8K WebM source into MP4.");
       } else {
         outputPath = join(dir, "final-8k.mp4");
         writeFileSync(outputPath, videoBytes);
