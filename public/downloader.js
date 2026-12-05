@@ -1187,19 +1187,46 @@
   async function downloadSelfHostedFile(raw,mode,height,bar,progressText,progressMeta,info={},audioBitrate=192){
     const source=safeUrl(raw);
     if(!source||!platformEntryForUrl(source))throw new Error("Tautan sumber tidak valid untuk backend downloader.");
-    const target=new URL("/api/download",location.origin);
-    target.searchParams.set("url",source.href);
-    target.searchParams.set("mode",mode==="audio"?"audio":"video");
-    if(mode!=="audio")target.searchParams.set("quality",String(Number(height)||720));
-    else target.searchParams.set("bitrate",String([128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192));
-    target.searchParams.set("title",String(info.outputName||info.title||"aryanzz-media").slice(0,120));
-    const extension=mode==="audio"?"mp3":"mp4";
-    const suffix=mode==="audio"?"":"-"+(Number(height)||720)+"p";
+    const audio=mode==="audio";
+    const bitrate=[128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192;
+    const quality=Number(height)||720;
+    const endpoint=audio?"/api/youtube/server/audio/jobs":"/api/youtube/server/mp4/jobs";
+    const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality};
+    const startResponse=await fetch(endpoint,{
+      method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload),
+      cache:"no-store",signal:downloadTimeoutSignal(30000)
+    });
+    const startData=await startResponse.json().catch(()=>({}));
+    if(!startResponse.ok||!startData.id)throw new Error(startData.error||"Server Railway gagal memulai pekerjaan unduhan.");
+    const statusUrl=endpoint+"/"+encodeURIComponent(startData.id);
+    const deadline=Date.now()+(audio?240000:540000);
+    let job=startData;
+    while(!job.fileReady&&job.status!=="ready"&&job.status!=="failed"){
+      if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
+      if(Date.now()>=deadline)throw new Error("Proses server melewati batas waktu. Coba lagi setelah antrean kosong.");
+      await new Promise(resolve=>setTimeout(resolve,1500));
+      const statusResponse=await fetch(statusUrl,{cache:"no-store",signal:downloadTimeoutSignal(15000)});
+      job=await statusResponse.json().catch(()=>({}));
+      if(!statusResponse.ok)throw new Error(job.error||"Status pekerjaan unduhan tidak dapat diperiksa.");
+      const percent=Math.max(0,Math.min(98,Number(job.progress)||0));
+      if(bar)bar.style.width=percent+"%";
+      if(progressText)progressText.textContent=audio?"Membuat MP3 di server Railway…":"Membuat MP4 "+quality+"p di server Railway…";
+      if(progressMeta)progressMeta.textContent=(job.status==="queued"?"Antrean server":job.status==="processing"?"Konversi yt-dlp + FFmpeg":"Menunggu server")+" · "+percent+"%";
+    }
+    if(job.status==="failed")throw new Error(job.error||"Server tidak dapat membuat file dari sumber ini.");
+    if(!job.fileReady&&job.status!=="ready")throw new Error("File belum siap. Coba lagi setelah proses server selesai.");
+    const fileUrl=statusUrl+"/file";
+    const extension=audio?"mp3":"mp4";
+    const suffix=audio?"":"-"+quality+"p";
     const filename=safeFilename(String(info.outputName||info.title||"aryanzz-media").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+suffix+"."+extension);
     const container=bar?.parentElement?.parentElement;
-    handoffDownloadToChrome(container,target.href,filename,bar,progressText,progressMeta,{
-      reason:mode==="audio"?"Backend yt-dlp + FFmpeg membuat MP3 asli dari sumber yang dapat diakses.":"Backend yt-dlp + FFmpeg membuat MP4 dan menggabungkan audio jika diperlukan."
+    if(bar)bar.style.width="100%";
+    if(progressText)progressText.textContent=audio?"MP3 siap · mengirim file ke Chrome…":"MP4 siap · mengirim file ke Chrome…";
+    if(progressMeta)progressMeta.textContent="File sudah dibuat dan diverifikasi oleh server Railway.";
+    handoffDownloadToChrome(container,fileUrl,filename,bar,progressText,progressMeta,{
+      reason:audio?"Server Railway membuat MP3 dan memeriksa tanda tangan file sebelum diunduh.":"Server Railway membuat MP4 dan memeriksa file sebelum diunduh."
     });
+    remember(source.href,filename,mode,audio?bitrate:quality);
     return filename;
   }
   async function downloadServerMp4(raw,height,bar,progressText,progressMeta,info={}){
