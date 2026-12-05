@@ -46,14 +46,20 @@ const head = await request("/youtube-app.html", "HEAD");
 assert.equal(head.status, 200);
 assertPrivateRobots(head);
 
-const update = await request("/api/tube/update");
+// Tube and Music share a legacy route prefix but must have independent release gates.
+const update = await request("/api/tube/update?product=music");
 assert.equal(update.status, 200);
 const updateBody = await update.json();
 assert.equal(updateBody.available, false);
 assert.equal(updateBody.reason, "private_development");
-const apk = await request("/api/tube/apk");
+assert.equal(updateBody.product, "music");
+const updateHead = await request("/api/tube/update?product=music", "HEAD");
+assert.equal(updateHead.status, 200);
+const apk = await request("/api/tube/apk?product=music");
 assert.equal(apk.status, 404);
-assert.equal((await apk.json()).reason, "private_development");
-assert.equal((await request("/api/tube/apk", "HEAD")).status, 404);
+const apkBody = await apk.json();
+assert.equal(apkBody.reason, "private_development");
+assert.equal(apkBody.product, "music");
+assert.equal((await request("/api/tube/apk?product=music", "HEAD")).status, 404);
 
 console.log("ARYANZZ Music private development gate PASS");
