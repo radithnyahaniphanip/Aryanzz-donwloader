@@ -53,7 +53,10 @@ function assertTransferTuning(args){
 }
 
 try{
-  const dockerfile=await readFile(path.join(root,"Dockerfile"),"utf8");
+  const renderConfig=await readFile(path.join(root,"render.yaml"),"utf8");
+assert.match(renderConfig,/key:\s*ALLOWED_ORIGINS\s*\n\s*value:\s*https:\/\/aryanzz-donwloader\.aryanz\.workers\.dev/,"Render backend CORS must allow the exact production Cloudflare Worker origin");
+
+const dockerfile=await readFile(path.join(root,"Dockerfile"),"utf8");
 assert.match(dockerfile,/FROM node:22-bookworm-slim/,"Render backend must provide a supported Node.js 22 runtime for yt-dlp EJS");
 assert.match(dockerfile,/yt-dlp-ejs/,"Render backend must install yt-dlp-ejs for full YouTube JavaScript challenge support");
 
