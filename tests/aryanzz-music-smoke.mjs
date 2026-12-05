@@ -380,4 +380,7 @@ assert.ok(workflow.includes("push:\n    branches: [main]")
 assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}"),
   "Push and pull-request Android QA jobs must use distinct concurrency groups.");
 
+assert.equal((workflow.match(/^  pull_request:/gm) || []).length, 1,
+  "Android QA workflow must contain exactly one pull_request event declaration.");
+
 console.log("PASS ARYANZZ Music: app identity, multi-source catalogues, in-app official playback, personalized recommendations, repeat modes, Audius in-emulator playback, synced lyrics, local library, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
