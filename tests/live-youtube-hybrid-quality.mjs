@@ -34,13 +34,14 @@ async function probeFormat(format, info) {
     throw new Error("HTTP " + result.response.status + ": " + String(result.data.error || "Media signature verification failed").slice(0, 220));
   }
   return {
-    status: result.response.status,
+    httpStatus: result.response.status,
     ext: format.ext,
     height: Number(format.height) || 0,
     videoOnly: Boolean(format.videoOnly),
     contentType: result.data.contentType || null,
     totalBytes: Number(result.data.totalBytes) || Number(result.data.contentLength) || null,
     provider: result.data.resolvedProvider || format.provider || null,
+    instance: format.instance || null,
     signatureValid: result.data.signatureValid === true
   };
 }
@@ -116,7 +117,7 @@ for (const height of available) {
   }
   report.qualities.push({
     height,
-    status: passed ? "mp4-stream-probe-passed" : "mp4-stream-probe-failed",
+    status: passed ? "source-stream-probe-passed" : "source-stream-probe-failed",
     ...passed,
     errors: passed ? [] : errors
   });
@@ -132,8 +133,34 @@ if (audioFormats.length) {
   }
 }
 report.audioTrackProbe = audioProbe ? { status: "passed", ...audioProbe } : { status: audioFormats.length ? "failed" : "not-offered" };
+const audioFormat = audioProbe ? audioFormats.find(item => item.ext === audioProbe.ext && item.instance === audioProbe.instance) || audioFormats.find(item => item.ext === audioProbe.ext) : null;
 
-const low = report.qualities.find(item => item.height === 480 && item.status === "mp4-stream-probe-passed");
+if (audioFormat) {
+  const dir = mkdtempSync(join(tmpdir(), "aryanzz-live-mp3-"));
+  try {
+    const audioBytes = await downloadTrack(audioFormat, info, 80 * 1024 * 1024);
+    const input = join(dir, "source." + audioFormat.ext);
+    const output = join(dir, "final.mp3");
+    writeFileSync(input, audioBytes);
+    const convert = spawnSync("ffmpeg", ["-y", "-i", input, "-vn", "-codec:a", "libmp3lame", "-b:a", "192k", output], { encoding: "utf8", timeout: 180000, maxBuffer: 2 * 1024 * 1024 });
+    if (convert.status !== 0) throw new Error("FFmpeg could not convert the verified audio track to MP3: " + String(convert.stderr || "").slice(-220));
+    const metadata = ffprobe(output);
+    const stream = (metadata.streams || []).find(item => item.codec_type === "audio");
+    assert.ok(stream, "Converted MP3 has no audio stream.");
+    assert.equal(stream.codec_name, "mp3", "Converted audio stream is not MP3.");
+    const bytes = readFileSync(output);
+    assert.ok(bytes.length > 3, "Converted MP3 is empty.");
+    report.fullMp3Download = { status: "passed", bytes: bytes.length, codec: stream.codec_name, bitrate: stream.bit_rate || null, sourceExt: audioFormat.ext };
+  } catch (error) {
+    report.fullMp3Download = { status: "failed", error: String(error?.message || error).slice(0, 260) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+} else {
+  report.fullMp3Download = { status: "not-run", reason: "No verified source audio stream was returned." };
+}
+
+const low = report.qualities.find(item => item.height === 480 && item.status === "source-stream-probe-passed");
 if (low) {
   const format = videoFormats.find(item => Number(item.height) === 480 && (item.videoOnly === false || audioFormats.length));
   if (format) {
@@ -144,7 +171,7 @@ if (low) {
       writeFileSync(videoPath, videoBytes);
       let outputPath = videoPath;
       if (format.videoOnly) {
-        const audio = audioFormats.find(item => item.ext === "m4a") || audioFormats.find(item => item.ext === "mp3") || audioFormats[0];
+        const audio = audioFormats.find(item => item.instance && item.instance === format.instance && item.ext === "m4a") || audioFormats.find(item => item.instance && item.instance === format.instance) || audioFormats.find(item => item.provider && item.provider === format.provider && item.ext === "m4a") || null;
         if (!audio) throw new Error("480p video is video-only and no audio track is available.");
         const audioBytes = await downloadTrack(audio, info, 80 * 1024 * 1024);
         const audioPath = join(dir, "audio." + audio.ext);
@@ -177,7 +204,7 @@ if (low) {
   report.full480Download = { status: "not-run", reason: "This YouTube source does not expose a verified 480p MP4 stream." };
 }
 
-const high = report.qualities.find(item => item.height === 4320 && item.status === "mp4-stream-probe-passed");
+const high = report.qualities.find(item => item.height === 4320 && item.status === "source-stream-probe-passed");
 if (high) {
   const format = videoFormats.find(item => Number(item.height) === 4320);
   const maxBytes = 380 * 1024 * 1024;
@@ -191,7 +218,7 @@ if (high) {
       writeFileSync(videoPath, videoBytes);
       let outputPath = videoPath;
       if (format.videoOnly) {
-        const audio = audioFormats.find(item => item.ext === "m4a") || audioFormats.find(item => item.ext === "mp3") || audioFormats[0];
+        const audio = audioFormats.find(item => item.instance && item.instance === format.instance && item.ext === "m4a") || audioFormats.find(item => item.instance && item.instance === format.instance) || audioFormats.find(item => item.provider && item.provider === format.provider && item.ext === "m4a") || null;
         if (!audio) throw new Error("8K video is video-only and no compatible audio track is available.");
         const audioBytes = await downloadTrack(audio, info, 80 * 1024 * 1024);
         const audioPath = join(dir, "audio." + audio.ext);
@@ -219,8 +246,10 @@ if (high) {
   report.full8kDownload = { status: "not-offered-by-test-source", note: "8K must exist in the original video; the downloader will not upscale a lower-resolution stream and label it 8K." };
 }
 
+report.downloadableWithinWorkerCap = report.qualities.map(item => ({ height: item.height, ext: item.ext, bytes: item.totalBytes, within500MB: item.totalBytes == null || item.totalBytes <= 500 * 1024 * 1024 }));
 console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify(report));
-const failed = report.qualities.filter(item => item.status !== "mp4-stream-probe-passed");
+const failed = report.qualities.filter(item => item.status !== "source-stream-probe-passed");
 if (failed.length) throw new Error("One or more MP4 source qualities failed live stream verification: " + failed.map(item => item.height + "p").join(", "));
 if (report.full480Download?.status === "failed") throw new Error("Full 480p MP4 download/mux failed: " + report.full480Download.error);
 if (report.audioTrackProbe.status === "failed") throw new Error("Hybrid audio track failed live stream verification.");
+if (report.fullMp3Download?.status === "failed") throw new Error("Full MP3 download/conversion failed: " + report.fullMp3Download.error);
