@@ -138,7 +138,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
   }
 
-  for(const quality of [480,1080,1440,2160,4320]){
+  for(const quality of [144,240,360,480,720,1080,1440,2160,4320]){
     const mp4Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"video",quality:String(quality),title:"ARYANZZ Test Clip"}),{
       headers:{authorization:"Bearer "+token}
     });
