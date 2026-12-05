@@ -56,7 +56,7 @@ async function downloadTrack(format, info, maxBytes) {
   if (total > maxBytes) throw new Error("Track " + total + " bytes exceeds the " + maxBytes + " byte live-QA cap.");
   const resolvedFormat = { ...format, url: probe.resolvedUrl || format.url, instance: probe.resolvedInstance || format.instance };
   const target = fileRoute(resolvedFormat, info, false);
-  const chunkSize = 256 * 1024;
+  const chunkSize = 1024 * 1024;
   const ranges = [];
   for (let start = 0; start < total; start += chunkSize) {
     const end = Math.min(total - 1, start + chunkSize - 1);
@@ -70,17 +70,25 @@ async function downloadTrack(format, info, maxBytes) {
       const item = queue[next++];
       if (!item) return;
       try {
-        const response = await fetch(target, {
-          headers: { Range: "bytes=" + item.start + "-" + item.end },
-          cache: "no-store",
-          signal: timeout(45000)
-        });
-        if (response.status !== 206) {
+        let response = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          response = await fetch(target, {
+            headers: { Range: "bytes=" + item.start + "-" + item.end },
+            cache: "no-store",
+            signal: timeout(45000)
+          });
+          if (response.status === 206) break;
+          const status = response.status;
           const data = await response.json().catch(() => ({}));
-          throw new Error("Range " + item.start + "-" + item.end + " HTTP " + response.status + ": " + String(data.error || "Range download failed").slice(0, 180));
+          if (![429, 500, 502, 503, 504].includes(status) || attempt === 2) {
+            throw new Error("Range " + item.start + "-" + item.end + " HTTP " + status + ": " + String(data.error || "Range download failed").slice(0, 180));
+          }
+          await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
         }
+        if (!response || response.status !== 206) throw new Error("Provider did not return a valid byte range.");
         const expectedRange = "bytes " + item.start + "-" + item.end + "/" + total;
-        if (response.headers.get("content-range") !== expectedRange) throw new Error("Provider returned an incorrect Content-Range.");
+        const actualRange = response.headers.get("content-range") || "";
+        if (actualRange !== expectedRange) throw new Error("Provider returned Content-Range " + actualRange + "; expected " + expectedRange + ".");
         const bytes = Buffer.from(await response.arrayBuffer());
         if (bytes.length !== item.expected) throw new Error("Provider returned an incomplete media chunk.");
         chunks[item.index] = bytes;
@@ -90,7 +98,7 @@ async function downloadTrack(format, info, maxBytes) {
       }
     }
   };
-  const settled = await Promise.allSettled(Array.from({ length: Math.min(5, queue.length) }, () => worker()));
+  const settled = await Promise.allSettled(Array.from({ length: Math.min(3, queue.length) }, () => worker()));
   const rejected = settled.find(item => item.status === "rejected");
   if (rejected) throw rejected.reason;
   const output = Buffer.allocUnsafe(total);
