@@ -2174,7 +2174,7 @@ public final class MainActivity extends ComponentActivity {
         Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
         intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
         intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, provider);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, "Katalog resmi · tetap di ARYANZZ");
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, "");
         startActivity(intent);
     }
 
@@ -2189,8 +2189,7 @@ public final class MainActivity extends ComponentActivity {
         Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
         intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
         intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, track.title);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE,
-                track.artist + " · " + sourceLabel(track.source));
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, track.artist);
         startActivity(intent);
     }
 
