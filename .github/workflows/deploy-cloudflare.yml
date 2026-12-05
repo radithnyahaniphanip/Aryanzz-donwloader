@@ -140,12 +140,33 @@ jobs:
         run: |
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-music-smoke.mjs
+          node --check public/music-web.js
+          node tests/aryanzz-music-web-smoke.mjs
+          node --check tests/live-youtube-scrapr-backend.mjs
           node tests/arya-glass-bento-smoke.mjs
           node tests/self-hosted-downloader-server-smoke.mjs
           node tests/donghua-api-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
+      - name: Install Playwright for Music web browser QA
+        if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player-v2'))
+        run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
+      - name: Install Chromium for Music web browser QA
+        if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player-v2'))
+        run: /tmp/aryanzz-qa/node_modules/.bin/playwright install chromium
+      - name: Verify Music web player in Chromium
+        if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player-v2'))
+        env:
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
+        run: node tests/aryanzz-music-web-browser-smoke.mjs
+      - name: Verify live Railway YouTube MP4 and MP3 backend
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2'
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-youtube-scrapr-backend.mjs
       - name: Run Shiro identity and prompt-security regressions
         if: always()
         run: |
