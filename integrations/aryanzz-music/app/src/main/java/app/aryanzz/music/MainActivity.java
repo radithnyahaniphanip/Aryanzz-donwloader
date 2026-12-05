@@ -462,24 +462,34 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(discoverEyebrow);
         pageView.addView(serifText("Jelajahi musik", 25, TEXT, false));
 
-        LinearLayout tiles = row();
-        LinearLayout songsTile = discoveryTile("♫", "Lagu", "Koleksi pribadi", () -> {
-            libraryFilter = "all";
-            showPage("library");
-        });
-        LinearLayout favoritesTile = discoveryTile("♡", "Favorit", "Lagu disukai", () -> {
+        LinearLayout bento = row();
+        LinearLayout searchTile = discoveryTile("⌕", "Cari musik", "Lagu · Album · Artis · Playlist",
+                () -> showPage("search"));
+        LinearLayout sideTiles = column();
+        LinearLayout favoriteTile = discoveryTile("♡", "Favorit", "Lagu yang kamu sukai", () -> {
             libraryFilter = "favorites";
             showPage("library");
         });
-        tiles.addView(songsTile, new LinearLayout.LayoutParams(0, dp(104), 1));
-        LinearLayout.LayoutParams favParams = new LinearLayout.LayoutParams(0, dp(104), 1);
-        favParams.setMargins(dp(10), 0, 0, 0);
-        tiles.addView(favoritesTile, favParams);
-        LinearLayout.LayoutParams tileParams = new LinearLayout.LayoutParams(-1, -2);
-        tileParams.setMargins(0, dp(12), 0, 0);
-        pageView.addView(tiles, tileParams);
-        addProfileAction(pageView, "◉", "Charts Musik Indonesia",
-                "Shazam Top 200 dengan cadangan Apple Music Top 50", () -> loadShazamCharts());
+        LinearLayout playlistTile = discoveryTile("♫", "Playlist", "Daftar putar pribadi",
+                () -> showPage("playlists"));
+        sideTiles.addView(favoriteTile, new LinearLayout.LayoutParams(-1, 0, 1f));
+        LinearLayout.LayoutParams playlistParams = new LinearLayout.LayoutParams(-1, 0, 1f);
+        playlistParams.setMargins(0, dp(10), 0, 0);
+        sideTiles.addView(playlistTile, playlistParams);
+
+        bento.addView(searchTile, new LinearLayout.LayoutParams(0, dp(210), 1.15f));
+        LinearLayout.LayoutParams sideParams = new LinearLayout.LayoutParams(0, dp(210), 1f);
+        sideParams.setMargins(dp(10), 0, 0, 0);
+        bento.addView(sideTiles, sideParams);
+        LinearLayout.LayoutParams bentoParams = new LinearLayout.LayoutParams(-1, -2);
+        bentoParams.setMargins(0, dp(12), 0, 0);
+        pageView.addView(bento, bentoParams);
+
+        LinearLayout chartsTile = discoveryTile("◉", "Charts Musik Indonesia",
+                "Shazam Top 200 · Apple Music Top 50", () -> loadShazamCharts());
+        LinearLayout.LayoutParams chartsParams = new LinearLayout.LayoutParams(-1, dp(88));
+        chartsParams.setMargins(0, dp(10), 0, 0);
+        pageView.addView(chartsTile, chartsParams);
         return pageView;
     }
 
@@ -2847,13 +2857,25 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout tile = column();
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(16), dp(12), dp(14), dp(12));
-        tile.setBackground(outlined(PANEL, LINE, 16));
+        tile.setBackground(glassCard(
+                Color.argb(218, 30, 52, 77), Color.argb(188, 10, 18, 32),
+                Color.argb(82, 96, 222, 216), 18));
+        tile.setElevation(dp(3));
         tile.addView(text(glyph, 22, ACCENT, true));
         TextView name = serifText(title, 20, TEXT, true);
         name.setPadding(0, dp(3), 0, dp(1));
         tile.addView(name);
         tile.addView(text(subtitle, 10, MUTED, false));
-        tile.setOnClickListener(v -> action.run());
+        tile.setContentDescription(title + ". " + subtitle);
+        tile.setFocusable(true);
+        tile.setOnClickListener(v -> v.animate().scaleX(0.985f).scaleY(0.985f)
+                .setDuration(75L).withEndAction(() -> {
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
+                    action.run();
+                }).start());
+        tile.setAlpha(0f);
+        tile.setTranslationY(dp(8));
+        tile.animate().alpha(1f).translationY(0f).setStartDelay(45L).setDuration(260L).start();
         return tile;
     }
 
