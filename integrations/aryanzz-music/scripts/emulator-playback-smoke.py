@@ -125,7 +125,7 @@ if not TRACK_TITLE or not TRACK_ARTIST:
 search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=20)
 tap_node(search_tab)
 query_field = wait_for_node(
-    hint_fragment="Ketik judul lagu atau artis",
+    hint_fragment="Cari lagu atau artis",
     class_name="android.widget.EditText",
     timeout=15,
 )
