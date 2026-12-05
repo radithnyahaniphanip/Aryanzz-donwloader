@@ -6071,7 +6071,10 @@ const workerHandler = {async fetch(request,env){
   const tubeMinVersion=Number(env.ARYANZZ_TUBE_MIN_PUBLIC_VERSION)||1103;
   const musicPublic=String(env.ARYANZZ_MUSIC_PUBLIC_RELEASE??env.ARYANZZ_TUBE_PUBLIC_RELEASE??"").toLowerCase()==="true";
   const musicMinVersion=Number(env.ARYANZZ_MUSIC_MIN_PUBLIC_VERSION)||200000;
-  const pendingTubeRelease=()=>json({ok:true,available:false,reason:"no_stable_release"},200);
+  // The legacy /api/tube route serves two products. Keep their release gates independent.
+  const requestedProduct=String(url.searchParams.get("product")||"tube").toLowerCase()==="music"?"music":"tube";
+  const requestedReleasePublic=requestedProduct==="music"?musicPublic:tubePublic;
+  const pendingTubeRelease=(product=requestedProduct)=>json({ok:true,available:false,product,reason:"no_stable_release"},200);
   const releaseProductConfig=(product,versionCode)=>{
     const isMusic=product==="music";
     const tag="aryanzz-"+(isMusic?"music":"tube")+"-"+versionCode;
@@ -6085,7 +6088,7 @@ const workerHandler = {async fetch(request,env){
     const product=String(data.product||"tube").toLowerCase()==="music"?"music":"tube";
     const config=releaseProductConfig(product,versionCode);
     const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/"+config.tag+"/"+config.apkName;
-    if(!config.publicAllowed||!Number.isSafeInteger(versionCode)||versionCode<config.minVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease();
+    if(!config.publicAllowed||!Number.isSafeInteger(versionCode)||versionCode<config.minVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease(product);
     const pinned=new URL("/api/tube/apk",url.origin);pinned.searchParams.set("version",String(versionCode));
     return json({...data,product,downloadUrl:pinned.href});
   };
@@ -6107,11 +6110,12 @@ const workerHandler = {async fetch(request,env){
     headers.set("cache-control",musicPublic?"public, max-age=300, s-maxage=300, stale-while-revalidate=86400":"no-store, max-age=0, must-revalidate");
     return new Response(request.method==="HEAD"?null:notice.body,{status:200,headers});
   }
-  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic){
-    return json({ok:false,available:false,reason:"private_development",error:"ARYANZZ Music masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
+  if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!requestedReleasePublic){
+    return json({ok:false,available:false,reason:"private_development",product:requestedProduct,error:"ARYANZZ "+(requestedProduct==="music"?"Music":"Tube")+" masih dalam tahap pengembangan dan belum tersedia untuk publik."},404);
   }
-  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic){
-    return json({ok:true,available:false,reason:"private_development",product:"music"},200);
+  if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!requestedReleasePublic){
+    const payload={ok:true,available:false,reason:"private_development",product:requestedProduct};
+    return request.method==="HEAD"?new Response(null,{status:200,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}}):json(payload,200);
   }
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
@@ -6147,7 +6151,9 @@ const workerHandler = {async fetch(request,env){
   }
   if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")){
     try{
-      const manifest=await workerHandler.fetch(new Request(new URL("/api/tube/update",url)),env);
+      const manifestUrl=new URL("/api/tube/update",url);
+      manifestUrl.searchParams.set("product",requestedProduct);
+      const manifest=await workerHandler.fetch(new Request(manifestUrl),env);
       const release=await manifest.json();
       if(!manifest.ok||release.available!==true)return json({ok:false,available:false,reason:"no_stable_release",error:"APK rilis baru belum diterbitkan."},404);
       if(url.searchParams.has("version")&&url.searchParams.get("version")!==String(release.versionCode))return json({ok:false,error:"Versi telah berubah. Muat ulang halaman unduhan."},409);
@@ -6202,7 +6208,9 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/tube/update"&&request.method==="GET"){
     try{
       const manifestCache=typeof caches!=="undefined"?caches.default:null;
-      const manifestCacheKey=new Request(new URL(MUSIC_RELEASE_MANIFEST_CACHE_PATH,url.origin),{method:"GET"});
+      const manifestCacheUrl=new URL(MUSIC_RELEASE_MANIFEST_CACHE_PATH,url.origin);
+      manifestCacheUrl.searchParams.set("product",requestedProduct);
+      const manifestCacheKey=new Request(manifestCacheUrl,{method:"GET"});
       if(manifestCache){
         try{
           const cached=await manifestCache.match(manifestCacheKey);
@@ -6211,11 +6219,14 @@ const workerHandler = {async fetch(request,env){
           console.warn("[ARYANZZ_MUSIC_UPDATE] manifest_cache_read_failed",error instanceof Error?error.name:"unknown");
         }
       }
-      const apkProxyUrl=new URL("/api/tube/apk",url.origin).toString();
+      const apkProxy=new URL("/api/tube/apk",url.origin);
+      apkProxy.searchParams.set("product",requestedProduct);
+      const apkProxyUrl=apkProxy.toString();
       const parseReleaseTag=(value)=>{
         const match=String(value||"").match(/^aryanzz-(music|tube)-(\d+)$/i);
         if(!match)return null;
         const product=match[1].toLowerCase();
+        if(product!==requestedProduct)return null;
         const versionCode=Number(match[2]);
         return {...releaseProductConfig(product,versionCode),product,versionCode};
       };
