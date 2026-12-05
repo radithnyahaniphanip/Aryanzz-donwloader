@@ -149,13 +149,13 @@ jobs:
           node tests/pages-alternate-smoke.mjs
           node tests/ai-photo-artifact-enhancement-smoke.mjs
       - name: Install Playwright for Music web browser QA
-        if: (github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player')
+        if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player'))
         run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
       - name: Install Chromium for Music web browser QA
-        if: (github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player')
+        if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player'))
         run: /tmp/aryanzz-qa/node_modules/.bin/playwright install chromium
       - name: Verify Music web player in Chromium
-        if: (github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player')
+        if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player') || (github.event_name == 'push' && github.ref_name == 'feature/aryanzz-music-web-player'))
         env:
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
         run: node tests/aryanzz-music-web-browser-smoke.mjs
