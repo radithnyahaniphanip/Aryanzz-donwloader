@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import {scraprBridgeOrigin,scraprBridgeConfigured,scraprMethodCandidates,scraprBridgeRequest,scraprBridgeStatus,scraprBridgeCatalog,scraprBridgeResolve} from "../src/scrapr-bridge.js";
+import {createApp} from "../integrations/scrapr-bridge/server.cjs";
+import worker from "../src/index.js";
+
+assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"https://scrapr.example");
+assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
+assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
+assert.equal(scaprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
+assert.equal(scaprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
+const methodRows=[
+ {method:"tiktok.snaptik",group:"tiktok",inputType:"url",enabled:true},
+ {method:"tiktok.search",group:"tiktok",inputType:"query",enabled:true},
+ {method:"instagram.save",group:"instagram",inputType:"url",enabled:true},
+ {method:"resolver.mediafire",group:"resolver",inputType:"url",enabled:true},
+ {method:"youtube.ytmp3",group:"youtube",inputType:"url",enabled:true}
+];
+assert.deepEqual(scraprMethodCandidates(methodRows,"tiktok").map(x=>x.method),["tiktok.snaptik"]);
+assert.deepEqual(scraprMethodCandidates(methodRows,"mediafire").map(x=>x.method),["resolver.mediafire"]);
+assert.deepEqual(scraprMethodCandidates(methodRows,"youtube"),[],"YouTube must stay on its dedicated official/public pipeline.");
+
+const mockLibrary={
+ tiktok:{snaptik:async input=>({status:true,result:{title:"TikTok demo",downloads:[{url:"https://cdn.example.org/video.mp4",type:"video",quality:"720p"}]}})},
+ resolver:{mediafire:async input=>({status:true,result:{title:"MediaFire demo",downloads:[{url:"https://cdn.example.org/file.mp4",type:"video",quality:"MP4"}]}})}
+};
+const server=createApp({library:mockLibrary,token:""});
+await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+const address=server.address(),base="http://127.0.0.1:"+address.port;
+try{
+ const health=await fetch(base+"/health");
+ const healthData=await health.json();
+ assert.equal(health.status,200);assert.equal(healthData.ok,true);assert.ok(healthData.methodCount>=2);
+ const catalog=await fetch(base+"/catalog");
+ assert.equal(catalog.status,200);assert.ok((await catalog.json()).methods.some(x=>x.method==="tiktok.snaptik"));
+ const valid=await fetch(base+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({method:"tiktok.snaptik",input:"https://www.tiktok.com/@demo/video/1234567890123456789",format:"mp4"})});
+ assert.equal(valid.status,200);assert.equal((await valid.json()).ok,true);
+ const rejected=await fetch(base+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({method:"tiktok.snaptik",input:"http://127.0.0.1/private",format:"mp4"})});
+ assert.equal(rejected.status,400,"Private/internal URLs must be rejected by the bridge.");
+}finally{await new Promise(resolve=>server.close(resolve));}
+
+const originalFetch=globalThis.fetch;
+let calls=[];
+globalThis.fetch=async(input,init={})=>{
+ const url=String(input);
+ calls.push({url,authorization:new Headers(init.headers||{}).get("authorization")});
+ if(url==="https://scrapr.example/health")return new Response(JSON.stringify({ok:true,version:"1.6.0",methodCount:8}),{status:200,headers:{"content-type":"application/json"}});
+ if(url==="https://scrapr.example/catalog")return new Response(JSON.stringify({ok:true,methods:methodRows}),{status:200,headers:{"content-type":"application/json"}});
+ if(url==="https://scrapr.example/resolve")return new Response(JSON.stringify({ok:true,title:"TikTok demo",downloads:[{url:"https://cdn.example.org/video.mp4",type:"video",quality:"720p"}]}),{status:200,headers:{"content-type":"application/json"}});
+ throw new Error("Unexpected bridge URL "+url);
+};
+try{
+ const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token"};
+ assert.equal((await scraprBridgeStatus(env)).online,true);
+ assert.equal((await scraprBridgeCatalog(env,{refresh:true})).ok,true);
+ assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://www.tiktok.com/@demo/video/1234567890123456789")).ok,true);
+ assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token"));
+ const denied=await scraprBridgeResolve(env,"tiktok.snaptik","http://127.0.0.1/private");
+ assert.equal(denied.ok,false);
+}finally{globalThis.fetch=originalFetch;}
+
+const request=new Request("https://aryanzz.example/api/scrapr/status");
+const statusResponse=await worker.fetch(request,{SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token"});
+assert.equal(statusResponse.status,200,"Worker Scrapr status route should be available.");
+assert.equal((await statusResponse.json()).ok,true);
+console.log("Scrapr bridge auth, allowlist, provider discovery and Worker status routing PASS");
