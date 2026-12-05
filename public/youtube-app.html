@@ -2,32 +2,200 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#080d17">
-<title>ARYANZZ Music — Dalam Perbaikan</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#080d17;color:#eef5ff}
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(600px 400px at 80% 0%,#17465a55,transparent 70%),#080d17}
-main{width:min(100%,560px);padding:30px;border:1px solid #2c4968;border-radius:24px;background:linear-gradient(145deg,#14243a,#0b1423);box-shadow:0 24px 70px #0007;text-align:center}
-.music-icon{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:18px;background:linear-gradient(135deg,#367cff,#29c9d9);font-size:28px}
-small{color:#7ddbe7;font-weight:800;letter-spacing:.18em}
-h1{margin:14px 0 10px;font-size:clamp(32px,8vw,48px);letter-spacing:-.05em}
-p{color:#c1cee0;line-height:1.7}
-a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
-</style>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="index,follow">
+<meta name="theme-color" content="#15110f">
+<meta name="description" content="ARYANZZ Music adalah pemutar musik Android gratis dengan katalog multi-sumber, pemutar penuh, antrean, playlist, equalizer, dan lirik tersinkron.">
+<link rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ARYANZZ Music — Musik favoritmu, dalam satu tempat">
+<meta property="og:description" content="Pemutar musik Android dengan katalog multi-sumber, playlist, equalizer, dan lirik tersinkron.">
+<meta property="og:url" content="https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html">
+<title>ARYANZZ Music — Pemutar Musik Android</title>
 <link rel="stylesheet" href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__">
+<style>
+:root{color-scheme:dark;--bg:#15110f;--panel:rgba(38,32,29,.72);--line:rgba(236,201,180,.16);--text:#f5eee8;--muted:#c2b4a9;--accent:#c36b49;--accent2:#e6a082;--green:#9bd5b1;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;min-height:100svh;color:var(--text);background:radial-gradient(ellipse at 12% 4%,rgba(195,107,73,.22),transparent 36%),radial-gradient(ellipse at 90% 18%,rgba(120,83,67,.2),transparent 32%),#15110f}
+a{color:inherit}
+.music-shell{width:min(1120px,calc(100% - 32px));margin:auto;padding:22px 0 56px}
+.music-topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:28px}
+.music-brand{display:flex;align-items:center;gap:11px;text-decoration:none;font-weight:900;letter-spacing:.1em;font-size:12px}
+.music-brand-mark{display:grid;place-items:center;width:40px;height:40px;border:1px solid rgba(230,160,130,.36);border-radius:14px;background:linear-gradient(145deg,rgba(195,107,73,.35),rgba(42,32,28,.75));font-size:20px}
+.music-nav{display:flex;gap:9px;flex-wrap:wrap}
+.music-nav a,.music-secondary{padding:9px 13px;border:1px solid var(--line);border-radius:999px;color:var(--muted);text-decoration:none;font-size:12px;background:rgba(33,27,24,.5)}
+.music-hero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.8fr);gap:18px;align-items:stretch}
+.music-hero-copy,.music-release-card,.music-card,.music-source-card,.music-install{border:1px solid var(--line);background:linear-gradient(145deg,rgba(54,43,37,.76),rgba(24,20,18,.86));box-shadow:0 24px 70px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.07);backdrop-filter:blur(22px) saturate(140%);-webkit-backdrop-filter:blur(22px) saturate(140%)}
+.music-hero-copy{position:relative;overflow:hidden;min-height:350px;padding:clamp(26px,5vw,54px);border-radius:30px}
+.music-hero-copy:after{content:"♫";position:absolute;right:4%;bottom:-30%;font-family:Georgia,serif;font-size:clamp(190px,30vw,360px);line-height:1;color:rgba(230,160,130,.08);pointer-events:none}
+.music-eyebrow{display:inline-flex;align-items:center;gap:8px;color:var(--accent2);font-size:10px;font-weight:900;letter-spacing:.22em}
+.music-eyebrow:before{content:"";width:24px;height:1px;background:var(--accent2)}
+.music-hero h1{position:relative;z-index:1;max-width:700px;margin:20px 0 14px;font:500 clamp(42px,7vw,76px)/.98 Georgia,"Times New Roman",serif;letter-spacing:-.055em}
+.music-hero-copy p{position:relative;z-index:1;max-width:590px;margin:0;color:var(--muted);font-size:15px;line-height:1.8}
+.music-tags{position:relative;z-index:1;display:flex;flex-wrap:wrap;gap:8px;margin-top:25px}
+.music-tag{padding:7px 11px;border:1px solid rgba(236,201,180,.15);border-radius:999px;color:#e5cfc1;background:rgba(18,15,13,.36);font-size:11px}
+.music-release-card{display:flex;flex-direction:column;justify-content:space-between;gap:18px;padding:25px;border-radius:26px}
+.music-release-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.music-release-label{color:var(--muted);font-size:10px;font-weight:900;letter-spacing:.16em}
+.music-live-dot{width:9px;height:9px;border-radius:50%;background:#b58a65;box-shadow:0 0 0 5px rgba(181,138,101,.13)}
+.music-release-card h2{margin:15px 0 8px;font:500 28px/1.1 Georgia,serif}
+.music-release-card p{margin:0;color:var(--muted);font-size:13px;line-height:1.65}
+.music-version{margin-top:17px;color:var(--accent2);font-size:12px;font-weight:800}
+.music-download{display:flex;justify-content:center;align-items:center;min-height:52px;padding:13px 17px;border:1px solid rgba(255,255,255,.12);border-radius:15px;background:linear-gradient(120deg,#c36b49,#9e5138);color:white;text-decoration:none;font-size:14px;font-weight:900;box-shadow:0 12px 30px rgba(144,74,48,.24);transition:transform .2s ease,filter .2s ease}
+.music-download:not([aria-disabled="true"]):hover{transform:translateY(-2px);filter:brightness(1.08)}
+.music-download[aria-disabled="true"]{opacity:.55;cursor:not-allowed;pointer-events:none}
+.music-check{width:100%;margin-top:9px;padding:10px;border:0;border-radius:12px;background:transparent;color:var(--muted);font:inherit;font-size:12px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+.music-status{min-height:38px;margin-top:12px;color:var(--muted);font-size:12px;line-height:1.6}
+.music-section{margin-top:46px}
+.music-section-head{max-width:680px;margin-bottom:18px}
+.music-section-kicker{color:var(--accent2);font-size:10px;font-weight:900;letter-spacing:.2em}
+.music-section h2{margin:8px 0 9px;font:500 clamp(28px,4vw,40px)/1.05 Georgia,serif}
+.music-section-head p{margin:0;color:var(--muted);font-size:14px;line-height:1.75}
+.music-feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.music-card{min-height:160px;padding:19px;border-radius:21px}
+.music-card.wide{grid-column:span 2}
+.music-card-icon{display:grid;place-items:center;width:36px;height:36px;margin-bottom:15px;border:1px solid rgba(230,160,130,.24);border-radius:12px;background:rgba(195,107,73,.12);color:var(--accent2);font-size:17px}
+.music-card h3,.music-source-card h3{margin:0 0 7px;font-size:14px}
+.music-card p,.music-source-card p{margin:0;color:var(--muted);font-size:12px;line-height:1.7}
+.music-source-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.music-source-card{padding:18px;border-radius:19px}
+.music-source-card small{display:block;margin-bottom:8px;color:var(--accent2);font-size:9px;font-weight:900;letter-spacing:.15em}
+.music-install{display:grid;grid-template-columns:1fr 1fr;gap:20px;padding:23px;border-radius:24px}
+.music-install ol{margin:0;padding-left:20px;color:var(--muted);font-size:13px;line-height:2}
+.music-install-note{padding:15px;border-radius:16px;background:rgba(195,107,73,.09);border:1px solid rgba(230,160,130,.16);color:var(--muted);font-size:12px;line-height:1.7}
+.music-footer{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-top:42px;padding-top:20px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+.music-footer a{color:var(--accent2);text-decoration:none}
+@media(max-width:780px){.music-hero{grid-template-columns:1fr}.music-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.music-source-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.music-shell{width:min(100% - 22px,1120px);padding-top:14px}.music-topbar{align-items:flex-start}.music-nav{gap:6px}.music-nav a{padding:8px 10px;font-size:11px}.music-hero-copy{min-height:300px;padding:25px 21px}.music-release-card{padding:21px}.music-feature-grid,.music-source-grid,.music-install{grid-template-columns:1fr}.music-card.wide{grid-column:auto}.music-card{min-height:unset}.music-section{margin-top:36px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important;animation:none!important}}
+</style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARYANZZ Music","applicationCategory":"MusicApplication","operatingSystem":"Android 7.0 and later","softwareVersion":"2.0.x","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"IDR"},"description":"Pemutar musik Android dengan katalog multi-sumber, playlist, equalizer, antrean, dan lirik tersinkron."}
+</script>
 </head>
 <body>
+<div class="music-shell">
+<header class="music-topbar">
+<a class="music-brand" href="/" aria-label="Kembali ke ARYANZZ">
+<span class="music-brand-mark" aria-hidden="true">♫</span><span>ARYANZZ <span style="color:#e6a082">MUSIC</span></span>
+</a>
+<nav class="music-nav" aria-label="Navigasi halaman">
+<a href="#fitur">Fitur</a><a href="#sumber">Sumber musik</a><a href="#instal">Cara instal</a><a href="/aryanzz-music-privacy.html">Privasi</a>
+</nav>
+</header>
 <main>
- <div class="music-icon" aria-hidden="true">♫</div>
- <small>MUSIC · ANDROID</small>
- <h1>ARYANZZ Music</h1>
- <p>Lagi dalam tahap perbaikan dan penyempurnaan.</p>
- <a href="/">Kembali ke ARYANZZ</a>
- <p><a href="/aryanzz-music-privacy.html">Kebijakan Privasi</a></p>
+<section class="music-hero" aria-labelledby="musicTitle">
+<div class="music-hero-copy">
+<span class="music-eyebrow">MUSIC PLAYER · ANDROID</span>
+<h1 id="musicTitle">Musik favoritmu,<br> dalam satu tempat.</h1>
+<p>Temukan musik dari berbagai katalog, putar audio yang tersedia secara sah, susun antrean dan playlist, lalu nikmati lirik yang mengikuti lagu.</p>
+<div class="music-tags"><span class="music-tag">Pemutar penuh</span><span class="music-tag">Playlist pribadi</span><span class="music-tag">Lirik tersinkron</span><span class="music-tag">Gratis</span></div>
+</div>
+<aside class="music-release-card" aria-labelledby="releaseTitle">
+<div>
+<div class="music-release-head"><span class="music-release-label">VERSI RESMI</span><span class="music-live-dot" aria-hidden="true"></span></div>
+<h2 id="releaseTitle">Unduh ARYANZZ Music</h2>
+<p>APK Android resmi. Tautan unduhan hanya aktif setelah rilis stabil, tanda tangan, dan pemeriksaan integritas diverifikasi.</p>
+<div class="music-version" id="releaseVersion">Memeriksa versi terbaru…</div>
+</div>
+<div>
+<a id="downloadButton" class="music-download" aria-disabled="true" tabindex="-1">Memeriksa rilis…</a>
+<button id="checkReleaseButton" class="music-check" type="button">Periksa ulang ketersediaan</button>
+<p id="releaseStatus" class="music-status" role="status" aria-live="polite">Menghubungi pemeriksa rilis resmi ARYANZZ.</p>
+</div>
+</aside>
+</section>
+
+<section id="fitur" class="music-section content-section" aria-labelledby="featureTitle">
+<div class="music-section-head"><span class="music-section-kicker">PLAYER EXPERIENCE</span><h2 id="featureTitle">Semua kontrol musik di satu ruang</h2><p>Fitur pemutar dibuat untuk penggunaan sehari-hari, tanpa akun ARYANZZ dan tanpa mengunggah pustaka audio lokal.</p></div>
+<div class="music-feature-grid">
+<article class="music-card wide"><div class="music-card-icon">♫</div><h3>Pemutar penuh</h3><p>Antrean lagu, acak, ulangi satu/semua, kecepatan 0,5×–2×, volume, timer tidur, dan kontrol media Android.</p></article>
+<article class="music-card"><div class="music-card-icon">▤</div><h3>Playlist & favorit</h3><p>Simpan lagu, buat playlist pribadi, dan lihat riwayat dengar di perangkat.</p></article>
+<article class="music-card"><div class="music-card-icon">≋</div><h3>Lirik tersinkron</h3><p>Lirik LRC mengikuti posisi lagu jika tersedia dan cocok dengan rekaman.</p></article>
+<article class="music-card"><div class="music-card-icon">♫</div><h3>Equalizer</h3><p>Kontrol audio mengikuti dukungan equalizer pada perangkat Android.</p></article>
+<article class="music-card"><div class="music-card-icon">▣</div><h3>Artwork & rekomendasi</h3><p>Artwork katalog dan rekomendasi berdasarkan favorit serta riwayat lokal.</p></article>
+<article class="music-card wide"><div class="music-card-icon">⇧</div><h3>Musik lokal & pemutaran latar</h3><p>Impor file melalui pemilih dokumen Android. Audio lokal dan stream langsung yang diizinkan dapat diputar melalui layanan media dan kontrol layar kunci.</p></article>
+</div>
+</section>
+
+<section id="sumber" class="music-section content-section" aria-labelledby="sourceTitle">
+<div class="music-section-head"><span class="music-section-kicker">CATALOGUE & RIGHTS</span><h2 id="sourceTitle">Sumber musik dan cara pemutarannya</h2><p>Setiap sumber punya hak, wilayah, dan batas pemutaran sendiri. Katalog yang ditemukan tidak otomatis berarti seluruh rekaman dapat diputar penuh.</p></div>
+<div class="music-source-grid">
+<article class="music-source-card"><small>DIRECT STREAM</small><h3>Audius</h3><p>Stream publik dari kreator melalui API Audius, jika rekaman tersedia dan dapat diputar.</p></article>
+<article class="music-source-card"><small>OPEN LICENSE</small><h3>Openverse, Archive & Wikimedia</h3><p>Audio yang memenuhi syarat lisensi dan memiliki file publik, dengan atribusi serta halaman sumber dipertahankan.</p></article>
+<article class="music-source-card"><small>OFFICIAL PLAYER</small><h3>YouTube Music</h3><p>Lagu diputar melalui pemutar resmi yang terlihat di dalam ARYANZZ. Audio tidak diekstrak atau diunduh.</p></article>
+<article class="music-source-card"><small>OFFICIAL CATALOGUE</small><h3>Apple Music</h3><p>Preview resmi Apple diputar sesuai durasi yang diberikan. Lagu penuh mengikuti akses dan langganan Apple Music.</p></article>
+<article class="music-source-card"><small>DISCOVERY</small><h3>Shazam Charts</h3><p>Chart membantu menemukan lagu; baris chart bukan file audio dan perlu dicocokkan dengan sumber resmi.</p></article>
+<article class="music-source-card"><small>LOCAL LIBRARY</small><h3>File perangkat</h3><p>Putar file audio yang kamu pilih sendiri tanpa mengunggah file ke server ARYANZZ.</p></article>
+</div>
+</section>
+
+<section id="instal" class="music-section content-section" aria-labelledby="installTitle">
+<div class="music-section-head"><span class="music-section-kicker">INSTALLATION</span><h2 id="installTitle">Cara memasang aplikasi</h2><p>ARYANZZ Music tersedia sebagai APK Android. Gunakan hanya tautan rilis resmi pada halaman ini.</p></div>
+<div class="music-install">
+<ol><li>Tekan tombol <strong>Unduh ARYANZZ Music</strong> setelah rilis tersedia.</li><li>Buka file APK yang selesai diunduh.</li><li>Jika Android meminta izin instalasi dari sumber ini, setujui melalui pengaturan sistem.</li><li>Selesaikan pemasangan dan buka ARYANZZ Music.</li></ol>
+<div class="music-install-note"><strong>Kompatibilitas:</strong> Android 7.0 atau lebih baru.<br><br><strong>Privasi:</strong> aplikasi tidak meminta izin kamera, mikrofon, kontak, lokasi, atau akses penyimpanan luas. Pemilih dokumen Android digunakan untuk memilih file audio lokal.</div>
+</div>
+</section>
 </main>
+<footer class="music-footer"><span>© ARYANZZ · Music for Android</span><span><a href="/">Beranda</a> · <a href="/aryanzz-music-privacy.html">Kebijakan Privasi</a></span></footer>
+</div>
+<script>
+(() => {
+  "use strict";
+  const button = document.getElementById("downloadButton");
+  const checkButton = document.getElementById("checkReleaseButton");
+  const status = document.getElementById("releaseStatus");
+  const version = document.getElementById("releaseVersion");
+  const setUnavailable = (message) => {
+    button.removeAttribute("href");
+    button.setAttribute("aria-disabled", "true");
+    button.tabIndex = -1;
+    button.textContent = "Rilis belum tersedia";
+    version.textContent = "Belum ada versi stabil yang terverifikasi";
+    status.textContent = message;
+  };
+  async function checkRelease() {
+    checkButton.disabled = true;
+    status.textContent = "Memeriksa manifest rilis resmi…";
+    try {
+      const response = await fetch("/api/tube/update", {
+        method: "GET",
+        headers: { accept: "application/json" },
+        cache: "no-store"
+      });
+      const data = await response.json();
+      if (!response.ok || data.available !== true || data.product !== "music") {
+        throw new Error("Belum ada rilis stabil.");
+      }
+      const code = Number(data.versionCode);
+      if (!Number.isSafeInteger(code) || code < 200000 || !/^[a-f0-9]{64}$/.test(String(data.sha256 || ""))) {
+        throw new Error("Manifest rilis tidak lolos verifikasi.");
+      }
+      const target = new URL(String(data.downloadUrl || ""), window.location.origin);
+      if (target.origin !== window.location.origin || target.pathname !== "/api/tube/apk"
+          || target.searchParams.get("version") !== String(code)) {
+        throw new Error("Tautan unduhan tidak valid.");
+      }
+      button.href = target.href;
+      button.removeAttribute("aria-disabled");
+      button.tabIndex = 0;
+      button.textContent = "Unduh ARYANZZ Music";
+      version.textContent = String(data.versionName || ("2.0." + (code - 200000)));
+      const published = data.publishedAt ? new Date(data.publishedAt) : null;
+      status.textContent = "Rilis stabil tersedia" + (published && !Number.isNaN(published.valueOf())
+        ? " · " + published.toLocaleDateString("id-ID") : "") + ". SHA-256 telah diverifikasi oleh server.";
+    } catch (error) {
+      setUnavailable("Belum ada APK stabil yang lolos pemeriksaan rilis. Periksa kembali setelah publikasi selesai.");
+    } finally {
+      checkButton.disabled = false;
+    }
+  }
+  checkButton.addEventListener("click", checkRelease);
+  checkRelease();
+})();
+</script>
 <script src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__" defer></script>
 </body>
 </html>

@@ -41,7 +41,6 @@
 <link rel="stylesheet" href="/image-studio.css?v=81.4" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/preview-fix.css?v=1.1">
 <link rel="stylesheet" href="/search-session-fix.css?v=94.12.2">
-<link rel="stylesheet" href="/aryanzz-music-maintenance.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/membership.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
 <script type="application/ld+json">
 {
@@ -601,7 +600,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <div class="home-shortcuts" aria-label="Akses cepat">
   <button class="shortcut shortcut-featured" type="button" data-panel="about"><span class="shortcut-icon">✧</span><span><b>Tentang ARYANZZ</b><small>Fitur, versi, dan informasi</small></span><span class="shortcut-arrow">›</span></button>
   <button class="shortcut" type="button" data-panel="help"><span class="shortcut-icon">?</span><span><b>Pusat Bantuan</b><small>Panduan dan solusi kendala</small></span><span class="shortcut-arrow">›</span></button>
-  <button id="aryanzzMusicShortcut" class="shortcut" type="button" aria-haspopup="dialog" aria-controls="aryanzzMusicDialog" style="grid-column:1/-1;text-align:left"><span class="shortcut-icon">♫</span><span><b>ARYANZZ Music</b><small>Aplikasi musik · sedang disempurnakan</small></span><span class="shortcut-arrow">›</span></button>
+  <a id="aryanzzMusicShortcut" class="shortcut" href="/youtube-app.html" aria-label="Lihat dan unduh ARYANZZ Music untuk Android" style="grid-column:1/-1;text-decoration:none;text-align:left"><span class="shortcut-icon">♫</span><span><b>ARYANZZ Music</b><small>Pemutar musik Android · versi resmi dan fitur lengkap</small></span><span class="shortcut-arrow">›</span></a>
   <a class="shortcut" href="/panduan" aria-label="Baca panduan lengkap dan tanya jawab ARYANZZ" style="grid-column:1/-1;text-decoration:none"><span class="shortcut-icon">↗</span><span><b>Panduan Lengkap &amp; Tanya Jawab</b><small>Cara penggunaan, format, dan solusi kendala</small></span><span class="shortcut-arrow">›</span></a>
 </div>
 <nav class="ary-seo-guides" aria-label="Panduan unduh ARYANZZ">
@@ -2213,18 +2212,5 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <script src="/provider-mechanisms.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/privacy-controls.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/notifications.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/aryanzz-music-maintenance.js?v=__ARYANZZ_VERSION__" defer></script>
-
-<dialog id="aryanzzMusicDialog" class="aryanzz-music-dialog" aria-labelledby="aryanzzMusicDialogTitle" aria-describedby="aryanzzMusicDialogMessage" aria-modal="true">
- <div class="aryanzz-music-dialog__body">
-  <button class="aryanzz-music-dialog__close-x" type="button" aria-label="Tutup pemberitahuan" data-music-dialog-close>×</button>
-  <div class="aryanzz-music-dialog__icon" aria-hidden="true">♫</div>
-  <div class="aryanzz-music-dialog__eyebrow">ARYANZZ MUSIC</div>
-  <h2 id="aryanzzMusicDialogTitle">ARYANZZ Music</h2>
-  <p id="aryanzzMusicDialogMessage">Lagi dalam tahap perbaikan dan penyempurnaan.</p>
-  <button class="aryanzz-music-dialog__confirm" type="button" data-music-dialog-close>Mengerti</button>
- </div>
-</dialog>
-
 <script src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__" defer></script>
 </body></html>
