@@ -11,8 +11,13 @@ const PLATFORM_METHODS = Object.freeze({
   x:["twitter"], threads:["threads"], pinterest:["pinterest"],
   reddit:["reddit"], soundcloud:["soundcloud"], bandcamp:["bandcamp"],
   bilibili:["bilibili"], douyin:["douyin"], xiaohongshu:["rednote"],
+  pixiv:["pixiv"], applemusic:["applemusic"],
   terabox:["terabox"], mediafire:["resolver.mediafire"],
-  googledrive:["resolver.gdrive"]
+  googledrive:["resolver.gdrive"], pixeldrain:["resolver.pixeldrain"],
+  catbox:["resolver.catbox"], krakenfiles:["resolver.krakenfiles"],
+  doodstream:["resolver.doodstream"], sfile:["resolver.sfile"],
+  safelinku:["resolver.safelinku"], sub2unlock:["resolver.sub2unlock"],
+  rekonise:["resolver.rekonise"]
 });
 let cachedCatalog = null;
 let cachedCatalogUntil = 0;
