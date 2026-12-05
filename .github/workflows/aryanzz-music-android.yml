@@ -19,6 +19,21 @@ on:
       - "tests/apple-music-live-smoke.mjs"
       - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - "tests/aryanzz-music-smoke.mjs"
+      - "tests/aryanzz-music-live-smoke.mjs"
+      - "tests/ytmusic-live-smoke.mjs"
+      - "tests/ytmusic-playback-live-smoke.mjs"
+      - "tests/openverse-live-smoke.mjs"
+      - "tests/internet-archive-live-smoke.mjs"
+      - "tests/wikimedia-live-smoke.mjs"
+      - "tests/lyrics-live-smoke.mjs"
+      - "tests/apple-music-live-smoke.mjs"
+      - "tests/shazam-chart-live-smoke.mjs"
+      - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
 
 permissions:
