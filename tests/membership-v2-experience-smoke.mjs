@@ -29,7 +29,7 @@ assert.ok(queue.includes("queueLimit()") && queue.includes("queueLimit=()"), "Qu
 for (const [panel, tier] of [
   ["gradientStudio", "starter"], ["mediaStudio", "pro"], ["queue", "pro"],
   ["musicFinder", "pro"], ["editor", "ultra"], ["audioStudio", "ultra"],
-  ["emoteStudio", "max"], ["imageTools", "max"]
+  ["emoteStudio", "max"]
 ]) {
   assert.ok(html.includes('data-panel="' + panel + '" data-membership-min="' + tier + '"'),
     "Tool " + panel + " should be gated to " + tier);
@@ -156,4 +156,5 @@ assert.ok(memberUi.includes("armMembershipExpiry()"),"Expiry schedule runs indep
 assert.ok(memberUi.includes("Mulai akses transaksi ini"),"Receipts disclose each purchase window");
 assert.ok(!html.includes("Memuat katalog membership…"),"Unwanted catalog placeholder removed");
 
+assert.ok(!html.includes('data-panel="imageTools" data-membership-min="max"') && !html.includes('id="imageTools" data-membership-min="max"'), "Local Photo Studio should not require paid AI membership.");
 console.log("ARYANZZ V2 Membership history, exact weekly duration, expiry locks and receipt UI tests passed.");
