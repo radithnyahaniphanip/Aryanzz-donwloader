@@ -150,6 +150,7 @@ try {
   await page.locator("#queueButton").click();
   await page.locator("#addPlaylistButton").click();
   assert.equal(await page.locator("#playlistCount").textContent(), "1");
+  await page.locator("#closePanel").click();
 
   await page.locator('[data-source="youtube"]').click();
   await page.locator("#searchInput").fill("demo video");
@@ -162,6 +163,7 @@ try {
   });
   assert.equal(await page.locator("#playButton").isDisabled(), true);
   assert.equal(await page.locator("#volumeBar").isDisabled(), true, "Native volume must be disabled for the YouTube iframe.");
+  await page.locator("#closePanel").click();
 
   await page.locator('[data-source="spotify"]').click();
   await page.locator("#searchInput").fill("demo spotify");
@@ -170,6 +172,7 @@ try {
   await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("open.spotify.com/embed/track/"));
   assert.equal(await page.locator("#playButton").isDisabled(), true);
+  await page.locator("#closePanel").click();
 
   await page.locator('[data-source="apple"]').click();
   await page.locator("#searchInput").fill("demo apple");
@@ -178,6 +181,7 @@ try {
   await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("embed.music.apple.com"));
   assert.equal(await page.locator("#playButton").isDisabled(), true);
+  await page.locator("#closePanel").click();
 
   await page.locator('[data-source="openverse"]').click();
   await page.locator("#searchInput").fill("demo open license");
@@ -190,6 +194,7 @@ try {
     const audio = document.querySelector("#audioPlayer");
     return audio && !audio.paused && audio.currentTime > 0.1;
   }, null, { timeout: 12000 });
+  await page.locator("#closePanel").click();
 
   await page.locator("#localFileInput").setInputFiles({
     name: "local-demo.wav", mimeType: "audio/wav", buffer: wav
