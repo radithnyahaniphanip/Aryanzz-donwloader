@@ -144,13 +144,11 @@ public final class MainActivity extends ComponentActivity {
     private ActivityResultLauncher<Intent> audioPicker;
     private Equalizer equalizer;
     private SeekBar nowSeek;
-    private TextView nowTime, nowDuration, nowPlayButton;
+    private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
     private ImageView nowPlayingArtwork;
     private ObjectAnimator artworkRotation;
     private final List<ObjectAnimator> visualizerAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
-    private Runnable sleepTimerRunnable;
-    private long sleepTimerEndsAt = 0L;
     private volatile boolean activityDestroyed = false;
 
     private final Player.Listener playerListener = new Player.Listener() {
@@ -338,6 +336,7 @@ public final class MainActivity extends ComponentActivity {
         nowTime = null;
         nowDuration = null;
         nowPlayButton = null;
+        nowSpeedButton = null;
         switch (target) {
             case "search": pageHost.addView(buildSearchPage()); break;
             case "library": pageHost.addView(buildLibraryPage()); break;
@@ -1085,7 +1084,9 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout advanced = row();
         advanced.setGravity(Gravity.CENTER);
         TextView queue = pill("☷  Antrean", PANEL_ALT, TEXT);
-        TextView speed = pill("1.0×", PANEL_ALT, TEXT);
+        TextView speed = pill(playbackSpeedLabel(controller == null ? 1f : controller.getPlaybackParameters().speed), PANEL_ALT, TEXT);
+        nowSpeedButton = speed;
+        speed.setContentDescription("Kecepatan pemutaran " + speed.getText());
         TextView timer = pill("◷  Timer", PANEL_ALT, TEXT);
         TextView volume = pill("◖  Volume", PANEL_ALT, TEXT);
         TextView eq = pill("♫  EQ", PANEL_ALT, TEXT);
@@ -1099,8 +1100,6 @@ public final class MainActivity extends ComponentActivity {
             actionParams.setMargins(dp(3), dp(10), dp(3), 0);
             advanced.addView(action, actionParams);
         }
-        speed.setText(String.format(Locale.US, "%.1f×",
-                controller == null ? 1f : controller.getPlaybackParameters().speed));
         queue.setOnClickListener(v -> showQueueDialog());
         speed.setOnClickListener(v -> showPlaybackSpeedDialog());
         timer.setOnClickListener(v -> showSleepTimerDialog());
@@ -2421,6 +2420,13 @@ public final class MainActivity extends ComponentActivity {
         dialog.show();
     }
 
+    private String playbackSpeedLabel(float speed) {
+        if (Math.abs(speed - Math.round(speed)) < 0.001f) {
+            return String.format(Locale.US, "%.1f×", speed);
+        }
+        return String.format(Locale.US, "%.2f", speed).replaceAll("0+$", "") + "×";
+    }
+
     private void showPlaybackSpeedDialog() {
         if (controller == null) { toast("Pemutar belum siap."); return; }
         final float[] speeds = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
@@ -2435,6 +2441,10 @@ public final class MainActivity extends ComponentActivity {
                 .setSingleChoiceItems(labels, selected, (dialog, which) -> {
                     if (controller != null) {
                         controller.setPlaybackParameters(new PlaybackParameters(speeds[which]));
+                        if (nowSpeedButton != null) {
+                            nowSpeedButton.setText(playbackSpeedLabel(speeds[which]));
+                            nowSpeedButton.setContentDescription("Kecepatan pemutaran " + nowSpeedButton.getText());
+                        }
                         toast("Kecepatan " + labels[which] + ".");
                     }
                     dialog.dismiss();
@@ -2462,23 +2472,15 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void startSleepTimer(long delayMs) {
-        cancelSleepTimer();
-        sleepTimerEndsAt = System.currentTimeMillis() + Math.max(0L, delayMs);
-        sleepTimerRunnable = () -> {
-            if (controller != null) controller.pause();
-            sleepTimerEndsAt = 0L;
-            sleepTimerRunnable = null;
-            updateMiniPlayer();
-            updateNowPlayButton();
-            toast("Timer selesai. Musik dijeda.");
-        };
-        main.postDelayed(sleepTimerRunnable, Math.max(0L, delayMs));
+        Intent command = new Intent(this, MusicPlaybackService.class)
+                .setAction(MusicPlaybackService.ACTION_SET_SLEEP_TIMER)
+                .putExtra(MusicPlaybackService.EXTRA_SLEEP_TIMER_DELAY_MS, Math.max(0L, delayMs));
+        startService(command);
     }
 
     private void cancelSleepTimer() {
-        if (sleepTimerRunnable != null) main.removeCallbacks(sleepTimerRunnable);
-        sleepTimerRunnable = null;
-        sleepTimerEndsAt = 0L;
+        startService(new Intent(this, MusicPlaybackService.class)
+                .setAction(MusicPlaybackService.ACTION_CANCEL_SLEEP_TIMER));
     }
 
     private void showVolumeDialog() {
@@ -2911,7 +2913,6 @@ public final class MainActivity extends ComponentActivity {
         searchGeneration++;
         cancelSearchTasks();
         main.removeCallbacks(progressTick);
-        cancelSleepTimer();
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         if (recommendationTask != null) recommendationTask.cancel(true);
