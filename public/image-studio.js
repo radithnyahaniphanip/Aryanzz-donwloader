@@ -86,6 +86,33 @@
       status("Gambar siap diedit · " + state.bitmap.width + " × " + state.bitmap.height + " px");
     } catch (error) { status("Gagal membuka gambar: " + safeText(error.message),true); }
   }
+  async function openRemoteImage(rawUrl) {
+    let url;
+    try { url = new URL(String(rawUrl || ""), location.href); }
+    catch { throw new Error("Tautan gambar tidak valid."); }
+    if (url.origin !== location.origin || !["/api/social-image-file", "/api/image/file"].includes(url.pathname)) {
+      throw new Error("Photo Studio hanya menerima gambar hasil pemeriksaan ARYANZZ yang sudah diproksi secara aman.");
+    }
+    const response = await fetch(url.href, {
+      cache: "no-store",
+      credentials: "same-origin",
+      ...(typeof AbortSignal !== "undefined" && AbortSignal.timeout ? { signal: AbortSignal.timeout(30000) } : {})
+    });
+    if (!response.ok) {
+      const failure = await response.json().catch(() => ({}));
+      throw new Error(failure.error || "Gambar tidak dapat diambil dari hasil pemeriksaan.");
+    }
+    const mime = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!/^image\/(?:jpeg|png|webp|gif|avif)$/i.test(mime)) throw new Error("Sumber tidak mengirim file gambar yang didukung.");
+    const blob = await response.blob();
+    if (!blob.size || blob.size > MAX_INPUT) throw new Error("Ukuran gambar kosong atau melebihi 30 MB.");
+    const extension = ({ "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/gif":"gif", "image/avif":"avif" })[mime] || "jpg";
+    const file = new File([blob], "aryanzz-photo-studio-" + Date.now() + "." + extension, { type: mime });
+    await loadImage(file);
+    setMode("edit");
+    status("Foto dari pemeriksaan tautan berhasil dibuka di Photo Studio.");
+    return { ok: true, size: blob.size, type: mime };
+  }
   function updateCustomVisibility() {
     const show = $("imageResolution").value === "custom";
     $("imageCustomSize").hidden = !show;
@@ -207,5 +234,10 @@
     $("imageResolution").addEventListener("change",updateCustomVisibility);
     updateCustomVisibility();syncRatioGallery();
   }
+  window.ARYANZZPhotoStudio = Object.freeze({ openRemoteImage });
+  window.addEventListener("aryanzz:photo-studio:open", event => {
+    const url = event.detail && event.detail.url;
+    if (url) void openRemoteImage(url).catch(error => status(safeText(error.message), true));
+  });
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind,{once:true});else bind();
 })();
