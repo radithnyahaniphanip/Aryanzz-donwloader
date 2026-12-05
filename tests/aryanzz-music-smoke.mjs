@@ -385,7 +385,8 @@ assert.ok(!main.includes("NOW PLAYING") && !main.includes("rightsText"),
 
 assert.ok(manifest.includes(".InAppOfficialPlayerActivity") && manifest.includes('android:exported="false"'),
   "The official provider WebView must be a non-exported in-app Activity.");
-assert.ok(main.includes("openProviderInApp(address, provider[0])")
+assert.ok(main.includes("openProviderInApp(")
+  &&main.includes("provider[1] + encoded + provider[2]")
   &&main.includes("private void openOfficialPlayer(MusicTrack track)"),
   "Provider searches and commercial tracks must route through ARYANZZ's in-app player.");
 assert.ok(officialPlayer.includes("isAllowedUrl") && officialPlayer.includes("allowedHost")
