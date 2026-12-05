@@ -58,7 +58,7 @@ Local preview build:
 
 The GitHub Actions QA workflow builds a release APK when the existing ARYANZZ Android keystore secrets are available; otherwise it builds a debug preview. It verifies the package, signing certificate, versionCode, Audius live catalogue/stream, Openverse, Internet Archive and Wikimedia Commons catalogue/media probes, LRCLIB lyrics lookup, emulator launch, MediaSession, and an in-place upgrade from the last Tube APK (versionCode 1109). The Music versionCode starts above that release to prevent Android downgrade rejection.
 
-Feature-branch workflows upload a preview/QA artifact only. A verified main-branch run publishes the signed APK and versioned GitHub Release after the stable-signing, emulator playback, Android 13 compatibility, and release checks pass. The application ID remains `app.aryanzz.tube` so the signed Music APK replaces the existing Tube installation instead of creating a second app.
+Feature-branch workflows upload a preview/QA artifact only. A verified main-branch run publishes the signed APK and versioned GitHub Release only when `ARYANZZ_MUSIC_PUBLIC_RELEASE = "true"` is explicitly enabled in `wrangler.toml`, and after stable-signing, emulator playback, Android 13 compatibility, and release checks pass. The default is `false`, so the app remains private during development. The application ID remains `app.aryanzz.tube` so the signed Music APK replaces the existing Tube installation instead of creating a second app.
 
 
 ### Playback availability
@@ -78,6 +78,6 @@ A green catalogue probe verifies discovery or metadata availability only; it doe
 
 ## Release gate
 
-The Android release workflow is the source of truth for public APK distribution. A preview/feature-branch build is never published. The main-branch release must pass stable signing verification, in-place upgrade over the previous `app.aryanzz.tube` installation, real Audius playback with advancing position, and Android 13 launch/MediaSession checks before the immutable GitHub release tag and SHA-256 metadata are published.
+The Android release workflow is the source of truth for public APK distribution. A preview/feature-branch build is never published. The main-branch release must pass stable signing verification, in-place upgrade over the previous `app.aryanzz.tube` installation, real Audius playback with advancing position, and Android 13 launch/MediaSession checks. Even after those checks pass, the immutable GitHub release tag and SHA-256 metadata are published only when `ARYANZZ_MUSIC_PUBLIC_RELEASE` is explicitly set to `true`; the current development setting is `false`.
 
 The website's `/api/tube/update` endpoint accepts only a published `aryanzz-music-{versionCode}` release with the expected APK asset and GitHub SHA-256 digest. A green source-validation run or an APK build artifact alone does not mean the public release is available.
