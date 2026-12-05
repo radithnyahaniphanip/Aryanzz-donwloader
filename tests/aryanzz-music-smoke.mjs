@@ -34,6 +34,8 @@ assert.ok(main.includes("YOUR SOUND, YOUR SPACE"));
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
+assert.ok(main.includes("cell.setContentDescription(item[1])") && main.includes("cell.setFocusable(true)"),
+  "Bottom navigation items must expose stable accessibility descriptions for TalkBack and emulator automation.");
 assert.ok(!main.includes("PURPLE"));
 assert.ok(!main.includes('case "profile"'));
 assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
