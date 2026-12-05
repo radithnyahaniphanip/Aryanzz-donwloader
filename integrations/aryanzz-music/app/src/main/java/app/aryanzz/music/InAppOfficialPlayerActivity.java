@@ -153,13 +153,13 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         heading.setTextSize(17);
         heading.setMaxLines(1);
         TextView subheading = new TextView(this);
-        subheading.setText(subtitle == null || subtitle.trim().isEmpty()
-                ? "Pemutar resmi · tetap di ARYANZZ" : subtitle);
+        String cleanSubtitle = subtitle == null ? "" : subtitle.trim();
+        subheading.setText(cleanSubtitle);
         subheading.setTextColor(MUTED);
         subheading.setTextSize(11);
         subheading.setMaxLines(1);
         labels.addView(heading);
-        labels.addView(subheading);
+        if (!cleanSubtitle.isEmpty()) labels.addView(subheading);
         header.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView close = new TextView(this);
@@ -173,10 +173,10 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         root.addView(header);
 
         status = new TextView(this);
-        status.setText("Pemutaran mengikuti akun, wilayah, dan ketentuan layanan resmi.");
         status.setTextColor(MUTED);
         status.setTextSize(11);
         status.setPadding(dp(15), dp(8), dp(15), dp(8));
+        status.setVisibility(View.GONE);
         root.addView(status);
 
         progress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -244,7 +244,8 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (destroyed || status == null || request == null || !request.isForMainFrame()) return;
-                status.setText("Layanan resmi tidak dapat dimuat. Periksa koneksi atau ketersediaan lagu di wilayahmu.");
+                status.setText("Layanan tidak dapat dimuat. Periksa koneksi atau ketersediaan lagu.");
+                status.setVisibility(View.VISIBLE);
             }
         });
         webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) ->
