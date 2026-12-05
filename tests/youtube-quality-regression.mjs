@@ -52,7 +52,8 @@ assert.match(downloader, /const hybrid=await refreshYoutubeProviderInfo\(url\.hr
 assert.match(worker, /const \[piped,inv,innerTube\]=await Promise\.all\(/, "Official YouTube player and community directories must be checked concurrently");
 assert.match(worker, /const innerTubeLive=innerTube\.results\.find\(item=>item\.isLive\|\|item\.isUpcoming\)/, "A confirmed Live/Upcoming state must be returned before slow community media probes");
 assert.match(worker, /const liveStateSource=available\.find\(item=>item\.isLive\|\|item\.isUpcoming\|\|item\.isLiveArchive\)/, "An explicit Live state from a community provider must not be overridden by non-live fallback metadata");
-assert.match(worker, /hybridProbeGroup\(piped\.slice\(0,10\)/, "Piped failover must use a bounded, responsive provider set");
+assert.match(worker, /hybridPipedRegistryCache=\[\.\.\.new Set\(\[\.\.\.safe,\.\.\.fallback\]\)\]/, "Freshly discovered public Piped instances must be prioritized over stale fallback hosts");
+assert.match(worker, /hybridProbeGroup\(piped\.slice\(0,16\)/, "Piped failover must probe a broader but bounded set of current instances");
 assert.match(worker, /hybridProbeGroup\(inv\.slice\(0,6\)/, "Invidious failover must use a bounded, responsive provider set");
 assert.match(worker, /attempt\?3000:5000/, "Public provider retries must have bounded timeouts so Live detection does not time out in the browser");
 
