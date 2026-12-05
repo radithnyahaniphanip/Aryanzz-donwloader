@@ -14,6 +14,27 @@ html[data-arya-effects="full"] .ary-ai-video-options select:focus,html[data-arya
 .arya-effects-actions button:hover{border-color:rgba(99,220,232,.5);background:#1b3855}.arya-effects-actions button[aria-pressed="true"]{border-color:rgba(99,220,232,.55);background:rgba(34,104,119,.35);color:#c9fbff}.arya-effects-actions button:disabled{opacity:.55;cursor:wait}
 .arya-effects-status{grid-column:1/-1;min-height:14px;margin:0;color:#9eb2cc;font-size:10px;line-height:1.5}.arya-effects-status[data-error="true"]{color:#ffbdad}
 
+/* Live motion states driven by arya-glass-bento.js. */
+html[data-arya-effects="full"] .ary-reveal{
+ opacity:0;transform:translate3d(0,14px,0) scale(.992);filter:blur(2px);
+ transition:opacity .58s cubic-bezier(.2,.75,.25,1),transform .58s cubic-bezier(.2,.75,.25,1),filter .58s ease;
+ transition-delay:var(--arya-reveal-delay,0ms);will-change:opacity,transform,filter;
+}
+html[data-arya-effects="full"] .ary-reveal.ary-visible{opacity:1;transform:translate3d(0,0,0) scale(1);filter:none}
+html[data-arya-effects="full"] .arya-pointer-active{
+ border-color:rgba(99,220,232,.55)!important;
+ box-shadow:0 0 0 1px rgba(99,220,232,.14),0 14px 34px rgba(30,155,181,.16)!important;
+}
+html[data-arya-effects="full"] .arya-pointer-active::after{
+ content:"";position:absolute;inset:0;z-index:2;pointer-events:none;border-radius:inherit;
+ background:radial-gradient(260px circle at var(--arya-pointer-x,50%) var(--arya-pointer-y,50%),rgba(99,220,232,.16),transparent 72%);
+ opacity:.85;mix-blend-mode:screen;
+}
+html[data-arya-effects="full"] .arya-tap{animation:aryaTapPop .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes aryaTapPop{0%{transform:scale(.965)}62%{transform:scale(1.018)}100%{transform:scale(1)}}
+html[data-arya-effects="full"] .arya-glass-bento #toolsArea #allTools .tool,
+html[data-arya-effects="full"] .arya-glass-bento .shortcut,
+html[data-arya-effects="full"] .arya-glass-bento .feature-card{backface-visibility:hidden}
 /* Full-effects mode: consistent tactile feedback across navigation, controls and forms. */
 html[data-arya-effects="full"] :is(button:not(.tool):not(:disabled),[role="button"],a.button,a.cta,.home-link){
  transition:transform .22s cubic-bezier(.2,.8,.2,1),filter .22s ease,box-shadow .22s ease,border-color .22s ease,background-color .22s ease!important;
