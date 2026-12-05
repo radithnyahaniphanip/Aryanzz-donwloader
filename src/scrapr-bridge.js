@@ -43,6 +43,7 @@ export async function scraprBridgeRequest(env, path, options = {}) {
   if ((path === "/resolve") !== (method === "POST")) return {ok:false,status:405,data:{ok:false,error:"Metode HTTP tidak sesuai."}};
   const headers = {accept:"application/json"};
   const token = String(env?.SCRAPR_BRIDGE_TOKEN || "").trim();
+  if (path !== "/health" && token.length < 24) return {ok:false,status:503,data:{ok:false,error:"Token Scrapr Bridge belum dikonfigurasi di Cloudflare Worker."}};
   if (token) headers.authorization = "Bearer " + token;
   if (method === "POST") headers["content-type"] = "application/json";
   try {
@@ -60,18 +61,23 @@ export async function scraprBridgeRequest(env, path, options = {}) {
 }
 
 export async function scraprBridgeStatus(env) {
-  if (!scraprBridgeConfigured(env)) return {configured:false,online:false,methodCount:0,error:"URL bridge belum diatur."};
+  if (!scraprBridgeConfigured(env)) return {configured:false,online:false,tokenConfigured:false,methodCount:0,error:"URL bridge belum diatur."};
+  const tokenConfigured=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
+  if(!tokenConfigured)return {configured:true,online:false,tokenConfigured:false,methodCount:0,error:"Token Scrapr Bridge belum dikonfigurasi di Cloudflare Worker."};
   const result = await scraprBridgeRequest(env,"/health",{timeoutMs:5000});
   return {
     configured:true,online:result.ok && result.data?.ok === true,
     version:String(result.data?.version || "").slice(0,40),
     methodCount:Math.max(0,Math.min(500,Number(result.data?.methodCount)||0)),
-    authConfigured:Boolean(String(env?.SCRAPR_BRIDGE_TOKEN||"").trim()),
+    tokenConfigured:true,
+    authConfigured:true,
     error:result.ok ? "" : String(result.data?.error || "Bridge belum dapat diverifikasi.").slice(0,180)
   };
 }
 
 export async function scraprBridgeCatalog(env, {refresh=false} = {}) {
+  if (!scraprBridgeConfigured(env)) return {ok:false,status:503,methods:[],error:"URL Scrapr Bridge belum dikonfigurasi."};
+  if (String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length<24) return {ok:false,status:503,methods:[],error:"Token Scrapr Bridge belum dikonfigurasi di Cloudflare Worker."};
   if (!refresh && cachedCatalog && cachedCatalogUntil > Date.now()) return cachedCatalog;
   const result = await scraprBridgeRequest(env,"/catalog",{timeoutMs:8000});
   const methods = Array.isArray(result.data?.methods) ? result.data.methods.filter(item =>
