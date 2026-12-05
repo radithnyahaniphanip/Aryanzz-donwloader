@@ -6094,8 +6094,8 @@ const workerHandler = {async fetch(request,env){
       return new Response("Halaman ARYANZZ Music sementara tidak tersedia.",{status:503,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store","x-robots-tag":"noindex, nofollow"}});
     }
     const headers=new Headers(notice.headers);
-    headers.set("x-robots-tag","noindex, nofollow");
-    headers.set("cache-control","no-store, max-age=0, must-revalidate");
+    headers.set("x-robots-tag",musicPublic?"index, follow":"noindex, nofollow");
+    headers.set("cache-control",musicPublic?"public, max-age=300, s-maxage=300, stale-while-revalidate=86400":"no-store, max-age=0, must-revalidate");
     return new Response(request.method==="HEAD"?null:notice.body,{status:200,headers});
   }
   if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic){
@@ -6107,17 +6107,17 @@ const workerHandler = {async fetch(request,env){
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
     const lastmod=new Date().toISOString().slice(0,10);
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar"];
+    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar",...(musicPublic?["/youtube-app.html"]:[])];
     const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+sitemapPaths.map(path=>'  <url>\n    <loc>'+publicOrigin+path+'</loc>\n    <lastmod>'+lastmod+'</lastmod>\n  </url>').join('\n')+'\n</urlset>\n';
     return new Response(xml,{status:200,headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/sitemap.txt"&&request.method==="GET"){
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar"];
+    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar",...(musicPublic?["/youtube-app.html"]:[])];
     const sitemap=sitemapPaths.map(path=>publicOrigin+path).join("\n")+"\n";
     return new Response(sitemap,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/robots.txt"&&request.method==="GET"){
-    const robots="User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /youtube-app\nDisallow: /youtube-app.html\n\nSitemap: "+publicOrigin+"/sitemap.xml\n";
+    const robots="User-agent: *\nAllow: /\nDisallow: /api/\n"+(musicPublic?"":"Disallow: /youtube-app\nDisallow: /youtube-app.html\n")+"\nSitemap: "+publicOrigin+"/sitemap.xml\n";
     return new Response(robots,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(request.method==="OPTIONS"&&url.pathname.startsWith("/api/"))return new Response(null,{status:204,headers:{"access-control-allow-origin":url.origin,"access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Content-Type"}});
