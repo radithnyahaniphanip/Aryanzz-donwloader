@@ -9,6 +9,7 @@ const home = read("../public/index.html");
 const serviceWorker = read("../public/sw.js");
 const polish = read("../public/brand-polish.css");
 const brandSystem = read("../public/brand-system.css");
+const downloaderRefresh = read("../public/arya-downloader-refresh.css");
 const search = read("../public/v674.js");
 const catalog = read("../src/platform-catalog.js");
 const catalogFallback = read("../public/platform-catalog-fallback.js");
@@ -62,6 +63,8 @@ assert.ok(!downloader.includes("GAGAL — PLATFORM BELUM SIAP"), "a valid pasted
 assert.ok(!guides.includes("Lihat panduan fitur ini") && !guides.includes("ary-guide-panel-entry"), "contextual guide shortcuts are not injected into Profile or other panels");
 assert.ok(!guideCss.includes(".ary-guide-panel-button"), "removed guide shortcut has no remaining visual style");
 assert.ok(home.includes('/brand-polish.css?v=__ARYANZZ_VERSION__'), "responsive downloader polish stylesheet is linked");
+assert.ok(home.includes('/arya-downloader-refresh.css?v=__ARYANZZ_VERSION__') && serviceWorker.includes('/arya-downloader-refresh.css?v=__ARYANZZ_VERSION__'), "the refined downloader and tools theme is loaded and precached");
+assert.ok(downloaderRefresh.includes("#home .v736-platforms") && downloaderRefresh.includes("#home #analyze") && downloaderRefresh.includes("#toolsArea #allTools .v674-tool-grid") && downloaderRefresh.includes("@media(prefers-reduced-motion:reduce)"), "the refined theme covers platform selection, link analysis, bento tools and reduced-motion accessibility");
 assert.ok(serviceWorker.includes('/brand-polish.css?v=__ARYANZZ_VERSION__'), "offline shell precaches downloader polish stylesheet");
 assert.ok(polish.includes("#downloadResult #aryOutputName") && polish.includes("min-height:56px") && polish.includes("font-size:16px"), "filename input and result form are enlarged for mobile");
 assert.ok(brandSystem.includes("#downloadResult .youtube-result select.field[hidden]") && brandSystem.includes("#downloadResult .youtube-result .label[hidden]"), "hidden audio format and bitrate controls must not be forced visible by broad form CSS");
