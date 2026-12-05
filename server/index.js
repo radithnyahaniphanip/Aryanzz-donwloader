@@ -184,9 +184,11 @@ async function handleMediaDownload(req,res){
     const audioBitrate=[128,192,256,320].includes(requestedBitrate)?requestedBitrate:192;
     const id=randomUUID();
     output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
+    // Bounded fragment concurrency speeds up HLS/DASH while retries absorb transient provider resets.
+    const transferTuning=["--retries","5","--fragment-retries","10","--extractor-retries","3","--concurrent-fragments","4","--socket-timeout","20"];
     const args=mode==="audio"
-      ? ["--no-warnings","--no-playlist","--format","bestaudio/best","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality",audioBitrate+"K","-o",output,url]
-      : ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"--format",`bv[height=${height}]+ba/b[height=${height}]`,"--merge-output-format","mp4","--remux-video","mp4","-o",output,url];
+      ? ["--no-warnings","--no-playlist",...transferTuning,"--format","bestaudio/best","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality",audioBitrate+"K","-o",output,url]
+      : ["--no-warnings","--no-playlist",...transferTuning,"--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"--format",`bv[height=${height}]+ba/b[height=${height}]`,"--merge-output-format","mp4","--remux-video","mp4","-o",output,url];
     await run(args,240000);
     if(!existsSync(output))throw new Error("File hasil tidak ditemukan.");
     const size=statSync(output).size;

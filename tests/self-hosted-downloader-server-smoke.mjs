@@ -44,6 +44,13 @@ function probeHeight(file){
   assert.equal(result.status,0,"ffprobe must inspect the MP4 video stream: "+String(result.stderr||"").slice(-500));
   return Number(String(result.stdout||"").trim());
 }
+function assertTransferTuning(args){
+  for(const [flag,value] of [["--retries","5"],["--fragment-retries","10"],["--extractor-retries","3"],["--concurrent-fragments","4"],["--socket-timeout","20"]]){
+    const index=args.indexOf(flag);
+    assert.ok(index>=0,"yt-dlp must receive "+flag);
+    assert.equal(args[index+1],value,"yt-dlp "+flag+" must use the bounded configured value");
+  }
+}
 
 try{
   const dockerfile=await readFile(path.join(root,"Dockerfile"),"utf8");
@@ -129,6 +136,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.match(mp3Response.headers.get("content-type")||"",/audio\/mpeg/i);
     assert.match(String(mp3Response.headers.get("content-disposition")||""),/\.mp3/i);
     const args=(await readFile(argsCapture,"utf8")).trim().split(/\r?\n/).map(line=>JSON.parse(line)).at(-1);
+    assertTransferTuning(args);
     const qualityIndex=args.indexOf("--audio-quality");
     assert.ok(qualityIndex>=0,"yt-dlp must receive an explicit MP3 bitrate");
     assert.equal(args[qualityIndex+1],bitrate+"K","Selected MP3 bitrate must reach yt-dlp");
@@ -150,6 +158,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe at "+quality+"p");
     assert.equal(probeHeight(outputMp4),quality,"FFprobe must confirm the exact requested "+quality+"p output.");
     const videoArgs=(await readFile(argsCapture,"utf8")).trim().split(/\r?\n/).map(line=>JSON.parse(line)).at(-1);
+    assertTransferTuning(videoArgs);
     assert.equal(videoArgs[videoArgs.indexOf("--format")+1],`bv[height=${quality}]+ba/b[height=${quality}]`,"MP4 must request exact "+quality+"p video with a separate audio fallback");
     assert.ok(videoArgs.includes("--remux-video")&&videoArgs[videoArgs.indexOf("--remux-video")+1]==="mp4","MP4 should remux compatible streams without re-encoding");
     assert.equal(videoArgs.includes("--recode-video"),false,"MP4 should not force a slow full video re-encode");
