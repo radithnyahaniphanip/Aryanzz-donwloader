@@ -75,6 +75,15 @@ await page.route("https://api.openverse.org/**", route => route.fulfill(json({
     license_version: "4.0",
     license_url: "https://creativecommons.org/licenses/by/4.0/",
     provider: "Openverse"
+  }, {
+    id: "openverse-noncommercial-track",
+    title: "Noncommercial Track Must Be Filtered",
+    creator: "Test Artist",
+    url: "https://media.example.com/noncommercial.wav",
+    foreign_landing_url: "https://example.com/openverse/noncommercial",
+    license: "by-nc",
+    license_url: "https://creativecommons.org/licenses/by-nc/4.0/",
+    provider: "Openverse"
   }]
 })));
 await page.route("https://media.example.com/**", route => route.fulfill({
@@ -150,6 +159,7 @@ try {
     return !document.querySelector("#officialPlayer").hidden && frame.src.includes("youtube-nocookie.com/embed/");
   });
   assert.equal(await page.locator("#playButton").isDisabled(), true);
+  assert.equal(await page.locator("#volumeBar").isDisabled(), true, "Native volume must be disabled for the YouTube iframe.");
 
   await page.locator('[data-source="spotify"]').click();
   await page.locator("#searchInput").fill("demo spotify");
@@ -172,6 +182,7 @@ try {
   await page.locator("#searchForm button[type=submit]").click();
   await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
   assert.match(await page.locator("#results .track-card .track-license").textContent(), /BY 4.0/i);
+  assert.doesNotMatch(await page.locator("#results").textContent(), /Noncommercial Track Must Be Filtered/i);
   await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
