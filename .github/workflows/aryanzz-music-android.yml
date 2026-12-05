@@ -306,7 +306,7 @@ jobs:
                 process.env.TAG + "/aryanzz-music.apk") {
             throw new Error("ARYANZZ Music release manifest failed validation.");
           }
-          fs.writeFileSync(process.env.METADATA, JSON.stringify(manifest, null, 2) + "\\n");
+          fs.writeFileSync(process.env.METADATA, JSON.stringify(manifest, null, 2) + "\n");
           NODE
           test -s "$METADATA"
           if gh release view "$TAG" >/dev/null 2>&1; then
