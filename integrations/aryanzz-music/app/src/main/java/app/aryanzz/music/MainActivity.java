@@ -929,6 +929,8 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout buildNowPlayingPage() {
         LinearLayout view = column();
         TextView back = text("‹  Kembali", 12, ACCENT, true);
+        back.setContentDescription("Kembali ke beranda");
+        back.setFocusable(true);
         view.addView(back);
         back.setOnClickListener(v -> showPage("home"));
         TextView eyebrow = text("NOW PLAYING", 10, MUTED, true);
