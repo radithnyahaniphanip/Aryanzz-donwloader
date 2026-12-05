@@ -6769,7 +6769,9 @@ async function securityFetch(request,env){
     const response=await workerHandler.fetch(request,env);
     return securityHeaders(response,requestId);
   }catch(error){
-    const detail=String(error?.message||"").replace(/Bearer\\s+[^\\s]+/gi,"Bearer [redacted]").replace(/https?:\\/\\/[^\\s]+/gi,"[url]").slice(0,160);
+    const secret=String(env?.SCRAPR_BRIDGE_TOKEN||"");
+    const rawDetail=String(error?.message||"");
+    const detail=(secret?rawDetail.replaceAll(secret,"[redacted]"):rawDetail).slice(0,160);
     console.error("[ARYANZZ_SECURITY] worker_exception",requestId,error instanceof Error?error.name:"unknown",detail);
     return securityError("Layanan sementara tidak tersedia. Coba lagi nanti.",500,requestId);
   }
