@@ -124,8 +124,10 @@ if not TRACK_TITLE or not TRACK_ARTIST:
 # clickable LinearLayout rather than its child TextView in the accessibility tree.
 search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=20)
 tap_node(search_tab)
+# The placeholder wording has changed during the UI redesign. Locate the
+# single search input by its stable Android widget type rather than hard-coding
+# Indonesian hint copy into the emulator test.
 query_field = wait_for_node(
-    hint_fragment="Cari lagu atau artis",
     class_name="android.widget.EditText",
     timeout=15,
 )
