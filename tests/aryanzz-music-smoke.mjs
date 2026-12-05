@@ -348,6 +348,14 @@ assert.ok(main.includes("Player.REPEAT_MODE_ONE") && main.includes('"↻1"'),
 assert.ok(main.includes("showQueueDialog")&&main.includes("controller.removeMediaItem(index)")
   &&main.includes("controller.clearMediaItems()"),
   "The full player must expose a working queue with track selection and removal.");
+assert.ok(main.includes("playbackSpeedLabel") && main.includes("nowSpeedButton.setText(playbackSpeedLabel(speeds[which]))"),
+  "The full-player speed control must display the selected speed immediately, including fractional values.");
+assert.ok(service.includes("ACTION_SET_SLEEP_TIMER") && service.includes("timerHandler.postDelayed")
+  && service.includes("player.pause()") && service.includes("ACTION_CANCEL_SLEEP_TIMER"),
+  "The sleep timer must live in the playback service so Activity recreation does not cancel it.");
+assert.ok(main.includes("MusicPlaybackService.ACTION_SET_SLEEP_TIMER")
+  && !main.slice(main.indexOf("protected void onDestroy()"), main.indexOf("protected void onDestroy()") + 900).includes("cancelSleepTimer()"),
+  "Destroying the Activity must not cancel the service-owned sleep timer.");
 assert.ok(main.includes("showPlaybackSpeedDialog")&&main.includes("new PlaybackParameters(speeds[which])")
   &&main.includes("showSleepTimerDialog")&&main.includes("startSleepTimer")
   &&main.includes("showVolumeDialog")&&main.includes("controller.setVolume(progress / 100f)"),
