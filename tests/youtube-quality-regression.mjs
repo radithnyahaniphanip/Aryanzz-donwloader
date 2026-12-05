@@ -41,8 +41,10 @@ assert.equal(browserHeight({ itag: 571 }, null), 4320, "Browser fallback must re
 
 assert.match(worker, /!\[144,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Worker format parser must accept 4320p");
 assert.match(downloader, /!\[144,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Browser format parser must accept 4320p");
-assert.match(downloader, /\[1440,"1440p · 2K"\]/, "Quality menu caps visible resolution at genuine 2K");
-assert.doesNotMatch(downloader, /\[4320,"4320p · 8K"\]/, "8K must no longer appear in the visible quality menu");
+assert.match(downloader, /value===2160\?"4K \(2160p\)"/, "The quality selector must label genuine 4K sources.");
+assert.match(downloader, /value===4320\?"8K \(4320p\)"/, "The quality selector must label genuine 8K sources.");
+assert.match(downloader, /height<=\(premiumResolutions\?4320:1080\)/, "High resolutions remain gated by the existing Premium entitlement.");
+assert.match(downloader, /needsServerMuxFallback=youtubeRestoredMp4Formats\(info\)\.some/, "Adaptive qualities rejected by device-memory checks must trigger the server MP4 fallback.");
 assert.match(worker, /const \[piped,inv,innerTube\]=await Promise\.all\(/, "Official YouTube player and community directories must be checked concurrently");
 assert.match(worker, /const innerTubeLive=innerTube\.results\.find\(item=>item\.isLive\|\|item\.isUpcoming\)/, "A confirmed Live/Upcoming state must be returned before slow community media probes");
 assert.match(worker, /const liveStateSource=available\.find\(item=>item\.isLive\|\|item\.isUpcoming\|\|item\.isLiveArchive\)/, "An explicit Live state from a community provider must not be overridden by non-live fallback metadata");
