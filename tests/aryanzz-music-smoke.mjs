@@ -35,8 +35,9 @@ assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
 assert.ok(playbackSmoke.includes('wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout"')
-  &&playbackSmoke.includes('wait_for_node(text_fragment="Beranda", class_name="android.widget.LinearLayout"'),
-  "Android emulator navigation smoke must target the accessible clickable navigation cells.");
+  &&playbackSmoke.includes('wait_for_node(text_fragment="Kembali", class_name="android.widget.TextView"')
+  &&!playbackSmoke.includes('wait_for_node(text_fragment="Beranda", class_name="android.widget.LinearLayout"'),
+  "Android emulator smoke must return from the full player through its Back control because bottom navigation is hidden there.");
 assert.ok(main.includes("screenHeightDp < 720f ? 190 : 250") && main.includes("dp(artworkSize + 28)"),
   "Now Playing artwork must scale down on shorter phone screens to keep transport controls visible.");
 assert.ok(main.includes('bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE)'),
