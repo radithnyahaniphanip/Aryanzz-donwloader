@@ -97,9 +97,9 @@ export async function scraprBridgeResolve(env, method, input, options = {}) {
   try { url = new URL(String(input||"")); } catch {
     return {ok:false,status:400,data:{ok:false,error:"Tautan sumber tidak valid."}};
   }
-  const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g,"").replace(/\\.$/,"");
-  const isIpLiteral = /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host) || host.includes(":");
-  const isPrivateName = host === "localhost" || /\\.(?:localhost|local|internal|test|invalid)$/.test(host);
+  const host = url.hostname.toLowerCase().replace(/^\[|\]$/g,"").replace(/\.$/,"");
+  const isIpLiteral = /^(?:\d{1,3}\.){3}\d{1,3}$/.test(host) || host.includes(":");
+  const isPrivateName = host === "localhost" || /\.(?:localhost|local|internal|test|invalid)$/.test(host);
   if (!["https:","http:"].includes(url.protocol) || url.username || url.password || url.port ||
       !host || isIpLiteral || isPrivateName) {
     return {ok:false,status:400,data:{ok:false,error:"Hanya domain publik HTTP/HTTPS yang diizinkan; alamat IP dan host internal ditolak."}};
