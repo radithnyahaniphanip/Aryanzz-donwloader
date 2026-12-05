@@ -122,11 +122,10 @@ const report = {
   })),
   qualities: []
 };
-if (!infoResponse.ok || info.ok === false || !formats.length) {
+if (!infoResponse?.ok || info.ok === false || !videoFormats.length) {
   console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify({ ...report, infoAttempts, error: info.error || info.providerMessage || "No provider returned downloadable video formats.", formats: formats.slice(0, 8).map(item => ({ mode: item.mode, ext: item.ext, height: item.height, provider: item.provider, instance: item.instance })), diagnostics: (info.diagnostics || []).slice(0, 12) }));
-  throw new Error("Production hybrid YouTube provider returned no downloadable formats for the test source.");
+  throw new Error("Production hybrid YouTube provider returned no downloadable MP4/WebM video formats for the test source after three attempts.");
 }
-assert.ok(videoFormats.length > 0, "The test source returned no genuine MP4/WebM video tracks from 480p to 8K.");
 
 for (const height of available) {
   const candidates = videoFormats.filter(item => Number(item.height) === height).sort((a, b) => (a.ext === "mp4" ? 0 : 1) - (b.ext === "mp4" ? 0 : 1)).slice(0, 3);
