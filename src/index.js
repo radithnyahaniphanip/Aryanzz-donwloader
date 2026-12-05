@@ -501,7 +501,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
   const candidates=scraprMethodCandidates(catalog.methods,platformEntry.id);
   if(!candidates.length)return null;
   for(const candidate of candidates){
-    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:"mp4",timeoutMs:fast?15000:30000});
+    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:"mp4",timeoutMs:fast?10000:16000});
     if(!resolved.ok||!resolved.data?.ok)continue;
     const data=resolved.data;
     const rawDownloads=Array.isArray(data.downloads)?data.downloads:[];
