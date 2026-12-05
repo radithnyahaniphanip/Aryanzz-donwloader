@@ -57,20 +57,21 @@ try{
  assert.ok(calls.filter(x=>x.url.includes("/catalog")||x.url.includes("/resolve")).every(x=>x.authorization==="Bearer unit-test-token"));
  const denied=await scraprBridgeResolve(env,"tiktok.snaptik","http://127.0.0.1/private");
  assert.equal(denied.ok,false);
+
+ const request=new Request("https://aryanzz.example/api/scrapr/status");
+ const statusResponse=await worker.fetch(request,env);
+ assert.equal(statusResponse.status,200,"Worker Scrapr status route should be available.");
+ assert.equal((await statusResponse.json()).ok,true);
+ const platformResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+  method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({url:"https://www.bilibili.com/video/BV1xx411c7mD",expectedPlatform:"all"})
+ }),env);
+ assert.equal(platformResponse.status,200,"AIO platforms should fall back to the authenticated Scrapr bridge.");
+ const platformData=await platformResponse.json();
+ assert.equal(platformData.scraprBridge,true);
+ assert.equal(platformData.provider,"Scrapr Bridge");
+ assert.ok(platformData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.downloadUrl.includes("/api/social-file")));
 }finally{globalThis.fetch=originalFetch;}
 
-const request=new Request("https://aryanzz.example/api/scrapr/status");
-const statusResponse=await worker.fetch(request,{SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token"});
-assert.equal(statusResponse.status,200,"Worker Scrapr status route should be available.");
-assert.equal((await statusResponse.json()).ok,true);
-const platformResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
- method:"POST",headers:{"content-type":"application/json"},
- body:JSON.stringify({url:"https://www.bilibili.com/video/BV1xx411c7mD",expectedPlatform:"all"})
-}),{SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token"});
-assert.equal(platformResponse.status,200,"AIO platforms should fall back to the authenticated Scrapr bridge.");
-const platformData=await platformResponse.json();
-assert.equal(platformData.scraprBridge,true);
-assert.equal(platformData.provider,"Scrapr Bridge");
-assert.ok(platformData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.downloadUrl.includes("/api/social-file")));
 
 console.log("Scrapr bridge auth, allowlist, provider discovery and Worker status routing PASS");
