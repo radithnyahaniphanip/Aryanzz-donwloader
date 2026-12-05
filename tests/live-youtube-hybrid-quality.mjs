@@ -56,7 +56,7 @@ async function downloadTrack(format, info, maxBytes) {
   if (total > maxBytes) throw new Error("Track " + total + " bytes exceeds the " + maxBytes + " byte live-QA cap.");
   const resolvedFormat = { ...format, url: probe.resolvedUrl || format.url, instance: probe.resolvedInstance || format.instance };
   const target = fileRoute(resolvedFormat, info, false);
-  const chunkSize = 1024 * 1024;
+  const chunkSize = 256 * 1024;
   const ranges = [];
   for (let start = 0; start < total; start += chunkSize) {
     const end = Math.min(total - 1, start + chunkSize - 1);
@@ -77,7 +77,7 @@ async function downloadTrack(format, info, maxBytes) {
         });
         if (response.status !== 206) {
           const data = await response.json().catch(() => ({}));
-          throw new Error("HTTP " + response.status + ": " + String(data.error || "Range download failed").slice(0, 180));
+          throw new Error("Range " + item.start + "-" + item.end + " HTTP " + response.status + ": " + String(data.error || "Range download failed").slice(0, 180));
         }
         const expectedRange = "bytes " + item.start + "-" + item.end + "/" + total;
         if (response.headers.get("content-range") !== expectedRange) throw new Error("Provider returned an incorrect Content-Range.");
