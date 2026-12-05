@@ -142,10 +142,12 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#lyricsContent .lyric-line").length === 2);
   await page.locator("#panelFavorite").click();
   assert.match(await page.locator("#panelFavorite").textContent(), /Favorit/);
+  await page.locator("#closePanel").click();
   await page.locator("#results .track-card").nth(1).locator(".track-actions button").nth(1).click();
   assert.equal(await page.locator("#queueCount").textContent(), "2");
 
   page.on("dialog", dialog => dialog.accept("QA Playlist"));
+  await page.locator("#queueButton").click();
   await page.locator("#addPlaylistButton").click();
   assert.equal(await page.locator("#playlistCount").textContent(), "1");
 
