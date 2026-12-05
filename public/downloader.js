@@ -1236,10 +1236,27 @@
   }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
     if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady){
-      if(mode==="audio"&&info.serverMp3Available===true)
-        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
-      if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||720))
-        return await downloadSelfHostedFile(url,"video",quality,bar,progressText,progressMeta,info,audioBitrate);
+      const serverCanHandle=mode==="audio"
+        ?info.serverMp3Available===true
+        :(info.serverMp4Heights||[]).includes(Number(quality)||720);
+      if(serverCanHandle){
+        try{
+          if(mode==="audio")return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
+          return await downloadSelfHostedFile(url,"video",quality,bar,progressText,progressMeta,info,audioBitrate);
+        }catch(serverError){
+          // A healthy Railway process can still be blocked by YouTube's
+          // source-side verification. Retry the same requested format through
+          // the public Hybrid providers before declaring the download failed.
+          const hybrid=await refreshYoutubeProviderInfo(url,info).catch(()=>null);
+          if(hybrid)return await downloadYouTube(url,mode,quality,bar,progressText,progressMeta,hybrid,audioFormat,speed,retryState,audioBitrate);
+          throw serverError;
+        }
+      }
+      // Provider readiness is not media readiness. When yt-dlp has no
+      // verified format for this specific video, try Piped/Invidious/InnerTube.
+      const hybrid=await refreshYoutubeProviderInfo(url,info).catch(()=>null);
+      if(hybrid)return await downloadYouTube(url,mode,quality,bar,progressText,progressMeta,hybrid,audioFormat,speed,retryState,audioBitrate);
+      throw new Error((mode==="audio"?info.serverMp3Error:info.serverMp4Error)||"Backend yt-dlp belum mendapatkan stream untuk video ini dan provider alternatif belum tersedia.");
     }
     if(info.providerName!=="Hybrid"||!info.providerReady){
       if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||480))
