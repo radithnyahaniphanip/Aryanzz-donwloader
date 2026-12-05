@@ -1843,7 +1843,7 @@ async function youtubeDataApiSearch(query,env={},request=null,timeoutMs=8500){
       const snippet=row?.snippet||{};
       const title=decodeSearchHtml(String(snippet.title||"")).trim().slice(0,220);
       const url=videoId?"https://www.youtube.com/watch?v="+videoId:"";
-      if(!title||!isYouTubeVideoUrl(url))return null;
+      if(!title||!/^[A-Za-z0-9_-]{11}$/.test(videoId))return null;
       const thumbnailCandidates=snippet.thumbnails||{};
       const rawThumbnail=String(thumbnailCandidates.high?.url||thumbnailCandidates.medium?.url||thumbnailCandidates.default?.url||"");
       let thumbnail="";
