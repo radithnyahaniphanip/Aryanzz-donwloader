@@ -78,9 +78,11 @@ async function externalJson(url, timeoutMs = 18000) {
 function allowedOpenverseLicense(item) {
   const code = String(item.license || "").toLowerCase();
   const url = String(item.license_url || "").toLowerCase();
+  const approvedUrl = url.includes("creativecommons.org/licenses/by/")
+    || url.includes("creativecommons.org/licenses/by-sa/")
+    || url.includes("creativecommons.org/publicdomain/");
   return ["cc0", "publicdomain", "public-domain", "by", "ccby", "by-sa", "ccby-sa"].includes(code)
-    || (/creativecommons\\.org\\/licenses\\/by(?:-sa)?\\//.test(url) && !/by-nc|by-nd|non.?commercial|no.?derivatives/.test(url))
-    || /creativecommons\\.org\\/publicdomain\\//.test(url);
+    || (approvedUrl && !/by-nc|by-nd|non.?commercial|no.?derivatives/.test(url));
 }
 report.searches.musicProviders = {};
 try {
