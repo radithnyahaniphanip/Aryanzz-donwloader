@@ -315,6 +315,9 @@ assert.ok(playbackSmoke.includes("uiautomator") && playbackSmoke.includes("KEYCO
   &&main.includes('addUrl.setContentDescription("Tambah streaming URL")'),
   "Android playback QA must navigate through the accessible Pustaka stream-URL control.");
 assert.ok(playbackSmoke.includes("search_button = wait_for_node") && playbackSmoke.includes("tap_node(search_button)") && playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"), "Android QA must search and select a real Audius catalogue result inside the app before testing direct stream playback.");
+assert.ok(playbackSmoke.includes("if class_name and text_fragment is None and hint_fragment is None")
+  && playbackSmoke.includes('class_name="android.widget.EditText"'),
+  "Android UI discovery must support stable class-only selectors for redesigned search fields.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing") && playbackSmoke.includes("catalogue-playback-media-session.txt"), "Android QA must verify the selected catalogue result advances the MediaSession.");
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
  "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
