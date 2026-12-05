@@ -403,12 +403,10 @@ public final class MainActivity extends ComponentActivity {
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
 
-        TextView libraryHeading = serifText("Baru ditambahkan", 22, TEXT, true);
-        libraryHeading.setPadding(0, dp(20), 0, dp(6));
-        pageView.addView(libraryHeading);
-        if (library.isEmpty()) {
-            pageView.addView(emptyCard("Belum ada musik. Tambahkan lagu untuk mulai."));
-        } else {
+        if (!library.isEmpty()) {
+            TextView libraryHeading = serifText("Baru ditambahkan", 22, TEXT, true);
+            libraryHeading.setPadding(0, dp(20), 0, dp(6));
+            pageView.addView(libraryHeading);
             addTrackRows(pageView, library, Math.min(4, library.size()));
         }
 
@@ -504,32 +502,17 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addPersonalRecommendations(LinearLayout target) {
+        if (recommendations.isEmpty() && !recommendationsLoading) return;
+
+        String seed = recommendationSeedArtist();
         TextView heading = serifText("Untukmu", 22, TEXT, true);
         heading.setPadding(0, dp(20), 0, dp(6));
         target.addView(heading);
-        String seed = recommendationSeedArtist();
         target.setContentDescription(seed.isEmpty()
                 ? "Rekomendasi musik" : "Rekomendasi berdasarkan riwayat dan favorit " + seed);
 
         if (recommendations.isEmpty()) {
-            String message = recommendationsLoading
-                    ? "Memuat rekomendasi…"
-                    : seed.isEmpty()
-                    ? "Dengarkan beberapa lagu untuk membangun rekomendasi."
-                    : "Belum ada rekomendasi.";
-            target.addView(emptyCard(message));
-            if (!seed.isEmpty() && !recommendationsLoading) {
-                TextView retry = pill("↻  Perbarui rekomendasi", PANEL, TEXT);
-                retry.setBackground(outlined(PANEL, LINE, 15));
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, dp(42));
-                params.setMargins(0, dp(7), 0, 0);
-                target.addView(retry, params);
-                retry.setOnClickListener(v -> {
-                    recommendationArtistSeed = "";
-                    loadRecommendations();
-                    showPage("home");
-                });
-            }
+            target.addView(text("Memuat rekomendasi…", 11, MUTED, false));
             return;
         }
 
