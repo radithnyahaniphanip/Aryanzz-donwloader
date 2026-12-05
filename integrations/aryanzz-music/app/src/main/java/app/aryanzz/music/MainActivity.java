@@ -329,6 +329,9 @@ public final class MainActivity extends ComponentActivity {
     private void showPage(String target) {
         if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
         page = target;
+        if (bottomNav != null) {
+            bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
+        }
         stopPlaybackAnimations();
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
