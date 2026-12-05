@@ -1,7 +1,5 @@
 User-agent: *
 Allow: /
 Disallow: /api/
-Disallow: /youtube-app
-Disallow: /youtube-app.html
 
 Sitemap: https://aryanzz-donwloader.aryanz.workers.dev/sitemap.xml
