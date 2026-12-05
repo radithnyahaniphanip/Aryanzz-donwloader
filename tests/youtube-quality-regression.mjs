@@ -47,6 +47,8 @@ assert.match(downloader, /height<=\(premiumResolutions\?4320:1080\)/, "High reso
 assert.match(downloader, /needsServerMuxFallback=youtubeRestoredMp4Formats\(info\)\.some/, "Adaptive qualities rejected by device-memory checks must trigger the server MP4 fallback.");
 assert.match(downloader, /const serverCanHandle=mode==="audio"/, "A healthy yt-dlp process must not be mistaken for a verified stream for the selected video.");
 assert.match(downloader, /const hybrid=await refreshYoutubeProviderInfo\(url,info\)\.catch\(\(\)=>null\)/, "If Railway is blocked or lacks the selected format, the downloader must try public Hybrid providers before failing.");
+assert.match(downloader, /const serverInfo=\{\.\.\.info,\.\.\.recovered/, "Railway source metadata must be retained while public Hybrid formats are discovered.");
+assert.match(downloader, /const hybrid=await refreshYoutubeProviderInfo\(url\.href,serverInfo\)\.catch\(\(\)=>null\)/, "When Railway reports no formats, analysis must load public Hybrid formats before the quality picker is built.");
 assert.match(worker, /const \[piped,inv,innerTube\]=await Promise\.all\(/, "Official YouTube player and community directories must be checked concurrently");
 assert.match(worker, /const innerTubeLive=innerTube\.results\.find\(item=>item\.isLive\|\|item\.isUpcoming\)/, "A confirmed Live/Upcoming state must be returned before slow community media probes");
 assert.match(worker, /const liveStateSource=available\.find\(item=>item\.isLive\|\|item\.isUpcoming\|\|item\.isLiveArchive\)/, "An explicit Live state from a community provider must not be overridden by non-live fallback metadata");
