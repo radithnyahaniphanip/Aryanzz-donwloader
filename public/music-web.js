@@ -129,9 +129,7 @@
       && !/by-nc|by-nd/.test(url);
   }
   function stripHtml(value) {
-    const node = document.createElement("div");
-    node.innerHTML = String(value || "");
-    return text(node.textContent || "", 400);
+    return text(String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " "), 400);
   }
 
   async function searchAudius(query, trending = false) {
@@ -260,7 +258,7 @@
 
   async function searchSpotify(query) {
     const payload = await fetchJson("/api/music/search?query=" + encode(query), { credentials: "same-origin" });
-    const rows = Array.isArray(payload.results) ? payload.results : [];
+    const rows = Array.isArray(payload.results) ? payload.results : Array.isArray(payload.items) ? payload.items : [];
     return rows.flatMap(item => {
       const sourceUrl = secureUrl(item.url);
       if (!sourceUrl) return [];
@@ -283,7 +281,7 @@
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ platform: "youtube", query: query, mediaType: "video" })
     }, 18000);
-    const rows = Array.isArray(payload.results) ? payload.results : [];
+    const rows = Array.isArray(payload.results) ? payload.results : Array.isArray(payload.items) ? payload.items : [];
     return rows.flatMap(item => {
       const sourceUrl = secureUrl(item.url);
       const id = safeYouTubeId(sourceUrl);
@@ -496,8 +494,10 @@
       else { state.queue = [track]; state.currentIndex = 0; }
     }
     state.current = track;
-    state.history = [track, ...state.history.filter(item => trackKey(item) !== trackKey(track))].slice(0, 40);
-    writeStore(STORE.history, state.history);
+    if (!track.local) {
+      state.history = [track, ...state.history.filter(item => trackKey(item) !== trackKey(track))].slice(0, 40);
+      writeStore(STORE.history, state.history);
+    }
     updateDock(); updatePanel();
     $("playerPanel").hidden = false;
     $("queuePanel").hidden = true;
@@ -594,6 +594,7 @@
   }
   function toggleFavorite(track) {
     if (!track) return;
+    if (track.local) { toast("File lokal hanya tersedia selama sesi ini."); return; }
     if (isFavorite(track)) state.favorites = state.favorites.filter(item => trackKey(item) !== trackKey(track));
     else state.favorites.unshift(track);
     writeStore(STORE.favorites, state.favorites);
@@ -686,8 +687,9 @@
     if (track.duration > 0) params.set("duration", String(Math.round(track.duration)));
     try {
       let item = null;
-      const exact = await fetch("https://lrclib.net/api/get?" + params.toString(), { headers: { accept: "application/json" } });
-      if (exact.ok) item = await exact.json();
+      try {
+        item = await fetchJson("https://lrclib.net/api/get?" + params.toString(), {}, 10000);
+      } catch {}
       if (!item) {
         const search = await fetchJson("https://lrclib.net/api/search?q=" + encode(track.title + " " + track.artist), {}, 12000);
         const candidates = Array.isArray(search) ? search : [];
@@ -767,6 +769,7 @@
   $("panelFavorite").addEventListener("click", () => toggleFavorite(state.current));
   $("addPlaylistButton").addEventListener("click", () => {
     const track = state.current; if (!track) return;
+    if (track.local) { toast("File lokal tidak disimpan ke playlist."); return; }
     const existing = Object.keys(state.playlists);
     const name = prompt("Nama playlist:", existing[0] || "Favoritku");
     if (!name || !name.trim()) return;
