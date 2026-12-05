@@ -229,10 +229,8 @@ public final class MainActivity extends ComponentActivity {
         header.setPadding(dp(17), dp(12), dp(17), dp(10));
         header.setBackground(glassCard(Color.argb(190, 18, 31, 51), Color.argb(150, 8, 15, 28), Color.argb(55, 190, 220, 255), 18));
         LinearLayout brandStack = column();
-        TextView tagline = text("YOUR SOUND, YOUR SPACE", 10, ACCENT, true);
-        tagline.setLetterSpacing(0.18f);
-        TextView brand = serifText("ARYANZZ", 27, TEXT, true);
-        brandStack.addView(tagline);
+        TextView brand = text("ARYANZZ MUSIC", 18, TEXT, true);
+        brand.setLetterSpacing(0.06f);
         brandStack.addView(brand);
         header.addView(brandStack, new LinearLayout.LayoutParams(0, -2, 1));
         TextView settings = pill("⚙", PANEL, TEXT);
@@ -384,18 +382,14 @@ public final class MainActivity extends ComponentActivity {
                 Color.argb(232, 30, 52, 77), Color.argb(218, 13, 22, 39),
                 Color.argb(115, 109, 231, 255), 23);
         hero.setBackground(heroBackground);
-        TextView welcome = text("WELCOME TO YOUR MUSIC SPACE", 10, Color.rgb(143, 239, 232), true);
-        welcome.setLetterSpacing(0.13f);
-        hero.addView(welcome);
-        TextView headline = serifText("Musik favoritmu,\ndalam satu tempat.", 26, TEXT, false);
-        headline.setPadding(0, dp(13), 0, dp(8));
+        TextView headline = serifText("Dengarkan musik.", 27, TEXT, true);
+        headline.setPadding(0, dp(2), 0, dp(2));
         hero.addView(headline);
-        hero.addView(text("Dengarkan. Rasakan. Ulangi.", 12, Color.rgb(177, 193, 215), false));
         pageView.addView(hero);
 
         LinearLayout actions = row();
-        TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(7, 10, 18));
-        TextView addUrl = pill("↗ Streaming URL", PANEL, TEXT);
+        TextView addMp3 = pill("＋ Tambah musik", ACCENT, Color.rgb(7, 10, 18));
+        TextView addUrl = pill("URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
         addUrl.setContentDescription("Tambah streaming URL");
         addUrl.setFocusable(true);
@@ -409,28 +403,22 @@ public final class MainActivity extends ComponentActivity {
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
 
-        TextView libraryEyebrow = text("YOUR LIBRARY", 10, MUTED, true);
-        libraryEyebrow.setLetterSpacing(0.16f);
-        libraryEyebrow.setPadding(0, dp(19), 0, dp(4));
-        pageView.addView(libraryEyebrow);
-        pageView.addView(serifText("Baru ditambahkan", 25, TEXT, false));
+        TextView libraryHeading = serifText("Baru ditambahkan", 22, TEXT, true);
+        libraryHeading.setPadding(0, dp(20), 0, dp(6));
+        pageView.addView(libraryHeading);
         if (library.isEmpty()) {
-            pageView.addView(emptyCard("Belum ada lagu. Impor MP3 atau temukan musik online untuk memulai."));
+            pageView.addView(emptyCard("Belum ada musik. Tambahkan lagu untuk mulai."));
         } else {
             addTrackRows(pageView, library, Math.min(4, library.size()));
         }
 
         addPersonalRecommendations(pageView);
 
-        TextView trendingEyebrow = text("FROM THE CATALOGUE", 10, MUTED, true);
-        trendingEyebrow.setLetterSpacing(0.16f);
-        trendingEyebrow.setPadding(0, dp(22), 0, dp(4));
-        pageView.addView(trendingEyebrow);
-        pageView.addView(serifText("Musik populer", 25, TEXT, false));
+        TextView trendingHeading = serifText("Sedang populer", 22, TEXT, true);
+        trendingHeading.setPadding(0, dp(20), 0, dp(6));
+        pageView.addView(trendingHeading);
         if (trending.isEmpty()) {
-            pageView.addView(emptyCard(trendingLoadComplete
-                    ? "Katalog belum dapat dimuat. Periksa koneksi internet lalu coba lagi."
-                    : "Memuat rekomendasi dari YouTube Music, Audius, Openverse, Internet Archive, dan Wikimedia Commons…"));
+            pageView.addView(emptyCard(trendingLoadComplete ? "Musik populer belum tersedia." : "Memuat musik…"));
             if (trendingLoadComplete) {
                 TextView retry = pill("↻  Coba lagi", PANEL, TEXT);
                 retry.setBackground(outlined(PANEL, LINE, 15));
@@ -456,21 +444,19 @@ public final class MainActivity extends ComponentActivity {
             pageView.addView(trendingScroll, trendingParams);
         }
 
-        TextView discoverEyebrow = text("DISCOVER", 10, MUTED, true);
-        discoverEyebrow.setLetterSpacing(0.16f);
-        discoverEyebrow.setPadding(0, dp(22), 0, dp(4));
-        pageView.addView(discoverEyebrow);
-        pageView.addView(serifText("Jelajahi musik", 25, TEXT, false));
+        TextView discoverHeading = serifText("Jelajahi", 22, TEXT, true);
+        discoverHeading.setPadding(0, dp(20), 0, dp(6));
+        pageView.addView(discoverHeading);
 
         LinearLayout bento = row();
-        LinearLayout searchTile = discoveryTile("⌕", "Cari musik", "Lagu · Album · Artis · Playlist",
+        LinearLayout searchTile = discoveryTile("⌕", "Cari musik", "",
                 () -> showPage("search"));
         LinearLayout sideTiles = column();
-        LinearLayout favoriteTile = discoveryTile("♡", "Favorit", "Lagu yang kamu sukai", () -> {
+        LinearLayout favoriteTile = discoveryTile("♡", "Favorit", "", () -> {
             libraryFilter = "favorites";
             showPage("library");
         });
-        LinearLayout playlistTile = discoveryTile("♫", "Playlist", "Daftar putar pribadi",
+        LinearLayout playlistTile = discoveryTile("♫", "Playlist", "",
                 () -> showPage("playlists"));
         sideTiles.addView(favoriteTile, new LinearLayout.LayoutParams(-1, 0, 1f));
         LinearLayout.LayoutParams playlistParams = new LinearLayout.LayoutParams(-1, 0, 1f);
@@ -485,8 +471,7 @@ public final class MainActivity extends ComponentActivity {
         bentoParams.setMargins(0, dp(12), 0, 0);
         pageView.addView(bento, bentoParams);
 
-        LinearLayout chartsTile = discoveryTile("◉", "Charts Musik Indonesia",
-                "Shazam Top 200 · Apple Music Top 50", () -> loadShazamCharts());
+        LinearLayout chartsTile = discoveryTile("◉", "Charts Indonesia", "", () -> loadShazamCharts());
         LinearLayout.LayoutParams chartsParams = new LinearLayout.LayoutParams(-1, dp(88));
         chartsParams.setMargins(0, dp(10), 0, 0);
         pageView.addView(chartsTile, chartsParams);
@@ -519,22 +504,19 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addPersonalRecommendations(LinearLayout target) {
-        TextView eyebrow = text("FOR YOU", 10, MUTED, true);
-        eyebrow.setLetterSpacing(0.16f);
-        eyebrow.setPadding(0, dp(22), 0, dp(4));
-        target.addView(eyebrow);
-        target.addView(serifText("Pilihan untukmu", 25, TEXT, false));
+        TextView heading = serifText("Untukmu", 22, TEXT, true);
+        heading.setPadding(0, dp(20), 0, dp(6));
+        target.addView(heading);
         String seed = recommendationSeedArtist();
-        target.addView(text(seed.isEmpty()
-                ? "Rekomendasi pribadi akan muncul setelah kamu mendengarkan atau menyukai lagu."
-                : "Berdasarkan riwayat dan favorit · " + seed, 11, MUTED, false));
+        target.setContentDescription(seed.isEmpty()
+                ? "Rekomendasi musik" : "Rekomendasi berdasarkan riwayat dan favorit " + seed);
 
         if (recommendations.isEmpty()) {
             String message = recommendationsLoading
-                    ? "Mencari musik yang sesuai dengan seleramu…"
+                    ? "Memuat rekomendasi…"
                     : seed.isEmpty()
-                    ? "Putar beberapa lagu atau tandai lagu sebagai favorit untuk mulai membangun rekomendasi."
-                    : "Belum ada rekomendasi yang cocok dari katalog yang tersedia.";
+                    ? "Dengarkan beberapa lagu untuk membangun rekomendasi."
+                    : "Belum ada rekomendasi.";
             target.addView(emptyCard(message));
             if (!seed.isEmpty() && !recommendationsLoading) {
                 TextView retry = pill("↻  Perbarui rekomendasi", PANEL, TEXT);
@@ -630,26 +612,22 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildSearchPage() {
         LinearLayout view = column();
-        TextView eyebrow = text("FIND YOUR SOUND", 10, MUTED, true);
-        eyebrow.setLetterSpacing(0.16f);
-        view.addView(eyebrow);
-        view.addView(serifText("Cari musik", 31, TEXT, false));
-        view.addView(text("Cari lagu, album, artis, dan playlist dari beberapa katalog. Lagu komersial dibuka melalui pemutar resmi di dalam ARYANZZ; stream yang memang diizinkan diputar langsung dengan kontrol ARYANZZ.", 12, MUTED, false));
+        view.addView(serifText("Cari", 28, TEXT, true));
 
         LinearLayout searchRow = row();
-        EditText query = field("Ketik judul lagu atau artis…");
+        EditText query = field("Cari lagu atau artis…");
         query.setSingleLine(true);
         query.setText(searchQuery);
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setInputType(InputType.TYPE_CLASS_TEXT);
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
-        TextView search = pill("Cari", ACCENT, Color.rgb(7, 10, 18));
+        TextView search = pill("⌕", ACCENT, Color.rgb(7, 10, 18));
         search.setContentDescription("Jalankan pencarian musik");
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(75), dp(51));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(54), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
         LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(-1, -2);
-        srp.setMargins(0, dp(17), 0, dp(17));
+        srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
 
         Runnable runSearch = () -> {
@@ -686,12 +664,12 @@ public final class MainActivity extends ComponentActivity {
         addOpenverseSourceFilters(view);
         addExternalProviderSearch(view);
 
-        view.addView(serifText("Koleksi di perangkat", 21, TEXT, false));
+        view.addView(serifText("Di perangkat", 20, TEXT, true));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
         if (localMatches.isEmpty()) view.addView(emptyCard("Belum ada lagu lokal yang cocok."));
         else addTrackRows(view, localMatches, localMatches.size());
 
-        TextView onlineHeading = serifText("Lagu dan video", 21, TEXT, false);
+        TextView onlineHeading = serifText("Hasil", 20, TEXT, true);
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
@@ -701,7 +679,7 @@ public final class MainActivity extends ComponentActivity {
             addTrackRows(view, searchResults, searchResults.size());
         }
 
-        TextView collectionHeading = serifText("Album, artis, dan playlist", 21, TEXT, false);
+        TextView collectionHeading = serifText("Album & playlist", 20, TEXT, true);
         collectionHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(collectionHeading);
         if (collectionResults.isEmpty()) {
@@ -716,12 +694,9 @@ public final class MainActivity extends ComponentActivity {
         String query = searchQuery == null ? "" : searchQuery.trim();
         if (query.isEmpty()) return;
 
-        TextView heading = text("CARI DI PLATFORM LAIN", 10, MUTED, true);
-        heading.setLetterSpacing(0.12f);
-        heading.setPadding(0, dp(17), 0, dp(6));
+        TextView heading = text("Platform", 11, MUTED, true);
+        heading.setPadding(0, dp(14), 0, dp(6));
         target.addView(heading);
-        target.addView(text("Buka hasil pencarian resmi. Pemutaran mengikuti layanan masing-masing platform.",
-                11, MUTED, false));
 
         String[][] providers = {
                 {"YouTube", "https://www.youtube.com/results?search_query=", ""},
@@ -753,16 +728,31 @@ public final class MainActivity extends ComponentActivity {
         horizontal.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = row();
         String encoded = Uri.encode(query);
-        for (String[] provider : providers) {
+        int visibleProviderCount = Math.min(6, providers.length);
+        for (int i = 0; i < visibleProviderCount; i++) {
+            String[] provider = providers[i];
             TextView chip = pill(provider[0], PANEL, TEXT);
             chip.setBackground(outlined(PANEL, LINE, 15));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
             params.setMargins(0, 0, dp(7), 0);
             chips.addView(chip, params);
-            chip.setOnClickListener(v -> {
-                String address = provider[1] + encoded + provider[2];
-                openProviderInApp(address, provider[0]);
-            });
+            chip.setOnClickListener(v -> openProviderInApp(
+                    provider[1] + encoded + provider[2], provider[0]));
+        }
+        if (providers.length > visibleProviderCount) {
+            TextView more = pill("Lainnya", PANEL, TEXT);
+            more.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-2, dp(38));
+            moreParams.setMargins(0, 0, dp(7), 0);
+            chips.addView(more, moreParams);
+            String[] providerNames = new String[providers.length];
+            for (int i = 0; i < providers.length; i++) providerNames[i] = providers[i][0];
+            more.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle("Cari di platform")
+                    .setItems(providerNames, (dialog, which) -> {
+                        String[] provider = providers[which];
+                        openProviderInApp(provider[1] + encoded + provider[2], provider[0]);
+                    }).show());
         }
         horizontal.addView(chips);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -771,7 +761,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addOpenverseSourceFilters(LinearLayout target) {
-        TextView label = text("FILTER KATALOG TERBUKA", 10, MUTED, true);
+        TextView label = text("Sumber terbuka", 11, MUTED, true);
         label.setLetterSpacing(0.12f);
         label.setPadding(0, dp(15), 0, dp(7));
         target.addView(label);
@@ -807,15 +797,11 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildLibraryPage() {
         LinearLayout view = column();
-        TextView eyebrow = text("YOUR COLLECTION", 10, MUTED, true);
-        eyebrow.setLetterSpacing(0.16f);
-        view.addView(eyebrow);
-        view.addView(serifText("Pustaka", 31, TEXT, false));
-        view.addView(text(library.size() + " lagu tersimpan di perangkat ini", 12, MUTED, false));
+        view.addView(serifText("Pustaka", 28, TEXT, true));
 
         LinearLayout actions = row();
-        TextView addMp3 = pill("＋ Tambah MP3", ACCENT, Color.rgb(7, 10, 18));
-        TextView addUrl = pill("＋ Tambah URL", PANEL, TEXT);
+        TextView addMp3 = pill("＋ Tambah musik", ACCENT, Color.rgb(7, 10, 18));
+        TextView addUrl = pill("URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
         addUrl.setContentDescription("Tambah streaming URL");
         addUrl.setFocusable(true);
@@ -854,7 +840,7 @@ public final class MainActivity extends ComponentActivity {
             if ("all".equals(libraryFilter) || favorites.contains(t.key())) list.add(t);
         }
         if (list.isEmpty()) {
-            view.addView(emptyCard("Koleksimu masih kosong. Impor MP3 atau simpan lagu online."));
+            view.addView(emptyCard("Pustaka masih kosong."));
         } else {
             addTrackRows(view, list, list.size());
         }
@@ -939,16 +925,11 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildNowPlayingPage() {
         LinearLayout view = column();
-        TextView back = text("‹  Kembali", 12, ACCENT, true);
+        TextView back = text("‹", 24, ACCENT, true);
         back.setContentDescription("Kembali ke beranda");
         back.setFocusable(true);
         view.addView(back);
         back.setOnClickListener(v -> showPage("home"));
-        TextView eyebrow = text("NOW PLAYING", 10, MUTED, true);
-        eyebrow.setLetterSpacing(0.18f);
-        eyebrow.setGravity(Gravity.CENTER);
-        eyebrow.setPadding(0, dp(10), 0, dp(2));
-        view.addView(eyebrow);
         if (currentTrack == null) {
             view.addView(emptyCard("Pilih lagu dari Beranda, Cari, atau Pustaka."));
             return view;
@@ -1003,16 +984,7 @@ public final class MainActivity extends ComponentActivity {
             visualizerAnimations.add(pulse);
         }
         view.addView(visualizer);
-        if (!currentTrack.provider.isEmpty() || !currentTrack.license.isEmpty()) {
-            String provider = currentTrack.provider.isEmpty()
-                    ? sourceLabel(currentTrack.source) : currentTrack.provider;
-            String rightsText = currentTrack.license.isEmpty()
-                    ? provider : provider + " · " + currentTrack.license;
-            TextView rights = text(rightsText, 10, MUTED, false);
-            rights.setGravity(Gravity.CENTER);
-            rights.setPadding(0, dp(3), 0, 0);
-            view.addView(rights);
-        }
+        // Source and license details remain available from the Info action, not in the player chrome.
 
         nowSeek = new SeekBar(this);
         nowSeek.setMax(1000);
@@ -1219,37 +1191,11 @@ public final class MainActivity extends ComponentActivity {
             meta.setPadding(dp(10), 0, dp(4), 0);
             TextView title = text(track.title, 12, TEXT, true);
             title.setMaxLines(1);
-            TextView artist = text(track.artist + "  ·  " + sourceLabel(track.source), 10, MUTED, false);
+            TextView artist = text(track.artist, 10, MUTED, false);
             artist.setMaxLines(1);
             meta.addView(title);
             meta.addView(artist);
-            String playbackLabel;
-            boolean officialCatalog = "youtube_music".equals(track.source)
-                    || "apple_catalog".equals(track.source);
-            if ("audius".equals(track.source) || "openverse".equals(track.source)
-                    || "internet_archive".equals(track.source)
-                    || "wikimedia_commons".equals(track.source)) {
-                playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
-            } else if ("youtube_music".equals(track.source)) {
-                playbackLabel = "PUTAR RESMI DI DALAM ARYANZZ";
-            } else if ("apple_catalog".equals(track.source)) {
-                playbackLabel = track.playableUrl().isEmpty()
-                        ? "PUTAR APPLE MUSIC DI DALAM ARYANZZ"
-                        : "PREVIEW 30 DETIK · FULL VIA APPLE MUSIC";
-            } else if ("local".equals(track.source)) {
-                playbackLabel = "FILE DI PERANGKAT";
-            } else {
-                playbackLabel = track.playableUrl().isEmpty()
-                        ? "KATALOG · AUDIO TIDAK TERSEDIA" : "SUMBER AUDIO";
-            }
-            meta.addView(text(playbackLabel, 9,
-                    track.playableUrl().isEmpty() && !officialCatalog ? MUTED : ACCENT, true));
-            if (!track.license.isEmpty()) {
-                String provider = track.provider.isEmpty() ? "Openverse" : track.provider;
-                TextView license = text(provider + " · " + track.license, 9, MUTED, false);
-                license.setMaxLines(1);
-                meta.addView(license);
-            }
+            // Track rows stay minimal: artwork, title and artist. Source details live in the Info action.
             item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
             TextView more = text("⋮", 22, MUTED, true);
             more.setGravity(Gravity.CENTER);
@@ -1318,8 +1264,8 @@ public final class MainActivity extends ComponentActivity {
                 && track.provider.startsWith("Shazam Charts Indonesia");
         if ("shazam_chart".equals(track.source) || enrichedChart) {
             resolveShazamChartTrack(track);
-        } else if ("apple_catalog".equals(track.source) && !track.playableUrl().isEmpty()) {
-            showAppleMusicPlaybackOptions(track, queue);
+        } else if ("apple_catalog".equals(track.source)) {
+            playAppleCatalogTrack(track);
         } else if (track.playableUrl().isEmpty()
                 && InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id)) {
             openOfficialPlayer(track);
@@ -1330,30 +1276,13 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void showAppleMusicPlaybackOptions(MusicTrack track, List<MusicTrack> queue) {
+    private void playAppleCatalogTrack(MusicTrack track) {
         if (track == null) return;
-        boolean hasOfficialPlayer = InAppOfficialPlayerActivity.supportsTrack(
-                track.source, track.sourceUrl, track.id);
-        String fullLabel = hasOfficialPlayer
-                ? "Buka pemutar penuh Apple Music"
-                : "Info sumber resmi";
-        String message = "Apple hanya menyediakan preview resmi 30 detik untuk lagu ini. "
-                + "Untuk versi penuh, buka pemutar resmi Apple Music di dalam ARYANZZ. "
-                + "Pemutaran penuh mengikuti akun, langganan, wilayah, dan ketentuan Apple Music.";
-        new AlertDialog.Builder(this)
-                .setTitle(track.title)
-                .setMessage(message)
-                // Make the full official in-app player the primary action.
-                // Apple preview remains available only as an explicit secondary choice.
-                .setPositiveButton(hasOfficialPlayer ? "PUTAR LAGU PENUH DI ARYANZZ" : fullLabel, (dialog, which) -> {
-                    if (hasOfficialPlayer) openOfficialPlayer(track);
-                    else showTrackSourceInfo(track);
-                })
-                .setNegativeButton("Preview resmi 30 detik", (dialog, which) ->
-                        playTrack(track, queue == null || queue.isEmpty()
-                                ? Collections.singletonList(track) : queue))
-                .setNeutralButton("Batal", null)
-                .show();
+        if (InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id)) {
+            openOfficialPlayer(track);
+        } else {
+            showTrackSourceInfo(track);
+        }
     }
 
     private void loadShazamCharts() {
@@ -2865,8 +2794,11 @@ public final class MainActivity extends ComponentActivity {
         TextView name = serifText(title, 20, TEXT, true);
         name.setPadding(0, dp(3), 0, dp(1));
         tile.addView(name);
-        tile.addView(text(subtitle, 10, MUTED, false));
-        tile.setContentDescription(title + ". " + subtitle);
+        if (subtitle != null && !subtitle.trim().isEmpty()) {
+            tile.addView(text(subtitle, 10, MUTED, false));
+        }
+        tile.setContentDescription(title + (subtitle == null || subtitle.trim().isEmpty()
+                ? "" : ". " + subtitle));
         tile.setFocusable(true);
         tile.setOnClickListener(v -> v.animate().scaleX(0.985f).scaleY(0.985f)
                 .setDuration(75L).withEndAction(() -> {
