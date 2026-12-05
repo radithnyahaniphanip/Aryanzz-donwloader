@@ -13,8 +13,11 @@ assert.match(downloader,/check\.extension==="mp4"&&!selected\.videoOnly[\s\S]*Ch
 assert.match(downloader,/check\.extension==="mp3"\|\|requestedAudioFormat!=="mp3"[\s\S]*Chrome mengunduh langsung/);
 assert.match(downloader,/async function downloadSocialRanges/,"Keep a verified fallback for providers that need in-page range transfer");
 assert.match(mp3,/body:JSON\.stringify\(\{url:source,fast\}\)/);
-assert.match(mp3,/if\(!candidates\.length\)[\s\S]*data=await requestInfo\(false\)/,
- "MP3 must use the quick extraction first and deep extraction only when needed");
+assert.match(mp3,/let data,deepAttempted=false/);
+assert.match(mp3,/try\{data=await requestInfo\(true\);\}[\s\S]*catch\{[\s\S]*data=await requestInfo\(false\);/,
+ "A fast MP3 metadata timeout must trigger the full extraction fallback");
+assert.match(mp3,/if\(!candidates\.length&&!deepAttempted\)/,
+ "MP3 must not repeat the deep extraction after the timeout fallback already ran");
 assert.match(mp3,/Promise\.all\(candidates\.slice\(0,3\)/,"MP3 stream probes should run concurrently");
 assert.match(notifications,/Rincian perubahan · /);
 assert.match(notifications,/list\.querySelectorAll\("\.ary-notif-changelog\[open\]"\)/);
