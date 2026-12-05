@@ -2522,7 +2522,23 @@ function socialNetworkPlan(selected=0){
             }
           });
           actions.append(download);
-          if(item.sourceUrl){const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.target="_blank";source.rel="noopener noreferrer";actions.append(source);}
+          if(item.sourceUrl){          const edit=make("button","tag","✎ Edit di Photo Studio");
+          edit.type="button";
+          edit.addEventListener("click",async()=>{
+            edit.disabled=true;edit.textContent="Membuka Photo Studio…";
+            try{
+              const opened=window.aryanzzShowPanel?.("imageTools");
+              if(opened!=="imageTools")throw new Error("Photo Studio belum dapat dibuka.");
+              if(!window.ARYANZZPhotoStudio?.openRemoteImage)throw new Error("Photo Studio belum siap. Muat ulang halaman lalu coba lagi.");
+              await window.ARYANZZPhotoStudio.openRemoteImage(downloadUrl.href);
+            }catch(error){
+              edit.disabled=false;edit.textContent="✎ Coba lagi di Photo Studio";
+              const note=make("small","warning",String(error?.message||"Gambar gagal dibuka di Photo Studio."));
+              card.append(note);
+            }
+          });
+const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.target="_blank";source.rel="noopener noreferrer";actions.append(source);}
+          actions.append(edit);
           card.append(preview,dimensions,actions);grid.append(card);
         });
         if(grid.childElementCount){
