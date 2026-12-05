@@ -84,6 +84,9 @@ body{background:radial-gradient(ellipse at 10% 4%,rgba(75,110,255,.22),transpare
 .music-install-note{background:rgba(96,222,216,.08);border-color:rgba(96,222,216,.18);color:#b7c6df}
 .music-section h2,.music-release-card h2{color:#f1f6ff}
 .music-hero-copy p,.music-release-card p,.music-section-head p,.music-card p,.music-source-card p{color:#a7b6ce}
+
+.music-hero-copy,.music-release-card,.music-card,.music-source-card,.music-install{transition:transform .3s cubic-bezier(.2,.8,.2,1),border-color .3s,box-shadow .3s}
+@media(hover:hover){.music-release-card:hover,.music-source-card:hover{transform:translateY(-4px);border-color:rgba(96,222,216,.38);box-shadow:0 24px 62px rgba(0,0,0,.34),0 0 0 1px rgba(96,222,216,.08),inset 0 1px rgba(255,255,255,.1)}}
 </style>
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"SoftwareApplication","name":"ARYANZZ Music","applicationCategory":"MusicApplication","operatingSystem":"Android 7.0 and later","softwareVersion":"2.0.x","isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"IDR"},"description":"Pemutar musik Android dengan katalog multi-sumber, playlist, equalizer, antrean, dan lirik tersinkron."}
@@ -140,7 +143,7 @@ body{background:radial-gradient(ellipse at 10% 4%,rgba(75,110,255,.22),transpare
 <article class="music-source-card"><small>DIRECT STREAM</small><h3>Audius</h3><p>Stream publik dari kreator melalui API Audius, jika rekaman tersedia dan dapat diputar.</p></article>
 <article class="music-source-card"><small>OPEN LICENSE</small><h3>Openverse, Archive & Wikimedia</h3><p>Audio yang memenuhi syarat lisensi dan memiliki file publik, dengan atribusi serta halaman sumber dipertahankan.</p></article>
 <article class="music-source-card"><small>OFFICIAL PLAYER</small><h3>YouTube Music</h3><p>Lagu diputar melalui pemutar resmi yang terlihat di dalam ARYANZZ. Audio tidak diekstrak atau diunduh.</p></article>
-<article class="music-source-card"><small>OFFICIAL CATALOGUE</small><h3>Apple Music</h3><p>Pemutar resmi Apple Music di dalam ARYANZZ menjadi pilihan utama; preview 30 detik hanya opsi sekunder jika tersedia. Akses lagu penuh mengikuti akun, wilayah, dan langganan Apple Music. Lagu penuh mengikuti akses dan langganan Apple Music.</p></article>
+<article class="music-source-card"><small>OFFICIAL CATALOGUE</small><h3>Apple Music</h3><p>Pemutar resmi Apple Music di dalam ARYANZZ menjadi pilihan utama; preview resmi 30 detik hanya opsi sekunder jika Apple menyediakannya. Pemutaran penuh bergantung pada akun, langganan, wilayah, dan ketentuan Apple Music.</p></article>
 <article class="music-source-card"><small>DISCOVERY</small><h3>Shazam Charts</h3><p>Chart membantu menemukan lagu; baris chart bukan file audio dan perlu dicocokkan dengan sumber resmi.</p></article>
 <article class="music-source-card"><small>LOCAL LIBRARY</small><h3>File perangkat</h3><p>Putar file audio yang kamu pilih sendiri tanpa mengunggah file ke server ARYANZZ.</p></article>
 </div>
