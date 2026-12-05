@@ -840,7 +840,37 @@
       if(check.ok&&check.status===206&&total>0){
         if(total>maxBytes)throw new Error(label+" berukuran "+formatDownloadSize(total)+" dan melewati batas aman memori perangkat. Coba kualitas lebih rendah.");
         try{return await fetchYoutubeTrackRanges(transferTarget,total,info,effectiveItem,bar,progressText,progressMeta,label,base,span,speed);}
-        catch(error){if(!/tidak mendukung Range/i.test(String(error.message||error)))throw error;}
+        catch(workerRangeError){
+          if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+          const alreadyUsingBrowser=transferTarget.includes("/api/youtube/hybrid/browser-file");
+          // A 16-byte Worker preflight does not prove that every later GoogleVideo
+          // range can be fetched from Cloudflare egress. If a later range returns
+          // 5xx/403, retry the same validated source through the phone's network
+          // using the installed Service Worker, sequentially to reduce CDN throttling.
+          if(!alreadyUsingBrowser&&await waitForServiceWorkerController()){
+            const query=new URLSearchParams(transferTarget.split("?")[1]||"");
+            const browserTarget="/api/youtube/hybrid/browser-file?"+query.toString();
+            progressText.textContent="Mengalihkan stream ke jaringan HP…";
+            progressMeta.textContent="Koneksi server terputus pada potongan media. ARYANZZ mencoba sumber yang sama melalui Chrome.";
+            try{
+              const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(15000)});
+              if(browserProbe.status!==206){
+                const detail=await browserProbe.json().catch(()=>({}));
+                await browserProbe.body?.cancel().catch(()=>{});
+                throw new Error(detail.error||"Jalur jaringan HP tidak mendukung Range (HTTP "+browserProbe.status+").");
+              }
+              const range=String(browserProbe.headers.get("content-range")||"").match(/^bytes\\s+0-(\\d+)\\/(\\d+)$/i);
+              const prefix=new Uint8Array(await browserProbe.arrayBuffer());
+              if(!range||Number(range[2])!==total||!directMediaSignatureMatches(prefix,item.ext))
+                throw new Error("Pemeriksaan awal stream melalui jaringan HP tidak cocok dengan file sumber.");
+              return await fetchYoutubeTrackRanges(browserTarget,total,info,effectiveItem,bar,progressText,progressMeta,label,base,span,1);
+            }catch(browserRangeError){
+              if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+              throw new Error(String(workerRangeError?.message||workerRangeError).slice(0,180)+" · Jalur HP: "+String(browserRangeError?.message||browserRangeError).slice(0,180));
+            }
+          }
+          if(!/tidak mendukung Range/i.test(String(workerRangeError.message||workerRangeError)))throw workerRangeError;
+        }
       }
     }catch(error){
       if(/melewati batas aman memori/.test(String(error.message||error)))throw error;
