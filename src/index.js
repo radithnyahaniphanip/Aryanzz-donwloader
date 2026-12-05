@@ -1074,7 +1074,7 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
   const raceProfiles=async(requestedRange)=>{
     const controllers=uniqueProfiles.map(()=>new AbortController());
     let winner=null;
-    const tasks=uniqueProfiles.map((profile,index)=>attempt(profile,requestedRange,controllers[index].signal).then(response=>{
+    const tasks=uniqueProfiles.map((profile,index)=>attempt(profile,requestedRange,controllers[index].signal).then(async response=>{
       if(!response)throw new Error(profile.name+" menolak permintaan.");
       if(winner){await response.body?.cancel().catch(()=>{});throw new Error("Profil provider lain lebih cepat.");}
       return {response,index};
