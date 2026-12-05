@@ -1304,7 +1304,7 @@ public final class MainActivity extends ComponentActivity {
                 List<MusicTrack> appleMatches = AppleMusicSource.search(query, 10);
                 selected = findSameTitleAppleTrack(chartTrack, appleMatches);
             } catch (Exception error) {
-                Log.w(TAG, "Apple Music artwork and preview lookup failed.", error);
+                Log.w(TAG, "Apple Music artwork and catalogue lookup failed.", error);
             }
             if (selected == null && "apple_catalog".equals(chartTrack.source)
                     && !chartTrack.playableUrl().isEmpty()) {
