@@ -42,6 +42,8 @@ async function probeFormat(format, info) {
     totalBytes: Number(result.data.totalBytes) || Number(result.data.contentLength) || null,
     provider: result.data.resolvedProvider || format.provider || null,
     instance: format.instance || null,
+    resolvedUrl: result.data.resolvedUrl || null,
+    resolvedInstance: result.data.resolvedInstance || null,
     signatureValid: result.data.signatureValid === true
   };
 }
@@ -52,7 +54,8 @@ async function downloadTrack(format, info, maxBytes) {
   const total = Number(probe.totalBytes) || Number(format.sizeBytes) || 0;
   if (!total) throw new Error("Provider did not report a verifiable total media size.");
   if (total > maxBytes) throw new Error("Track " + total + " bytes exceeds the " + maxBytes + " byte live-QA cap.");
-  const target = fileRoute(format, info, false);
+  const resolvedFormat = { ...format, url: probe.resolvedUrl || format.url, instance: probe.resolvedInstance || format.instance };
+  const target = fileRoute(resolvedFormat, info, false);
   const chunkSize = 1024 * 1024;
   const ranges = [];
   for (let start = 0; start < total; start += chunkSize) {
