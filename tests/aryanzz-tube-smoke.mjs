@@ -117,10 +117,10 @@ assert.ok(app.includes('update.optString("downloadUrl", update.optString("apkUrl
 assert.ok(app.includes("canRequestPackageInstalls()") && app.includes("REQUEST_UPDATE_INSTALL_PERMISSION"), "App must request Android install approval before updating");
 assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
   && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
-  assert.ok(worker.includes('if(url.pathname==="/api/tube/apk"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic)')
-    && worker.includes('if(url.pathname==="/api/tube/update"&&(request.method==="GET"||request.method==="HEAD")&&!tubePublic&&!musicPublic)')
+  && worker.includes('url.pathname==="/api/tube/apk"')
+  && worker.includes('url.pathname==="/api/tube/update"')
   && worker.includes('reason:"private_development"'),
-  "Worker must serve the maintenance page and keep APK/update endpoints private");
+  "Worker must retain the legacy alias and verified APK proxy routes.");
 assert.ok(worker.includes('accept:"text/html"') && worker.includes("pageResponse.url") && worker.includes("aryanzz-music-update.json") && worker.includes("aryanzz-music.apk") && worker.includes("aryanzz-tube.apk") && worker.includes("taggedResponse.ok") && worker.includes("asset?.digest"), "Update manifest must verify SHA-256 assets for ARYANZZ Music and the legacy Tube package.");
 assert.ok(!worker.includes('if(releaseResponse.status===404)return json({ok:true,available:false,reason:"no_stable_release"'), "A transient GitHub API 404 must not incorrectly tell installed apps that no stable APK exists");
 assert.ok(app.includes("requestJson(url, token)"), "OAuth token must be used for YouTube API requests when no API key is configured");
@@ -341,17 +341,20 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
-assert.ok(appCenter.toLowerCase().includes("aryanzz music") && appCenter.includes("Lagi dalam tahap perbaikan dan penyempurnaan."),"Music page shows the requested maintenance notice.");
-assert.ok(appCenter.includes('name="robots" content="noindex,nofollow"') && !appCenter.includes("downloadApk") && !appCenter.includes("/api/tube/apk") && !appCenter.includes("github.com"),"The maintenance page must not expose an APK download.");
+assert.ok(appCenter.toLowerCase().includes("aryanzz music") && appCenter.includes('name="robots" content="index,follow"')
+  && appCenter.includes('rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/youtube-app.html"')
+  && appCenter.includes('id="downloadButton"') && appCenter.includes('fetch("/api/tube/update"')
+  && appCenter.includes('target.pathname !== "/api/tube/apk"'),
+  "Music page must be an indexable landing page that downloads only through the verified APK proxy.");
+assert.ok(appCenter.includes("Lirik tersinkron") && appCenter.includes("Pemutar penuh")
+  && appCenter.includes("YouTube Music") && appCenter.includes("Apple Music")
+  && !appCenter.includes("github.com/releases/download"),
+  "Music landing page must describe real player features and never expose a raw GitHub APK link.");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
   "Music App Center must not advertise removed integrations or third-party APKs");
-assert.ok(worker.includes('const isTubeLandingAlias=url.pathname==="/youtube-app"||url.pathname==="/youtube-app/"')
-  && worker.includes('Response.redirect(new URL("/youtube-app.html",url),302)')
-  && worker.includes('url.pathname==="/api/tube/apk"')
-  && worker.includes('url.pathname==="/api/tube/update"')
-  && worker.includes('reason:"private_development"')
-  && worker.includes('Disallow: /youtube-app\\n'),
-  "Worker must serve the ARYANZZ Music landing page through legacy Tube aliases and keep APK/update endpoints private until a verified release exists");
+assert.ok(worker.includes('headers.set("x-robots-tag",musicPublic?"index, follow":"noindex, nofollow")')
+  && worker.includes('...(musicPublic?["/youtube-app.html"]:[])'),
+  "Worker must index the Music landing page only when public release mode is enabled.");
 
 assert.ok(manifest.includes('android:name=".DonghuaActivity"') && manifest.includes('android:exported="false"'), "Official provider WebView must remain internal to the app");
 assert.ok(manifest.includes('android:name=".DonghuaEpisodesActivity"') && manifest.includes('android:exported="false"'), "Native official-episode list must remain internal to the app");
