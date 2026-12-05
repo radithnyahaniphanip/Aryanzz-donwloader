@@ -552,8 +552,10 @@ async function scraprBridgeCatalogResponse(env){
 }
 async function scraprBridgeResolveResponse(request,env){
   if(socialRateLimited(request))return json({ok:false,error:"Batas pemeriksaan provider tercapai. Tunggu satu menit lalu coba lagi."},429);
-  const body=await bodyOf(request,{maxBytes:12000});
-  if(!body)return json({ok:false,error:"Body JSON tidak valid."},400);
+  const contentLength=Number(request.headers.get("content-length")||0);
+  if(contentLength>12000)return json({ok:false,error:"Body terlalu besar."},413);
+  let body;try{body=await request.json()}catch{return json({ok:false,error:"Body JSON tidak valid."},400)}
+  if(!body||typeof body!=="object"||Array.isArray(body))return json({ok:false,error:"Body JSON tidak valid."},400);
   const raw=String(body.url||"").trim();
   let parsed;try{parsed=new URL(raw)}catch{return json({ok:false,error:"Tautan tidak valid."},400)}
   const platformEntry=platformForHost(parsed.hostname);
