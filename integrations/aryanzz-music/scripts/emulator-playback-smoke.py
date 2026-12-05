@@ -53,6 +53,11 @@ def find_node(root, text_fragment=None, hint_fragment=None, class_name=None):
         attrs = node.attrib
         if class_name and attrs.get("class") != class_name:
             continue
+        # A class-only query is intentional for stable widget discovery when
+        # visible placeholder text is being redesigned. Previously this helper
+        # only returned nodes when a text/hint fragment was also supplied.
+        if class_name and text_fragment is None and hint_fragment is None:
+            return node
         text_value = (attrs.get("text", "") + " " + attrs.get("content-desc", "")).lower()
         hint_value = attrs.get("hint", "").lower()
         if text_fragment and text_fragment.lower() in text_value:
