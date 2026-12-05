@@ -737,7 +737,7 @@
   }
   async function fetchYoutubeTrackRanges(target,total,info,item,bar,progressText,progressMeta,label,base,span,speed){
     const chunkSize=1024*1024,count=Math.ceil(total/chunkSize),output=(()=>{try{return new Uint8Array(total)}catch{throw new Error("Ukuran komponen terlalu besar untuk memori HP. Pilih kualitas MP4 lebih rendah.")}})();
-    const prefix=downloadResumePrefix(info.url||"",item),networkPlan=socialNetworkPlan(Number(speed)||0),requested=Math.max(1,Math.min(5,Number(speed)||3)),concurrency=Math.max(1,Math.min(requested,networkPlan.automatic));
+    const prefix=downloadResumePrefix(info.url||"",item),networkPlan=socialNetworkPlan(Number(speed)||0),requested=Math.max(1,Math.min(5,Number(speed)||3)),concurrency=Math.max(1,Math.min(requested,networkPlan.automatic,3));
     let next=0,received=0,resumed=0,inFlight=0,failure=null;
     const startedAt=Date.now();
     const worker=async()=>{
@@ -747,12 +747,17 @@
         try{
           let part=await readDownloadChunk(key);
           if(!part||part.byteLength!==expected){
-            const response=await fetchWithHeaderTimeout(target,{headers:{Range:"bytes="+start+"-"+end},cache:"no-store"},45000);
-            if(response.status!==206){
+            let response=null;
+            for(let attempt=0;attempt<3;attempt++){
+              response=await fetchWithHeaderTimeout(target,{headers:{Range:"bytes="+start+"-"+end},cache:"no-store"},45000);
+              if(response.status===206)break;
+              const status=response.status;
               if(response.body)await response.body.cancel().catch(()=>{});
-              if(response.status===200)throw new Error("Server sumber tidak mendukung Range untuk mode paralel.");
-              throw new Error("Potongan "+(index+1)+"/"+count+" ditolak (HTTP "+response.status+").");
+              if(status===200)throw new Error("Server sumber tidak mendukung Range untuk mode paralel.");
+              if(![429,500,502,503,504].includes(status)||attempt===2)throw new Error("Potongan "+(index+1)+"/"+count+" ditolak (HTTP "+status+").");
+              await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
             }
+            if(!response||response.status!==206)throw new Error("Provider tidak mengembalikan rentang byte yang valid.");
             const contentRange=response.headers.get("content-range")||"";
             if(contentRange!=="bytes "+start+"-"+end+"/"+total)throw new Error("Rentang byte dari provider tidak cocok; unduhan dihentikan agar file tidak rusak.");
             const reader=response.body?.getReader();
