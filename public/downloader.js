@@ -2267,8 +2267,14 @@ function socialNetworkPlan(selected=0){
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
           if(recovered.providerName==="Self-hosted yt-dlp"&&recovered.providerReady===true){
             const heights=[...new Set(files.map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
-            info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,
-              serverMp4Heights:heights,serverMp3Available:recovered.audioAvailable===true,providerName:"Self-hosted yt-dlp",providerReady:true};
+            const serverInfo={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,
+              serverMp4Heights:heights,serverMp3Available:recovered.audioAvailable===true,
+              serverMp4Error:recovered.serverMp4Error||recovered.serverMp3Error||"",providerName:"Self-hosted yt-dlp",providerReady:true};
+            // Keep Railway as a fallback, not the only provider. YouTube may
+            // block Railway's IP while public Hybrid sources still expose real
+            // formats, including adaptive 2K/4K/8K tracks for local FFmpeg mux.
+            const hybrid=await refreshYoutubeProviderInfo(url.href,serverInfo).catch(()=>null);
+            info=hybrid||serverInfo;
           }else if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
               ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase()))){
             info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,providerName:"Public API",providerReady:true};
