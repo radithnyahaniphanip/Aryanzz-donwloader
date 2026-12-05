@@ -5,7 +5,15 @@ const publicMode = process.env.MUSIC_EXPECT_PUBLIC === "true" || process.env.TUB
 async function request(path, method = "GET") {
   return fetch(new URL(path, base), { method, redirect: "manual", cache: "no-store" });
 }
-const expectedRobots = publicMode ? /index/i : /noindex/i;
+function assertLandingRobots(response) {
+  const value = response.headers.get("x-robots-tag") || "";
+  if (publicMode) {
+    assert.match(value, /index/i);
+    assert.doesNotMatch(value, /noindex/i, "Production Music landing must be indexable");
+  } else {
+    assert.match(value, /noindex/i, "Preview Music landing must remain noindex");
+  }
+}
 
 const home = await request("/");
 assert.equal(home.status, 200, "The production homepage must remain available");
@@ -17,7 +25,7 @@ assert.doesNotMatch(homeHtml, /aryanzzMusicDialog|Lagi dalam tahap perbaikan dan
 const landing = await request("/youtube-app.html");
 assert.equal(landing.status, 200, "The public Music landing page must be available by direct URL");
 assert.match(landing.headers.get("content-type") || "", /text\/html/i);
-assert.match(landing.headers.get("x-robots-tag") || "", expectedRobots);
+assertLandingRobots(landing);
 const html = await landing.text();
 assert.match(html, /<title>ARYANZZ Music — Pemutar Musik Android<\/title>/);
 assert.match(html, /<meta name="robots" content="index,follow">/);
@@ -35,11 +43,11 @@ for (const path of ["/youtube-app", "/youtube-app/"]) {
   assert.equal(new URL(response.headers.get("location"), base).pathname, "/youtube-app.html");
   const target = await request(new URL(response.headers.get("location"), base).pathname);
   assert.equal(target.status, 200, "Legacy app URL alias must resolve in exactly one redirect, not a loop");
-  assert.match(target.headers.get("x-robots-tag") || "", expectedRobots);
+  assertLandingRobots(target);
 }
 const landingHead = await request("/youtube-app.html", "HEAD");
 assert.equal(landingHead.status, 200);
-assert.match(landingHead.headers.get("x-robots-tag") || "", expectedRobots);
+assertLandingRobots(landingHead);
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 let body = null;
