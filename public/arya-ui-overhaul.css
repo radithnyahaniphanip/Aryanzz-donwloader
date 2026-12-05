@@ -338,5 +338,5 @@ body[data-motion="on"] .ary-owner2-social-card{animation:arySurfaceEnter .48s cu
 }
 @media(max-width:360px){#toolsArea #allTools .v674-tool-grid{grid-template-columns:1fr!important}}
 @media(prefers-reduced-motion:reduce){
- *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+ html:not([data-arya-effects="full"]) *,html:not([data-arya-effects="full"]) *:before,html:not([data-arya-effects="full"]) *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
