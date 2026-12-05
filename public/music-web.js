@@ -494,6 +494,9 @@
       else { state.queue = [track]; state.currentIndex = 0; }
     }
     state.current = track;
+    state.lyrics = [];
+    state.lyricMode = "none";
+    $("lyricsContent").textContent = "Lirik belum dimuat untuk lagu ini.";
     if (!track.local) {
       state.history = [track, ...state.history.filter(item => trackKey(item) !== trackKey(track))].slice(0, 40);
       writeStore(STORE.history, state.history);
@@ -704,8 +707,14 @@
         || (item.artistName && item.artistName.toLowerCase() !== track.artist.toLowerCase())) {
         renderLyrics("", ""); toast("Lirik yang cocok belum ditemukan."); return;
       }
-      renderLyrics(item.plainLyrics || "", item.syncedLyrics || "");
-      toast(state.lyricMode === "synced" ? "Lirik tersinkron dimuat." : "Lirik teks dimuat.");
+      const synced = track.streamUrl ? (item.syncedLyrics || "") : "";
+      const plain = item.plainLyrics || (item.syncedLyrics ? parseLrc(item.syncedLyrics).map(line => line.text).join("\n") : "");
+      renderLyrics(plain, synced);
+      if (!track.streamUrl && item.syncedLyrics) {
+        toast("Lirik dimuat. Sinkron otomatis tidak tersedia pada pemutar resmi.");
+      } else {
+        toast(state.lyricMode === "synced" ? "Lirik tersinkron dimuat." : "Lirik teks dimuat.");
+      }
     } catch {
       renderLyrics("", ""); toast("Layanan lirik sedang tidak tersedia.");
     }
