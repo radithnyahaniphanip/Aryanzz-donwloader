@@ -28,7 +28,7 @@ import java.util.regex.Pattern;
  * Keeps official provider playback and catalogue pages inside ARYANZZ.
  *
  * This activity never extracts or downloads provider media. YouTube catalogue
- * items are played with the visible, official YouTube embedded player. Apple
+ * items are played with the visible, official YouTube embedded player inside ARYANZZ. Apple
  * Music pages are loaded from Apple's own domain and retain Apple's account,
  * subscription, region and playback restrictions.
  */
