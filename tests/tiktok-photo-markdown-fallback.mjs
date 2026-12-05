@@ -28,6 +28,7 @@ let failCorsDev=false;
 let failCorsTools=false;
 let failRelay=false;
 let failReader=false;
+let failDirectReader=false;
 let tikwmMode="empty";
 
 try{
@@ -57,7 +58,7 @@ try{
       readerCalls++;
       firstReaderUrl=url.href;
       readerHeaders=new Headers(init.headers||{});
-      if(failReader)return new Response("rate limited",{status:429});
+      if(failReader||failDirectReader)return new Response("rate limited",{status:429});
       return new Response(markdown,{status:200,headers:{"content-type":"text/plain; charset=utf-8"}});
     }
     if(url.hostname==="www.tikwm.com"&&url.pathname==="/api/"){
@@ -78,9 +79,9 @@ try{
     throw new Error("Unexpected mocked fetch: "+url.href);
   };
 
-  async function extract(){
+  async function extract(rawUrl=photoUrl){
     const requestUrl=new URL("https://aryanzz.example/api/image/extract");
-    requestUrl.searchParams.set("url",photoUrl);
+    requestUrl.searchParams.set("url",rawUrl);
     return worker.fetch(new Request(requestUrl.href),{});
   }
   function assertGallery(data){
@@ -92,37 +93,42 @@ try{
     assert.ok(data.images.every(item=>item.downloadUrl.includes("/api/social-image-file")));
   }
 
-  const corsDevResponse=await extract();
-  assert.equal(corsDevResponse.status,200,"public TikTok Photo Mode should use the keyless cors.dev relay first");
-  assertGallery(await corsDevResponse.json());
-  assert.equal(corsDevCalls,1);
-  assert.equal(corsToolsCalls,0);
-  assert.equal(relayCalls,0);
-  assert.equal(readerCalls,0);
-  assert.equal(tikwmCalls,1);
-
-  failCorsDev=true;
-  const corsToolsResponse=await extract();
-  assert.equal(corsToolsResponse.status,200,"rendered cors.tools should remain available when cors.dev is unavailable");
-  assertGallery(await corsToolsResponse.json());
-  assert.equal(corsToolsCalls,1);
-  assert.equal(corsToolsTarget,"https://www.tiktok.com/embed/v2/1234567890123456789");
-
-  failCorsTools=true;
-  const relayResponse=await extract();
-  assert.equal(relayResponse.status,200,"AllOrigins/Jina relay should remain available when rendered reader relays are unavailable");
-  assertGallery(await relayResponse.json());
-  assert.ok(firstRelayTarget.includes("https://r.jina.ai/https://www.tiktok.com/embed/v2/"));
-
-  failRelay=true;
   const directResponse=await extract();
-  assert.equal(directResponse.status,200,"direct Jina HTTPS must remain available when independent relays are unavailable");
+  assert.equal(directResponse.status,200,"the known-good direct Jina HTTPS reader should be attempted before slower relays");
   assertGallery(await directResponse.json());
   assert.equal(readerCalls,1);
   assert.ok(firstReaderUrl.includes("/https://www.tiktok.com/embed/v2/"));
+  assert.equal(corsDevCalls,0);
+  assert.equal(corsToolsCalls,0);
+  assert.equal(relayCalls,0);
+  assert.equal(tikwmCalls,1);
   assert.equal(readerHeaders.get("x-return-format"),null);
   assert.match(readerHeaders.get("accept")||"",/text\/markdown/i);
 
+  failDirectReader=true;
+  const corsDevResponse=await extract();
+  assert.equal(corsDevResponse.status,200,"the keyless cors.dev relay should remain available when direct Jina is rate-limited");
+  assertGallery(await corsDevResponse.json());
+  assert.equal(corsDevCalls,1);
+  assert.equal(corsToolsCalls,0);
+  assert.equal(tikwmCalls,2);
+
+  failCorsDev=true;
+  const corsToolsResponse=await extract();
+  assert.equal(corsToolsResponse.status,200,"rendered cors.tools should remain available when direct Jina and cors.dev are unavailable");
+  assertGallery(await corsToolsResponse.json());
+  assert.equal(corsToolsCalls,1);
+  assert.equal(corsToolsTarget,"https://www.tiktok.com/embed/v2/1234567890123456789");
+  assert.equal(tikwmCalls,3);
+
+  failCorsTools=true;
+  const relayResponse=await extract();
+  assert.equal(relayResponse.status,200,"AllOrigins/Jina relay should remain available when direct and rendered readers are unavailable");
+  assertGallery(await relayResponse.json());
+  assert.ok(firstRelayTarget.includes("https://r.jina.ai/https://www.tiktok.com/embed/v2/"));
+  assert.equal(tikwmCalls,4);
+
+  failRelay=true;
   failReader=true;
   tikwmMode="gallery";
   const tikwmResponse=await extract();
@@ -133,13 +139,14 @@ try{
   assert.equal(tikwmCalls,5);
 
   tikwmMode="empty";
-  const unavailableResponse=await extract();
+  const noGalleryUrl=photoUrl+"?empty-gallery=1";
+  const unavailableResponse=await extract(noGalleryUrl);
   assert.equal(unavailableResponse.status,503,"temporary provider limits must not be mislabeled as a missing public gallery (404)");
   const unavailable=await unavailableResponse.json();
   assert.equal(unavailable.code,"PROVIDER_TEMPORARILY_UNAVAILABLE");
   assert.equal(unavailable.retryable,true);
   assert.ok(unavailable.error.includes("membatasi permintaan"));
-  assert.equal(unavailable.sourceUrl,photoUrl);
+  assert.equal(unavailable.sourceUrl,noGalleryUrl);
   assert.equal(tikwmCalls,6);
   console.log("ARYANZZ TikTok Photo Mode layered relays, TikWM fallback and honest retryable provider-outage response regression passed.");
 }finally{

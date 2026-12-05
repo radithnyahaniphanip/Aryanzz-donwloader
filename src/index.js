@@ -11,6 +11,7 @@ import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
+import { fetchTikwmData } from "./tikwm-client.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -2540,18 +2541,17 @@ async function fetchTikTokPhotoEmbedProxy(canonicalUrl,timeoutMs=22000){
   const corsDevReader="https://proxy.cors.dev/"+readerHttps;
   const corsToolsReader="https://cors.tools/read?url="+encodeURIComponent(target)+"&render=true&format=markdown";
   const jina=[
-    // cors.dev is a keyless GET relay; cors.tools can render the public TikTok
-    // embed itself. Both responses are treated as untrusted Markdown and only
-    // validated TikTok CDN image URLs are allowed into the gallery.
-    {name:"cors.dev → Jina Reader Markdown HTTPS",url:corsDevReader,headers,timeoutMs:8500},
-    {name:"cors.tools Rendered TikTok Embed Markdown",url:corsToolsReader,headers,timeoutMs:8500},
-    // Cloudflare Worker egress can receive HTTP 429 from Jina even when the
-    // same reader URL works from a normal browser/CI runner. Keep independent
-    // AllOrigins and direct-reader fallbacks after the no-key relays.
-    {name:"AllOrigins → Jina Reader Markdown HTTPS",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttps),headers,timeoutMs:5000},
-    {name:"Jina Reader Markdown HTTPS",url:readerHttps,headers,timeoutMs:3500},
-    {name:"Jina Reader Markdown HTTP",url:readerHttp,headers,timeoutMs:2500},
-    {name:"AllOrigins → Jina Reader Markdown HTTP",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttp),headers,timeoutMs:1500}
+    // The direct HTTPS Jina embed reader has returned valid Photo Mode image URLs
+    // in production diagnostics. Try it first so slower relays cannot consume
+    // the shared deadline before the known-good path is reached.
+    {name:"Jina Reader Markdown HTTPS",url:readerHttps,headers,timeoutMs:5000},
+    // Keep independent public relays as bounded fallbacks when direct Jina is
+    // rate-limited from a particular Worker egress region.
+    {name:"cors.dev → Jina Reader Markdown HTTPS",url:corsDevReader,headers,timeoutMs:5500},
+    {name:"cors.tools Rendered TikTok Embed Markdown",url:corsToolsReader,headers,timeoutMs:5500},
+    {name:"AllOrigins → Jina Reader Markdown HTTPS",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttps),headers,timeoutMs:4500},
+    {name:"Jina Reader Markdown HTTP",url:readerHttp,headers,timeoutMs:3000},
+    {name:"AllOrigins → Jina Reader Markdown HTTP",url:"https://api.allorigins.win/raw?url="+encodeURIComponent(readerHttp),headers,timeoutMs:2000}
   ];
   const fallbacks=[
     {name:"AllOrigins",url:"https://api.allorigins.win/raw?url="+encoded,headers:{accept:"text/html,*/*"}},
@@ -2577,7 +2577,7 @@ async function fetchTikTokPhotoEmbedProxy(canonicalUrl,timeoutMs=22000){
     return {title:"TikTok Photo Mode",images,source:endpoint.name};
   };
   const errors=[];
-  // Jina is the only public route observed returning the full imagePostInfo gallery.
+  // The direct Jina HTTPS reader is attempted first, followed by independent relays.
   for(const endpoint of jina){
     try{return await readEndpoint(endpoint)}
     catch(error){
@@ -2882,16 +2882,6 @@ async function resolveSocialShortLink(rawUrl,key,timeoutMs=11000){
     if(platformIdForUrl(finalUrl)===key)return finalUrl;
   }catch{}
   return canonical;
-}
-async function fetchTikwmData(rawUrl,timeoutMs=10000){
-  const endpoint=new URL("https://www.tikwm.com/api/");
-  endpoint.searchParams.set("url",rawUrl);
-  endpoint.searchParams.set("hd","1");
-  const response=await fetch(endpoint.href,{headers:{accept:"application/json","user-agent":"Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36"},signal:AbortSignal.timeout(timeoutMs),cache:"no-store"});
-  const payload=await response.json().catch(()=>null);
-  if(!response.ok||!payload||Number(payload.code)!==0||!payload.data||typeof payload.data!=="object")
-    throw new Error("TikWM HTTP "+response.status+": "+String(payload?.msg||payload?.message||"respons tidak berisi data media").slice(0,100));
-  return payload.data;
 }
 function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
   const media=[],seen=new Set();

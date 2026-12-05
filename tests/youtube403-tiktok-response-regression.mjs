@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {createTikwmClient} from "../src/tikwm-client.js";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const downloader=read("public/downloader.js");
@@ -57,4 +58,63 @@ assert.ok(failSection.includes("throw searchFailure"),"Frontend must surface gen
 assert.ok(!failSection.includes("data={results:[]}"),"HTTP 429/503 must never be transformed into fabricated empty results");
 assert.ok(searchUI.includes("Video mungkin tetap ada di aplikasi TikTok"),"Explain blocked search does not prove missing video");
 assert.ok(backend.includes("searchTikWmPublicFeed(query)")&&backend.includes("parseBingRssSocialResults("),"Retain real third-party and indexed TikTok title lookups");
-console.log("YouTube HTTP 403 source rotation and honest TikTok search failure regression passed.");
+let fakeNow=0,rateLimitedCalls=0;
+const sameUrl="https://www.tiktok.com/@example/photo/7700245304691461383";
+const retryClient=createTikwmClient({
+  now:()=>fakeNow,
+  sleep:async ms=>{fakeNow+=ms;},
+  minIntervalMs:1000,
+  retryDelayMs:1200,
+  fetchImpl:async()=>{
+    rateLimitedCalls++;
+    return new Response(JSON.stringify(rateLimitedCalls===1
+      ?{code:1,msg:"Free Api Limit: 1 request/second"}
+      :{code:0,data:{id:"photo-gallery",images:[{url:"https://cdn.example/photo.jpg"}]}}),{
+        status:200,headers:{"content-type":"application/json"}
+      });
+  }
+});
+const [retryA,retryB]=await Promise.all([retryClient(sameUrl,500),retryClient(sameUrl,500)]);
+assert.equal(rateLimitedCalls,2,"Concurrent same-URL requests must share one rate-limit retry.");
+assert.equal(retryA.id,"photo-gallery");
+assert.equal(retryB.id,"photo-gallery");
+const cached=await retryClient(sameUrl,500);
+assert.equal(cached.id,"photo-gallery");
+assert.equal(rateLimitedCalls,2,"Successful TikWM metadata must be cached to reduce repeated provider quota use.");
+
+fakeNow=0;
+const starts=[];
+const serialClient=createTikwmClient({
+  now:()=>fakeNow,
+  sleep:async ms=>{fakeNow+=ms;},
+  minIntervalMs:1000,
+  retryDelayMs:1200,
+  fetchImpl:async url=>{
+    starts.push({url,at:fakeNow});
+    return new Response(JSON.stringify({code:0,data:{url}}),{
+      status:200,headers:{"content-type":"application/json"}
+    });
+  }
+});
+await Promise.all([
+  serialClient("https://www.tiktok.com/@one/video/111",500),
+  serialClient("https://www.tiktok.com/@two/video/222",500)
+]);
+assert.equal(starts.length,2);
+assert.ok(starts[1].at-starts[0].at>=1000,"Distinct TikWM requests must be serialized to at most one per second.");
+
+for(const status of [200,429]){
+  let dailyCalls=0;
+  const dailyClient=createTikwmClient({
+    fetchImpl:async()=>{
+      dailyCalls++;
+      return new Response(JSON.stringify({code:1,msg:"Free Api Limit: 10000 request/ 1 day"}),{
+        status,headers:{"content-type":"application/json"}
+      });
+    }
+  });
+  await assert.rejects(dailyClient(sameUrl+"?status="+status,500),error=>error.code==="TIKWM_DAILY_LIMIT");
+  assert.equal(dailyCalls,1,"Daily quota exhaustion must not retry even when the provider responds with HTTP 429.");
+}
+
+console.log("YouTube HTTP 403 source rotation, honest TikTok search failures, and cached/serialized TikWM rate-limit recovery regression passed.");
