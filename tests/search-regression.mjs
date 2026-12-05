@@ -20,6 +20,7 @@ assert.ok(workspaceCss.includes("margin:26px 0 12px")&&workspaceCss.includes(".v
 
 const originalFetch=globalThis.fetch;
 const publicSearchRequests=[];
+let youtubeDataApiRequests=0;
 const imageSearchHtml='<a class="iusc" m=\'{"purl":"https://www.instagram.com/p/123/","murl":"https://cdn.example/cat.jpg","desc":"cat photo","w":640,"h":480}\'></a>';
 const videoSearchHtml='<a class="result__a" href="https://bsky.app/profile/demo/post/123">Cat video</a><div class="result__snippet">Cat video from a public post</div>';
 const publicPostHtml='<html><head><title>Cat video post</title><meta property="og:title" content="Cat video post"><meta property="og:image" content="https://cdn.example/cat.jpg"><meta property="og:video" content="https://cdn.example/clip.mp4"><meta property="og:video:type" content="video/mp4"><meta property="og:video:width" content="1920"><meta property="og:video:height" content="1080"></head><body></body></html>';
@@ -28,6 +29,12 @@ const publicImagePostHtml='<html><head><title>Cat image post</title><meta proper
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
   if(["html.duckduckgo.com","www.bing.com","www.google.com"].includes(url.hostname)&&["/html/","/search"].includes(url.pathname))publicSearchRequests.push({host:url.hostname,query:url.searchParams.get("q")||""});
+  if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"){
+    youtubeDataApiRequests++;
+    assert.equal(url.searchParams.get("key"),"test-youtube-key","Official YouTube API key must be supplied server-side");
+    assert.equal(url.searchParams.get("videoEmbeddable"),"true","Search fallback must prefer videos playable in an embedded player");
+    return new Response(JSON.stringify({items:[{id:{videoId:"abcDEF12345"},snippet:{title:"Tabola Bale - Official Music Video",description:"Official music video",channelTitle:"Test Channel",publishedAt:"2026-12-01T00:00:00Z",thumbnails:{high:{url:"https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg"}}}}]}),{status:200,headers:{"content-type":"application/json"}});
+  }
   if(url.hostname==="pipedapi.kavin.rocks"&&url.pathname==="/search"){
     const searchQuery=String(url.searchParams.get("q")||"Cat video").replace(/\\s+/g," ").trim();
     if(/tabola bale/i.test(searchQuery))return new Response(JSON.stringify([]),{status:200,headers:{"content-type":"application/json"}});
@@ -108,12 +115,14 @@ try{
     method:"POST",
     headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.40"},
     body:JSON.stringify({query:"Tabola Bale",platform:"youtube",mediaType:"video"})
-  }),{});
+  }),{YOUTUBE_API_KEY:"test-youtube-key"});
   assert.equal(youtubeSocialTitleSearch.status,200,"YouTube selected-platform search must use the shared source-aware title-search route");
   const youtubeSocialData=await youtubeSocialTitleSearch.json();
   assert.ok(youtubeSocialData.results.some(item=>item.platform==="youtube"&&/tabola bale/i.test(item.title)),"Selecting YouTube in the UI must display official YouTube results inside ARYANZZ: "+JSON.stringify({fallbackAttempted:youtubeSocialData.youtubeFallbackAttempted,fallbackCount:youtubeSocialData.youtubeFallbackCandidateCount,variants:youtubeSocialData.searchVariants,diagnostics:youtubeSocialData.providerDiagnostics,results:youtubeSocialData.results}));
   assert.ok(youtubeSocialData.results.some(item=>item.searchOnly===true),"YouTube search results remain available even if the download stream has not yet been verified");
-  console.log("✔ Selected YouTube uses the same in-app source-aware result pipeline");
+  assert.ok(youtubeSocialData.results.some(item=>item.searchProvider==="YouTube Data API"),"Official YouTube Data API results must fill the public-provider gap when the community search providers are rate-limited");
+  assert.ok(youtubeSocialData.youtubeDataApiCandidateCount>0&&youtubeDataApiRequests===1,"Official YouTube API fallback must be observable and quota-cached");
+  console.log("✔ Selected YouTube uses official Data API fallback when public search providers are rate-limited");
 
   const tiktokTitleSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
     method:"POST",
