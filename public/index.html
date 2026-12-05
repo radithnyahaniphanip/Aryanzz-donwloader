@@ -528,6 +528,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 </style>
 <link rel="stylesheet" href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/arya-downloader-refresh.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/arya-mythos-legend.css?v=__ARYANZZ_VERSION__">
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div class="app-shell wrap">
 <section id="home" class="v674-home">
@@ -650,7 +651,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <button class="tool" data-panel="waQuoteTools" data-category="creative"><div class="ico">☏</div><b>WA Quote Generator</b><small>Buat mockup chat WhatsApp Android dan iPhone, ekspor PNG.</small><span class="v674-tool-category">CREATIVE</span></button>
 <button class="tool" data-panel="toolbox100" data-category="utility"><div class="ico">✣</div><b>100 Tools Lab</b><small>100 alat lokal untuk teks, data, angka, warna, validasi, file, dan konten.</small><span class="v674-tool-category">100 TOOLS · LOCAL</span></button>
 <button class="tool" data-panel="emoteStudio" data-membership-min="max" data-category="creative"><div class="ico">✧</div><b>Emote Studio</b><small>Edit stiker secara manual, ekspor PNG dan WebP, buat GIF, serta tambahkan stiker ke video MP4.</small><span class="v674-tool-category">CREATIVE · AI + LOCAL</span></button>
-<button class="tool" data-panel="imageTools" data-membership-min="max" data-category="image"><div class="ico">▧</div><b>Image Studio</b><small>Unduh, edit, atur rasio, resolusi, dan ekspor gambar.</small><span class="v674-tool-category">CREATIVE</span></button>
+<button class="tool" data-panel="imageTools" data-category="image"><div class="ico">▧</div><b>Photo Studio</b><small>Ambil foto dari hasil pemeriksaan tautan, edit, atur rasio dan resolusi, lalu ekspor.</small><span class="v674-tool-category">CREATIVE</span></button>
 <button class="tool" data-panel="pdfTools" data-category="file"><div class="ico">▤</div><b>PDF & Text Tools</b><small>Alat dokumen dan pengolah teks.</small><span class="v674-tool-category">CREATIVE</span></button>
 <button class="tool" type="button" data-panel="codeToApk" data-category="utility"><div class="ico">⌘</div><b>Code to APK</b><small>Satu editor kode otomatis, preview, build APK, ikon, dan versi aplikasi.</small><span class="v674-tool-category">DEVELOPER · ANDROID</span></button>
 <button class="tool" data-panel="qrTools" data-category="utility"><div class="ico">▦</div><b>QR Generator</b><small>Buat dan unduh kode QR.</small><span class="v674-tool-category">UTILITY</span></button>
@@ -972,6 +973,8 @@ body #home>.v89-welcome .v89-welcome-mark img{
         <option value="auto">Otomatis · ikuti prompt</option>
         <option value="2d">Animasi 2D</option>
         <option value="3d">Animasi 3D</option>
+        <option value="mythos">Mythos · Fantasi 3D</option>
+        <option value="legends">Legends · Epic 3D</option>
         <option value="anime">Anime</option>
         <option value="horror">Horor sinematik</option>
         <option value="game">Trailer game</option>
@@ -1610,9 +1613,9 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <div class="v25-backup-actions"><button class="tag" id="exportData" type="button">↓ Ekspor data lengkap</button><label class="tag v25-import-label">↑ Pulihkan data lengkap<input id="importData" type="file" accept="application/json" hidden></label><button class="tag" id="restoreAutoBackup" type="button">↺ Pulihkan otomatis</button></div>
     </section>
   </details>
-</div><div class="panel card image-studio-panel" id="imageTools" data-membership-min="max">
-  <div class="image-studio-heading"><div><span class="section-kicker">ARYANZZ CREATIVE LAB</span><h3>▧ Image Studio</h3></div><span class="image-studio-mark">✦</span></div>
-  <div class="image-studio-tabs" role="tablist" aria-label="Mode Image Studio"><button type="button" class="active" id="imageEditTab" aria-selected="true">✦ Editor gambar</button><button type="button" id="imageDownloadTab" aria-selected="false">↓ Image Downloader</button></div>
+</div><div class="panel card image-studio-panel" id="imageTools">
+  <div class="image-studio-heading"><div><span class="section-kicker">ARYANZZ CREATIVE LAB</span><h3>▧ Photo Studio</h3></div><span class="image-studio-mark">✦</span></div>
+  <div class="image-studio-tabs" role="tablist" aria-label="Mode Photo Studio"><button type="button" class="active" id="imageEditTab" aria-selected="true">✦ Editor gambar</button><button type="button" id="imageDownloadTab" aria-selected="false">↓ Photo Downloader</button></div>
   <section class="image-studio-view active" id="imageEditView">
     <label class="image-upload-drop" for="imageStudioFile"><span class="image-upload-icon">＋</span><b>Pilih gambar dari perangkat</b><small>JPG · PNG · WEBP · GIF (frame pertama) · hingga 30 MB</small><input id="imageStudioFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
     <div class="image-editor-preview"><canvas id="imageEditorCanvas" width="720" height="480" aria-label="Pratinjau hasil edit gambar"></canvas><div id="imageEditorEmpty" class="image-editor-empty">Pratinjau gambar akan muncul di sini</div></div>
@@ -2215,4 +2218,5 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <script src="/privacy-controls.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/notifications.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/arya-effects-settings.js?v=__ARYANZZ_VERSION__" defer></script>
 </body></html>
