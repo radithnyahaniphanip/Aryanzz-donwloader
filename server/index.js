@@ -26,7 +26,14 @@ app.use(cors({ origin(origin, cb) {
   return cb(new Error("Origin tidak diizinkan"));
 } }));
 app.use(express.json({ limit: "20kb" }));
-app.use("/api", rateLimit({ windowMs: 60_000, limit: 8, standardHeaders: true, legacyHeaders: false }));
+app.use("/api", rateLimit({
+  windowMs: 60_000,
+  limit: 8,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // Public health checks must not consume the small budget reserved for actual media work.
+  skip: req => req.originalUrl.split("?")[0] === "/api/health"
+}));
 
 const ALLOWED = ["youtube.com","youtu.be","youtube-nocookie.com","tiktok.com","instagram.com","threads.net","facebook.com","fb.watch","pinterest.com","pin.it","x.com","twitter.com","reddit.com","redd.it","vimeo.com","dailymotion.com","dai.ly","soundcloud.com","twitch.tv","streamable.com","tumblr.com","bilibili.com","b23.tv","vk.com","ok.ru","rutube.ru","likee.video","snapchat.com","imgur.com","bandcamp.com","mixcloud.com","ted.com","archive.org","loom.com","rumble.com","odysee.com","weibo.com","xiaohongshu.com"];
 function validateUrl(raw) {
@@ -172,10 +179,12 @@ async function handleMediaDownload(req,res){
     const url=validateUrl(req.body?.url||req.query?.url);
     const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
     const height=qualityHeight(req.body?.quality??req.query?.quality);
+    const requestedBitrate=Number(req.body?.bitrate??req.query?.bitrate);
+    const audioBitrate=[128,192,256,320].includes(requestedBitrate)?requestedBitrate:192;
     const id=randomUUID();
     output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
     const args=mode==="audio"
-      ? ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality","0","-o",output,url]
+      ? ["--no-warnings","--no-playlist","--format","bestaudio/best","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality",audioBitrate+"K","-o",output,url]
       : ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-f",`bv*[height<=${height}][ext=mp4]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/best[height<=${height}]`,"--merge-output-format","mp4","--recode-video","mp4","-o",output,url];
     await run(args,240000);
     if(!existsSync(output))throw new Error("File hasil tidak ditemukan.");

@@ -1184,13 +1184,14 @@
       return {id:"",heights:[],audioAvailable:false,error:String(error?.message||error||"Backend ekstraksi belum tersedia.").slice(0,240)};
     }
   }
-  async function downloadSelfHostedFile(raw,mode,height,bar,progressText,progressMeta,info={}){
+  async function downloadSelfHostedFile(raw,mode,height,bar,progressText,progressMeta,info={},audioBitrate=192){
     const source=safeUrl(raw);
     if(!source||!platformEntryForUrl(source))throw new Error("Tautan sumber tidak valid untuk backend downloader.");
     const target=new URL("/api/download",location.origin);
     target.searchParams.set("url",source.href);
     target.searchParams.set("mode",mode==="audio"?"audio":"video");
     if(mode!=="audio")target.searchParams.set("quality",String(Number(height)||720));
+    else target.searchParams.set("bitrate",String([128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192));
     target.searchParams.set("title",String(info.outputName||info.title||"aryanzz-media").slice(0,120));
     const extension=mode==="audio"?"mp3":"mp4";
     const suffix=mode==="audio"?"":"-"+(Number(height)||720)+"p";
@@ -1208,12 +1209,12 @@
   }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
     if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady)
-      return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info);
+      return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info,audioBitrate);
     if(info.providerName!=="Hybrid"||!info.providerReady){
       if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||480))
         return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
       if(mode==="audio"&&info.serverMp3Available===true)
-        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info);
+        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
       throw new Error(info.serverMp4Error||"Tidak ada stream MP4/MP3 terverifikasi yang tersedia dari sumber ini.");
     }
     const attempted=new Set(Array.isArray(retryState.attempted)?retryState.attempted:[]);
@@ -1245,7 +1246,7 @@
       if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||480))
         return await downloadServerMp4(url,Number(quality)||480,bar,progressText,progressMeta,info);
       if(mode==="audio"&&info.serverMp3Available===true)
-        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info);
+        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
       throw new Error(mode==="video"?"Provider tidak menyediakan MP4 pada kualitas yang dipilih.":"Provider tidak menyediakan audio baru yang dapat dicoba.");
     }
     const failures=[];
@@ -1309,7 +1310,7 @@
       }catch(error){failures.push("Provider publik alternatif: "+String(error.message||error).slice(0,150));}
     }
     if(mode==="audio"&&info.serverMp3Available===true)
-      return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info);
+      return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
     throw new Error((mode==="video"?"Belum berhasil menyiapkan MP4 "+(Number(quality)||480)+"p. ":"Sumber audio belum tersedia. ")+(failures.slice(0,2).join(" | ")||"Provider menolak stream.")+(mode==="video"?" Pilih kualitas MP4 lain yang tersedia atau buka video di YouTube.":" Coba format audio sumber lain atau buka sumber resmi."));
   }
   async function downloadFile(url, mode, quality, bar, progressText, info={}) {
@@ -1615,7 +1616,7 @@ function socialNetworkPlan(selected=0){
     }
     async function downloadFile(url, mode, quality, bar, progressText, info={}, requestedAudioFormat="mp3",progressMeta=null,audioBitrate=192) {
       if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady)
-        return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info);
+        return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info,audioBitrate);
       const hasSocialDownloadFormats=Array.isArray(info.formats)&&info.formats.some(item=>item?.downloadUrl);
       if(hasSocialDownloadFormats){
         const formats=Array.isArray(info.formats)?info.formats:[];

@@ -7,6 +7,7 @@ const downloader=read("public/downloader.js");
 const playlist=read("public/playlist-workspace.js");
 const mp3=read("public/audio-direct-mp3.js");
 const worker=read("src/index.js");
+const backend=read("server/index.js");
 
 const helperStart=search.indexOf("function inspectSearchResultInDownloader(");
 const helperEnd=search.indexOf("// The Search result MP4 action",helperStart);
@@ -71,5 +72,11 @@ assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
   worker.includes("detectSocialMediaSignature(prefix,mode)")&&
   worker.includes("x-aryanzz-media-validation")&&!worker.includes("/api/scrapr/"),
   "The Worker validates actual MP4/MP3 bytes and exposes no Scrapr routes");
+assert.ok(downloader.includes('target.searchParams.set("bitrate",String([128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192))'),
+  "The selected MP3 bitrate must be included in the native Chrome download URL");
+assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
+  "The Cloudflare Worker must forward the selected MP3 bitrate to Render");
+assert.ok(backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
+  "The Render backend must extract audio-only and apply the requested MP3 bitrate");
 
 console.log("ARYANZZ media path regression passed: direct links, playlist handoff, title search fallback, verified MP4 and honest MP3 availability.");

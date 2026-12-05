@@ -13,6 +13,7 @@ const temp=await mkdtemp(path.join(tmpdir(),"aryanzz-downloader-server-smoke-"))
 const fakeYtDlp=path.join(temp,"fake-yt-dlp");
 const outputMp3=path.join(temp,"verified-output.mp3");
 const outputMp4=path.join(temp,"verified-output.mp4");
+const argsCapture=path.join(temp,"yt-dlp-args.jsonl");
 let server;
 
 async function freePort(){
@@ -46,7 +47,9 @@ assert.match(dockerfile,/yt-dlp-ejs/,"Render backend must install yt-dlp-ejs for
 
 const fakeScript=`#!/usr/bin/env node
 const {spawnSync}=require("node:child_process");
+const fs=require("node:fs");
 const args=process.argv.slice(2);
+fs.appendFileSync(process.env.ARGV_CAPTURE_PATH,JSON.stringify(args)+String.fromCharCode(10));
 if(args[0]!=="--no-js-runtimes"||args[1]!=="--js-runtimes"||args[2]!=="node"){
   console.error("yt-dlp must use the configured Node.js JavaScript runtime");
   process.exit(2);
@@ -79,7 +82,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   const port=await freePort();
   server=spawn(process.execPath,["server/index.js"],{
     cwd:root,
-    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,YTDLP_JS_RUNTIME:"node",ALLOWED_ORIGINS:"*"},
+    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,YTDLP_JS_RUNTIME:"node",ARGV_CAPTURE_PATH:argsCapture,ALLOWED_ORIGINS:"*"},
     stdio:["ignore","pipe","pipe"]
   });
   let stdout="",stderr="";
@@ -87,6 +90,11 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   server.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-4000)});
   const base="http://127.0.0.1:"+port;
   await waitForServer(base,server);
+  // Health probes (including Render's periodic check) must not exhaust the API quota.
+  for(let i=0;i<12;i++){
+    const health=await fetch(base+"/api/health");
+    assert.equal(health.status,200,"Public health probes must remain available without rate-limit consumption");
+  }
 
   const infoResponse=await fetch(base+"/api/info",{
     method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
@@ -98,15 +106,29 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   assert.equal(info.audioAvailable,true);
   assert.deepEqual(info.formats.map(item=>item.height),[480,720]);
 
-  const mp3Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio",title:"ARYANZZ Test Clip"}),{
+  const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
+  assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
+  const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
     headers:{authorization:"Bearer "+token}
   });
-  assert.equal(mp3Response.status,200,await mp3Response.clone().text());
-  assert.match(mp3Response.headers.get("content-type")||"",/audio\/mpeg/i);
-  assert.match(String(mp3Response.headers.get("content-disposition")||""),/\.mp3/i);
-  await writeFile(outputMp3,new Uint8Array(await mp3Response.arrayBuffer()));
-  assert.ok((await readFile(outputMp3)).length>1000,"MP3 output must contain real audio bytes");
-  assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
+  assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
+
+  for(const bitrate of [128,192,256,320]){
+    const mp3Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio",bitrate:String(bitrate),title:"ARYANZZ Test Clip"}),{
+      headers:{authorization:"Bearer "+token}
+    });
+    assert.equal(mp3Response.status,200,await mp3Response.clone().text());
+    assert.match(mp3Response.headers.get("content-type")||"",/audio\/mpeg/i);
+    assert.match(String(mp3Response.headers.get("content-disposition")||""),/\.mp3/i);
+    const args=(await readFile(argsCapture,"utf8")).trim().split(/\r?\n/).map(line=>JSON.parse(line)).at(-1);
+    const qualityIndex=args.indexOf("--audio-quality");
+    assert.ok(qualityIndex>=0,"yt-dlp must receive an explicit MP3 bitrate");
+    assert.equal(args[qualityIndex+1],bitrate+"K","Selected MP3 bitrate must reach yt-dlp");
+    assert.equal(args[args.indexOf("--format")+1],"bestaudio/best","MP3 conversion must fetch audio only");
+    await writeFile(outputMp3,new Uint8Array(await mp3Response.arrayBuffer()));
+    assert.ok((await readFile(outputMp3)).length>1000,"MP3 output must contain real audio bytes");
+    assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
+  }
 
   const mp4Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"video",quality:"720",title:"ARYANZZ Test Clip"}),{
     headers:{authorization:"Bearer "+token}
@@ -118,12 +140,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   assert.ok((await readFile(outputMp4)).length>1000,"MP4 output must contain real video/audio bytes");
   assert.match(probe(outputMp4),/mp4|mov/i,"MP4 output must be recognized by ffprobe");
 
-  const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
-  assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
-  const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
-    headers:{authorization:"Bearer "+token}
-  });
-  assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
+
 
   console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
 }finally{
