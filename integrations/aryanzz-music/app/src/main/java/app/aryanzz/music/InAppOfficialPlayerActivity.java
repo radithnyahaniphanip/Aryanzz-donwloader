@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
  *
  * This activity never extracts or downloads provider media. YouTube catalogue
  * items are played with the visible, official YouTube embedded player inside ARYANZZ.
- * Apple Music pages are loaded from Apple's own domain and retain Apple's account, subscription,
- * region and playback restrictions.
+ * Apple Music pages are loaded from Apple's own domain; playback remains subject to account,
+ * subscription, region and playback restrictions.
  */
 public final class InAppOfficialPlayerActivity extends ComponentActivity {
     public static final String EXTRA_URL = "app.aryanzz.music.extra.URL";
