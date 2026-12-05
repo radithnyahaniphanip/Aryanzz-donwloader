@@ -26,9 +26,10 @@ app.use(cors({ origin(origin, cb) {
   return cb(new Error("Origin tidak diizinkan"));
 } }));
 app.use(express.json({ limit: "20kb" }));
+const API_RATE_LIMIT = Math.min(60, Math.max(8, Number(process.env.PLATFORM_RATE_LIMIT) || 30));
 app.use("/api", rateLimit({
   windowMs: 60_000,
-  limit: 8,
+  limit: API_RATE_LIMIT,
   standardHeaders: true,
   legacyHeaders: false,
   // Public health checks must not consume the small budget reserved for actual media work.
