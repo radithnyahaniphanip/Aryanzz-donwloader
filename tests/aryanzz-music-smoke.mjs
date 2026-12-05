@@ -34,6 +34,9 @@ assert.ok(main.includes("YOUR SOUND, YOUR SPACE"));
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
+assert.ok(playbackSmoke.includes('wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout"')
+  &&playbackSmoke.includes('wait_for_node(text_fragment="Beranda", class_name="android.widget.LinearLayout"'),
+  "Android emulator navigation smoke must target the accessible clickable navigation cells.");
 assert.ok(main.includes("cell.setContentDescription(item[1])") && main.includes("cell.setFocusable(true)"),
   "Bottom navigation items must expose stable accessibility descriptions for TalkBack and emulator automation.");
 assert.ok(!main.includes("PURPLE"));
