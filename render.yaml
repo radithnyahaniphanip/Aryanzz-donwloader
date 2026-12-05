@@ -9,4 +9,4 @@ services:
       - key: PLATFORM_API_TOKEN
         sync: false
       - key: ALLOWED_ORIGINS
-        value: https://aryanzz-donwloader.radithnyahaniphanip.workers.dev
+        value: https://aryanzz-donwloader.aryanz.workers.dev
