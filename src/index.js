@@ -1408,11 +1408,15 @@ async function platformStatus(env){
   const dedicated=platforms.filter(platform=>platform.extractorStatus==="dedicated").length;
   const configured=platformBackendConfigured(env);
   const scraprConfigured=scraprBridgeConfigured(env);
+  const scraprTokenConfigured=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
+  const railwayYoutubeBackendConfigured=scraprConfigured&&scraprTokenConfigured;
   return json({
-    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":"public-community-api",mode:configured?"hybrid":"zero-server",
-    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":"Cloudflare Worker + public free community extractor",
-    selfHostedDownloader:configured,platformBackendConfigured:configured,
-    scraprBridge:{configured:scraprConfigured,tokenConfigured:String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24},
+    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":railwayYoutubeBackendConfigured?"railway-scrapr-ytdlp":"public-community-api",
+    mode:configured?"hybrid":railwayYoutubeBackendConfigured?"railway-ytdlp-fallback":"zero-server",
+    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":railwayYoutubeBackendConfigured?"Railway yt-dlp + FFmpeg melalui Scrapr Bridge · fallback YouTube":"Cloudflare Worker + public free community extractor",
+    selfHostedDownloader:configured||railwayYoutubeBackendConfigured,platformBackendConfigured:configured,
+    youtubeServerBackendConfigured:railwayYoutubeBackendConfigured,
+    scraprBridge:{configured:scraprConfigured,tokenConfigured:scraprTokenConfigured,youtubeMp4:railwayYoutubeBackendConfigured,youtubeMp3:railwayYoutubeBackendConfigured},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
