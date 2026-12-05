@@ -27,7 +27,7 @@ export function scraprBridgeOrigin(env) {
 }
 
 export function scraprBridgeConfigured(env) {
-  return Boolean(scaprBridgeOrigin(env));
+  return Boolean(scraprBridgeOrigin(env));
 }
 
 export async function scraprBridgeRequest(env, path, options = {}) {
