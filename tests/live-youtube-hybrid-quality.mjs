@@ -46,16 +46,59 @@ async function probeFormat(format, info) {
   };
 }
 async function downloadTrack(format, info, maxBytes) {
-  const response = await fetch(fileRoute(format, info, false), { cache: "no-store", signal: timeout(180000) });
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error("HTTP " + response.status + ": " + String(data.error || "Track download failed").slice(0, 220));
+  // Mirror the browser downloader: media providers may allow a 1 MiB range
+  // request while rejecting a single un-ranged full-file request.
+  const probe = await probeFormat(format, info);
+  const total = Number(probe.totalBytes) || Number(format.sizeBytes) || 0;
+  if (!total) throw new Error("Provider did not report a verifiable total media size.");
+  if (total > maxBytes) throw new Error("Track " + total + " bytes exceeds the " + maxBytes + " byte live-QA cap.");
+  const target = fileRoute(format, info, false);
+  const chunkSize = 1024 * 1024;
+  const ranges = [];
+  for (let start = 0; start < total; start += chunkSize) {
+    const end = Math.min(total - 1, start + chunkSize - 1);
+    ranges.push({ start, end, expected: end - start + 1 });
   }
-  const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > maxBytes) throw new Error("Track " + declared + " bytes exceeds the " + maxBytes + " byte live-QA cap.");
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > maxBytes) throw new Error("Downloaded track is empty or exceeds the live-QA cap.");
-  return bytes;
+  const chunks = new Array(ranges.length);
+  const queue = ranges.map((range, index) => ({ ...range, index }));
+  let next = 0, failure = null;
+  const worker = async () => {
+    while (!failure) {
+      const item = queue[next++];
+      if (!item) return;
+      try {
+        const response = await fetch(target, {
+          headers: { Range: "bytes=" + item.start + "-" + item.end },
+          cache: "no-store",
+          signal: timeout(45000)
+        });
+        if (response.status !== 206) {
+          const data = await response.json().catch(() => ({}));
+          throw new Error("HTTP " + response.status + ": " + String(data.error || "Range download failed").slice(0, 180));
+        }
+        const expectedRange = "bytes " + item.start + "-" + item.end + "/" + total;
+        if (response.headers.get("content-range") !== expectedRange) throw new Error("Provider returned an incorrect Content-Range.");
+        const bytes = Buffer.from(await response.arrayBuffer());
+        if (bytes.length !== item.expected) throw new Error("Provider returned an incomplete media chunk.");
+        chunks[item.index] = bytes;
+      } catch (error) {
+        failure = error;
+        throw error;
+      }
+    }
+  };
+  const settled = await Promise.allSettled(Array.from({ length: Math.min(5, queue.length) }, () => worker()));
+  const rejected = settled.find(item => item.status === "rejected");
+  if (rejected) throw rejected.reason;
+  const output = Buffer.allocUnsafe(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    if (!chunk) throw new Error("A media range was missing.");
+    chunk.copy(output, offset);
+    offset += chunk.length;
+  }
+  if (offset !== total || output.length > maxBytes) throw new Error("Downloaded track is incomplete or exceeds the live-QA cap.");
+  return output;
 }
 function ffprobe(path) {
   const run = spawnSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", path], { encoding: "utf8", timeout: 30000, maxBuffer: 2 * 1024 * 1024 });
