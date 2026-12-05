@@ -578,7 +578,7 @@ async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   if(!response.ok)throw new Error("Halaman SnackVideo menjawab HTTP "+response.status+".");
   const finalUrl=response.url||rawUrl;
   const finalHost=new URL(finalUrl).hostname.toLowerCase();
-  if(!/(^|\.)(snackvideo\.com|kwai\.com|kuaishou\.com)$/.test(finalHost))throw new Error("Redirect keluar dari domain SnackVideo/Kwai ditolak.");
+  if(!/(^|\.)(snackvideo\.com|kwai\.com|kuaishou\.com|kwai\.net)$/.test(finalHost))throw new Error("Redirect keluar dari domain SnackVideo/Kwai ditolak.");
   let html=await response.text();
   if(html.length>5000000)html=html.slice(0,5000000);
   const decoded=html.replaceAll("\\/","/").replaceAll("&amp;","&").replaceAll("\\u002F","/").replaceAll("\\u002f","/").replaceAll("\\u0026","&").replaceAll("\\u003D","=").replaceAll("\\u003d","=");
