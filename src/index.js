@@ -507,7 +507,10 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
     const data=resolved.data;
     const rawDownloads=Array.isArray(data.downloads)?data.downloads:[];
     const fallbackItems=Array.isArray(data.items)?data.items:[];
-    const sourceItems=rawDownloads.length?rawDownloads:fallbackItems;
+    const sourceItems=[...(rawDownloads.length?rawDownloads:fallbackItems)];
+    if(data.url&&!sourceItems.some(item=>String(item?.url||"")===String(data.url))){
+      sourceItems.push({url:data.url,type:data.type||"video",quality:"Original"});
+    }
     const media=[];
     for(const item of sourceItems.slice(0,30)){
       const url=String(item?.url||"").trim();
