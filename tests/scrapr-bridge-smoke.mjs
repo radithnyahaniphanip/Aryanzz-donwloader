@@ -9,6 +9,12 @@ assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.exa
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
 assert.equal(scraprBridgeConfigured({}),false);
 assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
+const missingTokenStatus=await scraprBridgeStatus({SCRAPR_BRIDGE_URL:"https://scrapr.example"});
+assert.equal(missingTokenStatus.configured,true);
+assert.equal(missingTokenStatus.tokenConfigured,false);
+assert.equal(missingTokenStatus.online,false);
+assert.equal((await scraprBridgeCatalog({SCRAPR_BRIDGE_URL:"https://scrapr.example"},{refresh:true})).ok,false);
+
 const methodRows=[
  {method:"tiktok.snaptik",group:"tiktok",inputType:"url",enabled:true},
  {method:"tiktok.search",group:"tiktok",inputType:"query",enabled:true},
