@@ -901,24 +901,20 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildSettingsPage() {
         LinearLayout view = column();
-        TextView eyebrow = text("PREFERENCES", 10, MUTED, true);
-        eyebrow.setLetterSpacing(0.16f);
-        view.addView(eyebrow);
-        view.addView(serifText("Pengaturan", 31, TEXT, false));
-        view.addView(text("Atur pengalaman mendengarkanmu.", 12, MUTED, false));
-        addProfileAction(view, "◐", "Tampilan", "Tema gelap premium aktif", () ->
-                toast("Tema gelap ARYANZZ Music sedang digunakan."));
-        addProfileAction(view, "♫", "Pemutar dan audio", "Equalizer dan kontrol suara", this::showEqualizer);
-        addProfileAction(view, "▣", "Penyimpanan", "File asli tetap berada di perangkat", () ->
-                toast(library.size() + " lagu tersimpan di pustaka."));
-        addProfileAction(view, "♧", "Privasi", "Tidak memerlukan akun untuk memutar musik", () ->
+        view.addView(serifText("Pengaturan", 28, TEXT, true));
+        addProfileAction(view, "◐", "Tampilan", "Tema gelap", () ->
+                toast("Tema gelap aktif."));
+        addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
+        addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
+                toast(library.size() + " lagu di pustaka."));
+        addProfileAction(view, "♧", "Privasi", "Pengaturan data", () ->
                 new AlertDialog.Builder(this).setTitle("Privasi")
                         .setMessage("Audio lokal tetap berada di perangkat. ARYANZZ Music tidak meminta akses kontak, kamera, mikrofon, atau lokasi.")
                         .setPositiveButton("Tutup", null).show());
-        addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
-        addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
+        addProfileAction(view, "♫", "Lirik", "Cari lirik", this::showLyrics);
+        addProfileAction(view, "◈", "Tentang", "ARYANZZ Music", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("ARYANZZ Music menggabungkan penemuan katalog YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan audio lokal. Katalog terbuka menampilkan atribusi serta tautan lisensi. Lagu YouTube Music tanpa stream resmi dibuka melalui pemutar YouTube Music; lagu komersial mengikuti akun dan ketentuan penyedia.")
+                        .setMessage("ARYANZZ Music menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -1063,57 +1059,54 @@ public final class MainActivity extends ComponentActivity {
         view.addView(controls, cp);
 
         LinearLayout more = row();
-        TextView lyrics = pill("♫  Lirik", PANEL, TEXT);
-        TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥ Disukai" : "♡ Favorit", PANEL, TEXT);
-        TextView add = pill("＋ Playlist", PANEL, TEXT);
-        TextView source = pill("ⓘ Info", PANEL, TEXT);
-        boolean hasSource = currentTrack.sourceUrl != null && currentTrack.sourceUrl.startsWith("https://");
-        for (TextView action : new TextView[]{lyrics, favorite, add, source}) {
+        more.setGravity(Gravity.CENTER);
+        TextView lyrics = pill("♫", PANEL, TEXT);
+        TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥" : "♡", PANEL, TEXT);
+        TextView add = pill("+", PANEL, TEXT);
+        TextView source = pill("ⓘ", PANEL, TEXT);
+        TextView moreOptions = pill("⋯", PANEL, TEXT);
+        for (TextView action : new TextView[]{lyrics, favorite, add, source, moreOptions}) {
+            action.setTextSize(17);
             action.setBackground(outlined(PANEL, LINE, 15));
-        }
-        more.addView(lyrics, new LinearLayout.LayoutParams(0, dp(43), 1));
-        for (TextView action : new TextView[]{favorite, add, source}) {
-            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(43), 1);
-            actionParams.setMargins(dp(6), 0, 0, 0);
+            action.setContentDescription(action == lyrics ? "Lirik"
+                    : action == favorite ? "Favorit"
+                    : action == add ? "Tambah ke playlist"
+                    : action == source ? "Info sumber" : "Kontrol lainnya");
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(44), 1);
+            actionParams.setMargins(dp(4), 0, dp(4), 0);
             more.addView(action, actionParams);
         }
+        boolean hasSource = currentTrack.sourceUrl != null && currentTrack.sourceUrl.startsWith("https://");
         source.setVisibility(hasSource ? View.VISIBLE : View.GONE);
-        view.addView(more);
-        LinearLayout advanced = row();
-        advanced.setGravity(Gravity.CENTER);
-        TextView queue = pill("☷  Antrean", PANEL_ALT, TEXT);
-        TextView speed = pill(playbackSpeedLabel(controller == null ? 1f : controller.getPlaybackParameters().speed), PANEL_ALT, TEXT);
-        nowSpeedButton = speed;
-        speed.setContentDescription("Kecepatan pemutaran " + speed.getText());
-        TextView timer = pill("◷  Timer", PANEL_ALT, TEXT);
-        TextView volume = pill("◖  Volume", PANEL_ALT, TEXT);
-        TextView eq = pill("♫  EQ", PANEL_ALT, TEXT);
-        for (TextView action : new TextView[]{queue, speed, timer, volume, eq}) {
-            action.setTextSize(10);
-            action.setPadding(dp(5), dp(8), dp(5), dp(8));
-            action.setBackground(glassCard(
-                    Color.argb(218, 28, 43, 65), Color.argb(208, 13, 22, 39),
-                    Color.argb(90, 110, 200, 240), 13));
-            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(42), 1);
-            actionParams.setMargins(dp(3), dp(10), dp(3), 0);
-            advanced.addView(action, actionParams);
-        }
-        queue.setOnClickListener(v -> showQueueDialog());
-        speed.setOnClickListener(v -> showPlaybackSpeedDialog());
-        timer.setOnClickListener(v -> showSleepTimerDialog());
-        volume.setOnClickListener(v -> showVolumeDialog());
-        eq.setOnClickListener(v -> showEqualizer());
-        LinearLayout.LayoutParams advancedParams = new LinearLayout.LayoutParams(-1, -2);
-        advancedParams.setMargins(dp(1), 0, dp(1), dp(3));
-        view.addView(advanced, advancedParams);
+        LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
+        moreParams.setMargins(0, dp(9), 0, 0);
+        view.addView(more, moreParams);
         lyrics.setOnClickListener(v -> showLyrics());
         favorite.setOnClickListener(v -> { toggleFavorite(currentTrack); showPage("now"); });
         add.setOnClickListener(v -> showAddToPlaylistDialog(currentTrack));
         source.setOnClickListener(v -> showTrackSourceInfo(currentTrack));
+        moreOptions.setOnClickListener(v -> showPlayerMoreDialog());
         updateNowPlayButton();
         updateNowPlayingProgress();
         updatePlaybackAnimations();
         return view;
+    }
+
+    private void showPlayerMoreDialog() {
+        String[] actions = {"Antrean", "Kecepatan", "Timer tidur", "Volume", "Equalizer"};
+        new AlertDialog.Builder(this)
+                .setTitle("Kontrol pemutar")
+                .setItems(actions, (dialog, which) -> {
+                    switch (which) {
+                        case 0: showQueueDialog(); break;
+                        case 1: showPlaybackSpeedDialog(); break;
+                        case 2: showSleepTimerDialog(); break;
+                        case 3: showVolumeDialog(); break;
+                        case 4: showEqualizer(); break;
+                        default: break;
+                    }
+                })
+                .show();
     }
 
     private LinearLayout horizontalTrackCard(MusicTrack track, List<MusicTrack> queue) {
