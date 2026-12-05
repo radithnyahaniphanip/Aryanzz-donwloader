@@ -142,7 +142,10 @@ jobs:
           node tests/aryanzz-music-smoke.mjs
           node --check public/music-web.js
           node tests/aryanzz-music-web-smoke.mjs
+          node --check tests/live-search-playlist-smoke.mjs
           node --check tests/live-youtube-scrapr-backend.mjs
+          node --check tests/live-youtube-hybrid-quality.mjs
+          node tests/youtube-quality-regression.mjs
           node tests/arya-glass-bento-smoke.mjs
           node tests/self-hosted-downloader-server-smoke.mjs
           node tests/donghua-api-smoke.mjs
@@ -160,6 +163,13 @@ jobs:
         env:
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
         run: node tests/aryanzz-music-web-browser-smoke.mjs
+      - name: Verify live video, audio, image and playlist search
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-search-playlist-smoke.mjs
       - name: Verify live Railway YouTube MP4 and MP3 backend
         if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2'
         continue-on-error: true
@@ -167,6 +177,13 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-youtube-scrapr-backend.mjs
+      - name: Verify live YouTube MP4 qualities from 480p through 8K
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'feature/aryanzz-music-web-player-v2'
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/live-youtube-hybrid-quality.mjs
       - name: Run Shiro identity and prompt-security regressions
         if: always()
         run: |
