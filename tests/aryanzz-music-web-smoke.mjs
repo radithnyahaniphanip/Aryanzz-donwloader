@@ -26,7 +26,7 @@ for (const source of [
 
 assert.ok(html.includes('name="robots" content="noindex,nofollow"'),
   "Music web preview must stay out of public search indexing.");
-assert.ok(html.includes("PRIVATE PREVIEW"), "Preview status must be visible.");
+assert.ok(html.includes("UNLISTED PREVIEW"), "Unlisted preview status must be visible.");
 assert.ok(html.includes('id="audioPlayer"'), "A native audio element is required.");
 assert.ok(js.includes("https://www.youtube-nocookie.com/embed/"),
   "YouTube must use its official in-page embed.");
