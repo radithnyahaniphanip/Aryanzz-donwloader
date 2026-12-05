@@ -18,9 +18,9 @@ Use a Node.js 20+ web service (Render, another container host or VPS). Set its r
 3. Start the service: node server.cjs. Expose the Node host through HTTPS. GET /health returns ok:true and a count of actual callable methods.
 4. Configure SCRAPR_BRIDGE_URL as the public Railway HTTPS origin and SCRAPR_BRIDGE_TOKEN as a Cloudflare Worker Secret. The token must match the Railway service variable. Do not put secrets in HTML, JavaScript, GitHub files or screenshots.
 5. Deploy ARYANZZ Worker as usual. The existing deployment uses --keep-vars.
-6. Open Pusat Alat > Scrapr Hub and select Perbarui status.
+6. Check the bridge from the Worker with GET /api/scrapr/status. GET /api/scrapr/catalog lists the authenticated methods; pasted-link extraction uses the bridge automatically as a fallback when a dedicated provider cannot resolve the platform.
 
-No working Railway Node host = NO WORKING Scrapr extractor. The new menu shows its not-connected state instead of inventing results. This change does not deploy a Node server automatically.
+No working Railway Node host = NO WORKING Scrapr extractor. The Worker reports a disconnected bridge instead of inventing results. This change does not deploy a Node server automatically.
 
 ## API
 
