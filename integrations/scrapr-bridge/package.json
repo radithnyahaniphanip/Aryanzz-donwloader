@@ -1,0 +1,16 @@
+{
+  "name": "aryanzz-scrapr-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Optional Node.js provider bridge for ARYANZZ V2 using the MIT licensed @coflyn/scrapr package",
+  "type": "commonjs",
+  "main": "server.cjs",
+  "scripts": {
+    "start": "node server.cjs",
+    "test": "node ../../tests/scrapr-bridge-smoke.mjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@coflyn/scrapr": "1.4.0"
+  }
+}
