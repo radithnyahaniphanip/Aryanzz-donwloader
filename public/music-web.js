@@ -1,0 +1,848 @@
+(() => {
+  "use strict";
+
+  const $ = id => document.getElementById(id);
+  const AUDIO = $("audioPlayer");
+  const STORE = {
+    favorites: "aryanzz.music.web.favorites.v1",
+    playlists: "aryanzz.music.web.playlists.v1",
+    history: "aryanzz.music.web.history.v1"
+  };
+  const state = {
+    source: "all",
+    view: "discover",
+    results: [],
+    queue: [],
+    current: null,
+    currentIndex: -1,
+    favorites: readStore(STORE.favorites, []),
+    playlists: readStore(STORE.playlists, {}),
+    history: readStore(STORE.history, []),
+    repeat: false,
+    shuffle: false,
+    lyrics: [],
+    lyricMode: "none",
+    activeLyricIndex: -1,
+    toastTimer: 0,
+    searchGeneration: 0
+  };
+
+  function readStore(key, fallback) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key) || "null");
+      return value == null ? fallback : value;
+    } catch { return fallback; }
+  }
+  function writeStore(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); }
+    catch { toast("Penyimpanan lokal penuh atau tidak tersedia."); }
+  }
+  function text(value, limit = 220) {
+    return String(value == null ? "" : value).replace(/\s+/g, " ").trim().slice(0, limit);
+  }
+  function secureUrl(value) {
+    try {
+      const url = new URL(String(value || ""));
+      if (url.protocol !== "https:" || url.username || url.password) return "";
+      return url.href;
+    } catch { return ""; }
+  }
+  function safeStreamUrl(value, local = false) {
+    const raw = String(value || "");
+    if (local && raw.startsWith("blob:")) return raw;
+    return secureUrl(raw);
+  }
+  function encode(value) { return encodeURIComponent(String(value || "")); }
+  function timeLabel(seconds) {
+    const n = Number(seconds);
+    if (!Number.isFinite(n) || n < 0) return "0:00";
+    const whole = Math.floor(n);
+    return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+  }
+  function toast(message) {
+    const box = $("toast");
+    box.textContent = text(message, 220);
+    box.classList.add("is-visible");
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => box.classList.remove("is-visible"), 2600);
+  }
+  async function fetchJson(url, options = {}, timeout = 14000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        headers: { accept: "application/json", ...(options.headers || {}) },
+        cache: "no-store"
+      });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return await response.json();
+    } finally { clearTimeout(timer); }
+  }
+  function makeTrack(data) {
+    return {
+      id: text(data.id || data.url || data.title, 160),
+      title: text(data.title || "Untitled", 180),
+      artist: text(data.artist || data.creator || data.channel || data.provider || "Unknown artist", 160),
+      artwork: secureUrl(data.artwork || data.thumbnail || ""),
+      source: text(data.source || "unknown", 32),
+      provider: text(data.provider || data.source || "Music source", 80),
+      streamUrl: safeStreamUrl(data.streamUrl || "", Boolean(data.local)),
+      sourceUrl: secureUrl(data.sourceUrl || data.url || ""),
+      embedUrl: secureUrl(data.embedUrl || ""),
+      duration: Math.max(0, Number(data.duration) || 0),
+      license: text(data.license || "", 90),
+      licenseUrl: secureUrl(data.licenseUrl || ""),
+      attribution: text(data.attribution || "", 500),
+      playable: Boolean(data.streamUrl || data.embedUrl),
+      kind: text(data.kind || "track", 30),
+      local: Boolean(data.local)
+    };
+  }
+  function trackKey(track) { return track.source + ":" + track.id; }
+  function isFavorite(track) {
+    return state.favorites.some(item => trackKey(item) === trackKey(track));
+  }
+  function safeYouTubeId(raw) {
+    try {
+      const url = new URL(String(raw || ""));
+      const host = url.hostname.toLowerCase();
+      if (host === "youtu.be" || host === "www.youtu.be") return url.pathname.split("/").filter(Boolean)[0] || "";
+      if (!["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(host)) return "";
+      if (url.pathname === "/watch") return url.searchParams.get("v") || "";
+      const parts = url.pathname.split("/").filter(Boolean);
+      if (["embed", "shorts", "live"].includes(parts[0])) return parts[1] || "";
+      return "";
+    } catch { return ""; }
+  }
+  function allowedLicense(code, licenseUrl) {
+    const value = String(code || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+    const url = String(licenseUrl || "").toLowerCase();
+    if (value === "cc0" || value === "publicdomain" || value === "public-domain") return true;
+    if (value === "by" || value === "ccby" || value === "by-sa" || value === "ccby-sa") return true;
+    return /creativecommons\.org\/licenses\/by(?:-sa)?\/|creativecommons\.org\/publicdomain\//.test(url)
+      && !/by-nc|by-nd|non.?commercial|no.?derivatives/.test(url);
+  }
+  function isArchiveLicense(value) {
+    const url = String(value || "").toLowerCase();
+    return /creativecommons\.org\/licenses\/by\/|creativecommons\.org\/licenses\/by-sa\/|creativecommons\.org\/publicdomain\//.test(url)
+      && !/by-nc|by-nd/.test(url);
+  }
+  function stripHtml(value) {
+    return text(String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " "), 400);
+  }
+
+  async function searchAudius(query, trending = false) {
+    const path = trending ? "/tracks/trending?limit=18" : "/tracks/search?query=" + encode(query) + "&limit=24&sort_method=relevant";
+    const hosts = ["https://api.audius.co/v1", "https://discoveryprovider.audius.co/v1"];
+    let lastError;
+    for (const host of hosts) {
+      try {
+        const payload = await fetchJson(host + path + (path.includes("?") ? "&" : "?") + "app_name=ARYANZZMusic");
+        const rows = Array.isArray(payload.data) ? payload.data : [];
+        const tracks = rows.filter(item => item && item.id && item.is_streamable !== false)
+          .map(item => {
+            const art = item.artwork || {};
+            const artwork = art._480x480 || art["480x480"] || art._150x150 || "";
+            const streamUrl = host + "/tracks/" + encode(item.id) + "/stream?app_name=ARYANZZMusic";
+            return makeTrack({
+              id: item.id, title: item.title, artist: item.user && (item.user.name || item.user.handle) || item.artist,
+              artwork, streamUrl, sourceUrl: item.permalink ? (String(item.permalink).startsWith("http") ? item.permalink : "https://audius.co" + item.permalink) : "",
+              duration: item.duration, source: "audius", provider: "Audius"
+            });
+          });
+        if (tracks.length) return tracks;
+      } catch (error) { lastError = error; }
+    }
+    if (lastError) throw lastError;
+    return [];
+  }
+
+  async function searchOpenverse(query) {
+    const url = "https://api.openverse.org/v1/audio/?q=" + encode(query) + "&category=music&filter_dead=true&page_size=16";
+    const payload = await fetchJson(url);
+    const rows = Array.isArray(payload.results) ? payload.results : [];
+    return rows.flatMap(item => {
+      const media = secureUrl(item.url);
+      const landing = secureUrl(item.foreign_landing_url);
+      const licenseUrl = secureUrl(item.license_url);
+      const license = text(item.license, 40);
+      if (!media || !landing || !licenseUrl || !allowedLicense(license, licenseUrl)) return [];
+      return [makeTrack({
+        id: item.id, title: item.title, artist: item.creator, artwork: item.thumbnail, streamUrl: media,
+        sourceUrl: landing, source: "openverse", provider: item.provider || item.source || "Openverse",
+        duration: Number(item.duration) || 0, license: (license.toUpperCase() + (item.license_version ? " " + item.license_version : "")),
+        licenseUrl, attribution: item.attribution
+      })];
+    });
+  }
+
+  async function searchArchive(query) {
+    const clean = text(query, 100).replace(/[^\p{L}\p{N} ]/gu, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return [];
+    const lucene = "mediatype:audio AND licenseurl:http* AND (title:\"" + clean + "\" OR creator:\"" + clean + "\" OR subject:\"" + clean + "\")";
+    const address = "https://archive.org/advancedsearch.php?q=" + encode(lucene)
+      + "&fl%5B%5D=identifier&fl%5B%5D=title&fl%5B%5D=creator&fl%5B%5D=licenseurl&fl%5B%5D=access-restricted-item&rows=8&page=1&output=json";
+    const payload = await fetchJson(address, {}, 18000);
+    const docs = payload.response && Array.isArray(payload.response.docs) ? payload.response.docs : [];
+    const candidates = docs.filter(doc => doc && doc.identifier && isArchiveLicense(Array.isArray(doc.licenseurl) ? doc.licenseurl[0] : doc.licenseurl)
+      && String(doc["access-restricted-item"] || "").toLowerCase() !== "true").slice(0, 6);
+    const rows = await Promise.allSettled(candidates.map(async doc => {
+      const id = String(doc.identifier);
+      const metadata = await fetchJson("https://archive.org/metadata/" + encode(id) + "/files?start=0&count=80", {}, 16000);
+      const files = Array.isArray(metadata.result) ? metadata.result : Array.isArray(metadata.files) ? metadata.files : [];
+      const playable = files.find(file => {
+        const name = String(file.name || "").toLowerCase();
+        const format = String(file.format || "").toLowerCase();
+        return /\.(mp3|m4a|ogg|oga|opus|flac|wav)$/i.test(name)
+          && !/sample|thumbnail|spectrogram/.test(name)
+          && !/metadata|archive bit torrent/.test(format);
+      });
+      if (!playable || !playable.name) return null;
+      const licenseUrl = secureUrl(Array.isArray(doc.licenseurl) ? doc.licenseurl[0] : doc.licenseurl);
+      return makeTrack({
+        id: id + ":" + playable.name, title: doc.title, artist: Array.isArray(doc.creator) ? doc.creator[0] : doc.creator,
+        artwork: "https://archive.org/services/img/" + encode(id),
+        streamUrl: "https://archive.org/download/" + encode(id) + "/" + encode(playable.name),
+        sourceUrl: "https://archive.org/details/" + encode(id), source: "archive", provider: "Internet Archive",
+        duration: Number(playable.length) || 0, license: "Open license", licenseUrl,
+        attribution: text(doc.title) + " — " + text(Array.isArray(doc.creator) ? doc.creator[0] : doc.creator) + ". Source: Internet Archive."
+      });
+    }));
+    return rows.filter(item => item.status === "fulfilled" && item.value).map(item => item.value);
+  }
+
+  async function searchWikimedia(query) {
+    const url = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch="
+      + encode("filetype:audio " + text(query, 100)) + "&gsrnamespace=6&gsrlimit=24&prop=imageinfo&iiprop=url%7Cextmetadata";
+    const payload = await fetchJson(url, {}, 16000);
+    const pages = payload.query && payload.query.pages ? Object.values(payload.query.pages) : [];
+    return pages.flatMap(page => {
+      const info = page.imageinfo && page.imageinfo[0];
+      if (!info) return [];
+      const media = secureUrl(info.url);
+      if (!/\.(mp3|m4a|ogg|oga|opus|flac|wav)(?:$|\?)/i.test(media)) return [];
+      const meta = info.extmetadata || {};
+      const license = stripHtml(meta.LicenseShortName && meta.LicenseShortName.value || "");
+      const licenseUrl = secureUrl(stripHtml(meta.LicenseUrl && meta.LicenseUrl.value || ""));
+      if (!allowedLicense(license, licenseUrl)) return [];
+      const title = stripHtml(meta.ObjectName && meta.ObjectName.value || page.title || "").replace(/^File:/i, "");
+      const artist = stripHtml(meta.Artist && meta.Artist.value || meta.Credit && meta.Credit.value || "Wikimedia contributor");
+      const pageId = page.pageid;
+      if (!title || !pageId) return [];
+      return [makeTrack({
+        id: "commons-" + pageId, title, artist, streamUrl: media,
+        sourceUrl: "https://commons.wikimedia.org/?curid=" + pageId, source: "wikimedia",
+        provider: "Wikimedia Commons", license, licenseUrl,
+        attribution: stripHtml(meta.Credit && meta.Credit.value || artist)
+      })];
+    }).slice(0, 16);
+  }
+
+  async function searchApple(query) {
+    const payload = await fetchJson("https://itunes.apple.com/search?term=" + encode(query) + "&entity=song&limit=18");
+    return (payload.results || []).flatMap(item => {
+      const sourceUrl = secureUrl(item.trackViewUrl);
+      if (!sourceUrl) return [];
+      const parsed = new URL(sourceUrl);
+      if (!/(^|\.)music\.apple\.com$|(^|\.)itunes\.apple\.com$/.test(parsed.hostname)) return [];
+      const embedUrl = "https://embed.music.apple.com" + parsed.pathname + parsed.search;
+      const artwork = String(item.artworkUrl100 || "").replace(/100x100bb/i, "600x600bb");
+      return [makeTrack({
+        id: item.trackId || sourceUrl, title: item.trackName, artist: item.artistName,
+        artwork, sourceUrl, embedUrl, source: "apple", provider: "Apple Music",
+        duration: Math.round((Number(item.trackTimeMillis) || 0) / 1000)
+      })];
+    });
+  }
+
+  async function searchSpotify(query) {
+    const payload = await fetchJson("/api/music/search?query=" + encode(query), { credentials: "same-origin" });
+    const rows = Array.isArray(payload.results) ? payload.results : Array.isArray(payload.items) ? payload.items : [];
+    return rows.flatMap(item => {
+      const sourceUrl = secureUrl(item.url);
+      if (!sourceUrl) return [];
+      const parsed = new URL(sourceUrl);
+      if (parsed.hostname !== "open.spotify.com") return [];
+      const match = parsed.pathname.match(/\/track\/([A-Za-z0-9]{22})/);
+      if (!match) return [];
+      const embedUrl = "https://open.spotify.com/embed/track/" + match[1] + "?theme=0";
+      return [makeTrack({
+        id: match[1], title: item.title, artist: item.artist || item.channel || "Spotify",
+        artwork: item.thumbnail, sourceUrl, embedUrl, source: "spotify", provider: "Spotify",
+        duration: Number(item.duration) || 0
+      })];
+    });
+  }
+
+  async function searchYouTube(query) {
+    const payload = await fetchJson("/api/social/search", {
+      method: "POST", credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ platform: "youtube", query: query, mediaType: "video" })
+    }, 18000);
+    const rows = Array.isArray(payload.results) ? payload.results : Array.isArray(payload.items) ? payload.items : [];
+    return rows.flatMap(item => {
+      const sourceUrl = secureUrl(item.url);
+      const id = safeYouTubeId(sourceUrl);
+      if (!id) return [];
+      return [makeTrack({
+        id, title: item.title, artist: item.channel || "YouTube",
+        artwork: item.thumbnail || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
+        sourceUrl, embedUrl: "https://www.youtube-nocookie.com/embed/" + id + "?playsinline=1&controls=1&rel=0",
+        source: "youtube", provider: "YouTube official player", kind: "video"
+      })];
+    });
+  }
+
+  function sourceTasks(query) {
+    const tasks = {
+      audius: () => searchAudius(query),
+      openverse: () => searchOpenverse(query),
+      archive: () => searchArchive(query),
+      wikimedia: () => searchWikimedia(query),
+      apple: () => searchApple(query),
+      spotify: () => searchSpotify(query),
+      youtube: () => searchYouTube(query)
+    };
+    if (state.source !== "all") return [[state.source, tasks[state.source]]];
+    return Object.entries(tasks);
+  }
+
+  async function runSearch(query) {
+    const clean = text(query, 120);
+    if (clean.length < 2) { toast("Masukkan minimal dua karakter untuk mencari."); return; }
+    const generation = ++state.searchGeneration;
+    state.view = "search";
+    state.results = [];
+    setViewLabels("search");
+    renderResults();
+    $("searchStatus").textContent = "Mencari di " + (state.source === "all" ? "semua katalog" : state.source) + "…";
+    const tasks = sourceTasks(clean);
+    const settled = await Promise.allSettled(tasks.map(async ([source, task]) => ({ source, rows: await task() })));
+    if (generation !== state.searchGeneration) return;
+    const collected = [];
+    const failures = [];
+    for (let i = 0; i < settled.length; i++) {
+      const item = settled[i];
+      if (item.status === "fulfilled") collected.push(...item.value.rows);
+      else failures.push(tasks[i][0]);
+    }
+    const unique = new Map();
+    for (const track of collected) {
+      const key = trackKey(track);
+      if (!unique.has(key)) unique.set(key, track);
+    }
+    state.results = Array.from(unique.values()).sort((a, b) => Number(b.playable && b.streamUrl) - Number(a.playable && a.streamUrl));
+    $("searchStatus").textContent = state.results.length
+      ? state.results.length + " hasil ditemukan." + (failures.length ? " Sebagian sumber sedang tidak tersedia: " + failures.join(", ") + "." : "")
+      : "Belum ada hasil yang dapat ditampilkan. Coba kata kunci lain atau pilih sumber berbeda.";
+    $("resultsTitle").textContent = "Hasil untuk “" + clean + "”";
+    renderResults();
+  }
+
+  async function loadDiscover() {
+    const generation = ++state.searchGeneration;
+    state.view = "discover";
+    setViewLabels("discover");
+    $("searchStatus").textContent = "Memuat pilihan musik…";
+    const settled = await Promise.allSettled([
+      searchAudius("", true),
+      searchOpenverse("instrumental music")
+    ]);
+    if (generation !== state.searchGeneration) return;
+    const rows = [];
+    for (const item of settled) if (item.status === "fulfilled") rows.push(...item.value);
+    const unique = new Map();
+    rows.forEach(track => { if (!unique.has(trackKey(track))) unique.set(trackKey(track), track); });
+    state.results = Array.from(unique.values());
+    $("searchStatus").textContent = state.results.length
+      ? "Pilihan musik independen dan audio berlisensi terbuka."
+      : "Katalog belum merespons. Gunakan pencarian untuk mencoba lagi.";
+    $("resultsTitle").textContent = "Pilihan untuk dijelajahi";
+    renderResults();
+  }
+
+  function setViewLabels(view) {
+    const labels = {
+      discover: ["DISCOVER", "Temukan musik"],
+      search: ["SEARCH", "Hasil pencarian"],
+      favorites: ["YOUR LIBRARY", "Favorit"],
+      playlists: ["YOUR PLAYLISTS", "Playlist"],
+      queue: ["UP NEXT", "Antrean"]
+    };
+    const item = labels[view] || labels.discover;
+    $("viewEyebrow").textContent = item[0];
+    $("viewTitle").textContent = item[1];
+    document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("is-active", button.dataset.view === view));
+    $("featureGrid").hidden = view !== "discover";
+  }
+
+  function renderResults() {
+    const root = $("results");
+    root.replaceChildren();
+    let rows = state.results;
+    if (state.view === "favorites") rows = state.favorites;
+    if (state.view === "queue") rows = state.queue;
+    if (state.view === "playlists") {
+      renderPlaylists(root);
+      $("resultCount").textContent = Object.keys(state.playlists).length + " playlist";
+      return;
+    }
+    $("resultCount").textContent = rows.length + " hasil";
+    if (!rows.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      const icon = document.createElement("span"); icon.textContent = "♫";
+      const title = document.createElement("strong");
+      const description = document.createElement("p");
+      if (state.view === "favorites") {
+        title.textContent = "Belum ada favorit"; description.textContent = "Simpan lagu dengan tombol ♡ untuk menemukannya lagi.";
+      } else if (state.view === "queue") {
+        title.textContent = "Antrean masih kosong"; description.textContent = "Tambahkan lagu dari hasil pencarian.";
+      } else {
+        title.textContent = "Belum ada hasil"; description.textContent = "Cari judul lagu atau pilih katalog di atas.";
+      }
+      empty.append(icon, title, description); root.append(empty); return;
+    }
+    rows.forEach(track => root.append(renderTrackCard(track)));
+  }
+
+  function renderPlaylists(root) {
+    const names = Object.keys(state.playlists);
+    if (!names.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+      const icon = document.createElement("span"); icon.textContent = "▤";
+      const title = document.createElement("strong"); title.textContent = "Belum ada playlist";
+      const description = document.createElement("p"); description.textContent = "Putar lagu, lalu gunakan tombol Playlist untuk membuat koleksi.";
+      empty.append(icon, title, description); root.append(empty); return;
+    }
+    names.forEach(name => {
+      const card = document.createElement("article"); card.className = "track-card playlist-card";
+      const art = document.createElement("div"); art.className = "track-art"; art.textContent = "▤";
+      const info = document.createElement("div"); info.className = "track-info";
+      const title = document.createElement("strong"); title.textContent = name;
+      const desc = document.createElement("p"); desc.textContent = state.playlists[name].length + " lagu";
+      info.append(title, desc);
+      const actions = document.createElement("div"); actions.className = "track-actions";
+      const play = document.createElement("button"); play.type = "button"; play.textContent = "Buka";
+      play.addEventListener("click", () => {
+        state.results = state.playlists[name];
+        state.view = "playlist-detail";
+        $("viewEyebrow").textContent = "PLAYLIST";
+        $("viewTitle").textContent = name;
+        $("resultsTitle").textContent = name;
+        renderResultsForRows(state.playlists[name]);
+      });
+      const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "Hapus";
+      remove.addEventListener("click", () => {
+        if (!confirm("Hapus playlist “" + name + "”?")) return;
+        delete state.playlists[name]; writeStore(STORE.playlists, state.playlists); updateCounts(); renderResults();
+      });
+      actions.append(play, remove); card.append(art, info, actions); root.append(card);
+    });
+  }
+
+  function renderResultsForRows(rows) {
+    const root = $("results"); root.replaceChildren();
+    $("resultCount").textContent = rows.length + " lagu";
+    if (!rows.length) { renderResults(); return; }
+    rows.forEach(track => root.append(renderTrackCard(track)));
+  }
+
+  function renderTrackCard(track) {
+    const card = document.createElement("article"); card.className = "track-card";
+    const art = document.createElement("div"); art.className = "track-art";
+    const imageUrl = secureUrl(track.artwork);
+    if (imageUrl) {
+      const image = document.createElement("img"); image.src = imageUrl; image.alt = "Sampul " + track.title; image.loading = "lazy";
+      image.onerror = () => { image.remove(); art.insertAdjacentText("afterbegin", "♫"); };
+      art.append(image);
+    } else art.textContent = "♫";
+    const tag = document.createElement("span"); tag.className = "source-tag"; tag.textContent = track.provider;
+    art.append(tag);
+    const info = document.createElement("div"); info.className = "track-info";
+    const title = document.createElement("strong"); title.textContent = track.title;
+    const artist = document.createElement("p"); artist.textContent = track.artist;
+    info.append(title, artist);
+    if (track.license) { const license = document.createElement("span"); license.className = "track-license"; license.textContent = track.license; info.append(license); }
+    const actions = document.createElement("div"); actions.className = "track-actions";
+    const play = document.createElement("button"); play.type = "button"; play.textContent = track.streamUrl ? "▶ Putar" : "▣ Pemutar";
+    play.addEventListener("click", () => playTrack(track));
+    const add = document.createElement("button"); add.type = "button"; add.textContent = "＋ Antrean";
+    add.addEventListener("click", () => addToQueue(track));
+    const fav = document.createElement("button"); fav.type = "button"; fav.textContent = isFavorite(track) ? "♥" : "♡"; fav.setAttribute("aria-label", "Favorit");
+    fav.addEventListener("click", () => toggleFavorite(track));
+    actions.append(play, add, fav);
+    card.append(art, info, actions);
+    return card;
+  }
+
+  function addToQueue(track) {
+    if (!track) return;
+    if (!state.queue.some(item => trackKey(item) === trackKey(track))) state.queue.push(track);
+    updateCounts(); renderQueue();
+    toast("Ditambahkan ke antrean.");
+  }
+
+  async function playTrack(track, fromQueue = false) {
+    if (!track) return;
+    if (!fromQueue) {
+      const existing = state.queue.findIndex(item => trackKey(item) === trackKey(track));
+      if (existing >= 0) state.currentIndex = existing;
+      else { state.queue = [track]; state.currentIndex = 0; }
+    }
+    state.current = track;
+    state.lyrics = [];
+    state.lyricMode = "none";
+    state.activeLyricIndex = -1;
+    $("lyricsContent").textContent = "Lirik belum dimuat untuk lagu ini.";
+    if (!track.local) {
+      state.history = [track, ...state.history.filter(item => trackKey(item) !== trackKey(track))].slice(0, 40);
+      writeStore(STORE.history, state.history);
+    }
+    updateDock(); updatePanel();
+    $("playerPanel").hidden = false;
+    $("queuePanel").hidden = true;
+    $("lyricsPanel").hidden = false;
+    $("sourcePanel").hidden = true;
+    renderQueue();
+    if (track.streamUrl) {
+      $("officialPlayer").hidden = true;
+      $("officialFrame").removeAttribute("src");
+      AUDIO.pause();
+      AUDIO.src = track.streamUrl;
+      AUDIO.load();
+      $("playButton").disabled = false;
+      $("seekBar").disabled = false;
+      $("volumeBar").disabled = false;
+      try {
+        await AUDIO.play();
+        $("playButton").textContent = "Ⅱ";
+        toast("Memutar " + track.title);
+      } catch {
+        $("playButton").textContent = "▶";
+        toast("Tekan tombol putar untuk memulai audio.");
+      }
+    } else if (track.embedUrl) {
+      AUDIO.pause(); AUDIO.removeAttribute("src"); AUDIO.load();
+      $("officialPlayer").hidden = false;
+      $("officialProvider").textContent = track.provider;
+      $("officialFrame").src = track.embedUrl;
+      $("playButton").disabled = true;
+      $("playButton").textContent = "▣";
+      $("seekBar").disabled = true;
+      $("volumeBar").disabled = true;
+      $("elapsedTime").textContent = "—";
+      $("durationTime").textContent = "—";
+      $("searchStatus").textContent = "Pemutar resmi " + track.provider + " dimuat di dalam ARYANZZ. Gunakan kontrol dari penyedia.";
+    } else {
+      $("playButton").disabled = true;
+      $("seekBar").disabled = true;
+      $("volumeBar").disabled = true;
+      toast("Sumber ini hanya menyediakan katalog, bukan audio yang dapat diputar.");
+    }
+    renderResults();
+  }
+
+  function nextTrack() {
+    if (!state.queue.length) return;
+    let next = state.currentIndex + 1;
+    if (state.shuffle && state.queue.length > 1) {
+      next = Math.floor(Math.random() * state.queue.length);
+      if (next === state.currentIndex) next = (next + 1) % state.queue.length;
+    } else if (next >= state.queue.length) {
+      if (state.repeat) next = 0;
+      else { toast("Antrean selesai."); return; }
+    }
+    state.currentIndex = next;
+    void playTrack(state.queue[next], true);
+  }
+  function previousTrack() {
+    if (!state.queue.length) return;
+    if (AUDIO.currentTime > 3) { AUDIO.currentTime = 0; return; }
+    state.currentIndex = Math.max(0, state.currentIndex - 1);
+    void playTrack(state.queue[state.currentIndex], true);
+  }
+
+  function updateDock() {
+    const track = state.current;
+    $("dockTitle").textContent = track ? track.title : "Belum ada lagu diputar";
+    $("dockArtist").textContent = track ? track.artist + " · " + track.provider : "Pilih musik dari katalog";
+    $("dockFavorite").disabled = !track;
+    $("dockFavorite").textContent = track && isFavorite(track) ? "♥" : "♡";
+    $("previousButton").disabled = !state.queue.length;
+    $("nextButton").disabled = !state.queue.length;
+    if (track && track.artwork) {
+      $("dockArtwork").src = track.artwork; $("dockArtwork").hidden = false; $("dockPlaceholder").hidden = true;
+      $("panelArtwork").src = track.artwork; $("panelArtwork").hidden = false; $("panelPlaceholder").hidden = true;
+    } else {
+      $("dockArtwork").hidden = true; $("dockPlaceholder").hidden = false;
+      $("panelArtwork").hidden = true; $("panelPlaceholder").hidden = false;
+    }
+    $("dockArtwork").onerror = () => { $("dockArtwork").hidden = true; $("dockPlaceholder").hidden = false; };
+    $("panelArtwork").onerror = () => { $("panelArtwork").hidden = true; $("panelPlaceholder").hidden = false; };
+    updateCounts();
+  }
+  function updatePanel() {
+    const track = state.current;
+    $("panelTitle").textContent = track ? track.title : "Belum ada lagu";
+    $("panelArtist").textContent = track ? track.artist : "Pilih musik untuk memulai";
+    $("panelFavorite").disabled = !track;
+    $("addPlaylistButton").disabled = !track;
+    $("sourceInfoButton").disabled = !track;
+    $("loadLyricsButton").disabled = !track;
+    $("panelFavorite").textContent = track && isFavorite(track) ? "♥ Favorit" : "♡ Favorit";
+    $("panelHeading").textContent = track ? "Now Playing" : "Pemutar ARYANZZ";
+  }
+  function updateCounts() {
+    $("favoriteCount").textContent = state.favorites.length;
+    $("playlistCount").textContent = Object.keys(state.playlists).length;
+    $("queueCount").textContent = state.queue.length;
+  }
+  function toggleFavorite(track) {
+    if (!track) return;
+    if (track.local) { toast("File lokal hanya tersedia selama sesi ini."); return; }
+    if (isFavorite(track)) state.favorites = state.favorites.filter(item => trackKey(item) !== trackKey(track));
+    else state.favorites.unshift(track);
+    writeStore(STORE.favorites, state.favorites);
+    updateDock(); updatePanel(); updateCounts(); renderResults();
+  }
+  function renderQueue() {
+    const root = $("queueList"); root.replaceChildren();
+    if (!state.queue.length) {
+      const p = document.createElement("p"); p.textContent = "Antrean kosong."; p.className = "lyrics-content"; root.append(p); return;
+    }
+    state.queue.forEach((track, index) => {
+      const row = document.createElement("div"); row.className = "queue-row";
+      if (track.artwork) {
+        const img = document.createElement("img"); img.src = track.artwork; img.alt = ""; row.append(img);
+      } else {
+        const art = document.createElement("span"); art.className = "queue-art"; art.textContent = "♫"; row.append(art);
+      }
+      const details = document.createElement("div");
+      const title = document.createElement("strong"); title.textContent = track.title;
+      const artist = document.createElement("small"); artist.textContent = track.artist + " · " + track.provider;
+      details.append(title, artist);
+      const play = document.createElement("button"); play.type = "button"; play.textContent = index === state.currentIndex ? "Ⅱ" : "▶";
+      play.setAttribute("aria-label", "Putar " + track.title);
+      play.addEventListener("click", () => { state.currentIndex = index; void playTrack(track, true); });
+      const remove = document.createElement("button"); remove.type = "button"; remove.textContent = "×"; remove.setAttribute("aria-label", "Hapus dari antrean");
+      remove.addEventListener("click", () => {
+        state.queue.splice(index, 1);
+        if (index < state.currentIndex) state.currentIndex--;
+        if (state.currentIndex >= state.queue.length) state.currentIndex = state.queue.length - 1;
+        updateCounts(); renderQueue(); renderResults();
+      });
+      row.append(details, play, remove); root.append(row);
+    });
+  }
+
+  function showSourceInfo() {
+    const track = state.current;
+    if (!track) return;
+    const root = $("sourcePanel"); root.replaceChildren(); root.hidden = false;
+    $("lyricsPanel").hidden = true; $("queuePanel").hidden = true;
+    const heading = document.createElement("h3"); heading.textContent = "Informasi sumber";
+    const detail = document.createElement("p");
+    detail.textContent = "Penyedia: " + track.provider + "\nArtis/kreator: " + track.artist
+      + "\nMode: " + (track.streamUrl ? "Audio langsung dari sumber" : track.embedUrl ? "Pemutar resmi tertanam" : "Katalog saja")
+      + (track.license ? "\nLisensi: " + track.license : "")
+      + (track.attribution ? "\nAtribusi: " + track.attribution : "");
+    root.append(heading, detail);
+    if (track.licenseUrl) {
+      const license = document.createElement("a"); license.href = track.licenseUrl; license.target = "_blank"; license.rel = "noopener noreferrer"; license.textContent = "Buka ketentuan lisensi";
+      root.append(license);
+    }
+    if (track.sourceUrl) {
+      const source = document.createElement("a"); source.href = track.sourceUrl; source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "Buka halaman sumber";
+      root.append(source);
+    }
+  }
+
+  function parseLrc(source) {
+    const rows = [];
+    String(source || "").split(/\r?\n/).forEach(line => {
+      const matches = Array.from(line.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g));
+      const value = line.replace(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g, "").trim();
+      if (!value) return;
+      matches.forEach(match => {
+        const fraction = String(match[3] || "0");
+        const ms = fraction.length === 1 ? Number(fraction) * 100 : fraction.length === 2 ? Number(fraction) * 10 : Number(fraction);
+        rows.push({ time: Number(match[1]) * 60 + Number(match[2]) + ms / 1000, text: value });
+      });
+    });
+    return rows.sort((a, b) => a.time - b.time);
+  }
+  function renderLyrics(plain, synced) {
+    const root = $("lyricsContent"); root.replaceChildren();
+    state.lyrics = parseLrc(synced);
+    if (state.lyrics.length) {
+      state.lyricMode = "synced";
+      state.lyrics.forEach((line, index) => {
+        const node = document.createElement("span"); node.className = "lyric-line"; node.dataset.index = index; node.textContent = line.text; root.append(node);
+      });
+      return;
+    }
+    state.lyricMode = "plain";
+    const p = document.createElement("p"); p.textContent = plain || "Lirik tersinkron belum tersedia untuk lagu ini."; root.append(p);
+  }
+  async function loadLyrics() {
+    const track = state.current;
+    if (!track) return;
+    $("lyricsContent").textContent = "Mencari lirik yang cocok…";
+    const params = new URLSearchParams({ track_name: track.title, artist_name: track.artist });
+    if (track.duration > 0) params.set("duration", String(Math.round(track.duration)));
+    try {
+      let item = null;
+      try {
+        item = await fetchJson("https://lrclib.net/api/get?" + params.toString(), {}, 10000);
+      } catch {}
+      if (!item) {
+        const search = await fetchJson("https://lrclib.net/api/search?q=" + encode(track.title + " " + track.artist), {}, 12000);
+        const candidates = Array.isArray(search) ? search : [];
+        item = candidates.find(candidate => {
+          const titleMatch = text(candidate.trackName, 180).toLowerCase() === track.title.toLowerCase();
+          const artistMatch = text(candidate.artistName, 160).toLowerCase() === track.artist.toLowerCase();
+          const durationMatch = !track.duration || !candidate.duration || Math.abs(Number(candidate.duration) - track.duration) <= 6;
+          return titleMatch && artistMatch && durationMatch;
+        }) || null;
+      }
+      if (!item || (item.trackName && item.trackName.toLowerCase() !== track.title.toLowerCase())
+        || (item.artistName && item.artistName.toLowerCase() !== track.artist.toLowerCase())) {
+        renderLyrics("", ""); toast("Lirik yang cocok belum ditemukan."); return;
+      }
+      const synced = track.streamUrl ? (item.syncedLyrics || "") : "";
+      const plain = item.plainLyrics || (item.syncedLyrics ? parseLrc(item.syncedLyrics).map(line => line.text).join("\n") : "");
+      renderLyrics(plain, synced);
+      if (!track.streamUrl && item.syncedLyrics) {
+        toast("Lirik dimuat. Sinkron otomatis tidak tersedia pada pemutar resmi.");
+      } else {
+        toast(state.lyricMode === "synced" ? "Lirik tersinkron dimuat." : "Lirik teks dimuat.");
+      }
+    } catch {
+      renderLyrics("", ""); toast("Layanan lirik sedang tidak tersedia.");
+    }
+  }
+  function updateActiveLyric() {
+    if (state.lyricMode !== "synced" || !state.lyrics.length) return;
+    const current = AUDIO.currentTime;
+    let active = -1;
+    for (let i = 0; i < state.lyrics.length; i++) {
+      if (state.lyrics[i].time <= current) active = i; else break;
+    }
+    if (active === state.activeLyricIndex) return;
+    state.activeLyricIndex = active;
+    document.querySelectorAll(".lyric-line").forEach(node => node.classList.toggle("is-active", Number(node.dataset.index) === active));
+    if (active >= 0) {
+      const node = document.querySelector('.lyric-line[data-index="' + active + '"]');
+      if (node) node.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  }
+
+  function setView(view) {
+    state.view = view;
+    setViewLabels(view);
+    if (view === "favorites") { state.results = state.favorites.slice(); $("resultsTitle").textContent = "Lagu favorit"; renderResults(); }
+    else if (view === "queue") { state.results = state.queue.slice(); $("resultsTitle").textContent = "Antrean pemutaran"; renderResults(); }
+    else if (view === "playlists") { $("resultsTitle").textContent = "Koleksi pribadi"; renderResults(); }
+    else if (view === "discover") void loadDiscover();
+    else if (view === "search") renderResults();
+  }
+
+  $("searchForm").addEventListener("submit", event => {
+    event.preventDefault();
+    void runSearch($("searchInput").value);
+  });
+  document.querySelectorAll(".source-chip").forEach(button => button.addEventListener("click", () => {
+    state.source = button.dataset.source;
+    document.querySelectorAll(".source-chip").forEach(item => item.classList.toggle("is-active", item === button));
+    if ($("searchInput").value.trim()) void runSearch($("searchInput").value);
+    else $("searchStatus").textContent = "Sumber dipilih: " + button.textContent + ". Masukkan judul untuk mencari.";
+  }));
+  document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
+  document.querySelectorAll(".feature-card").forEach(button => button.addEventListener("click", () => {
+    if (button.dataset.feature === "audius") { state.source = "audius"; document.querySelector('[data-source="audius"]').click(); void runSearch("lagu populer"); }
+    else if (button.dataset.feature === "openverse") { state.source = "openverse"; document.querySelector('[data-source="openverse"]').click(); void runSearch("instrumental music"); }
+    else { state.source = "all"; document.querySelector('[data-source="all"]').click(); $("searchInput").focus(); toast("Cari judul untuk membuka katalog resmi."); }
+  }));
+  $("refreshButton").addEventListener("click", () => {
+    if (state.view === "discover") void loadDiscover();
+    else if (state.view === "search") void runSearch($("searchInput").value);
+    else renderResults();
+  });
+  $("localFileButton").addEventListener("click", () => $("localFileInput").click());
+  $("localFileInput").addEventListener("change", event => {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    if (!file.type.startsWith("audio/") && !/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(file.name)) { toast("Pilih file audio yang didukung."); return; }
+    const url = URL.createObjectURL(file);
+    const track = makeTrack({ id: "local-" + file.name + "-" + file.size, title: file.name.replace(/\.[^.]+$/, ""), artist: "File perangkat", streamUrl: url, sourceUrl: "", source: "local", provider: "File lokal", local: true });
+    state.queue = [track]; state.currentIndex = 0; void playTrack(track, true);
+    event.target.value = "";
+  });
+  $("dockFavorite").addEventListener("click", () => toggleFavorite(state.current));
+  $("panelFavorite").addEventListener("click", () => toggleFavorite(state.current));
+  $("addPlaylistButton").addEventListener("click", () => {
+    const track = state.current; if (!track) return;
+    if (track.local) { toast("File lokal tidak disimpan ke playlist."); return; }
+    const existing = Object.keys(state.playlists);
+    const name = prompt("Nama playlist:", existing[0] || "Favoritku");
+    if (!name || !name.trim()) return;
+    const clean = text(name, 60);
+    if (!state.playlists[clean]) state.playlists[clean] = [];
+    if (!state.playlists[clean].some(item => trackKey(item) === trackKey(track))) state.playlists[clean].push(track);
+    writeStore(STORE.playlists, state.playlists); updateCounts(); toast("Disimpan ke playlist " + clean + ".");
+  });
+  $("sourceInfoButton").addEventListener("click", showSourceInfo);
+  $("loadLyricsButton").addEventListener("click", () => void loadLyrics());
+  $("lyricsButton").addEventListener("click", () => {
+    $("playerPanel").hidden = false; $("lyricsPanel").hidden = false; $("queuePanel").hidden = true; $("sourcePanel").hidden = true;
+    if (state.current && !state.lyrics.length) void loadLyrics();
+  });
+  $("queueButton").addEventListener("click", () => {
+    $("playerPanel").hidden = false; $("queuePanel").hidden = false; $("lyricsPanel").hidden = true; $("sourcePanel").hidden = true; renderQueue();
+  });
+  $("closePanel").addEventListener("click", () => $("playerPanel").hidden = true);
+  $("clearQueueButton").addEventListener("click", () => {
+    state.queue = state.current ? [state.current] : []; state.currentIndex = state.current ? 0 : -1;
+    renderQueue(); renderResults(); updateCounts(); toast("Antrean dibersihkan.");
+  });
+  $("playButton").addEventListener("click", async () => {
+    if (AUDIO.paused && AUDIO.src) {
+      try { await AUDIO.play(); } catch { toast("Audio belum dapat diputar."); }
+    } else AUDIO.pause();
+  });
+  $("previousButton").addEventListener("click", previousTrack);
+  $("nextButton").addEventListener("click", nextTrack);
+  $("shuffleButton").addEventListener("click", () => {
+    state.shuffle = !state.shuffle; $("shuffleButton").classList.toggle("is-active", state.shuffle); toast(state.shuffle ? "Acak aktif." : "Acak nonaktif.");
+  });
+  $("repeatButton").addEventListener("click", () => {
+    state.repeat = !state.repeat; $("repeatButton").classList.toggle("is-active", state.repeat); toast(state.repeat ? "Ulangi antrean aktif." : "Ulangi antrean nonaktif.");
+  });
+  $("volumeBar").addEventListener("input", event => { AUDIO.volume = Number(event.target.value) / 100; });
+  $("seekBar").addEventListener("input", event => {
+    if (AUDIO.duration && Number.isFinite(AUDIO.duration)) AUDIO.currentTime = AUDIO.duration * Number(event.target.value) / 1000;
+  });
+  AUDIO.volume = 0.8;
+  AUDIO.addEventListener("play", () => { $("playButton").textContent = "Ⅱ"; });
+  AUDIO.addEventListener("pause", () => { $("playButton").textContent = "▶"; });
+  AUDIO.addEventListener("timeupdate", () => {
+    $("elapsedTime").textContent = timeLabel(AUDIO.currentTime);
+    $("durationTime").textContent = timeLabel(AUDIO.duration);
+    if (Number.isFinite(AUDIO.duration) && AUDIO.duration > 0) $("seekBar").value = Math.round(AUDIO.currentTime / AUDIO.duration * 1000);
+    updateActiveLyric();
+  });
+  AUDIO.addEventListener("loadedmetadata", () => {
+    $("durationTime").textContent = timeLabel(AUDIO.duration);
+    $("seekBar").disabled = false;
+  });
+  AUDIO.addEventListener("ended", nextTrack);
+  AUDIO.addEventListener("error", () => toast("Sumber audio tidak dapat diputar. Coba hasil lain."));
+  updateCounts();
+  renderQueue();
+  void loadDiscover();
+})();
