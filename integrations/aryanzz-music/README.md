@@ -86,6 +86,6 @@ The website's `/api/tube/update` endpoint accepts only a published `aryanzz-musi
 ## QA status — 5 December 2026
 
 - The signed Music APK preview from PR #568 passed source/privacy checks, live Audius/Openverse/Internet Archive/Wikimedia/Apple/Shazam/YouTube Music catalogue probes, exact Audius title-and-artist selection, actual playback with an advancing Android MediaSession, and Android 13 compatibility. The artifact was retained for QA; the PR workflow did not publish a public release.
-- A main-branch emulator run on the same release line stopped at an outdated UIAutomator selector for the search tab. The selector has since been made resilient to the parent navigation layout; the main-branch Android QA is being rerun before any public release.
+- The first main-branch emulator rerun exposed two CI-only issues: an outdated search-tab selector (now fixed) and an emulator DNS outage that prevented resolution of api.audius.co and Google connectivity-check hosts. The app process stayed alive, but the live Audius result could not load. The emulator now pins public DNS (8.8.8.8 and 1.1.1.1) and full network speed before the next playback check.
 - ARYANZZ_MUSIC_PUBLIC_RELEASE remains false. The website landing page and APK update endpoint therefore stay private while development continues.
 - Commercial YouTube Music and Apple Music playback remains inside their official players. Native full-track playback is limited to authorized direct streams, local files, and openly licensed sources; no DRM or subscription bypass is implemented.
