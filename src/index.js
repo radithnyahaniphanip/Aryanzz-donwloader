@@ -619,7 +619,11 @@ async function platformMediaInfo(request,env){
     }
     // If yt-dlp cannot handle a specific site or is temporarily unavailable,
     // continue into the public provider cascade instead of blocking downloads.
-    if(key==="aio")return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+    if(key==="aio"){
+      const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
+      if(bridge)return bridge;
+      return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
+    }
   }
   if(key==="aio"){
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
