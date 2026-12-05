@@ -102,6 +102,7 @@ if (!infoResponse.ok || info.ok === false || !formats.length) {
   console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify({ ...report, error: info.error || info.providerMessage || "No provider returned downloadable formats.", diagnostics: (info.diagnostics || []).slice(0, 8) }));
   throw new Error("Production hybrid YouTube provider returned no downloadable formats for the test source.");
 }
+assert.ok(mp4Formats.length > 0, "The test source returned no genuine MP4 video tracks from 480p to 8K.");
 
 for (const height of available) {
   const candidates = mp4Formats.filter(item => Number(item.height) === height).slice(0, 3);
@@ -167,6 +168,44 @@ if (low) {
   }
 } else {
   report.full480Download = { status: "not-run", reason: "This YouTube source does not expose a verified 480p MP4 stream." };
+}
+
+const high = report.qualities.find(item => item.height === 4320 && item.status === "mp4-stream-probe-passed");
+if (high) {
+  const format = mp4Formats.find(item => Number(item.height) === 4320);
+  const maxBytes = 380 * 1024 * 1024;
+  if (Number(high.totalBytes) > maxBytes) {
+    report.full8kDownload = { status: "skipped-over-backend-cap", bytes: Number(high.totalBytes), maxBytes };
+  } else {
+    const dir = mkdtempSync(join(tmpdir(), "aryanzz-live-8k-"));
+    try {
+      const videoBytes = await downloadTrack(format, info, maxBytes);
+      const videoPath = join(dir, "video." + format.ext);
+      writeFileSync(videoPath, videoBytes);
+      let outputPath = videoPath;
+      if (format.videoOnly) {
+        const audio = audioFormats.find(item => item.ext === "m4a") || audioFormats.find(item => item.ext === "mp3") || audioFormats[0];
+        if (!audio) throw new Error("8K video is video-only and no compatible audio track is available.");
+        const audioBytes = await downloadTrack(audio, info, 80 * 1024 * 1024);
+        const audioPath = join(dir, "audio." + audio.ext);
+        writeFileSync(audioPath, audioBytes);
+        outputPath = join(dir, "final-8k.mp4");
+        let mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
+        if (mux.status !== 0) mux = spawnSync("ffmpeg", ["-y", "-i", videoPath, "-i", audioPath, "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest", outputPath], { encoding: "utf8", timeout: 240000, maxBuffer: 2 * 1024 * 1024 });
+        if (mux.status !== 0) throw new Error("FFmpeg could not mux the live 8K source into MP4.");
+      } else {
+        outputPath = join(dir, "final-8k.mp4");
+        writeFileSync(outputPath, videoBytes);
+      }
+      report.full8kDownload = { status: "passed", ...verifyMp4(readFileSync(outputPath), 4320) };
+    } catch (error) {
+      report.full8kDownload = { status: "failed", error: String(error?.message || error).slice(0, 260) };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+} else {
+  report.full8kDownload = { status: "not-offered-by-test-source", note: "8K must exist in the original video; the downloader will not upscale a lower-resolution stream and label it 8K." };
 }
 
 console.log("LIVE_YOUTUBE_HYBRID_QUALITY_REPORT " + JSON.stringify(report));
