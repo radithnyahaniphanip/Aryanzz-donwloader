@@ -283,9 +283,8 @@ assert.ok(main.includes("createPlaylist"));
 assert.ok(main.includes("favorites"));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
 assert.ok(workflow.includes("assembleDebug"));
-assert.ok(workflow.includes("id: music-release-gate")
-  && workflow.includes('steps.music-release-gate.outputs.enabled == \'true\'')
-  && workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"),
+assert.ok(workflow.includes("grep -Fq 'ARYANZZ_MUSIC_PUBLIC_RELEASE = \\"true\\"' wrangler.toml")
+  && workflow.includes("public release is disabled; keep the verified build private."),
   "A signed main-branch APK must not be published unless the explicit Music release gate is enabled.");
 assert.ok(workflow.includes("aryanzz-music-live-smoke.mjs"));
 assert.ok(workflow.includes("apple-music-live-smoke.mjs"));
