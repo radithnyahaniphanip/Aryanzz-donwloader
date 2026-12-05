@@ -103,16 +103,18 @@ await Promise.all([
 assert.equal(starts.length,2);
 assert.ok(starts[1].at-starts[0].at>=1000,"Distinct TikWM requests must be serialized to at most one per second.");
 
-let dailyCalls=0;
-const dailyClient=createTikwmClient({
-  fetchImpl:async()=>{
-    dailyCalls++;
-    return new Response(JSON.stringify({code:1,msg:"Free Api Limit: 10000 request/ 1 day"}),{
-      status:200,headers:{"content-type":"application/json"}
-    });
-  }
-});
-await assert.rejects(dailyClient(sameUrl,500),error=>error.code==="TIKWM_DAILY_LIMIT");
-assert.equal(dailyCalls,1,"A daily quota exhaustion must not trigger a pointless retry.");
+for(const status of [200,429]){
+  let dailyCalls=0;
+  const dailyClient=createTikwmClient({
+    fetchImpl:async()=>{
+      dailyCalls++;
+      return new Response(JSON.stringify({code:1,msg:"Free Api Limit: 10000 request/ 1 day"}),{
+        status,headers:{"content-type":"application/json"}
+      });
+    }
+  });
+  await assert.rejects(dailyClient(sameUrl+"?status="+status,500),error=>error.code==="TIKWM_DAILY_LIMIT");
+  assert.equal(dailyCalls,1,"Daily quota exhaustion must not retry even when the provider responds with HTTP 429.");
+}
 
 console.log("YouTube HTTP 403 source rotation, honest TikTok search failures, and cached/serialized TikWM rate-limit recovery regression passed.");
