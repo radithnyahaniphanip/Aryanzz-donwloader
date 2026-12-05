@@ -31,7 +31,8 @@ globalThis.fetch=async(input,init={})=>{
   if(["html.duckduckgo.com","www.bing.com","www.google.com"].includes(url.hostname)&&["/html/","/search"].includes(url.pathname))publicSearchRequests.push({host:url.hostname,query:url.searchParams.get("q")||""});
   if(url.hostname==="www.googleapis.com"&&url.pathname==="/youtube/v3/search"){
     youtubeDataApiRequests++;
-    assert.equal(url.searchParams.get("key"),"test-youtube-key","Official YouTube API key must be supplied server-side");
+    assert.equal(new Headers(init.headers||{}).get("x-goog-api-key"),"test-youtube-key","Official YouTube API key must be supplied in a server-side header");
+    assert.equal(url.searchParams.has("key"),false,"The API key must never be placed in a logged request URL");
     assert.equal(url.searchParams.get("videoEmbeddable"),"true","Search fallback must prefer videos playable in an embedded player");
     return new Response(JSON.stringify({items:[{id:{videoId:"abcDEF12345"},snippet:{title:"Tabola Bale - Official Music Video",description:"Official music video",channelTitle:"Test Channel",publishedAt:"2026-12-01T00:00:00Z",thumbnails:{high:{url:"https://i.ytimg.com/vi/abcDEF12345/hqdefault.jpg"}}}}]}),{status:200,headers:{"content-type":"application/json"}});
   }
