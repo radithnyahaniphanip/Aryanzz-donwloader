@@ -956,6 +956,7 @@ jobs:
         run: node tests/live-runtime-config-smoke.mjs
       - name: Create automatic recovery checkpoint
         if: success()
+        continue-on-error: true
         uses: actions/github-script@v7
         with:
           script: |
