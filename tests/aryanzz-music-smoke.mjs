@@ -272,6 +272,13 @@ assert.ok(workflow.includes("build-artifacts/logcat.txt"));
 assert.ok(workflow.includes("app.aryanzz.music.MainActivity"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
 assert.ok(workflow.includes("aryanzz-tube-1109.apk"));
+assert.ok(workflow.includes('METADATA="build-artifacts/aryanzz-music-update.json"')
+  &&workflow.includes('product: "music"')
+  &&workflow.includes('apkUrl: process.env.APK_URL')
+  &&workflow.includes('sha256: process.env.SHA256')
+  &&workflow.includes('gh release upload "$TAG" "$APK" "$METADATA" --clobber')
+  &&workflow.includes('aryanzz-music-update.json'),
+  "Every verified Music APK release must publish its SHA-256 update manifest asset for the Worker updater.");
 assert.ok(workflow.includes("versionCode=1109"));
 assert.ok(workflow.includes("versionCode=200"));
 assert.ok(workflow.includes("! grep -E 'FATAL EXCEPTION"));
