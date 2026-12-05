@@ -58,7 +58,7 @@ function run(args, timeout = 180000) {
   });
 }
 function cleanTitle(s){return String(s||"aryanzz-media").replace(/[\\/:*?"<>|\r\n]+/g,"_").slice(0,100);}
-function qualityHeight(q){const n=Number(q);return [360,480,720,1080,1440,2160].includes(n)?n:720;}
+function qualityHeight(q){const n=Number(q);return [144,240,360,480,720,1080,1440,2160,4320].includes(n)?n:720;}
 
 function runBinary(command,args,timeout=45000){
   return new Promise((resolve,reject)=>{
@@ -159,7 +159,7 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],90000);
     const info=JSON.parse(raw);
     const formats=Array.isArray(info.formats)?info.formats:[];
-    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(Number.isFinite))].sort((a,b)=>a-b);
+    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>[144,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
     const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
     res.json({
       ok:true,
@@ -169,7 +169,7 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
       thumbnail:info.thumbnail||null,
       webpage_url:info.webpage_url||url,
       audioAvailable,
-      formats:heights.filter(h=>h<=2160).map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
+      formats:heights.map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
     });
   } catch(e){res.status(400).json({ok:false,error:e.message});}
 });
@@ -185,12 +185,20 @@ async function handleMediaDownload(req,res){
     output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
     const args=mode==="audio"
       ? ["--no-warnings","--no-playlist","--format","bestaudio/best","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality",audioBitrate+"K","-o",output,url]
-      : ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-f",`bv*[height<=${height}][ext=mp4]+ba[ext=m4a]/b[height<=${height}][ext=mp4]/best[height<=${height}]`,"--merge-output-format","mp4","--recode-video","mp4","-o",output,url];
+      : ["--no-warnings","--no-playlist","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-f",`bv[height=${height}]+ba/b[height=${height}]`,"--merge-output-format","mp4","--remux-video","mp4","-o",output,url];
     await run(args,240000);
     if(!existsSync(output))throw new Error("File hasil tidak ditemukan.");
     const size=statSync(output).size;
     if(size<=0)throw new Error("File hasil kosong.");
     if(size>MAX_FILE_BYTES)throw new Error("File melebihi batas 500 MB.");
+    if(mode==="video"){
+      const probeRaw=await runBinary("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","json",output],30000);
+      let dimensions;
+      try{dimensions=JSON.parse(probeRaw.toString("utf8")).streams?.[0]||null;}catch{dimensions=null;}
+      const actualHeight=Number(dimensions?.height)||0;
+      if(!actualHeight)throw new Error("Resolusi video hasil tidak dapat diverifikasi oleh FFprobe.");
+      if(Math.abs(actualHeight-height)>3)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
+    }
     const requestedTitle=String(req.body?.title||req.query?.title||"aryanzz-media").replace(/\.[a-z0-9]{2,8}$/i,"");
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
     res.setHeader("Cache-Control","no-store");
