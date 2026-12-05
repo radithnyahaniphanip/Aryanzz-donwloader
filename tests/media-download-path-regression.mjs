@@ -80,7 +80,7 @@ assert.ok(downloader.includes("const payload=audio?{url:source.href,bitrate}:{ur
   "The selected MP3 bitrate must be included in the same-origin Railway job-creation POST body");
 assert.ok(youtubeBridge.includes("payload = {videoId,bitrate}")&&youtubeBridge.includes("/youtube/audio/jobs"),
   "The Cloudflare Worker must forward the selected MP3 bitrate to the authenticated Railway audio job");
-assert.ok(youtubeAudio.includes('String(job.bitrate)+"K"')&&youtubeAudio.includes('--audio-format","mp3"'),
+assert.ok(youtubeAudio.includes('job.bitrate+"K"')&&youtubeAudio.includes('--audio-format","mp3"'),
   "The Railway audio worker must apply the selected bitrate when creating the MP3");
 assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
   "The legacy configured platform backend must preserve the selected MP3 bitrate");
