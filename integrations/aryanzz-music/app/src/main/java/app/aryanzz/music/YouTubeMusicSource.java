@@ -392,7 +392,7 @@ public final class YouTubeMusicSource {
             if (DURATION_PATTERN.matcher(item).matches()) durationText = item;
             else meaningful.add(item);
         }
-        String artist = meaningful.isEmpty() ? "YouTube Music" : meaningful.get(0);
+        String artist = meaningful.isEmpty() ? "Artis tidak diketahui" : meaningful.get(0);
         String album = meaningful.size() > 1 ? meaningful.get(1) : "";
         long duration = parseDuration(durationText);
         String artwork = findArtwork(renderer);
