@@ -388,10 +388,9 @@ add_button = wait_for_node(
 )
 tap_node(add_button)
 
-# The dialog's title field is also named ARYANZZ_QA_SAMPLE. Wait for the
-# visible track row (TextView) so the test cannot accidentally tap the EditText.
+# Wait for the visible direct-stream track row (TextView), not the dialog EditText.
 track_node = wait_for_node(
-    text_fragment="ARYANZZ_QA_SAMPLE",
+    text_fragment=direct_track_title,
     class_name="android.widget.TextView",
     timeout=20,
 )
@@ -419,7 +418,7 @@ with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
 
 if not playing:
     excerpt = last_dump[-2500:] if last_dump else "No MediaSession output"
-    raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified Audius stream.\n" + excerpt)
+    raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified direct stream.\n" + excerpt)
 
 if OPENVERSE_STREAM_URL:
     print("PASS ARYANZZ Music Android Openverse full-track playback: "
