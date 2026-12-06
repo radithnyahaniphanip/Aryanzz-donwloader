@@ -118,6 +118,10 @@ assert.ok(main.includes("YouTubeMusicSource.searchSongs(query.trim(), 50)"),
   "Unified search must also query the song-only YouTube Music catalogue to improve exact track coverage.");
 assert.ok(main.includes("&limit=50&sort_method=relevant"),
   "Audius discovery should request a wider first-page result set for full-track matches.");
+assert.ok(main.includes('audioQueries.add(cleanQuery + " DJ remix")')
+  && main.includes('audioQueries.add(cleanQuery + " remix")')
+  && main.includes('searchSongs(query.trim() + " DJ remix", 25)'),
+  "Unified discovery must explicitly search DJ and remix variants as well as original song queries.");
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes('OpenverseSource.search(query.trim(), 10, openSource)')
   && main.includes('new String[]{"jamendo", "soundcloud"}'),
