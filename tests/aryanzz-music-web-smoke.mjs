@@ -68,7 +68,7 @@ assert.ok(js.includes("Number(item.duration) > 30") && js.includes("duration > 0
   "Audius/Openverse results must reject declared preview-length audio.");
 assert.ok(js.includes("handlePlaybackFailure") && js.includes("exactPlayableAlternative")
   && js.includes('searchOpenverse(query, "jamendo")')
-  && js.includes('searchOpenverse(query, "soundcloud")')
+  && js.includes('searchOpenverse(query, "freesound")')
   && js.includes("const nativeAlternative = await findPlayableFallback(track)"),
   "Failed streams and commercial catalogue taps must search exact-title/artist alternatives across the APK's direct-play sources.");
 console.log("PASS ARYANZZ Music web preview: multi-source discovery, exact-match full-track fallback, preview rejection, official embeds, direct authorized audio, queue, library, lyrics and private release gate.");
