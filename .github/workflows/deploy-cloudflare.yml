@@ -285,9 +285,8 @@ jobs:
              !result.privacy.mentionsEmbed||!result.privacy.googlePolicy||!result.downloader.documents8K||
              !result.downloader.documentsMp3Bitrates||!result.downloader.supportsServer8K||!result.downloader.supportsMp3Bitrates)process.exitCode=1;
           NODE
-      - name: Probe live Railway MP4 and MP3 transfers end-to-end (CC BY test asset)
+      - name: Verify live Railway MP4 and MP3 transfers (required release gate)
         if: always() && github.event_name == 'pull_request'
-        continue-on-error: true
         timeout-minutes: 6
         run: node tests/live-youtube-scrapr-backend.mjs
       - name: Run auth, payment, and release regression tests
