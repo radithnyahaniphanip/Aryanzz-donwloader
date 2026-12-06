@@ -958,6 +958,17 @@ public final class MainActivity extends ComponentActivity {
         } catch (Exception error) {
             Log.w(TAG, "Openverse exact-match lookup failed.", error);
         }
+        // Search the two large open-audio collections directly as a second pass.
+        // These still return only openly licensed media URLs; no preview is promoted.
+        for (String openSource : new String[]{"jamendo", "soundcloud"}) {
+            try {
+                MusicTrack match = findSameTitleOpenverseTrack(
+                        requested, OpenverseSource.search(query, 10, openSource));
+                if (match != null && !match.playableUrl().isEmpty()) return match;
+            } catch (Exception error) {
+                Log.w(TAG, "Openverse " + openSource + " exact-match lookup failed.", error);
+            }
+        }
         try {
             MusicTrack match = findSameTitleArchiveTrack(requested, ArchiveSource.search(query, 10));
             if (match != null && !match.playableUrl().isEmpty()) return match;
@@ -1552,6 +1563,16 @@ public final class MainActivity extends ComponentActivity {
                 tracks.addAll(OpenverseSource.search(query.trim(), 20));
             } catch (Exception error) {
                 Log.w(TAG, "Openverse audio search failed.", error);
+            }
+            // Openverse is a federated index. Query its Jamendo and SoundCloud
+            // collections explicitly as well so licensed full-length matches
+            // have a better chance of surfacing near the top of unified search.
+            for (String openSource : new String[]{"jamendo", "soundcloud"}) {
+                try {
+                    tracks.addAll(OpenverseSource.search(query.trim(), 10, openSource));
+                } catch (Exception sourceError) {
+                    Log.w(TAG, "Openverse " + openSource + " search failed.", sourceError);
+                }
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         }));
