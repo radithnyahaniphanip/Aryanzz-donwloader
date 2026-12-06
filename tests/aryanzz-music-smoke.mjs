@@ -256,6 +256,10 @@ assert.ok(openverse.includes("&category=music"));
 assert.ok(openverse.includes("foreign_landing_url"));
 assert.ok(openverse.includes("license_url"));
 assert.ok(openverse.includes("attribution"));
+assert.ok(openverse.includes('normalizedLicenseCode.contains("by-nc")')
+  && openverse.includes('normalizedLicenseCode.contains("by-nd")')
+  && openverse.includes('normalizedLicenseUrl.contains("/by-nc/")'),
+  "Openverse must exclude non-commercial and no-derivatives recordings from the monetizable catalogue.");
 assert.ok(track.includes("public final String provider"));
 assert.ok(track.includes("public final String licenseUrl"));
 assert.ok(main.includes("YouTubeMusicSource.getCollectionTracks"));
