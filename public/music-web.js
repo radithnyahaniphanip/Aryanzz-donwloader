@@ -24,6 +24,8 @@
     activeLyricIndex: -1,
     toastTimer: 0,
     searchGeneration: 0,
+    playbackGeneration: 0,
+    failedPlaybackKeys: new Set(),
     sleepTimerId: 0,
     sleepAtEnd: false,
     eqContext: null,
@@ -113,6 +115,29 @@
     };
   }
   function trackKey(track) { return track.source + ":" + track.id; }
+  function normalizeTrackMatch(value) {
+    return text(value, 180).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\\s*[\\[(]\\s*(?:feat(?:uring)?|ft)\\.?\\s+[^\\])]+[\\])]/g, " ")
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ").replace(/\\s+/g, " ").trim();
+  }
+  function isPreviewDuration(seconds) {
+    const duration = Number(seconds) || 0;
+    return duration > 0 && duration <= 30;
+  }
+  function exactPlayableAlternative(requested, candidate) {
+    if (!requested || !candidate || trackKey(requested) === trackKey(candidate)
+        || !candidate.streamUrl || candidate.local || isPreviewDuration(candidate.duration)) return false;
+    const wantedTitle = normalizeTrackMatch(requested.title);
+    const candidateTitle = normalizeTrackMatch(candidate.title);
+    const wantedArtist = normalizeTrackMatch(requested.artist);
+    const candidateArtist = normalizeTrackMatch(candidate.artist);
+    if (!wantedTitle || wantedTitle !== candidateTitle || !wantedArtist || !candidateArtist
+        || wantedArtist === "unknown artist" || candidateArtist === "unknown artist") return false;
+    return wantedArtist === candidateArtist
+      || wantedArtist.includes(candidateArtist)
+      || candidateArtist.includes(wantedArtist);
+  }
   function isFavorite(track) {
     return state.favorites.some(item => trackKey(item) === trackKey(track));
   }
@@ -153,7 +178,8 @@
       try {
         const payload = await fetchJson(host + path + (path.includes("?") ? "&" : "?") + "app_name=ARYANZZMusic");
         const rows = Array.isArray(payload.data) ? payload.data : [];
-        const tracks = rows.filter(item => item && item.id && item.is_streamable !== false)
+        const tracks = rows.filter(item => item && item.id && item.is_streamable !== false
+          && Number(item.duration) > 30)
           .map(item => {
             const art = item.artwork || {};
             const artwork = art._480x480 || art["480x480"] || art._150x150 || "";
@@ -171,11 +197,15 @@
     return [];
   }
 
-  async function searchOpenverse(query) {
-    const url = "https://api.openverse.org/v1/audio/?q=" + encode(query) + "&category=music&filter_dead=true&page_size=16";
+  async function searchOpenverse(query, sourceFilter = "") {
+    const params = new URLSearchParams({ q: String(query || ""), category: "music", filter_dead: "true", page_size: "16" });
+    if (sourceFilter) params.set("source", sourceFilter);
+    const url = "https://api.openverse.org/v1/audio/?" + params.toString();
     const payload = await fetchJson(url);
     const rows = Array.isArray(payload.results) ? payload.results : [];
     return rows.flatMap(item => {
+      const duration = Number(item.duration) || 0;
+      if (duration > 0 && duration <= 30) return [];
       const media = secureUrl(item.url);
       const landing = secureUrl(item.foreign_landing_url);
       const licenseUrl = secureUrl(item.license_url);
@@ -208,7 +238,8 @@
         const name = String(file.name || "").toLowerCase();
         const format = String(file.format || "").toLowerCase();
         return /\.(mp3|m4a|ogg|oga|opus|flac|wav)$/i.test(name)
-          && !/sample|thumbnail|spectrogram/.test(name)
+          && !/sample|preview|thumbnail|spectrogram/.test(name)
+          && !(Number(file.length) > 0 && Number(file.length) <= 30)
           && !/metadata|archive bit torrent/.test(format);
       });
       if (!playable || !playable.name) return null;
@@ -548,8 +579,83 @@
     toast("Ditambahkan ke antrean.");
   }
 
-  async function playTrack(track, fromQueue = false) {
+  async function findPlayableFallback(requested) {
+    const cached = [...state.results, ...state.queue, ...state.favorites, ...state.history]
+      .find(candidate => exactPlayableAlternative(requested, candidate)
+        && !state.failedPlaybackKeys.has(trackKey(candidate)));
+    if (cached) return cached;
+    const query = text(requested.title + " " + requested.artist, 180);
+    if (!query) return null;
+    const tasks = [
+      () => searchAudius(query),
+      () => searchOpenverse(query),
+      () => searchOpenverse(query, "jamendo"),
+      () => searchOpenverse(query, "soundcloud"),
+      () => searchArchive(query),
+      () => searchWikimedia(query)
+    ];
+    const settled = await Promise.allSettled(tasks.map(task => task()));
+    const unique = new Map();
+    for (const result of settled) {
+      if (result.status !== "fulfilled" || !Array.isArray(result.value)) continue;
+      for (const candidate of result.value) {
+        if (!exactPlayableAlternative(requested, candidate)
+            || state.failedPlaybackKeys.has(trackKey(candidate))) continue;
+        if (!unique.has(trackKey(candidate))) unique.set(trackKey(candidate), candidate);
+      }
+    }
+    const priority = { audius: 0, openverse: 1, archive: 2, wikimedia: 3 };
+    return Array.from(unique.values()).sort((a, b) =>
+      (priority[a.source] ?? 9) - (priority[b.source] ?? 9))[0] || null;
+  }
+
+  async function handlePlaybackFailure(track, generation, reason = "stream-error") {
+    if (!track || track.local || !track.streamUrl
+        || generation !== state.playbackGeneration
+        || !state.current || trackKey(state.current) !== trackKey(track)) return;
+    const failedKey = trackKey(track);
+    if (state.failedPlaybackKeys.has(failedKey)) return;
+    state.failedPlaybackKeys.add(failedKey);
+    AUDIO.pause();
+    if (state.failedPlaybackKeys.size > 6) {
+      toast("Semua jalur audio yang cocok sudah dicoba. Tidak ada stream penuh yang tersedia.");
+      return;
+    }
+    toast(reason === "short-preview"
+      ? "Sumber hanya menyediakan cuplikan. Mencari versi penuh yang cocok…"
+      : "Sumber audio gagal. Mencari jalur streaming lain…");
+    const fallback = await findPlayableFallback(track);
+    if (generation !== state.playbackGeneration
+        || !state.current || trackKey(state.current) !== failedKey) return;
+    if (!fallback) {
+      AUDIO.removeAttribute("src"); AUDIO.load();
+      $("playButton").disabled = true;
+      $("seekBar").disabled = true;
+      $("volumeBar").disabled = true;
+      $("searchStatus").textContent = "Tidak ditemukan stream penuh dengan judul dan artis yang cocok. Preview pendek tidak digunakan sebagai pengganti.";
+      toast("Versi penuh yang cocok belum ditemukan. Lagu lain tidak akan dipakai sebagai pengganti.");
+      return;
+    }
+    const failedIndex = state.currentIndex;
+    if (failedIndex >= 0 && state.queue[failedIndex]
+        && trackKey(state.queue[failedIndex]) === failedKey) {
+      state.queue[failedIndex] = fallback;
+    } else {
+      state.queue = [fallback];
+      state.currentIndex = 0;
+    }
+    state.history = state.history.filter(item => trackKey(item) !== failedKey);
+    writeStore(STORE.history, state.history);
+    updateCounts(); renderQueue();
+    toast("Versi penuh dengan judul dan artis yang cocok ditemukan. Memutar…");
+    await playTrack(fallback, true, state.failedPlaybackKeys.size);
+  }
+
+  async function playTrack(track, fromQueue = false, fallbackDepth = 0) {
     if (!track) return;
+    if (!fromQueue || (state.current && trackKey(state.current) !== trackKey(track) && fallbackDepth === 0)) {
+      state.failedPlaybackKeys.clear();
+    }
     if (!fromQueue) {
       const existing = state.queue.findIndex(item => trackKey(item) === trackKey(track));
       if (existing >= 0) state.currentIndex = existing;
@@ -560,6 +666,8 @@
         else { state.queue = [track]; state.currentIndex = 0; }
       }
     }
+    state.playbackGeneration += 1;
+    const generation = state.playbackGeneration;
     state.current = track;
     state.lyrics = [];
     state.lyricMode = "none";
@@ -579,6 +687,15 @@
       $("officialFrame").removeAttribute("src");
       AUDIO.pause();
       if (state.eqSource) AUDIO.crossOrigin = "anonymous";
+      if (!track.local && isPreviewDuration(track.duration)) {
+        $("playButton").disabled = true;
+        $("seekBar").disabled = true;
+        $("volumeBar").disabled = true;
+        toast("Sumber ini hanya menyediakan preview. Mencari versi penuh…");
+        void handlePlaybackFailure(track, generation, "short-preview");
+        renderResults();
+        return;
+      }
       AUDIO.src = track.streamUrl;
       AUDIO.load();
       $("playButton").disabled = false;
@@ -586,11 +703,17 @@
       $("volumeBar").disabled = false;
       try {
         await AUDIO.play();
+        if (generation !== state.playbackGeneration) return;
         $("playButton").textContent = "Ⅱ";
         toast("Memutar " + track.title);
-      } catch {
+      } catch (error) {
+        if (generation !== state.playbackGeneration) return;
         $("playButton").textContent = "▶";
-        toast("Tekan tombol putar untuk memulai audio.");
+        if (error && error.name !== "NotAllowedError") {
+          void handlePlaybackFailure(track, generation, "stream-error");
+        } else {
+          toast("Tekan tombol putar untuk memulai audio.");
+        }
       }
     } else if (track.embedUrl) {
       AUDIO.pause(); AUDIO.removeAttribute("src"); AUDIO.load();
@@ -967,6 +1090,14 @@
     updateActiveLyric();
   });
   AUDIO.addEventListener("loadedmetadata", () => {
+    const track = state.current;
+    const duration = Number(AUDIO.duration);
+    if (track && track.streamUrl && !track.local && duration > 0 && duration <= 30) {
+      const generation = state.playbackGeneration;
+      toast("Stream yang ditemukan hanya preview pendek. Mencari versi penuh…");
+      void handlePlaybackFailure(track, generation, "short-preview");
+      return;
+    }
     $("durationTime").textContent = timeLabel(AUDIO.duration);
     $("seekBar").disabled = false;
   });
@@ -974,7 +1105,14 @@
     if (state.sleepAtEnd) { stopForSleepTimer(); return; }
     nextTrack();
   });
-  AUDIO.addEventListener("error", () => toast("Sumber audio tidak dapat diputar. Coba hasil lain."));
+  AUDIO.addEventListener("error", () => {
+    const track = state.current;
+    if (track && track.streamUrl && !track.local) {
+      void handlePlaybackFailure(track, state.playbackGeneration, "stream-error");
+    } else {
+      toast("Sumber audio tidak dapat diputar. Coba hasil lain.");
+    }
+  });
   updateCounts();
   renderQueue();
   void loadDiscover();
