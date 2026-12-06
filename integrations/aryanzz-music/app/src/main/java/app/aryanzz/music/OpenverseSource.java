@@ -100,9 +100,17 @@ public final class OpenverseSource {
                 String licenseCode = item.optString("license", "");
                 String normalizedLicenseCode = licenseCode.trim().toLowerCase(Locale.ROOT);
                 String normalizedLicenseUrl = licenseUrl.toLowerCase(Locale.ROOT);
-                // Exclude non-commercial and no-derivatives licences from the
-                // app's monetizable streaming catalogue. CC BY, BY-SA, CC0
-                // and Public Domain recordings remain eligible.
+                boolean reusableLicenseCode = "by".equals(normalizedLicenseCode)
+                        || "by-sa".equals(normalizedLicenseCode)
+                        || "cc0".equals(normalizedLicenseCode)
+                        || "pdm".equals(normalizedLicenseCode)
+                        || "publicdomain".equals(normalizedLicenseCode);
+                boolean reusableLicenseUrl = normalizedLicenseUrl.contains("/licenses/by/")
+                        || normalizedLicenseUrl.contains("/licenses/by-sa/")
+                        || normalizedLicenseUrl.contains("/publicdomain/");
+                // Only CC BY, CC BY-SA, CC0 and Public Domain terms enter the
+                // monetizable catalogue. NC, ND and unknown licences are excluded.
+                if (!reusableLicenseCode && !reusableLicenseUrl) continue;
                 if (normalizedLicenseCode.contains("by-nc")
                         || normalizedLicenseCode.contains("by-nd")
                         || normalizedLicenseCode.contains("non-commercial")
