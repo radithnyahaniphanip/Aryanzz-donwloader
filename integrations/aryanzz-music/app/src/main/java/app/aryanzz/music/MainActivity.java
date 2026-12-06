@@ -2781,8 +2781,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private TextView serifText(String value, int size, int color, boolean bold) {
+        // Keep every screen heading aligned with ARYANZZ's clean midnight-glass
+        // typography; Android's default serif face looked inconsistent on phones.
         TextView v = text(value, size, color, bold);
-        v.setTypeface(Typeface.create("serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        v.setTypeface(Typeface.create("sans-serif", bold ? Typeface.BOLD : Typeface.NORMAL));
+        v.setIncludeFontPadding(false);
         return v;
     }
 
