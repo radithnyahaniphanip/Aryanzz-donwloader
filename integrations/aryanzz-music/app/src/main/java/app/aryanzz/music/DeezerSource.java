@@ -25,11 +25,16 @@ public final class DeezerSource {
     private DeezerSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, 0);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, int offset) throws Exception {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new ArrayList<>();
         int safeLimit = Math.max(1, Math.min(limit, 50));
+        int safeOffset = Math.max(0, offset);
         JSONObject payload = getJson(BASE + "search?q=" + encode(clean)
-                + "&limit=" + safeLimit);
+                + "&limit=" + safeLimit + "&index=" + safeOffset);
         return parseTracks(payload, safeLimit);
     }
 
@@ -75,7 +80,8 @@ public final class DeezerSource {
             // sample there; the full recording needs an authorized player.
             tracks.add(new MusicTrack(id, title, artist, album, artwork, "",
                     "deezer_catalog", link, durationMs, false,
-                    "Deezer catalogue", "", "", ""));
+                    "Deezer catalogue", "", "", "",
+                    MusicTrack.yearFromDate(item.optString("release_date", ""))));
         }
         return tracks;
     }
