@@ -105,6 +105,8 @@ assert.ok(main.includes("durationSeconds <= 30L"), "Audius must reject preview-l
 assert.ok(main.includes("rejectPreviewLengthTrack()")
   && main.includes("duration > 30000L")
   && main.includes("shortPreviewRejected")
+  && main.includes("boolean firstRejection = shortPreviewRejected.add(mediaId)")
+  && main.includes("if (controller.hasNextMediaItem()) controller.seekToNextMediaItem();")
   && main.includes("Audio ini hanya preview 30 detik"),
   "The Media3 player must reject a stream if its actual decoded duration is 30 seconds or less.");
 assert.ok(openverse.includes("durationMs <= 30000L"), "Openverse must reject assets explicitly identified as 30-second previews.");
