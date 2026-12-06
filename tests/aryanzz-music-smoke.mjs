@@ -101,6 +101,9 @@ assert.ok(service.includes('setUserAgent("ARYANZZMusic/1.0 (Android music player
 assert.ok(main.includes("ACTION_OPEN_DOCUMENT"));
 assert.ok(main.includes("takePersistableUriPermission"));
 assert.ok(main.includes("https://api.audius.co/v1"));
+assert.ok(main.includes("durationSeconds <= 30L"), "Audius must reject preview-length results before they enter the app catalogue.");
+assert.ok(openverse.includes("durationMs <= 30000L"), "Openverse must reject assets explicitly identified as 30-second previews.");
+assert.ok(archive.includes("durationMs <= 30000L"), "Internet Archive must reject assets explicitly identified as 30-second previews.");
 assert.ok(main.includes("https://discoveryprovider.audius.co/v1") && main.includes("Audius catalogue ") && main.includes("streamable tracks"), "Audius catalogue search must retry the documented discovery provider when the primary host returns no playable results.");
 assert.ok(main.includes('search.setContentDescription("Jalankan pencarian musik")'), "The Android search action must have a unique accessible label for QA and TalkBack.");
 assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
@@ -135,7 +138,11 @@ assert.ok(lyrics.includes("track_name="));
 assert.ok(lyrics.includes("artist_name="));
 assert.ok(lyrics.includes("duration="));
 assert.ok(lyrics.includes("parseSyncedLyrics"));
-assert.ok(lyrics.includes("matchScore(track, item)"));
+assert.ok(lyrics.includes("matchScore(track, item, title, versionAlias)")
+  && lyrics.includes("titleSearchVariants(track.title)")
+  && lyrics.includes("DJ/remix edits")
+  && lyrics.includes("allowVersionDurationDifference"),
+  "Lyrics lookup must support safe DJ/remix title aliases while retaining strict artist matching.");
 assert.ok(lyrics.includes("candidateArtist.isEmpty()"));
 assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
@@ -486,4 +493,4 @@ assert.ok(workflow.includes("group: aryanzz-music-${{ github.ref_name }}-${{ git
 assert.equal((workflow.match(/^  pull_request:/gm) || []).length, 1,
   "Android QA workflow must contain exactly one pull_request event declaration.");
 
-console.log("PASS ARYANZZ Music: unified search, native-only playable streams, redesigned home/library/settings, personalized recommendations, synchronized lyrics, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
+console.log("PASS ARYANZZ Music: unified search, full-track duration guards, native-only playable streams, DJ/remix lyrics aliases, synchronized lyrics, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
