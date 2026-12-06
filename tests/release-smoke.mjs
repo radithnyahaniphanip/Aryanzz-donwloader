@@ -327,6 +327,18 @@ const checks = [
   ["Dedicated social providers fall back to safe public HTML media metadata when the API fails",worker.includes("genericPublicPageMediaInfo(canonicalUrl,requestUrl,entry,7500)")&&worker.includes('key!=="youtube"&&key!=="tiktok"&&key!=="snackvideo"')],
   ["TikTok and SnackVideo use bounded public-page media fallbacks after their provider cascades fail",worker.includes("TikTok public-page fallback")&&worker.includes("SnackVideo public-page fallback")],
   ["After a download, the same source keeps format and quality controls enabled for another download",downloaderJs.includes('start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1')&&downloaderJs.includes('box.querySelector(".v851-complete-panel")?.remove()')],
+  ["Railway YouTube MP4 backend accepts 480p through 8K and MP3 accepts 128–320 kbps only",
+    read("../src/scrapr-youtube.js").includes("new Set([360,480,720,1080,1440,2160,4320])")&&
+    read("../src/scrapr-youtube.js").includes("new Set([128,192,256,320])")&&
+    read("../src/scrapr-youtube.js").includes("if (!VIDEO_HEIGHTS.has(height))")&&
+    read("../src/scrapr-youtube.js").includes("if (!AUDIO_BITRATES.has(bitrate))")&&
+    downloaderJs.includes('[["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]')&&
+    downloaderJs.includes('value===4320?"8K (4320p)"')],
+  ["Downloader quality selector only exposes verified source heights and keeps 2K/4K/8K behind Ultra/Max entitlement",
+    downloaderJs.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true')&&
+    downloaderJs.includes('n<=(premiumResolutions?4320:1080)')&&
+    downloaderJs.includes('serverMp4Heights.includes(Number(value))')&&
+    downloaderJs.includes('option.disabled=!ready;')],
   ["YouTube restores exact-height MP4 with device-safe adaptive mux, official playback fallback and Railway yt-dlp jobs",
     downloaderJs.includes("function youtubeCandidateQualityOrder")&&
     downloaderJs.includes("if(aExact!==bExact)")&&
