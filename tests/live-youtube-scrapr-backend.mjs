@@ -79,24 +79,24 @@ assert.equal(info.providerReady, true, "Railway yt-dlp bridge did not report rea
 const outcomes = { mp4: { attempted: false, ok: false }, mp3: { attempted: false, ok: false } };
 const failures = [];
 
-async function verifyMode(mode, payload) {
-  outcomes[mode].attempted = true;
+async function verifyMode(resultKey, routeMode, payload) {
+  outcomes[resultKey].attempted = true;
   try {
-    const job = await createJob(mode, payload);
-    assert.ok(job.id, mode.toUpperCase() + " job did not return an id");
-    const ready = await waitForJob(mode, job.id);
+    const job = await createJob(routeMode, payload);
+    assert.ok(job.id, resultKey.toUpperCase() + " job did not return an id");
+    const ready = await waitForJob(routeMode, job.id);
     assert.equal(ready.status, "ready");
-    const file = await verifyFile(mode, job.id);
-    outcomes[mode] = { attempted: true, ok: true, jobId: job.id, file };
+    const file = await verifyFile(routeMode, job.id);
+    outcomes[resultKey] = { attempted: true, ok: true, jobId: job.id, file };
   } catch (error) {
-    outcomes[mode] = { attempted: true, ok: false, error: String(error?.message || error).slice(0, 300) };
-    failures.push(mode.toUpperCase() + ": " + outcomes[mode].error);
+    outcomes[resultKey] = { attempted: true, ok: false, error: String(error?.message || error).slice(0, 300) };
+    failures.push(resultKey.toUpperCase() + ": " + outcomes[resultKey].error);
   }
 }
 
 if (Array.isArray(info.serverMp4Heights) && info.serverMp4Heights.length > 0) {
   const height = Math.min(...info.serverMp4Heights);
-  await verifyMode("mp4", { videoId, height });
+  await verifyMode("mp4", "mp4", { videoId, height });
 } else {
   outcomes.mp4.error = String(info.serverMp4Error || info.serverMp4Code || "Tidak ada kualitas MP4 terverifikasi.");
   failures.push("MP4 metadata: " + outcomes.mp4.error);
@@ -105,7 +105,7 @@ if (Array.isArray(info.serverMp4Heights) && info.serverMp4Heights.length > 0) {
 // Run the MP3 job independently. A YouTube MP4 verification block must not
 // prevent us from finding out whether the audio-only route still works.
 if (info.audioAvailable === true || info.serverMp3Available === true) {
-  await verifyMode("mp3", { videoId, bitrate: 128 });
+  await verifyMode("mp3", "audio", { videoId, bitrate: 128 });
 } else {
   outcomes.mp3.error = String(info.serverMp3Error || "Layanan MP3 belum siap.");
   failures.push("MP3 health: " + outcomes.mp3.error);
