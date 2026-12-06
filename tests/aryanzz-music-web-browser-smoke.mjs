@@ -64,6 +64,11 @@ await page.route("https://api.audius.co/**", async route => {
     artwork: { _480x480: "https://images.example.com/cover.jpg" },
     permalink: "/demo/" + id
   });
+  const query = new URL(url).searchParams.get("query") || "";
+  if (query.toLowerCase().includes("demo apple track demo artist")) {
+    await route.fulfill(json({ data: [row("qa-apple-alternative", "Demo Apple Track")] }));
+    return;
+  }
   await route.fulfill(json({ data: [
     row("qa-track-1", "Demo Track One"),
     row("qa-track-2", "Demo Track Two"),
@@ -252,8 +257,12 @@ try {
   await page.locator("#searchForm button[type=submit]").click();
   await page.waitForFunction(() => document.querySelector("#results").textContent.includes("Demo Apple Track"));
   await page.locator("#results .track-card").filter({ hasText: "Demo Apple Track" }).locator(".track-actions button").first().click();
-  await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("embed.music.apple.com"));
-  assert.equal(await page.locator("#playButton").isDisabled(), true);
+  await page.waitForFunction(() => {
+    const audio = document.querySelector("#audioPlayer");
+    return audio && !audio.paused && audio.currentSrc.includes("/tracks/qa-apple-alternative/stream");
+  }, null, { timeout: 20000 });
+  assert.equal(await page.locator("#officialPlayer").isVisible(), false,
+    "An exact-title/artist native full-track stream should be preferred over the Apple catalogue embed.");
   await page.locator("#closePanel").click();
 
   await page.locator("#searchInput").fill("demo open license");
