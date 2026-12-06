@@ -740,6 +740,41 @@
     const prefix=downloadResumePrefix(info.url||"",item),networkPlan=socialNetworkPlan(Number(speed)||0),requested=Math.max(1,Math.min(5,Number(speed)||3)),concurrency=Math.max(1,Math.min(requested,networkPlan.automatic,3));
     let next=0,received=0,resumed=0,inFlight=0,failure=null;
     const startedAt=Date.now();
+    const fetchRangePart=async(start,end)=>{
+      const expected=end-start+1;
+      let response=null;
+      for(let attempt=0;attempt<3;attempt++){
+        response=await fetchWithHeaderTimeout(target,{headers:{Range:"bytes="+start+"-"+end},cache:"no-store"},45000);
+        if(response.status===206)break;
+        const status=response.status;
+        if(response.body)await response.body.cancel().catch(()=>{});
+        if(status===200)throw new Error("Server sumber tidak mendukung Range untuk mode paralel.");
+        if(![429,500,502,503,504].includes(status)||attempt===2)throw new Error("Rentang "+start+"-"+end+" ditolak (HTTP "+status+").");
+        await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+      }
+      if(!response||response.status!==206)throw new Error("Provider tidak mengembalikan rentang byte yang valid.");
+      const contentRange=response.headers.get("content-range")||"";
+      if(contentRange!=="bytes "+start+"-"+end+"/"+total)throw new Error("Rentang byte dari provider tidak cocok; unduhan dihentikan agar file tidak rusak.");
+      const reader=response.body?.getReader();
+      if(!reader)throw new Error("Browser tidak dapat membaca potongan unduhan.");
+      const part=new Uint8Array(expected);
+      let offset=0,accounted=0;
+      try{
+        while(true){
+          const result=await reader.read();if(result.done)break;
+          if(offset+result.value.byteLength>expected)throw new Error("Provider mengirim potongan lebih besar dari rentang yang diminta.");
+          part.set(result.value,offset);offset+=result.value.byteLength;inFlight+=result.value.byteLength;accounted+=result.value.byteLength;
+          updateDownloadProgress(bar,progressText,progressMeta,{stage:resumed?label+" · melanjutkan data tersimpan":label,received:received+inFlight,total,startedAt,base,span,target:"1 file "+String(item.ext||"media").toUpperCase()});
+        }
+        if(offset!==expected)throw new Error("Ukuran potongan unduhan tidak lengkap.");
+        inFlight-=accounted;
+        return part;
+      }catch(error){
+        inFlight=Math.max(0,inFlight-accounted);
+        await reader.cancel().catch(()=>{});
+        throw error;
+      }
+    };
     const worker=async()=>{
       while(!failure){
         const index=next++;if(index>=count)return;
@@ -747,31 +782,19 @@
         try{
           let part=await readDownloadChunk(key);
           if(!part||part.byteLength!==expected){
-            let response=null;
-            for(let attempt=0;attempt<3;attempt++){
-              response=await fetchWithHeaderTimeout(target,{headers:{Range:"bytes="+start+"-"+end},cache:"no-store"},45000);
-              if(response.status===206)break;
-              const status=response.status;
-              if(response.body)await response.body.cancel().catch(()=>{});
-              if(status===200)throw new Error("Server sumber tidak mendukung Range untuk mode paralel.");
-              if(![429,500,502,503,504].includes(status)||attempt===2)throw new Error("Potongan "+(index+1)+"/"+count+" ditolak (HTTP "+status+").");
-              await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+            try{
+              part=await fetchRangePart(start,end);
+            }catch(error){
+              const status=Number(String(error?.message||"").match(/HTTP\\s*(\\d+)/i)?.[1]||0);
+              if(![429,500,502,503,504].includes(status))throw error;
+              const fallbackChunk=256*1024;
+              part=new Uint8Array(expected);
+              for(let subStart=start;subStart<=end;subStart+=fallbackChunk){
+                const subEnd=Math.min(end,subStart+fallbackChunk-1);
+                const subPart=await fetchRangePart(subStart,subEnd);
+                part.set(subPart,subStart-start);
+              }
             }
-            if(!response||response.status!==206)throw new Error("Provider tidak mengembalikan rentang byte yang valid.");
-            const contentRange=response.headers.get("content-range")||"";
-            if(contentRange!=="bytes "+start+"-"+end+"/"+total)throw new Error("Rentang byte dari provider tidak cocok; unduhan dihentikan agar file tidak rusak.");
-            const reader=response.body?.getReader();
-            if(!reader)throw new Error("Browser tidak dapat membaca potongan unduhan.");
-            part=new Uint8Array(expected);
-            let offset=0;
-            while(true){
-              const result=await reader.read();if(result.done)break;
-              if(offset+result.value.byteLength>expected){await reader.cancel().catch(()=>{});throw new Error("Provider mengirim potongan lebih besar dari rentang yang diminta.");}
-              part.set(result.value,offset);offset+=result.value.byteLength;inFlight+=result.value.byteLength;
-              updateDownloadProgress(bar,progressText,progressMeta,{stage:resumed?label+" · melanjutkan data tersimpan":label,received:received+inFlight,total,startedAt,base,span,target:"1 file "+String(item.ext||"media").toUpperCase()});
-            }
-            if(offset!==expected)throw new Error("Ukuran potongan unduhan tidak lengkap.");
-            inFlight-=expected;
             const saved=await writeDownloadChunk(key,part);
             if(!saved)progressMeta.textContent="Penyimpanan sementara HP tidak tersedia. Biarkan tab tetap terbuka sampai selesai.";
           }else resumed+=expected;
