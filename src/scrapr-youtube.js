@@ -76,6 +76,10 @@ export async function scraprYoutubeInfo(rawUrl,env) {
   ]);
   const [mp4Data,audioData] = await Promise.all([responseJson(mp4),responseJson(audio)]);
   const audioAvailable = audio.response?.ok === true && audioData.ok === true;
+  const audioBitrates = audioAvailable
+    ? [...new Set((Array.isArray(audioData.bitrates) && audioData.bitrates.length ? audioData.bitrates : [128,192,256])
+      .map(Number).filter(rate=>[128,192,256,320].includes(rate)))].sort((a,b)=>a-b)
+    : [];
   const heights = mp4.response?.ok === true && mp4Data.ok === true && Array.isArray(mp4Data.heights)
     ? [...new Set(mp4Data.heights.map(Number).filter(height=>VIDEO_HEIGHTS.has(height)))].sort((a,b)=>a-b)
     : [];
@@ -96,7 +100,7 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     duration:Number(mp4Data.duration)||null,type:"video",mediaMode:"video",
     providerName:"Self-hosted yt-dlp",provider:"Railway yt-dlp + FFmpeg",
     providerReady,backend:"railway-ytdlp-scrapr-bridge",
-    formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,
+    formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,serverMp3Bitrates:audioBitrates,
     audioAvailable,serverMp4Error:mp4Error,
     serverMp4Code:String(mp4Data.code||"").slice(0,80),
     serverMp3Error:audioAvailable?"":String(audioData.error||audio.error||"Layanan MP3 belum siap.").slice(0,250),
