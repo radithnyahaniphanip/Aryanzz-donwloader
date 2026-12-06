@@ -12,8 +12,10 @@
   };
 
   function readFavorites() {
-    try { return JSON.parse(localStorage.getItem('aryanzz.music.favorites') || '[]'); }
-    catch (_) { return []; }
+    try {
+      const value = JSON.parse(localStorage.getItem('aryanzz.music.favorites') || '[]');
+      return Array.isArray(value) ? value.filter(item => typeof item === 'string') : [];
+    } catch (_) { return []; }
   }
   function saveFavorites() {
     try { localStorage.setItem('aryanzz.music.favorites', JSON.stringify(Array.from(state.favorites))); }
@@ -412,8 +414,12 @@
   }
   function nextTrack() {
     if (!state.queue.length) return;
-    let next = state.shuffle ? Math.floor(Math.random() * state.queue.length) : state.index + 1;
-    if (next >= state.queue.length) next = state.repeat ? 0 : -1;
+    let next = state.index + 1;
+    if (state.shuffle && state.queue.length > 1) {
+      const candidates = state.queue.map((_, index) => index).filter(index => index !== state.index);
+      next = candidates[Math.floor(Math.random() * candidates.length)];
+    }
+    if (!state.shuffle && next >= state.queue.length) next = state.repeat ? 0 : -1;
     if (next < 0) { audio.pause(); return; }
     state.index = next;
     playTrack(state.queue[next], next);
@@ -445,7 +451,7 @@
       seen.add(key); return true;
     }).sort((a, b) => {
       const rank = { audius: 0, openverse: 1, internet_archive: 2, wikimedia_commons: 3 };
-      return (rank[a.source] || 9) - (rank[b.source] || 9);
+      return (rank[a.source] ?? 9) - (rank[b.source] ?? 9);
     });
     renderResults();
     const count = state.results.length;
