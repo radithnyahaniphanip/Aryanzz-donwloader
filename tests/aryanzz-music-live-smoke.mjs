@@ -52,8 +52,10 @@ for (const candidate of payload.data.filter(isStreamable).slice(0, 12)) {
   if (!title || !artist) continue;
   const queries = [...new Set([title + " " + artist, title, artist])];
   for (const query of queries) {
+    const searchableQuery = query.replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\\s+/g, " ").trim();
+    if (!searchableQuery) continue;
     const searchUrl = new URL(base + "/tracks/search");
-    searchUrl.searchParams.set("query", query);
+    searchUrl.searchParams.set("query", searchableQuery);
     searchUrl.searchParams.set("limit", "30");
     searchUrl.searchParams.set("sort_method", "relevant");
     searchUrl.searchParams.set("app_name", appName);
@@ -68,7 +70,7 @@ for (const candidate of payload.data.filter(isStreamable).slice(0, 12)) {
            normalize(trackArtist(item)) === normalize(artist))));
       if (exact) {
         selected = exact;
-        selectedQuery = query;
+        selectedQuery = searchableQuery;
         break;
       }
     } catch (error) {
