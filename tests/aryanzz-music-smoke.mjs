@@ -38,10 +38,11 @@ assert.ok(glassJs.includes('".music-hero-copy"') && glassJs.includes('".music-so
   && glassJs.includes('".music-install"'),
   "The Music hero, source cards and install panel must receive the shared reveal animation.");
 assert.ok(musicLanding.includes('<meta name="robots" content="noindex,nofollow">')
-  && musicLanding.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+  && musicLanding.includes('id="musicSearch"')
+  && musicLanding.includes('id="musicAudio"')
   && !musicLanding.includes("downloadButton")
-  && !musicLanding.includes("30 detik"),
-  "The Music landing must remain a minimal private-development notice, not a public marketing or download page.");
+  && !musicLanding.includes("/api/tube/apk"),
+  "The Music landing must remain a private player preview, not a public APK distribution page.");
 assert.ok(main.includes("Color.rgb(7, 10, 18)"));
 assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
