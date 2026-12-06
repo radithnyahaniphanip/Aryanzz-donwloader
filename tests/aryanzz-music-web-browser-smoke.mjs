@@ -111,6 +111,8 @@ await page.route("https://open.spotify.com/oembed**", route => route.fulfill(jso
   author_name: "Demo Curator",
   thumbnail_url: "https://images.example.com/spotify-playlist.jpg"
 })));
+await page.route("https://archive.org/advancedsearch.php**", route => route.fulfill(json({ response: { docs: [] } })));
+await page.route("https://commons.wikimedia.org/**", route => route.fulfill(json({ query: { pages: [] } })));
 await page.route("https://lrclib.net/**", route => route.fulfill(json({
   trackName: "Demo Track One",
   artistName: "Demo Artist",
@@ -134,11 +136,11 @@ try {
   await page.goto(base + "/music-preview.html", { waitUntil: "domcontentloaded" });
   assert.match(await page.title(), /ARYANZZ Music/);
   assert.equal(await page.locator('meta[name="robots"]').getAttribute("content"), "noindex,nofollow");
-  await page.locator('[data-source="audius"]').click();
+  assert.equal(await page.locator(".source-row").count(), 0, "Provider filters must stay hidden.");
   await page.locator("#searchInput").fill("demo");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 2);
-  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length >= 6);
+  await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
     return audio && !audio.paused && audio.currentTime > 0.1;
@@ -148,8 +150,8 @@ try {
   await page.locator("#panelFavorite").click();
   assert.match(await page.locator("#panelFavorite").textContent(), /Favorit/);
   await page.locator("#closePanel").click();
-  await page.locator("#results .track-card").nth(1).locator(".track-actions button").nth(1).click();
-  assert.equal(await page.locator("#queueCount").textContent(), "2");
+  await page.locator("#results .track-card").filter({ hasText: "Demo Track Two" }).first().locator(".track-actions button").nth(1).click();
+  assert.equal(await page.locator("#queueCount").textContent(), "6", "Playing a search result should queue the current result set.");
 
   page.on("dialog", dialog => dialog.accept("QA Playlist"));
   await page.locator("#queueButton").click();
@@ -157,11 +159,10 @@ try {
   assert.equal(await page.locator("#playlistCount").textContent(), "1");
   await page.locator("#closePanel").click();
 
-  await page.locator('[data-source="youtube"]').click();
   await page.locator("#searchInput").fill("demo video");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
-  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#results").textContent.includes("Demo Official Music Video"));
+  await page.locator("#results .track-card").filter({ hasText: "Demo Official Music Video" }).locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const frame = document.querySelector("#officialFrame");
     return !document.querySelector("#officialPlayer").hidden && frame.src.includes("youtube-nocookie.com/embed/");
@@ -170,40 +171,36 @@ try {
   assert.equal(await page.locator("#volumeBar").isDisabled(), true, "Native volume must be disabled for the YouTube iframe.");
   await page.locator("#closePanel").click();
 
-  await page.locator('[data-source="spotify"]').click();
   await page.locator("#searchInput").fill("demo spotify");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
-  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#results").textContent.includes("Demo Spotify Track"));
+  await page.locator("#results .track-card").filter({ hasText: "Demo Spotify Track" }).locator(".track-actions button").first().click();
   await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("open.spotify.com/embed/track/"));
   assert.equal(await page.locator("#playButton").isDisabled(), true);
   await page.locator("#closePanel").click();
 
-  await page.locator('[data-source="spotify"]').click();
   await page.locator("#searchInput").fill("https://open.spotify.com/playlist/1234567890123456789012");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
-  assert.match(await page.locator("#results .track-card .track-info strong").textContent(), /Demo Spotify Playlist/);
-  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#results").textContent.includes("Demo Spotify Playlist"));
+  assert.match(await page.locator("#results .track-card").filter({ hasText: "Demo Spotify Playlist" }).locator(".track-info strong").textContent(), /Demo Spotify Playlist/);
+  await page.locator("#results .track-card").filter({ hasText: "Demo Spotify Playlist" }).locator(".track-actions button").first().click();
   await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("open.spotify.com/embed/playlist/"));
   await page.locator("#closePanel").click();
 
-  await page.locator('[data-source="apple"]').click();
   await page.locator("#searchInput").fill("demo apple");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
-  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.waitForFunction(() => document.querySelector("#results").textContent.includes("Demo Apple Track"));
+  await page.locator("#results .track-card").filter({ hasText: "Demo Apple Track" }).locator(".track-actions button").first().click();
   await page.waitForFunction(() => document.querySelector("#officialFrame").src.includes("embed.music.apple.com"));
   assert.equal(await page.locator("#playButton").isDisabled(), true);
   await page.locator("#closePanel").click();
 
-  await page.locator('[data-source="openverse"]').click();
   await page.locator("#searchInput").fill("demo open license");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length === 1);
-  assert.match(await page.locator("#results .track-card .track-license").textContent(), /BY 4.0/i);
+  await page.waitForFunction(() => document.querySelector("#results").textContent.includes("Demo Open License Track"));
+  assert.match(await page.locator("#results .track-card").filter({ hasText: "Demo Open License Track" }).locator(".track-license").textContent(), /BY 4.0/i);
   assert.doesNotMatch(await page.locator("#results").textContent(), /Noncommercial Track Must Be Filtered/i);
-  await page.locator("#results .track-card").first().locator(".track-actions button").first().click();
+  await page.locator("#results .track-card").filter({ hasText: "Demo Open License Track" }).locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
     return audio && !audio.paused && audio.currentTime > 0.1;
@@ -217,6 +214,8 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   assert.equal(overflow, false, "Mobile Music preview must not overflow horizontally.");
+  const visibleText = await page.locator("body").innerText();
+  assert.doesNotMatch(visibleText, /Audius|Openverse|Internet Archive|Wikimedia|Apple Music|Spotify|YouTube/i, "Provider names must not appear in the app chrome.");
   assert.deepEqual(errors, [], "Music preview should not throw browser-side exceptions.");
   console.log("PASS ARYANZZ Music browser QA: Audius audio playback, synced lyrics, favorites, queue, playlist, official YouTube, Spotify and Apple embeds, Openverse licensed audio, local audio and mobile layout.");
 } finally {
