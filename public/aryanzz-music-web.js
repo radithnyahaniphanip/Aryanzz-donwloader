@@ -650,7 +650,7 @@
     const seen = new Set();
     state.results = results.filter(track => {
       const key = normalize(track.title) + '|' + normalize(track.artist);
-      if (!track.streamUrl || seen.has(key)) return false;
+      if ((!track.streamUrl && !track.embedVideoId) || seen.has(key)) return false;
       seen.add(key); return true;
     }).sort((a, b) => {
       const rank = { youtube_official: 0, audius: 1, openverse: 2, internet_archive: 3, wikimedia_commons: 4 };
@@ -658,8 +658,8 @@
     });
     renderResults();
     const count = state.results.length;
-    setStatus(count ? count + ' audio full-length ditemukan. Pilih lagu untuk memutar.' :
-      'Belum ada stream full-length yang cocok. Katalog komersial tidak akan disamarkan sebagai file audio.');
+    setStatus(count ? count + ' hasil musik ditemukan. Pemutaran mengikuti sumber: stream langsung atau pemutar resmi di dalam ARYANZZ.' :
+      'Belum ada hasil yang dapat diputar dari sumber yang tersedia. Katalog komersial tidak akan disamarkan sebagai file audio.');
     setBusy(false);
   }
   $('musicSearchButton').addEventListener('click', runSearch);
