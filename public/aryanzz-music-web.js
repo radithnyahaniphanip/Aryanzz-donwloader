@@ -525,16 +525,19 @@
     if (!youtubePlayer) {
       youtubePlayer = new api.Player('musicOfficialFrame', {
         width: '100%', height: '220', videoId: track.embedVideoId,
+        host: 'https://www.youtube-nocookie.com',
         playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
         events: {
           onReady: event => {
             const currentId = state.current && state.current.embedVideoId;
+            event.target.setVolume(Math.round(Number($('musicVolume').value) * 100));
             if (currentId) event.target.loadVideoById(currentId);
           },
           onStateChange
         }
       });
     } else {
+      youtubePlayer.setVolume(Math.round(Number($('musicVolume').value) * 100));
       youtubePlayer.loadVideoById(track.embedVideoId);
       state.embedPlaying = true;
       updatePlayer();
