@@ -48,7 +48,8 @@ assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("Gradi
 assert.ok(!read("README.md").includes("visible official embedded player")
   && !read("README.md").includes("open Apple's official player")
   && !musicPrivacy.includes("pemutar YouTube resmi yang disematkan"),
-  "Product and privacy documentation must not claim catalogue-only results open embedded provider players.");\nassert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
+  "Product and privacy documentation must not claim catalogue-only results open embedded provider players.");
+assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
   "The app manifest must not register a provider website player.");
 assert.ok(main.includes("Musik untuk harimu")
   && main.includes("Cari musik")
