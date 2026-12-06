@@ -8,7 +8,6 @@ const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
-const officialPlayer = read("app/src/main/java/app/aryanzz/music/InAppOfficialPlayerActivity.java");
 const youtube = read("app/src/main/java/app/aryanzz/music/YouTubeMusicSource.java");
 const openverse = read("app/src/main/java/app/aryanzz/music/OpenverseSource.java");
 const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
@@ -21,7 +20,6 @@ const strings = read("app/src/main/res/values/strings.xml");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
-const youtubePlayback = readFileSync(new URL("../tests/ytmusic-playback-live-smoke.mjs", import.meta.url), "utf8");
 const liveSmoke = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", import.meta.url), "utf8");
 const playbackSmoke = read("scripts/emulator-playback-smoke.py");
 const musicLanding = readFileSync(new URL("../public/youtube-app.html", import.meta.url), "utf8");
@@ -29,6 +27,7 @@ const glassCss = readFileSync(new URL("../public/arya-glass-bento.css", import.m
 const glassJs = readFileSync(new URL("../public/arya-glass-bento.js", import.meta.url), "utf8");
 
 assert.ok(strings.includes("ARYANZZ Music"));
+const searchPage = main.slice(main.indexOf("private LinearLayout buildSearchPage"), main.indexOf("private LinearLayout buildLibraryPage"));
 assert.ok(musicLanding.includes('href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__"')
   && musicLanding.includes('src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__"'),
   "The Music landing page must load the shared glass, grain and motion system.");
@@ -45,8 +44,13 @@ assert.ok(musicLanding.includes('<meta name="robots" content="noindex,nofollow">
 assert.ok(main.includes("Color.rgb(7, 10, 18)"));
 assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
-assert.ok(officialPlayer.includes("Color.rgb(7, 10, 18)") && officialPlayer.includes("Color.rgb(96, 222, 216)"), "Official in-app player must share the ARYANZZ midnight glass palette.");
-assert.ok(main.includes('serifText("Dengarkan musik.", 27, TEXT, true)'));
+assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
+  "The app manifest must not register a provider website player.");
+assert.ok(main.includes("Musik untuk harimu")
+  && main.includes("Cari musik")
+  && main.includes("Hasil pencarian")
+  && main.includes("Pustaka")
+  && main.includes("Pengaturan"));
 assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
 assert.ok(!main.includes("WELCOME TO YOUR MUSIC SPACE"));
 assert.ok(!main.includes("YOUR SOUND, YOUR SPACE"));
@@ -91,15 +95,11 @@ assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
-assert.ok(main.includes("addExternalProviderSearch(view)"));
-assert.ok(main.includes("private void addExternalProviderSearch"));
-assert.ok(main.includes("Spotify"));
-assert.ok(main.includes("SoundCloud"));
-assert.ok(main.includes("TikTok"));
-assert.ok(main.includes("JOOX"));
-assert.ok(main.includes("Free Music Archive"));
-assert.ok(main.includes("Wikimedia Commons"));
-assert.ok(main.includes("Wikimedia · Openverse"));
+assert.ok(!searchPage.includes("addExternalProviderSearch")
+  && !searchPage.includes("addOpenverseSourceFilters")
+  && !searchPage.includes("Sumber terbuka")
+  && !searchPage.includes("Platform"),
+  "Search must present one unified music catalogue instead of source and platform selectors.");
 assert.ok(main.includes("LyricsSource.find"));
 assert.ok(main.includes("parseSyncedLyrics"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
@@ -121,23 +121,25 @@ assert.ok(lyrics.includes("candidateArtist.isEmpty()"));
 assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
-assert.ok(main.includes('else if ("apple_catalog".equals(track.source)) {')
-  &&main.includes("playAppleCatalogTrack(track)")
-  &&main.includes("openOfficialPlayer(track)")
-  &&officialPlayer.includes("apple.com")
-  &&officialPlayer.includes("Apple Music pages are loaded from Apple's own domain")
-  &&officialPlayer.includes("account, subscription, region and playback restrictions"),
-  "Apple catalogue tracks must open Apple's official player inside ARYANZZ without deceptive preview or full-playback labels.");
-assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."));
+assert.ok(main.includes("private void handleTrackTap")
+  && main.includes("resolvePlayableAlternative(track)")
+  && main.includes("private void findPlayableAlternativeInCatalogues")
+  && !main.includes("openOfficialPlayer(")
+  && !manifest.includes(".InAppOfficialPlayerActivity"),
+  "Catalogue-only tracks must resolve through the native stream pipeline, not a provider website.");
+assert.ok(main.includes("Audio belum tersedia")
+  && main.includes("Lagu berhak cipta memerlukan akses pemutaran resmi"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
 assert.ok(main.includes("findSameTitleArchiveTrack"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
-assert.ok(main.includes("WikimediaSource.search(") && main.includes('failedTrack.title + " " + failedTrack.artist, 10'));
-assert.ok(main.includes("ArchiveSource.search(\n                            failedTrack.title +"));
+assert.ok(main.includes("WikimediaSource.search(query, 10)")
+  && main.includes("ArchiveSource.search(query, 10)"),
+  "Native playback fallback must search openly licensed catalogues for an exact title and artist match.");
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes("WindowInsetsCompat.Type.systemBars()"));
-assert.ok(main.includes("Lagu belum ditemukan. Coba cari judulnya di tab Cari."));
+assert.ok(main.includes("Cari lagi")
+  && main.includes("Audio belum tersedia"));
 assert.ok(main.includes('"internet_archive"'));
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("https://archive.org/metadata/"));
@@ -153,17 +155,18 @@ assert.ok(!apple.includes("previewUrl") && !apple.includes("30 detik")
  "Apple catalogue metadata must not be treated as a playable 30-second preview; commercial playback uses the official in-app player.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
-assert.ok(main.includes('dialog.setPositiveButton("Putar resmi di ARYANZZ"')
-  &&main.includes("openOfficialPlayer(track)")&&!main.includes("openExternalUrl(track.sourceUrl)"),
- "Catalogue-only commercial tracks must open their official provider inside ARYANZZ, never launch an external YouTube app or browser.");
+assert.ok(main.includes("resolvePlayableAlternative(track)")
+  && !main.includes("openOfficialPlayer(")
+  && !main.includes("openExternalUrl("),
+  "Tapping a catalogue-only commercial track must try native playable matches and never open a website.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
 assert.ok(main.includes("activityDestroyed"));
 assert.ok(main.includes("RejectedExecutionException"));
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;"));
-assert.ok(main.includes("Charts Indonesia"));
-assert.ok(main.includes('return "Apple Music";'));
-assert.ok(main.includes('return "Shazam Charts";'));
+assert.ok(!main.includes('return "Apple Music";')
+  && !main.includes('return "Shazam Charts";'),
+  "Provider names must not be rendered as user-facing track metadata.");
 assert.ok(apple.includes("https://itunes.apple.com/search"));
 assert.ok(apple.includes("&entity=song&country="));
 assert.ok(apple.includes('"apple_catalog"'));
@@ -175,13 +178,13 @@ assert.ok(shazam.includes("AppleMusicSource.topCharts"));
 assert.ok(shazam.includes("X-Shazam-Platform"));
 assert.ok(apple.includes("https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json"));
 assert.ok(apple.includes("Apple Music Top 50 Indonesia"));
-assert.ok(main.includes("addOpenverseSourceFilters"));
-assert.ok(main.includes("Jamendo"));
-assert.ok(main.includes("Freesound"));
-assert.ok(main.includes("Wikimedia"));
+assert.ok(!searchPage.includes("Sumber terbuka")
+  && !searchPage.includes("Jamendo")
+  && !searchPage.includes("Freesound")
+  && !searchPage.includes("Platform"),
+  "Search must merge available catalogues into one list without source or platform chips.");
 assert.ok(openverse.includes("&source="));
 assert.ok(main.includes("findSameTitleOpenverseTrack"));
-assert.ok(main.includes("showLicenseInfo"));
 assert.ok(main.includes('return "Openverse";'));
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
 assert.ok(openverse.includes("&category=music"));
@@ -214,37 +217,43 @@ assert.ok(main.includes("findSameTitleAudiusTrack"));
 assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)"), "Interactive catalogue searches need their own bounded executor so they are not queued behind trending requests.");
 assert.ok(main.includes("private final List<Future<?>> searchTasks = new ArrayList<>()"), "Search requests must be tracked so stale work can be cancelled.");
 assert.ok(main.includes("cancelSearchTasks();") && main.includes("searchTasks.add(searchIo.submit("), "Starting a new search must cancel previous provider requests.");
-assert.ok(main.includes("final String sourceFilter = openverseSourceFilter"), "Each search must use the source filter captured when it started.");
+assert.ok(!main.includes("openverseSourceFilter")
+  && !main.includes("sourceFilter"),
+  "The unified search must not expose provider-specific source filters.");
 assert.ok(main.includes("refreshCurrentPagePreservingScroll()"), "Incremental provider results must not reset the user's scroll position.");
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"), "Asynchronous UI callbacks must not update a destroyed Activity.");
 assert.ok(main.includes("playbackFallbackAttempted.remove(track.key())"), "A deliberate manual retry must be allowed after an earlier playback fallback attempt.");
 assert.ok(main.includes("searchIo.shutdownNow()"), "Search executor must stop with the Activity lifecycle.");
 assert.ok(main.includes("normalizeTrackTitle"));
-assert.ok(main.includes('sourceLabel(fallback.source)'));
-assert.ok(main.includes("Memutar versi yang cocok dari "));
-assert.ok(main.includes("Info sumber katalog"));
-assert.ok(main.includes('details.append("\\nLisensi: ").append(track.license)'), "Track source details must expose the supplied license.");
-assert.ok(main.includes('details.append("\\nAtribusi: ").append(track.attribution)'), "Track source details must expose required attribution.");
-assert.ok(main.includes('details.append("\\nTautan lisensi: ").append(track.licenseUrl)'), "Track source details must expose the license URL.");
-assert.ok(main.includes("ARYANZZ mempertahankan informasi lisensi dan atribusi"), "Copyright messaging must distinguish catalogue metadata from ownership.");
-assert.ok(main.includes("Tautan sumber: "), "Source reference URL must remain visible for provenance.");
-assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."), "Catalogue-only tracks must be clearly distinguished from playable audio.");
-assert.ok(main.includes("showTrackSourceInfo"));
-assert.ok(main.includes('pill("ⓘ", PANEL, TEXT)') && main.includes('pill("⋯", PANEL, TEXT)')
+assert.ok(!main.includes("sourceLabel(")
+  && !main.includes("Memutar versi yang cocok dari ")
+  && !main.includes("Info sumber katalog"),
+  "Provider names must not appear in playback toasts or song actions.");
+assert.ok(main.includes('details.append("\\nLisensi: ").append(track.license)')
+  && main.includes('details.append("\\n\\nAtribusi:\\n").append(track.attribution)')
+  && main.includes('details.append("\\n\\nLisensi: ").append(track.licenseUrl)'),
+  "Open-license tracks must retain creator, license and attribution details.");
+assert.ok(main.includes("Audio belum tersedia")
+  && main.includes("ARYANZZ tidak akan membuka situs lain")
+  && !main.includes("Tautan sumber:")
+  && !main.includes("Sumber katalog:"),
+  "Unplayable catalogue entries must explain the limitation without exposing provider names or opening websites.");
+assert.ok(main.includes("showUnavailablePlaybackDialog"));
+assert.ok(!main.includes('pill("ⓘ", PANEL, TEXT)')
+  && main.includes('pill("⋯", PANEL, TEXT)')
   && main.includes("showPlayerMoreDialog")
   && main.includes('setTitle("Kontrol pemutar")'),
-  "Now Playing secondary actions must be icon-only and advanced controls must be grouped.");
-assert.ok(main.includes("Intent.ACTION_VIEW"));
-assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
-assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes("openOfficialPlayer(track)")
-  &&officialPlayer.includes("youtube-nocookie.com/embed/")
-  &&officialPlayer.includes("setMediaPlaybackRequiresUserGesture(true)")
-  &&officialPlayer.includes("visible, official YouTube embedded player inside ARYANZZ"),
-  "YouTube Music catalogue entries must use a visible official embedded player inside ARYANZZ without external app handoff or autoplay.");
-assert.ok(main.includes("Pemutar resmi tersedia di dalam ARYANZZ.")
-  && main.includes("Pemutaran penuh mengikuti akses akun, wilayah, dan ketentuan Apple Music."),
-  "Catalogue-only commercial tracks must distinguish official in-app playback from direct audio streams.");
+  "Now Playing keeps only useful actions and groups advanced playback controls.");
+assert.ok(!main.includes("Intent.ACTION_VIEW")
+  && !main.includes("source.setOnClickListener")
+  && !main.includes("Info sumber"),
+  "Track playback controls must not expose a provider-info or website handoff action.");
+assert.ok(!main.includes("openOfficialPlayer(")
+  && !main.includes("youtube-nocookie.com/embed/"),
+  "Commercial tracks must not route to an embedded provider website when tapped.");
+assert.ok(!main.includes("Pemutar resmi tersedia di dalam ARYANZZ.")
+  && !main.includes("Pemutaran penuh mengikuti akses akun, wilayah, dan ketentuan Apple Music."),
+  "The app must not claim a commercial catalogue page is a native full-track stream.");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/browse"));
 assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
@@ -258,8 +267,10 @@ assert.ok(youtube.includes("currentWebVersion"));
 assert.ok(youtube.includes("musicResponsiveListItemRenderer"));
 assert.ok(!track.includes("aryanzz-ytmusic://")&&!service.includes("aryanzz-ytmusic"),
   "No custom YouTube audio scheme may enter the Media3 playback service.");
-assert.ok(main.includes("showTrackSourceInfo(failedTrack)") && main.includes("Online music playback failed for ") &&
- main.includes("ARYANZZ tetap di dalam aplikasi"), "If playback fails and no alternative matches, show an in-app notice rather than opening an external music app.");
+assert.ok(main.includes("showUnavailablePlaybackDialog(failedTrack)")
+  && main.includes("Online playback failed")
+  && main.includes("ARYANZZ tidak akan membuka situs lain"),
+  "If a stream fails and no exact alternative matches, show an in-app notice rather than opening another website.");
 assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
 assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"), "Artwork requests must use provider-friendly image headers and report failed hosts.");
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop with the Activity lifecycle.");
@@ -326,17 +337,17 @@ assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
-assert.ok(main.includes('"Spotify", "https://open.spotify.com/search/"'));
-assert.ok(!main.includes("open.spotify.com/embed/"));
-assert.ok(main.includes("Intent.ACTION_VIEW"));
-assert.ok(main.includes("Uri.parse(address)"));
+assert.ok(!main.includes('"Spotify", "https://open.spotify.com/search/"')
+  && !main.includes("Intent.ACTION_VIEW")
+  && !main.includes("Uri.parse(address)"),
+  "The native Music search and track-tap flow must not show platform shortcuts or launch external websites.");
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
 assert.ok(workflow.includes("lyrics-live-smoke.mjs"));
-assert.ok(youtubePlayback.includes("official embedded playback inside ARYANZZ")
-  &&youtubePlayback.includes("no external app handoff")
-  &&youtubePlayback.includes("audio extraction or DRM bypass"),
- "YouTube Music live smoke must verify the official embedded player stays inside ARYANZZ without private stream extraction.");
+assert.ok(!main.includes("youtube-nocookie.com/embed/")
+  && !main.includes("setMediaPlaybackRequiresUserGesture(true)")
+  && !main.includes("openOfficialPlayer("),
+  "YouTube Music catalogue metadata must not be converted into a hidden or embedded website player.");
 assert.ok(workflow.includes("adb reconnect device"));
 assert.ok(workflow.includes("adb shell pidof app.aryanzz.tube > build-artifacts/app-pid.txt"));
 assert.ok(workflow.includes("push:\n    branches: [main]") && workflow.includes("pull_request:\n    branches: [main]"),
@@ -360,46 +371,40 @@ assert.ok(localImport.includes("picture.length <= 5 * 1024 * 1024"),
   "Imported cover art must have a size limit.");
 assert.ok(main.includes("localAudioIo.shutdownNow()"),
   "The local import executor must stop with the Activity lifecycle.");
-assert.ok(main.includes('item.setContentDescription("Lagu: " + track.title'),
-  "Track rows must expose full title, artist and source to accessibility services.");
+assert.ok(main.includes('item.setContentDescription("Putar " + track.title + " oleh " + track.artist)'),
+  "Track rows must expose title and artist to accessibility services without showing provider names.");
 assert.ok(main.includes("searchResultsAutoScrolled")
   && main.includes("scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect)"),
   "The first online search results should scroll into view without losing the user's scroll position on later updates.");
 
 assert.ok(shazam.includes("mergeAppleArtwork") && shazam.includes("findAppleMatch"),
   "Shazam chart rows must be enriched with matching Apple Music cover art and official track links.");
-assert.ok(main.includes("findSameTitleAppleTrack") && main.includes("AppleMusicSource.search(query, 10)"),
-  "Tapping a Shazam chart item must resolve the exact song against Apple's official song catalogue.");
-assert.ok(main.includes("GradientDrawable.OVAL") && main.includes("artworkRotation.setDuration(24000L)"),
-  "Now Playing must use a circular album cover with a slow rotation while audio is playing.");
+assert.ok(main.includes("resolvePlayableAlternative")
+  && main.includes("findPlayableAlternativeInCatalogues")
+  && main.includes("AppleMusicSource.search(query.trim(), 25)"),
+  "Commercial catalogue metadata must be kept separate from playable streams while Apple Music remains searchable.");
+assert.ok(main.includes("art.setBackground(rounded(PANEL, 22))")
+  && main.includes("artworkRotation.setDuration(24000L)"),
+  "Now Playing must use rounded album artwork and a restrained rotation while audio is playing.");
 assert.ok(main.includes("visualizerAnimations.add(pulse)") && main.includes("updatePlaybackAnimations()")
   && main.includes("stopPlaybackAnimations()"),
   "Now Playing must animate its audio visualizer and clean up animations on pause or navigation.");
 
-assert.ok(main.includes('track.provider.startsWith("Shazam Charts Indonesia")')
-  && main.includes("Keep the exact chart entry for official-player resolution")
-  && main.includes("handleTrackTap(playable, queue.isEmpty()")
-  && !main.includes("preview 30 detik")
-  && !main.includes('toast("Memutar preview resmi yang tersedia.")'),
-  "Shazam chart entries must resolve to the official in-app player without preview labels or automatic short previews.");
+assert.ok(main.includes('if ("shazam_chart".equals(track.source))')
+  && main.includes("resolveShazamChartTrack(track)")
+  && main.includes("resolvePlayableAlternative(chartTrack)")
+  && !main.includes("openOfficialPlayer("),
+  "Chart selections must resolve to an available native audio stream without opening a provider page.");
 assert.ok(!main.includes("NOW PLAYING") && !main.includes("rightsText"),
   "Now Playing must keep provider and license details out of the main player chrome.");
 
 
-assert.ok(manifest.includes(".InAppOfficialPlayerActivity") && manifest.includes('android:exported="false"'),
-  "The official provider WebView must be a non-exported in-app Activity.");
-assert.ok(main.includes("openProviderInApp(")
-  &&main.includes("provider[1] + encoded + provider[2]")
-  &&main.includes("private void openOfficialPlayer(MusicTrack track)"),
-  "Provider searches and commercial tracks must route through ARYANZZ's in-app player.");
-assert.ok(officialPlayer.includes("isAllowedUrl") && officialPlayer.includes("allowedHost")
-  &&officialPlayer.includes("MIXED_CONTENT_NEVER_ALLOW")
-  &&officialPlayer.includes("setAllowFileAccess(false)")
-  &&officialPlayer.includes("setAllowContentAccess(false)")
-  &&officialPlayer.includes('"jamendo.com"')&&officialPlayer.includes('"freesound.org"'),
-  "The in-app provider player must enforce HTTPS host allowlists and WebView security settings for supported providers.");
-assert.ok(officialPlayer.includes("onYouTubeWatch") || officialPlayer.includes("isYouTubeWatch"),
-  "YouTube watch links inside provider search must be converted to the official embedded player.");
+assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
+  "The old provider WebView activity must not be registered in the Android app.");
+assert.ok(!manifest.includes(".InAppOfficialPlayerActivity")
+  && !main.includes("openOfficialPlayer(")
+  && !main.includes("openProviderInApp("),
+  "Song taps must stay in the native player; no provider WebView or website handoff is registered.");
 assert.ok(main.includes("addPersonalRecommendations") && main.includes("recommendationSeedArtist")
   &&main.includes("loadRecommendations") &&main.includes("Rekomendasi berdasarkan riwayat dan favorit"),
   "Home must show personalized recommendations derived from local listening history and favorites.");
