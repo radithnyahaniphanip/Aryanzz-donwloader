@@ -26,6 +26,8 @@ assert.ok(js.includes('Number(file.size || file.length)') && js.includes('item.r
 assert.ok(js.includes('lyricsToken') && js.includes('token !== state.lyricsToken'), 'Lyrics from a previous track must not overwrite the currently selected track.');
 assert.ok(js.includes('https://lrclib.net/api/get') && js.includes('parseLyrics'));
 assert.ok(js.includes('audio.play()') && js.includes('navigator.mediaSession'));
+assert.ok(js.includes("aryanzz:music-playback-state") && js.includes("officialEmbed ? state.embedPlaying"), 'Official embedded playback and direct audio must both drive the shared playback animation state.');
+assert.ok(motionCss.includes('.music-official-frame') && motionCss.includes('.music-hero-copy{flex:1'), 'Music hero and official in-app player iframe must have dedicated responsive premium layout.');
 assert.ok(js.includes('function syncTrackState()') && js.includes("row.classList.toggle('is-playing', Boolean(playing))") && js.includes('aria-current'), 'The Music result list must show the selected track and its real playback state.');
 assert.ok(motionCss.includes('.music-track-playing-indicator') && motionCss.includes('@keyframes aryaDiscSpin'), 'The Music player must animate its disc and active-track equalizer.');
 assert.ok(js.includes('(rank[a.source] ?? 9) - (rank[b.source] ?? 9)'), 'Audius priority 0 must remain first instead of being treated as an unknown source.');
