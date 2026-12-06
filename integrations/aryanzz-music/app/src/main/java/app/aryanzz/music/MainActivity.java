@@ -669,17 +669,23 @@ public final class MainActivity extends ComponentActivity {
         view.addView(text("Musik yang kamu simpan dan putar.", 12, MUTED, false));
 
         LinearLayout actions = row();
-        TextView addMp3 = pill("＋  Import musik", ACCENT, Color.rgb(7, 10, 18));
+        TextView addMp3 = pill("＋  Import", ACCENT, Color.rgb(7, 10, 18));
+        TextView addUrl = pill("↗  URL audio", PANEL, TEXT);
         TextView playlistButton = pill("♫  Playlist", PANEL, TEXT);
+        addUrl.setContentDescription("Tambah streaming URL");
+        addUrl.setBackground(outlined(PANEL, LINE, 16));
         playlistButton.setBackground(outlined(PANEL, LINE, 16));
-        actions.addView(addMp3, new LinearLayout.LayoutParams(0, dp(47), 1));
-        LinearLayout.LayoutParams playlistParams = new LinearLayout.LayoutParams(0, dp(47), 1);
-        playlistParams.setMargins(dp(9), 0, 0, 0);
-        actions.addView(playlistButton, playlistParams);
+        TextView[] actionButtons = {addMp3, addUrl, playlistButton};
+        for (int i = 0; i < actionButtons.length; i++) {
+            LinearLayout.LayoutParams buttonParams = new LinearLayout.LayoutParams(0, dp(47), 1);
+            if (i > 0) buttonParams.setMargins(dp(6), 0, 0, 0);
+            actions.addView(actionButtons[i], buttonParams);
+        }
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
         actionParams.setMargins(0, dp(17), 0, dp(16));
         view.addView(actions, actionParams);
         addMp3.setOnClickListener(v -> openAudioPicker());
+        addUrl.setOnClickListener(v -> showAddStreamDialog());
         playlistButton.setOnClickListener(v -> showPage("playlists"));
 
         LinearLayout filters = row();
