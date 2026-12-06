@@ -464,7 +464,12 @@
       }
       empty.append(icon, title, description); root.append(empty); return;
     }
-    rows.forEach(track => root.append(renderTrackCard(track)));
+    rows.forEach((track, index) => {
+      const card = renderTrackCard(track);
+      if (index === 0) card.classList.add("is-featured");
+      else if (index === 1) card.classList.add("is-secondary");
+      root.append(card);
+    });
   }
 
   function renderPlaylists(root) {
