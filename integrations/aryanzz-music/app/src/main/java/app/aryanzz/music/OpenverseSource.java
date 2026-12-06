@@ -33,6 +33,11 @@ public final class OpenverseSource {
     }
 
     public static List<MusicTrack> search(String query, int limit, String sourceFilter) throws Exception {
+        return search(query, limit, sourceFilter, 1);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, String sourceFilter, int page)
+            throws Exception {
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
@@ -42,7 +47,7 @@ public final class OpenverseSource {
                 + "?q=" + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                 + "&category=music"
                 + "&filter_dead=true"
-                + "&page=1"
+                + "&page=" + Math.max(1, page)
                 + "&page_size=" + safeLimit;
         String cleanSource = sourceFilter == null ? "" : sourceFilter.trim();
         if (!cleanSource.isEmpty()) {
