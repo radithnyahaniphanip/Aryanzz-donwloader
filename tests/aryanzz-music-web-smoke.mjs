@@ -17,6 +17,7 @@ assert.ok(css.includes('backdrop-filter:blur') && css.includes('feTurbulence') =
 assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.openverse.org/v1/audio/'));
 assert.ok(js.includes("fetch('/api/search'") && js.includes("https://www.youtube.com/iframe_api") && js.includes("host: 'https://www.youtube-nocookie.com'"), 'Copyrighted catalogue results must play through the official YouTube embed inside ARYANZZ, not extracted media URLs.');
 assert.ok(js.includes("function playOfficialEmbed(track)") && js.includes("youtubePlayer.loadVideoById(track.embedVideoId)") && js.includes("youtubePlayer.seekTo"), 'The official embedded player must support track changes and in-app seek controls.');
+assert.ok(js.includes('(!track.streamUrl && !track.embedVideoId)'), 'Official embed-only YouTube catalogue results must not be discarded by the direct-stream filter.');
 assert.ok(privacy.includes('youtube-nocookie.com') && privacy.includes('policies.google.com/privacy') && privacy.includes('alamat IP'), 'The privacy notice must disclose YouTube embedded playback and third-party data processing.');
 assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
 assert.ok(js.includes('Number(file.size || file.length)') && js.includes('item.runtime || (meta.metadata && meta.metadata.runtime)'), 'Internet Archive file byte size must never be mistaken for track duration.');
