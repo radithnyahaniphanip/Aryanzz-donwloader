@@ -34,43 +34,95 @@ public final class LyricsSource {
     public static LyricsResult find(MusicTrack track) throws Exception {
         if (track == null || track.title.isEmpty()) return null;
 
-        StringBuilder exactUrl = new StringBuilder(BASE_URL).append("get?")
-                .append("track_name=").append(encode(track.title))
-                .append("&artist_name=").append(encode(track.artist));
-        if (!track.album.isEmpty()) exactUrl.append("&album_name=").append(encode(track.album));
-        if (track.durationMs > 0) {
-            exactUrl.append("&duration=").append(Math.round(track.durationMs / 1000.0));
-        }
-
-        JSONObject exact = getObject(exactUrl.toString());
-        if (exact != null && matches(track, exact)) {
-            LyricsResult result = toResult(exact);
-            if (result.hasLyrics()) return result;
-        }
-
-        String query = (track.title + " " + track.artist).trim();
-        JSONArray candidates = getArray(BASE_URL + "search?q=" + encode(query));
-        if (candidates == null) return null;
-
-        // Never choose the first title-only hit: remixes, covers and live versions
-        // frequently share a title. Rank only candidates that pass strict identity checks.
+        List<String> titleVariants = titleSearchVariants(track.title);
         LyricsResult best = null;
         int bestScore = Integer.MIN_VALUE;
-        for (int i = 0; i < candidates.length(); i++) {
-            JSONObject item = candidates.optJSONObject(i);
-            if (item == null) continue;
-            int score = matchScore(track, item);
-            if (score < 0) continue;
-            LyricsResult result = toResult(item);
-            if (!result.hasLyrics()) continue;
-            // Prefer synchronized lines, then the closest duration and exact artist credit.
-            if (!result.syncedLyrics.trim().isEmpty()) score += 100;
-            if (score > bestScore) {
-                best = result;
-                bestScore = score;
+
+        // Try the exact recording first. Then try a clean base-title alias for
+        // DJ/remix edits, keeping the credited original artist as a hard match.
+        for (int variantIndex = 0; variantIndex < titleVariants.size(); variantIndex++) {
+            String title = titleVariants.get(variantIndex);
+            boolean versionAlias = variantIndex > 0;
+            StringBuilder exactUrl = new StringBuilder(BASE_URL).append("get?")
+                    .append("track_name=").append(encode(title))
+                    .append("&artist_name=").append(encode(track.artist));
+            if (!versionAlias && !track.album.isEmpty()) {
+                exactUrl.append("&album_name=").append(encode(track.album));
             }
+            // DJ edits can have a different duration from the original recording.
+            // Do not send the remix duration to LRCLIB for a base-title lookup.
+            if (!versionAlias && track.durationMs > 0) {
+                exactUrl.append("&duration=").append(Math.round(track.durationMs / 1000.0));
+            }
+
+            JSONObject exact = getObject(exactUrl.toString());
+            if (exact != null) {
+                int score = matchScore(track, exact, title, versionAlias);
+                if (score >= 0) {
+                    LyricsResult result = toResult(exact);
+                    if (result.hasLyrics()) {
+                        if (!result.syncedLyrics.trim().isEmpty()) score += 100;
+                        if (score > bestScore) {
+                            best = result;
+                            bestScore = score;
+                        }
+                    }
+                }
+            }
+
+            String query = (title + " " + track.artist).trim();
+            JSONArray candidates = getArray(BASE_URL + "search?q=" + encode(query));
+            if (candidates == null) continue;
+
+            for (int i = 0; i < candidates.length(); i++) {
+                JSONObject item = candidates.optJSONObject(i);
+                if (item == null) continue;
+                int score = matchScore(track, item, title, versionAlias);
+                if (score < 0) continue;
+                LyricsResult result = toResult(item);
+                if (!result.hasLyrics()) continue;
+                if (!result.syncedLyrics.trim().isEmpty()) score += 100;
+                if (score > bestScore) {
+                    best = result;
+                    bestScore = score;
+                }
+            }
+            // An exact-title synchronized result is the strongest match. Avoid
+            // unnecessary provider calls once it is found.
+            if (best != null && !versionAlias
+                    && normalize(best.title).equals(normalize(track.title))
+                    && !best.syncedLyrics.trim().isEmpty()) return best;
         }
         return best;
+    }
+
+    /**
+     * Produces safe base-title candidates for common DJ edits. Artist matching
+     * remains mandatory, so a same-title song by another performer is rejected.
+     */
+    static List<String> titleSearchVariants(String value) {
+        List<String> variants = new ArrayList<>();
+        String original = value == null ? "" : value.trim();
+        if (original.isEmpty()) return variants;
+        variants.add(original);
+
+        String cleaned = original;
+        String versionWords = "(?:dj\\\\s+)?(?:remix|mix|nightcore|sped\\\\s*up|speed\\\\s*up|slowed|reverb|bass\\\\s*boosted|breakbeat|funkot|extended(?:\\\\s+mix)?|club\\\\s+mix|radio\\\\s+edit|edit|version)";
+        cleaned = cleaned.replaceAll("(?i)\\\\s*\\\\((?=[^)]*\\\\b" + versionWords + "\\\\b)[^)]*\\\\)", "");
+        cleaned = cleaned.replaceAll("(?i)\\\\s*\\\\[(?=[^]]*\\\\b" + versionWords + "\\\\b)[^]]*\\\\]", "");
+        cleaned = cleaned.replaceAll("(?i)^" + versionWords + "\\\\s*[-–—:]\\\\s*", "");
+        cleaned = cleaned.replaceAll("(?i)\\\\s*[-–—:]\\\\s*" + versionWords + "(?:\\\\s+by\\\\s+.+)?$", "");
+        cleaned = cleaned.replaceAll("(?i)\\\\s+" + versionWords + "(?:\\\\s+by\\\\s+.+)?$", "");
+        cleaned = cleaned.replaceAll("\\\\s+", " ").trim();
+
+        if (!cleaned.isEmpty() && !normalize(cleaned).equals(normalize(original))) {
+            boolean duplicate = false;
+            for (String existing : variants) {
+                if (normalize(existing).equals(normalize(cleaned))) { duplicate = true; break; }
+            }
+            if (!duplicate) variants.add(cleaned);
+        }
+        return variants;
     }
 
     public static List<TimedLine> parseSyncedLyrics(String source) {
@@ -101,12 +153,9 @@ public final class LyricsSource {
         return lines;
     }
 
-    private static boolean matches(MusicTrack track, JSONObject item) {
-        return matchScore(track, item) >= 0;
-    }
-
-    private static int matchScore(MusicTrack track, JSONObject item) {
-        String wantedTitle = normalize(track.title);
+    private static int matchScore(MusicTrack track, JSONObject item,
+                                  String allowedTitle, boolean allowVersionDurationDifference) {
+        String wantedTitle = normalize(allowedTitle);
         String candidateTitle = normalize(item.optString("trackName", ""));
         if (wantedTitle.isEmpty() || !wantedTitle.equals(candidateTitle)) return -1;
 
@@ -116,8 +165,8 @@ public final class LyricsSource {
                 || wantedArtist.equals("unknown artist")
                 || wantedArtist.equals("unknown creator");
         if (!artistUnknown) {
-            // Require a real artist credit. A title-only match can show lyrics
-            // from another artist's cover or remix, so it is deliberately rejected.
+            // A DJ uploader is not automatically the original singer. Keep the
+            // credited performer as a hard requirement for base-title aliases.
             if (candidateArtist.isEmpty()) return -1;
             if (!candidateArtist.equals(wantedArtist)
                     && !candidateArtist.contains(wantedArtist)
@@ -128,15 +177,19 @@ public final class LyricsSource {
         long candidateSeconds = Math.round(item.optDouble("duration", 0.0));
         long difference = expectedSeconds > 0 && candidateSeconds > 0
                 ? Math.abs(expectedSeconds - candidateSeconds) : 0L;
-        if (expectedSeconds > 0 && candidateSeconds > 0 && difference > 6L) return -1;
-        // When artist metadata is absent, duration must independently corroborate
-        // the match; otherwise lyrics for a same-title recording are too ambiguous.
-        if (artistUnknown && (expectedSeconds <= 0 || candidateSeconds <= 0 || difference > 3L)) {
+        if (expectedSeconds > 0 && candidateSeconds > 0 && difference > 6L
+                && !allowVersionDurationDifference) return -1;
+        // Unknown artist credits are accepted only with a duration-confirmed
+        // exact-title match; a DJ edit must never inherit lyrics by title alone.
+        if (artistUnknown && (allowVersionDurationDifference
+                || expectedSeconds <= 0 || candidateSeconds <= 0 || difference > 3L)) {
             return -1;
         }
         int score = 1000;
         if (!artistUnknown && candidateArtist.equals(wantedArtist)) score += 300;
-        if (expectedSeconds > 0 && candidateSeconds > 0) score += Math.max(0, 120 - (int) difference * 20);
+        if (!allowVersionDurationDifference && expectedSeconds > 0 && candidateSeconds > 0) {
+            score += Math.max(0, 120 - (int) difference * 20);
+        }
         return score;
     }
 
