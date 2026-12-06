@@ -5,10 +5,12 @@ import { readFileSync } from 'node:fs';
 const html = readFileSync(new URL('../public/youtube-app.html', import.meta.url), 'utf8');
 const js = readFileSync(new URL('../public/aryanzz-music-web.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../public/aryanzz-music-web.css', import.meta.url), 'utf8');
+const sw = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8');
 
 assert.ok(html.includes('name="robots" content="noindex,nofollow"'), 'Music must remain private while in development.');
 assert.ok(html.includes('id="musicSearch"') && html.includes('id="musicResults"') && html.includes('id="musicAudio"'));
 assert.ok(html.includes('/aryanzz-music-web.css?v=1.0.0') && html.includes('/aryanzz-music-web.js?v=1.0.0'));
+assert.ok(sw.includes('/aryanzz-music-web.css?v=1.0.0') && sw.includes('/aryanzz-music-web.js?v=1.0.0'), 'The PWA shell must cache the private Music player assets.');
 assert.ok(css.includes('backdrop-filter:blur') && css.includes('feTurbulence') === false, 'Glass UI is provided by the shared grain layer and local page styles.');
 assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.openverse.org/v1/audio/'));
 assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
