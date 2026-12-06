@@ -111,7 +111,9 @@ assert.ok(main.includes("LyricsSource.find"));
 assert.ok(main.includes("parseSyncedLyrics"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
 assert.ok(main.includes('"wikimedia_commons"'));
-assert.ok(main.includes("completedSources.incrementAndGet() >= 5"));
+assert.ok(main.includes("completedSources.incrementAndGet() >= 6")
+  && main.includes("ShazamSource.discoverCharts(20)"),
+  "The home popular section must include the Indonesia music charts and wait for all six discovery tasks.");
 assert.ok(main.includes("completedSources[0] >= 6"));
 assert.ok(wikimedia.includes("commons.wikimedia.org/w/api.php"));
 assert.ok(wikimedia.includes("iiprop=url%7Cextmetadata"));
