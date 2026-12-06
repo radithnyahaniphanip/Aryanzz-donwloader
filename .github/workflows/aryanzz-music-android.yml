@@ -11,7 +11,6 @@ on:
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/aryanzz-music-live-smoke.mjs"
       - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
@@ -88,8 +87,6 @@ jobs:
       - name: Probe YouTube Music catalogue (best effort; unofficial interface)
         continue-on-error: true
         run: node tests/ytmusic-live-smoke.mjs
-      - name: Verify YouTube Music official in-app embedded playback
-        run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
@@ -285,7 +282,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music catalogue entries open Apple's official in-app player; full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
+          Music catalogue discovery is separate from playback permission. Native playback is limited to explicit stream URLs from Audius, openly licensed Openverse, Internet Archive and Wikimedia audio, plus user-imported local files. YouTube Music and Apple Music catalogue entries remain searchable metadata until an official licensed native playback integration is configured; they are not presented as playable streams and do not open provider websites when tapped. Stream availability depends on the recording, license, region and provider. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF
