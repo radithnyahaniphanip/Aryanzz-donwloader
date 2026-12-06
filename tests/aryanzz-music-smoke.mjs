@@ -438,6 +438,10 @@ assert.ok(playbackSmoke.includes("KEYCODE_HOME")
   "Android QA must verify full-track playback continues after the Activity is sent to Home.");
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
  "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
+const launcherRecoveryIndex = playbackSmoke.indexOf("recover_launcher_anr()", playbackSmoke.indexOf("# Live Audius search"));
+const catalogueSearchIndex = playbackSmoke.indexOf('search_tab = wait_for_node(text_fragment="Cari"');
+assert.ok(launcherRecoveryIndex >= 0 && launcherRecoveryIndex < catalogueSearchIndex,
+ "Android QA must dismiss a Pixel Launcher ANR overlay before searching for the ARYANZZ Cari tab.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
 assert.ok(openverseLiveSmoke.includes("openverse-stream-url.txt")
   && openverseLiveSmoke.includes("Number(track.duration) > 30000")
