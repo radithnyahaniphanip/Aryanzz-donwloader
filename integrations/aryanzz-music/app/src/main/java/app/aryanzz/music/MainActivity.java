@@ -1527,6 +1527,16 @@ public final class MainActivity extends ComponentActivity {
             }
             publishTrending(result, completedSources);
         });
+
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try {
+                result.addAll(DeezerSource.topCharts(30));
+            } catch (Exception error) {
+                Log.w(TAG, "Deezer charts unavailable.", error);
+            }
+            publishTrending(result, completedSources);
+        });
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
@@ -1542,7 +1552,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(track.key(), track);
                 }
             }
-            if (completedSources.incrementAndGet() >= 6) trendingLoadComplete = true;
+            if (completedSources.incrementAndGet() >= 7) trendingLoadComplete = true;
             if ("home".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
@@ -1660,6 +1670,36 @@ public final class MainActivity extends ComponentActivity {
             }
             publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
         }));
+
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                String cleanQuery = query.trim();
+                tracks.addAll(DeezerSource.search(cleanQuery, 50));
+                String normalized = cleanQuery.toLowerCase(Locale.ROOT);
+                if (!normalized.contains("dj") && !normalized.contains("remix")) {
+                    tracks.addAll(DeezerSource.search(cleanQuery + " DJ remix", 25));
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "Deezer catalogue search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        }));
+
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                String cleanQuery = query.trim();
+                tracks.addAll(MusicBrainzSource.search(cleanQuery, 35));
+                String normalized = cleanQuery.toLowerCase(Locale.ROOT);
+                if (!normalized.contains("dj") && !normalized.contains("remix")) {
+                    tracks.addAll(MusicBrainzSource.search(cleanQuery + " remix", 15));
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "MusicBrainz recording catalogue search failed.", error);
+            }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+        }));
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
@@ -1696,7 +1736,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 6) searchTasks.clear();
+            if (completedSources[0] >= 8) searchTasks.clear();
             if ("search".equals(page)) {
                 refreshCurrentPagePreservingScroll();
                 if (scroll != null) scroll.post(() -> {
@@ -1712,7 +1752,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+            if (completedSources[0] >= 8 && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
