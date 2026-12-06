@@ -125,7 +125,6 @@ public final class MainActivity extends ComponentActivity {
     private String miniArtworkKey = "";
     private String page = "home";
     private String searchQuery = "";
-    private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
@@ -661,112 +660,7 @@ public final class MainActivity extends ComponentActivity {
         return view;
     }
 
-    private void addExternalProviderSearch(LinearLayout target) {
-        String query = searchQuery == null ? "" : searchQuery.trim();
-        if (query.isEmpty()) return;
-
-        TextView heading = text("Platform", 11, MUTED, true);
-        heading.setPadding(0, dp(14), 0, dp(6));
-        target.addView(heading);
-
-        String[][] providers = {
-                {"YouTube", "https://www.youtube.com/results?search_query=", ""},
-                {"YouTube Music", "https://music.youtube.com/search?q=", ""},
-                {"TikTok", "https://www.tiktok.com/search?q=", ""},
-                {"Spotify", "https://open.spotify.com/search/", ""},
-                {"Apple Music", "https://music.apple.com/us/search?term=", ""},
-                {"SoundCloud", "https://soundcloud.com/search/sounds?q=", ""},
-                {"Deezer", "https://www.deezer.com/search/", ""},
-                {"Bandcamp", "https://bandcamp.com/search?q=", ""},
-                {"Audiomack", "https://audiomack.com/search?q=", ""},
-                {"Mixcloud", "https://www.mixcloud.com/search/?q=", ""},
-                {"Audius", "https://audius.co/search?q=", ""},
-                {"JOOX", "https://www.joox.com/id/search?query=", ""},
-                {"Genius", "https://genius.com/search?q=", ""},
-                {"Last.fm", "https://www.last.fm/search?q=", ""},
-                {"Amazon Music", "https://music.amazon.com/search/", ""},
-                {"TIDAL", "https://tidal.com/search?q=", ""},
-                {"Shazam", "https://www.shazam.com/search/", ""},
-                {"Internet Archive", "https://archive.org/search?query=", "%20AND%20mediatype%3Aaudio"},
-                {"Jamendo", "https://www.jamendo.com/search?q=", ""},
-                {"Pixabay Music", "https://pixabay.com/music/search/", "/"},
-                {"Free Music Archive", "https://freemusicarchive.org/search/?quicksearch=", ""},
-                {"Wikimedia Commons", "https://commons.wikimedia.org/w/index.php?search=", ""},
-                {"Openverse", "https://openverse.org/search/?q=", ""}
-        };
-
-        HorizontalScrollView horizontal = new HorizontalScrollView(this);
-        horizontal.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = row();
-        String encoded = Uri.encode(query);
-        int visibleProviderCount = Math.min(6, providers.length);
-        for (int i = 0; i < visibleProviderCount; i++) {
-            String[] provider = providers[i];
-            TextView chip = pill(provider[0], PANEL, TEXT);
-            chip.setBackground(outlined(PANEL, LINE, 15));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
-            params.setMargins(0, 0, dp(7), 0);
-            chips.addView(chip, params);
-            chip.setOnClickListener(v -> openProviderInApp(
-                    provider[1] + encoded + provider[2], provider[0]));
-        }
-        if (providers.length > visibleProviderCount) {
-            TextView more = pill("Lainnya", PANEL, TEXT);
-            more.setBackground(outlined(PANEL, LINE, 15));
-            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-2, dp(38));
-            moreParams.setMargins(0, 0, dp(7), 0);
-            chips.addView(more, moreParams);
-            String[] providerNames = new String[providers.length];
-            for (int i = 0; i < providers.length; i++) providerNames[i] = providers[i][0];
-            more.setOnClickListener(v -> new AlertDialog.Builder(this)
-                    .setTitle("Cari di platform")
-                    .setItems(providerNames, (dialog, which) -> {
-                        String[] provider = providers[which];
-                        openProviderInApp(provider[1] + encoded + provider[2], provider[0]);
-                    }).show());
-        }
-        horizontal.addView(chips);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(0, dp(8), 0, dp(5));
-        target.addView(horizontal, params);
-    }
-
-    private void addOpenverseSourceFilters(LinearLayout target) {
-        TextView label = text("Sumber terbuka", 11, MUTED, true);
-        label.setLetterSpacing(0.12f);
-        label.setPadding(0, dp(15), 0, dp(7));
-        target.addView(label);
-
-        HorizontalScrollView horizontal = new HorizontalScrollView(this);
-        horizontal.setHorizontalScrollBarEnabled(false);
-        LinearLayout chips = row();
-        String[][] filters = {
-                {"Semua sumber", ""},
-                {"Jamendo", "jamendo"},
-                {"Freesound", "freesound"},
-                {"Wikimedia · Openverse", "wikimedia_audio"}
-        };
-        for (String[] filter : filters) {
-            boolean selected = openverseSourceFilter.equals(filter[1]);
-            TextView chip = pill(filter[0], selected ? ACCENT : PANEL,
-                    selected ? Color.rgb(7, 10, 18) : TEXT);
-            chip.setBackground(rounded(selected ? ACCENT : PANEL, 16));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
-            params.setMargins(0, 0, dp(7), 0);
-            chips.addView(chip, params);
-            chip.setOnClickListener(v -> {
-                openverseSourceFilter = filter[1];
-                if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
-                else showPage("search");
-            });
-        }
-        horizontal.addView(chips);
-        LinearLayout.LayoutParams horizontalParams = new LinearLayout.LayoutParams(-1, -2);
-        horizontalParams.setMargins(0, 0, 0, dp(5));
-        target.addView(horizontal, horizontalParams);
-    }
-
-    private LinearLayout buildLibraryPage() {
+            private LinearLayout buildLibraryPage() {
         LinearLayout view = column();
         TextView heading = text("Pustaka", 25, TEXT, true);
         heading.setPadding(0, dp(7), 0, dp(2));
@@ -1582,7 +1476,6 @@ public final class MainActivity extends ComponentActivity {
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         final int requestId = ++searchGeneration;
-        final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
         toast("Mencari di beberapa katalog musik…");
@@ -1615,7 +1508,7 @@ public final class MainActivity extends ComponentActivity {
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
-                tracks.addAll(OpenverseSource.search(query.trim(), 20, sourceFilter));
+                tracks.addAll(OpenverseSource.search(query.trim(), 20));
             } catch (Exception error) {
                 Log.w(TAG, "Openverse audio search failed.", error);
             }
@@ -2239,51 +2132,7 @@ public final class MainActivity extends ComponentActivity {
                 .show();
     }
 
-    private void openProviderInApp(String address, String provider) {
-        if (!InAppOfficialPlayerActivity.isAllowedUrl(address)) {
-            toast("Sumber tidak termasuk daftar layanan yang didukung.");
-            return;
-        }
-        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, provider);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, "");
-        startActivity(intent);
-    }
-
-    private void openOfficialPlayer(MusicTrack track) {
-        if (track == null) return;
-        String address = InAppOfficialPlayerActivity.resolveTrackUrl(
-                track.source, track.sourceUrl, track.id);
-        if (address.isEmpty()) {
-            toast("Pemutar resmi untuk lagu ini belum tersedia.");
-            return;
-        }
-        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, track.title);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, track.artist);
-        startActivity(intent);
-    }
-
-    private void openExternalUrl(String address) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
-        } catch (Exception error) {
-            toast("Tautan tidak dapat dibuka di perangkat ini.");
-        }
-    }
-
-    private void showTrackSourceInfo(MusicTrack track) {
-        if (track == null) return;
-        if (track.license != null && !track.license.isEmpty()) {
-            showLicenseInfo(track);
-        } else {
-            showUnavailablePlaybackDialog(track);
-        }
-    }
-
-    private void toggleFavorite(MusicTrack track) {
+                    private void toggleFavorite(MusicTrack track) {
         saveTrack(track);
         if (favorites.contains(track.key())) favorites.remove(track.key());
         else favorites.add(track.key());
@@ -2892,19 +2741,7 @@ public final class MainActivity extends ComponentActivity {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
     }
 
-    private String sourceLabel(String source) {
-        if ("youtube_music".equals(source)) return "YouTube Music";
-        if ("audius".equals(source)) return "Audius";
-        if ("openverse".equals(source)) return "Openverse";
-        if ("internet_archive".equals(source)) return "Internet Archive";
-        if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";
-        if ("apple_catalog".equals(source)) return "Apple Music";
-        if ("shazam_chart".equals(source)) return "Shazam Charts";
-        if ("local".equals(source)) return "Perangkat";
-        return "URL";
-    }
-
-    private String formatDuration(long ms) {
+        private String formatDuration(long ms) {
         if (ms < 0) ms = 0;
         long seconds = ms / 1000L;
         return String.format(Locale.US, "%d:%02d", seconds / 60L, seconds % 60L);
