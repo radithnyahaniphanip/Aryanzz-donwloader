@@ -717,15 +717,36 @@
       }
     } else if (track.embedUrl) {
       AUDIO.pause(); AUDIO.removeAttribute("src"); AUDIO.load();
-      $("officialPlayer").hidden = false;
-      $("officialFrame").src = track.embedUrl;
+      $("officialPlayer").hidden = true;
+      $("officialFrame").removeAttribute("src");
       $("playButton").disabled = true;
-      $("playButton").textContent = "▣";
+      $("playButton").textContent = "⌕";
       $("seekBar").disabled = true;
       $("volumeBar").disabled = true;
       $("elapsedTime").textContent = "—";
       $("durationTime").textContent = "—";
-      $("searchStatus").textContent = "Pemutar musik dibuka di dalam ARYANZZ. Jika putar otomatis dibatasi, tekan tombol pada pemutar.";
+      $("searchStatus").textContent = "Mencari stream penuh dengan judul dan artis yang sama…";
+      const nativeAlternative = await findPlayableFallback(track);
+      if (generation !== state.playbackGeneration
+          || !state.current || trackKey(state.current) !== trackKey(track)) return;
+      if (nativeAlternative) {
+        const selectedIndex = state.currentIndex;
+        if (selectedIndex >= 0 && state.queue[selectedIndex]
+            && trackKey(state.queue[selectedIndex]) === trackKey(track)) {
+          state.queue[selectedIndex] = nativeAlternative;
+        } else {
+          state.queue = [nativeAlternative];
+          state.currentIndex = 0;
+        }
+        updateCounts(); renderQueue();
+        toast("Versi audio penuh yang cocok ditemukan. Memutar di ARYANZZ…");
+        await playTrack(nativeAlternative, true, 1);
+        return;
+      }
+      $("officialPlayer").hidden = false;
+      $("officialFrame").src = track.embedUrl;
+      $("playButton").textContent = "▣";
+      $("searchStatus").textContent = "Stream native penuh yang cocok tidak ditemukan. Pemutar resmi dibuka di dalam ARYANZZ; akses mengikuti akun, wilayah, dan ketentuan penyedia.";
     } else {
       $("playButton").disabled = true;
       $("seekBar").disabled = true;
