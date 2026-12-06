@@ -270,7 +270,7 @@ jobs:
           };
           console.log("PR_PREVIEW_ARYANZZ_MUSIC_WEB",JSON.stringify(result));
           if(!healthResponse.ok||!musicResponse.ok||!privacyResponse.ok||!videoGuideResponse.ok||!mp3GuideResponse.ok||!downloaderResponse.ok||
-             !result.musicPage.officialPlayerSurface||!playerAsset.ok||!playerAsset.hasOfficialEmbed||!playerAsset.hasNoCookieHost||
+             !result.musicPage.officialPlayerSurface||result.musicPage.unresolvedVersionPlaceholder||playerAsset.version==="__ARYANZZ_VERSION__"||!playerAsset.ok||!playerAsset.hasOfficialEmbed||!playerAsset.hasNoCookieHost||
              !result.privacy.mentionsEmbed||!result.privacy.googlePolicy||!result.downloader.documents8K||
              !result.downloader.documentsMp3Bitrates||!result.downloader.supportsServer8K||!result.downloader.supportsMp3Bitrates)process.exitCode=1;
           NODE
