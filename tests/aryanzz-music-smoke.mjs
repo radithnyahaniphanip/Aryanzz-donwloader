@@ -80,7 +80,7 @@ assert.ok(main.includes("if (isNativePlayableTrack(track)) cards.addView(horizon
 
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
-assert.ok(main.includes('String generatedKey = "generated:" + track.key()'));
+assert.ok(main.includes('final String generatedKey = "generated:" + requestToken'));
 assert.ok(main.includes("loadArtwork(target, track.artworkUrl, generated, requestToken)"));
 assert.ok(main.includes("artworkIo.execute(() -> {"));
 assert.ok(main.includes("requestToken.equals(target.getTag())"));
