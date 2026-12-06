@@ -39,7 +39,8 @@ function trackArtist(item) {
   return String(item?.user?.name || item?.user?.handle || item?.artist || "Unknown artist");
 }
 function isStreamable(item) {
-  return item && item.id && item.is_streamable !== false && item.isStreamable !== false;
+  return item && item.id && item.is_streamable !== false && item.isStreamable !== false
+    && Number(item.duration) > 30;
 }
 
 // Pick a trending track only after confirming it is searchable through the same
@@ -101,9 +102,12 @@ writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
   title: String(track.title || "Untitled"),
   artist: trackArtist(track),
   searchQuery: selectedQuery,
+  durationSeconds: Number(track.duration),
   streamUrl: streamUrl.toString()
 }, null, 2) + String.fromCharCode(10));
 
 const title = String(track.title || "Untitled").replace(/[^A-Za-z0-9 ]+/g, " ").slice(0, 80);
 const artist = trackArtist(track).replace(/[^A-Za-z0-9 ]+/g, " ").slice(0, 60);
-console.log("PASS Audius live catalogue and stream:", title, "—", artist, "(HTTP " + streamResponse.status + ")");
+assert.ok(Number(track.duration) > 30, "Audius QA must select a full-length track, not a 30-second preview.");
+console.log("PASS Audius live full-track stream:", title, "—", artist,
+  "(" + Math.round(Number(track.duration)) + " seconds; HTTP " + streamResponse.status + ")");
