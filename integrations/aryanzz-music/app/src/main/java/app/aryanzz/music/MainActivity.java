@@ -1537,6 +1537,10 @@ public final class MainActivity extends ComponentActivity {
                 // playlists and artist shelves.
                 try {
                     tracks.addAll(YouTubeMusicSource.searchSongs(query.trim(), 50));
+                    String normalizedQuery = query.trim().toLowerCase(Locale.ROOT);
+                    if (!normalizedQuery.contains("remix") && !normalizedQuery.contains("dj")) {
+                        tracks.addAll(YouTubeMusicSource.searchSongs(query.trim() + " DJ remix", 25));
+                    }
                 } catch (Exception songSearchError) {
                     Log.w(TAG, "YouTube Music song-only catalogue search failed.", songSearchError);
                 }
@@ -1549,8 +1553,22 @@ public final class MainActivity extends ComponentActivity {
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
-                String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
+                String cleanQuery = query.trim();
+                List<String> audioQueries = new ArrayList<>();
+                audioQueries.add(cleanQuery);
+                String normalizedQuery = cleanQuery.toLowerCase(Locale.ROOT);
+                if (!normalizedQuery.contains("dj") && !normalizedQuery.contains("remix")) {
+                    audioQueries.add(cleanQuery + " DJ remix");
+                }
+                if (!normalizedQuery.contains("remix")) {
+                    audioQueries.add(cleanQuery + " remix");
+                }
+                for (int i = 0; i < audioQueries.size(); i++) {
+                    String encoded = URLEncoder.encode(audioQueries.get(i), StandardCharsets.UTF_8.name());
+                    int limit = i == 0 ? 50 : 20;
+                    tracks.addAll(fetchAudius("/tracks/search?query=" + encoded
+                            + "&limit=" + limit + "&sort_method=relevant"));
+                }
             } catch (Exception error) {
                 Log.w(TAG, "Audius search failed.", error);
             }
