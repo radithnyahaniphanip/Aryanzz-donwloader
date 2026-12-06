@@ -77,7 +77,7 @@ public final class WikimediaSource {
 
             String artist = metadataValue(metadata, "Artist");
             if (artist.isEmpty()) artist = metadataValue(metadata, "Credit");
-            if (artist.isEmpty()) artist = "Kontributor Wikimedia Commons";
+            if (artist.isEmpty()) artist = "Artis tidak diketahui";
 
             String pageId = page.optString("pageid", "");
             if (pageId.isEmpty()) continue;
