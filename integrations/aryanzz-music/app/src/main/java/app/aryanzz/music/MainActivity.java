@@ -403,11 +403,15 @@ public final class MainActivity extends ComponentActivity {
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
 
-        if (!library.isEmpty()) {
+        List<MusicTrack> recentPlayable = new ArrayList<>();
+        for (MusicTrack track : library) {
+            if (isNativePlayableTrack(track)) recentPlayable.add(track);
+        }
+        if (!recentPlayable.isEmpty()) {
             TextView libraryHeading = serifText("Baru ditambahkan", 22, TEXT, true);
             libraryHeading.setPadding(0, dp(20), 0, dp(6));
             pageView.addView(libraryHeading);
-            addTrackRows(pageView, library, Math.min(4, library.size()));
+            addTrackRows(pageView, recentPlayable, Math.min(4, recentPlayable.size()));
         }
 
         addPersonalRecommendations(pageView);
@@ -793,7 +797,8 @@ public final class MainActivity extends ComponentActivity {
 
         List<MusicTrack> list = new ArrayList<>();
         for (MusicTrack t : library) {
-            if ("all".equals(libraryFilter) || favorites.contains(t.key())) list.add(t);
+            if (isNativePlayableTrack(t)
+                    && ("all".equals(libraryFilter) || favorites.contains(t.key()))) list.add(t);
         }
         if (list.isEmpty()) {
             view.addView(emptyCard("Pustaka masih kosong."));
@@ -824,7 +829,7 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             if (ids != null) for (String id : ids) {
                 MusicTrack t = trackIndex.get(id);
-                if (t != null) tracks.add(t);
+                if (isNativePlayableTrack(t)) tracks.add(t);
             }
             if (tracks.isEmpty()) view.addView(emptyCard("Playlist ini belum memiliki lagu."));
             else addTrackRows(view, tracks, tracks.size());
@@ -844,7 +849,11 @@ public final class MainActivity extends ComponentActivity {
             card.setBackground(outlined(PANEL, LINE, 16));
             LinearLayout meta = column();
             meta.addView(text("♫  " + entry.getKey(), 15, TEXT, true));
-            meta.addView(text(entry.getValue().size() + " lagu", 11, MUTED, false));
+            int playableCount = 0;
+            for (String id : entry.getValue()) {
+                if (isNativePlayableTrack(trackIndex.get(id))) playableCount++;
+            }
+            meta.addView(text(playableCount + " lagu", 11, MUTED, false));
             card.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
             card.addView(text("›", 25, ACCENT, true));
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
@@ -1089,7 +1098,10 @@ public final class MainActivity extends ComponentActivity {
         title.setMaxLines(2);
         title.setPadding(0, dp(7), 0, 0);
         card.addView(title);
-        TextView artist = text(track.artist, 10, MUTED, false);
+        String details = track.artist;
+        if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+        details += " · " + sourceLabel(track.source);
+        TextView artist = text(details, 10, MUTED, false);
         artist.setMaxLines(1);
         card.addView(artist);
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(145), -2);
@@ -1100,9 +1112,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit) {
-        List<MusicTrack> queue = new ArrayList<>(tracks);
-        for (int i = 0; i < Math.min(limit, tracks.size()); i++) {
-            MusicTrack track = tracks.get(i);
+        List<MusicTrack> queue = new ArrayList<>();
+        for (MusicTrack track : tracks) {
+            if (isNativePlayableTrack(track)) queue.add(track);
+        }
+        for (int i = 0; i < Math.min(limit, queue.size()); i++) {
+            MusicTrack track = queue.get(i);
             LinearLayout item = row();
             item.setGravity(Gravity.CENTER_VERTICAL);
             item.setPadding(dp(9), dp(8), dp(7), dp(8));
@@ -1180,6 +1195,7 @@ public final class MainActivity extends ComponentActivity {
         List<MusicTrack> result = new ArrayList<>();
         String q = query == null ? "" : query.toLowerCase(Locale.ROOT);
         for (MusicTrack t : library) {
+            if (!isNativePlayableTrack(t)) continue;
             if (q.isEmpty() || (t.title + " " + t.artist).toLowerCase(Locale.ROOT).contains(q)) result.add(t);
         }
         return result;
