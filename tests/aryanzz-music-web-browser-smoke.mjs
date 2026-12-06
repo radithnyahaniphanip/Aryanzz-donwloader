@@ -215,6 +215,19 @@ try {
   }, null, { timeout: 12000 });
   await page.locator("#closePanel").click();
 
+  await page.locator(".nav-item[data-view=history]").click();
+  assert.ok(await page.locator("#results .track-card").count() >= 1, "Playback history should list recently played audio.");
+  await page.locator(".nav-item[data-view=settings]").click();
+  assert.equal(await page.locator("#settingsView").isVisible(), true);
+  assert.equal(await page.locator("#resultsArea").isVisible(), false);
+  await page.locator("#sleepTimerSelect").selectOption("15");
+  assert.match(await page.locator("#sleepTimerStatus").textContent(), /15 menit/);
+  await page.locator("#sleepTimerSelect").selectOption("off");
+  assert.match(await page.locator("#sleepTimerStatus").textContent(), /nonaktif/i);
+  await page.locator(".nav-item[data-view=search]").click();
+  assert.equal(await page.locator("#settingsView").isVisible(), false);
+  assert.equal(await page.locator("#resultsArea").isVisible(), true);
+
   await page.locator("#localFileInput").setInputFiles({
     name: "local-demo.wav", mimeType: "audio/wav", buffer: wav
   });
