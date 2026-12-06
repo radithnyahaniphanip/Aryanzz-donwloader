@@ -8,9 +8,10 @@
 
 ## Features
 
-- Search Audius, Openverse, Internet Archive, Wikimedia Commons, Apple Music, Spotify, and YouTube.
-- Direct audio playback is limited to sources that expose a playable HTTPS stream and pass the source's availability/license checks.
-- Apple Music, Spotify, and YouTube catalogue entries use their official embedded players inside ARYANZZ. Provider login, subscription, regional availability, and background-playback limits still apply.
+- Search multiple catalogues through one search field. Provider filters and provider labels are not shown in the app chrome, result cards, mini player, or queue.
+- Direct audio playback is limited to sources that expose a playable HTTPS stream and pass availability/license checks.
+- Catalogue-only entries use official embedded players inside ARYANZZ. Provider-required branding and controls may remain inside those embeds; the ARYANZZ dock cannot control a cross-origin player.
+- YouTube embeds request autoplay, but browser and provider policies may still require the user to press Play.
 - YouTube audio is never extracted. DRM, access controls, and provider restrictions are not bypassed.
 - Queue, shuffle, repeat, favorites, playlists, and search history are stored locally in the browser.
 - User-selected local audio files can be played in the current session. The file is not uploaded.
