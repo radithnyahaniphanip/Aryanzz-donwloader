@@ -115,17 +115,49 @@ def media_session_text():
 
 def emulator_network_validated():
     samples = []
-    for attempt in range(12):
+    for attempt in range(4):
         connectivity = adb("shell", "dumpsys", "connectivity", timeout=20, check=False)
         dns1 = adb("shell", "getprop", "net.dns1", check=False).strip()
         dns2 = adb("shell", "getprop", "net.dns2", check=False).strip()
-        validated = "VALIDATED" in connectivity and "INTERNET" in connectivity
-        samples.append({"attempt": attempt + 1, "validated": validated, "dns1": dns1, "dns2": dns2, "connectivity": connectivity[-5000:]})
+        tcp = subprocess.run(
+            ["adb", "shell", "toybox", "nc", "-z", "-w", "4", "api.audius.co", "443"],
+            capture_output=True, text=True, timeout=10
+        )
+        tcp_ok = tcp.returncode == 0
+        ping_detail = ""
+        ping_ok = False
+        if not tcp_ok:
+            ping = subprocess.run(
+                ["adb", "shell", "ping", "-c", "1", "-W", "3", "api.audius.co"],
+                capture_output=True, text=True, timeout=8
+            )
+            ping_detail = (ping.stdout + "\\n" + ping.stderr)[-1200:]
+            ping_ok = ping.returncode == 0
+        # Connectivity dumps can retain a stale VALIDATED capability after DNS
+        # has stopped working. Require an actual TCP connection to the Audius
+        # HTTPS host, or a successful DNS+ICMP fallback, before running live UI QA.
+        validated = tcp_ok or ping_ok
+        samples.append({
+            "attempt": attempt + 1,
+            "validated": validated,
+            "dns1": dns1,
+            "dns2": dns2,
+            "tcpProbeReturnCode": tcp.returncode,
+            "tcpProbe": (tcp.stdout + "\\n" + tcp.stderr)[-1200:],
+            "pingProbe": ping_detail,
+            "connectivity": connectivity[-5000:]
+        })
         if validated:
-            (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": True, "samples": samples}, indent=2), encoding="utf-8")
+            (ARTIFACTS / "emulator-network-status.json").write_text(
+                json.dumps({"available": True, "samples": samples}, indent=2),
+                encoding="utf-8"
+            )
             return True
         time.sleep(2)
-    (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": False, "samples": samples}, indent=2), encoding="utf-8")
+    (ARTIFACTS / "emulator-network-status.json").write_text(
+        json.dumps({"available": False, "samples": samples}, indent=2),
+        encoding="utf-8"
+    )
     return False
 
 # Live Audius search/playback requires a validated Android emulator network.
