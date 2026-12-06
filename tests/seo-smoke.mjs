@@ -51,7 +51,7 @@ assert.ok(home.includes('href="/youtube-app.html"') && home.includes('id="aryanz
 assert.ok(meta(youtubeApp, "robots").includes("noindex,nofollow")
   && canonical(youtubeApp) === ""
   && title(youtubeApp) === "ARYANZZ Music — Private Preview"
-  && youtubeApp.includes("<h1>ARYANZZ Music</h1>")
+  && youtubeApp.includes("<h1>Dengarkan musik.</h1>")
   && youtubeApp.includes('id="musicSearch"') && youtubeApp.includes('id="musicResults"') && youtubeApp.includes('id="musicAudio"')
   && !youtubeApp.includes("downloadButton")
   && !youtubeApp.includes("/api/tube/apk")
