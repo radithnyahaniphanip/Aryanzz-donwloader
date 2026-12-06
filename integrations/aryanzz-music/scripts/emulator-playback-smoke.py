@@ -179,8 +179,11 @@ TRACK_META = json.loads(META_FILE.read_text(encoding="utf-8"))
 TRACK_TITLE = str(TRACK_META.get("title") or "").strip()
 TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
 TRACK_QUERY = str(TRACK_META.get("searchQuery") or (TRACK_TITLE + " " + TRACK_ARTIST)).strip()
+TRACK_DURATION_SECONDS = float(TRACK_META.get("durationSeconds") or 0)
 if not TRACK_TITLE or not TRACK_ARTIST or not TRACK_QUERY:
     raise SystemExit("Audius catalogue probe did not provide a searchable title and artist.")
+if TRACK_DURATION_SECONDS <= 30:
+    raise SystemExit("Playback QA refuses preview-length audio; expected an authorized full track longer than 30 seconds.")
 
 # Prefer the visible text label, but also accept the parent navigation cell's
 # content description. This keeps the test stable if Android exposes the
@@ -362,4 +365,5 @@ if not playing:
     excerpt = last_dump[-2500:] if last_dump else "No MediaSession output"
     raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified Audius stream.\n" + excerpt)
 
-print("PASS ARYANZZ Music Android playback: verified Audius stream reached PLAYING and position advanced.")
+print("PASS ARYANZZ Music Android full-track playback: verified Audius stream ("
+      + str(round(TRACK_DURATION_SECONDS)) + " seconds) reached PLAYING and position advanced.")
