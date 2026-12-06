@@ -902,11 +902,16 @@ public final class MainActivity extends ComponentActivity {
         long duration = controller.getDuration();
         if (duration <= 0L || duration == C.TIME_UNSET || duration > 30000L) return;
         String mediaId = controller.getCurrentMediaItem().mediaId;
-        if (mediaId == null || !shortPreviewRejected.add(mediaId)) return;
+        if (mediaId == null) return;
+        boolean firstRejection = shortPreviewRejected.add(mediaId);
         MusicTrack track = trackIndex.get(mediaId);
-        Log.w(TAG, "Rejected preview-length audio instead of presenting it as a full track: "
-                + (track == null ? mediaId : track.title) + " (" + duration + " ms)");
-        toast("Audio ini hanya preview 30 detik. ARYANZZ melewatinya dan tidak memutarnya sebagai lagu penuh.");
+        if (firstRejection) {
+            Log.w(TAG, "Rejected preview-length audio instead of presenting it as a full track: "
+                    + (track == null ? mediaId : track.title) + " (" + duration + " ms)");
+            toast("Audio ini hanya preview 30 detik. ARYANZZ melewatinya dan tidak memutarnya sebagai lagu penuh.");
+        }
+        // Keep rejecting the item on repeat/shuffle transitions too; recording
+        // the first rejection must not turn later repeats into playable previews.
         if (controller.hasNextMediaItem()) controller.seekToNextMediaItem();
         else controller.pause();
     }
