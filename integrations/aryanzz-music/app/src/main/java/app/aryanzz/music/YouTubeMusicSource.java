@@ -27,10 +27,9 @@ import java.util.regex.Pattern;
 /**
  * YouTube Music catalogue discovery adapter for ARYANZZ Music.
  *
- * Search and browse metadata are best-effort because YouTube Music does not
- * provide a public Android streaming API for this integration. Playback is
- * routed to a visible official embedded player inside ARYANZZ; catalogue
- * metadata is never converted into an extracted audio stream.
+ * Search and browse metadata are best-effort. Catalogue entries remain
+ * metadata-only until an authorized native playback integration is available;
+ * this adapter never opens a provider page or extracts an audio stream.
  */
 public final class YouTubeMusicSource {
     private static final String ORIGIN = "https://music.youtube.com";
@@ -390,15 +389,23 @@ public final class YouTubeMusicSource {
             String item = value == null ? "" : value.trim();
             if (item.isEmpty() || "•".equals(item) || "·".equals(item)) continue;
             if (DURATION_PATTERN.matcher(item).matches()) durationText = item;
-            else meaningful.add(item);
+            else if (!isGenericMetadataLabel(item)) meaningful.add(item);
         }
-        String artist = meaningful.isEmpty() ? "YouTube Music" : meaningful.get(0);
+        String artist = meaningful.isEmpty() ? "Artis tidak diketahui" : meaningful.get(0);
         String album = meaningful.size() > 1 ? meaningful.get(1) : "";
         long duration = parseDuration(durationText);
         String artwork = findArtwork(renderer);
         String sourceUrl = "https://music.youtube.com/watch?v=" + id;
         return new MusicTrack(id, title, artist, album, artwork, "",
                 "youtube_music", sourceUrl, duration, false);
+    }
+
+    private static boolean isGenericMetadataLabel(String value) {
+        String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+        return normalized.equals("song") || normalized.equals("video")
+                || normalized.equals("music video") || normalized.equals("official video")
+                || normalized.equals("single") || normalized.equals("album")
+                || normalized.equals("playlist") || normalized.equals("artist");
     }
 
     private static List<String> columnRuns(JSONArray columns, int index) {

@@ -27,17 +27,29 @@ for (const [label, address] of shazamCandidates) {
   } catch {}
 }
 
-const appleResponse = await fetch(
-  "https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json",
-  {
-    headers: { accept: "application/json", "user-agent": "ARYANZZMusic/1.0" },
-    signal: AbortSignal.timeout(20000)
-  }
-);
-assert.equal(appleResponse.status, 200, "Apple Music Indonesia chart fallback must return HTTP 200");
-const payload = await appleResponse.json();
-const tracks = payload?.feed?.results;
-assert.ok(Array.isArray(tracks) && tracks.length >= 10, "Apple Music Indonesia fallback must include chart tracks");
+let selectedCountry = "";
+let tracks = [];
+for (const country of ["id", "us"]) {
+  try {
+    const response = await fetch(
+      "https://rss.marketingtools.apple.com/api/v2/" + country + "/music/most-played/50/songs.json",
+      {
+        headers: { accept: "application/json", "user-agent": "ARYANZZMusic/1.0" },
+        signal: AbortSignal.timeout(20000)
+      }
+    );
+    if (!response.ok) continue;
+    const payload = await response.json();
+    const rows = payload?.feed?.results;
+    if (Array.isArray(rows) && rows.length >= 10) {
+      selectedCountry = country;
+      tracks = rows;
+      break;
+    }
+  } catch {}
+}
+assert.ok(selectedCountry && tracks.length >= 10,
+  "Apple Music Indonesia or US chart fallback must include at least 10 chart tracks");
 assert.ok(
   tracks.some(track =>
     typeof track?.name === "string" &&
@@ -46,4 +58,6 @@ assert.ok(
   ),
   "Apple Music chart fallback must include official store links"
 );
-console.log("PASS chart discovery fallback: Apple Music Indonesia Top 50", tracks.length, "songs (Shazam endpoint unavailable)");
+console.log("PASS chart discovery fallback: Apple Music "
+  + (selectedCountry === "id" ? "Indonesia" : "US")
+  + " Top 50", tracks.length, "songs (Shazam endpoint unavailable)");

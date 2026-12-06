@@ -31,6 +31,10 @@ public final class ArchiveSource {
     private ArchiveSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, 1);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, int page) throws Exception {
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
@@ -62,7 +66,8 @@ public final class ArchiveSource {
                 .append("&fl%5B%5D=licenseurl")
                 .append("&fl%5B%5D=access-restricted-item")
                 .append("&rows=").append(Math.min(30, safeLimit * 3))
-                .append("&page=1&sort%5B%5D=downloads%20desc&output=json");
+                .append("&page=").append(Math.max(1, page))
+                .append("&sort%5B%5D=downloads%20desc&output=json");
 
         JSONObject payload = new JSONObject(get(address.toString()));
         JSONObject response = payload.optJSONObject("response");
@@ -97,6 +102,8 @@ public final class ArchiveSource {
                         + "/" + encodePathSegment(fileName);
                 String sourceUrl = "https://archive.org/details/" + encodePathSegment(identifier);
                 long durationMs = parseDurationMs(selected.opt("length"));
+                // Archive items with a declared preview-only duration are excluded.
+                if (durationMs > 0L && durationMs <= 30000L) continue;
                 String year = cleanText(doc.optString("year", ""));
                 String album = year;
                 String artwork = "https://archive.org/services/img/" + encodePathSegment(identifier);
@@ -117,7 +124,8 @@ public final class ArchiveSource {
                         "Internet Archive",
                         formatLicense(licenseUrl),
                         licenseUrl,
-                        attribution
+                        attribution,
+                        MusicTrack.yearFromDate(year)
                 ));
             } catch (Exception itemError) {
                 // One unavailable Archive item must not prevent other catalogue results.
@@ -134,6 +142,10 @@ public final class ArchiveSource {
             if (file == null || isTruthy(file.optString("private", "false"))) continue;
             String name = file.optString("name", "").trim().toLowerCase(Locale.ROOT);
             String format = file.optString("format", "").toLowerCase(Locale.ROOT);
+            if (name.contains("sample") || name.contains("preview")
+                    || name.contains("thumbnail") || name.contains("spectrogram")) continue;
+            long declaredDurationMs = parseDurationMs(file.opt("length"));
+            if (declaredDurationMs > 0L && declaredDurationMs <= 30000L) continue;
             int rank;
             if (name.endsWith(".mp3")) rank = 0;
             else if (name.endsWith(".m4a")) rank = 1;
