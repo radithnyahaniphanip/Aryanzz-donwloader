@@ -13,6 +13,8 @@ assert.ok(html.includes('/aryanzz-music-web.css?v=__ARYANZZ_VERSION__') && html.
 assert.ok(sw.includes('/aryanzz-music-web.css?v=__ARYANZZ_VERSION__') && sw.includes('/aryanzz-music-web.js?v=__ARYANZZ_VERSION__'), 'The PWA shell must cache the private Music player assets.');
 assert.ok(css.includes('backdrop-filter:blur') && css.includes('feTurbulence') === false, 'Glass UI is provided by the shared grain layer and local page styles.');
 assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.openverse.org/v1/audio/'));
+assert.ok(js.includes("fetch('/api/search'") && js.includes("https://www.youtube.com/iframe_api") && js.includes("https://www.youtube-nocookie.com/embed/"), 'Copyrighted catalogue results must play through the official YouTube embed inside ARYANZZ, not extracted media URLs.');
+assert.ok(js.includes("function playOfficialEmbed(track)") && js.includes("youtubePlayer.loadVideoById(track.embedVideoId)") && js.includes("youtubePlayer.seekTo"), 'The official embedded player must support track changes and in-app seek controls.');
 assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
 assert.ok(js.includes('Number(file.size || file.length)') && js.includes('item.runtime || (meta.metadata && meta.metadata.runtime)'), 'Internet Archive file byte size must never be mistaken for track duration.');
 assert.ok(js.includes('lyricsToken') && js.includes('token !== state.lyricsToken'), 'Lyrics from a previous track must not overwrite the currently selected track.');
