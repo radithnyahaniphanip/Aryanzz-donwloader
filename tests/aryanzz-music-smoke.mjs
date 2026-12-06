@@ -108,6 +108,11 @@ assert.ok(!searchPage.includes("addExternalProviderSearch")
   && !searchPage.includes("Platform"),
   "Search must present one unified music catalogue instead of source and platform selectors.");
 assert.ok(main.includes("LyricsSource.find"));
+assert.ok(main.includes("prefetchLyrics(match)")
+  && main.includes("lyricsCache")
+  && main.includes("lyricsLookupsInProgress")
+  && main.includes("pendingLyricsTrackKey"),
+  "Lyrics should be prefetched once per selected track, cached, and reused by the in-player lyrics action.");
 assert.ok(main.includes("parseSyncedLyrics"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
 assert.ok(main.includes('"wikimedia_commons"'));
