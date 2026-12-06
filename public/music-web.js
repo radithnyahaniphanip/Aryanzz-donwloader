@@ -418,7 +418,8 @@
     $("viewEyebrow").textContent = item[0];
     $("viewTitle").textContent = item[1];
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("is-active", button.dataset.view === view));
-    $("featureGrid").hidden = view !== "discover";
+    const featureGrid = $("featureGrid");
+    if (featureGrid) featureGrid.hidden = view !== "discover";
   }
 
   function renderResults() {
