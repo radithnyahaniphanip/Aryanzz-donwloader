@@ -209,7 +209,7 @@ assert.ok(youtube.includes("MPRE"));
 assert.ok(youtube.includes("youtube.com/playlist?list="));
 assert.ok(main.includes("YouTubeMusicSource.trending()"));
 assert.ok(main.includes("Sedang populer"));
-assert.ok(main.includes("↻  Coba lagi"));
+assert.ok(main.includes('addSection(pageView, "Sedang populer", "Muat ulang"'));
 assert.ok(main.includes("Musik populer belum tersedia."));
 assert.ok(main.includes("Musik populer"));
 assert.ok(main.includes("publishTrending"));
