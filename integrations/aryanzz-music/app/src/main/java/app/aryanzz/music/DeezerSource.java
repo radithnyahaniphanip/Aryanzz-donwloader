@@ -44,7 +44,7 @@ public final class DeezerSource {
         return parseTracks(payload, safeLimit);
     }
 
-    private static List<MusicTrack> parseTracks(JSONObject payload, int limit) {
+    private static List<MusicTrack> parseTracks(JSONObject payload, int limit) throws Exception {
         List<MusicTrack> tracks = new ArrayList<>();
         if (payload == null) return tracks;
         JSONObject error = payload.optJSONObject("error");
