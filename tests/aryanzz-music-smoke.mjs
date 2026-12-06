@@ -309,6 +309,8 @@ assert.ok(workflow.includes("shazam-chart-live-smoke.mjs"));
 assert.ok(workflow.includes('test "$VERSION_CODE" -gt 1109'));
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64"));
 assert.ok(workflow.includes("ARYANZZ_BUILD_VARIANT"));
+assert.ok(!workflow.includes('"system-images;android-33;google_apis;x86_64"'),
+  "The Android emulator system image must not delay the APK build and early artifact upload.");
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA")
   && workflow.indexOf("Publish installable APK artifact before emulator QA") < workflow.indexOf("Install and launch on Android emulator")
   && workflow.includes("path: build-artifacts/aryanzz-music.apk"),
