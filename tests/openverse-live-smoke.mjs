@@ -48,3 +48,27 @@ console.log(
   String(track.creator || "Unknown creator").replace(/[\\r\\n]/g, " ").slice(0, 60),
   "(" + String(track.provider || track.source || "Openverse") + ", " + track.license + ")"
 );
+
+// Verify that Openverse accepts the source filters used by the app's
+// Jamendo and SoundCloud discovery fallback. Empty catalogues are valid;
+// a rejected filter is not.
+for (const source of ["jamendo", "soundcloud"]) {
+  const filtered = new URL("https://api.openverse.org/v1/audio/");
+  filtered.searchParams.set("q", "instrumental music");
+  filtered.searchParams.set("category", "music");
+  filtered.searchParams.set("filter_dead", "true");
+  filtered.searchParams.set("page", "1");
+  filtered.searchParams.set("page_size", "5");
+  filtered.searchParams.set("source", source);
+  const filteredResponse = await fetch(filtered, {
+    headers: { accept: "application/json", "user-agent": "ARYANZZMusic/1.0" },
+    signal: AbortSignal.timeout(20000)
+  });
+  assert.equal(filteredResponse.status, 200,
+    "Openverse must accept the " + source + " source filter");
+  const filteredPayload = await filteredResponse.json();
+  assert.ok(Array.isArray(filteredPayload.results),
+    "Openverse " + source + " response must include results");
+  console.log("PASS Openverse " + source + " catalogue filter:",
+    filteredPayload.results.length, "results");
+}
