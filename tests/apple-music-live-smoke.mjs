@@ -29,7 +29,7 @@ console.log(
   song.trackName,
   "—",
   song.artistName,
-  previewAvailable?"(preview URL available for in-app playback)":"(catalog-only; ARYANZZ will not open an external music app)"
+  previewAvailable?"(preview metadata present; not used as full-track playback)":"(catalog-only; no external music-app handoff)"
 );
 
 // Verify the Indonesian song example requested for ARYANZZ Music has real
@@ -62,4 +62,4 @@ const tabola = tabolaResults.find(item =>
 assert.ok(tabola, "Apple catalogue must provide Tabola Bale with cover artwork and an official store link");
 const tabolaPreview = typeof tabola.previewUrl === "string" && tabola.previewUrl.startsWith("https://");
 console.log("PASS Tabola Bale artwork:", tabola.trackName, "—", tabola.artistName,
-  tabolaPreview ? "(official 30-second preview available)" : "(artwork verified; full track uses official Apple Music handoff)");
+  tabolaPreview ? "(30-second preview metadata present; not treated as a full track)" : "(artwork verified; commercial playback requires an authorized native stream)");
