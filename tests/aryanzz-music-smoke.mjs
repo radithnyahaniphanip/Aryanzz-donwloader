@@ -183,7 +183,7 @@ assert.ok(apple.includes("search(String query, int limit, int offset)")
   && openverse.includes("search(String query, int limit, String sourceFilter, int page)")
   && openverse.includes("&page=")
   && archive.includes("search(String query, int limit, int page)")
-  && archive.includes(".append("&page="),
+  && archive.includes('.append("&page=")'),
   "The expanded catalogues must support provider pagination.");
 assert.ok(track.includes("releaseYear")
   && track.includes("yearFromDate")
