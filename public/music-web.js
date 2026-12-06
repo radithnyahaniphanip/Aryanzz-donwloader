@@ -590,7 +590,7 @@
       () => searchAudius(query),
       () => searchOpenverse(query),
       () => searchOpenverse(query, "jamendo"),
-      () => searchOpenverse(query, "soundcloud"),
+      () => searchOpenverse(query, "freesound"),
       () => searchArchive(query),
       () => searchWikimedia(query)
     ];
