@@ -505,12 +505,14 @@
       if (event.data === 1) {
         state.embedPlaying = true;
         startEmbedSync();
+        updatePlayer();
       } else if (event.data === 0) {
         state.embedPlaying = false;
         stopEmbedSync();
         nextTrack();
       } else if (event.data === 2 || event.data === -1 || event.data === 5) {
         state.embedPlaying = false;
+        stopEmbedSync();
         updatePlayer();
       }
     };
@@ -593,7 +595,7 @@
     let next;
     if (state.shuffle) {
       if (!state.shuffleBag.length) {
-        if (!state.repeat) { audio.pause(); return; }
+        if (!state.repeat) { pauseCurrent(); return; }
         refillShuffleBag(state.queue.length > 1 ? state.index : -1);
       }
       next = state.shuffleBag.shift();
@@ -603,7 +605,7 @@
       next = state.index + 1;
       if (next >= state.queue.length) next = state.repeat ? 0 : -1;
     }
-    if (next < 0) { audio.pause(); return; }
+    if (next < 0) { pauseCurrent(); return; }
     state.index = next;
     playTrack(state.queue[next], next);
   }
