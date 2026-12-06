@@ -345,7 +345,7 @@ for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGE
 }
 assert.ok(!main.includes('"Spotify", "https://open.spotify.com/search/"')
   && !main.includes("Intent.ACTION_VIEW")
-  && !main.includes("Uri.parse(address)"),
+  && !main.includes("openExternalUrl("),
   "The native Music search and track-tap flow must not show platform shortcuts or launch external websites.");
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
@@ -432,8 +432,9 @@ assert.ok(main.includes("showPlaybackSpeedDialog")&&main.includes("new PlaybackP
   &&main.includes("showVolumeDialog")&&main.includes("controller.setVolume(progress / 100f)"),
   "The full player must expose speed, sleep timer and volume controls.");
 assert.ok(main.includes("private GradientDrawable glassCard")
-  &&main.includes("Color.argb(232, 30, 52, 77)")
-  &&main.includes("showPlayerMoreDialog")
+  && main.includes("Color.argb(225, 53, 83, 117)")
+  && main.includes("Color.argb(224, 12, 21, 38)")
+  && main.includes("showPlayerMoreDialog")
   &&main.includes('setTitle("Kontrol pemutar")'),
   "The native player should use the glass-card visual layer and group advanced playback controls in a compact menu.");
 
