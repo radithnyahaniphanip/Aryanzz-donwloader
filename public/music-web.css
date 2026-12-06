@@ -180,3 +180,5 @@ input[type=range]{accent-color:#75dce4}
 .settings-card .primary-button{margin-top:13px;min-height:42px}
 .settings-status{min-height:20px;margin:12px 0 0;color:#8edfe4!important;font-size:11px!important}
 @media(max-width:700px){.settings-grid{grid-template-columns:1fr;gap:11px}.settings-card{padding:17px;border-radius:16px}}
+.settings-grid[hidden]{display:none!important}
+#resultsArea[hidden]{display:none!important}
