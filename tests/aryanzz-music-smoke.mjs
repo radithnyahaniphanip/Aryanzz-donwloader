@@ -23,6 +23,7 @@ const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf
 const liveSmoke = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", import.meta.url), "utf8");
 const playbackSmoke = read("scripts/emulator-playback-smoke.py");
 const musicLanding = readFileSync(new URL("../public/youtube-app.html", import.meta.url), "utf8");
+const musicPrivacy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const glassCss = readFileSync(new URL("../public/arya-glass-bento.css", import.meta.url), "utf8");
 const glassJs = readFileSync(new URL("../public/arya-glass-bento.js", import.meta.url), "utf8");
 
@@ -46,7 +47,7 @@ assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
 assert.ok(!read("README.md").includes("visible official embedded player")
   && !read("README.md").includes("open Apple's official player")
-  && !read("public/aryanzz-music-privacy.html").includes("pemutar YouTube resmi yang disematkan"),
+  && !musicPrivacy.includes("pemutar YouTube resmi yang disematkan"),
   "Product and privacy documentation must not claim catalogue-only results open embedded provider players.");\nassert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
   "The app manifest must not register a provider website player.");
 assert.ok(main.includes("Musik untuk harimu")
