@@ -1299,8 +1299,6 @@ public final class MainActivity extends ComponentActivity {
     private void searchAllSources(String query) {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
-        selectedCollectionTitle = "";
-        collectionTracks.clear();
         searchResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
