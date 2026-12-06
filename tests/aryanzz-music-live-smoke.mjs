@@ -87,6 +87,12 @@ const track = selected;
 // Explicitly check the user's example title against a native full-track source.
 // This is a catalogue-availability probe only; it does not treat metadata as
 // proof of commercial rights or fall back to Apple's 30-second preview.
+const tabolaArtists = ["silet open up", "jacson seran", "juan reza", "diva aurel"];
+const isTabolaTitle = value => normalize(value).includes("tabola bale");
+const isTabolaArtist = value => {
+  const artist = normalize(value);
+  return tabolaArtists.some(name => artist.includes(normalize(name)));
+};
 try {
   let tabola = null;
   for (const query of ["Tabola Bale Silet Open Up", "Tabola Bale", "Tabola Bale Jacson Seran"]) {
@@ -146,12 +152,6 @@ console.log("PASS Audius live full-track stream:", title, "—", artist,
 
 // Probe every native full-track catalogue used by ARYANZZ for the user's
 // Tabola Bale example. A 30-second Apple preview is deliberately not counted.
-const tabolaArtists = ["silet open up", "jacson seran", "juan reza", "diva aurel"];
-const isTabolaTitle = value => normalize(value).includes("tabola bale");
-const isTabolaArtist = value => {
-  const artist = normalize(value);
-  return tabolaArtists.some(name => artist.includes(normalize(name)));
-};
 const isReusableLicense = value => {
   const license = String(value || "").toLowerCase();
   return !/by-nc|by-nd|non.?commercial|no.?derivatives|all rights reserved/.test(license)
