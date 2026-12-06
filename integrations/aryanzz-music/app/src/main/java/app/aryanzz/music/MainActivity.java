@@ -1670,8 +1670,12 @@ public final class MainActivity extends ComponentActivity {
                         String permalink = o.optString("permalink", "");
                         String sourceUrl = permalink.startsWith("http") ? permalink
                                 : permalink.startsWith("/") ? "https://audius.co" + permalink : "";
+                        // Use the same healthy host that served catalogue metadata.
+                        // This preserves Audius discovery-provider failover through playback.
+                        String streamUrl = host + "/tracks/" + Uri.encode(id)
+                                + "/stream?app_name=ARYANZZMusic";
                         tracks.add(new MusicTrack(id, o.optString("title", "Untitled"), artist,
-                                o.optString("album", ""), artwork, "", "audius", sourceUrl,
+                                o.optString("album", ""), artwork, streamUrl, "audius", sourceUrl,
                                 o.optLong("duration", 0L) * 1000L,
                                 o.optBoolean("downloadable", o.optBoolean("is_downloadable", false))));
                     }
