@@ -312,6 +312,10 @@ assert.ok(main.includes("REPEAT_MODE_ALL"));
 assert.ok(main.includes("createPlaylist"));
 assert.ok(main.includes("favorites"));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
+assert.ok(track.includes('if (streamUrl.startsWith("https://")) return streamUrl;')
+  && main.includes('String streamUrl = host + "/tracks/" + Uri.encode(id)')
+  && main.includes('"/stream?app_name=ARYANZZMusic"'),
+  "Audius playback must use the same healthy discovery host that returned the track, not force the primary API host.");
 assert.ok(workflow.includes("assembleDebug"));
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE")
   && workflow.includes("public release is disabled; keep the verified build private."),
