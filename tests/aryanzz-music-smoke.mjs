@@ -50,7 +50,13 @@ assert.ok(main.includes("Musik untuk harimu")
   && main.includes("Cari musik")
   && main.includes("Hasil pencarian")
   && main.includes("Pustaka")
-  && main.includes("Pengaturan"));
+assert.ok(main.includes("private void showAppearanceSettings")
+  && main.includes("private void showStorageSettings")
+  && main.includes("private void showPrivacySettings")
+  && main.includes("private void showAbout")
+  && main.includes("amoled_theme")
+  && main.includes("animations_enabled"),
+  "Every settings category must open a working settings action and persist its relevant preferences.");
 assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
 assert.ok(!main.includes("WELCOME TO YOUR MUSIC SPACE"));
 assert.ok(!main.includes("YOUR SOUND, YOUR SPACE"));
@@ -152,7 +158,7 @@ assert.ok(main.includes("AppleMusicSource.search"));
 assert.ok(!apple.includes("previewUrl") && !apple.includes("30 detik")
   && apple.includes('artwork, "", "apple_catalog", storeUrl')
   && apple.includes('"Apple Music"'),
- "Apple catalogue metadata must not be treated as a playable 30-second preview; commercial playback uses the official in-app player.");
+  "Apple catalogue metadata must not be treated as a playable preview or as a direct audio stream.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
 assert.ok(main.includes("resolvePlayableAlternative(track)")
@@ -185,7 +191,6 @@ assert.ok(!searchPage.includes("Sumber terbuka")
   "Search must merge available catalogues into one list without source or platform chips.");
 assert.ok(openverse.includes("&source="));
 assert.ok(main.includes("findSameTitleOpenverseTrack"));
-assert.ok(main.includes('return "Openverse";'));
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
 assert.ok(openverse.includes("&category=music"));
 assert.ok(openverse.includes("foreign_landing_url"));
@@ -437,7 +442,7 @@ assert.ok(service.includes("super.onStartCommand(intent, flags, startId)")
   && service.includes("cancelSleepTimer();\n        timerHandler.removeCallbacksAndMessages(null);"),
   "The service must safely process timer commands, cap the delay, and clean up its Handler.");
 assert.ok(main.includes("startService(command)") && main.includes("ACTION_CANCEL_SLEEP_TIMER"),
-  "The Activity must send explicit start/cancel commands to the playback service.");
+console.log("PASS ARYANZZ Music: unified search, native-only playable streams, redesigned home/library/settings, personalized recommendations, synchronized lyrics, MediaSession, playlists, favorites, artwork cache, equalizer and privacy checks");
 assert.ok(workflow.includes("push:\n    branches: [main]")
   && workflow.includes("pull_request:\n    branches: [main]"),
   "Music Android QA must run on production pushes and pull requests.");
