@@ -212,6 +212,12 @@ if not TRACK_TITLE or not TRACK_ARTIST or not TRACK_QUERY:
 if TRACK_DURATION_SECONDS <= 30:
     raise SystemExit("Playback QA refuses preview-length audio; expected an authorized full track longer than 30 seconds.")
 
+# The Android emulator can display a Pixel Launcher ANR dialog above the
+# still-running app after a heavy first boot. Dismiss only that system overlay
+# before looking for ARYANZZ navigation; otherwise UIAutomator sees only the
+# dialog and falsely reports that the app's Cari tab is missing.
+recover_launcher_anr()
+
 # Prefer the visible text label, but also accept the parent navigation cell's
 # content description. This keeps the test stable if Android exposes the
 # clickable LinearLayout rather than its child TextView in the accessibility tree.
