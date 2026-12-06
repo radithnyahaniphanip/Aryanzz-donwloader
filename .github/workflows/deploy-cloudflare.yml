@@ -212,6 +212,11 @@ jobs:
           }));
           if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
           NODE
+      - name: Probe live Railway MP4 and MP3 transfers end-to-end (CC BY test asset)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: node tests/live-youtube-scrapr-backend.mjs
       - name: Run auth, payment, and release regression tests
         if: always()
         run: |
