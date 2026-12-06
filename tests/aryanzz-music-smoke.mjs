@@ -102,6 +102,11 @@ assert.ok(main.includes("ACTION_OPEN_DOCUMENT"));
 assert.ok(main.includes("takePersistableUriPermission"));
 assert.ok(main.includes("https://api.audius.co/v1"));
 assert.ok(main.includes("durationSeconds <= 30L"), "Audius must reject preview-length results before they enter the app catalogue.");
+assert.ok(main.includes("rejectPreviewLengthTrack()")
+  && main.includes("duration > 30000L")
+  && main.includes("shortPreviewRejected")
+  && main.includes("Audio ini hanya preview 30 detik"),
+  "The Media3 player must reject a stream if its actual decoded duration is 30 seconds or less.");
 assert.ok(openverse.includes("durationMs <= 30000L"), "Openverse must reject assets explicitly identified as 30-second previews.");
 assert.ok(archive.includes("durationMs <= 30000L"), "Internet Archive must reject assets explicitly identified as 30-second previews.");
 assert.ok(main.includes("https://discoveryprovider.audius.co/v1") && main.includes("Audius catalogue ") && main.includes("streamable tracks"), "Audius catalogue search must retry the documented discovery provider when the primary host returns no playable results.");
