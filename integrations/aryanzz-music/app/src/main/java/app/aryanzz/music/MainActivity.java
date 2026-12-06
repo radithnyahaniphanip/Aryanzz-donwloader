@@ -111,8 +111,6 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
-    private final List<MusicTrack> collectionTracks = new ArrayList<>();
-    private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
@@ -127,7 +125,6 @@ public final class MainActivity extends ComponentActivity {
     private String page = "home";
     private String searchQuery = "";
     private String openverseSourceFilter = "";
-    private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
     private View searchResultsAnchor;
@@ -657,23 +654,6 @@ public final class MainActivity extends ComponentActivity {
             return false;
         });
 
-        if (!selectedCollectionTitle.isEmpty()) {
-            TextView back = pill("← Kembali ke hasil pencarian", PANEL, TEXT);
-            back.setBackground(outlined(PANEL, LINE, 15));
-            LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(-1, dp(43));
-            backParams.setMargins(0, dp(10), 0, dp(12));
-            view.addView(back, backParams);
-            back.setOnClickListener(v -> {
-                selectedCollectionTitle = "";
-                collectionTracks.clear();
-                showPage("search");
-            });
-            view.addView(serifText(selectedCollectionTitle, 24, TEXT, false));
-            if (collectionTracks.isEmpty()) view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
-            else addTrackRows(view, collectionTracks, collectionTracks.size());
-            return view;
-        }
-
         addSearchGenreChips(view);
         addOpenverseSourceFilters(view);
 
@@ -732,8 +712,6 @@ public final class MainActivity extends ComponentActivity {
         if (query == null || query.trim().isEmpty()) return;
         searchQuery = query.trim();
         openverseSourceFilter = "";
-        selectedCollectionTitle = "";
-        collectionTracks.clear();
         showPage("search");
         searchAllSources(searchQuery);
     }
@@ -1121,37 +1099,6 @@ public final class MainActivity extends ComponentActivity {
         return card;
     }
 
-    private void addCollectionRows(LinearLayout target, List<MusicCollection> collections, int limit) {
-        for (int i = 0; i < Math.min(limit, collections.size()); i++) {
-            MusicCollection collection = collections.get(i);
-            LinearLayout item = row();
-            item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(9), dp(8), dp(10), dp(8));
-            item.setBackground(outlined(PANEL, LINE, 15));
-            ImageView art = coverView(54);
-            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            item.addView(art);
-            loadArtwork(art, collection.artworkUrl);
-            LinearLayout meta = column();
-            meta.setPadding(dp(11), 0, dp(5), 0);
-            TextView title = text(collection.title, 13, TEXT, true);
-            title.setMaxLines(1);
-            String typeLabel = "album".equals(collection.type) ? "Album"
-                    : "artist".equals(collection.type) ? "Artis" : "Playlist";
-            TextView subtitle = text(typeLabel + (collection.subtitle.isEmpty()
-                    ? "" : " · " + collection.subtitle), 10, MUTED, false);
-            subtitle.setMaxLines(2);
-            meta.addView(title);
-            meta.addView(subtitle);
-            item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
-            item.addView(text("›", 23, ACCENT, true));
-            item.setOnClickListener(v -> openCollection(collection));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.setMargins(0, dp(5), 0, 0);
-            target.addView(item, params);
-        }
-    }
-
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit) {
         List<MusicTrack> queue = new ArrayList<>(tracks);
         for (int i = 0; i < Math.min(limit, tracks.size()); i++) {
@@ -1355,7 +1302,6 @@ public final class MainActivity extends ComponentActivity {
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
-        collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
         final int requestId = ++searchGeneration;
@@ -1370,36 +1316,34 @@ public final class MainActivity extends ComponentActivity {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
                 tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=40&sort_method=relevant"));
             } catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
-            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+            publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(OpenverseSource.search(query.trim(), 25, sourceFilter)); }
             catch (Exception error) { Log.w(TAG, "Openverse audio search failed.", error); }
-            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+            publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(ArchiveSource.search(query.trim(), 12)); }
             catch (Exception error) { Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
-            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+            publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(WikimediaSource.search(query.trim(), 18)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
-            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources);
+            publishSearchResults(requestId, tracks, completedSources);
         }));
     }
 
-    private void publishSearchResults(int requestId, List<MusicTrack> tracks,
-                                      List<MusicCollection> collections, int[] completedSources) {
+    private void publishSearchResults(int requestId, List<MusicTrack> tracks, int[] completedSources) {
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
             int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
-            boolean hasIncomingResults = (tracks != null && !tracks.isEmpty())
-                    || (collections != null && !collections.isEmpty());
+            boolean hasIncomingResults = tracks != null && !tracks.isEmpty();
             boolean autoScrollToResults = "search".equals(page)
                     && hasIncomingResults && !searchResultsAutoScrolled;
             if (autoScrollToResults) searchResultsAutoScrolled = true;
@@ -1412,15 +1356,6 @@ public final class MainActivity extends ComponentActivity {
                     }
                     if (!exists) searchResults.add(track);
                     trackIndex.put(track.key(), track);
-                }
-            }
-            if (collections != null) {
-                for (MusicCollection collection : collections) {
-                    boolean exists = false;
-                    for (MusicCollection current : collectionResults) {
-                        if (current.key().equals(collection.key())) { exists = true; break; }
-                    }
-                    if (!exists) collectionResults.add(collection);
                 }
             }
             // Put direct in-app audio providers ahead of metadata-only catalogues.
@@ -1459,34 +1394,7 @@ public final class MainActivity extends ComponentActivity {
         if ("openverse".equals(track.source)) return 2;
         if ("internet_archive".equals(track.source)) return 3;
         if ("wikimedia_commons".equals(track.source)) return 4;
-        if ("youtube_music".equals(track.source)) return 7;
         return track.playableUrl().isEmpty() ? 9 : 5;
-    }
-
-    private void openCollection(MusicCollection collection) {
-        if (collection == null) return;
-        toast("Memuat " + collection.title + "…");
-        io.execute(() -> {
-            List<MusicTrack> tracks;
-            try {
-                tracks = YouTubeMusicSource.getCollectionTracks(collection, 80);
-            } catch (Exception ignored) {
-                tracks = new ArrayList<>();
-            }
-            List<MusicTrack> finalTracks = tracks;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (finalTracks.isEmpty()) {
-                    toast("Lagu dalam koleksi ini belum dapat dimuat.");
-                    return;
-                }
-                collectionTracks.clear();
-                collectionTracks.addAll(finalTracks);
-                for (MusicTrack track : collectionTracks) trackIndex.put(track.key(), track);
-                selectedCollectionTitle = collection.title;
-                showPage("search");
-            });
-        });
     }
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
@@ -2746,11 +2654,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     public void onBackPressed() {
         if ("now".equals(page)) showPage("home");
-        else if ("search".equals(page) && !selectedCollectionTitle.isEmpty()) {
-            selectedCollectionTitle = "";
-            collectionTracks.clear();
-            showPage("search");
-        } else if ("playlists".equals(page) && selectedPlaylist != null) {
+        else if ("playlists".equals(page) && selectedPlaylist != null) {
             selectedPlaylist = null;
             showPage("playlists");
         } else if (!"home".equals(page)) showPage("home");
