@@ -476,7 +476,10 @@
     if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
     if (youtubeApiPromise) return youtubeApiPromise;
     youtubeApiPromise = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => reject(new Error('Pemutar YouTube belum merespons.')), 15000);
+      const timeout = setTimeout(() => {
+        document.querySelector('script[data-aryanzz-youtube-api]')?.remove();
+        reject(new Error('Pemutar YouTube belum merespons.'));
+      }, 15000);
       const previous = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         if (typeof previous === 'function') { try { previous(); } catch (_) {} }
@@ -489,7 +492,7 @@
         script.src = 'https://www.youtube.com/iframe_api';
         script.async = true;
         script.dataset.aryanzzYoutubeApi = '1';
-        script.onerror = () => { clearTimeout(timeout); reject(new Error('API pemutar YouTube gagal dimuat.')); };
+        script.onerror = () => { clearTimeout(timeout); script.remove(); reject(new Error('API pemutar YouTube gagal dimuat.')); };
         document.head.append(script);
       }
     }).catch(error => {
