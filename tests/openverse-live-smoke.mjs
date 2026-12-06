@@ -24,9 +24,10 @@ const track = payload.results.find(item =>
   typeof item.url === "string" && item.url.startsWith("https://") &&
   typeof item.foreign_landing_url === "string" && item.foreign_landing_url.startsWith("https://") &&
   typeof item.license === "string" && item.license.length > 0 &&
-  typeof item.license_url === "string" && item.license_url.startsWith("https://")
+  typeof item.license_url === "string" && item.license_url.startsWith("https://") &&
+  (!(Number(item.duration) > 0) || Number(item.duration) > 30)
 );
-assert.ok(track, "Openverse must return music with a direct media URL and license attribution");
+assert.ok(track, "Openverse must return licensed music with a direct media URL and no declared preview-length duration");
 
 const mediaResponse = await fetch(track.url, {
   method: "GET",
