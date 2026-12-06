@@ -492,6 +492,9 @@
         script.onerror = () => { clearTimeout(timeout); reject(new Error('API pemutar YouTube gagal dimuat.')); };
         document.head.append(script);
       }
+    }).catch(error => {
+      youtubeApiPromise = null;
+      throw error;
     });
     return youtubeApiPromise;
   }
