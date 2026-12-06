@@ -31,6 +31,10 @@ public final class ArchiveSource {
     private ArchiveSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, 1);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, int page) throws Exception {
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
@@ -62,7 +66,8 @@ public final class ArchiveSource {
                 .append("&fl%5B%5D=licenseurl")
                 .append("&fl%5B%5D=access-restricted-item")
                 .append("&rows=").append(Math.min(30, safeLimit * 3))
-                .append("&page=1&sort%5B%5D=downloads%20desc&output=json");
+                .append("&page=").append(Math.max(1, page))
+                .append("&sort%5B%5D=downloads%20desc&output=json");
 
         JSONObject payload = new JSONObject(get(address.toString()));
         JSONObject response = payload.optJSONObject("response");
@@ -119,7 +124,8 @@ public final class ArchiveSource {
                         "Internet Archive",
                         formatLicense(licenseUrl),
                         licenseUrl,
-                        attribution
+                        attribution,
+                        MusicTrack.yearFromDate(year)
                 ));
             } catch (Exception itemError) {
                 // One unavailable Archive item must not prevent other catalogue results.
