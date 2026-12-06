@@ -146,8 +146,9 @@ if not META_FILE.is_file():
 TRACK_META = json.loads(META_FILE.read_text(encoding="utf-8"))
 TRACK_TITLE = str(TRACK_META.get("title") or "").strip()
 TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
-if not TRACK_TITLE or not TRACK_ARTIST:
-    raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
+TRACK_QUERY = str(TRACK_META.get("searchQuery") or (TRACK_TITLE + " " + TRACK_ARTIST)).strip()
+if not TRACK_TITLE or not TRACK_ARTIST or not TRACK_QUERY:
+    raise SystemExit("Audius catalogue probe did not provide a searchable title and artist.")
 
 # Prefer the visible text label, but also accept the parent navigation cell's
 # content description. This keeps the test stable if Android exposes the
@@ -162,7 +163,7 @@ query_field = wait_for_node(
     timeout=15,
 )
 tap_node(query_field)
-search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE + " " + TRACK_ARTIST)
+search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_QUERY)
 search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
 input_text(search_query)
 # Press the visible in-app search button explicitly. Enter leaves the keyboard
