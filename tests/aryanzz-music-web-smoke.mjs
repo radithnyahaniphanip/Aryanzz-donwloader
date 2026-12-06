@@ -64,4 +64,10 @@ for (const cssRule of [".player-dock", ".track-grid", ".player-panel", "prefers-
   assert.ok(css.includes(cssRule), "Music web UI is missing responsive/accessibility styling: " + cssRule);
 }
 
-console.log("PASS ARYANZZ Music web preview: multi-source discovery, official embeds, direct authorized audio, queue, library, lyrics and private release gate.");
+assert.ok(js.includes("Number(item.duration) > 30") && js.includes("duration > 0 && duration <= 30"),
+  "Audius/Openverse results must reject declared preview-length audio.");
+assert.ok(js.includes("handlePlaybackFailure") && js.includes("exactPlayableAlternative")
+  && js.includes('searchOpenverse(query, "jamendo")')
+  && js.includes('searchOpenverse(query, "soundcloud")'),
+  "Failed direct streams must search exact-title/artist alternatives across the APK's direct-play sources.");
+console.log("PASS ARYANZZ Music web preview: multi-source discovery, exact-match full-track fallback, preview rejection, official embeds, direct authorized audio, queue, library, lyrics and private release gate.");
