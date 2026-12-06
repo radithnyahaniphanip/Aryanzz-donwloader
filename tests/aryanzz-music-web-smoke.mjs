@@ -19,7 +19,8 @@ assert.ok(js.includes('lyricsToken') && js.includes('token !== state.lyricsToken
 assert.ok(js.includes('https://lrclib.net/api/get') && js.includes('parseLyrics'));
 assert.ok(js.includes('audio.play()') && js.includes('navigator.mediaSession'));
 assert.ok(js.includes('(rank[a.source] ?? 9) - (rank[b.source] ?? 9)'), 'Audius priority 0 must remain first instead of being treated as an unknown source.');
-assert.ok(js.includes('filter(index => index !== state.index)'), 'Shuffle must not immediately select the track that is already playing when alternatives exist.');
+assert.ok(js.includes('state.shuffleBag') && js.includes('state.shuffleHistory') && js.includes('function refillShuffleBag(excludeIndex)'), 'Shuffle must consume a shuffled bag without repeating tracks until the queue is exhausted, and retain a back-history.');
+assert.ok(js.includes('if (!state.repeat) { audio.pause(); return; }') && js.includes('refillShuffleBag(state.queue.length > 1 ? state.index : -1)'), 'Shuffle must stop after one pass unless repeat is enabled, including a single-track repeat queue.');
 assert.ok(js.includes('Array.isArray(value) ? value.filter(item => typeof item === \'string\') : []'), 'Corrupt or unexpected favorite storage must not stop the player from loading.');
 assert.ok(js.includes('Number(item.duration) > 30') && js.includes('audio.duration <= 30'), 'Preview-length recordings must not be represented as full tracks.');
 assert.ok(js.includes('archiveLicenseAllowed') && js.includes('openverseLicenseAllowed') && js.includes('commonsLicenseAllowed'));
