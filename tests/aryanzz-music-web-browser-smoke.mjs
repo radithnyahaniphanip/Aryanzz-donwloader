@@ -151,7 +151,6 @@ try {
   const bentoDebug = await page.locator("#results .track-card").first().evaluate(node => ({
     className: node.className,
     gridColumn: getComputedStyle(node).gridColumn,
-    gridColumnEnd: getComputedStyle(node).gridColumnEnd,
     stylesheetCount: document.styleSheets.length,
     bentoRulePresent: Array.from(document.styleSheets).some(sheet => {
       try { return Array.from(sheet.cssRules).some(rule => rule.cssText.includes(".track-card.is-featured")); }
@@ -160,7 +159,7 @@ try {
   }));
   console.log("ARYANZZ_MUSIC_BENTO_QA", JSON.stringify(bentoDebug));
   assert.ok(bentoDebug.className.includes("is-featured"), "The first Music result should be marked as the Bento feature card.");
-  assert.equal(bentoDebug.gridColumnEnd, "span 2",
+  assert.equal(bentoDebug.gridColumn, "span 2",
     "The first Music result should use the wider Bento feature-card layout.");
   await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
