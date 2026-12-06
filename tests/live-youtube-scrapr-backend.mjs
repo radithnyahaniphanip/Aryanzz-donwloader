@@ -76,28 +76,45 @@ const info = await jsonRequest(base + "/api/info", {
 
 assert.equal(info.backend, "railway-ytdlp-scrapr-bridge", "The production Worker did not route YouTube metadata through the Railway yt-dlp bridge.");
 assert.equal(info.providerReady, true, "Railway yt-dlp bridge did not report ready.");
-assert.ok(Array.isArray(info.serverMp4Heights) && info.serverMp4Heights.length > 0,
-  "Railway yt-dlp returned no verified MP4 heights: " + String(info.serverMp4Error || info.serverMp4Code || "unknown"));
-assert.equal(info.audioAvailable, true, "Railway MP3 service health is not ready: " + String(info.serverMp3Error || "unknown"));
+const outcomes = { mp4: { attempted: false, ok: false }, mp3: { attempted: false, ok: false } };
+const failures = [];
 
-const height = Math.min(...info.serverMp4Heights);
-const [mp4Job, mp3Job] = await Promise.all([
-  createJob("mp4", { videoId, height }),
-  createJob("audio", { videoId, bitrate: 128 })
-]);
-assert.ok(mp4Job.id, "MP4 job did not return an id");
-assert.ok(mp3Job.id, "MP3 job did not return an id");
+async function verifyMode(mode, payload) {
+  outcomes[mode].attempted = true;
+  try {
+    const job = await createJob(mode, payload);
+    assert.ok(job.id, mode.toUpperCase() + " job did not return an id");
+    const ready = await waitForJob(mode, job.id);
+    assert.equal(ready.status, "ready");
+    const file = await verifyFile(mode, job.id);
+    outcomes[mode] = { attempted: true, ok: true, jobId: job.id, file };
+  } catch (error) {
+    outcomes[mode] = { attempted: true, ok: false, error: String(error?.message || error).slice(0, 300) };
+    failures.push(mode.toUpperCase() + ": " + outcomes[mode].error);
+  }
+}
 
-const [mp4Ready, mp3Ready] = await Promise.all([
-  waitForJob("mp4", mp4Job.id),
-  waitForJob("audio", mp3Job.id)
-]);
-assert.equal(mp4Ready.status, "ready");
-assert.equal(mp3Ready.status, "ready");
+if (Array.isArray(info.serverMp4Heights) && info.serverMp4Heights.length > 0) {
+  const height = Math.min(...info.serverMp4Heights);
+  await verifyMode("mp4", { videoId, height });
+} else {
+  outcomes.mp4.error = String(info.serverMp4Error || info.serverMp4Code || "Tidak ada kualitas MP4 terverifikasi.");
+  failures.push("MP4 metadata: " + outcomes.mp4.error);
+}
 
-const [mp4File, mp3File] = await Promise.all([
-  verifyFile("mp4", mp4Job.id),
-  verifyFile("audio", mp3Job.id)
-]);
-console.log("PASS live Railway YouTube yt-dlp + FFmpeg: MP4 " + height + "p and MP3 128 kbps jobs completed; verified file signatures. " +
-  JSON.stringify({ mp4: mp4File, mp3: mp3File }));
+// Run the MP3 job independently. A YouTube MP4 verification block must not
+// prevent us from finding out whether the audio-only route still works.
+if (info.audioAvailable === true || info.serverMp3Available === true) {
+  await verifyMode("mp3", { videoId, bitrate: 128 });
+} else {
+  outcomes.mp3.error = String(info.serverMp3Error || "Layanan MP3 belum siap.");
+  failures.push("MP3 health: " + outcomes.mp3.error);
+}
+
+console.log("LIVE_RAILWAY_YOUTUBE_RESULT " + JSON.stringify(outcomes));
+if (failures.length) {
+  console.error("FAIL live Railway YouTube media verification: " + failures.join(" | "));
+  process.exitCode = 1;
+} else {
+  console.log("PASS live Railway YouTube yt-dlp + FFmpeg: MP4 and MP3 jobs completed with verified file signatures.");
+}
