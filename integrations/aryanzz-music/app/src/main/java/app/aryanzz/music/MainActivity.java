@@ -216,7 +216,8 @@ public final class MainActivity extends ComponentActivity {
     private void buildShell() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(amoledTheme ? Color.BLACK : gradient(BG, Color.rgb(11, 18, 32), 0));
+        if (amoledTheme) root.setBackgroundColor(Color.BLACK);
+        else root.setBackground(gradient(BG, Color.rgb(11, 18, 32), 0));
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
             Insets systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -807,8 +808,10 @@ public final class MainActivity extends ComponentActivity {
                         amoledTheme = which == 1;
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                                 .putBoolean("amoled_theme", amoledTheme).apply();
-                        if (root != null) root.setBackground(amoledTheme
-                                ? Color.BLACK : gradient(BG, Color.rgb(11, 18, 32), 0));
+                        if (root != null) {
+                            if (amoledTheme) root.setBackgroundColor(Color.BLACK);
+                            else root.setBackground(gradient(BG, Color.rgb(11, 18, 32), 0));
+                        }
                     } else {
                         animationsEnabled = !animationsEnabled;
                         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
