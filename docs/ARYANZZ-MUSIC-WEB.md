@@ -13,7 +13,10 @@
 - Catalogue-only entries use official embedded players inside ARYANZZ. Provider-required branding and controls may remain inside those embeds; the ARYANZZ dock cannot control a cross-origin player.
 - YouTube embeds request autoplay, but browser and provider policies may still require the user to press Play.
 - YouTube audio is never extracted. DRM, access controls, and provider restrictions are not bypassed.
+- The navigation separates Beranda, Cari, Pustaka, and Pengaturan. Pustaka includes favorites, playlists, recently played history, and queue.
 - Queue, shuffle, repeat, favorites, playlists, and search history are stored locally in the browser.
+- Sleep timer supports 15, 30, 45, 60, and 90 minutes, plus stop-at-end for direct audio streams.
+- Equalizer presets include Flat, Bass Boost, Vocal, and Treble. Browser equalization is available only for direct streams that pass a CORS capability check; official cross-origin embeds keep their own player controls.
 - User-selected local audio files can be played in the current session. The file is not uploaded.
 - LRCLIB lyrics are matched by title, artist, and duration where available. Synced LRC lines follow the native audio player's current position.
 - Openverse, Internet Archive, and Wikimedia results retain their source page, creator attribution, and license URL. Only CC BY, CC BY-SA, CC0, and Public Domain results are eligible for direct playback.
