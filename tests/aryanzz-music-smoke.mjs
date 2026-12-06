@@ -111,7 +111,10 @@ assert.ok(main.includes("rejectPreviewLengthTrack()")
   && main.includes('!"local".equals(track.source)')
   && main.includes("Audio ini hanya preview 30 detik"),
   "The Media3 player must reject a stream if its actual decoded duration is 30 seconds or less.");
-assert.ok(openverse.includes("durationMs <= 30000L"), "Openverse must reject assets explicitly identified as 30-second previews.");
+assert.ok(openverse.includes("Math.round(item.optDouble(\"duration\", 0.0))")
+  && openverse.includes("Openverse's API defines duration in milliseconds")
+  && openverse.includes("durationMs <= 30000L"),
+  "Openverse duration must be interpreted as milliseconds so 30-second previews are rejected.");
 assert.ok(archive.includes("durationMs <= 30000L")
   && archive.includes('name.contains("preview")')
   && archive.includes("declaredDurationMs <= 30000L"),
@@ -437,7 +440,8 @@ assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes
  "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
 assert.ok(openverseLiveSmoke.includes("openverse-stream-url.txt")
-  && openverseLiveSmoke.includes("Number(track.duration) > 30")
+  && openverseLiveSmoke.includes("Number(track.duration) > 30000")
+  && openverseLiveSmoke.includes("durationSeconds: Number(track.duration) / 1000")
   && openverseLiveSmoke.includes("openverse-track-meta.json"),
   "Openverse live QA must export a verified declared full-length stream for Android playback.");
 assert.ok(playbackSmoke.includes("OPENVERSE_STREAM_URL")
@@ -464,6 +468,7 @@ assert.ok(lyricsLiveSmoke.includes("Blinding Lights")
   && lyricsLiveSmoke.includes("multiple different tracks"),
   "Live lyrics QA must test multiple tracks and a DJ/remix title alias, not one fixed song.");
 assert.ok(liveSmoke.includes("Number(item.duration) > 30")
+  && liveSmoke.includes("durationMs <= 30000")
   && liveSmoke.includes("Audius QA must select a full-length track")
   && playbackSmoke.includes("TRACK_DURATION_SECONDS <= 30")
   && playbackSmoke.includes("full-track playback"),
