@@ -1,0 +1,21 @@
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../public/youtube-app.html', import.meta.url), 'utf8');
+const js = readFileSync(new URL('../public/aryanzz-music-web.js', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../public/aryanzz-music-web.css', import.meta.url), 'utf8');
+
+assert.ok(html.includes('name="robots" content="noindex,nofollow"'), 'Music must remain private while in development.');
+assert.ok(html.includes('id="musicSearch"') && html.includes('id="musicResults"') && html.includes('id="musicAudio"'));
+assert.ok(html.includes('/aryanzz-music-web.css?v=1.0.0') && html.includes('/aryanzz-music-web.js?v=1.0.0'));
+assert.ok(css.includes('backdrop-filter:blur') && css.includes('feTurbulence') === false, 'Glass UI is provided by the shared grain layer and local page styles.');
+assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.openverse.org/v1/audio/'));
+assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
+assert.ok(js.includes('https://lrclib.net/api/get') && js.includes('parseLyrics'));
+assert.ok(js.includes('audio.play()') && js.includes('navigator.mediaSession'));
+assert.ok(js.includes('Number(item.duration) > 30') && js.includes('audio.duration <= 30'), 'Preview-length recordings must not be represented as full tracks.');
+assert.ok(js.includes('archiveLicenseAllowed') && js.includes('openverseLicenseAllowed') && js.includes('commonsLicenseAllowed'));
+assert.ok(!js.includes('youtube.com/results?search_query=') && !js.includes('googlevideo.com'));
+assert.ok(!html.includes('downloadButton'), 'The music player must not add a downloader action.');
+console.log('PASS ARYANZZ Music web private player: responsive glass UI, native audio, open-license source filters, exact lyrics and preview-length guard.');
