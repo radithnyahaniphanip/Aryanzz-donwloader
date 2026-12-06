@@ -3074,10 +3074,15 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       if(isYouTube){
         const hasServerMp4=Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.length>0;
         const retryWait=Number(info.serverMp4RetryAfterSeconds)||0;
-        const providerText=info.providerReady?"Metadata sumber ditemukan · akses file diuji saat unduh":hasServerMp4
-          ?"Format MP4 tambahan terdeteksi.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
+        const serverVerificationBlocked=info.serverMp4Code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"&&!hasServerMp4;
+        const providerText=serverVerificationBlocked
+          ?String(info.serverMp4Error||"YouTube meminta verifikasi keamanan dari koneksi server.").slice(0,220)+
+            (info.serverMp3Available===true?" Pemeriksaan kesehatan jalur MP3 merespons; file tetap harus diverifikasi saat diproses.":" Jalur MP3 juga belum terverifikasi.")
+          :hasServerMp4?"Format MP4 tambahan terdeteksi."
+          :info.providerReady?"Metadata sumber ditemukan · akses file diuji saat unduh"
+          :String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
             (retryWait?" Coba lagi setelah "+retryWait+" detik.":"");
-        const providerNote=make("p",info.providerReady||hasServerMp4?"youtube-provider-state":"youtube-provider-state is-offline",providerText);
+        const providerNote=make("p",serverVerificationBlocked||(!info.providerReady&&!hasServerMp4)?"youtube-provider-state is-offline":"youtube-provider-state",providerText);
         box.append(providerNote);
       }
 
