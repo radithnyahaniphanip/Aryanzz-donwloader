@@ -215,36 +215,45 @@ jobs:
           NODE
       - name: Probe PR preview ARYANZZ Music web and embedded search
         if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-music-web-player-20261207'
-        continue-on-error: true
-        timeout-minutes: 3
+        timeout-minutes: 8
         env:
           WORKER_URL: https://feat-aryanzz-music-web-player-20261207-aryanzz-donwloader.aryanz.workers.dev
         run: |
           node --input-type=module <<'NODE'
           const base=process.env.WORKER_URL;
           const signal=timeout=>AbortSignal.timeout(timeout);
-          const [healthResponse,musicResponse,privacyResponse,videoGuideResponse,mp3GuideResponse,downloaderResponse]=await Promise.all([
+          const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          let musicResponse=null,musicHtml="",playerAsset={http:0,ok:false,version:null,hasOfficialEmbed:false,hasNoCookieHost:false};
+          for(let attempt=0;attempt<18;attempt++){
+            musicResponse=await fetch(base+"/youtube-app.html",{cache:"no-store",signal:signal(10000)});
+            musicHtml=await musicResponse.text();
+            const scriptMatch=musicHtml.match(/<script[^>]+src=["']([^"']*aryanzz-music-web\.js[^"']*)["']/i);
+            playerAsset={http:0,ok:false,version:null,hasOfficialEmbed:false,hasNoCookieHost:false};
+            if(scriptMatch){
+              const assetUrl=new URL(scriptMatch[1],base);
+              const response=await fetch(assetUrl,{cache:"no-store",signal:signal(10000)});
+              const source=await response.text();
+              playerAsset={http:response.status,ok:response.ok,version:assetUrl.searchParams.get("v"),
+                hasOfficialEmbed:source.includes("function playOfficialEmbed(track)"),
+                hasNoCookieHost:source.includes("https://www.youtube-nocookie.com")};
+            }
+            const ready=musicResponse.ok&&!musicHtml.includes("__ARYANZZ_VERSION__")&&
+              playerAsset.ok&&Boolean(playerAsset.version)&&playerAsset.version!=="__ARYANZZ_VERSION__";
+            if(ready)break;
+            console.log("Waiting for cache-busted Cloudflare preview assets; attempt",attempt+1);
+            if(attempt<17)await sleep(10000);
+          }
+          const [healthResponse,privacyResponse,videoGuideResponse,mp3GuideResponse,downloaderResponse]=await Promise.all([
             fetch(base+"/api/health",{cache:"no-store",signal:signal(15000)}),
-            fetch(base+"/youtube-app.html",{cache:"no-store",signal:signal(15000)}),
             fetch(base+"/aryanzz-music-privacy.html",{cache:"no-store",signal:signal(15000)}),
             fetch(base+"/download-video.html",{cache:"no-store",signal:signal(15000)}),
             fetch(base+"/download-mp3.html",{cache:"no-store",signal:signal(15000)}),
             fetch(base+"/downloader.js",{cache:"no-store",signal:signal(15000)})
           ]);
-          const [health,musicHtml,privacyHtml,videoGuide,mp3Guide,downloaderSource]=await Promise.all([
-            healthResponse.json().catch(()=>({})),musicResponse.text(),privacyResponse.text(),
-            videoGuideResponse.text(),mp3GuideResponse.text(),downloaderResponse.text()
+          const [health,privacyHtml,videoGuide,mp3Guide,downloaderSource]=await Promise.all([
+            healthResponse.json().catch(()=>({})),privacyResponse.text(),videoGuideResponse.text(),
+            mp3GuideResponse.text(),downloaderResponse.text()
           ]);
-          const scriptMatch=musicHtml.match(/<script[^>]+src=["']([^"']*aryanzz-music-web\.js[^"']*)["']/i);
-          let playerAsset={http:0,ok:false,hasOfficialEmbed:false,hasNoCookieHost:false};
-          if(scriptMatch){
-            const assetUrl=new URL(scriptMatch[1],base);
-            const response=await fetch(assetUrl,{cache:"no-store",signal:signal(15000)});
-            const source=await response.text();
-            playerAsset={http:response.status,ok:response.ok,version:assetUrl.searchParams.get("v"),
-              hasOfficialEmbed:source.includes("function playOfficialEmbed(track)"),
-              hasNoCookieHost:source.includes("https://www.youtube-nocookie.com")};
-          }
           let musicSearch={http:0,count:0,provider:null,error:""};
           try{
             const response=await fetch(base+"/api/search",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
@@ -265,13 +274,14 @@ jobs:
             downloader:{videoGuideHttp:videoGuideResponse.status,mp3GuideHttp:mp3GuideResponse.status,
               assetHttp:downloaderResponse.status,documents8K:videoGuide.includes("4320p (8K)"),
               documentsMp3Bitrates:["128","192","256","320"].every(value=>mp3Guide.includes(value)),
-              supportsServer8K:downloaderSource.includes("value===4320?") && downloaderSource.includes("8K (4320p)"),
+              supportsServer8K:downloaderSource.includes("value===4320?")&&downloaderSource.includes("8K (4320p)"),
               supportsMp3Bitrates:["128","192","256","320"].every(value=>downloaderSource.includes(value+" kbps"))},
             musicSearch
           };
           console.log("PR_PREVIEW_ARYANZZ_MUSIC_WEB",JSON.stringify(result));
-          if(!healthResponse.ok||!musicResponse.ok||!privacyResponse.ok||!videoGuideResponse.ok||!mp3GuideResponse.ok||!downloaderResponse.ok||
-             !result.musicPage.officialPlayerSurface||result.musicPage.unresolvedVersionPlaceholder||playerAsset.version==="__ARYANZZ_VERSION__"||!playerAsset.ok||!playerAsset.hasOfficialEmbed||!playerAsset.hasNoCookieHost||
+          if(!healthResponse.ok||!health.ok||!musicResponse.ok||!privacyResponse.ok||!videoGuideResponse.ok||!mp3GuideResponse.ok||!downloaderResponse.ok||
+             result.musicPage.unresolvedVersionPlaceholder||!playerAsset.version||playerAsset.version==="__ARYANZZ_VERSION__"||
+             !result.musicPage.officialPlayerSurface||!playerAsset.ok||!playerAsset.hasOfficialEmbed||!playerAsset.hasNoCookieHost||
              !result.privacy.mentionsEmbed||!result.privacy.googlePolicy||!result.downloader.documents8K||
              !result.downloader.documentsMp3Bitrates||!result.downloader.supportsServer8K||!result.downloader.supportsMp3Bitrates)process.exitCode=1;
           NODE
