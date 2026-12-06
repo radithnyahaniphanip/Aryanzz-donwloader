@@ -9,7 +9,6 @@
     history: "aryanzz.music.web.history.v1"
   };
   const state = {
-    source: "all",
     view: "discover",
     results: [],
     queue: [],
@@ -279,7 +278,7 @@
     } catch {}
     return makeTrack({
       id: resource.id, title: metadata.title || "Spotify " + resource.type,
-      artist: metadata.author_name || "Spotify",
+      artist: metadata.author_name || "Artis tidak diketahui",
       artwork: metadata.thumbnail_url || "",
       sourceUrl: resource.sourceUrl,
       embedUrl: "https://open.spotify.com/embed/" + resource.type + "/" + resource.id + "?theme=0",
@@ -325,7 +324,7 @@
       const id = safeYouTubeId(sourceUrl);
       if (!id) return [];
       return [makeTrack({
-        id, title: item.title, artist: item.channel || "YouTube",
+        id, title: item.title, artist: item.channel || "Artis tidak diketahui",
         artwork: item.thumbnail || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
         sourceUrl, embedUrl: "https://www.youtube-nocookie.com/embed/" + id + "?playsinline=1&controls=1&rel=0",
         source: "youtube", provider: "YouTube official player", kind: "video"
@@ -343,7 +342,6 @@
       spotify: () => searchSpotify(query),
       youtube: () => searchYouTube(query)
     };
-    if (state.source !== "all") return [[state.source, tasks[state.source]]];
     return Object.entries(tasks);
   }
 
@@ -355,7 +353,7 @@
     state.results = [];
     setViewLabels("search");
     renderResults();
-    $("searchStatus").textContent = "Mencari di " + (state.source === "all" ? "semua katalog" : state.source) + "…";
+    $("searchStatus").textContent = "Mencari musik…";
     const tasks = sourceTasks(clean);
     const settled = await Promise.allSettled(tasks.map(async ([source, task]) => ({ source, rows: await task() })));
     if (generation !== state.searchGeneration) return;
@@ -373,8 +371,8 @@
     }
     state.results = Array.from(unique.values()).sort((a, b) => Number(b.playable && b.streamUrl) - Number(a.playable && a.streamUrl));
     $("searchStatus").textContent = state.results.length
-      ? state.results.length + " hasil ditemukan." + (failures.length ? " Sebagian sumber sedang tidak tersedia: " + failures.join(", ") + "." : "")
-      : "Belum ada hasil yang dapat ditampilkan. Coba kata kunci lain atau pilih sumber berbeda.";
+      ? state.results.length + " hasil ditemukan." + (failures.length ? " Beberapa katalog belum merespons." : "")
+      : "Belum ada hasil. Coba judul atau nama artis lain.";
     $("resultsTitle").textContent = "Hasil untuk “" + clean + "”";
     renderResults();
   }
@@ -395,7 +393,7 @@
     rows.forEach(track => { if (!unique.has(trackKey(track))) unique.set(trackKey(track), track); });
     state.results = Array.from(unique.values());
     $("searchStatus").textContent = state.results.length
-      ? "Pilihan musik independen dan audio berlisensi terbuka."
+      ? "Pilihan musik untukmu."
       : "Katalog belum merespons. Gunakan pencarian untuk mencoba lagi.";
     $("resultsTitle").textContent = "Pilihan untuk dijelajahi";
     renderResults();
@@ -439,7 +437,7 @@
       } else if (state.view === "queue") {
         title.textContent = "Antrean masih kosong"; description.textContent = "Tambahkan lagu dari hasil pencarian.";
       } else {
-        title.textContent = "Belum ada hasil"; description.textContent = "Cari judul lagu atau pilih katalog di atas.";
+        title.textContent = "Belum ada hasil"; description.textContent = "Cari judul lagu atau nama artis lain.";
       }
       empty.append(icon, title, description); root.append(empty); return;
     }
@@ -498,15 +496,13 @@
       image.onerror = () => { image.remove(); art.insertAdjacentText("afterbegin", "♫"); };
       art.append(image);
     } else art.textContent = "♫";
-    const tag = document.createElement("span"); tag.className = "source-tag"; tag.textContent = track.provider;
-    art.append(tag);
     const info = document.createElement("div"); info.className = "track-info";
     const title = document.createElement("strong"); title.textContent = track.title;
     const artist = document.createElement("p"); artist.textContent = track.artist;
     info.append(title, artist);
     if (track.license) { const license = document.createElement("span"); license.className = "track-license"; license.textContent = track.license; info.append(license); }
     const actions = document.createElement("div"); actions.className = "track-actions";
-    const play = document.createElement("button"); play.type = "button"; play.textContent = track.streamUrl ? "▶ Putar" : "▣ Pemutar";
+    const play = document.createElement("button"); play.type = "button"; play.textContent = "▶ Putar";
     play.addEventListener("click", () => playTrack(track));
     const add = document.createElement("button"); add.type = "button"; add.textContent = "＋ Antrean";
     add.addEventListener("click", () => addToQueue(track));
@@ -529,7 +525,12 @@
     if (!fromQueue) {
       const existing = state.queue.findIndex(item => trackKey(item) === trackKey(track));
       if (existing >= 0) state.currentIndex = existing;
-      else { state.queue = [track]; state.currentIndex = 0; }
+      else {
+        const context = Array.isArray(state.results) ? state.results : [];
+        const contextIndex = context.findIndex(item => trackKey(item) === trackKey(track));
+        if (contextIndex >= 0) { state.queue = context.slice(); state.currentIndex = contextIndex; }
+        else { state.queue = [track]; state.currentIndex = 0; }
+      }
     }
     state.current = track;
     state.lyrics = [];
@@ -544,7 +545,6 @@
     $("playerPanel").hidden = false;
     $("queuePanel").hidden = true;
     $("lyricsPanel").hidden = false;
-    $("sourcePanel").hidden = true;
     renderQueue();
     if (track.streamUrl) {
       $("officialPlayer").hidden = true;
@@ -566,7 +566,6 @@
     } else if (track.embedUrl) {
       AUDIO.pause(); AUDIO.removeAttribute("src"); AUDIO.load();
       $("officialPlayer").hidden = false;
-      $("officialProvider").textContent = track.provider;
       $("officialFrame").src = track.embedUrl;
       $("playButton").disabled = true;
       $("playButton").textContent = "▣";
@@ -574,12 +573,12 @@
       $("volumeBar").disabled = true;
       $("elapsedTime").textContent = "—";
       $("durationTime").textContent = "—";
-      $("searchStatus").textContent = "Pemutar resmi " + track.provider + " dimuat di dalam ARYANZZ. Gunakan kontrol dari penyedia.";
+      $("searchStatus").textContent = "Pemutar musik dibuka di dalam ARYANZZ. Jika putar otomatis dibatasi, tekan tombol pada pemutar.";
     } else {
       $("playButton").disabled = true;
       $("seekBar").disabled = true;
       $("volumeBar").disabled = true;
-      toast("Sumber ini hanya menyediakan katalog, bukan audio yang dapat diputar.");
+      toast("Katalog ini hanya menyediakan pemutar tertanam, bukan stream langsung.");
     }
     renderResults();
   }
@@ -607,7 +606,7 @@
   function updateDock() {
     const track = state.current;
     $("dockTitle").textContent = track ? track.title : "Belum ada lagu diputar";
-    $("dockArtist").textContent = track ? track.artist + " · " + track.provider : "Pilih musik dari katalog";
+    $("dockArtist").textContent = track ? track.artist : "Pilih musik dari katalog";
     $("dockFavorite").disabled = !track;
     $("dockFavorite").textContent = track && isFavorite(track) ? "♥" : "♡";
     $("previousButton").disabled = !state.queue.length;
@@ -629,7 +628,6 @@
     $("panelArtist").textContent = track ? track.artist : "Pilih musik untuk memulai";
     $("panelFavorite").disabled = !track;
     $("addPlaylistButton").disabled = !track;
-    $("sourceInfoButton").disabled = !track;
     $("loadLyricsButton").disabled = !track;
     $("panelFavorite").textContent = track && isFavorite(track) ? "♥ Favorit" : "♡ Favorit";
     $("panelHeading").textContent = track ? "Now Playing" : "Pemutar ARYANZZ";
@@ -661,7 +659,7 @@
       }
       const details = document.createElement("div");
       const title = document.createElement("strong"); title.textContent = track.title;
-      const artist = document.createElement("small"); artist.textContent = track.artist + " · " + track.provider;
+      const artist = document.createElement("small"); artist.textContent = track.artist;
       details.append(title, artist);
       const play = document.createElement("button"); play.type = "button"; play.textContent = index === state.currentIndex ? "Ⅱ" : "▶";
       play.setAttribute("aria-label", "Putar " + track.title);
@@ -675,28 +673,6 @@
       });
       row.append(details, play, remove); root.append(row);
     });
-  }
-
-  function showSourceInfo() {
-    const track = state.current;
-    if (!track) return;
-    const root = $("sourcePanel"); root.replaceChildren(); root.hidden = false;
-    $("lyricsPanel").hidden = true; $("queuePanel").hidden = true;
-    const heading = document.createElement("h3"); heading.textContent = "Informasi sumber";
-    const detail = document.createElement("p");
-    detail.textContent = "Penyedia: " + track.provider + "\nArtis/kreator: " + track.artist
-      + "\nMode: " + (track.streamUrl ? "Audio langsung dari sumber" : track.embedUrl ? "Pemutar resmi tertanam" : "Katalog saja")
-      + (track.license ? "\nLisensi: " + track.license : "")
-      + (track.attribution ? "\nAtribusi: " + track.attribution : "");
-    root.append(heading, detail);
-    if (track.licenseUrl) {
-      const license = document.createElement("a"); license.href = track.licenseUrl; license.target = "_blank"; license.rel = "noopener noreferrer"; license.textContent = "Buka ketentuan lisensi";
-      root.append(license);
-    }
-    if (track.sourceUrl) {
-      const source = document.createElement("a"); source.href = track.sourceUrl; source.target = "_blank"; source.rel = "noopener noreferrer"; source.textContent = "Buka halaman sumber";
-      root.append(source);
-    }
   }
 
   function parseLrc(source) {
@@ -793,18 +769,7 @@
     event.preventDefault();
     void runSearch($("searchInput").value);
   });
-  document.querySelectorAll(".source-chip").forEach(button => button.addEventListener("click", () => {
-    state.source = button.dataset.source;
-    document.querySelectorAll(".source-chip").forEach(item => item.classList.toggle("is-active", item === button));
-    if ($("searchInput").value.trim()) void runSearch($("searchInput").value);
-    else $("searchStatus").textContent = "Sumber dipilih: " + button.textContent + ". Masukkan judul untuk mencari.";
-  }));
   document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click", () => setView(button.dataset.view)));
-  document.querySelectorAll(".feature-card").forEach(button => button.addEventListener("click", () => {
-    if (button.dataset.feature === "audius") { state.source = "audius"; document.querySelector('[data-source="audius"]').click(); void runSearch("lagu populer"); }
-    else if (button.dataset.feature === "openverse") { state.source = "openverse"; document.querySelector('[data-source="openverse"]').click(); void runSearch("instrumental music"); }
-    else { state.source = "all"; document.querySelector('[data-source="all"]').click(); $("searchInput").focus(); toast("Cari judul untuk membuka katalog resmi."); }
-  }));
   $("refreshButton").addEventListener("click", () => {
     if (state.view === "discover") void loadDiscover();
     else if (state.view === "search") void runSearch($("searchInput").value);
@@ -816,7 +781,7 @@
     if (!file) return;
     if (!file.type.startsWith("audio/") && !/\.(mp3|m4a|aac|wav|ogg|opus|flac)$/i.test(file.name)) { toast("Pilih file audio yang didukung."); return; }
     const url = URL.createObjectURL(file);
-    const track = makeTrack({ id: "local-" + file.name + "-" + file.size, title: file.name.replace(/\.[^.]+$/, ""), artist: "File perangkat", streamUrl: url, sourceUrl: "", source: "local", provider: "File lokal", local: true });
+    const track = makeTrack({ id: "local-" + file.name + "-" + file.size, title: file.name.replace(/\.[^.]+$/, ""), artist: "File lokal", streamUrl: url, sourceUrl: "", source: "local", provider: "File lokal", local: true });
     state.queue = [track]; state.currentIndex = 0; void playTrack(track, true);
     event.target.value = "";
   });
@@ -833,14 +798,13 @@
     if (!state.playlists[clean].some(item => trackKey(item) === trackKey(track))) state.playlists[clean].push(track);
     writeStore(STORE.playlists, state.playlists); updateCounts(); toast("Disimpan ke playlist " + clean + ".");
   });
-  $("sourceInfoButton").addEventListener("click", showSourceInfo);
   $("loadLyricsButton").addEventListener("click", () => void loadLyrics());
   $("lyricsButton").addEventListener("click", () => {
-    $("playerPanel").hidden = false; $("lyricsPanel").hidden = false; $("queuePanel").hidden = true; $("sourcePanel").hidden = true;
+    $("playerPanel").hidden = false; $("lyricsPanel").hidden = false; $("queuePanel").hidden = true;
     if (state.current && !state.lyrics.length) void loadLyrics();
   });
   $("queueButton").addEventListener("click", () => {
-    $("playerPanel").hidden = false; $("queuePanel").hidden = false; $("lyricsPanel").hidden = true; $("sourcePanel").hidden = true; renderQueue();
+    $("playerPanel").hidden = false; $("queuePanel").hidden = false; $("lyricsPanel").hidden = true; renderQueue();
   });
   $("closePanel").addEventListener("click", () => $("playerPanel").hidden = true);
   $("clearQueueButton").addEventListener("click", () => {
