@@ -193,12 +193,15 @@ def wait_for_exact_track_result(title, artist, timeout=45):
     while time.time() < deadline:
         last_root = dump_ui()
         for node in last_root.iter("node"):
-            if node.attrib.get("clickable") != "true":
+            if (node.attrib.get("clickable") != "true"
+                    or node.attrib.get("class") != "android.widget.LinearLayout"):
                 continue
-            # Android exposes the full accessible song label on the clickable
-            # parent row (e.g. "Putar <title> oleh <artist>"). Include that
-            # node itself as well as its children; otherwise the matcher can
-            # miss a valid row even though the title and artist are on screen.
+            # Match only the clickable song row, not the EditText containing
+            # the same search query or the nested play/more buttons. Android
+            # stores the full accessible title/artist label on this parent row.
+            row_description = node.attrib.get("content-desc", "")
+            if not normalize_match(row_description).startswith("putar "):
+                continue
             subtree_text = " ".join(
                 (item.attrib.get("text", "") + " " + item.attrib.get("content-desc", ""))
                 for item in [node, *list(node.iter("node"))]
