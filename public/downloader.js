@@ -785,7 +785,7 @@
             try{
               part=await fetchRangePart(start,end);
             }catch(error){
-              const status=Number(String(error?.message||"").match(/HTTP\\s*(\\d+)/i)?.[1]||0);
+              const status=Number(String(error?.message||"").match(/HTTP\s*(\d+)/i)?.[1]||0);
               if(![429,500,502,503,504].includes(status))throw error;
               const fallbackChunk=256*1024;
               part=new Uint8Array(expected);
