@@ -130,7 +130,7 @@ assert.equal((youtubeApp.match(/<h1\b/gi) ?? []).length, 1, "Music landing page 
 assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>") && home.includes('href="/youtube-app.html"') && home.includes("Aplikasi musik · sedang disempurnakan"), "Homepage must label Music as under development.");
 assert.ok(!home.includes('<dialog id="aryanzzMusicDialog"'), "The obsolete Music maintenance dialog must be removed.");
 assert.ok(youtubeApp.includes('id="musicAudio"') && !youtubeApp.includes('id="downloadButton"'), "Music page must provide its private player preview without advertising an APK.");
-assert.ok(serviceWorker.includes("/youtube-app.html?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__"), "PWA shell must cache the public Music landing and privacy policy.");
+assert.ok(serviceWorker.includes("/youtube-app.html?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-web.css?v=1.0.0") && serviceWorker.includes("/aryanzz-music-web.js?v=1.0.0") && serviceWorker.includes("/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__"), "PWA shell must cache the public Music landing and privacy policy.");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
