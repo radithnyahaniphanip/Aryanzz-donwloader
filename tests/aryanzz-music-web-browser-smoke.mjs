@@ -148,6 +148,8 @@ try {
   console.log("ARYANZZ_MUSIC_FIRST_SEARCH_QA", JSON.stringify({ ...firstSearch, pageErrors: errors }));
   assert.ok(firstSearch.count >= 6 && firstSearch.titles.includes("Demo Track One"),
     "Unified search did not return the expected multi-catalogue fixture set: " + JSON.stringify({ ...firstSearch, pageErrors: errors }));
+  assert.equal(await page.locator("#results .track-card").first().evaluate(node => getComputedStyle(node).gridColumnEnd), "span 2",
+    "The first Music result should use the wider Bento feature-card layout.");
   await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
@@ -217,6 +219,8 @@ try {
 
   await page.locator(".nav-item[data-view=history]").click();
   assert.ok(await page.locator("#results .track-card").count() >= 1, "Playback history should list recently played audio.");
+  assert.equal(await page.locator("#homeHero").isVisible(), false, "Library views should not retain the Home hero.");
+  assert.equal(await page.locator("#searchPanel").isVisible(), false, "Library views should not retain the Home search panel.");
   await page.locator(".nav-item[data-view=settings]").click();
   assert.equal(await page.locator("#settingsView").isVisible(), true);
   assert.equal(await page.locator("#resultsArea").isVisible(), false);
@@ -232,6 +236,11 @@ try {
   await page.locator(".nav-item[data-view=search]").click();
   assert.equal(await page.locator("#settingsView").isVisible(), false);
   assert.equal(await page.locator("#resultsArea").isVisible(), true);
+  assert.equal(await page.locator("#homeHero").isVisible(), false);
+  assert.equal(await page.locator("#searchPanel").isVisible(), true);
+  await page.locator(".nav-item[data-view=discover]").click();
+  assert.equal(await page.locator("#homeHero").isVisible(), true, "Beranda should restore the Home hero.");
+  await page.locator(".nav-item[data-view=search]").click();
 
   await page.locator("#localFileInput").setInputFiles({
     name: "local-demo.wav", mimeType: "audio/wav", buffer: wav
