@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import {scraprBridgeOrigin,scraprBridgeConfigured,scraprMethodCandidates,scraprBridgeRequest,scraprBridgeStatus,scraprBridgeCatalog,scraprBridgeResolve} from "../src/scrapr-bridge.js";
 import {createApp} from "../integrations/scrapr-bridge/server.cjs";
+import {RATES as MP3_RATES} from "../integrations/scrapr-bridge/youtube-audio.cjs";
 import worker from "../src/index.js";
 
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"https://scrapr.example");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
+assert.deepEqual([...MP3_RATES].sort((a,b)=>a-b),[128,192,256,320],"MP3 bridge must accept all four advertised bitrates, including 320 kbps.");
 assert.equal(scraprBridgeConfigured({}),false);
 assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
 const missingTokenStatus=await scraprBridgeStatus({SCRAPR_BRIDGE_URL:"https://scrapr.example"});
