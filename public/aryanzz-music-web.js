@@ -368,6 +368,9 @@
     $('musicPlayButton').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
     $('musicMiniPlay').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
     syncTrackState();
+    const playing = officialEmbed ? state.embedPlaying : !audio.paused && !audio.ended;
+    document.body.classList.toggle('arya-music-playing', Boolean(playing));
+    window.dispatchEvent(new CustomEvent('aryanzz:music-playback-state', { detail: { playing: Boolean(playing), source: officialEmbed ? 'official-embed' : 'direct-audio' } }));
   }
   function updateProgress() {
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
