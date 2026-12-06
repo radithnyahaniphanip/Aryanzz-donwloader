@@ -151,9 +151,9 @@ const isTabolaArtist = value => {
 const isReusableLicense = value => {
   const license = String(value || "").toLowerCase();
   return !/by-nc|by-nd|non.?commercial|no.?derivatives|all rights reserved/.test(license)
-    && (/creativecommons\\.org\\/licenses\\/by(?:-sa)?\\/|creativecommons\\.org\\/publicdomain\\//.test(license));
+    && (/creativecommons\.org\/licenses\/by(?:-sa)?\/|creativecommons\.org\/publicdomain\//.test(license));
 };
-const isAudioFile = value => /\\.(mp3|m4a|ogg|oga|opus|flac|wav|aac)(?:$|[?#])/i.test(String(value || ""));
+const isAudioFile = value => /\.(mp3|m4a|ogg|oga|opus|flac|wav|aac)(?:$|[?#])/i.test(String(value || ""));
 const quickJson = async url => {
   const response = await fetch(url, {
     headers: { accept: "application/json", "user-agent": "ARYANZZMusic/1.0 (full-track availability check)" },
