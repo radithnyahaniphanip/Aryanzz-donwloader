@@ -108,6 +108,10 @@
     audio.dataset.aryaMotionAudio = "1";
     const sync = () => document.body.classList.toggle("arya-music-playing", !audio.paused && !audio.ended);
     ["play","pause","ended","emptied"].forEach(type => audio.addEventListener(type, sync));
+    document.addEventListener("aryanzz:music-playback-state", event => {
+      const playing = event.detail?.playing === true;
+      document.body.classList.toggle("arya-music-playing", playing);
+    });
     sync();
   }
   function init() {
