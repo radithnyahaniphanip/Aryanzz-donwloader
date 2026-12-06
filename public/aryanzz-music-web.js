@@ -312,9 +312,30 @@
         playTrack(track, index);
         if (state.shuffle) refillShuffleBag(index);
       });
-      actions.append(favorite, play);
+      const playingMark = document.createElement('span');
+      playingMark.className = 'music-track-playing-indicator';
+      playingMark.setAttribute('aria-hidden', 'true');
+      playingMark.innerHTML = '<i></i><i></i><i></i>';
+      actions.append(playingMark, favorite, play);
       row.append(img, copy, actions);
       host.append(row);
+    });
+    syncTrackState();
+  }
+  function syncTrackState() {
+    const rows = $('musicResults').querySelectorAll('.music-track');
+    rows.forEach((row, index) => {
+      const track = state.results[index];
+      const current = Boolean(track && state.current && trackKey(track) === trackKey(state.current));
+      const playing = current && (track.embedVideoId ? state.embedPlaying : !audio.paused && !audio.ended);
+      row.classList.toggle('is-current', current);
+      row.classList.toggle('is-playing', Boolean(playing));
+      if (current) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
+      const play = row.querySelector('.play');
+      if (play && track) {
+        play.textContent = playing ? 'Ⅱ' : '▶';
+        play.setAttribute('aria-label', (playing ? 'Jeda ' : 'Putar ') + track.title);
+      }
     });
   }
   function toggleFavorite(track) {
@@ -346,6 +367,7 @@
     $('musicAttributionBox').hidden = !track;
     $('musicPlayButton').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
     $('musicMiniPlay').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
+    syncTrackState();
   }
   function updateProgress() {
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
