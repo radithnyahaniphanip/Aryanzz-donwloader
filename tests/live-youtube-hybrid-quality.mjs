@@ -58,6 +58,10 @@ async function fetchVerifiedRange(target, start, end, total) {
     });
     if (response.status === 206) break;
     const status = response.status;
+    if (status === 200) {
+      await response.body?.cancel().catch(() => {});
+      throw new Error("Provider ignored the requested byte range.");
+    }
     const data = await response.json().catch(() => ({}));
     if (![429, 500, 502, 503, 504].includes(status) || attempt === 2) {
       throw new Error("Range " + start + "-" + end + " HTTP " + status + ": " + String(data.error || "Range download failed").slice(0, 180));
