@@ -8,7 +8,7 @@
   const state = {
     results: [], queue: [], index: -1, current: null,
     favorites: new Set(readFavorites()), lyrics: [], lyricNodes: [],
-    searching: false, searchToken: 0, repeat: false, shuffle: false
+    searching: false, searchToken: 0, repeat: false, shuffle: false, lyricActiveIndex: -1
   };
 
   function readFavorites() {
@@ -146,7 +146,7 @@
     const docs = payload && payload.response && Array.isArray(payload.response.docs) ? payload.response.docs : [];
     const selected = [];
     for (const item of docs.slice(0, 8)) {
-      if (!item.identifier || !item.title || !archiveLicenseAllowed(item.licenseurl) || item['access-restricted-item'] === true) continue;
+      if (!item.identifier || !item.title || !archiveLicenseAllowed(item.licenseurl) || ['true','1','yes'].includes(String(item['access-restricted-item'] || '').toLowerCase())) continue;
       try {
         const meta = await getJson('https://archive.org/metadata/' + encodeURIComponent(item.identifier) + '/files?start=0&count=80', 14000);
         const files = Array.isArray(meta.result) ? meta.result : (Array.isArray(meta.files) ? meta.files : []);
@@ -231,6 +231,7 @@
       img.className = 'music-cover';
       img.alt = '';
       img.src = imageFor(track) || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Crect width=%2280%22 height=%2280%22 rx=%2214%22 fill=%22%23182b48%22/%3E%3Ctext x=%2240%22 y=%2250%22 text-anchor=%22middle%22 font-size=%2232%22 fill=%22%2362e2d8%22%3E%E2%99%AB%3C/text%3E%3C/svg%3E';
+      img.addEventListener('error', () => { img.src = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Crect width=%2280%22 height=%2280%22 rx=%2214%22 fill=%22%23182b48%22/%3E%3Ctext x=%2240%22 y=%2250%22 text-anchor=%22middle%22 font-size=%2232%22 fill=%22%2362e2d8%22%3E%E2%99%AB%3C/text%3E%3C/svg%3E'; }, { once: true });
       const copy = document.createElement('div');
       copy.className = 'music-track-copy';
       const title = document.createElement('div');
@@ -278,6 +279,8 @@
     const cover = imageFor(track || {});
     $('musicNowArt').src = cover || $('musicNowArt').dataset.placeholder;
     $('musicMiniCover').src = cover || $('musicMiniCover').dataset.placeholder;
+    $('musicNowArt').onerror = () => { $('musicNowArt').src = $('musicNowArt').dataset.placeholder; };
+    $('musicMiniCover').onerror = () => { $('musicMiniCover').src = $('musicMiniCover').dataset.placeholder; };
     $('musicFavoriteButton').textContent = track && state.favorites.has(trackKey(track)) ? '♥ Favorit' : '♡ Favorit';
     $('musicNowSource').textContent = track ? 'Sumber: ' + track.source.replace(/_/g, ' ') : 'Streaming legal dan file audio milik sendiri';
     $('musicSourceLink').href = track && track.sourceUrl ? track.sourceUrl : '#';
@@ -312,6 +315,7 @@
   }
   async function loadLyrics(track) {
     state.lyrics = [];
+    state.lyricActiveIndex = -1;
     $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
     const exact = new URL('https://lrclib.net/api/get');
     exact.searchParams.set('track_name', track.title);
@@ -350,6 +354,7 @@
   function renderLyrics() {
     const host = $('musicLyricsLines');
     host.replaceChildren();
+    state.lyricActiveIndex = -1;
     state.lyricNodes = state.lyrics.map(line => {
       const node = document.createElement('p');
       node.className = 'music-lyric-line';
@@ -364,11 +369,12 @@
     for (let i = 0; i < state.lyrics.length; i++) {
       if (state.lyrics[i].time <= time) active = i; else break;
     }
-    state.lyricNodes.forEach((node, i) => {
-      const on = i === active;
-      node.classList.toggle('active', on);
-      if (on && node.parentElement) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
+    if (active === state.lyricActiveIndex) return;
+    state.lyricActiveIndex = active;
+    state.lyricNodes.forEach((node, i) => node.classList.toggle('active', i === active));
+    if (active >= 0 && state.lyricNodes[active] && state.lyricNodes[active].parentElement) {
+      state.lyricNodes[active].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }
   async function playTrack(track, index) {
     if (!track || !track.streamUrl) return;
