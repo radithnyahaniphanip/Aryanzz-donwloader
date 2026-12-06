@@ -8,7 +8,7 @@
   const state = {
     results: [], queue: [], index: -1, current: null,
     favorites: new Set(readFavorites()), lyrics: [], lyricNodes: [],
-    searching: false, searchToken: 0, repeat: false, shuffle: false, lyricActiveIndex: -1
+    searching: false, searchToken: 0, repeat: false, shuffle: false, lyricActiveIndex: -1, lyricsToken: 0
   };
 
   function readFavorites() {
@@ -137,7 +137,7 @@
     const clauses = safe.map(term => '(title:"' + term + '" OR creator:"' + term + '" OR subject:"' + term + '")').join(' AND ');
     const url = new URL('https://archive.org/advancedsearch.php');
     url.searchParams.set('q', 'mediatype:audio AND licenseurl:http* AND (' + clauses + ')');
-    ['identifier','title','creator','licenseurl','access-restricted-item'].forEach(field => url.searchParams.append('fl[]', field));
+    ['identifier','title','creator','licenseurl','access-restricted-item','runtime'].forEach(field => url.searchParams.append('fl[]', field));
     url.searchParams.set('rows', '12');
     url.searchParams.set('page', '1');
     url.searchParams.append('sort[]', 'downloads desc');
@@ -158,15 +158,16 @@
         });
         if (!file) continue;
         const fileName = String(file.name || '');
-        const length = parseArchiveDuration(file.length);
-        if (length <= 30) continue;
+        const fileBytes = Number(file.size || file.length) || 0;
+        if (fileBytes > 0 && fileBytes < 64000) continue;
+        const duration = parseArchiveDuration(item.runtime || (meta.metadata && meta.metadata.runtime));
         selected.push(makeTrack({
           id: item.identifier + ':' + fileName, title: item.title,
           artist: Array.isArray(item.creator) ? item.creator.join(', ') : item.creator,
           artwork: 'https://archive.org/services/img/' + encodeURIComponent(item.identifier),
           streamUrl: 'https://archive.org/download/' + encodeURIComponent(item.identifier) + '/' + encodeURIComponent(fileName),
           source: 'internet_archive', sourceUrl: 'https://archive.org/details/' + encodeURIComponent(item.identifier),
-          duration: length, license: String(Array.isArray(item.licenseurl) ? item.licenseurl[0] : item.licenseurl),
+          duration, license: String(Array.isArray(item.licenseurl) ? item.licenseurl[0] : item.licenseurl),
           licenseUrl: String(Array.isArray(item.licenseurl) ? item.licenseurl[0] : item.licenseurl)
         }));
       } catch (_) {}
@@ -313,7 +314,8 @@
     });
     return lines.sort((a, b) => a.time - b.time);
   }
-  async function loadLyrics(track) {
+  async function loadLyrics(track, token) {
+    if (token !== state.lyricsToken) return;
     state.lyrics = [];
     state.lyricActiveIndex = -1;
     $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
@@ -327,6 +329,7 @@
       const response = await fetch(exact.href, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
       if (response.ok) item = await response.json();
     } catch (_) {}
+    if (token !== state.lyricsToken) return;
     if (!item) {
       try {
         const search = new URL('https://lrclib.net/api/search');
@@ -342,6 +345,7 @@
         }
       } catch (_) {}
     }
+    if (token !== state.lyricsToken) return;
     if (!item) { $('musicLyricsLines').textContent = 'Lirik yang cocok belum tersedia.'; return; }
     const synced = parseLyrics(item.syncedLyrics);
     if (synced.length) {
@@ -381,6 +385,7 @@
     state.queue = state.results.slice();
     state.index = index;
     state.current = track;
+    const lyricToken = ++state.lyricsToken;
     updatePlayer();
     $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
     audio.src = track.streamUrl;
@@ -388,7 +393,7 @@
     try {
       await audio.play();
       updatePlayer();
-      loadLyrics(track);
+      loadLyrics(track, lyricToken);
       if ('mediaSession' in navigator) {
         try {
           navigator.mediaSession.metadata = new MediaMetadata({
