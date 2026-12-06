@@ -298,7 +298,8 @@ assert.ok(!main.includes("openverseSourceFilter")
 assert.ok(main.includes("refreshCurrentPagePreservingScroll()"), "Incremental provider results must not reset the user's scroll position.");
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"), "Asynchronous UI callbacks must not update a destroyed Activity.");
 assert.ok(main.includes("clearPlaybackFallbackAttempts(track)")
-  && main.includes("playbackAttemptKey(track)"),
+  && main.includes('String prefix = track.key() + "|"')
+  && main.includes("playbackAttemptKey(failedTrack)"),
   "A deliberate manual retry must clear previous per-stream fallback attempts.");
 assert.ok(main.includes("searchIo.shutdownNow()"), "Search executor must stop with the Activity lifecycle.");
 assert.ok(main.includes("normalizeTrackTitle"));
