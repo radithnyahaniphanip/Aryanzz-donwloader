@@ -148,7 +148,19 @@ try {
   console.log("ARYANZZ_MUSIC_FIRST_SEARCH_QA", JSON.stringify({ ...firstSearch, pageErrors: errors }));
   assert.ok(firstSearch.count >= 6 && firstSearch.titles.includes("Demo Track One"),
     "Unified search did not return the expected multi-catalogue fixture set: " + JSON.stringify({ ...firstSearch, pageErrors: errors }));
-  assert.equal(await page.locator("#results .track-card").first().evaluate(node => getComputedStyle(node).gridColumnEnd), "span 2",
+  const bentoDebug = await page.locator("#results .track-card").first().evaluate(node => ({
+    className: node.className,
+    gridColumn: getComputedStyle(node).gridColumn,
+    gridColumnEnd: getComputedStyle(node).gridColumnEnd,
+    stylesheetCount: document.styleSheets.length,
+    bentoRulePresent: Array.from(document.styleSheets).some(sheet => {
+      try { return Array.from(sheet.cssRules).some(rule => rule.cssText.includes(".track-card.is-featured")); }
+      catch { return false; }
+    })
+  }));
+  console.log("ARYANZZ_MUSIC_BENTO_QA", JSON.stringify(bentoDebug));
+  assert.ok(bentoDebug.className.includes("is-featured"), "The first Music result should be marked as the Bento feature card.");
+  assert.equal(bentoDebug.gridColumnEnd, "span 2",
     "The first Music result should use the wider Bento feature-card layout.");
   await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
