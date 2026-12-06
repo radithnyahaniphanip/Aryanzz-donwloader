@@ -1250,18 +1250,18 @@ public final class MainActivity extends ComponentActivity {
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try {
-                result.addAll(ArchiveSource.search("popular music", 10));
-                result.addAll(WikimediaSource.search("electronic music", 8));
-            } catch (Exception error) { Log.w(TAG, "Open-license popular music unavailable.", error); }
+            try { result.addAll(ArchiveSource.search("popular music", 10)); }
+            catch (Exception error) { Log.w(TAG, "Internet Archive popular music unavailable.", error); }
+            try { result.addAll(WikimediaSource.search("electronic music", 8)); }
+            catch (Exception error) { Log.w(TAG, "Wikimedia popular music unavailable.", error); }
             publishTrending(result, completedTrendingSources);
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try {
-                result.addAll(fetchAudius("/tracks/search?query=DJ%20remix&limit=24&sort_method=relevant"));
-                result.addAll(fetchAudius("/tracks/search?query=DJ%20mix&limit=24&sort_method=relevant"));
-            } catch (Exception error) { Log.w(TAG, "Audius DJ/remix catalogue unavailable.", error); }
+            try { result.addAll(fetchAudius("/tracks/search?query=DJ%20remix&limit=24&sort_method=relevant")); }
+            catch (Exception error) { Log.w(TAG, "Audius DJ remix search unavailable.", error); }
+            try { result.addAll(fetchAudius("/tracks/search?query=DJ%20mix&limit=24&sort_method=relevant")); }
+            catch (Exception error) { Log.w(TAG, "Audius DJ mix search unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
         io.execute(() -> {
@@ -1272,10 +1272,10 @@ public final class MainActivity extends ComponentActivity {
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try {
-                result.addAll(ArchiveSource.search("DJ mix", 10));
-                result.addAll(WikimediaSource.search("electronic dance music", 8));
-            } catch (Exception error) { Log.w(TAG, "Open-license DJ/remix catalogue unavailable.", error); }
+            try { result.addAll(ArchiveSource.search("DJ mix", 10)); }
+            catch (Exception error) { Log.w(TAG, "Internet Archive DJ mix search unavailable.", error); }
+            try { result.addAll(WikimediaSource.search("electronic dance music", 8)); }
+            catch (Exception error) { Log.w(TAG, "Wikimedia DJ mix search unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
     }

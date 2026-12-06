@@ -61,9 +61,8 @@ public final class MusicTrack {
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
                     + "/stream?app_name=ARYANZZMusic";
         }
-        // Catalogue metadata is not a playable media URL. YouTube Music
-        // tracks are opened in the official provider unless an authorized
-        // playback URL is explicitly supplied by a supported source.
+        // Non-Audius tracks are playable only when their source supplies a direct media URL.
+        // MainActivity validates the source type and URL scheme before passing it to Media3.
         return streamUrl;
     }
 

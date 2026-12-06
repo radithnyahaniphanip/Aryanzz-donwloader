@@ -110,6 +110,11 @@ assert.ok(main.includes("showVolumeDialog"));
 assert.ok(main.includes("private void showLicenseInfo"));
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
 assert.ok(openverse.includes("license_url") && openverse.includes("foreign_landing_url"));
+assert.ok(openverse.includes("isCommerciallyUsableLicense")
+  && openverse.includes('"cc0".equals(normalized)')
+  && openverse.includes('"by-sa".equals(normalized)')
+  && !openverse.includes('"by-nc".equals(normalized)'),
+  "Openverse discovery must exclude non-commercial and no-derivatives licenses from the playable catalogue.");
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("licenseurl:http*") && archive.includes("archive.org/download/"));
 assert.ok(wikimedia.includes("commons.wikimedia.org/w/api.php"));
