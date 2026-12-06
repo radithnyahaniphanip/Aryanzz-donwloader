@@ -222,8 +222,13 @@ try {
   assert.equal(await page.locator("#resultsArea").isVisible(), false);
   await page.locator("#sleepTimerSelect").selectOption("15");
   assert.match(await page.locator("#sleepTimerStatus").textContent(), /15 menit/);
+  await page.locator("#sleepTimerSelect").selectOption("end");
+  assert.match(await page.locator("#sleepTimerStatus").textContent(), /berhenti saat lagu langsung selesai/i);
   await page.locator("#sleepTimerSelect").selectOption("off");
   assert.match(await page.locator("#sleepTimerStatus").textContent(), /nonaktif/i);
+  await page.locator("#eqPreset").selectOption("bass");
+  await page.locator("#eqApplyButton").click();
+  await page.waitForFunction(() => document.querySelector("#eqStatus").textContent.includes("Equalizer aktif"), null, { timeout: 10000 });
   await page.locator(".nav-item[data-view=search]").click();
   assert.equal(await page.locator("#settingsView").isVisible(), false);
   assert.equal(await page.locator("#resultsArea").isVisible(), true);
