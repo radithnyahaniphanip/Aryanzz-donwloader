@@ -212,6 +212,58 @@ jobs:
           }));
           if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
           NODE
+      - name: Probe PR preview ARYANZZ Music web and embedded search
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-music-web-player-20261207'
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          WORKER_URL: https://feat-aryanzz-music-web-player-20261207-aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const base=process.env.WORKER_URL;
+          const signal=timeout=>AbortSignal.timeout(timeout);
+          const [healthResponse,musicResponse,privacyResponse]=await Promise.all([
+            fetch(base+"/api/health",{cache:"no-store",signal:signal(15000)}),
+            fetch(base+"/youtube-app.html",{cache:"no-store",signal:signal(15000)}),
+            fetch(base+"/aryanzz-music-privacy.html",{cache:"no-store",signal:signal(15000)})
+          ]);
+          const [health,musicHtml,privacyHtml]=await Promise.all([
+            healthResponse.json().catch(()=>({})),musicResponse.text(),privacyResponse.text()
+          ]);
+          const scriptMatch=musicHtml.match(/<script[^>]+src=["']([^"']*aryanzz-music-web\.js[^"']*)["']/i);
+          let playerAsset={http:0,ok:false,hasOfficialEmbed:false,hasNoCookieHost:false};
+          if(scriptMatch){
+            const assetUrl=new URL(scriptMatch[1],base);
+            const response=await fetch(assetUrl,{cache:"no-store",signal:signal(15000)});
+            const source=await response.text();
+            playerAsset={http:response.status,ok:response.ok,version:assetUrl.searchParams.get("v"),
+              hasOfficialEmbed:source.includes("function playOfficialEmbed(track)"),
+              hasNoCookieHost:source.includes("https://www.youtube-nocookie.com")};
+          }
+          let musicSearch={http:0,count:0,provider:null,error:""};
+          try{
+            const response=await fetch(base+"/api/search",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+              body:JSON.stringify({query:"Coldplay Yellow official music video"}),cache:"no-store",signal:signal(20000)});
+            const data=await response.json().catch(()=>({}));
+            musicSearch={http:response.status,count:Array.isArray(data.results)?data.results.length:0,
+              provider:data.provider||null,error:String(data.error||"").slice(0,160)};
+          }catch(error){musicSearch.error=String(error?.message||error).slice(0,160);}
+          const result={
+            preview:base,
+            health:{http:healthResponse.status,ok:health.ok===true,version:health.version||null},
+            musicPage:{http:musicResponse.status,private:musicHtml.includes('name="robots" content="noindex,nofollow"'),
+              officialPlayerSurface:musicHtml.includes('id="musicOfficialFrame"'),
+              unresolvedVersionPlaceholder:musicHtml.includes("__ARYANZZ_VERSION__")},
+            playerAsset,
+            privacy:{http:privacyResponse.status,mentionsEmbed:privacyHtml.includes("youtube-nocookie.com"),
+              googlePolicy:privacyHtml.includes("policies.google.com/privacy")},
+            musicSearch
+          };
+          console.log("PR_PREVIEW_ARYANZZ_MUSIC_WEB",JSON.stringify(result));
+          if(!healthResponse.ok||!musicResponse.ok||!privacyResponse.ok||!result.musicPage.officialPlayerSurface||
+             !playerAsset.ok||!playerAsset.hasOfficialEmbed||!playerAsset.hasNoCookieHost||
+             !result.privacy.mentionsEmbed||!result.privacy.googlePolicy)process.exitCode=1;
+          NODE
       - name: Probe live Railway MP4 and MP3 transfers end-to-end (CC BY test asset)
         if: always() && github.event_name == 'pull_request'
         continue-on-error: true
