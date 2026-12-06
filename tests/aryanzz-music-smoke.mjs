@@ -44,7 +44,10 @@ assert.ok(musicLanding.includes('<meta name="robots" content="noindex,nofollow">
 assert.ok(main.includes("Color.rgb(7, 10, 18)"));
 assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
-assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
+assert.ok(!read("README.md").includes("visible official embedded player")
+  && !read("README.md").includes("open Apple's official player")
+  && !read("public/aryanzz-music-privacy.html").includes("pemutar YouTube resmi yang disematkan"),
+  "Product and privacy documentation must not claim catalogue-only results open embedded provider players.");\nassert.ok(!manifest.includes(".InAppOfficialPlayerActivity"),
   "The app manifest must not register a provider website player.");
 assert.ok(main.includes("Musik untuk harimu")
   && main.includes("Cari musik")
