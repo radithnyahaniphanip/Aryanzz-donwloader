@@ -14,6 +14,8 @@ assert.ok(sw.includes('/aryanzz-music-web.css?v=1.0.0') && sw.includes('/aryanzz
 assert.ok(css.includes('backdrop-filter:blur') && css.includes('feTurbulence') === false, 'Glass UI is provided by the shared grain layer and local page styles.');
 assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.openverse.org/v1/audio/'));
 assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
+assert.ok(js.includes('Number(file.size || file.length)') && js.includes('item.runtime || (meta.metadata && meta.metadata.runtime)'), 'Internet Archive file byte size must never be mistaken for track duration.');
+assert.ok(js.includes('lyricsToken') && js.includes('token !== state.lyricsToken'), 'Lyrics from a previous track must not overwrite the currently selected track.');
 assert.ok(js.includes('https://lrclib.net/api/get') && js.includes('parseLyrics'));
 assert.ok(js.includes('audio.play()') && js.includes('navigator.mediaSession'));
 assert.ok(js.includes('Number(item.duration) > 30') && js.includes('audio.duration <= 30'), 'Preview-length recordings must not be represented as full tracks.');
