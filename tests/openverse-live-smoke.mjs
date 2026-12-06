@@ -19,12 +19,19 @@ assert.equal(response.status, 200, "Openverse audio search must return HTTP 200"
 const payload = await response.json();
 assert.ok(Array.isArray(payload.results), "Openverse response must include results");
 
+const isReusableLicense = item => {
+  const code = String(item?.license || "").toLowerCase();
+  const url = String(item?.license_url || "").toLowerCase();
+  return ["by", "by-sa", "cc0", "pdm", "publicdomain"].includes(code)
+    || /creativecommons\.org\/licenses\/by(?:-sa)?\/|creativecommons\.org\/publicdomain\//.test(url);
+};
 const eligibleTracks = payload.results.filter(item =>
   item &&
   item.category === "music" &&
   typeof item.url === "string" && item.url.startsWith("https://") &&
   typeof item.foreign_landing_url === "string" && item.foreign_landing_url.startsWith("https://") &&
   typeof item.license === "string" && item.license.length > 0 &&
+  isReusableLicense(item) &&
   !/by-nc|by-nd|non.?commercial|no.?derivatives|all rights reserved/i.test(item.license) &&
   typeof item.license_url === "string" && item.license_url.startsWith("https://") &&
   !/\/by-nc\/|\/by-nd\//i.test(item.license_url) &&
