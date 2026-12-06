@@ -53,6 +53,9 @@ assert.ok(!main.includes("addExternalProviderSearch(view)"));
 assert.ok(!main.includes("openOfficialPlayer("));
 assert.ok(!main.includes("openProviderInApp("));
 assert.ok(!main.includes("openProviderInApp("));
+assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
+assert.ok(!workflow.includes("Probe Apple Music catalogue"));
+assert.ok(!workflow.includes("Verify YouTube Music official in-app embedded playback"));
 assert.ok(!main.includes("Charts Indonesia"));
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
