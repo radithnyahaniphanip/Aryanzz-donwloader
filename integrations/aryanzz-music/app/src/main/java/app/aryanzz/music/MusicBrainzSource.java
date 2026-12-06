@@ -25,13 +25,19 @@ public final class MusicBrainzSource {
     private MusicBrainzSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, 0);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, int offset) throws Exception {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new ArrayList<>();
-        int safeLimit = Math.max(1, Math.min(limit, 50));
+        int safeLimit = Math.max(1, Math.min(limit, 100));
+        int safeOffset = Math.max(0, offset);
         waitForRateLimit();
 
         String address = "https://musicbrainz.org/ws/2/recording/?query="
-                + encode(clean) + "&fmt=json&limit=" + safeLimit;
+                + encode(clean) + "&fmt=json&limit=" + safeLimit
+                + "&offset=" + safeOffset;
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(10000);
@@ -82,11 +88,15 @@ public final class MusicBrainzSource {
 
             JSONArray releases = item.optJSONArray("releases");
             String album = "";
+            String releaseYear = MusicTrack.yearFromDate(item.optString("first-release-date", ""));
             String artwork = "";
             if (releases != null && releases.length() > 0) {
                 JSONObject release = releases.optJSONObject(0);
                 if (release != null) {
                     album = release.optString("title", "").trim();
+                    if (releaseYear.isEmpty()) {
+                        releaseYear = MusicTrack.yearFromDate(release.optString("date", ""));
+                    }
                     String releaseId = release.optString("id", "").trim();
                     if (!releaseId.isEmpty()) {
                         artwork = "https://coverartarchive.org/release/"
@@ -99,7 +109,7 @@ public final class MusicBrainzSource {
 
             tracks.add(new MusicTrack(id, title, artist, album, artwork, "",
                     "musicbrainz_catalog", page, durationMs, false,
-                    "MusicBrainz catalogue", "", "", ""));
+                    "MusicBrainz catalogue", "", "", "", releaseYear));
         }
         return tracks;
     }
