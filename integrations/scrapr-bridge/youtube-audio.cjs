@@ -8,7 +8,7 @@ const {spawn}=require("node:child_process");
 const {randomUUID}=require("node:crypto");
 const ROOT=path.join(os.tmpdir(),"aryanzz-audio-mp3");
 const VALID_ID=/^[A-Za-z0-9_-]{11}$/;
-const RATES=new Set([128,192,256]);
+const RATES=new Set([128,192,256,320]);
 const MAX_DURATION=15*60,MAX_BYTES=65*1024*1024,TTL=10*60*1000;
 function audioValidId(id){return VALID_ID.test(String(id||""))}
 
@@ -109,7 +109,7 @@ function createYoutubeAudioService(options={}){
   }
   async function handle(req,res,url){
     const pathname=url.pathname;
-    if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
+    if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",bitrates:[...RATES].sort((a,b)=>a-b),maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
     if((pathname==="/youtube/audio/jobs"||pathname==="/public/audio/jobs")&&req.method==="POST"){
       if(!limited(req,true))return fail(res,429,"Terlalu banyak permintaan MP3.");
       let body;try{body=await readBody(req)}catch{return fail(res,400,"Data MP3 tidak valid.")}
