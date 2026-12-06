@@ -17,6 +17,7 @@ on:
       - "tests/lyrics-live-smoke.mjs"
       - "tests/apple-music-live-smoke.mjs"
       - "tests/shazam-chart-live-smoke.mjs"
+      - "tests/catalog-expansion-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   pull_request:
     branches: [main]
@@ -31,6 +32,7 @@ on:
       - "tests/lyrics-live-smoke.mjs"
       - "tests/apple-music-live-smoke.mjs"
       - "tests/shazam-chart-live-smoke.mjs"
+      - "tests/catalog-expansion-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
 
@@ -87,6 +89,9 @@ jobs:
       - name: Probe YouTube Music catalogue (best effort; unofficial interface)
         continue-on-error: true
         run: node tests/ytmusic-live-smoke.mjs
+      - name: Probe Deezer and MusicBrainz metadata catalogues
+        continue-on-error: true
+        run: node tests/catalog-expansion-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
