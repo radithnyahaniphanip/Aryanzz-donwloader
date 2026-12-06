@@ -114,6 +114,9 @@ public final class OpenverseSource {
                 String artwork = item.optString("thumbnail", "");
                 long durationMs = Math.max(0L,
                         (long) (item.optDouble("duration", 0.0) * 1000.0));
+                // If a source explicitly reports a preview-sized asset, do not
+                // present it as a full music track. Unknown duration remains eligible.
+                if (durationMs > 0L && durationMs <= 30000L) continue;
 
                 tracks.add(new MusicTrack(
                         id, title, creator, "", artwork, mediaUrl,
