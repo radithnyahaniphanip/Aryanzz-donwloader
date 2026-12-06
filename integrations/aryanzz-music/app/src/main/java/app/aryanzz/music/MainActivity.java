@@ -134,6 +134,8 @@ public final class MainActivity extends ComponentActivity {
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
+    // Invalidates stale catalogue resolutions and fallback searches after a new user selection.
+    private int playbackGeneration = 0;
     private View searchResultsAnchor;
     private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
@@ -894,7 +896,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private boolean isDeclaredPreviewLength(MusicTrack track) {
-        return track != null && track.durationMs > 0L && track.durationMs <= 30000L;
+        // Short user-imported audio is valid local content, not a provider preview.
+        return track != null && !"local".equals(track.source)
+                && track.durationMs > 0L && track.durationMs <= 30000L;
     }
 
     private void rejectPreviewLengthTrack() {
@@ -903,22 +907,27 @@ public final class MainActivity extends ComponentActivity {
         if (duration <= 0L || duration == C.TIME_UNSET || duration > 30000L) return;
         String mediaId = controller.getCurrentMediaItem().mediaId;
         if (mediaId == null) return;
-        boolean firstRejection = shortPreviewRejected.add(mediaId);
         MusicTrack track = trackIndex.get(mediaId);
+        if (track != null && "local".equals(track.source)) return;
+        boolean firstRejection = shortPreviewRejected.add(mediaId);
         if (firstRejection) {
             Log.w(TAG, "Rejected preview-length audio instead of presenting it as a full track: "
                     + (track == null ? mediaId : track.title) + " (" + duration + " ms)");
-            toast("Audio ini hanya preview 30 detik. ARYANZZ melewatinya dan tidak memutarnya sebagai lagu penuh.");
+            toast("Audio ini hanya preview 30 detik. Mencari versi penuh yang cocok…");
         }
-        // Keep rejecting the item on repeat/shuffle transitions too; recording
-        // the first rejection must not turn later repeats into playable previews.
-        if (controller.hasNextMediaItem()) controller.seekToNextMediaItem();
-        else controller.pause();
+        // A provider can misreport duration in its catalogue. Check the decoded
+        // stream too, then resolve the same title/artist through other native sources.
+        controller.pause();
+        if (track != null) {
+            resolveOnlinePlaybackFallback("preview-length", null);
+        } else if (controller.hasNextMediaItem()) {
+            controller.seekToNextMediaItem();
+        }
     }
 
     private MusicTrack findPlayableMatch(MusicTrack requested, List<MusicTrack> queue) {
         if (requested == null || isDeclaredPreviewLength(requested)) return null;
-        if (!requested.playableUrl().isEmpty()) return requested;
+        if (!requested.playableUrl().isEmpty() && !shortPreviewRejected.contains(requested.key())) return requested;
         String wantedTitle = normalizeTrackTitle(requested.title);
         String wantedArtist = normalizeTrackTitle(requested.artist);
         if (wantedTitle.isEmpty() || wantedArtist.isEmpty()
@@ -930,7 +939,8 @@ public final class MainActivity extends ComponentActivity {
         candidates.addAll(recommendations);
         candidates.addAll(library);
         for (MusicTrack candidate : candidates) {
-            if (candidate == null || isDeclaredPreviewLength(candidate) || candidate.playableUrl().isEmpty()) continue;
+            if (candidate == null || isDeclaredPreviewLength(candidate)
+                    || shortPreviewRejected.contains(candidate.key()) || candidate.playableUrl().isEmpty()) continue;
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!candidateArtist.isEmpty()
@@ -944,6 +954,10 @@ public final class MainActivity extends ComponentActivity {
     private MusicTrack findPlayableAlternativeInCatalogues(MusicTrack requested) {
         if (requested == null) return null;
         String query = requested.title + " " + requested.artist;
+        // Audius exposes the same track through more than one discovery host.
+        // Try the other native stream endpoint before searching a different recording.
+        MusicTrack alternateAudiusHost = findAudiusHostAlternative(requested);
+        if (alternateAudiusHost != null) return alternateAudiusHost;
         try {
             String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
             MusicTrack match = findSameTitleAudiusTrack(requested,
@@ -986,6 +1000,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolvePlayableAlternative(MusicTrack requested) {
         if (requested == null) return;
+        final int requestGeneration = ++playbackGeneration;
         MusicTrack cached = findPlayableMatch(requested, null);
         if (cached != null) {
             playTrack(cached, Collections.singletonList(cached));
@@ -996,7 +1011,8 @@ public final class MainActivity extends ComponentActivity {
             searchIo.execute(() -> {
                 MusicTrack resolved = findPlayableAlternativeInCatalogues(requested);
                 main.post(() -> {
-                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || requestGeneration != playbackGeneration) return;
                     if (resolved == null) {
                         showUnavailablePlaybackDialog(requested);
                     } else {
@@ -1007,7 +1023,7 @@ public final class MainActivity extends ComponentActivity {
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             Log.w(TAG, "Playable catalogue lookup skipped because the app is closing.", rejected);
-            showUnavailablePlaybackDialog(requested);
+            if (requestGeneration == playbackGeneration) showUnavailablePlaybackDialog(requested);
         }
     }
 
@@ -1804,9 +1820,11 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
-        playbackFallbackAttempted.remove(track.key());
+        playbackGeneration++;
+        clearPlaybackFallbackAttempts(track);
         if (isDeclaredPreviewLength(track) || shortPreviewRejected.contains(track.key())) {
-            toast("Audio ini hanya preview 30 detik. Cari versi penuh untuk memutarnya.");
+            toast("Audio ini hanya preview 30 detik. Mencari versi penuh…");
+            resolvePlayableAlternative(track);
             return;
         }
         if (track.playableUrl().isEmpty()) {
@@ -1846,26 +1864,72 @@ public final class MainActivity extends ComponentActivity {
         showPage("now");
     }
 
+    private String playbackAttemptKey(MusicTrack track) {
+        return track == null ? "" : track.key() + "|" + track.playableUrl();
+    }
+
+    private void clearPlaybackFallbackAttempts(MusicTrack track) {
+        if (track == null) return;
+        String prefix = track.key() + "|";
+        playbackFallbackAttempted.removeIf(value -> value.startsWith(prefix));
+    }
+
+    private MusicTrack findAudiusHostAlternative(MusicTrack original) {
+        if (original == null || !"audius".equals(original.source)) return null;
+        String[] hosts = {
+                "https://api.audius.co/v1",
+                "https://discoveryprovider.audius.co/v1"
+        };
+        for (String host : hosts) {
+            String streamUrl = host + "/tracks/" + Uri.encode(original.id)
+                    + "/stream?app_name=ARYANZZMusic";
+            if (streamUrl.equals(original.playableUrl())) continue;
+            MusicTrack candidate = new MusicTrack(
+                    original.id, original.title, original.artist, original.album,
+                    original.artworkUrl, streamUrl, original.source, original.sourceUrl,
+                    original.durationMs, original.downloadable, original.provider,
+                    original.license, original.licenseUrl, original.attribution);
+            if (!playbackFallbackAttempted.contains(playbackAttemptKey(candidate))) return candidate;
+        }
+        return null;
+    }
+
     private void handleOnlinePlaybackFallback(PlaybackException error) {
+        String reason = error == null ? "playback-error" : error.getErrorCodeName();
+        resolveOnlinePlaybackFallback(reason, error);
+    }
+
+    private void resolveOnlinePlaybackFallback(String reason, PlaybackException error) {
         if (activityDestroyed || isFinishing() || isDestroyed()
                 || controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
-        if (!playbackFallbackAttempted.add(failedTrack.key())) return;
+        if (!playbackFallbackAttempted.add(playbackAttemptKey(failedTrack))) return;
+        final int failedGeneration = playbackGeneration;
 
-        Log.w(TAG, "Online playback failed; searching another exact playable recording: "
-                + error.getErrorCodeName(), error);
-        toast("Audio bermasalah. Mencari versi audio lain…");
+        if (error != null) {
+            Log.w(TAG, "Online playback failed (" + reason
+                    + "); searching another exact playable recording.", error);
+        } else {
+            Log.w(TAG, "Rejected a preview-length stream; searching another exact playable recording: "
+                    + failedTrack.title + " — " + failedTrack.artist);
+        }
+        controller.pause();
+        toast("Audio bermasalah. Mencari jalur streaming lain…");
         try {
             searchIo.execute(() -> {
                 MusicTrack match = findPlayableAlternativeInCatalogues(failedTrack);
                 MusicTrack fallback = match;
                 main.post(() -> {
                     if (activityDestroyed || isFinishing() || isDestroyed()
+                            || playbackGeneration != failedGeneration
                             || controller == null || controller.getCurrentMediaItem() == null
                             || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                     if (fallback == null) {
+                        if ("preview-length".equals(reason)) {
+                            toast("Tidak ditemukan versi penuh yang cocok; preview tidak akan diputar.");
+                        }
                         showUnavailablePlaybackDialog(failedTrack);
                         return;
                     }
@@ -1875,7 +1939,7 @@ public final class MainActivity extends ComponentActivity {
                     controller.prepare();
                     controller.play();
                     addHistory(fallback);
-                    toast("Versi audio yang cocok ditemukan. Memutar…");
+                    toast("Jalur streaming alternatif ditemukan. Memutar…");
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
@@ -1891,7 +1955,11 @@ public final class MainActivity extends ComponentActivity {
         if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
 
         for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"audius".equals(candidate.source)) continue;
+            if (candidate == null || !"audius".equals(candidate.source)
+                    || candidate.key().equals(original.key())
+                    || candidate.playableUrl().equals(original.playableUrl())
+                    || shortPreviewRejected.contains(candidate.key())
+                    || playbackFallbackAttempted.contains(playbackAttemptKey(candidate))) continue;
             if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!candidateArtist.isEmpty()
@@ -1912,7 +1980,11 @@ public final class MainActivity extends ComponentActivity {
         if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
 
         for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"openverse".equals(candidate.source)) continue;
+            if (candidate == null || !"openverse".equals(candidate.source)
+                    || candidate.key().equals(original.key())
+                    || candidate.playableUrl().equals(original.playableUrl())
+                    || shortPreviewRejected.contains(candidate.key())
+                    || playbackFallbackAttempted.contains(playbackAttemptKey(candidate))) continue;
             if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!candidateArtist.isEmpty()
@@ -1929,17 +2001,21 @@ public final class MainActivity extends ComponentActivity {
         if (original == null || candidates == null) return null;
         String wantedTitle = normalizeTrackTitle(original.title);
         String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty()) return null;
+        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()
+                || "unknown artist".equals(wantedArtist)) return null;
 
         for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"wikimedia_commons".equals(candidate.source)) continue;
+            if (candidate == null || !"wikimedia_commons".equals(candidate.source)
+                    || candidate.key().equals(original.key())
+                    || candidate.playableUrl().equals(original.playableUrl())
+                    || shortPreviewRejected.contains(candidate.key())
+                    || playbackFallbackAttempted.contains(playbackAttemptKey(candidate))) continue;
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))) return candidate;
         }
         return null;
     }
@@ -1948,17 +2024,21 @@ public final class MainActivity extends ComponentActivity {
         if (original == null || candidates == null) return null;
         String wantedTitle = normalizeTrackTitle(original.title);
         String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty()) return null;
+        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()
+                || "unknown artist".equals(wantedArtist)) return null;
 
         for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"internet_archive".equals(candidate.source)) continue;
+            if (candidate == null || !"internet_archive".equals(candidate.source)
+                    || candidate.key().equals(original.key())
+                    || candidate.playableUrl().equals(original.playableUrl())
+                    || shortPreviewRejected.contains(candidate.key())
+                    || playbackFallbackAttempted.contains(playbackAttemptKey(candidate))) continue;
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))) return candidate;
         }
         return null;
     }
