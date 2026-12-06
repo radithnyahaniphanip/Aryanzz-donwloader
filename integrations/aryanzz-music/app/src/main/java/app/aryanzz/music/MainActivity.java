@@ -1311,6 +1311,10 @@ public final class MainActivity extends ComponentActivity {
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        if ("shazam_chart".equals(track.source)) {
+            resolveShazamChartTrack(track);
+            return;
+        }
         if (!track.playableUrl().isEmpty()) {
             playTrack(track, queue);
             return;
@@ -1320,11 +1324,7 @@ public final class MainActivity extends ComponentActivity {
         resolvePlayableAlternative(track);
     }
 
-    private void playAppleCatalogTrack(MusicTrack track) {
-        if (track != null) resolvePlayableAlternative(track);
-    }
-
-    private void loadShazamCharts() {
+        private void loadShazamCharts() {
         toast("Memuat chart musik Indonesia…");
         io.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -1351,42 +1351,7 @@ public final class MainActivity extends ComponentActivity {
         if (chartTrack != null) resolvePlayableAlternative(chartTrack);
     }
 
-    private MusicTrack findSameTitleAppleTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wantedTitle = normalizeTrackTitle(original.title);
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()) return null;
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"apple_catalog".equals(candidate.source)) continue;
-            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!candidateArtist.isEmpty()
-                    && (candidateArtist.equals(wantedArtist)
-                    || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleYouTubeTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wantedTitle = normalizeTrackTitle(original.title);
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"youtube_music".equals(candidate.source)) continue;
-            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private void loadTrending() {
+            private void loadTrending() {
         trending.clear();
         trendingLoadComplete = false;
         AtomicInteger completedSources = new AtomicInteger(0);
