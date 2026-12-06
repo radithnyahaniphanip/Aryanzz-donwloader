@@ -116,6 +116,11 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
+    // Lyrics are prefetched once per track so the in-player lyrics action opens
+    // immediately after the first lookup and does not repeat network requests.
+    private final Map<String, LyricsSource.LyricsResult> lyricsCache = new HashMap<>();
+    private final Set<String> lyricsLookupsInProgress = new HashSet<>();
+    private String pendingLyricsTrackKey = "";
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
     private LinearLayout root, pageHost, miniPlayer, bottomNav;
@@ -159,7 +164,12 @@ public final class MainActivity extends ComponentActivity {
                 MusicTrack match = trackIndex.get(item.mediaId);
                 if (match != null) {
                     currentTrack = match;
+                    if (!pendingLyricsTrackKey.isEmpty()
+                            && !pendingLyricsTrackKey.equals(match.key())) {
+                        pendingLyricsTrackKey = "";
+                    }
                     addHistory(match);
+                    prefetchLyrics(match);
                 }
             }
             updateMiniPlayer();
@@ -2360,30 +2370,71 @@ public final class MainActivity extends ComponentActivity {
                 .setView(content).setPositiveButton("Selesai", null).show();
     }
 
+    private void prefetchLyrics(MusicTrack track) {
+        requestLyrics(track, false);
+    }
+
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         MusicTrack track = currentTrack;
+        LyricsSource.LyricsResult cached = lyricsCache.get(track.key());
+        if (cached != null && cached.hasLyrics()) {
+            showLyricsDialog(track, cached);
+            return;
+        }
         toast("Mencari lirik yang cocok…");
-        io.execute(() -> {
-            LyricsSource.LyricsResult result = null;
-            try {
-                result = LyricsSource.find(track);
-            } catch (Exception error) {
-                Log.w(TAG, "LRCLIB exact lyrics lookup failed for " + track.title, error);
+        requestLyrics(track, true);
+    }
+
+    private void requestLyrics(MusicTrack track, boolean showWhenReady) {
+        if (track == null || track.title.isEmpty()) return;
+        final String key = track.key();
+        if (showWhenReady) pendingLyricsTrackKey = key;
+        LyricsSource.LyricsResult cached = lyricsCache.get(key);
+        if (cached != null && cached.hasLyrics()) {
+            if (showWhenReady && currentTrack != null && key.equals(currentTrack.key())) {
+                pendingLyricsTrackKey = "";
+                showLyricsDialog(track, cached);
             }
-            LyricsSource.LyricsResult finalResult = result;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
-                if (finalResult == null || !finalResult.hasLyrics()) {
-                    new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
-                            .setMessage("Lirik yang cocok dan terverifikasi belum tersedia untuk rekaman ini. Musik tetap dapat diputar; lirik tidak wajib tersedia. Coba lagi nanti atau gunakan file LRC milikmu.")
-                            .setPositiveButton("Tutup", null).show();
-                    return;
+            return;
+        }
+        if (!lyricsLookupsInProgress.add(key)) return;
+        try {
+            io.execute(() -> {
+                LyricsSource.LyricsResult result = null;
+                try {
+                    result = LyricsSource.find(track);
+                } catch (Exception error) {
+                    Log.w(TAG, "LRCLIB exact lyrics lookup failed for " + track.title, error);
                 }
-                showLyricsDialog(track, finalResult);
+                LyricsSource.LyricsResult finalResult = result;
+                main.post(() -> {
+                    lyricsLookupsInProgress.remove(key);
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (finalResult != null && finalResult.hasLyrics()) {
+                        lyricsCache.put(key, finalResult);
+                    }
+                    boolean shouldShow = key.equals(pendingLyricsTrackKey)
+                            && currentTrack != null && key.equals(currentTrack.key());
+                    if (!shouldShow) return;
+                    pendingLyricsTrackKey = "";
+                    if (finalResult == null || !finalResult.hasLyrics()) {
+                        new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
+                                .setMessage("Lirik yang cocok belum tersedia di katalog lirik saat ini. Musik tetap dapat diputar. Coba lagi nanti atau gunakan file LRC milikmu.")
+                                .setPositiveButton("Tutup", null).show();
+                        return;
+                    }
+                    showLyricsDialog(track, finalResult);
+                });
             });
-        });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            lyricsLookupsInProgress.remove(key);
+            Log.w(TAG, "Lyrics lookup skipped because the Activity is shutting down.", rejected);
+            if (showWhenReady && key.equals(pendingLyricsTrackKey)) {
+                pendingLyricsTrackKey = "";
+                toast("Pencarian lirik belum dapat dimulai. Coba lagi.");
+            }
+        }
     }
 
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
