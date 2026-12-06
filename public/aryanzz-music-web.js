@@ -8,9 +8,12 @@
   const state = {
     results: [], queue: [], index: -1, current: null,
     favorites: new Set(readFavorites()), lyrics: [], lyricNodes: [],
-    searching: false, searchToken: 0, repeat: false, shuffle: false,
+    searching: false, searchToken: 0, repeat: false, shuffle: false, embedPlaying: false,
     shuffleBag: [], shuffleHistory: [], lyricActiveIndex: -1, lyricsToken: 0
   };
+  let youtubeApiPromise = null;
+  let youtubePlayer = null;
+  let embedSyncTimer = null;
 
   function readFavorites() {
     try {
@@ -57,6 +60,7 @@
       streamUrl: safeHttps(data.streamUrl),
       source: data.source,
       sourceUrl: safeHttps(data.sourceUrl),
+      embedVideoId: /^[A-Za-z0-9_-]{11}$/.test(String(data.embedVideoId || '')) ? String(data.embedVideoId) : '',
       duration: Number(data.duration) || 0,
       license: cleanText(data.license, ''),
       licenseUrl: safeHttps(data.licenseUrl),
@@ -217,6 +221,47 @@
       })];
     });
   }
+  async function searchOfficialYouTube(query) {
+    try {
+      const response = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ query }),
+        signal: AbortSignal.timeout(16000),
+        cache: 'no-store'
+      });
+      if (!response.ok) return [];
+      const data = await response.json();
+      const rows = Array.isArray(data.results) ? data.results : [];
+      return rows.slice(0, 20).map(item => {
+        const raw = safeHttps(item.url);
+        if (!raw || item.isShort === true) return null;
+        let videoId = '';
+        try {
+          const url = new URL(raw);
+          if (['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(url.hostname.toLowerCase())) {
+            videoId = url.searchParams.get('v') || (url.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})(?:\/|$)/) || [])[1] || '';
+          } else if (['youtu.be','www.youtu.be'].includes(url.hostname.toLowerCase())) {
+            videoId = url.pathname.split('/').filter(Boolean)[0] || '';
+          }
+        } catch (_) {}
+        if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
+        const duration = Number(item.duration) || 0;
+        if (duration > 0 && duration <= 30) return null;
+        const title = cleanText(item.title, '');
+        if (!title) return null;
+        const artist = cleanText(item.channel || item.uploader || item.author, 'YouTube');
+        return {
+          id: videoId, embedVideoId: videoId, title, artist, album: '',
+          artwork: safeHttps(item.thumbnail), streamUrl: '',
+          source: 'youtube_official', sourceUrl: 'https://www.youtube.com/watch?v=' + videoId,
+          duration, license: 'Pemutar resmi YouTube · hak konten tetap milik pemiliknya',
+          licenseUrl: 'https://www.youtube.com/t/terms',
+          attribution: 'Pemutaran berlangsung di dalam ARYANZZ melalui pemutar resmi YouTube. Akses, iklan, wilayah, akun, dan hak tiap konten mengikuti YouTube serta pemilik konten.'
+        };
+      }).filter(Boolean);
+    } catch (_) { return []; }
+  }
   function renderResults() {
     const host = $('musicResults');
     host.replaceChildren();
@@ -281,6 +326,9 @@
   }
   function updatePlayer() {
     const track = state.current;
+    const officialEmbed = Boolean(track && track.embedVideoId);
+    $('musicOfficialFrame').hidden = !officialEmbed;
+    $('musicNowArt').hidden = officialEmbed;
     $('musicNowTitle').textContent = track ? track.title : 'Belum ada lagu diputar';
     $('musicNowArtist').textContent = track ? track.artist : 'Pilih lagu dari hasil pencarian';
     $('musicMiniTitle').textContent = track ? track.title : 'Aryanzz Music';
@@ -291,13 +339,13 @@
     $('musicNowArt').onerror = () => { $('musicNowArt').src = $('musicNowArt').dataset.placeholder; };
     $('musicMiniCover').onerror = () => { $('musicMiniCover').src = $('musicMiniCover').dataset.placeholder; };
     $('musicFavoriteButton').textContent = track && state.favorites.has(trackKey(track)) ? '♥ Favorit' : '♡ Favorit';
-    $('musicNowSource').textContent = track ? 'Sumber: ' + track.source.replace(/_/g, ' ') : 'Streaming legal dan file audio milik sendiri';
+    $('musicNowSource').textContent = track ? (officialEmbed ? 'Pemutar resmi YouTube · tanpa pengalihan aplikasi' : 'Sumber: ' + track.source.replace(/_/g, ' ')) : 'Streaming legal dan file audio milik sendiri';
     $('musicSourceLink').href = track && track.sourceUrl ? track.sourceUrl : '#';
     $('musicLicenseLink').href = track && track.licenseUrl ? track.licenseUrl : '#';
     $('musicAttribution').textContent = track ? (track.attribution || track.license || 'Periksa halaman sumber untuk detail hak penggunaan.') : '';
     $('musicAttributionBox').hidden = !track;
-    $('musicPlayButton').textContent = audio.paused ? '▶' : 'Ⅱ';
-    $('musicMiniPlay').textContent = audio.paused ? '▶' : 'Ⅱ';
+    $('musicPlayButton').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
+    $('musicMiniPlay').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
   }
   function updateProgress() {
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
@@ -388,32 +436,146 @@
       state.lyricNodes[active].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
   }
+  function updateMediaSession(track) {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title, artist: track.artist, album: track.album || 'ARYANZZ Music',
+        artwork: imageFor(track) ? [{ src: imageFor(track), sizes: '512x512', type: 'image/jpeg' }] : []
+      });
+      navigator.mediaSession.setActionHandler('play', playCurrent);
+      navigator.mediaSession.setActionHandler('pause', pauseCurrent);
+      navigator.mediaSession.setActionHandler('previoustrack', previousTrack);
+      navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+    } catch (_) {}
+  }
+  function stopEmbedSync() {
+    if (embedSyncTimer) clearInterval(embedSyncTimer);
+    embedSyncTimer = null;
+  }
+  function updateEmbedProgress() {
+    if (!youtubePlayer || !state.current || !state.current.embedVideoId) return;
+    try {
+      const current = Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0);
+      const duration = Math.max(0, Number(youtubePlayer.getDuration()) || Number(state.current.duration) || 0);
+      if (duration > 0) {
+        $('musicProgress').max = duration;
+        $('musicProgress').value = Math.min(current, duration);
+        $('musicElapsed').textContent = durationText(current);
+        $('musicDuration').textContent = durationText(duration);
+      }
+      syncLyrics(current * 1000);
+    } catch (_) {}
+  }
+  function startEmbedSync() {
+    stopEmbedSync();
+    updateEmbedProgress();
+    embedSyncTimer = setInterval(updateEmbedProgress, 500);
+  }
+  function loadYouTubeIframeApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+    if (youtubeApiPromise) return youtubeApiPromise;
+    youtubeApiPromise = new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('Pemutar YouTube belum merespons.')), 15000);
+      const previous = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        if (typeof previous === 'function') { try { previous(); } catch (_) {} }
+        clearTimeout(timeout);
+        resolve(window.YT);
+      };
+      let script = document.querySelector('script[data-aryanzz-youtube-api]');
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://www.youtube.com/iframe_api';
+        script.async = true;
+        script.dataset.aryanzzYoutubeApi = '1';
+        script.onerror = () => { clearTimeout(timeout); reject(new Error('API pemutar YouTube gagal dimuat.')); };
+        document.head.append(script);
+      }
+    });
+    return youtubeApiPromise;
+  }
+  async function playOfficialEmbed(track) {
+    const api = await loadYouTubeIframeApi();
+    if (!state.current || state.current.embedVideoId !== track.embedVideoId) return;
+    $('musicOfficialFrame').hidden = false;
+    $('musicNowArt').hidden = true;
+    const onStateChange = event => {
+      if (!state.current || !state.current.embedVideoId) return;
+      if (event.data === 1) {
+        state.embedPlaying = true;
+        startEmbedSync();
+      } else if (event.data === 0) {
+        state.embedPlaying = false;
+        stopEmbedSync();
+        nextTrack();
+      } else if (event.data === 2 || event.data === -1 || event.data === 5) {
+        state.embedPlaying = false;
+        updatePlayer();
+      }
+    };
+    if (!youtubePlayer) {
+      youtubePlayer = new api.Player('musicOfficialFrame', {
+        width: '100%', height: '220', videoId: track.embedVideoId,
+        playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
+        events: {
+          onReady: event => {
+            const currentId = state.current && state.current.embedVideoId;
+            if (currentId) event.target.loadVideoById(currentId);
+          },
+          onStateChange
+        }
+      });
+    } else {
+      youtubePlayer.loadVideoById(track.embedVideoId);
+      state.embedPlaying = true;
+      updatePlayer();
+    }
+  }
+  function playCurrent() {
+    if (state.current && state.current.embedVideoId) {
+      try { youtubePlayer?.playVideo(); } catch (_) {}
+    } else audio.play().catch(() => {});
+  }
+  function pauseCurrent() {
+    if (state.current && state.current.embedVideoId) {
+      try { youtubePlayer?.pauseVideo(); } catch (_) {}
+    } else audio.pause();
+  }
   async function playTrack(track, index) {
-    if (!track || !track.streamUrl) return;
+    if (!track || (!track.streamUrl && !track.embedVideoId)) return;
     state.queue = state.results.slice();
     state.index = index;
     state.current = track;
+    state.embedPlaying = false;
     const lyricToken = ++state.lyricsToken;
     updatePlayer();
     $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
+    updateMediaSession(track);
+    if (track.embedVideoId) {
+      audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
+      try {
+        await playOfficialEmbed(track);
+        loadLyrics(track, lyricToken);
+        setStatus('Memutar melalui pemutar resmi YouTube di dalam ARYANZZ. Ketersediaan durasi penuh mengikuti akun, wilayah, iklan, dan pemilik konten.');
+      } catch (error) {
+        setStatus('Pemutar resmi YouTube tidak dapat dimuat: ' + cleanText(error.message, 'coba lagi atau pilih sumber lain') + '.');
+      }
+      updatePlayer();
+      return;
+    }
+    stopEmbedSync();
+    if (youtubePlayer) { try { youtubePlayer.stopVideo(); } catch (_) {} }
+    $('musicOfficialFrame').hidden = true;
+    $('musicNowArt').hidden = false;
     audio.src = track.streamUrl;
     audio.load();
     try {
       await audio.play();
       updatePlayer();
       loadLyrics(track, lyricToken);
-      if ('mediaSession' in navigator) {
-        try {
-          navigator.mediaSession.metadata = new MediaMetadata({
-            title: track.title, artist: track.artist, album: track.album || 'ARYANZZ Music',
-            artwork: imageFor(track) ? [{ src: imageFor(track), sizes: '512x512', type: 'image/jpeg' }] : []
-          });
-          navigator.mediaSession.setActionHandler('play', () => audio.play());
-          navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-          navigator.mediaSession.setActionHandler('previoustrack', previousTrack);
-          navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
-        } catch (_) {}
-      }
     } catch (error) {
       setStatus('Stream tidak dapat diputar: ' + cleanText(error.message, 'sumber sedang tidak tersedia') + '. Coba lagu lain.');
     }
@@ -446,7 +608,9 @@
     playTrack(state.queue[next], next);
   }
   function previousTrack() {
-    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    if (state.current && state.current.embedVideoId && youtubePlayer) {
+      try { if (Number(youtubePlayer.getCurrentTime()) > 3) { youtubePlayer.seekTo(0, true); return; } } catch (_) {}
+    } else if (audio.currentTime > 3) { audio.currentTime = 0; return; }
     if (!state.queue.length) return;
     if (state.shuffle && state.shuffleHistory.length) {
       const previous = state.shuffleHistory.pop();
@@ -468,7 +632,7 @@
     setBusy(true);
     setStatus('Mencari lagu yang memiliki stream full-length…');
     $('musicResults').innerHTML = '<div class="music-empty">Menghubungkan katalog musik…</div>';
-    const tasks = await Promise.allSettled([searchAudius(query), searchOpenverse(query), searchArchive(query), searchWikimedia(query)]);
+    const tasks = await Promise.allSettled([searchOfficialYouTube(query), searchAudius(query), searchOpenverse(query), searchArchive(query), searchWikimedia(query)]);
     if (token !== state.searchToken) return;
     const results = [];
     tasks.forEach(result => { if (result.status === 'fulfilled' && Array.isArray(result.value)) results.push(...result.value); });
@@ -478,7 +642,7 @@
       if (!track.streamUrl || seen.has(key)) return false;
       seen.add(key); return true;
     }).sort((a, b) => {
-      const rank = { audius: 0, openverse: 1, internet_archive: 2, wikimedia_commons: 3 };
+      const rank = { youtube_official: 0, audius: 1, openverse: 2, internet_archive: 3, wikimedia_commons: 4 };
       return (rank[a.source] ?? 9) - (rank[b.source] ?? 9);
     });
     renderResults();
@@ -489,13 +653,19 @@
   }
   $('musicSearchButton').addEventListener('click', runSearch);
   $('musicSearch').addEventListener('keydown', event => { if (event.key === 'Enter') runSearch(); });
-  $('musicPlayButton').addEventListener('click', () => audio.paused ? audio.play().catch(() => {}) : audio.pause());
-  $('musicMiniPlay').addEventListener('click', () => audio.paused ? audio.play().catch(() => {}) : audio.pause());
+  $('musicPlayButton').addEventListener('click', () => (state.current && state.current.embedVideoId) ? (state.embedPlaying ? pauseCurrent() : playCurrent()) : (audio.paused ? playCurrent() : pauseCurrent()));
+  $('musicMiniPlay').addEventListener('click', () => (state.current && state.current.embedVideoId) ? (state.embedPlaying ? pauseCurrent() : playCurrent()) : (audio.paused ? playCurrent() : pauseCurrent()));
   $('musicNext').addEventListener('click', nextTrack);
   $('musicPrevious').addEventListener('click', previousTrack);
   $('musicMiniNext').addEventListener('click', nextTrack);
-  $('musicProgress').addEventListener('input', () => { if (Number.isFinite(audio.duration)) audio.currentTime = Number($('musicProgress').value); });
-  $('musicVolume').addEventListener('input', () => { audio.volume = Number($('musicVolume').value); });
+  $('musicProgress').addEventListener('input', () => {
+    if (state.current && state.current.embedVideoId && youtubePlayer) { try { youtubePlayer.seekTo(Number($('musicProgress').value), true); } catch (_) {} }
+    else if (Number.isFinite(audio.duration)) audio.currentTime = Number($('musicProgress').value);
+  });
+  $('musicVolume').addEventListener('input', () => {
+    if (state.current && state.current.embedVideoId && youtubePlayer) { try { youtubePlayer.setVolume(Math.round(Number($('musicVolume').value) * 100)); } catch (_) {} }
+    else audio.volume = Number($('musicVolume').value);
+  });
   $('musicFavoriteButton').addEventListener('click', () => { if (state.current) toggleFavorite(state.current); });
   $('musicShuffle').addEventListener('click', () => {
     state.shuffle = !state.shuffle;
