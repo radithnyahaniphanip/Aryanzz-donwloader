@@ -468,7 +468,9 @@ assert.ok(lyricsLiveSmoke.includes("Blinding Lights")
   && lyricsLiveSmoke.includes("multiple different tracks"),
   "Live lyrics QA must test multiple tracks and a DJ/remix title alias, not one fixed song.");
 assert.ok(liveSmoke.includes("Number(item.duration) > 30")
-  && liveSmoke.includes("durationMs <= 30000")
+  && liveSmoke.includes("durationMs > 30000")
+  && liveSmoke.includes("duration > 30;")
+  && liveSmoke.includes("Number(item.duration) > 30")
   && liveSmoke.includes("Audius QA must select a full-length track")
   && playbackSmoke.includes("TRACK_DURATION_SECONDS <= 30")
   && playbackSmoke.includes("full-track playback"),
