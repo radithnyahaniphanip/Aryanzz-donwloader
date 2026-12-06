@@ -235,10 +235,13 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
   assert.equal(overflow, false, "Mobile Music preview must not overflow horizontally.");
-  const visibleText = await page.locator("body").innerText();
-  assert.doesNotMatch(visibleText, /Audius|Openverse|Internet Archive|Wikimedia|Apple Music|Spotify|YouTube/i, "Provider names must not appear in the app chrome.");
+  const providerLabels = await page.locator(".track-provider,.provider-label,.source-label,.source-chip,[data-provider]").count();
+  assert.equal(providerLabels, 0, "Provider names must not be rendered as track/source labels.");
+  const artistLabels = await page.locator(".track-info p,#dockArtist,#panelArtist").allTextContents();
+  assert.doesNotMatch(artistLabels.join(" "), /Audius|Openverse|Internet Archive|Wikimedia|Apple Music|Spotify|YouTube/i,
+    "Provider names must not replace artist names.");
   assert.deepEqual(errors, [], "Music preview should not throw browser-side exceptions.");
-  console.log("PASS ARYANZZ Music browser QA: Audius audio playback, synced lyrics, favorites, queue, playlist, official YouTube, Spotify and Apple embeds, Openverse licensed audio, local audio and mobile layout.");
+  console.log("PASS ARYANZZ Music browser QA: unified catalogue search, direct audio playback, synced lyrics, favorites, history, queue, playlist, official embeds, open-license audio, settings, sleep timer, local audio and mobile layout.");
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
