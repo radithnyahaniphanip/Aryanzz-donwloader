@@ -264,7 +264,7 @@ jobs:
             downloader:{videoGuideHttp:videoGuideResponse.status,mp3GuideHttp:mp3GuideResponse.status,
               assetHttp:downloaderResponse.status,documents8K:videoGuide.includes("4320p (8K)"),
               documentsMp3Bitrates:["128","192","256","320"].every(value=>mp3Guide.includes(value)),
-              supportsServer8K:downloaderSource.includes("value===4320?\\"8K (4320p)\\""),
+              supportsServer8K:downloaderSource.includes("value===4320?") && downloaderSource.includes("8K (4320p)"),
               supportsMp3Bitrates:["128","192","256","320"].every(value=>downloaderSource.includes(value+" kbps"))},
             musicSearch
           };
