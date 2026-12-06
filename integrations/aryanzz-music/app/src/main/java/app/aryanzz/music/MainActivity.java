@@ -962,6 +962,22 @@ public final class MainActivity extends ComponentActivity {
                 || shortPreviewRejected.contains(requested.key()))
                 ? null : findAudiusHostAlternative(requested);
         if (alternateAudiusHost != null) return alternateAudiusHost;
+
+        MusicTrack match = findPlayableAlternativeForQuery(requested, query);
+        if (match != null) return match;
+
+        // Some catalogues index a recording by title but omit the artist from
+        // their search index. Search title-only as a second pass, while still
+        // requiring the returned track's actual artist credit to match exactly.
+        String titleOnly = requested.title == null ? "" : requested.title.trim();
+        if (!titleOnly.isEmpty() && !titleOnly.equalsIgnoreCase(query.trim())) {
+            return findPlayableAlternativeForQuery(requested, titleOnly);
+        }
+        return null;
+    }
+
+    private MusicTrack findPlayableAlternativeForQuery(MusicTrack requested, String query) {
+        if (requested == null || query == null || query.trim().isEmpty()) return null;
         try {
             String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
             MusicTrack match = findSameTitleAudiusTrack(requested,
@@ -976,8 +992,8 @@ public final class MainActivity extends ComponentActivity {
         } catch (Exception error) {
             Log.w(TAG, "Openverse exact-match lookup failed.", error);
         }
-        // Search the two large open-audio collections directly as a second pass.
-        // These still return only openly licensed media URLs; no preview is promoted.
+        // Openverse federates Jamendo and Freesound. Search them explicitly after
+        // the combined catalogue query to improve coverage of independent releases.
         for (String openSource : new String[]{"jamendo", "freesound"}) {
             try {
                 MusicTrack match = findSameTitleOpenverseTrack(
@@ -997,7 +1013,7 @@ public final class MainActivity extends ComponentActivity {
             MusicTrack match = findSameTitleCommonsTrack(requested, WikimediaSource.search(query, 10));
             if (match != null && !match.playableUrl().isEmpty()) return match;
         } catch (Exception error) {
-            Log.w(TAG, "Wikimedia exact-match lookup failed.", error);
+            Log.w(TAG, "Wikimedia Commons exact-match lookup failed.", error);
         }
         return null;
     }
