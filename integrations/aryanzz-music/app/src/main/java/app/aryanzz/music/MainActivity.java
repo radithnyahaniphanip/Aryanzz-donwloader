@@ -181,7 +181,7 @@ public final class MainActivity extends ComponentActivity {
 
         @Override
         public void onPlayerError(PlaybackException error) {
-            handleYouTubePlaybackFallback(error);
+            handleOnlinePlaybackFallback(error);
         }
     };
 
@@ -1740,7 +1740,7 @@ public final class MainActivity extends ComponentActivity {
         showPage("now");
     }
 
-    private void handleYouTubePlaybackFallback(PlaybackException error) {
+    private void handleOnlinePlaybackFallback(PlaybackException error) {
         if (activityDestroyed || isFinishing() || isDestroyed()
                 || controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
