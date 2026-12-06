@@ -169,6 +169,29 @@ assert.ok(!searchPage.includes("addExternalProviderSearch")
   && !searchPage.includes("Sumber terbuka")
   && !searchPage.includes("Platform"),
   "Search must present one unified music catalogue instead of source and platform selectors.");
+assert.ok(main.includes("loadMoreSearchResults")
+  && main.includes("searchMoreLoading")
+  && main.includes("sameCatalogRecording")
+  && main.includes("Katalog saja · audio belum tersedia"),
+  "Unified search must page through more catalogue results, deduplicate equivalent recordings and distinguish metadata-only results.");
+assert.ok(apple.includes("search(String query, int limit, int offset)")
+  && apple.includes("&offset=")
+  && deezer.includes("search(String query, int limit, int offset)")
+  && deezer.includes("&index=")
+  && musicbrainz.includes("search(String query, int limit, int offset)")
+  && musicbrainz.includes("&offset=")
+  && openverse.includes("search(String query, int limit, String sourceFilter, int page)")
+  && openverse.includes("&page=")
+  && archive.includes("search(String query, int limit, int page)")
+  && archive.includes(".append("&page="),
+  "The expanded catalogues must support provider pagination.");
+assert.ok(track.includes("releaseYear")
+  && track.includes("yearFromDate")
+  && track.includes('o.put("releaseYear", releaseYear)')
+  && apple.includes('item.optString("releaseDate", "")')
+  && deezer.includes('item.optString("release_date", "")')
+  && musicbrainz.includes('item.optString("first-release-date", "")'),
+  "The music catalogue must preserve release year when a provider supplies it.");
 assert.ok(main.includes("LyricsSource.find"));
 assert.ok(main.includes("if (finalResult == null || !finalResult.hasLyrics())")
   && main.includes("Musik tetap dapat diputar"),
@@ -181,10 +204,10 @@ assert.ok(main.includes("prefetchLyrics(match)")
 assert.ok(main.includes("parseSyncedLyrics"));
 assert.ok(main.includes("findSameTitleCommonsTrack"));
 assert.ok(main.includes('"wikimedia_commons"'));
-assert.ok(main.includes("completedSources.incrementAndGet() >= 6")
+assert.ok(main.includes("completedSources.incrementAndGet() >= 7")
   && main.includes("ShazamSource.discoverCharts(20)"),
-  "The home popular section must include the Indonesia music charts and wait for all six discovery tasks.");
-assert.ok(main.includes("completedSources[0] >= 6"));
+  "The home popular section must include the Indonesia music charts and wait for all seven discovery tasks.");
+assert.ok(main.includes("completedSources[0] >= 8"));
 assert.ok(wikimedia.includes("commons.wikimedia.org/w/api.php"));
 assert.ok(wikimedia.includes("iiprop=url%7Cextmetadata"));
 assert.ok(wikimedia.includes("creativecommons.org/licenses/by/"));
