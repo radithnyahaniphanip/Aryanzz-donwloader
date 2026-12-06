@@ -116,10 +116,10 @@
   }
   function trackKey(track) { return track.source + ":" + track.id; }
   function normalizeTrackMatch(value) {
-    return text(value, 180).normalize("NFD").replace(/[\\u0300-\\u036f]/g, "")
+    return text(value, 180).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
       .toLowerCase()
-      .replace(/\\s*[\\[(]\\s*(?:feat(?:uring)?|ft)\\.?\\s+[^\\])]+[\\])]/g, " ")
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ").replace(/\\s+/g, " ").trim();
+      .replace(/\b(?:feat(?:uring)?|ft)\.?\b.*$/g, " ")
+      .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
   }
   function isPreviewDuration(seconds) {
     const duration = Number(seconds) || 0;
