@@ -174,9 +174,9 @@ jobs:
           node tests/membership-v2-experience-smoke.mjs
           node tests/shiro-persona-smoke.mjs
       - name: Probe PR preview search, playlist and Spotify routes
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'feat/aryanzz-music-web-player-20261207')
         env:
-          WORKER_URL: https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev
+          WORKER_URL: ${{ github.head_ref == 'feat/aryanzz-music-web-player-20261207' && 'https://feat-aryanzz-music-web-player-20261207-aryanzz-donwloader.aryanz.workers.dev' || 'https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev' }}
         run: |
           node --input-type=module <<'NODE'
           const base=process.env.WORKER_URL;
