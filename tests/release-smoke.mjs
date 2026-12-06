@@ -327,6 +327,10 @@ const checks = [
   ["Dedicated social providers fall back to safe public HTML media metadata when the API fails",worker.includes("genericPublicPageMediaInfo(canonicalUrl,requestUrl,entry,7500)")&&worker.includes('key!=="youtube"&&key!=="tiktok"&&key!=="snackvideo"')],
   ["TikTok and SnackVideo use bounded public-page media fallbacks after their provider cascades fail",worker.includes("TikTok public-page fallback")&&worker.includes("SnackVideo public-page fallback")],
   ["After a download, the same source keeps format and quality controls enabled for another download",downloaderJs.includes('start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1')&&downloaderJs.includes('box.querySelector(".v851-complete-panel")?.remove()')],
+  ["YouTube verification errors never mark the Railway downloader as ready without verified formats",
+    read("../src/scrapr-youtube.js").includes("const providerReady = audioAvailable || heights.length > 0")&&
+    read("../src/scrapr-youtube.js").includes("providerReady,backend:\"railway-ytdlp-scrapr-bridge\"")&&
+    read("../src/scrapr-youtube.js").includes("Pilihan unduhan dinonaktifkan sampai sumber dapat diakses.")],
   ["Railway YouTube MP4 backend accepts 480p through 8K and MP3 accepts 128–320 kbps only",
     read("../src/scrapr-youtube.js").includes("new Set([360,480,720,1080,1440,2160,4320])")&&
     read("../src/scrapr-youtube.js").includes("new Set([128,192,256,320])")&&
