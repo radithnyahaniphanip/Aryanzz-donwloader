@@ -136,6 +136,10 @@ public final class MainActivity extends ComponentActivity {
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
+    private int searchPage = 0;
+    private boolean searchInitialLoading = false;
+    private boolean searchMoreLoading = false;
+    private boolean searchMoreExhausted = false;
     // Invalidates stale catalogue resolutions and fallback searches after a new user selection.
     private int playbackGeneration = 0;
     private View searchResultsAnchor;
@@ -610,8 +614,14 @@ public final class MainActivity extends ComponentActivity {
             searchQuery = query.getText().toString().trim();
             if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
             else {
+                cancelSearchTasks();
                 searchResults.clear();
                 collectionResults.clear();
+                searchInitialLoading = false;
+                searchMoreLoading = false;
+                searchMoreExhausted = false;
+                searchPage = 0;
+                searchGeneration++;
                 showPage("search");
             }
         };
@@ -654,25 +664,39 @@ public final class MainActivity extends ComponentActivity {
         }
 
         List<MusicTrack> merged = new ArrayList<>();
-        for (MusicTrack track : filterLocal(searchQuery)) merged.add(track);
-        for (MusicTrack track : searchResults) {
-            boolean duplicate = false;
-            for (MusicTrack current : merged) {
-                if (current.key().equals(track.key())) { duplicate = true; break; }
-            }
-            if (!duplicate) merged.add(track);
-        }
+        for (MusicTrack track : filterLocal(searchQuery)) addOrMergeCatalogTrack(merged, track);
+        for (MusicTrack track : searchResults) addOrMergeCatalogTrack(merged, track);
 
         TextView resultsHeading = text("Hasil pencarian", 17, TEXT, true);
         searchResultsAnchor = resultsHeading;
         resultsHeading.setPadding(0, dp(4), 0, dp(8));
         view.addView(resultsHeading);
         if (merged.isEmpty()) {
-            view.addView(emptyCard("Belum ada hasil yang cocok. Coba judul atau nama artis lain."));
-        } else addTrackRows(view, merged, merged.size());
+            view.addView(emptyCard(searchInitialLoading
+                    ? "Sedang mencari lagu dari beberapa katalog musik…"
+                    : "Belum ada hasil yang cocok. Coba judul atau nama artis lain."));
+        } else {
+            addTrackRows(view, merged, merged.size());
+        }
         if (!collectionResults.isEmpty()) {
             addSection(view, "Album & playlist", "", null);
             addCollectionRows(view, collectionResults, collectionResults.size());
+        }
+        if (searchInitialLoading) {
+            view.addView(text("Memeriksa katalog musik…", 10, MUTED, false));
+        } else if (searchMoreLoading) {
+            view.addView(text("Memuat halaman katalog berikutnya…", 10, MUTED, false));
+        } else if (!merged.isEmpty() && !searchMoreExhausted) {
+            TextView loadMore = pill("Muat lebih banyak lagu", PANEL, ACCENT);
+            loadMore.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, dp(46));
+            moreParams.setMargins(0, dp(13), 0, dp(5));
+            view.addView(loadMore, moreParams);
+            loadMore.setOnClickListener(v -> loadMoreSearchResults());
+            view.addView(text("Halaman " + (searchPage + 1)
+                    + " · katalog digabung tanpa mengulang lagu yang sama", 10, MUTED, false));
+        } else if (searchMoreExhausted) {
+            view.addView(text("Batas halaman pencarian tercapai.", 10, MUTED, false));
         }
         return view;
     }
@@ -1328,6 +1352,15 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout.LayoutParams artistParams = new LinearLayout.LayoutParams(-1, -2);
             artistParams.setMargins(0, dp(3), 0, 0);
             meta.addView(artist, artistParams);
+            String rowInfo = track.releaseYear.isEmpty() ? "" : track.releaseYear + " · ";
+            rowInfo += "local".equals(track.source) ? "Audio lokal"
+                    : track.playableUrl().isEmpty()
+                    ? "Katalog saja · audio belum tersedia" : "Tersedia untuk diputar";
+            TextView availability = text(rowInfo, 9, MUTED, false);
+            availability.setMaxLines(1);
+            LinearLayout.LayoutParams availabilityParams = new LinearLayout.LayoutParams(-1, -2);
+            availabilityParams.setMargins(0, dp(3), 0, 0);
+            meta.addView(availability, availabilityParams);
             item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
 
             TextView play = pill("▶", PANEL_ALT, ACCENT);
@@ -1565,6 +1598,10 @@ public final class MainActivity extends ComponentActivity {
         searchResults.clear();
         collectionResults.clear();
         searchResultsAutoScrolled = false;
+        searchPage = 0;
+        searchInitialLoading = true;
+        searchMoreLoading = false;
+        searchMoreExhausted = false;
         final int requestId = ++searchGeneration;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
@@ -1702,8 +1739,77 @@ public final class MainActivity extends ComponentActivity {
         }));
     }
 
+    private void loadMoreSearchResults() {
+        if (searchInitialLoading || searchMoreLoading || searchMoreExhausted
+                || searchQuery.trim().isEmpty() || searchPage >= 10) return;
+        cancelSearchTasks();
+        searchMoreLoading = true;
+        final int pageNumber = ++searchPage;
+        final int requestId = searchGeneration;
+        final int appleOffset = pageNumber * 25;
+        final int deezerOffset = pageNumber * 50;
+        final int musicBrainzOffset = pageNumber * 35;
+        final int audiusOffset = pageNumber * 50;
+        final int[] completedSources = {0};
+        refreshCurrentPagePreservingScroll();
+
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(AppleMusicSource.search(searchQuery, 25, appleOffset)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music next page failed.", error); }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources, 6, true);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(DeezerSource.search(searchQuery, 50, deezerOffset)); }
+            catch (Exception error) { Log.w(TAG, "Deezer next page failed.", error); }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources, 6, true);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(MusicBrainzSource.search(searchQuery, 35, musicBrainzOffset)); }
+            catch (Exception error) { Log.w(TAG, "MusicBrainz next page failed.", error); }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources, 6, true);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                tracks.addAll(OpenverseSource.search(searchQuery, 20, "", pageNumber + 1));
+                for (String openSource : new String[]{"jamendo", "freesound"}) {
+                    try {
+                        tracks.addAll(OpenverseSource.search(searchQuery, 10, openSource, pageNumber + 1));
+                    } catch (Exception sourceError) {
+                        Log.w(TAG, "Openverse source page failed.", sourceError);
+                    }
+                }
+            } catch (Exception error) { Log.w(TAG, "Openverse next page failed.", error); }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources, 6, true);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(ArchiveSource.search(searchQuery, 10, pageNumber + 1)); }
+            catch (Exception error) { Log.w(TAG, "Internet Archive next page failed.", error); }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources, 6, true);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                String encoded = URLEncoder.encode(searchQuery, StandardCharsets.UTF_8.name());
+                tracks.addAll(fetchAudius("/tracks/search?query=" + encoded
+                        + "&limit=50&offset=" + audiusOffset + "&sort_method=relevant"));
+            } catch (Exception error) { Log.w(TAG, "Audius next page failed.", error); }
+            publishSearchResults(requestId, tracks, new ArrayList<>(), completedSources, 6, true);
+        }));
+    }
+
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
                                       List<MusicCollection> collections, int[] completedSources) {
+        publishSearchResults(requestId, tracks, collections, completedSources, 8, false);
+    }
+
+    private void publishSearchResults(int requestId, List<MusicTrack> tracks,
+                                      List<MusicCollection> collections, int[] completedSources,
+                                      int expectedSources, boolean morePage) {
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
@@ -1715,12 +1821,8 @@ public final class MainActivity extends ComponentActivity {
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
-                    boolean exists = false;
-                    for (MusicTrack current : searchResults) {
-                        if (current.key().equals(track.key())) { exists = true; break; }
-                    }
-                    if (!exists) searchResults.add(track);
                     trackIndex.put(track.key(), track);
+                    addOrMergeCatalogTrack(searchResults, track);
                 }
             }
             if (collections != null) {
@@ -1736,7 +1838,15 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 8) searchTasks.clear();
+            if (completedSources[0] >= expectedSources) {
+                searchTasks.clear();
+                if (morePage) {
+                    searchMoreLoading = false;
+                    if (searchPage >= 10) searchMoreExhausted = true;
+                } else {
+                    searchInitialLoading = false;
+                }
+            }
             if ("search".equals(page)) {
                 refreshCurrentPagePreservingScroll();
                 if (scroll != null) scroll.post(() -> {
@@ -1752,10 +1862,58 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 8 && searchResults.isEmpty() && collectionResults.isEmpty()) {
+            if (completedSources[0] >= expectedSources
+                    && searchResults.isEmpty() && collectionResults.isEmpty()) {
                 toast("Tidak ada hasil online. Coba kata kunci lain.");
             }
         });
+    }
+
+    private void addOrMergeCatalogTrack(List<MusicTrack> target, MusicTrack candidate) {
+        if (target == null || candidate == null) return;
+        for (int i = 0; i < target.size(); i++) {
+            MusicTrack current = target.get(i);
+            if (!sameCatalogRecording(current, candidate)) continue;
+            boolean candidatePlayable = !candidate.playableUrl().isEmpty();
+            boolean currentPlayable = !current.playableUrl().isEmpty();
+            boolean preferCandidate = candidatePlayable && !currentPlayable;
+            if (candidatePlayable == currentPlayable && !"local".equals(current.source)) {
+                preferCandidate = (current.artworkUrl.isEmpty() && !candidate.artworkUrl.isEmpty())
+                        || (current.releaseYear.isEmpty() && !candidate.releaseYear.isEmpty())
+                        || (current.durationMs <= 0L && candidate.durationMs > 0L);
+            }
+            if (preferCandidate) target.set(i, candidate);
+            return;
+        }
+        target.add(candidate);
+    }
+
+    private boolean sameCatalogRecording(MusicTrack left, MusicTrack right) {
+        if (left == null || right == null) return false;
+        if (left.key().equals(right.key())) return true;
+        String leftTitle = normalizeCatalogText(left.title);
+        String rightTitle = normalizeCatalogText(right.title);
+        String leftArtist = normalizeCatalogText(left.artist);
+        String rightArtist = normalizeCatalogText(right.artist);
+        if (leftTitle.isEmpty() || !leftTitle.equals(rightTitle)
+                || leftArtist.isEmpty() || !leftArtist.equals(rightArtist)
+                || leftArtist.equals("unknown artist")
+                || leftArtist.equals("unknown creator")) return false;
+        if (left.durationMs > 0L && right.durationMs > 0L
+                && Math.abs(left.durationMs - right.durationMs) > 8000L) return false;
+        if ((left.durationMs <= 0L || right.durationMs <= 0L)
+                && !left.album.isEmpty() && !right.album.isEmpty()
+                && !normalizeCatalogText(left.album).equals(normalizeCatalogText(right.album))) {
+            return false;
+        }
+        return true;
+    }
+
+    private String normalizeCatalogText(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
     }
 
     private int playbackPriority(MusicTrack track) {
