@@ -79,11 +79,18 @@
       return await response.json();
     } finally { clearTimeout(timer); }
   }
+  function displayArtist(data) {
+    const artist = text(data.artist || data.creator || data.channel || "", 160);
+    if (!artist || /^(audius|openverse|internet archive|wikimedia commons|apple music|spotify|youtube)(?: official player)?$/i.test(artist)) {
+      return "Artis tidak diketahui";
+    }
+    return artist;
+  }
   function makeTrack(data) {
     return {
       id: text(data.id || data.url || data.title, 160),
       title: text(data.title || "Untitled", 180),
-      artist: text(data.artist || data.creator || data.channel || data.provider || "Unknown artist", 160),
+      artist: displayArtist(data),
       artwork: secureUrl(data.artwork || data.thumbnail || ""),
       source: text(data.source || "unknown", 32),
       provider: text(data.provider || data.source || "Music source", 80),
@@ -303,7 +310,7 @@
       const resource = spotifyResource(item.url);
       if (!resource || resource.type !== "track") return [];
       return [makeTrack({
-        id: resource.id, title: item.title, artist: item.artist || item.channel || "Spotify",
+        id: resource.id, title: item.title, artist: item.artist || item.channel || "Artis tidak diketahui",
         artwork: item.thumbnail, sourceUrl: resource.sourceUrl,
         embedUrl: "https://open.spotify.com/embed/track/" + resource.id + "?theme=0",
         source: "spotify", provider: "Spotify official player",
@@ -326,7 +333,7 @@
       return [makeTrack({
         id, title: item.title, artist: item.channel || "Artis tidak diketahui",
         artwork: item.thumbnail || "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg",
-        sourceUrl, embedUrl: "https://www.youtube-nocookie.com/embed/" + id + "?playsinline=1&controls=1&rel=0",
+        sourceUrl, embedUrl: "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&playsinline=1&controls=1&rel=0",
         source: "youtube", provider: "YouTube official player", kind: "video"
       })];
     });
