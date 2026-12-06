@@ -1753,7 +1753,7 @@ public final class MainActivity extends ComponentActivity {
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
         playbackFallbackAttempted.remove(track.key());
-        if (isDeclaredPreviewLength(track)) {
+        if (isDeclaredPreviewLength(track) || shortPreviewRejected.contains(track.key())) {
             toast("Audio ini hanya preview 30 detik. Cari versi penuh untuk memutarnya.");
             return;
         }
