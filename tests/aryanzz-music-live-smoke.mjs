@@ -33,8 +33,7 @@ assert.ok(Array.isArray(payload.data), "Audius response must contain a data arra
 assert.ok(payload.data.length > 0, "Audius must return at least one trending track");
 
 function normalize(value) {
-  return String(value || "").normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "")
-    .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 function trackArtist(item) {
   return String(item?.user?.name || item?.user?.handle || item?.artist || "Unknown artist");
