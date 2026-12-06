@@ -285,6 +285,10 @@ assert.ok(main.includes("findAudiusHostAlternative")
 assert.ok(main.includes("candidate.key().equals(original.key())")
   && main.includes("shortPreviewRejected.contains(candidate.key())"),
   "Cross-provider fallback must not retry a failed or preview-only recording.");
+assert.ok(main.includes("private MusicTrack findPlayableAlternativeForQuery")
+  && main.includes("findPlayableAlternativeForQuery(requested, titleOnly)")
+  && main.includes("ConcurrentHashMap.newKeySet()"),
+  "Native fallback must retry title-only catalogue searches with thread-safe preview and failed-stream tracking.");
 const fallbackHandler = main.slice(main.indexOf("private void handleOnlinePlaybackFallback"), main.indexOf("private MusicTrack findSameTitleAudiusTrack"));
 assert.ok(fallbackHandler.includes("activityDestroyed || isFinishing() || isDestroyed()"), "Playback fallback must not update a destroyed Activity.");
 assert.ok(fallbackHandler.includes("RejectedExecutionException"), "Playback fallback must handle executor shutdown races without crashing.");
