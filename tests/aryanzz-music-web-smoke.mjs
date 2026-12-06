@@ -14,7 +14,7 @@ assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.op
 assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
 assert.ok(js.includes('https://lrclib.net/api/get') && js.includes('parseLyrics'));
 assert.ok(js.includes('audio.play()') && js.includes('navigator.mediaSession'));
-assert.ok(js.includes('duration > 30') && js.includes('audio.duration <= 30'), 'Preview-length recordings must not be represented as full tracks.');
+assert.ok(js.includes('Number(item.duration) > 30') && js.includes('audio.duration <= 30'), 'Preview-length recordings must not be represented as full tracks.');
 assert.ok(js.includes('archiveLicenseAllowed') && js.includes('openverseLicenseAllowed') && js.includes('commonsLicenseAllowed'));
 assert.ok(!js.includes('youtube.com/results?search_query=') && !js.includes('googlevideo.com'));
 assert.ok(!html.includes('downloadButton'), 'The music player must not add a downloader action.');
