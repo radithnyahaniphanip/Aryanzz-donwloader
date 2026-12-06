@@ -23,7 +23,13 @@
     lyricMode: "none",
     activeLyricIndex: -1,
     toastTimer: 0,
-    searchGeneration: 0
+    searchGeneration: 0,
+    sleepTimerId: 0,
+    sleepAtEnd: false,
+    eqContext: null,
+    eqSource: null,
+    eqFilters: null,
+    eqPreset: "flat"
   };
 
   function readStore(key, fallback) {
@@ -412,7 +418,9 @@
       search: ["SEARCH", "Hasil pencarian"],
       favorites: ["YOUR LIBRARY", "Favorit"],
       playlists: ["YOUR PLAYLISTS", "Playlist"],
-      queue: ["UP NEXT", "Antrean"]
+      queue: ["UP NEXT", "Antrean"],
+      history: ["RECENTLY PLAYED", "Riwayat"],
+      settings: ["PREFERENCES", "Pengaturan"]
     };
     const item = labels[view] || labels.discover;
     $("viewEyebrow").textContent = item[0];
@@ -420,6 +428,8 @@
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("is-active", button.dataset.view === view));
     const featureGrid = $("featureGrid");
     if (featureGrid) featureGrid.hidden = view !== "discover";
+    if ($("resultsArea")) $("resultsArea").hidden = view === "settings";
+    if ($("settingsView")) $("settingsView").hidden = view !== "settings";
   }
 
   function renderResults() {
@@ -428,6 +438,7 @@
     let rows = state.results;
     if (state.view === "favorites") rows = state.favorites;
     if (state.view === "queue") rows = state.queue;
+    if (state.view === "history") rows = state.history;
     if (state.view === "playlists") {
       renderPlaylists(root);
       $("resultCount").textContent = Object.keys(state.playlists).length + " playlist";
@@ -444,6 +455,8 @@
         title.textContent = "Belum ada favorit"; description.textContent = "Simpan lagu dengan tombol ♡ untuk menemukannya lagi.";
       } else if (state.view === "queue") {
         title.textContent = "Antrean masih kosong"; description.textContent = "Tambahkan lagu dari hasil pencarian.";
+      } else if (state.view === "history") {
+        title.textContent = "Belum ada riwayat"; description.textContent = "Lagu yang diputar akan muncul di sini.";
       } else {
         title.textContent = "Belum ada hasil"; description.textContent = "Cari judul lagu atau nama artis lain.";
       }
@@ -558,6 +571,7 @@
       $("officialPlayer").hidden = true;
       $("officialFrame").removeAttribute("src");
       AUDIO.pause();
+      if (state.eqSource) AUDIO.crossOrigin = "anonymous";
       AUDIO.src = track.streamUrl;
       AUDIO.load();
       $("playButton").disabled = false;
@@ -643,6 +657,7 @@
   function updateCounts() {
     $("favoriteCount").textContent = state.favorites.length;
     $("playlistCount").textContent = Object.keys(state.playlists).length;
+    $("historyCount").textContent = state.history.length;
     $("queueCount").textContent = state.queue.length;
   }
   function toggleFavorite(track) {
@@ -763,14 +778,108 @@
     }
   }
 
+  function stopForSleepTimer() {
+    clearTimeout(state.sleepTimerId);
+    state.sleepTimerId = 0;
+    state.sleepAtEnd = false;
+    AUDIO.pause();
+    $("officialFrame").removeAttribute("src");
+    $("officialPlayer").hidden = true;
+    $("playButton").textContent = "▶";
+    $("sleepTimerSelect").value = "off";
+    $("sleepTimerStatus").textContent = "Pemutaran dihentikan oleh sleep timer.";
+    toast("Sleep timer selesai. Pemutaran dihentikan.");
+  }
+
+  function configureSleepTimer(value) {
+    clearTimeout(state.sleepTimerId);
+    state.sleepTimerId = 0;
+    state.sleepAtEnd = false;
+    if (value === "off") {
+      $("sleepTimerStatus").textContent = "Sleep timer nonaktif.";
+      return;
+    }
+    if (value === "end") {
+      if (state.current && !state.current.streamUrl) {
+        $("sleepTimerSelect").value = "off";
+        $("sleepTimerStatus").textContent = "Mode akhir lagu hanya tersedia untuk audio langsung.";
+        return;
+      }
+      state.sleepAtEnd = true;
+      $("sleepTimerStatus").textContent = "Pemutar berhenti saat lagu langsung selesai.";
+      return;
+    }
+    const minutes = Number(value);
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 180) return;
+    state.sleepTimerId = setTimeout(stopForSleepTimer, minutes * 60 * 1000);
+    $("sleepTimerStatus").textContent = "Pemutar akan berhenti dalam " + minutes + " menit.";
+  }
+
+  const EQ_PRESETS = {
+    flat: { bass: 0, mid: 0, treble: 0, label: "Flat" },
+    bass: { bass: 6, mid: 1, treble: -1, label: "Bass Boost" },
+    vocal: { bass: -2, mid: 4, treble: 2, label: "Vocal" },
+    treble: { bass: -1, mid: 1, treble: 5, label: "Treble" }
+  };
+
+  async function applyEqualizer() {
+    const track = state.current;
+    if (!track || !track.streamUrl) {
+      $("eqStatus").textContent = "Pilih audio langsung terlebih dahulu. Pemutar tertanam tidak mendukung equalizer ARYANZZ.";
+      return;
+    }
+    try {
+      if (!state.eqSource) {
+        const probe = await fetch(track.streamUrl, {
+          headers: { Range: "bytes=0-0" }, mode: "cors", cache: "no-store"
+        });
+        if (!probe.ok) throw new Error("Sumber audio tidak mengizinkan akses equalizer.");
+        if (probe.body) await probe.body.cancel().catch(() => {});
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) throw new Error("Browser tidak mendukung Web Audio.");
+        const context = new AudioContextClass();
+        const source = context.createMediaElementSource(AUDIO);
+        const bass = context.createBiquadFilter(); bass.type = "lowshelf"; bass.frequency.value = 180;
+        const mid = context.createBiquadFilter(); mid.type = "peaking"; mid.frequency.value = 1000; mid.Q.value = 0.9;
+        const treble = context.createBiquadFilter(); treble.type = "highshelf"; treble.frequency.value = 8000;
+        source.connect(bass); bass.connect(mid); mid.connect(treble); treble.connect(context.destination);
+        state.eqContext = context; state.eqSource = source; state.eqFilters = { bass, mid, treble };
+        const position = AUDIO.currentTime, wasPlaying = !AUDIO.paused;
+        AUDIO.pause(); AUDIO.crossOrigin = "anonymous"; AUDIO.src = track.streamUrl; AUDIO.load();
+        await new Promise((resolve, reject) => {
+          const done = () => { cleanup(); resolve(); };
+          const fail = () => { cleanup(); reject(new Error("Audio tidak dapat dimuat ulang untuk equalizer.")); };
+          const cleanup = () => { AUDIO.removeEventListener("loadedmetadata", done); AUDIO.removeEventListener("error", fail); clearTimeout(timer); };
+          const timer = setTimeout(done, 8000);
+          AUDIO.addEventListener("loadedmetadata", done, { once: true });
+          AUDIO.addEventListener("error", fail, { once: true });
+        });
+        if (Number.isFinite(AUDIO.duration) && AUDIO.duration > 0) AUDIO.currentTime = Math.min(position, Math.max(0, AUDIO.duration - 0.25));
+        if (wasPlaying) await AUDIO.play();
+        await context.resume();
+      }
+      const preset = EQ_PRESETS[$("eqPreset").value] || EQ_PRESETS.flat;
+      state.eqPreset = $("eqPreset").value;
+      state.eqFilters.bass.gain.value = preset.bass;
+      state.eqFilters.mid.gain.value = preset.mid;
+      state.eqFilters.treble.gain.value = preset.treble;
+      $("eqStatus").textContent = "Equalizer aktif: " + preset.label + ".";
+      toast("Equalizer " + preset.label + " diterapkan.");
+    } catch (error) {
+      $("eqStatus").textContent = text(error.message || "Equalizer tidak tersedia untuk sumber ini.", 180);
+    }
+  }
+
   function setView(view) {
     state.view = view;
     setViewLabels(view);
     if (view === "favorites") { state.results = state.favorites.slice(); $("resultsTitle").textContent = "Lagu favorit"; renderResults(); }
     else if (view === "queue") { state.results = state.queue.slice(); $("resultsTitle").textContent = "Antrean pemutaran"; renderResults(); }
+    else if (view === "history") { state.results = state.history.slice(); $("resultsTitle").textContent = "Terakhir diputar"; renderResults(); }
     else if (view === "playlists") { $("resultsTitle").textContent = "Koleksi pribadi"; renderResults(); }
     else if (view === "discover") void loadDiscover();
-    else if (view === "search") renderResults();
+    else if (view === "search") { renderResults(); $("searchInput").focus(); }
+    else if (view === "settings") renderResults();
   }
 
   $("searchForm").addEventListener("submit", event => {
@@ -805,6 +914,11 @@
     if (!state.playlists[clean]) state.playlists[clean] = [];
     if (!state.playlists[clean].some(item => trackKey(item) === trackKey(track))) state.playlists[clean].push(track);
     writeStore(STORE.playlists, state.playlists); updateCounts(); toast("Disimpan ke playlist " + clean + ".");
+  });
+  $("sleepTimerSelect").addEventListener("change", event => configureSleepTimer(event.target.value));
+  $("eqApplyButton").addEventListener("click", () => void applyEqualizer());
+  $("eqPreset").addEventListener("change", () => {
+    if (state.eqSource) void applyEqualizer();
   });
   $("loadLyricsButton").addEventListener("click", () => void loadLyrics());
   $("lyricsButton").addEventListener("click", () => {
@@ -849,7 +963,10 @@
     $("durationTime").textContent = timeLabel(AUDIO.duration);
     $("seekBar").disabled = false;
   });
-  AUDIO.addEventListener("ended", nextTrack);
+  AUDIO.addEventListener("ended", () => {
+    if (state.sleepAtEnd) { stopForSleepTimer(); return; }
+    nextTrack();
+  });
   AUDIO.addEventListener("error", () => toast("Sumber audio tidak dapat diputar. Coba hasil lain."));
   updateCounts();
   renderQueue();
