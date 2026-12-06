@@ -122,17 +122,18 @@
       let queued = false;
       const mutations = new MutationObserver(records => {
         if (queued) return;
-        if (!records.some(record => record.addedNodes.length)) return;
+        if (!records.some(record => record.addedNodes.length || record.type === "attributes")) return;
         queued = true;
         requestAnimationFrame(() => {
-          records.forEach(record => record.addedNodes.forEach(node => {
-            if (node.nodeType === 1) revealNodes(node);
-          }));
+          records.forEach(record => {
+            if (record.type === "attributes" && record.target instanceof Element && !record.target.closest("[hidden]")) revealNodes(record.target);
+            record.addedNodes.forEach(node => { if (node.nodeType === 1) revealNodes(node); });
+          });
           bindAudioState();
           queued = false;
         });
       });
-      mutations.observe(document.body, {childList: true, subtree: true});
+      mutations.observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ["hidden","class"]});
     }
     if (reduceQuery?.addEventListener) reduceQuery.addEventListener("change", event => {
       if (!event.matches) return;
