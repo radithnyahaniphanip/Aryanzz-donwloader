@@ -178,12 +178,12 @@ def normalize_match(value):
     return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
 
 
-def wait_for_audius_result(title, artist, timeout=45):
+def wait_for_exact_track_result(title, artist, timeout=45):
     deadline = time.time() + timeout
     wanted_title = normalize_match(title)
     wanted_artist = normalize_match(artist)
     title_variants = [wanted_title]
-    # Audius search may return the canonical track title without a duplicated
+    # Catalogue search may return the canonical track title without a duplicated
     # artist prefix (e.g. "Drunken Banana" vs "Fer Bronckers - Drunken Banana").
     if wanted_artist and wanted_title.startswith(wanted_artist):
         suffix = wanted_title[len(wanted_artist):].strip()
@@ -201,23 +201,23 @@ def wait_for_audius_result(title, artist, timeout=45):
             )
             normalized = normalize_match(subtree_text)
             has_title = any(variant and variant in normalized for variant in title_variants)
-            # The clickable row's content description carries complete title,
-            # artist and provider metadata even when the second visual line is
-            # temporarily below the screen edge.
-            if "audius" in normalized and wanted_artist in normalized and has_title:
+            # The clickable row's content description carries the complete title and
+            # artist even when the second visual line is below the screen edge.
+            # Do not depend on a provider label being visible in the UI.
+            if wanted_artist and wanted_artist in normalized and has_title:
                 return node
         time.sleep(1)
     if last_root is not None:
-        (ARTIFACTS / "audius-search-ui-timeout.xml").write_text(
+        (ARTIFACTS / "catalogue-search-ui-timeout.xml").write_text(
             ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
         )
-    with open(ARTIFACTS / "audius-search-timeout.png", "wb") as image_file:
+    with open(ARTIFACTS / "catalogue-search-timeout.png", "wb") as image_file:
         subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
                        stderr=subprocess.DEVNULL, timeout=30)
-    with open(ARTIFACTS / "audius-search-logcat.txt", "w", encoding="utf-8") as log_file:
+    with open(ARTIFACTS / "catalogue-search-logcat.txt", "w", encoding="utf-8") as log_file:
         subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
                        stderr=subprocess.DEVNULL, timeout=45)
-    raise RuntimeError("The in-app search did not show the exact live Audius title/artist row: " + title + " — " + artist)
+    raise RuntimeError("The in-app search did not show the exact title/artist row: " + title + " — " + artist)
 
 def wait_for_media_playing(timeout=40):
     deadline = time.time() + timeout
@@ -233,7 +233,7 @@ def wait_for_media_playing(timeout=40):
         time.sleep(1)
     return False, last_dump
 
-catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
+catalogue_result = wait_for_exact_track_result(TRACK_TITLE, TRACK_ARTIST)
 with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
 tap_node(catalogue_result)
