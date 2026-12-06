@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#080d17">
   <meta name="robots" content="noindex,nofollow">
-  <meta name="description" content="ARYANZZ Music unlisted preview — pemutar musik dengan sumber resmi dan audio yang diizinkan.">
+  <meta name="description" content="ARYANZZ Music — temukan, putar, dan kelola musik dalam satu ruang.">
   <title>ARYANZZ Music — Unlisted Preview</title>
   <link rel="preconnect" href="https://api.audius.co">
   <link rel="preconnect" href="https://api.openverse.org">
@@ -32,9 +32,9 @@
       <div class="hero-copy">
         <p class="eyebrow">YOUR SOUND. YOUR SPACE.</p>
         <h1>Semua suara.<br><span>Satu ruang.</span></h1>
-        <p class="hero-description">Jelajahi rilisan independen, audio berlisensi terbuka, dan katalog musik resmi. Putar sumber yang diizinkan langsung di ARYANZZ.</p>
+        <p class="hero-description">Temukan lagu, putar musik, dan kelola koleksi dalam satu ruang yang rapi.</p>
         <div class="hero-pills">
-          <span>♫ Audius</span><span>◈ Open License</span><span>▣ Official Players</span>
+          <span>♫ Pencarian terpadu</span><span>◈ Pemutar musik</span><span>▣ Koleksi pribadi</span>
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
@@ -47,20 +47,10 @@
       <form id="searchForm" class="search-form">
         <span class="search-symbol" aria-hidden="true">⌕</span>
         <label class="visually-hidden" for="searchInput">Cari judul lagu, artis, atau album</label>
-        <input id="searchInput" type="search" maxlength="120" autocomplete="off" placeholder="Cari lagu, artis, album atau tempel tautan Spotify..." required>
+        <input id="searchInput" type="search" maxlength="120" autocomplete="off" placeholder="Cari judul lagu, artis, atau album..." required>
         <button class="primary-button" type="submit">Cari musik</button>
       </form>
-      <div class="source-row" role="group" aria-label="Filter sumber musik">
-        <button class="source-chip is-active" data-source="all" type="button">Semua sumber</button>
-        <button class="source-chip" data-source="audius" type="button">Audius</button>
-        <button class="source-chip" data-source="openverse" type="button">Openverse</button>
-        <button class="source-chip" data-source="archive" type="button">Internet Archive</button>
-        <button class="source-chip" data-source="wikimedia" type="button">Wikimedia</button>
-        <button class="source-chip" data-source="apple" type="button">Apple Music</button>
-        <button class="source-chip" data-source="spotify" type="button">Spotify</button>
-        <button class="source-chip" data-source="youtube" type="button">YouTube</button>
-      </div>
-      <p id="searchStatus" class="status-line" role="status" aria-live="polite">Pilih sumber atau cari judul lagu. Untuk Spotify, tempel tautan track, album, atau playlist.</p>
+      <p id="searchStatus" class="status-line" role="status" aria-live="polite">Cari judul lagu, artis, atau album untuk mulai.</p>
     </section>
 
     <div class="workspace">
@@ -73,7 +63,7 @@
         <div class="sidebar-note">
           <span class="note-icon">◈</span>
           <b>Putar dengan benar</b>
-          <p>Audio langsung hanya dipakai jika sumber menyediakan stream yang dapat diputar dan hak aksesnya mengizinkan.</p>
+          <p>Koleksi dan antrean pribadimu tersimpan di perangkat ini.</p>
         </div>
       </aside>
 
@@ -83,21 +73,9 @@
           <button class="text-button" id="refreshButton" type="button">Muat ulang <span aria-hidden="true">↻</span></button>
         </div>
 
-        <div class="feature-grid" id="featureGrid">
-          <button class="feature-card feature-audius" data-feature="audius" type="button">
-            <span class="feature-icon">♫</span><span class="feature-kicker">INDEPENDENT MUSIC</span><strong>Discover on Audius</strong><small>Rilisan independen yang menyediakan stream</small>
-          </button>
-          <button class="feature-card feature-open" data-feature="openverse" type="button">
-            <span class="feature-icon">◈</span><span class="feature-kicker">OPEN LICENSE</span><strong>Open music library</strong><small>Audio dengan lisensi dan atribusi yang ditampilkan</small>
-          </button>
-          <button class="feature-card feature-official" data-feature="official" type="button">
-            <span class="feature-icon">▣</span><span class="feature-kicker">OFFICIAL CATALOGUE</span><strong>Official players</strong><small>Apple, Spotify, dan YouTube tetap di dalam halaman</small>
-          </button>
-        </div>
-
         <div class="results-heading"><h3 id="resultsTitle">Pilihan untuk dijelajahi</h3><span id="resultCount">0 hasil</span></div>
         <div id="results" class="track-grid" aria-live="polite">
-          <div class="empty-state"><span>♫</span><strong>Ruang musikmu dimulai di sini</strong><p>Cari judul atau pilih salah satu koleksi di atas.</p></div>
+          <div class="empty-state"><span>♫</span><strong>Ruang musikmu dimulai di sini</strong><p>Cari judul lagu atau nama artis untuk menemukan musik.</p></div>
         </div>
       </section>
     </div>
@@ -143,14 +121,12 @@
         <div class="panel-actions">
           <button id="panelFavorite" class="secondary-button" type="button" disabled>♡ Favorit</button>
           <button id="addPlaylistButton" class="secondary-button" type="button" disabled>＋ Playlist</button>
-          <button id="sourceInfoButton" class="secondary-button" type="button" disabled>Info sumber</button>
         </div>
       </div>
       <div class="panel-details">
         <div id="officialPlayer" class="official-player" hidden>
-          <div class="official-label"><span>OFFICIAL PROVIDER PLAYER</span><span id="officialProvider"></span></div>
           <iframe id="officialFrame" title="Pemutar resmi musik" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
-          <p class="official-note">Kontrol pemutaran berada di pemutar resmi. Login, langganan, wilayah, dan dukungan background mengikuti penyedia.</p>
+          <p class="official-note">Pemutaran berjalan di dalam ARYANZZ. Jika putar otomatis dibatasi, gunakan tombol pada pemutar.</p>
         </div>
         <div id="lyricsPanel" class="detail-card">
           <div class="detail-heading"><div><p class="eyebrow">LYRICS</p><h3>Lirik lagu</h3></div><button id="loadLyricsButton" class="text-button" type="button" disabled>Cari lirik</button></div>
@@ -160,13 +136,12 @@
           <div class="detail-heading"><div><p class="eyebrow">UP NEXT</p><h3>Antrean lagu</h3></div><button id="clearQueueButton" class="text-button" type="button">Bersihkan</button></div>
           <div id="queueList" class="queue-list"></div>
         </div>
-        <div id="sourcePanel" class="detail-card source-details" hidden></div>
       </div>
     </div>
   </section>
 
   <audio id="audioPlayer" preload="none"></audio>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <footer class="footer-note">ARYANZZ Music Private Preview · Tidak mengekstrak audio YouTube, tidak melewati DRM, dan tidak mengunduh musik dari katalog komersial.</footer>
+  <footer class="footer-note">ARYANZZ Music Private Preview · Pemutaran mengikuti izin dan ketentuan setiap katalog.</footer>
 </body>
 </html>
