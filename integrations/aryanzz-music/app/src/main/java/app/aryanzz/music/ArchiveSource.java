@@ -136,6 +136,10 @@ public final class ArchiveSource {
             if (file == null || isTruthy(file.optString("private", "false"))) continue;
             String name = file.optString("name", "").trim().toLowerCase(Locale.ROOT);
             String format = file.optString("format", "").toLowerCase(Locale.ROOT);
+            if (name.contains("sample") || name.contains("preview")
+                    || name.contains("thumbnail") || name.contains("spectrogram")) continue;
+            long declaredDurationMs = parseDurationMs(file.opt("length"));
+            if (declaredDurationMs > 0L && declaredDurationMs <= 30000L) continue;
             int rank;
             if (name.endsWith(".mp3")) rank = 0;
             else if (name.endsWith(".m4a")) rank = 1;
