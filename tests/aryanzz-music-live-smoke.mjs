@@ -83,6 +83,33 @@ for (const candidate of payload.data.filter(isStreamable).slice(0, 12)) {
 assert.ok(selected, "Audius must provide a trending streamable track also discoverable through /tracks/search.");
 
 const track = selected;
+
+// Explicitly check the user's example title against a native full-track source.
+// This is a catalogue-availability probe only; it does not treat metadata as
+// proof of commercial rights or fall back to Apple's 30-second preview.
+try {
+  const tabolaUrl = new URL(base + "/tracks/search");
+  tabolaUrl.searchParams.set("query", "Tabola Bale Silet Open Up");
+  tabolaUrl.searchParams.set("limit", "30");
+  tabolaUrl.searchParams.set("sort_method", "relevant");
+  tabolaUrl.searchParams.set("app_name", appName);
+  const tabolaResponse = await requestWithRetry(tabolaUrl.toString());
+  const tabolaPayload = await tabolaResponse.json();
+  const tabola = (Array.isArray(tabolaPayload.data) ? tabolaPayload.data : []).find(item =>
+    isStreamable(item) &&
+    normalize(item.title).includes("tabola bale") &&
+    normalize(trackArtist(item)).includes("silet open up")
+  );
+  if (tabola) {
+    console.log("TABOLA_BALE_FULL_TRACK_CANDIDATE:", String(tabola.title),
+      "—", trackArtist(tabola), "(" + Math.round(Number(tabola.duration)) + " seconds; verify rights before release)");
+  } else {
+    console.log("TABOLA_BALE_FULL_TRACK_NOT_FOUND: no exact Audius full-track match; preview-length audio is not accepted as a substitute.");
+  }
+} catch (error) {
+  console.log("TABOLA_BALE_FULL_TRACK_CHECK_UNAVAILABLE:", String(error).slice(0, 180));
+}
+
 const streamUrl = new URL(base + "/tracks/" + encodeURIComponent(String(track.id)) + "/stream");
 streamUrl.searchParams.set("app_name", appName);
 const streamResponse = await requestWithRetry(streamUrl.toString(), {
