@@ -116,10 +116,10 @@ def media_session_text():
 def media_session_position(session):
     package_index = session.rfind("package=app.aryanzz.tube")
     section = session[package_index:package_index + 6000] if package_index >= 0 else session
-    state_match = re.search(r"state=PlaybackState \\{state=(?:PLAYING\\(3\\)|3)", section)
+    state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
     if not state_match:
         return None
-    position_match = re.search(r"position=(\\d+)", section[state_match.start():])
+    position_match = re.search(r"position=(\d+)", section[state_match.start():])
     return int(position_match.group(1)) if position_match else None
 
 def emulator_network_validated():
