@@ -52,7 +52,7 @@ for (const candidate of payload.data.filter(isStreamable).slice(0, 12)) {
   if (!title || !artist) continue;
   const queries = [...new Set([title + " " + artist, title, artist])];
   for (const query of queries) {
-    const searchableQuery = query.replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\\s+/g, " ").trim();
+    const searchableQuery = query.replace(/[^A-Za-z0-9 ]+/g, " ").split(" ").filter(Boolean).join(" ");
     if (!searchableQuery) continue;
     const searchUrl = new URL(base + "/tracks/search");
     searchUrl.searchParams.set("query", searchableQuery);
@@ -95,15 +95,15 @@ assert.ok(
 if (streamResponse.body) await streamResponse.body.cancel();
 
 mkdirSync("build-artifacts", { recursive: true });
-writeFileSync("build-artifacts/audius-stream-url.txt", streamUrl.toString() + "\\n");
+writeFileSync("build-artifacts/audius-stream-url.txt", streamUrl.toString() + String.fromCharCode(10));
 writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
   id: String(track.id),
   title: String(track.title || "Untitled"),
   artist: trackArtist(track),
   searchQuery: selectedQuery,
   streamUrl: streamUrl.toString()
-}, null, 2) + "\\n");
+}, null, 2) + String.fromCharCode(10));
 
-const title = String(track.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 80);
-const artist = trackArtist(track).replace(/[\\r\\n]/g, " ").slice(0, 60);
+const title = String(track.title || "Untitled").replace(/[^A-Za-z0-9 ]+/g, " ").slice(0, 80);
+const artist = trackArtist(track).replace(/[^A-Za-z0-9 ]+/g, " ").slice(0, 60);
 console.log("PASS Audius live catalogue and stream:", title, "—", artist, "(HTTP " + streamResponse.status + ")");
