@@ -947,7 +947,7 @@ public final class MainActivity extends ComponentActivity {
         try {
             String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
             MusicTrack match = findSameTitleAudiusTrack(requested,
-                    fetchAudius("/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant"));
+                    fetchAudius("/tracks/search?query=" + encoded + "&limit=50&sort_method=relevant"));
             if (match != null && !match.playableUrl().isEmpty()) return match;
         } catch (Exception error) {
             Log.w(TAG, "Audius exact-match lookup failed.", error);
@@ -1521,6 +1521,14 @@ public final class MainActivity extends ComponentActivity {
                         YouTubeMusicSource.searchCatalog(query.trim(), 40);
                 tracks.addAll(catalogue.tracks);
                 collections.addAll(catalogue.collections);
+                // Run the song-filtered catalogue search as well as the mixed
+                // search so exact song results are not lost among albums,
+                // playlists and artist shelves.
+                try {
+                    tracks.addAll(YouTubeMusicSource.searchSongs(query.trim(), 50));
+                } catch (Exception songSearchError) {
+                    Log.w(TAG, "YouTube Music song-only catalogue search failed.", songSearchError);
+                }
             } catch (Exception error) {
                 Log.w(TAG, "YouTube Music catalogue search failed.", error);
             }
