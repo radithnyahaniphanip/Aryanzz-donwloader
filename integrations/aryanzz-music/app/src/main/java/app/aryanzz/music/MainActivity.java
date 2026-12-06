@@ -2416,24 +2416,47 @@ public final class MainActivity extends ComponentActivity {
 
     private void loadArtwork(ImageView target, MusicTrack track) {
         if (target == null || track == null) return;
-        String generatedKey = "generated:" + track.key();
-        Bitmap generated = artworkCache.get(generatedKey);
-        if (generated == null) {
-            generated = MusicArtwork.create(track, 384);
-            if (generated != null) artworkCache.put(generatedKey, generated);
-        }
+        final String requestToken = track.key();
+        final String generatedKey = "generated:" + requestToken;
+        target.setTag(requestToken);
         target.setBackground(gradient(Color.rgb(60, 85, 139), Color.rgb(20, 29, 48), 16));
-        if (generated != null) target.setImageBitmap(generated);
-        else target.setImageDrawable(null);
-        if (!track.artworkUrl.isEmpty()) loadArtwork(target, track.artworkUrl, generated);
+
+        Bitmap generated = artworkCache.get(generatedKey);
+        if (generated != null) {
+            target.setImageBitmap(generated);
+        } else {
+            target.setImageDrawable(null);
+            if (!activityDestroyed && !artworkIo.isShutdown()) {
+                try {
+                    artworkIo.execute(() -> {
+                        Bitmap fallback = MusicArtwork.create(track, 384);
+                        if (fallback == null || activityDestroyed) return;
+                        artworkCache.put(generatedKey, fallback);
+                        main.post(() -> {
+                            if (!activityDestroyed && !isFinishing()
+                                    && requestToken.equals(target.getTag())
+                                    && target.getDrawable() == null) {
+                                target.setImageBitmap(fallback);
+                            }
+                        });
+                    });
+                } catch (java.util.concurrent.RejectedExecutionException ignored) {
+                    // The Activity may be shutting down while a cover is requested.
+                }
+            }
+        }
+        if (!track.artworkUrl.isEmpty()) {
+            loadArtwork(target, track.artworkUrl, generated, requestToken);
+        }
     }
 
     private void loadArtwork(ImageView target, String address) {
-        loadArtwork(target, address, null);
+        loadArtwork(target, address, null, "url:" + address);
     }
 
-    private void loadArtwork(ImageView target, String address, Bitmap fallback) {
+    private void loadArtwork(ImageView target, String address, Bitmap fallback, String requestToken) {
         if (target == null) return;
+        target.setTag(requestToken);
         target.setBackground(gradient(Color.rgb(60, 85, 139), Color.rgb(20, 29, 48), 16));
         if (fallback != null) target.setImageBitmap(fallback);
         else target.setImageDrawable(null);
@@ -2486,12 +2509,15 @@ public final class MainActivity extends ComponentActivity {
                 if (result != null && !activityDestroyed) {
                     artworkCache.put(address, result);
                     main.post(() -> {
-                        if (!activityDestroyed && !isFinishing()) target.setImageBitmap(result);
+                        if (!activityDestroyed && !isFinishing()
+                                && requestToken.equals(target.getTag())) {
+                            target.setImageBitmap(result);
+                        }
                     });
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
-            // The activity may be shutting down while an old render callback arrives.
+            // The Activity may be shutting down while an old render callback arrives.
         }
     }
 
