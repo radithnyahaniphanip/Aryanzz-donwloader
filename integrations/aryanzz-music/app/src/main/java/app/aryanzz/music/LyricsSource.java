@@ -107,13 +107,13 @@ public final class LyricsSource {
         variants.add(original);
 
         String cleaned = original;
-        String versionWords = "(?:dj\\\\s+)?(?:remix|mix|nightcore|sped\\\\s*up|speed\\\\s*up|slowed|reverb|bass\\\\s*boosted|breakbeat|funkot|extended(?:\\\\s+mix)?|club\\\\s+mix|radio\\\\s+edit|edit|version)";
-        cleaned = cleaned.replaceAll("(?i)\\\\s*\\\\((?=[^)]*\\\\b" + versionWords + "\\\\b)[^)]*\\\\)", "");
-        cleaned = cleaned.replaceAll("(?i)\\\\s*\\\\[(?=[^]]*\\\\b" + versionWords + "\\\\b)[^]]*\\\\]", "");
-        cleaned = cleaned.replaceAll("(?i)^" + versionWords + "\\\\s*[-–—:]\\\\s*", "");
-        cleaned = cleaned.replaceAll("(?i)\\\\s*[-–—:]\\\\s*" + versionWords + "(?:\\\\s+by\\\\s+.+)?$", "");
-        cleaned = cleaned.replaceAll("(?i)\\\\s+" + versionWords + "(?:\\\\s+by\\\\s+.+)?$", "");
-        cleaned = cleaned.replaceAll("\\\\s+", " ").trim();
+        String versionWords = "(?:dj\\s+)?(?:remix|mix|nightcore|sped\\s*up|speed\\s*up|slowed|reverb|bass\\s*boosted|breakbeat|funkot|extended(?:\\s+mix)?|club\\s+mix|radio\\s+edit|edit|version)";
+        cleaned = cleaned.replaceAll("(?i)\\s*\\((?=[^)]*\\b" + versionWords + "\\b)[^)]*\\)", "");
+        cleaned = cleaned.replaceAll("(?i)\\s*\\[(?=[^]]*\\b" + versionWords + "\\b)[^]]*\\]", "");
+        cleaned = cleaned.replaceAll("(?i)^" + versionWords + "\\s*[-–—:]\\s*", "");
+        cleaned = cleaned.replaceAll("(?i)\\s*[-–—:]\\s*" + versionWords + "(?:\\s+by\\s+.+)?$", "");
+        cleaned = cleaned.replaceAll("(?i)\\s+" + versionWords + "(?:\\s+by\\s+.+)?$", "");
+        cleaned = cleaned.replaceAll("\\s+", " ").trim();
 
         if (!cleaned.isEmpty() && !normalize(cleaned).equals(normalize(original))) {
             boolean duplicate = false;
