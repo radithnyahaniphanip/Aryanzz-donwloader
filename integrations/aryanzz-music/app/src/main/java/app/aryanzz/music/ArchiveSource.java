@@ -97,6 +97,8 @@ public final class ArchiveSource {
                         + "/" + encodePathSegment(fileName);
                 String sourceUrl = "https://archive.org/details/" + encodePathSegment(identifier);
                 long durationMs = parseDurationMs(selected.opt("length"));
+                // Archive items with a declared preview-only duration are excluded.
+                if (durationMs > 0L && durationMs <= 30000L) continue;
                 String year = cleanText(doc.optString("year", ""));
                 String album = year;
                 String artwork = "https://archive.org/services/img/" + encodePathSegment(identifier);
