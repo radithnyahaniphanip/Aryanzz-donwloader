@@ -48,6 +48,27 @@ jobs:
           node tests/aryanzz-music-smoke.mjs
           node tests/aryanzz-music-web-smoke.mjs
 
+      - name: Probe live Audius catalogue and playable stream
+        run: node tests/aryanzz-music-live-smoke.mjs
+
+      - name: Probe live open-license music catalogues and lyrics
+        continue-on-error: true
+        run: |
+          node tests/openverse-live-smoke.mjs
+          node tests/internet-archive-live-smoke.mjs
+          node tests/wikimedia-live-smoke.mjs
+          node tests/lyrics-live-smoke.mjs
+
+      - name: Probe Apple and Shazam catalogue metadata
+        continue-on-error: true
+        run: |
+          node tests/apple-music-live-smoke.mjs
+          node tests/shazam-chart-live-smoke.mjs
+
+      - name: Probe YouTube Music catalogue metadata (best effort)
+        continue-on-error: true
+        run: node tests/ytmusic-live-smoke.mjs
+
       - name: Install Playwright
         run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
 
