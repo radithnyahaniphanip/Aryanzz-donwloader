@@ -125,7 +125,7 @@ assert.ok(main.includes('audioQueries.add(cleanQuery + " DJ remix")')
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes('OpenverseSource.search(query.trim(), 10, openSource)')
   && main.includes('new String[]{"jamendo", "freesound"}'),
-  "Unified search and exact playback fallback must query Jamendo and SoundCloud's open-license collections through Openverse.");
+  "Unified search and exact playback fallback must query Jamendo and Freesound's open-license collections through Openverse.");
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
 assert.ok(!searchPage.includes("addExternalProviderSearch")
