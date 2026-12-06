@@ -195,9 +195,13 @@ def wait_for_exact_track_result(title, artist, timeout=45):
         for node in last_root.iter("node"):
             if node.attrib.get("clickable") != "true":
                 continue
+            # Android exposes the full accessible song label on the clickable
+            # parent row (e.g. "Putar <title> oleh <artist>"). Include that
+            # node itself as well as its children; otherwise the matcher can
+            # miss a valid row even though the title and artist are on screen.
             subtree_text = " ".join(
-                (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
-                for child in node.iter("node")
+                (item.attrib.get("text", "") + " " + item.attrib.get("content-desc", ""))
+                for item in [node, *list(node.iter("node"))]
             )
             normalized = normalize_match(subtree_text)
             has_title = any(variant and variant in normalized for variant in title_variants)
