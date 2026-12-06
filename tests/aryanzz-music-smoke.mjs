@@ -10,6 +10,7 @@ const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
 const youtube = read("app/src/main/java/app/aryanzz/music/YouTubeMusicSource.java");
 const openverse = read("app/src/main/java/app/aryanzz/music/OpenverseSource.java");
+const openverseLiveSmoke = readFileSync(new URL("../tests/openverse-live-smoke.mjs", import.meta.url), "utf8");
 const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
 const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const archive = read("app/src/main/java/app/aryanzz/music/ArchiveSource.java");
@@ -429,7 +430,16 @@ assert.ok(playbackSmoke.includes("KEYCODE_HOME")
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
  "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
-assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("build-artifacts/audius-stream-url.txt") && workflow.includes("aryanzz-music-playing.png"));
+assert.ok(openverseLiveSmoke.includes("openverse-stream-url.txt")
+  && openverseLiveSmoke.includes("Number(track.duration) > 30")
+  && openverseLiveSmoke.includes("openverse-track-meta.json"),
+  "Openverse live QA must export a verified declared full-length stream for Android playback.");
+assert.ok(playbackSmoke.includes("OPENVERSE_STREAM_URL")
+  && playbackSmoke.includes("direct_track_title")
+  && workflow.includes("build-artifacts/openverse-stream-url.txt"));
+assert.ok(workflow.includes("emulator-playback-smoke.py")
+  && workflow.includes("build-artifacts/audius-stream-url.txt")
+  && workflow.includes("aryanzz-music-playing.png"));
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
