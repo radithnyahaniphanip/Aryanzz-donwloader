@@ -98,6 +98,21 @@ public final class OpenverseSource {
                 String landingUrl = item.optString("foreign_landing_url", "");
                 String licenseUrl = item.optString("license_url", "");
                 String licenseCode = item.optString("license", "");
+                String normalizedLicenseCode = licenseCode.trim().toLowerCase(Locale.ROOT);
+                String normalizedLicenseUrl = licenseUrl.toLowerCase(Locale.ROOT);
+                // Exclude non-commercial and no-derivatives licences from the
+                // app's monetizable streaming catalogue. CC BY, BY-SA, CC0
+                // and Public Domain recordings remain eligible.
+                if (normalizedLicenseCode.contains("by-nc")
+                        || normalizedLicenseCode.contains("by-nd")
+                        || normalizedLicenseCode.contains("non-commercial")
+                        || normalizedLicenseCode.contains("noncommercial")
+                        || normalizedLicenseCode.contains("no-derivatives")
+                        || normalizedLicenseCode.contains("all rights reserved")
+                        || normalizedLicenseUrl.contains("/by-nc/")
+                        || normalizedLicenseUrl.contains("/by-nd/")) {
+                    continue;
+                }
                 if (id.isEmpty() || title.isEmpty()
                         || !mediaUrl.startsWith("https://")
                         || !landingUrl.startsWith("https://")
