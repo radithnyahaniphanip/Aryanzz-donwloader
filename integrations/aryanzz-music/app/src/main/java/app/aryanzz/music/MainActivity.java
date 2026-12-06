@@ -1668,7 +1668,9 @@ public final class MainActivity extends ComponentActivity {
                         boolean streamable = o.optBoolean("is_streamable",
                                 o.optBoolean("isStreamable", true));
                         String id = o.optString("id", o.optString("track_id", ""));
-                        if (id.isEmpty() || !streamable) continue;
+                         long durationSeconds = o.optLong("duration", 0L);
+                         // Reject preview-length entries at catalogue ingestion.
+                         if (id.isEmpty() || !streamable || durationSeconds <= 30L) continue;
                         JSONObject user = o.optJSONObject("user");
                         String artist = user == null
                                 ? o.optString("artist", "Artis tidak diketahui")
