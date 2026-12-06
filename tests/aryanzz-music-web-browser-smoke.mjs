@@ -145,9 +145,9 @@ try {
     titles: Array.from(document.querySelectorAll("#results .track-info strong")).map(node => node.textContent),
     status: document.querySelector("#searchStatus")?.textContent || ""
   }));
-  console.log("ARYANZZ_MUSIC_FIRST_SEARCH_QA", JSON.stringify(firstSearch));
-  assert.ok(firstSearch.count >= 5 && firstSearch.titles.includes("Demo Track One"),
-    "Unified search did not return the expected multi-catalogue fixture set: " + JSON.stringify(firstSearch));
+  console.log("ARYANZZ_MUSIC_FIRST_SEARCH_QA", JSON.stringify({ ...firstSearch, pageErrors: errors }));
+  assert.ok(firstSearch.count >= 6 && firstSearch.titles.includes("Demo Track One"),
+    "Unified search did not return the expected multi-catalogue fixture set: " + JSON.stringify({ ...firstSearch, pageErrors: errors }));
   await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
