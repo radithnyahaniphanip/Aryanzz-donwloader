@@ -50,7 +50,7 @@ console.log(
 );
 
 // Verify that Openverse accepts the source filters used by the app's
-// Jamendo and SoundCloud discovery fallback. Empty catalogues are valid;
+// Jamendo and Freesound discovery fallback. Empty catalogues are valid;
 // a rejected filter is not.
 for (const source of ["jamendo", "freesound"]) {
   const filtered = new URL("https://api.openverse.org/v1/audio/");
