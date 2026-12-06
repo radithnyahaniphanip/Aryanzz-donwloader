@@ -116,6 +116,7 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
+    private final Set<String> shortPreviewRejected = new HashSet<>();
     // Lyrics are prefetched once per track so the in-player lyrics action opens
     // immediately after the first lookup and does not repeat network requests.
     private final Map<String, LyricsSource.LyricsResult> lyricsCache = new HashMap<>();
@@ -185,6 +186,7 @@ public final class MainActivity extends ComponentActivity {
 
         @Override
         public void onPlaybackStateChanged(int playbackState) {
+            if (playbackState == Player.STATE_READY) rejectPreviewLengthTrack();
             updateMiniPlayer();
             updateNowPlayingProgress();
         }
@@ -891,8 +893,26 @@ public final class MainActivity extends ComponentActivity {
                 .setPositiveButton("Tutup", null).show();
     }
 
+    private boolean isDeclaredPreviewLength(MusicTrack track) {
+        return track != null && track.durationMs > 0L && track.durationMs <= 30000L;
+    }
+
+    private void rejectPreviewLengthTrack() {
+        if (controller == null || controller.getCurrentMediaItem() == null) return;
+        long duration = controller.getDuration();
+        if (duration <= 0L || duration == C.TIME_UNSET || duration > 30000L) return;
+        String mediaId = controller.getCurrentMediaItem().mediaId;
+        if (mediaId == null || !shortPreviewRejected.add(mediaId)) return;
+        MusicTrack track = trackIndex.get(mediaId);
+        Log.w(TAG, "Rejected preview-length audio instead of presenting it as a full track: "
+                + (track == null ? mediaId : track.title) + " (" + duration + " ms)");
+        toast("Audio ini hanya preview 30 detik. ARYANZZ melewatinya dan tidak memutarnya sebagai lagu penuh.");
+        if (controller.hasNextMediaItem()) controller.seekToNextMediaItem();
+        else controller.pause();
+    }
+
     private MusicTrack findPlayableMatch(MusicTrack requested, List<MusicTrack> queue) {
-        if (requested == null) return null;
+        if (requested == null || isDeclaredPreviewLength(requested)) return null;
         if (!requested.playableUrl().isEmpty()) return requested;
         String wantedTitle = normalizeTrackTitle(requested.title);
         String wantedArtist = normalizeTrackTitle(requested.artist);
@@ -905,7 +925,7 @@ public final class MainActivity extends ComponentActivity {
         candidates.addAll(recommendations);
         candidates.addAll(library);
         for (MusicTrack candidate : candidates) {
-            if (candidate == null || candidate.playableUrl().isEmpty()) continue;
+            if (candidate == null || isDeclaredPreviewLength(candidate) || candidate.playableUrl().isEmpty()) continue;
             if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!candidateArtist.isEmpty()
@@ -1733,6 +1753,10 @@ public final class MainActivity extends ComponentActivity {
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
         playbackFallbackAttempted.remove(track.key());
+        if (isDeclaredPreviewLength(track)) {
+            toast("Audio ini hanya preview 30 detik. Cari versi penuh untuk memutarnya.");
+            return;
+        }
         if (track.playableUrl().isEmpty()) {
             showUnavailablePlaybackDialog(track);
             return;
