@@ -106,11 +106,15 @@ assert.ok(main.includes("rejectPreviewLengthTrack()")
   && main.includes("duration > 30000L")
   && main.includes("shortPreviewRejected")
   && main.includes("boolean firstRejection = shortPreviewRejected.add(mediaId)")
-  && main.includes("if (controller.hasNextMediaItem()) controller.seekToNextMediaItem();")
+  && main.includes('resolveOnlinePlaybackFallback("preview-length", null)')
+  && main.includes('!"local".equals(track.source)')
   && main.includes("Audio ini hanya preview 30 detik"),
   "The Media3 player must reject a stream if its actual decoded duration is 30 seconds or less.");
 assert.ok(openverse.includes("durationMs <= 30000L"), "Openverse must reject assets explicitly identified as 30-second previews.");
-assert.ok(archive.includes("durationMs <= 30000L"), "Internet Archive must reject assets explicitly identified as 30-second previews.");
+assert.ok(archive.includes("durationMs <= 30000L")
+  && archive.includes('name.contains("preview")')
+  && archive.includes("declaredDurationMs <= 30000L"),
+  "Internet Archive must skip preview-named or preview-length files and choose a full-length alternative when available.");
 assert.ok(main.includes("https://discoveryprovider.audius.co/v1") && main.includes("Audius catalogue ") && main.includes("streamable tracks"), "Audius catalogue search must retry the documented discovery provider when the primary host returns no playable results.");
 assert.ok(main.includes('search.setContentDescription("Jalankan pencarian musik")'), "The Android search action must have a unique accessible label for QA and TalkBack.");
 assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
@@ -267,6 +271,17 @@ assert.ok(main.includes("publishTrending"));
 assert.ok(main.includes("publishSearchResults"));
 assert.ok(main.includes("lagu populer Indonesia"));
 assert.ok(main.includes("handleOnlinePlaybackFallback"));
+assert.ok(main.includes("private int playbackGeneration = 0;")
+  && main.includes("requestGeneration != playbackGeneration")
+  && main.includes("playbackGeneration != failedGeneration"),
+  "New song selections must invalidate stale asynchronous catalogue resolutions and playback fallbacks.");
+assert.ok(main.includes("findAudiusHostAlternative")
+  && main.includes("https://discoveryprovider.audius.co/v1")
+  && main.includes("playbackFallbackAttempted.contains(playbackAttemptKey(candidate))"),
+  "Audius playback failure must try the alternate discovery host and avoid cycling through failed streams.");
+assert.ok(main.includes("candidate.key().equals(original.key())")
+  && main.includes("shortPreviewRejected.contains(candidate.key())"),
+  "Cross-provider fallback must not retry a failed or preview-only recording.");
 const fallbackHandler = main.slice(main.indexOf("private void handleOnlinePlaybackFallback"), main.indexOf("private MusicTrack findSameTitleAudiusTrack"));
 assert.ok(fallbackHandler.includes("activityDestroyed || isFinishing() || isDestroyed()"), "Playback fallback must not update a destroyed Activity.");
 assert.ok(fallbackHandler.includes("RejectedExecutionException"), "Playback fallback must handle executor shutdown races without crashing.");
@@ -279,7 +294,9 @@ assert.ok(!main.includes("openverseSourceFilter")
   "The unified search must not expose provider-specific source filters.");
 assert.ok(main.includes("refreshCurrentPagePreservingScroll()"), "Incremental provider results must not reset the user's scroll position.");
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"), "Asynchronous UI callbacks must not update a destroyed Activity.");
-assert.ok(main.includes("playbackFallbackAttempted.remove(track.key())"), "A deliberate manual retry must be allowed after an earlier playback fallback attempt.");
+assert.ok(main.includes("clearPlaybackFallbackAttempts(track)")
+  && main.includes("playbackAttemptKey(track)"),
+  "A deliberate manual retry must clear previous per-stream fallback attempts.");
 assert.ok(main.includes("searchIo.shutdownNow()"), "Search executor must stop with the Activity lifecycle.");
 assert.ok(main.includes("normalizeTrackTitle"));
 assert.ok(!main.includes("sourceLabel(")
