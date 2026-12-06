@@ -1275,21 +1275,37 @@ public final class MainActivity extends ComponentActivity {
     private void addProfileAction(LinearLayout target, String icon, String title, String description, Runnable action) {
         LinearLayout card = row();
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setPadding(dp(13), dp(13), dp(12), dp(13));
-        card.setBackground(rounded(PANEL, 16));
+        card.setPadding(dp(14), dp(14), dp(13), dp(14));
+        card.setBackground(glassCard(Color.argb(225, 23, 35, 55),
+                Color.argb(214, 13, 21, 37), Color.argb(62, 153, 190, 220), 17));
+
         TextView glyph = text(icon, 22, ACCENT, true);
         glyph.setGravity(Gravity.CENTER);
-        card.addView(glyph, new LinearLayout.LayoutParams(dp(40), dp(42)));
+        card.addView(glyph, new LinearLayout.LayoutParams(dp(42), dp(44)));
+
         LinearLayout meta = column();
-        meta.setPadding(dp(8), 0, dp(5), 0);
-        meta.addView(text(title, 13, TEXT, true));
-        meta.addView(text(description, 10, MUTED, false));
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(dp(10), 0, dp(5), 0);
+        meta.addView(text(title, 14, TEXT, true));
+        TextView subtitle = text(description, 11, MUTED, false);
+        subtitle.setMaxLines(2);
+        LinearLayout.LayoutParams subtitleParams = new LinearLayout.LayoutParams(-1, -2);
+        subtitleParams.setMargins(0, dp(3), 0, 0);
+        meta.addView(subtitle, subtitleParams);
         card.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
-        card.addView(text("›", 24, MUTED, true));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.setMargins(0, dp(7), 0, 0);
-        target.addView(card, cp);
-        card.setOnClickListener(v -> action.run());
+        card.addView(text("›", 23, MUTED, true));
+
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(8), 0, 0);
+        target.addView(card, params);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> {
+            if (!animationsEnabled) { action.run(); return; }
+            v.animate().scaleX(0.99f).scaleY(0.99f).setDuration(70L).withEndAction(() -> {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(110L).start();
+                action.run();
+            }).start();
+        });
     }
 
     private LinearLayout emptyCard(String message) {
@@ -2619,14 +2635,13 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout discoveryTile(String glyph, String title, String subtitle, Runnable action) {
         LinearLayout tile = column();
         tile.setGravity(Gravity.CENTER_VERTICAL);
-        tile.setPadding(dp(16), dp(12), dp(14), dp(12));
-        tile.setBackground(glassCard(
-                Color.argb(218, 30, 52, 77), Color.argb(188, 10, 18, 32),
-                Color.argb(82, 96, 222, 216), 18));
-        tile.setElevation(dp(3));
-        tile.addView(text(glyph, 22, ACCENT, true));
-        TextView name = serifText(title, 20, TEXT, true);
-        name.setPadding(0, dp(3), 0, dp(1));
+        tile.setPadding(dp(15), dp(13), dp(13), dp(13));
+        tile.setBackground(glassCard(Color.argb(224, 25, 44, 68),
+                Color.argb(210, 10, 18, 32), Color.argb(82, 96, 222, 216), 18));
+        tile.setElevation(dp(2));
+        tile.addView(text(glyph, 21, ACCENT, true));
+        TextView name = text(title, 15, TEXT, true);
+        name.setPadding(0, dp(4), 0, dp(1));
         tile.addView(name);
         if (subtitle != null && !subtitle.trim().isEmpty()) {
             tile.addView(text(subtitle, 10, MUTED, false));
@@ -2634,14 +2649,18 @@ public final class MainActivity extends ComponentActivity {
         tile.setContentDescription(title + (subtitle == null || subtitle.trim().isEmpty()
                 ? "" : ". " + subtitle));
         tile.setFocusable(true);
-        tile.setOnClickListener(v -> v.animate().scaleX(0.985f).scaleY(0.985f)
-                .setDuration(75L).withEndAction(() -> {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
-                    action.run();
-                }).start());
-        tile.setAlpha(0f);
-        tile.setTranslationY(dp(8));
-        tile.animate().alpha(1f).translationY(0f).setStartDelay(45L).setDuration(260L).start();
+        tile.setOnClickListener(v -> {
+            if (!animationsEnabled) { action.run(); return; }
+            v.animate().scaleX(0.985f).scaleY(0.985f).setDuration(75L).withEndAction(() -> {
+                v.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
+                action.run();
+            }).start();
+        });
+        if (animationsEnabled) {
+            tile.setAlpha(0f);
+            tile.setTranslationY(dp(8));
+            tile.animate().alpha(1f).translationY(0f).setStartDelay(35L).setDuration(220L).start();
+        }
         return tile;
     }
 
