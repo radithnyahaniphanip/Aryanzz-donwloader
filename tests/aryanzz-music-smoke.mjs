@@ -15,7 +15,10 @@ const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
 const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const archive = read("app/src/main/java/app/aryanzz/music/ArchiveSource.java");
 const wikimedia = read("app/src/main/java/app/aryanzz/music/WikimediaSource.java");
+const deezer = read("app/src/main/java/app/aryanzz/music/DeezerSource.java");
+const musicbrainz = read("app/src/main/java/app/aryanzz/music/MusicBrainzSource.java");
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
+const catalogueExpansionSmoke = readFileSync(new URL("../tests/catalog-expansion-live-smoke.mjs", import.meta.url), "utf8");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const strings = read("app/src/main/res/values/strings.xml");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
@@ -136,12 +139,40 @@ assert.ok(main.includes('OpenverseSource.search(query.trim(), 10, openSource)')
   "Unified search and exact playback fallback must query Jamendo and Freesound's open-license collections through Openverse.");
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
+assert.ok(main.includes("DeezerSource.search(query.trim(), 50)")
+  && main.includes('DeezerSource.search(cleanQuery + " DJ remix", 25)')
+  && main.includes("MusicBrainzSource.search(cleanQuery, 35)")
+  && main.includes('MusicBrainzSource.search(cleanQuery + " remix", 15)'),
+  "Unified search must add broad Deezer and MusicBrainz catalogue discovery plus DJ/remix variants.");
+assert.ok(deezer.includes("https://api.deezer.com/")
+  && deezer.includes('"deezer_catalog"')
+  && deezer.includes('new MusicTrack(id, title, artist, album, artwork, "",')
+  && deezer.includes("item.preview")
+  && !deezer.includes('optString("preview"'),
+  "Deezer catalogue metadata must never treat its short preview URL as a full-track stream.");
+assert.ok(musicbrainz.includes("https://musicbrainz.org/ws/2/recording/")
+  && musicbrainz.includes('"musicbrainz_catalog"')
+  && musicbrainz.includes('new MusicTrack(id, title, artist, album, artwork, "",')
+  && musicbrainz.includes("waitForRateLimit")
+  && musicbrainz.includes("coverartarchive.org"),
+  "MusicBrainz must provide rate-limited recording metadata and artwork without inventing an audio stream.");
+assert.ok(main.includes("DeezerSource.topCharts(30)")
+  && main.includes("completedSources.incrementAndGet() >= 7")
+  && main.includes("completedSources[0] >= 8"),
+  "Home charts and unified search completion counts must include the added catalogues.");
+assert.ok(catalogueExpansionSmoke.includes("api.deezer.com/search")
+  && catalogueExpansionSmoke.includes("musicbrainz.org/ws/2/recording/")
+  && catalogueExpansionSmoke.includes("Daft Punk"),
+  "The live catalogue QA must probe both newly integrated public metadata APIs.");
 assert.ok(!searchPage.includes("addExternalProviderSearch")
   && !searchPage.includes("addOpenverseSourceFilters")
   && !searchPage.includes("Sumber terbuka")
   && !searchPage.includes("Platform"),
   "Search must present one unified music catalogue instead of source and platform selectors.");
 assert.ok(main.includes("LyricsSource.find"));
+assert.ok(main.includes("if (finalResult == null || !finalResult.hasLyrics())")
+  && main.includes("Musik tetap dapat diputar"),
+  "A missing lyrics result must never block audio playback and must be reported as unavailable.");
 assert.ok(main.includes("prefetchLyrics(match)")
   && main.includes("lyricsCache")
   && main.includes("lyricsLookupsInProgress")
@@ -396,6 +427,7 @@ assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE")
 assert.ok(workflow.includes("aryanzz-music-live-smoke.mjs"));
 assert.ok(workflow.includes("apple-music-live-smoke.mjs"));
 assert.ok(workflow.includes("shazam-chart-live-smoke.mjs"));
+assert.ok(workflow.includes("catalog-expansion-live-smoke.mjs"));
 assert.ok(workflow.includes('test "$VERSION_CODE" -gt 1109'));
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64"));
 assert.ok(workflow.includes("ARYANZZ_BUILD_VARIANT"));
