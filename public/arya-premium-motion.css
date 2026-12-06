@@ -238,6 +238,9 @@ button:active,.primary:active,.tag:active,.cta:active{transform:scale(.975)}
 .music-hero p{max-width:660px;color:#a5b5a9!important;line-height:1.75}
 .music-hero-art{filter:drop-shadow(0 16px 36px rgba(50,224,113,.12))}
 .music-disc{border-color:rgba(99,239,155,.3)!important;background:repeating-radial-gradient(circle,#101a12 0 7px,#1d3422 8px 9px)!important}
+.music-page .music-disc{animation:aryaDiscSpin 10s linear infinite;animation-play-state:paused}
+.music-page.arya-music-playing .music-disc,.arya-music-playing .music-disc{animation-play-state:running}
+.arya-music-playing .music-mini-player{border-color:rgba(99,239,155,.42)!important;box-shadow:0 18px 48px rgba(0,0,0,.48),0 0 26px rgba(53,218,111,.12)!important}
 .music-search-panel{margin-top:18px;padding:clamp(16px,3vw,24px)!important}
 .music-search-row input{min-height:52px;padding:13px 16px}
 .music-search-row button{min-height:52px;padding:0 22px;border-radius:15px}
@@ -301,6 +304,7 @@ button:active,.primary:active,.tag:active,.cta:active{transform:scale(.975)}
 @keyframes aryaProgressShine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
 @keyframes aryaBusySweep{from{background-position:100% 0}to{background-position:-120% 0}}
 @keyframes aryaEqualizer{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
+@keyframes aryaDiscSpin{to{transform:rotate(360deg)}}
 @media(max-width:900px){
   #allTools .v674-tool-grid>.tool,#allTools .tool{grid-column:span 6!important}
   .music-workspace{grid-template-columns:1fr!important}
