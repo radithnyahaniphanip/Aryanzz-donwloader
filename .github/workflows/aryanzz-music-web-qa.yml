@@ -1,0 +1,60 @@
+name: ARYANZZ Music Web QA
+
+on:
+  push:
+    branches:
+      - feature/aryanzz-music-web-player-v2
+    paths:
+      - "public/music-preview.html"
+      - "public/music-web.js"
+      - "public/music-web.css"
+      - "tests/aryanzz-music-web-smoke.mjs"
+      - "tests/aryanzz-music-web-browser-smoke.mjs"
+      - ".github/workflows/aryanzz-music-web-qa.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "public/music-preview.html"
+      - "public/music-web.js"
+      - "public/music-web.css"
+      - "tests/aryanzz-music-web-smoke.mjs"
+      - "tests/aryanzz-music-web-browser-smoke.mjs"
+      - ".github/workflows/aryanzz-music-web-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  music-web:
+    name: Music web player regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check Music web JavaScript syntax
+        run: node --check public/music-web.js
+
+      - name: Run Music source and privacy checks
+        run: |
+          node tests/aryanzz-music-smoke.mjs
+          node tests/aryanzz-music-web-smoke.mjs
+
+      - name: Install Playwright
+        run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
+
+      - name: Install Chromium
+        run: /tmp/aryanzz-qa/node_modules/.bin/playwright install chromium
+
+      - name: Verify full Music web player
+        env:
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
+        run: node tests/aryanzz-music-web-browser-smoke.mjs
