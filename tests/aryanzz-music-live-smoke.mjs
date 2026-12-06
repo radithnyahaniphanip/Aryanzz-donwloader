@@ -88,18 +88,22 @@ const track = selected;
 // This is a catalogue-availability probe only; it does not treat metadata as
 // proof of commercial rights or fall back to Apple's 30-second preview.
 try {
-  const tabolaUrl = new URL(base + "/tracks/search");
-  tabolaUrl.searchParams.set("query", "Tabola Bale Silet Open Up");
-  tabolaUrl.searchParams.set("limit", "30");
-  tabolaUrl.searchParams.set("sort_method", "relevant");
-  tabolaUrl.searchParams.set("app_name", appName);
-  const tabolaResponse = await requestWithRetry(tabolaUrl.toString());
-  const tabolaPayload = await tabolaResponse.json();
-  const tabola = (Array.isArray(tabolaPayload.data) ? tabolaPayload.data : []).find(item =>
-    isStreamable(item) &&
-    normalize(item.title).includes("tabola bale") &&
-    normalize(trackArtist(item)).includes("silet open up")
-  );
+  let tabola = null;
+  for (const query of ["Tabola Bale Silet Open Up", "Tabola Bale", "Tabola Bale Jacson Seran"]) {
+    const tabolaUrl = new URL(base + "/tracks/search");
+    tabolaUrl.searchParams.set("query", query);
+    tabolaUrl.searchParams.set("limit", "30");
+    tabolaUrl.searchParams.set("sort_method", "relevant");
+    tabolaUrl.searchParams.set("app_name", appName);
+    const tabolaResponse = await requestWithRetry(tabolaUrl.toString());
+    const tabolaPayload = await tabolaResponse.json();
+    tabola = (Array.isArray(tabolaPayload.data) ? tabolaPayload.data : []).find(item =>
+      isStreamable(item) &&
+      normalize(item.title).includes("tabola bale") &&
+      isTabolaArtist(trackArtist(item))
+    );
+    if (tabola) break;
+  }
   if (tabola) {
     console.log("TABOLA_BALE_FULL_TRACK_CANDIDATE:", String(tabola.title),
       "—", trackArtist(tabola), "(" + Math.round(Number(tabola.duration)) + " seconds; verify rights before release)");
@@ -165,90 +169,118 @@ const quickJson = async url => {
 const altCandidates = [];
 const providerChecks = [];
 
-const openverseChecks = await Promise.allSettled(["", "jamendo", "freesound"].map(async source => {
-  const address = new URL("https://api.openverse.org/v1/audio/");
-  address.searchParams.set("q", "TABOLA BALE Silet Open Up");
-  address.searchParams.set("category", "music");
-  address.searchParams.set("filter_dead", "true");
-  address.searchParams.set("page_size", "20");
-  if (source) address.searchParams.set("source", source);
-  const payload = await quickJson(address);
-  const rows = Array.isArray(payload.results) ? payload.results : [];
-  for (const item of rows) {
-    const duration = Number(item.duration) || 0;
-    if (isTabolaTitle(item.title) && isTabolaArtist(item.creator)
-        && item.url && String(item.url).startsWith("https://")
-        && isReusableLicense(item.license_url)
-        && !(duration > 0 && duration <= 30)) {
-      altCandidates.push({
+const tabolaSearchQueries = [
+  "TABOLA BALE Silet Open Up",
+  "TABOLA BALE",
+  "TABOLA BALE Jacson Seran",
+  "TABOLA BALE Juan Reza"
+];
+const openverseTasks = [];
+for (const query of tabolaSearchQueries) {
+  for (const source of ["", "jamendo", "freesound"]) {
+    openverseTasks.push((async () => {
+      const address = new URL("https://api.openverse.org/v1/audio/");
+      address.searchParams.set("q", query);
+      address.searchParams.set("category", "music");
+      address.searchParams.set("filter_dead", "true");
+      address.searchParams.set("page_size", "20");
+      if (source) address.searchParams.set("source", source);
+      const payload = await quickJson(address);
+      const rows = Array.isArray(payload.results) ? payload.results : [];
+      for (const item of rows) {
+        const duration = Number(item.duration) || 0;
+        if (isTabolaTitle(item.title) && isTabolaArtist(item.creator)
+            && item.url && String(item.url).startsWith("https://")
+            && isReusableLicense(item.license_url)
+            && !(duration > 0 && duration <= 30)) {
+          altCandidates.push({
+            source: "Openverse" + (source ? " / " + source : ""),
+            title: String(item.title || ""),
+            artist: String(item.creator || ""),
+            durationSeconds: duration || null,
+            license: String(item.license || ""),
+            url: String(item.url)
+          });
+        }
+      }
+      providerChecks.push({
         source: "Openverse" + (source ? " / " + source : ""),
-        title: String(item.title || ""),
-        artist: String(item.creator || ""),
-        durationSeconds: duration || null,
-        license: String(item.license || ""),
-        url: String(item.url)
+        query, status: "ok", results: rows.length
+      });
+    })().catch(error => providerChecks.push({
+      source: "Openverse" + (source ? " / " + source : ""),
+      query, status: String(error).slice(0, 140)
+    })));
+  }
+}
+
+const archiveCheck = (async () => {
+  const seen = new Set();
+  for (const query of tabolaSearchQueries) {
+    const address = new URL("https://archive.org/advancedsearch.php");
+    const lucene = query === "TABOLA BALE"
+      ? 'mediatype:audio AND licenseurl:http* AND title:"TABOLA BALE"'
+      : 'mediatype:audio AND licenseurl:http* AND (title:"TABOLA BALE" OR creator:"Silet Open Up" OR creator:"Jacson Seran" OR creator:"Juan Reza" OR creator:"Diva Aurel")';
+    address.searchParams.set("q", lucene);
+    for (const field of ["identifier","title","creator","licenseurl","access-restricted-item"]) address.searchParams.append("fl[]", field);
+    address.searchParams.set("rows", "15");
+    address.searchParams.set("page", "1");
+    address.searchParams.set("output", "json");
+    const payload = await quickJson(address);
+    const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
+    for (const doc of docs.slice(0, 10)) {
+      const identifier = String(doc.identifier || "");
+      const title = String(doc.title || "");
+      const creator = Array.isArray(doc.creator) ? doc.creator.join(" ") : String(doc.creator || "");
+      const licenseUrl = Array.isArray(doc.licenseurl) ? doc.licenseurl[0] : doc.licenseurl;
+      if (!identifier || seen.has(identifier) || !isTabolaTitle(title) || !isTabolaArtist(creator)
+          || !isReusableLicense(licenseUrl) || String(doc["access-restricted-item"] || "").toLowerCase() === "true") continue;
+      seen.add(identifier);
+      const metadata = await quickJson("https://archive.org/metadata/" + encodeURIComponent(identifier) + "/files?start=0&count=80");
+      const files = Array.isArray(metadata.result) ? metadata.result : Array.isArray(metadata.files) ? metadata.files : [];
+      const playable = files.find(file => {
+        const name = String(file.name || "");
+        const duration = Number(file.length) || 0;
+        return isAudioFile(name) && !/sample|preview|thumbnail|spectrogram/i.test(name)
+          && !(duration > 0 && duration <= 30);
+      });
+      if (playable) altCandidates.push({
+        source: "Internet Archive",
+        title,
+        artist: creator,
+        durationSeconds: Number(playable.length) || null,
+        license: String(licenseUrl),
+        url: "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(String(playable.name))
       });
     }
+    providerChecks.push({ source: "Internet Archive", query, status: "ok", results: docs.length });
   }
-  providerChecks.push({ source: "Openverse" + (source ? " / " + source : ""), status: "ok", results: rows.length });
-}));
-const archiveCheck = (async () => {
-  const address = new URL("https://archive.org/advancedsearch.php");
-  address.searchParams.set("q", 'mediatype:audio AND licenseurl:http* AND (title:"TABOLA BALE" OR creator:"Silet Open Up")');
-  for (const field of ["identifier","title","creator","licenseurl","access-restricted-item"]) address.searchParams.append("fl[]", field);
-  address.searchParams.set("rows", "12");
-  address.searchParams.set("page", "1");
-  address.searchParams.set("output", "json");
-  const payload = await quickJson(address);
-  const docs = Array.isArray(payload?.response?.docs) ? payload.response.docs : [];
-  for (const doc of docs.slice(0, 8)) {
-    const identifier = String(doc.identifier || "");
-    const title = String(doc.title || "");
-    const creator = Array.isArray(doc.creator) ? doc.creator.join(" ") : String(doc.creator || "");
-    const licenseUrl = Array.isArray(doc.licenseurl) ? doc.licenseurl[0] : doc.licenseurl;
-    if (!identifier || !isTabolaTitle(title) || !isTabolaArtist(creator)
-        || !isReusableLicense(licenseUrl) || String(doc["access-restricted-item"] || "").toLowerCase() === "true") continue;
-    const metadata = await quickJson("https://archive.org/metadata/" + encodeURIComponent(identifier) + "/files?start=0&count=80");
-    const files = Array.isArray(metadata.result) ? metadata.result : Array.isArray(metadata.files) ? metadata.files : [];
-    const playable = files.find(file => {
-      const name = String(file.name || "");
-      const duration = Number(file.length) || 0;
-      return isAudioFile(name) && !/sample|preview|thumbnail|spectrogram/i.test(name)
-        && !(duration > 0 && duration <= 30);
-    });
-    if (playable) altCandidates.push({
-      source: "Internet Archive",
-      title,
-      artist: creator,
-      durationSeconds: Number(playable.length) || null,
-      license: String(licenseUrl),
-      url: "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(String(playable.name))
-    });
-  }
-  providerChecks.push({ source: "Internet Archive", status: "ok", results: docs.length });
 })().catch(error => providerChecks.push({ source: "Internet Archive", status: String(error).slice(0, 140) }));
 
 const wikimediaCheck = (async () => {
-  const address = new URL("https://commons.wikimedia.org/w/api.php");
-  address.searchParams.set("action", "query");
-  address.searchParams.set("format", "json");
-  address.searchParams.set("origin", "*");
-  address.searchParams.set("generator", "search");
-  address.searchParams.set("gsrsearch", "filetype:audio TABOLA BALE Silet Open Up");
-  address.searchParams.set("gsrnamespace", "6");
-  address.searchParams.set("gsrlimit", "30");
-  address.searchParams.set("prop", "imageinfo");
-  address.searchParams.set("iiprop", "url|extmetadata");
-  const payload = await quickJson(address);
-  const pages = Object.values(payload?.query?.pages || {});
-  for (const page of pages) {
-    const info = page?.imageinfo?.[0];
-    const meta = info?.extmetadata || {};
-    const title = String(meta.ObjectName?.value || page.title || "").replace(/^File:/i, "").replace(/<[^>]*>/g, " ");
-    const artist = String(meta.Artist?.value || meta.Credit?.value || "").replace(/<[^>]*>/g, " ");
-    const licenseUrl = String(meta.LicenseUrl?.value || "").replace(/<[^>]*>/g, " ");
-    if (isAudioFile(info?.url) && isTabolaTitle(title) && isTabolaArtist(artist)
-        && isReusableLicense(licenseUrl)) {
+  const seen = new Set();
+  for (const query of ["filetype:audio TABOLA BALE Silet Open Up", "filetype:audio TABOLA BALE", "filetype:audio TABOLA BALE Jacson Seran"]) {
+    const address = new URL("https://commons.wikimedia.org/w/api.php");
+    address.searchParams.set("action", "query");
+    address.searchParams.set("format", "json");
+    address.searchParams.set("origin", "*");
+    address.searchParams.set("generator", "search");
+    address.searchParams.set("gsrsearch", query);
+    address.searchParams.set("gsrnamespace", "6");
+    address.searchParams.set("gsrlimit", "30");
+    address.searchParams.set("prop", "imageinfo");
+    address.searchParams.set("iiprop", "url|extmetadata");
+    const payload = await quickJson(address);
+    const pages = Object.values(payload?.query?.pages || {});
+    for (const page of pages) {
+      const info = page?.imageinfo?.[0];
+      const meta = info?.extmetadata || {};
+      const title = String(meta.ObjectName?.value || page.title || "").replace(/^File:/i, "").replace(/<[^>]*>/g, " ");
+      const artist = String(meta.Artist?.value || meta.Credit?.value || "").replace(/<[^>]*>/g, " ");
+      const licenseUrl = String(meta.LicenseUrl?.value || "").replace(/<[^>]*>/g, " ");
+      if (seen.has(String(info?.url || "")) || !isAudioFile(info?.url) || !isTabolaTitle(title)
+          || !isTabolaArtist(artist) || !isReusableLicense(licenseUrl)) continue;
+      seen.add(String(info.url));
       altCandidates.push({
         source: "Wikimedia Commons",
         title,
@@ -258,11 +290,11 @@ const wikimediaCheck = (async () => {
         url: String(info.url)
       });
     }
+    providerChecks.push({ source: "Wikimedia Commons", query, status: "ok", results: pages.length });
   }
-  providerChecks.push({ source: "Wikimedia Commons", status: "ok", results: pages.length });
 })().catch(error => providerChecks.push({ source: "Wikimedia Commons", status: String(error).slice(0, 140) }));
 
-await Promise.allSettled([...openverseChecks, archiveCheck, wikimediaCheck]);
+await Promise.allSettled(openverseTasks.concat([archiveCheck, wikimediaCheck]));
 for (const candidate of altCandidates) {
   try {
     const response = await fetch(candidate.url, {
