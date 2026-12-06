@@ -956,7 +956,8 @@ public final class MainActivity extends ComponentActivity {
         String query = requested.title + " " + requested.artist;
         // Audius exposes the same track through more than one discovery host.
         // Try the other native stream endpoint before searching a different recording.
-        MusicTrack alternateAudiusHost = findAudiusHostAlternative(requested);
+        MusicTrack alternateAudiusHost = shortPreviewRejected.contains(requested.key())
+                ? null : findAudiusHostAlternative(requested);
         if (alternateAudiusHost != null) return alternateAudiusHost;
         try {
             String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
