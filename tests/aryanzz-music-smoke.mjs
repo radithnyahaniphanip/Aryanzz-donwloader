@@ -146,8 +146,11 @@ assert.ok(lyrics.includes("parseSyncedLyrics"));
 assert.ok(lyrics.includes("matchScore(track, item, title, versionAlias)")
   && lyrics.includes("titleSearchVariants(track.title)")
   && lyrics.includes("DJ/remix edits")
-  && lyrics.includes("allowVersionDurationDifference"),
-  "Lyrics lookup must support safe DJ/remix title aliases while retaining strict artist matching.");
+  && lyrics.includes("allowVersionDurationDifference")
+  && lyrics.includes("AppleMusicSource.search(baseTitle, 10)")
+  && lyrics.includes("boolean ambiguous = false")
+  && lyrics.includes("lyrics_metadata"),
+  "Lyrics lookup must support safe DJ/remix aliases, resolve one unambiguous original artist from catalogue metadata, and reject ambiguous matches.");
 assert.ok(lyrics.includes("candidateArtist.isEmpty()"));
 assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
