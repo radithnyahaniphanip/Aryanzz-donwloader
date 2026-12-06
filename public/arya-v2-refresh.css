@@ -464,8 +464,8 @@ body .ary-v2-reveal.arya-v2-pending.arya-v2-in{opacity:1!important;transform:tra
   body #home .v674-download{padding:34px!important}
 }
 @media(prefers-reduced-motion:reduce){
-  body:before{display:none!important}
-  body *,body *:before,body *:after{
+  html:not([data-arya-effects="full"]) body:before{display:none!important}
+  html:not([data-arya-effects="full"]) body *,html:not([data-arya-effects="full"]) body *:before,html:not([data-arya-effects="full"]) body *:after{
     animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important;
   }
 }

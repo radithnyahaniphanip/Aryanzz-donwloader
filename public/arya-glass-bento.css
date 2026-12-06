@@ -168,10 +168,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   .content-section,.faq{padding:clamp(15px,4vw,22px)!important}
 }
 @media(prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  body:before,body:after{display:none!important}
-  .ary-reveal{opacity:1!important;transform:none!important;transition:none!important}
-  #home .v674-download:before,.v6-download:before,#musicFinder:before,#allTools:before{animation:none!important}
-  .ary-motion-ready .v89-welcome-mark,.ary-motion-ready #home .v674-download,.ary-motion-ready .v6-download{animation:none!important}
-  *,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  html:not([data-arya-effects="full"]){scroll-behavior:auto}
+  html:not([data-arya-effects="full"]) body:before,html:not([data-arya-effects="full"]) body:after{display:none!important}
+  html:not([data-arya-effects="full"]) .ary-reveal{opacity:1!important;transform:none!important;transition:none!important}
+  html:not([data-arya-effects="full"]) #home .v674-download:before,html:not([data-arya-effects="full"]) .v6-download:before,html:not([data-arya-effects="full"]) #musicFinder:before,html:not([data-arya-effects="full"]) #allTools:before{animation:none!important}
+  html:not([data-arya-effects="full"]) .ary-motion-ready .v89-welcome-mark,html:not([data-arya-effects="full"]) .ary-motion-ready #home .v674-download,html:not([data-arya-effects="full"]) .ary-motion-ready .v6-download{animation:none!important}
+  html:not([data-arya-effects="full"]) *,html:not([data-arya-effects="full"]) *:before,html:not([data-arya-effects="full"]) *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }

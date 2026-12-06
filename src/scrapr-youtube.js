@@ -75,8 +75,13 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     bridgeFetch(env,"/youtube/audio/health",{timeoutMs:8000})
   ]);
   const [mp4Data,audioData] = await Promise.all([responseJson(mp4),responseJson(audio)]);
-  const audioAvailable = audio.response?.ok === true && audioData.ok === true;
-  const heights = mp4.response?.ok === true && mp4Data.ok === true && Array.isArray(mp4Data.heights)
+  // A healthy yt-dlp/FFmpeg process does not mean YouTube allows this
+  // server to read the selected video. Only advertise MP3 when the same
+  // source metadata request succeeded and exposed an actual audio track.
+  const sourceMetadataAvailable = mp4.response?.ok === true && mp4Data.ok === true;
+  const audioAvailable = audio.response?.ok === true && audioData.ok === true
+    && sourceMetadataAvailable && Number(mp4Data.sourceAudioTracks) > 0;
+  const heights = sourceMetadataAvailable && Array.isArray(mp4Data.heights)
     ? [...new Set(mp4Data.heights.map(Number).filter(height=>VIDEO_HEIGHTS.has(height)))].sort((a,b)=>a-b)
     : [];
   const recognizableYoutubeError = /^YOUTUBE_/.test(String(mp4Data.code||""));
@@ -96,7 +101,7 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,
     audioAvailable,serverMp4Error:mp4Error,
     serverMp4Code:String(mp4Data.code||"").slice(0,80),
-    serverMp3Error:audioAvailable?"":String(audioData.error||audio.error||"Layanan MP3 belum siap.").slice(0,250),
+    serverMp3Error:audioAvailable?"":String(audioData.error||mp4Data.error||mp4.error||"Layanan MP3 belum siap untuk sumber ini.").slice(0,250),
     serverMp4MaximumHeight:Number(mp4Data.maximumHeight)||Math.max(0,...heights),
     serverMp4MaxFileMB:380,serverMp3MaxFileMB:65,
     serverMaxDurationMinutes:30,
