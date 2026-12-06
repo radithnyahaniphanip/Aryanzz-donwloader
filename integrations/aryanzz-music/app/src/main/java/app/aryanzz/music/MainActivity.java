@@ -1357,11 +1357,9 @@ public final class MainActivity extends ComponentActivity {
                 collectionTracks.clear();
                 collectionTracks.addAll(result);
                 for (MusicTrack track : result) trackIndex.put(track.key(), track);
-                selectedCollectionTitle = result.isEmpty()
-                        ? "Shazam Charts"
-                        : result.get(0).provider;
+                selectedCollectionTitle = "Lagu teratas Indonesia";
                 showPage("search");
-                if (result.isEmpty()) toast("Shazam Charts belum dapat dimuat. Coba lagi nanti.");
+                if (result.isEmpty()) toast("Lagu teratas belum dapat dimuat. Coba lagi nanti.");
             });
         });
     }
@@ -1647,8 +1645,8 @@ public final class MainActivity extends ComponentActivity {
                         if (id.isEmpty() || !streamable) continue;
                         JSONObject user = o.optJSONObject("user");
                         String artist = user == null
-                                ? o.optString("artist", "Audius artist")
-                                : user.optString("name", user.optString("handle", "Audius artist"));
+                                ? o.optString("artist", "Artis tidak diketahui")
+                                : user.optString("name", user.optString("handle", "Artis tidak diketahui"));
                         JSONObject art = o.optJSONObject("artwork");
                         String artwork = "";
                         if (art != null) artwork = art.optString("_480x480",
