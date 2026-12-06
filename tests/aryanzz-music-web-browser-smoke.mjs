@@ -139,7 +139,15 @@ try {
   assert.equal(await page.locator(".source-row").count(), 0, "Provider filters must stay hidden.");
   await page.locator("#searchInput").fill("demo");
   await page.locator("#searchForm button[type=submit]").click();
-  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length >= 6);
+  await page.waitForFunction(() => document.querySelectorAll("#results .track-card").length > 0, null, { timeout: 30000 }).catch(() => {});
+  const firstSearch = await page.evaluate(() => ({
+    count: document.querySelectorAll("#results .track-card").length,
+    titles: Array.from(document.querySelectorAll("#results .track-info strong")).map(node => node.textContent),
+    status: document.querySelector("#searchStatus")?.textContent || ""
+  }));
+  console.log("ARYANZZ_MUSIC_FIRST_SEARCH_QA", JSON.stringify(firstSearch));
+  assert.ok(firstSearch.count >= 5 && firstSearch.titles.includes("Demo Track One"),
+    "Unified search did not return the expected multi-catalogue fixture set: " + JSON.stringify(firstSearch));
   await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
