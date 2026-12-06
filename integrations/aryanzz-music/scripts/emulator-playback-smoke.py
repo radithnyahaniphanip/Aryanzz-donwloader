@@ -18,6 +18,24 @@ STREAM_URL = STREAM_FILE.read_text(encoding="utf-8").strip()
 if not STREAM_URL.startswith("https://api.audius.co/v1/tracks/") or "/stream?" not in STREAM_URL:
     raise SystemExit("Playback QA requires the verified HTTPS Audius stream URL from the live catalogue probe.")
 
+# A second provider is supplied when Openverse reports a declared full-length
+# recording. The Audius catalogue test remains mandatory even if this is absent.
+OPENVERSE_STREAM_URL = ""
+OPENVERSE_TRACK_META = {}
+if len(sys.argv) > 2:
+    openverse_file = Path(sys.argv[2])
+    meta_file = ARTIFACTS / "openverse-track-meta.json"
+    if openverse_file.is_file() and meta_file.is_file():
+        try:
+            candidate_url = openverse_file.read_text(encoding="utf-8").strip()
+            candidate_meta = json.loads(meta_file.read_text(encoding="utf-8"))
+            if candidate_url.startswith("https://") and float(candidate_meta.get("durationSeconds") or 0) > 30:
+                OPENVERSE_STREAM_URL = candidate_url
+                OPENVERSE_TRACK_META = candidate_meta
+        except Exception:
+            OPENVERSE_STREAM_URL = ""
+            OPENVERSE_TRACK_META = {}
+
 def adb(*args, timeout=30, check=True, stdout=subprocess.PIPE):
     result = subprocess.run(
         ["adb", *args],
@@ -338,10 +356,15 @@ stream_button = wait_for_node(hint_fragment="Tambah streaming URL", class_name="
 tap_node(stream_button)
 wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
 
+direct_stream_url = OPENVERSE_STREAM_URL or STREAM_URL
+direct_track_title = str(OPENVERSE_TRACK_META.get("title") or "ARYANZZ_QA_SAMPLE")
+direct_track_artist = str(OPENVERSE_TRACK_META.get("artist") or "Audius_Playback_Test")
+direct_track_title = re.sub(r"[^A-Za-z0-9 ]+", " ", direct_track_title).strip() or "ARYANZZ_QA_SAMPLE"
+direct_track_artist = re.sub(r"[^A-Za-z0-9 ]+", " ", direct_track_artist).strip() or "Openverse_Playback_Test"
 fields = [
-    ("Judul lagu", "ARYANZZ_QA_SAMPLE"),
-    ("Nama artis", "Audius_Playback_Test"),
-    ("URL audio HTTPS", STREAM_URL),
+    ("Judul lagu", direct_track_title),
+    ("Nama artis", direct_track_artist),
+    ("URL audio HTTPS", direct_stream_url),
 ]
 for hint, value in fields:
     root = dump_ui()
@@ -398,5 +421,11 @@ if not playing:
     excerpt = last_dump[-2500:] if last_dump else "No MediaSession output"
     raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified Audius stream.\n" + excerpt)
 
-print("PASS ARYANZZ Music Android full-track playback: verified Audius stream ("
-      + str(round(TRACK_DURATION_SECONDS)) + " seconds) reached PLAYING and position advanced.")
+if OPENVERSE_STREAM_URL:
+    print("PASS ARYANZZ Music Android Openverse full-track playback: "
+          + direct_track_title + " — " + direct_track_artist + " ("
+          + str(round(float(OPENVERSE_TRACK_META.get("durationSeconds") or 0))) 
+          + " seconds) reached PLAYING and position advanced.")
+else:
+    print("PASS ARYANZZ Music Android direct full-track playback: verified Audius stream ("
+          + str(round(TRACK_DURATION_SECONDS)) + " seconds) reached PLAYING and position advanced.")
