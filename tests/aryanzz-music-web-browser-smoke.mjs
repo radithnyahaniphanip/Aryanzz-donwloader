@@ -8,7 +8,7 @@ const modulePath = process.env.PLAYWRIGHT_MODULE;
 assert.ok(modulePath, "PLAYWRIGHT_MODULE must point to the installed Playwright module.");
 const { chromium } = await import(modulePath);
 const publicRoot = fileURLToPath(new URL("../public/", import.meta.url));
-const wav = makeWav(3);
+const wav = makeWav(31);
 const server = createServer(async (req, res) => {
   const requestUrl = new URL(req.url || "/", "http://127.0.0.1");
   const pathname = requestUrl.pathname;
@@ -51,26 +51,36 @@ const json = (data, headers = {}) => ({
 await page.route("https://api.audius.co/**", async route => {
   const url = route.request().url();
   if (url.includes("/stream")) {
+    if (url.includes("/tracks/qa-track-1/stream")) {
+      await route.fulfill({ status: 503, contentType: "text/plain", body: "QA provider outage" });
+      return;
+    }
     await route.fulfill({ status: 200, contentType: "audio/wav", headers: { "access-control-allow-origin": "*" }, body: wav });
     return;
   }
-  const row = (id, title) => ({
-    id, title, is_streamable: true, duration: 3,
+  const row = (id, title, duration = 31) => ({
+    id, title, is_streamable: true, duration,
     user: { name: "Demo Artist", handle: "demo" },
     artwork: { _480x480: "https://images.example.com/cover.jpg" },
     permalink: "/demo/" + id
   });
-  await route.fulfill(json({ data: [row("qa-track-1", "Demo Track One"), row("qa-track-2", "Demo Track Two")] }));
+  await route.fulfill(json({ data: [
+    row("qa-track-1", "Demo Track One"),
+    row("qa-track-2", "Demo Track Two"),
+    row("qa-preview", "Preview Only Audius Track", 30)
+  ] }));
 });
 await page.route("https://discoveryprovider.audius.co/**", route => route.fulfill(json({ data: [] })));
-await page.route("https://api.openverse.org/**", route => route.fulfill(json({
-  results: [{
+await page.route("https://api.openverse.org/**", route => {
+  const query = new URL(route.request().url()).searchParams.get("q") || "";
+  const results = [{
     id: "openverse-demo-track",
     title: "Demo Open License Track",
     creator: "Creative Artist",
     url: "https://media.example.com/openverse-demo.wav",
     foreign_landing_url: "https://example.com/openverse/demo",
     thumbnail: "https://images.example.com/openverse.jpg",
+    duration: 31,
     license: "by",
     license_version: "4.0",
     license_url: "https://creativecommons.org/licenses/by/4.0/",
@@ -81,11 +91,38 @@ await page.route("https://api.openverse.org/**", route => route.fulfill(json({
     creator: "Test Artist",
     url: "https://media.example.com/noncommercial.wav",
     foreign_landing_url: "https://example.com/openverse/noncommercial",
+    duration: 90,
     license: "by-nc",
     license_url: "https://creativecommons.org/licenses/by-nc/4.0/",
     provider: "Openverse"
-  }]
-})));
+  }, {
+    id: "openverse-preview-track",
+    title: "Preview Only Openverse Track",
+    creator: "Test Artist",
+    url: "https://media.example.com/openverse-preview.wav",
+    foreign_landing_url: "https://example.com/openverse/preview",
+    duration: 30,
+    license: "by",
+    license_url: "https://creativecommons.org/licenses/by/4.0/",
+    provider: "Openverse"
+  }];
+  if (query.toLowerCase().includes("demo track one demo artist")) {
+    results.push({
+      id: "openverse-fallback-track",
+      title: "Demo Track One",
+      creator: "Demo Artist",
+      url: "https://media.example.com/openverse-fallback.wav",
+      foreign_landing_url: "https://example.com/openverse/fallback",
+      thumbnail: "https://images.example.com/openverse.jpg",
+      duration: 31,
+      license: "by",
+      license_version: "4.0",
+      license_url: "https://creativecommons.org/licenses/by/4.0/",
+      provider: "Openverse"
+    });
+  }
+  return route.fulfill(json({ results }));
+});
 await page.route("https://media.example.com/**", route => route.fulfill({
   status: 200, contentType: "audio/wav", headers: { "access-control-allow-origin": "*" }, body: wav
 }));
@@ -148,6 +185,8 @@ try {
   console.log("ARYANZZ_MUSIC_FIRST_SEARCH_QA", JSON.stringify({ ...firstSearch, pageErrors: errors }));
   assert.ok(firstSearch.count >= 6 && firstSearch.titles.includes("Demo Track One"),
     "Unified search did not return the expected multi-catalogue fixture set: " + JSON.stringify({ ...firstSearch, pageErrors: errors }));
+  assert.doesNotMatch(firstSearch.titles.join(" "), /Preview Only/i,
+    "Preview-length Audius/Openverse results must not enter the full-track catalogue.");
   const bentoDebug = await page.locator("#results .track-card").first().evaluate(node => ({
     className: node.className,
     gridColumn: getComputedStyle(node).gridColumn,
@@ -164,8 +203,9 @@ try {
   await page.locator("#results .track-card").filter({ hasText: "Demo Track One" }).first().locator(".track-actions button").first().click();
   await page.waitForFunction(() => {
     const audio = document.querySelector("#audioPlayer");
-    return audio && !audio.paused && audio.currentTime > 0.1;
-  }, null, { timeout: 12000 });
+    return audio && !audio.paused && audio.currentTime > 0.1
+      && audio.currentSrc.includes("openverse-fallback.wav");
+  }, null, { timeout: 20000 });
   await page.locator("#loadLyricsButton").click();
   await page.waitForFunction(() => document.querySelectorAll("#lyricsContent .lyric-line").length === 2);
   await page.locator("#panelFavorite").click();
@@ -266,7 +306,7 @@ try {
   assert.doesNotMatch(artistLabels.join(" "), /Audius|Openverse|Internet Archive|Wikimedia|Apple Music|Spotify|YouTube/i,
     "Provider names must not replace artist names.");
   assert.deepEqual(errors, [], "Music preview should not throw browser-side exceptions.");
-  console.log("PASS ARYANZZ Music browser QA: unified catalogue search, direct audio playback, synced lyrics, favorites, history, queue, playlist, official embeds, open-license audio, settings, sleep timer, local audio and mobile layout.");
+  console.log("PASS ARYANZZ Music browser QA: unified catalogue search, full-track preview rejection, exact-title/artist fallback after source failure, direct audio playback, synced lyrics, favorites, history, queue, playlist, official embeds, open-license audio, settings, sleep timer, local audio and mobile layout.");
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
