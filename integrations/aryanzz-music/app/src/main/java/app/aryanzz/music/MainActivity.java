@@ -183,7 +183,7 @@ public final class MainActivity extends ComponentActivity {
 
         @Override
         public void onPlayerError(PlaybackException error) {
-            handleYouTubePlaybackFallback(error);
+            handlePlaybackFallback(error);
         }
     };
 
@@ -931,7 +931,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkSize + 28));
         afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
-        loadArtwork(art, currentTrack.artworkUrl);
+        loadArtwork(art, currentTrack);
 
         TextView title = serifText(currentTrack.title, 24, TEXT, false);
         title.setGravity(Gravity.CENTER);
@@ -1106,7 +1106,7 @@ public final class MainActivity extends ComponentActivity {
         ImageView art = coverView(126);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         card.addView(art);
-        loadArtwork(art, track.artworkUrl);
+        loadArtwork(art, track);
         TextView title = text(track.title, 12, TEXT, true);
         title.setMaxLines(2);
         title.setPadding(0, dp(7), 0, 0);
@@ -1163,7 +1163,7 @@ public final class MainActivity extends ComponentActivity {
             ImageView art = coverView(50);
             art.setScaleType(ImageView.ScaleType.CENTER_CROP);
             item.addView(art);
-            loadArtwork(art, track.artworkUrl);
+            loadArtwork(art, track);
             LinearLayout meta = column();
             meta.setPadding(dp(10), 0, dp(4), 0);
             TextView title = text(track.title, 12, TEXT, true);
@@ -1611,7 +1611,7 @@ public final class MainActivity extends ComponentActivity {
         showPage("now");
     }
 
-    private void handleYouTubePlaybackFallback(PlaybackException error) {
+    private void handlePlaybackFallback(PlaybackException error) {
         if (activityDestroyed || isFinishing() || isDestroyed()
                 || controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
@@ -2039,33 +2039,6 @@ public final class MainActivity extends ComponentActivity {
                 .show();
     }
 
-    private void openProviderInApp(String address, String provider) {
-        if (!InAppOfficialPlayerActivity.isAllowedUrl(address)) {
-            toast("Sumber tidak termasuk daftar layanan yang didukung.");
-            return;
-        }
-        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, provider);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, "");
-        startActivity(intent);
-    }
-
-    private void openOfficialPlayer(MusicTrack track) {
-        if (track == null) return;
-        String address = InAppOfficialPlayerActivity.resolveTrackUrl(
-                track.source, track.sourceUrl, track.id);
-        if (address.isEmpty()) {
-            toast("Pemutar resmi untuk lagu ini belum tersedia.");
-            return;
-        }
-        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, track.title);
-        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, track.artist);
-        startActivity(intent);
-    }
-
     private void openExternalUrl(String address) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
@@ -2102,28 +2075,17 @@ public final class MainActivity extends ComponentActivity {
         if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
             details.append("\n\nTautan sumber: ").append(track.sourceUrl);
         }
-        boolean officialPlayerAvailable = InAppOfficialPlayerActivity.supportsTrack(
-                track.source, track.sourceUrl, track.id);
+        boolean nativePlayable = isNativePlayableTrack(track);
         details.append("\n\nStatus audio: ")
-                .append(!track.playableUrl().isEmpty()
-                        ? "Stream langsung tersedia."
-                        : officialPlayerAvailable
-                        ? "Pemutar resmi tersedia di dalam ARYANZZ."
-                        : "Katalog saja — audio tidak tersedia untuk diputar.");
-        if ("youtube_music".equals(track.source)) {
-            details.append(" Video musik dimuat memakai pemutar resmi YouTube yang disematkan di halaman ARYANZZ. ARYANZZ tidak mengekstrak audio atau mengunduh stream YouTube; dukungan background mengikuti batasan pemutar resmi.");
-        } else if ("apple_catalog".equals(track.source)) {
-            details.append(" Halaman lagu Apple Music dibuka di dalam ARYANZZ. Pemutaran penuh mengikuti akses akun, wilayah, dan ketentuan Apple Music.");
-        }
+                .append(nativePlayable
+                        ? "Audio langsung tersedia di pemutar ARYANZZ."
+                        : "Audio langsung belum tersedia di pemutar ARYANZZ.");
         details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi dari sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
-        AlertDialog.Builder dialog = new AlertDialog.Builder(this)
+        new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
-                .setNegativeButton("Tutup", null);
-        if (InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id)) {
-            dialog.setPositiveButton("Putar resmi di ARYANZZ", (ignored, which) -> openOfficialPlayer(track));
-        }
-        dialog.show();
+                .setPositiveButton("Tutup", null)
+                .show();
     }
 
     private void toggleFavorite(MusicTrack track) {
