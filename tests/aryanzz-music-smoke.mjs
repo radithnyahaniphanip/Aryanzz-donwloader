@@ -130,7 +130,7 @@ assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguo
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("private void handleTrackTap")
   && main.includes("resolvePlayableAlternative(track)")
-  && main.includes("private void findPlayableAlternativeInCatalogues")
+  && main.includes("private MusicTrack findPlayableAlternativeInCatalogues")
   && !main.includes("openOfficialPlayer(")
   && !manifest.includes(".InAppOfficialPlayerActivity"),
   "Catalogue-only tracks must resolve through the native stream pipeline, not a provider website.");
