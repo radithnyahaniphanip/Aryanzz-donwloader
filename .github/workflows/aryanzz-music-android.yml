@@ -25,7 +25,6 @@ on:
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/aryanzz-music-live-smoke.mjs"
       - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
