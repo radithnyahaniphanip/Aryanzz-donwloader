@@ -367,6 +367,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void cancelSearchTasks() {
+        searchGeneration++;
         for (Future<?> task : searchTasks) {
             if (task != null) task.cancel(true);
         }
@@ -385,6 +386,9 @@ public final class MainActivity extends ComponentActivity {
         TextView headline = serifText("Dengarkan musik.", 27, TEXT, true);
         headline.setPadding(0, dp(2), 0, dp(2));
         hero.addView(headline);
+        TextView heroSubtitle = text("Audio langsung · DJ & remix · pemutar native ARYANZZ", 12, MUTED, false);
+        heroSubtitle.setPadding(0, dp(4), 0, 0);
+        hero.addView(heroSubtitle);
         pageView.addView(hero);
 
         LinearLayout actions = row();
@@ -402,6 +406,42 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(actions, actionParams);
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
+
+        TextView genreHeading = serifText("Genre cepat", 21, TEXT, true);
+        genreHeading.setPadding(0, dp(20), 0, dp(6));
+        pageView.addView(genreHeading);
+        HorizontalScrollView genreScroll = new HorizontalScrollView(this);
+        genreScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout genreChips = row();
+        String[][] genres = {
+                {"DJ Remix", "DJ remix"},
+                {"DJ Set", "DJ set"},
+                {"Dangdut Remix", "dangdut remix"},
+                {"Koplo", "dangdut koplo"},
+                {"EDM", "electronic dance music"},
+                {"House", "house DJ mix"},
+                {"Techno", "techno DJ mix"},
+                {"Trance", "trance DJ mix"},
+                {"Breakbeat", "breakbeat DJ mix"},
+                {"Funkot", "funkot remix"},
+                {"Bass Boosted", "bass boosted DJ remix"},
+                {"Nightcore", "nightcore remix"},
+                {"Slowed + Reverb", "slowed reverb remix"},
+                {"Mashup", "DJ mashup"}
+        };
+        for (String[] genre : genres) {
+            TextView chip = pill(genre[0], PANEL, TEXT);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            chip.setContentDescription("Cari genre " + genre[0]);
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(40));
+            chipParams.setMargins(0, 0, dp(8), 0);
+            genreChips.addView(chip, chipParams);
+            chip.setOnClickListener(v -> searchPreset(genre[1]));
+        }
+        genreScroll.addView(genreChips);
+        LinearLayout.LayoutParams genreParams = new LinearLayout.LayoutParams(-1, -2);
+        genreParams.setMargins(0, dp(7), 0, 0);
+        pageView.addView(genreScroll, genreParams);
 
         List<MusicTrack> recentPlayable = new ArrayList<>();
         for (MusicTrack track : library) {
@@ -473,36 +513,6 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams bentoParams = new LinearLayout.LayoutParams(-1, -2);
         bentoParams.setMargins(0, dp(12), 0, 0);
         pageView.addView(bento, bentoParams);
-
-        TextView genreHeading = serifText("Genre & DJ Mix", 21, TEXT, true);
-        genreHeading.setPadding(0, dp(20), 0, dp(6));
-        pageView.addView(genreHeading);
-        HorizontalScrollView genreScroll = new HorizontalScrollView(this);
-        genreScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout genreChips = row();
-        String[][] genres = {
-                {"DJ & Remix", "DJ remix full mix"},
-                {"DJ Set", "DJ set full mix"},
-                {"Dangdut Remix", "dangdut remix"},
-                {"Koplo", "dangdut koplo"},
-                {"EDM", "EDM electronic dance music"},
-                {"House", "house music DJ set"},
-                {"Techno", "techno DJ set"},
-                {"Trance", "trance DJ set"}
-        };
-        for (String[] genre : genres) {
-            TextView chip = pill(genre[0], PANEL, TEXT);
-            chip.setBackground(outlined(PANEL, LINE, 15));
-            chip.setContentDescription("Cari genre " + genre[0]);
-            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(40));
-            chipParams.setMargins(0, 0, dp(8), 0);
-            genreChips.addView(chip, chipParams);
-            chip.setOnClickListener(v -> searchPreset(genre[1]));
-        }
-        genreScroll.addView(genreChips);
-        LinearLayout.LayoutParams genreParams = new LinearLayout.LayoutParams(-1, -2);
-        genreParams.setMargins(0, dp(7), 0, 0);
-        pageView.addView(genreScroll, genreParams);
 
         return pageView;
     }
@@ -648,6 +658,8 @@ public final class MainActivity extends ComponentActivity {
             searchQuery = query.getText().toString().trim();
             if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
             else {
+                cancelSearchTasks();
+                searchLoading = false;
                 searchResults.clear();
                 showPage("search");
             }
@@ -659,6 +671,10 @@ public final class MainActivity extends ComponentActivity {
         });
 
         addSearchGenreChips(view);
+        if (searchQuery.isEmpty()) {
+            view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
+            return view;
+        }
         addOpenverseSourceFilters(view);
 
         view.addView(serifText("Di perangkat", 20, TEXT, true));
@@ -696,7 +712,13 @@ public final class MainActivity extends ComponentActivity {
                 {"EDM", "electronic dance music"},
                 {"House", "house DJ mix"},
                 {"Techno", "techno DJ mix"},
-                {"Trance", "trance DJ mix"}
+                {"Trance", "trance DJ mix"},
+                {"Breakbeat", "breakbeat DJ mix"},
+                {"Funkot", "funkot remix"},
+                {"Bass Boosted", "bass boosted DJ remix"},
+                {"Nightcore", "nightcore remix"},
+                {"Slowed + Reverb", "slowed reverb remix"},
+                {"Mashup", "DJ mashup"}
         };
         for (String[] genre : genres) {
             TextView chip = pill(genre[0], PANEL, TEXT);
