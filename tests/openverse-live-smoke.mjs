@@ -35,9 +35,9 @@ const eligibleTracks = payload.results.filter(item =>
   !/by-nc|by-nd|non.?commercial|no.?derivatives|all rights reserved/i.test(item.license) &&
   typeof item.license_url === "string" && item.license_url.startsWith("https://") &&
   !/\/by-nc\/|\/by-nd\//i.test(item.license_url) &&
-  (!(Number(item.duration) > 0) || Number(item.duration) > 30)
+  (!(Number(item.duration) > 0) || Number(item.duration) > 30000)
 );
-const track = eligibleTracks.find(item => Number(item.duration) > 30) || eligibleTracks[0];
+const track = eligibleTracks.find(item => Number(item.duration) > 30000) || eligibleTracks[0];
 assert.ok(track, "Openverse must return licensed music with a direct media URL and no declared preview-length duration");
 
 const mediaResponse = await fetch(track.url, {
@@ -56,14 +56,15 @@ if (mediaResponse.body) await mediaResponse.body.cancel();
 // emulator so the native player is tested against a second streaming provider.
 // Unknown-duration entries remain valid catalogue results, but are not used
 // for this full-track playback assertion.
-if (Number(track.duration) > 30) {
+if (Number(track.duration) > 30000) {
   mkdirSync("build-artifacts", { recursive: true });
   writeFileSync("build-artifacts/openverse-stream-url.txt", track.url + String.fromCharCode(10));
   writeFileSync("build-artifacts/openverse-track-meta.json", JSON.stringify({
     id: String(track.id || ""),
     title: String(track.title || "Openverse full track"),
     artist: String(track.creator || "Unknown creator"),
-    durationSeconds: Number(track.duration),
+    durationMs: Number(track.duration),
+    durationSeconds: Number(track.duration) / 1000,
     provider: String(track.provider || track.source || "Openverse"),
     license: String(track.license || ""),
     licenseUrl: String(track.license_url || ""),
@@ -78,7 +79,9 @@ console.log(
   "—",
   String(track.creator || "Unknown creator").replace(/[\\r\\n]/g, " ").slice(0, 60),
   "(" + String(track.provider || track.source || "Openverse") + ", " + track.license
-    + ", " + (Number(track.duration) > 0 ? Math.round(Number(track.duration)) + " seconds" : "duration unknown") + ")"
+    + ", " + (Number(track.duration) > 0
+      ? Math.round(Number(track.duration) / 1000) + " seconds"
+      : "duration unknown") + ")"
 );
 
 // Verify that Openverse accepts the source filters used by the app's
