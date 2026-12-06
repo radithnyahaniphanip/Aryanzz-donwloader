@@ -238,7 +238,10 @@ assert.ok(shazam.includes("https://www.shazam.com/services/charts/csv/top-200/wo
 assert.ok(shazam.includes("parseCsv"));
 assert.ok(shazam.includes("AppleMusicSource.topCharts"));
 assert.ok(shazam.includes("X-Shazam-Platform"));
-assert.ok(apple.includes("https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json"));
+assert.ok(apple.includes("https://rss.marketingtools.apple.com/api/v2/")
+  && apple.includes('new String[]{"id", "us"}')
+  && apple.includes("Apple Music Top 50 Indonesia")
+  && apple.includes("Apple Music Top 50 US"));
 assert.ok(apple.includes("Apple Music Top 50 Indonesia"));
 assert.ok(!searchPage.includes("Sumber terbuka")
   && !searchPage.includes("Jamendo")
