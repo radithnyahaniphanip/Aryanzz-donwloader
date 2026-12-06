@@ -181,6 +181,10 @@ assert.ok(!main.includes('"Shazam Charts"')
 assert.ok(!youtube.includes('meaningful.isEmpty() ? "YouTube Music"')
   && !wikimedia.includes('"Kontributor Wikimedia Commons"'),
   "Missing artist metadata must use a neutral label rather than a provider name.");
+assert.ok(youtube.includes("isGenericMetadataLabel(item)")
+  && youtube.includes('normalized.equals("song")')
+  && !youtube.includes("visible official embedded player"),
+  "YouTube catalogue metadata must filter generic media-type labels and stay metadata-only.");
 assert.ok(apple.includes("https://itunes.apple.com/search"));
 assert.ok(apple.includes("&entity=song&country="));
 assert.ok(apple.includes('"apple_catalog"'));
