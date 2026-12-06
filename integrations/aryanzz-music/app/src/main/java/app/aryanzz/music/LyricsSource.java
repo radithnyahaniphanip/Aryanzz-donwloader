@@ -93,7 +93,45 @@ public final class LyricsSource {
                     && normalize(best.title).equals(normalize(track.title))
                     && !best.syncedLyrics.trim().isEmpty()) return best;
         }
-        return best;
+        if (best != null) return best;
+
+        // DJ uploads often credit the remixer/uploader instead of the original
+        // singer. For version-tagged titles only, use the public Apple catalogue
+        // as metadata to identify one unambiguous original artist, then query
+        // LRCLIB again. This does not use Apple's preview URL for playback.
+        if (titleVariants.size() > 1) {
+            try {
+                String baseTitle = titleVariants.get(1);
+                List<MusicTrack> catalogueMatches = AppleMusicSource.search(baseTitle, 10);
+                MusicTrack officialMatch = null;
+                String uniqueArtist = "";
+                boolean ambiguous = false;
+                for (MusicTrack candidate : catalogueMatches) {
+                    if (candidate == null
+                            || !normalize(candidate.title).equals(normalize(baseTitle))
+                            || candidate.artist.trim().isEmpty()) continue;
+                    String artist = normalize(candidate.artist);
+                    if (uniqueArtist.isEmpty()) {
+                        uniqueArtist = artist;
+                        officialMatch = candidate;
+                    } else if (!uniqueArtist.equals(artist)) {
+                        ambiguous = true;
+                        break;
+                    }
+                }
+                if (!ambiguous && officialMatch != null) {
+                    MusicTrack originalRecording = new MusicTrack(
+                            officialMatch.id, officialMatch.title, officialMatch.artist,
+                            officialMatch.album, officialMatch.artworkUrl, "",
+                            "lyrics_metadata", "", officialMatch.durationMs, false
+                    );
+                    return find(originalRecording);
+                }
+            } catch (Exception metadataError) {
+                // Lyrics remain unavailable rather than guessing an original artist.
+            }
+        }
+        return null;
     }
 
     /**
