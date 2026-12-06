@@ -25,7 +25,9 @@ const eligibleTracks = payload.results.filter(item =>
   typeof item.url === "string" && item.url.startsWith("https://") &&
   typeof item.foreign_landing_url === "string" && item.foreign_landing_url.startsWith("https://") &&
   typeof item.license === "string" && item.license.length > 0 &&
+  !/by-nc|by-nd|non.?commercial|no.?derivatives|all rights reserved/i.test(item.license) &&
   typeof item.license_url === "string" && item.license_url.startsWith("https://") &&
+  !/\/by-nc\/|\/by-nd\//i.test(item.license_url) &&
   (!(Number(item.duration) > 0) || Number(item.duration) > 30)
 );
 const track = eligibleTracks.find(item => Number(item.duration) > 30) || eligibleTracks[0];
