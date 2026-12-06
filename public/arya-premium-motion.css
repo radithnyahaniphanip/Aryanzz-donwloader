@@ -171,7 +171,7 @@ button:active,.primary:active,.tag:active,.cta:active{transform:scale(.975)}
   background:linear-gradient(145deg,rgba(17,28,20,.94),rgba(6,12,8,.96))!important;
 }
 .youtube-thumbnail{border:1px solid var(--arya-line)!important;border-radius:15px!important}
-.progress-track,[role=progressbar]{overflow:hidden;border-radius:999px!important;background:rgba(255,255,255,.09)!important}
+.progress-track,[role=progressbar]{position:relative;overflow:hidden;border-radius:999px!important;background:rgba(255,255,255,.09)!important}
 .progress-track>*{border-radius:inherit!important;background:linear-gradient(90deg,#1ca95a,#72f4a4)!important}
 .progress-track:after{content:"";display:block;position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.24) 50%,transparent 65%);animation:aryaProgressShine 2.4s linear infinite}
 #downloadResult[hidden]{display:none!important}
