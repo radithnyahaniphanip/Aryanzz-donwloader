@@ -47,6 +47,32 @@ async function probeFormat(format, info) {
     signatureValid: result.data.signatureValid === true
   };
 }
+async function fetchVerifiedRange(target, start, end, total) {
+  const expected = end - start + 1;
+  let response = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await fetch(target, {
+      headers: { Range: "bytes=" + start + "-" + end },
+      cache: "no-store",
+      signal: timeout(45000)
+    });
+    if (response.status === 206) break;
+    const status = response.status;
+    const data = await response.json().catch(() => ({}));
+    if (![429, 500, 502, 503, 504].includes(status) || attempt === 2) {
+      throw new Error("Range " + start + "-" + end + " HTTP " + status + ": " + String(data.error || "Range download failed").slice(0, 180));
+    }
+    await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+  }
+  if (!response || response.status !== 206) throw new Error("Provider did not return a valid byte range.");
+  const expectedRange = "bytes " + start + "-" + end + "/" + total;
+  const actualRange = response.headers.get("content-range") || "";
+  if (actualRange !== expectedRange) throw new Error("Provider returned Content-Range " + actualRange + "; expected " + expectedRange + ".");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length !== expected) throw new Error("Provider returned an incomplete media chunk.");
+  return bytes;
+}
+
 async function downloadTrack(format, info, maxBytes) {
   // Mirror the browser downloader: media providers may allow a 1 MiB range
   // request while rejecting a single un-ranged full-file request.
@@ -70,27 +96,21 @@ async function downloadTrack(format, info, maxBytes) {
       const item = queue[next++];
       if (!item) return;
       try {
-        let response = null;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          response = await fetch(target, {
-            headers: { Range: "bytes=" + item.start + "-" + item.end },
-            cache: "no-store",
-            signal: timeout(45000)
-          });
-          if (response.status === 206) break;
-          const status = response.status;
-          const data = await response.json().catch(() => ({}));
-          if (![429, 500, 502, 503, 504].includes(status) || attempt === 2) {
-            throw new Error("Range " + item.start + "-" + item.end + " HTTP " + status + ": " + String(data.error || "Range download failed").slice(0, 180));
+        let bytes;
+        try {
+          bytes = await fetchVerifiedRange(target, item.start, item.end, total);
+        } catch (error) {
+          const status = Number(String(error?.message || "").match(/HTTP\s*(\d+)/i)?.[1] || 0);
+          if (![429, 500, 502, 503, 504].includes(status)) throw error;
+          const fallbackChunk = 256 * 1024;
+          const parts = [];
+          for (let subStart = item.start; subStart <= item.end; subStart += fallbackChunk) {
+            const subEnd = Math.min(item.end, subStart + fallbackChunk - 1);
+            parts.push(await fetchVerifiedRange(target, subStart, subEnd, total));
           }
-          await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
+          bytes = Buffer.concat(parts);
         }
-        if (!response || response.status !== 206) throw new Error("Provider did not return a valid byte range.");
-        const expectedRange = "bytes " + item.start + "-" + item.end + "/" + total;
-        const actualRange = response.headers.get("content-range") || "";
-        if (actualRange !== expectedRange) throw new Error("Provider returned Content-Range " + actualRange + "; expected " + expectedRange + ".");
-        const bytes = Buffer.from(await response.arrayBuffer());
-        if (bytes.length !== item.expected) throw new Error("Provider returned an incomplete media chunk.");
+        if (bytes.length !== item.expected) throw new Error("Provider returned an incomplete assembled media chunk.");
         chunks[item.index] = bytes;
       } catch (error) {
         failure = error;
