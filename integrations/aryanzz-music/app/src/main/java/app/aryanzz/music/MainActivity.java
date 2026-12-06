@@ -960,7 +960,7 @@ public final class MainActivity extends ComponentActivity {
         }
         // Search the two large open-audio collections directly as a second pass.
         // These still return only openly licensed media URLs; no preview is promoted.
-        for (String openSource : new String[]{"jamendo", "soundcloud"}) {
+        for (String openSource : new String[]{"jamendo", "freesound"}) {
             try {
                 MusicTrack match = findSameTitleOpenverseTrack(
                         requested, OpenverseSource.search(query, 10, openSource));
@@ -1585,7 +1585,7 @@ public final class MainActivity extends ComponentActivity {
             // Openverse is a federated index. Query its Jamendo and SoundCloud
             // collections explicitly as well so licensed full-length matches
             // have a better chance of surfacing near the top of unified search.
-            for (String openSource : new String[]{"jamendo", "soundcloud"}) {
+            for (String openSource : new String[]{"jamendo", "freesound"}) {
                 try {
                     tracks.addAll(OpenverseSource.search(query.trim(), 10, openSource));
                 } catch (Exception sourceError) {
