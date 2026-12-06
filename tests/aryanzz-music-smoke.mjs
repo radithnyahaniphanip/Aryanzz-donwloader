@@ -158,7 +158,8 @@ assert.ok(musicbrainz.includes("https://musicbrainz.org/ws/2/recording/")
   "MusicBrainz must provide rate-limited recording metadata and artwork without inventing an audio stream.");
 assert.ok(main.includes("DeezerSource.topCharts(30)")
   && main.includes("completedSources.incrementAndGet() >= 7")
-  && main.includes("completedSources[0] >= 8"),
+  && main.includes("expectedSources, boolean morePage") 
+  && main.includes("publishSearchResults(requestId, tracks, collections, completedSources, 8, false)"),
   "Home charts and unified search completion counts must include the added catalogues.");
 assert.ok(catalogueExpansionSmoke.includes("api.deezer.com/search")
   && catalogueExpansionSmoke.includes("musicbrainz.org/ws/2/recording/")
@@ -207,7 +208,7 @@ assert.ok(main.includes('"wikimedia_commons"'));
 assert.ok(main.includes("completedSources.incrementAndGet() >= 7")
   && main.includes("ShazamSource.discoverCharts(20)"),
   "The home popular section must include the Indonesia music charts and wait for all seven discovery tasks.");
-assert.ok(main.includes("completedSources[0] >= 8"));
+assert.ok(main.includes("completedSources[0] >= expectedSources"));
 assert.ok(wikimedia.includes("commons.wikimedia.org/w/api.php"));
 assert.ok(wikimedia.includes("iiprop=url%7Cextmetadata"));
 assert.ok(wikimedia.includes("creativecommons.org/licenses/by/"));
