@@ -389,6 +389,20 @@ assert.ok(!main.includes('"Spotify", "https://open.spotify.com/search/"')
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
 assert.ok(workflow.includes("lyrics-live-smoke.mjs"));
+const lyricsLiveSmoke = readFileSync(new URL("../tests/lyrics-live-smoke.mjs", import.meta.url), "utf8");
+assert.ok(lyricsLiveSmoke.includes("Blinding Lights")
+  && lyricsLiveSmoke.includes("Shape of You")
+  && lyricsLiveSmoke.includes("Flowers")
+  && lyricsLiveSmoke.includes("DJ Remix")
+  && lyricsLiveSmoke.includes("multiple different tracks"),
+  "Live lyrics QA must test multiple tracks and a DJ/remix title alias, not one fixed song.");
+assert.ok(liveSmoke.includes("Number(item.duration) > 30")
+  && liveSmoke.includes("Audius QA must select a full-length track")
+  && playbackSmoke.includes("TRACK_DURATION_SECONDS <= 30")
+  && playbackSmoke.includes("full-track playback"),
+  "Live catalogue and Android playback QA must reject 30-second previews.");
+assert.ok(workflow.includes("openverse-live-smoke.mjs")
+  && workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(!main.includes("youtube-nocookie.com/embed/")
   && !main.includes("setMediaPlaybackRequiresUserGesture(true)")
   && !main.includes("openOfficialPlayer("),
