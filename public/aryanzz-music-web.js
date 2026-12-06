@@ -1,0 +1,468 @@
+
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const audio = $('musicAudio');
+  if (!audio) return;
+
+  const state = {
+    results: [], queue: [], index: -1, current: null,
+    favorites: new Set(readFavorites()), lyrics: [], lyricNodes: [],
+    searching: false, searchToken: 0, repeat: false, shuffle: false
+  };
+
+  function readFavorites() {
+    try { return JSON.parse(localStorage.getItem('aryanzz.music.favorites') || '[]'); }
+    catch (_) { return []; }
+  }
+  function saveFavorites() {
+    try { localStorage.setItem('aryanzz.music.favorites', JSON.stringify(Array.from(state.favorites))); }
+    catch (_) {}
+  }
+  function cleanText(value, fallback) {
+    const text = String(value == null ? '' : value).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+    return text || fallback || '';
+  }
+  function safeHttps(value) {
+    try { const url = new URL(String(value || '')); return url.protocol === 'https:' ? url.href : ''; }
+    catch (_) { return ''; }
+  }
+  function normalize(value) {
+    return cleanText(value, '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function durationText(seconds) {
+    const n = Math.max(0, Math.floor(Number(seconds) || 0));
+    return Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+  }
+  function trackKey(track) { return track.source + ':' + track.id; }
+  function setStatus(message) { $('musicStatus').textContent = message; }
+  function setBusy(busy) {
+    state.searching = busy;
+    $('musicSearchButton').disabled = busy;
+    $('musicSearchButton').textContent = busy ? 'Mencari…' : 'Cari musik';
+  }
+  function imageFor(track) {
+    return safeHttps(track.artwork) || '';
+  }
+  function makeTrack(data) {
+    return {
+      id: String(data.id || ''),
+      title: cleanText(data.title, 'Tanpa judul'),
+      artist: cleanText(data.artist, 'Artis tidak diketahui'),
+      album: cleanText(data.album, ''),
+      artwork: safeHttps(data.artwork),
+      streamUrl: safeHttps(data.streamUrl),
+      source: data.source,
+      sourceUrl: safeHttps(data.sourceUrl),
+      duration: Number(data.duration) || 0,
+      license: cleanText(data.license, ''),
+      licenseUrl: safeHttps(data.licenseUrl),
+      attribution: cleanText(data.attribution, '')
+    };
+  }
+  async function getJson(url, timeoutMs) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs || 16000);
+    try {
+      const response = await fetch(url, { headers: { accept: 'application/json' }, signal: controller.signal, cache: 'no-store' });
+      if (!response.ok) throw new Error('HTTP ' + response.status);
+      return await response.json();
+    } finally { clearTimeout(timer); }
+  }
+  async function searchAudius(query) {
+    const hosts = ['https://api.audius.co/v1', 'https://discoveryprovider.audius.co/v1'];
+    for (const host of hosts) {
+      try {
+        const url = new URL(host + '/tracks/search');
+        url.searchParams.set('query', query);
+        url.searchParams.set('limit', '25');
+        url.searchParams.set('sort_method', 'relevant');
+        url.searchParams.set('app_name', 'ARYANZZMusic');
+        const payload = await getJson(url.href, 18000);
+        const items = Array.isArray(payload.data) ? payload.data : [];
+        const tracks = items.filter(item => item && item.id && item.is_streamable !== false && Number(item.duration) > 30)
+          .map(item => makeTrack({
+            id: item.id, title: item.title, artist: item.user && item.user.name,
+            album: item.album && item.album.title,
+            artwork: item.artwork && (item.artwork['480x480'] || item.artwork['150x150'] || item.artwork['1000x1000']),
+            streamUrl: host + '/tracks/' + encodeURIComponent(item.id) + '/stream?app_name=ARYANZZMusic',
+            source: 'audius', sourceUrl: item.permalink, duration: item.duration,
+            license: 'Hak dan ketersediaan mengikuti kreator Audius', attribution: item.user && item.user.name
+          }));
+        if (tracks.length) return tracks;
+      } catch (_) {}
+    }
+    return [];
+  }
+  function openverseLicenseAllowed(item) {
+    const license = String(item.license || '').toLowerCase();
+    const url = String(item.license_url || '').toLowerCase();
+    if (license.includes('nc') || license.includes('nd') || url.includes('/by-nc') || url.includes('/by-nd')) return false;
+    return ['cc0', 'publicdomain', 'by', 'by-sa'].includes(license) ||
+      url.includes('creativecommons.org/publicdomain/') ||
+      url.includes('creativecommons.org/licenses/by/') ||
+      url.includes('creativecommons.org/licenses/by-sa/');
+  }
+  async function searchOpenverse(query) {
+    const url = new URL('https://api.openverse.org/v1/audio/');
+    url.searchParams.set('q', query);
+    url.searchParams.set('category', 'music');
+    url.searchParams.set('filter_dead', 'true');
+    url.searchParams.set('page', '1');
+    url.searchParams.set('page_size', '20');
+    const payload = await getJson(url.href, 18000);
+    const rows = Array.isArray(payload.results) ? payload.results : [];
+    return rows.filter(item => item && item.id && item.title && Number(item.duration) > 30 &&
+      safeHttps(item.url) && safeHttps(item.foreign_landing_url) && safeHttps(item.license_url) && openverseLicenseAllowed(item))
+      .map(item => makeTrack({
+        id: item.id, title: item.title, artist: item.creator, artwork: item.thumbnail,
+        streamUrl: item.url, source: 'openverse', sourceUrl: item.foreign_landing_url,
+        duration: item.duration, license: String(item.license || '').toUpperCase() + (item.license_version ? ' ' + item.license_version : ''),
+        licenseUrl: item.license_url, attribution: item.attribution
+      }));
+  }
+  function archiveLicenseAllowed(value) {
+    const url = String(Array.isArray(value) ? value[0] || '' : value || '').toLowerCase().replace(/^http:/, 'https:');
+    return (url.startsWith('https://creativecommons.org/licenses/by/') || url.startsWith('https://creativecommons.org/licenses/by-sa/') ||
+      url.startsWith('https://creativecommons.org/publicdomain/')) && !url.includes('/by-nc') && !url.includes('/by-nd');
+  }
+  async function searchArchive(query) {
+    const safe = query.replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6);
+    if (!safe.length) return [];
+    const clauses = safe.map(term => '(title:"' + term + '" OR creator:"' + term + '" OR subject:"' + term + '")').join(' AND ');
+    const url = new URL('https://archive.org/advancedsearch.php');
+    url.searchParams.set('q', 'mediatype:audio AND licenseurl:http* AND (' + clauses + ')');
+    ['identifier','title','creator','licenseurl','access-restricted-item'].forEach(field => url.searchParams.append('fl[]', field));
+    url.searchParams.set('rows', '12');
+    url.searchParams.set('page', '1');
+    url.searchParams.append('sort[]', 'downloads desc');
+    url.searchParams.set('output', 'json');
+    const payload = await getJson(url.href, 20000);
+    const docs = payload && payload.response && Array.isArray(payload.response.docs) ? payload.response.docs : [];
+    const selected = [];
+    for (const item of docs.slice(0, 8)) {
+      if (!item.identifier || !item.title || !archiveLicenseAllowed(item.licenseurl) || item['access-restricted-item'] === true) continue;
+      try {
+        const meta = await getJson('https://archive.org/metadata/' + encodeURIComponent(item.identifier) + '/files?start=0&count=80', 14000);
+        const files = Array.isArray(meta.result) ? meta.result : (Array.isArray(meta.files) ? meta.files : []);
+        const file = files.find(entry => {
+          const name = String(entry.name || '').toLowerCase();
+          return !['true','1','yes'].includes(String(entry.private || 'false').toLowerCase()) &&
+            /\.(mp3|m4a|ogg|oga|opus|flac|wav)$/.test(name) &&
+            !/encrypted|metadata|thumbnail/i.test(String(entry.format || ''));
+        });
+        if (!file) continue;
+        const fileName = String(file.name || '');
+        const length = Number(file.length) || 0;
+        if (length <= 30) continue;
+        selected.push(makeTrack({
+          id: item.identifier + ':' + fileName, title: item.title,
+          artist: Array.isArray(item.creator) ? item.creator.join(', ') : item.creator,
+          artwork: 'https://archive.org/services/img/' + encodeURIComponent(item.identifier),
+          streamUrl: 'https://archive.org/download/' + encodeURIComponent(item.identifier) + '/' + encodeURIComponent(fileName),
+          source: 'internet_archive', sourceUrl: 'https://archive.org/details/' + encodeURIComponent(item.identifier),
+          duration: length, license: String(Array.isArray(item.licenseurl) ? item.licenseurl[0] : item.licenseurl),
+          licenseUrl: String(Array.isArray(item.licenseurl) ? item.licenseurl[0] : item.licenseurl)
+        }));
+      } catch (_) {}
+    }
+    return selected;
+  }
+  function metadataValue(metadata, key) {
+    const item = metadata && metadata[key];
+    return cleanText(item && (item.value || item), '');
+  }
+  function commonsLicenseAllowed(name, url) {
+    const n = String(name || '').toLowerCase(), u = String(url || '').toLowerCase();
+    if (n.includes('noncommercial') || n.includes('no derivatives') || u.includes('/by-nc') || u.includes('/by-nd')) return false;
+    return n.includes('cc0') || n.includes('public domain') || n.includes('cc by') || n.includes('cc by-sa') ||
+      u.includes('creativecommons.org/licenses/by/') || u.includes('creativecommons.org/licenses/by-sa/') ||
+      u.includes('creativecommons.org/publicdomain/');
+  }
+  async function searchWikimedia(query) {
+    const url = new URL('https://commons.wikimedia.org/w/api.php');
+    url.searchParams.set('action', 'query');
+    url.searchParams.set('format', 'json');
+    url.searchParams.set('origin', '*');
+    url.searchParams.set('generator', 'search');
+    url.searchParams.set('gsrsearch', 'filetype:audio ' + query);
+    url.searchParams.set('gsrnamespace', '6');
+    url.searchParams.set('gsrlimit', '25');
+    url.searchParams.set('prop', 'imageinfo');
+    url.searchParams.set('iiprop', 'url|extmetadata');
+    const payload = await getJson(url.href, 18000);
+    const pages = payload && payload.query && payload.query.pages ? Object.values(payload.query.pages) : [];
+    return pages.flatMap(page => {
+      const info = page.imageinfo && page.imageinfo[0];
+      if (!info || !safeHttps(info.url) || !/\.(mp3|ogg|oga|opus|flac|wav)$/i.test(info.url)) return [];
+      const meta = info.extmetadata || {};
+      const license = metadataValue(meta, 'LicenseShortName');
+      const licenseUrl = safeHttps(metadataValue(meta, 'LicenseUrl'));
+      if (!licenseUrl || !commonsLicenseAllowed(license, licenseUrl)) return [];
+      const title = metadataValue(meta, 'ObjectName') || String(page.title || '').replace(/^File:/i, '');
+      return [makeTrack({
+        id: String(page.pageid || info.url), title, artist: metadataValue(meta, 'Artist') || metadataValue(meta, 'Credit') || 'Kontributor Wikimedia Commons',
+        artwork: '', streamUrl: info.url, source: 'wikimedia_commons',
+        sourceUrl: 'https://commons.wikimedia.org/?curid=' + encodeURIComponent(page.pageid),
+        license, licenseUrl, attribution: metadataValue(meta, 'Credit')
+      })];
+    });
+  }
+  function renderResults() {
+    const host = $('musicResults');
+    host.replaceChildren();
+    $('musicCount').textContent = state.results.length + ' hasil';
+    if (!state.results.length) {
+      const empty = document.createElement('div');
+      empty.className = 'music-empty';
+      empty.textContent = 'Belum ada audio full-length yang dapat diputar dari sumber yang tersedia. Coba judul atau artis lain.';
+      host.append(empty);
+      return;
+    }
+    state.results.forEach((track, index) => {
+      const row = document.createElement('article');
+      row.className = 'music-track';
+      const img = document.createElement('img');
+      img.className = 'music-cover';
+      img.alt = '';
+      img.src = imageFor(track) || 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Crect width=%2280%22 height=%2280%22 rx=%2214%22 fill=%22%23182b48%22/%3E%3Ctext x=%2240%22 y=%2250%22 text-anchor=%22middle%22 font-size=%2232%22 fill=%22%2362e2d8%22%3E%E2%99%AB%3C/text%3E%3C/svg%3E';
+      const copy = document.createElement('div');
+      copy.className = 'music-track-copy';
+      const title = document.createElement('div');
+      title.className = 'music-track-title';
+      title.textContent = track.title;
+      const meta = document.createElement('div');
+      meta.className = 'music-track-meta';
+      meta.textContent = track.artist + ' · ' + (track.duration ? durationText(track.duration) : 'durasi tidak tersedia');
+      const license = document.createElement('div');
+      license.className = 'music-license';
+      license.textContent = track.license ? track.license : 'Sumber: ' + track.source.replace(/_/g, ' ');
+      copy.append(title, meta, license);
+      const actions = document.createElement('div');
+      actions.className = 'music-track-actions';
+      const favorite = document.createElement('button');
+      favorite.className = 'favorite';
+      favorite.type = 'button';
+      favorite.textContent = state.favorites.has(trackKey(track)) ? '♥' : '♡';
+      favorite.setAttribute('aria-label', 'Simpan favorit');
+      favorite.addEventListener('click', () => toggleFavorite(track));
+      const play = document.createElement('button');
+      play.className = 'play';
+      play.type = 'button';
+      play.textContent = '▶';
+      play.setAttribute('aria-label', 'Putar ' + track.title);
+      play.addEventListener('click', () => playTrack(track, index));
+      actions.append(favorite, play);
+      row.append(img, copy, actions);
+      host.append(row);
+    });
+  }
+  function toggleFavorite(track) {
+    const key = trackKey(track);
+    if (state.favorites.has(key)) state.favorites.delete(key); else state.favorites.add(key);
+    saveFavorites();
+    renderResults();
+    if (state.current && trackKey(state.current) === key) $('musicFavoriteButton').textContent = state.favorites.has(key) ? '♥' : '♡';
+  }
+  function updatePlayer() {
+    const track = state.current;
+    $('musicNowTitle').textContent = track ? track.title : 'Belum ada lagu diputar';
+    $('musicNowArtist').textContent = track ? track.artist : 'Pilih lagu dari hasil pencarian';
+    $('musicMiniTitle').textContent = track ? track.title : 'Aryanzz Music';
+    $('musicMiniArtist').textContent = track ? track.artist : 'Pemutar musik';
+    const cover = imageFor(track || {});
+    $('musicNowArt').src = cover || $('musicNowArt').dataset.placeholder;
+    $('musicMiniCover').src = cover || $('musicMiniCover').dataset.placeholder;
+    $('musicFavoriteButton').textContent = track && state.favorites.has(trackKey(track)) ? '♥' : '♡';
+    $('musicNowSource').textContent = track ? 'Sumber: ' + track.source.replace(/_/g, ' ') : 'Streaming legal dan file audio milik sendiri';
+    $('musicSourceLink').href = track && track.sourceUrl ? track.sourceUrl : '#';
+    $('musicLicenseLink').href = track && track.licenseUrl ? track.licenseUrl : '#';
+    $('musicAttribution').textContent = track ? (track.attribution || track.license || 'Periksa halaman sumber untuk detail hak penggunaan.') : '';
+    $('musicAttributionBox').hidden = !track;
+    $('musicPlayButton').textContent = audio.paused ? '▶' : 'Ⅱ';
+    $('musicMiniPlay').textContent = audio.paused ? '▶' : 'Ⅱ';
+  }
+  function updateProgress() {
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const current = Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    $('musicProgress').max = duration || 1;
+    $('musicProgress').value = Math.min(current, duration || 1);
+    $('musicElapsed').textContent = durationText(current);
+    $('musicDuration').textContent = durationText(duration);
+    syncLyrics(current * 1000);
+  }
+  function parseLyrics(source) {
+    const lines = [];
+    String(source || '').split(/\r?\n/).forEach(line => {
+      const stamps = Array.from(line.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g));
+      const text = line.replace(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g, '').trim();
+      if (!text) return;
+      stamps.forEach(match => {
+        const fraction = String(match[3] || '0');
+        const millis = fraction.length === 1 ? Number(fraction) * 100 : fraction.length === 2 ? Number(fraction) * 10 : Number(fraction);
+        lines.push({ time: (Number(match[1]) * 60 + Number(match[2])) * 1000 + millis, text });
+      });
+    });
+    return lines.sort((a, b) => a.time - b.time);
+  }
+  async function loadLyrics(track) {
+    state.lyrics = [];
+    $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
+    const exact = new URL('https://lrclib.net/api/get');
+    exact.searchParams.set('track_name', track.title);
+    exact.searchParams.set('artist_name', track.artist);
+    if (track.album) exact.searchParams.set('album_name', track.album);
+    if (track.duration) exact.searchParams.set('duration', String(Math.round(track.duration)));
+    let item = null;
+    try {
+      const response = await fetch(exact.href, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+      if (response.ok) item = await response.json();
+    } catch (_) {}
+    if (!item) {
+      try {
+        const search = new URL('https://lrclib.net/api/search');
+        search.searchParams.set('q', track.title + ' ' + track.artist);
+        const response = await fetch(search.href, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+        if (response.ok) {
+          const rows = await response.json();
+          item = (Array.isArray(rows) ? rows : []).find(candidate =>
+            normalize(candidate.trackName) === normalize(track.title) &&
+            normalize(candidate.artistName) === normalize(track.artist) &&
+            (!track.duration || !candidate.duration || Math.abs(Number(candidate.duration) - track.duration) <= 6)
+          ) || null;
+        }
+      } catch (_) {}
+    }
+    if (!item) { $('musicLyricsLines').textContent = 'Lirik yang cocok belum tersedia.'; return; }
+    const synced = parseLyrics(item.syncedLyrics);
+    if (synced.length) {
+      state.lyrics = synced;
+      renderLyrics();
+    } else if (item.plainLyrics) {
+      $('musicLyricsLines').textContent = item.plainLyrics;
+    } else $('musicLyricsLines').textContent = 'Lirik yang cocok belum tersedia.';
+  }
+  function renderLyrics() {
+    const host = $('musicLyricsLines');
+    host.replaceChildren();
+    state.lyricNodes = state.lyrics.map(line => {
+      const node = document.createElement('p');
+      node.className = 'music-lyric-line';
+      node.textContent = line.text;
+      host.append(node);
+      return node;
+    });
+  }
+  function syncLyrics(time) {
+    if (!state.lyrics.length) return;
+    let active = -1;
+    for (let i = 0; i < state.lyrics.length; i++) {
+      if (state.lyrics[i].time <= time) active = i; else break;
+    }
+    state.lyricNodes.forEach((node, i) => {
+      const on = i === active;
+      node.classList.toggle('active', on);
+      if (on && node.parentElement) node.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  }
+  async function playTrack(track, index) {
+    if (!track || !track.streamUrl) return;
+    state.queue = state.results.slice();
+    state.index = index;
+    state.current = track;
+    updatePlayer();
+    $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
+    audio.src = track.streamUrl;
+    audio.load();
+    try {
+      await audio.play();
+      updatePlayer();
+      loadLyrics(track);
+      if ('mediaSession' in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.title, artist: track.artist, album: track.album || 'ARYANZZ Music',
+          artwork: imageFor(track) ? [{ src: imageFor(track), sizes: '512x512', type: 'image/jpeg' }] : []
+        });
+        navigator.mediaSession.setActionHandler('play', () => audio.play());
+        navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+        navigator.mediaSession.setActionHandler('previoustrack', previousTrack);
+        navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+      }
+    } catch (error) {
+      setStatus('Stream tidak dapat diputar: ' + cleanText(error.message, 'sumber sedang tidak tersedia') + '. Coba lagu lain.');
+    }
+  }
+  function nextTrack() {
+    if (!state.queue.length) return;
+    let next = state.shuffle ? Math.floor(Math.random() * state.queue.length) : state.index + 1;
+    if (next >= state.queue.length) next = state.repeat ? 0 : -1;
+    if (next < 0) { audio.pause(); return; }
+    state.index = next;
+    playTrack(state.queue[next], next);
+  }
+  function previousTrack() {
+    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    if (!state.queue.length) return;
+    let previous = state.index - 1;
+    if (previous < 0) previous = state.repeat ? state.queue.length - 1 : 0;
+    state.index = previous;
+    playTrack(state.queue[previous], previous);
+  }
+  async function runSearch() {
+    if (state.searching) return;
+    const query = cleanText($('musicSearch').value, '');
+    if (!query) { setStatus('Masukkan judul lagu atau nama artis.'); return; }
+    const token = ++state.searchToken;
+    setBusy(true);
+    setStatus('Mencari lagu yang memiliki stream full-length…');
+    $('musicResults').innerHTML = '<div class="music-empty">Menghubungkan katalog musik…</div>';
+    const tasks = await Promise.allSettled([searchAudius(query), searchOpenverse(query), searchArchive(query), searchWikimedia(query)]);
+    if (token !== state.searchToken) return;
+    const results = [];
+    tasks.forEach(result => { if (result.status === 'fulfilled' && Array.isArray(result.value)) results.push(...result.value); });
+    const seen = new Set();
+    state.results = results.filter(track => {
+      const key = normalize(track.title) + '|' + normalize(track.artist);
+      if (!track.streamUrl || seen.has(key)) return false;
+      seen.add(key); return true;
+    }).sort((a, b) => {
+      const rank = { audius: 0, openverse: 1, internet_archive: 2, wikimedia_commons: 3 };
+      return (rank[a.source] || 9) - (rank[b.source] || 9);
+    });
+    renderResults();
+    const count = state.results.length;
+    setStatus(count ? count + ' audio full-length ditemukan. Pilih lagu untuk memutar.' :
+      'Belum ada stream full-length yang cocok. Katalog komersial tidak akan disamarkan sebagai file audio.');
+    setBusy(false);
+  }
+  $('musicSearchButton').addEventListener('click', runSearch);
+  $('musicSearch').addEventListener('keydown', event => { if (event.key === 'Enter') runSearch(); });
+  $('musicPlayButton').addEventListener('click', () => audio.paused ? audio.play().catch(() => {}) : audio.pause());
+  $('musicMiniPlay').addEventListener('click', () => audio.paused ? audio.play().catch(() => {}) : audio.pause());
+  $('musicNext').addEventListener('click', nextTrack);
+  $('musicPrevious').addEventListener('click', previousTrack);
+  $('musicMiniNext').addEventListener('click', nextTrack);
+  $('musicProgress').addEventListener('input', () => { if (Number.isFinite(audio.duration)) audio.currentTime = Number($('musicProgress').value); });
+  $('musicVolume').addEventListener('input', () => { audio.volume = Number($('musicVolume').value); });
+  $('musicFavoriteButton').addEventListener('click', () => { if (state.current) toggleFavorite(state.current); });
+  $('musicShuffle').addEventListener('click', () => { state.shuffle = !state.shuffle; $('musicShuffle').classList.toggle('active', state.shuffle); });
+  $('musicRepeat').addEventListener('click', () => { state.repeat = !state.repeat; $('musicRepeat').classList.toggle('active', state.repeat); });
+  audio.volume = 0.85;
+  audio.addEventListener('play', updatePlayer);
+  audio.addEventListener('pause', updatePlayer);
+  audio.addEventListener('timeupdate', updateProgress);
+  audio.addEventListener('loadedmetadata', () => {
+    updateProgress();
+    if (Number.isFinite(audio.duration) && audio.duration > 0 && audio.duration <= 30) {
+      audio.pause();
+      setStatus('Sumber ini hanya menyediakan preview singkat; tidak ditampilkan sebagai lagu full-length.');
+      nextTrack();
+    }
+  });
+  audio.addEventListener('ended', nextTrack);
+  audio.addEventListener('error', () => {
+    if (state.current) setStatus('Stream sumber ini gagal dimuat. Coba lagu lain dari katalog.');
+  });
+  $('musicPrivacyLink').href = '/aryanzz-music-privacy.html';
+  updatePlayer();
+})();
