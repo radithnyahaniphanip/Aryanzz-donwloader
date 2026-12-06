@@ -119,6 +119,9 @@ assert.ok(main.includes("YouTubeMusicSource.searchSongs(query.trim(), 50)"),
 assert.ok(main.includes("&limit=50&sort_method=relevant"),
   "Audius discovery should request a wider first-page result set for full-track matches.");
 assert.ok(main.includes("OpenverseSource.search"));
+assert.ok(main.includes('OpenverseSource.search(query.trim(), 10, openSource)')
+  && main.includes('new String[]{"jamendo", "soundcloud"}'),
+  "Unified search and exact playback fallback must query Jamendo and SoundCloud's open-license collections through Openverse.");
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
 assert.ok(!searchPage.includes("addExternalProviderSearch")
