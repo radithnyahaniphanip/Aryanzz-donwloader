@@ -17,15 +17,21 @@ public final class AppleMusicSource {
     private AppleMusicSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, 0);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, int offset) throws Exception {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new ArrayList<>();
 
-        int safeLimit = Math.max(1, Math.min(limit, 50));
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+        int safeOffset = Math.max(0, offset);
         List<MusicTrack> indonesia = new ArrayList<>();
         try {
-            indonesia = searchCountry(clean, safeLimit, "id");
+            indonesia = searchCountry(clean, safeLimit, safeOffset, "id");
         } catch (Exception ignored) {}
-        return indonesia.isEmpty() ? searchCountry(clean, safeLimit, "us") : indonesia;
+        return indonesia.isEmpty()
+                ? searchCountry(clean, safeLimit, safeOffset, "us") : indonesia;
     }
 
     public static List<MusicTrack> topCharts(int limit) throws Exception {
@@ -91,11 +97,12 @@ public final class AppleMusicSource {
         }
     }
 
-    private static List<MusicTrack> searchCountry(String query, int limit, String country)
+    private static List<MusicTrack> searchCountry(String query, int limit, int offset, String country)
             throws Exception {
         String address = "https://itunes.apple.com/search?term="
                 + URLEncoder.encode(query, StandardCharsets.UTF_8.name())
-                + "&entity=song&country=" + country + "&limit=" + limit;
+                + "&entity=song&country=" + country + "&limit=" + limit
+                + "&offset=" + offset;
 
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
@@ -140,7 +147,8 @@ public final class AppleMusicSource {
                         item.optString("collectionName", ""),
                         artwork, "", "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
-                        "Apple Music", "", "", ""));
+                        "Apple Music", "", "", "",
+                        MusicTrack.yearFromDate(item.optString("releaseDate", ""))));
             }
             return tracks;
         } finally {
