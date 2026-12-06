@@ -188,16 +188,17 @@ for (const query of tabolaSearchQueries) {
       const payload = await quickJson(address);
       const rows = Array.isArray(payload.results) ? payload.results : [];
       for (const item of rows) {
-        const duration = Number(item.duration) || 0;
+        // Openverse reports duration in milliseconds.
+        const durationMs = Number(item.duration) || 0;
         if (isTabolaTitle(item.title) && isTabolaArtist(item.creator)
             && item.url && String(item.url).startsWith("https://")
             && isReusableLicense(item.license_url)
-            && !(duration > 0 && duration <= 30)) {
+            && !(durationMs > 0 && durationMs <= 30000)) {
           altCandidates.push({
             source: "Openverse" + (source ? " / " + source : ""),
             title: String(item.title || ""),
             artist: String(item.creator || ""),
-            durationSeconds: duration || null,
+            durationSeconds: durationMs > 0 ? durationMs / 1000 : null,
             license: String(item.license || ""),
             url: String(item.url)
           });
