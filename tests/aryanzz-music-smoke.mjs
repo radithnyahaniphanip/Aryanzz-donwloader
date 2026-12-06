@@ -45,11 +45,13 @@ assert.ok(main.includes("if (!isNativePlayableTrack(track)) {"));
 assert.ok(main.includes("if (!isNativePlayableTrack(item)) continue;"));
 assert.ok(main.includes("if (!isNativePlayableTrack(track)) continue;"),
   "Home, search, recommendations and playback queues must reject metadata-only tracks.");
-assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"));
-assert.ok(!main.includes("YouTubeMusicSource.trending()"));
-assert.ok(!main.includes("AppleMusicSource.search"));
+assert.ok(!main.includes("YouTubeMusicSource"));
+assert.ok(!main.includes("AppleMusicSource"));
+assert.ok(!main.includes("ShazamSource"));
+assert.ok(!main.includes("InAppOfficialPlayerActivity"));
 assert.ok(!main.includes("addExternalProviderSearch(view)"));
 assert.ok(!main.includes("openOfficialPlayer("));
+assert.ok(!main.includes("openProviderInApp("));
 assert.ok(!main.includes("openProviderInApp("));
 assert.ok(!main.includes("Charts Indonesia"));
 assert.ok(main.includes("private void searchAllSources(String query)"));
@@ -76,7 +78,10 @@ assert.ok(main.includes("if (isNativePlayableTrack(track)) cards.addView(horizon
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
 assert.ok(main.includes('String generatedKey = "generated:" + track.key()'));
-assert.ok(main.includes("loadArtwork(target, track.artworkUrl, generated)"));
+assert.ok(main.includes("loadArtwork(target, track.artworkUrl, generated, requestToken)"));
+assert.ok(main.includes("artworkIo.execute(() -> {"));
+assert.ok(main.includes("requestToken.equals(target.getTag())"));
+assert.ok(main.includes("target.getDrawable() == null"));
 assert.ok(artwork.includes("Bitmap create(MusicTrack track, int requestedSize)"));
 assert.ok(artwork.includes("track.title") && artwork.includes("track.artist"));
 assert.ok(artwork.includes("LinearGradient") && artwork.includes("Canvas"));
