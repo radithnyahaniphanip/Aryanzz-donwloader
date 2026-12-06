@@ -428,6 +428,8 @@
     document.querySelectorAll(".nav-item").forEach(button => button.classList.toggle("is-active", button.dataset.view === view));
     const featureGrid = $("featureGrid");
     if (featureGrid) featureGrid.hidden = view !== "discover";
+    if ($("homeHero")) $("homeHero").hidden = view !== "discover";
+    if ($("searchPanel")) $("searchPanel").hidden = view !== "discover" && view !== "search";
     if ($("resultsArea")) $("resultsArea").hidden = view === "settings";
     if ($("settingsView")) $("settingsView").hidden = view !== "settings";
   }
