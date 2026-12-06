@@ -1582,7 +1582,7 @@ public final class MainActivity extends ComponentActivity {
             } catch (Exception error) {
                 Log.w(TAG, "Openverse audio search failed.", error);
             }
-            // Openverse is a federated index. Query its Jamendo and SoundCloud
+            // Openverse is a federated index. Query its Jamendo and Freesound
             // collections explicitly as well so licensed full-length matches
             // have a better chance of surfacing near the top of unified search.
             for (String openSource : new String[]{"jamendo", "freesound"}) {
