@@ -55,11 +55,16 @@
 
     <div class="workspace">
       <aside class="sidebar" aria-label="Navigasi Music">
-        <p class="sidebar-label">LIBRARY</p>
-        <button class="nav-item is-active" data-view="discover" type="button"><span>✧</span> Temukan</button>
+        <p class="sidebar-label">MUSIC</p>
+        <button class="nav-item is-active" data-view="discover" type="button"><span>⌂</span> Beranda</button>
+        <button class="nav-item" data-view="search" type="button"><span>⌕</span> Cari</button>
+        <p class="sidebar-label">PUSTAKA</p>
         <button class="nav-item" data-view="favorites" type="button"><span>♡</span> Favorit <b id="favoriteCount">0</b></button>
         <button class="nav-item" data-view="playlists" type="button"><span>▤</span> Playlist <b id="playlistCount">0</b></button>
+        <button class="nav-item" data-view="history" type="button"><span>◷</span> Riwayat <b id="historyCount">0</b></button>
         <button class="nav-item" data-view="queue" type="button"><span>≡</span> Antrean <b id="queueCount">0</b></button>
+        <p class="sidebar-label">PREFERENSI</p>
+        <button class="nav-item" data-view="settings" type="button"><span>⚙</span> Pengaturan</button>
         <div class="sidebar-note">
           <span class="note-icon">◈</span>
           <b>Putar dengan benar</b>
@@ -73,10 +78,37 @@
           <button class="text-button" id="refreshButton" type="button">Muat ulang <span aria-hidden="true">↻</span></button>
         </div>
 
-        <div class="results-heading"><h3 id="resultsTitle">Pilihan untuk dijelajahi</h3><span id="resultCount">0 hasil</span></div>
-        <div id="results" class="track-grid" aria-live="polite">
-          <div class="empty-state"><span>♫</span><strong>Ruang musikmu dimulai di sini</strong><p>Cari judul lagu atau nama artis untuk menemukan musik.</p></div>
+        <div id="resultsArea">
+          <div class="results-heading"><h3 id="resultsTitle">Pilihan untuk dijelajahi</h3><span id="resultCount">0 hasil</span></div>
+          <div id="results" class="track-grid" aria-live="polite">
+            <div class="empty-state"><span>♫</span><strong>Ruang musikmu dimulai di sini</strong><p>Cari judul lagu atau nama artis untuk menemukan musik.</p></div>
+          </div>
         </div>
+        <section id="settingsView" class="settings-grid" hidden aria-label="Pengaturan pemutar">
+          <article class="settings-card">
+            <p class="eyebrow">AUDIO</p><h3>Equalizer</h3>
+            <p>Atur karakter suara untuk audio langsung yang mendukung akses lintas-origin. Pemutar tertanam mengikuti kontrol audionya sendiri.</p>
+            <label for="eqPreset">Preset suara</label>
+            <select id="eqPreset">
+              <option value="flat">Flat</option><option value="bass">Bass Boost</option>
+              <option value="vocal">Vocal</option><option value="treble">Treble</option>
+            </select>
+            <button id="eqApplyButton" class="primary-button" type="button">Terapkan equalizer</button>
+            <p id="eqStatus" class="settings-status" role="status">Equalizer nonaktif.</p>
+          </article>
+          <article class="settings-card">
+            <p class="eyebrow">LISTENING</p><h3>Sleep timer</h3>
+            <p>Hentikan pemutaran otomatis setelah waktu yang dipilih atau saat lagu langsung selesai.</p>
+            <label for="sleepTimerSelect">Matikan pemutar</label>
+            <select id="sleepTimerSelect">
+              <option value="off">Nonaktif</option><option value="15">15 menit</option>
+              <option value="30">30 menit</option><option value="45">45 menit</option>
+              <option value="60">60 menit</option><option value="90">90 menit</option>
+              <option value="end">Saat lagu selesai</option>
+            </select>
+            <p id="sleepTimerStatus" class="settings-status" role="status">Sleep timer nonaktif.</p>
+          </article>
+        </section>
       </section>
     </div>
   </main>
