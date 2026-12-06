@@ -58,12 +58,15 @@ public final class MusicTrack {
 
     public String playableUrl() {
         if ("audius".equals(source)) {
+            // Keep the discovery host that returned this track. If the primary
+            // Audius API is unavailable, fetchAudius may have used a healthy
+            // discovery provider; forcing the primary host here breaks playback.
+            if (streamUrl.startsWith("https://")) return streamUrl;
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
                     + "/stream?app_name=ARYANZZMusic";
         }
-        // Catalogue metadata is not a playable media URL. YouTube Music
-        // tracks are opened in the official provider unless an authorized
-        // playback URL is explicitly supplied by a supported source.
+        // Catalogue metadata is not a playable media URL. Commercial catalogue
+        // entries stay metadata-only until an authorized stream URL is supplied.
         return streamUrl;
     }
 
