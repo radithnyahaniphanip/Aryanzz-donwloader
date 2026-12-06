@@ -169,6 +169,13 @@ jobs:
             echo "- Release status: preview only; stable signing secrets are not configured in this run." >> "$GITHUB_STEP_SUMMARY"
           fi
           cat "$RUNNER_TEMP/music-signing.txt" | grep -E "SHA1:|SHA256:"
+      - name: Publish installable APK artifact before emulator QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
+          path: build-artifacts/aryanzz-music.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
@@ -247,13 +254,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
-          path: build-artifacts/*
-          if-no-files-found: ignore
-          retention-days: 14
       - name: Publish verified ARYANZZ Music release
         if: github.ref == 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release'
         env:

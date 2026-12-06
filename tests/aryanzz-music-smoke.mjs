@@ -98,6 +98,17 @@ assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
 assert.ok(main.includes("addExternalProviderSearch(view)"));
+assert.ok(main.includes('serifText("Genre & DJ Mix", 21, TEXT, true)')
+  && main.includes('{"DJ & Remix", "DJ remix full mix"}')
+  && main.includes('{"Dangdut Remix", "dangdut remix"}')
+  && main.includes('{"EDM", "EDM electronic dance music"}')
+  && main.includes("private void searchPreset(String query)")
+  && main.includes("searchAllSources(searchQuery)"),
+  "Home discovery must offer DJ/remix and genre presets that search the actual in-app catalogues.");
+assert.ok(main.includes("if (item == null || item.playableUrl().isEmpty()) continue;")
+  && main.includes("if (!selectedTrackIncluded) playQueue.add(0, track);")
+  && main.includes("includedTrackKeys.add(item.key())"),
+  "Mixed search queues must exclude metadata-only catalogue rows and keep only playable, deduplicated audio tracks.");
 assert.ok(main.includes("private void addExternalProviderSearch"));
 assert.ok(main.includes("Spotify"));
 assert.ok(main.includes("SoundCloud"));
@@ -298,6 +309,10 @@ assert.ok(workflow.includes("shazam-chart-live-smoke.mjs"));
 assert.ok(workflow.includes('test "$VERSION_CODE" -gt 1109'));
 assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64"));
 assert.ok(workflow.includes("ARYANZZ_BUILD_VARIANT"));
+assert.ok(workflow.includes("Publish installable APK artifact before emulator QA")
+  && workflow.indexOf("Publish installable APK artifact before emulator QA") < workflow.indexOf("Install and launch on Android emulator")
+  && workflow.includes("path: build-artifacts/aryanzz-music.apk"),
+  "A validated installable APK must be downloadable even while emulator QA continues or needs diagnosis.");
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("build-artifacts/logcat.txt"));
 assert.ok(workflow.includes("app.aryanzz.music.MainActivity"));

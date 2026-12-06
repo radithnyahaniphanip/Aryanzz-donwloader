@@ -469,6 +469,36 @@ public final class MainActivity extends ComponentActivity {
         bentoParams.setMargins(0, dp(12), 0, 0);
         pageView.addView(bento, bentoParams);
 
+        TextView genreHeading = serifText("Genre & DJ Mix", 21, TEXT, true);
+        genreHeading.setPadding(0, dp(20), 0, dp(6));
+        pageView.addView(genreHeading);
+        HorizontalScrollView genreScroll = new HorizontalScrollView(this);
+        genreScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout genreChips = row();
+        String[][] genres = {
+                {"DJ & Remix", "DJ remix full mix"},
+                {"DJ Set", "DJ set full mix"},
+                {"Dangdut Remix", "dangdut remix"},
+                {"Koplo", "dangdut koplo"},
+                {"EDM", "EDM electronic dance music"},
+                {"House", "house music DJ set"},
+                {"Techno", "techno DJ set"},
+                {"Trance", "trance DJ set"}
+        };
+        for (String[] genre : genres) {
+            TextView chip = pill(genre[0], PANEL, TEXT);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            chip.setContentDescription("Cari genre " + genre[0]);
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(40));
+            chipParams.setMargins(0, 0, dp(8), 0);
+            genreChips.addView(chip, chipParams);
+            chip.setOnClickListener(v -> searchPreset(genre[1]));
+        }
+        genreScroll.addView(genreChips);
+        LinearLayout.LayoutParams genreParams = new LinearLayout.LayoutParams(-1, -2);
+        genreParams.setMargins(0, dp(7), 0, 0);
+        pageView.addView(genreScroll, genreParams);
+
         LinearLayout chartsTile = discoveryTile("◉", "Charts Indonesia", "", () -> loadShazamCharts());
         LinearLayout.LayoutParams chartsParams = new LinearLayout.LayoutParams(-1, dp(88));
         chartsParams.setMargins(0, dp(10), 0, 0);
@@ -741,6 +771,16 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, dp(8), 0, dp(5));
         target.addView(horizontal, params);
+    }
+
+    private void searchPreset(String query) {
+        if (query == null || query.trim().isEmpty()) return;
+        searchQuery = query.trim();
+        openverseSourceFilter = "";
+        selectedCollectionTitle = "";
+        collectionTracks.clear();
+        showPage("search");
+        searchAllSources(searchQuery);
     }
 
     private void addOpenverseSourceFilters(LinearLayout target) {
@@ -1704,8 +1744,21 @@ public final class MainActivity extends ComponentActivity {
             toast("Menyiapkan pemutar…");
             return;
         }
-        List<MusicTrack> playQueue = queue == null || queue.isEmpty()
+        List<MusicTrack> requestedQueue = queue == null || queue.isEmpty()
                 ? Collections.singletonList(track) : new ArrayList<>(queue);
+        List<MusicTrack> playQueue = new ArrayList<>();
+        Set<String> includedTrackKeys = new HashSet<>();
+        boolean selectedTrackIncluded = false;
+        for (MusicTrack item : requestedQueue) {
+            // Mixed catalogue search results can contain metadata-only Apple/YouTube entries.
+            // Only tracks with a real authorized stream URL may enter the Media3 queue.
+            if (item == null || item.playableUrl().isEmpty()) continue;
+            if (!includedTrackKeys.add(item.key())) continue;
+            playQueue.add(item);
+            if (item.key().equals(track.key())) selectedTrackIncluded = true;
+        }
+        if (!selectedTrackIncluded) playQueue.add(0, track);
+
         List<MediaItem> mediaItems = new ArrayList<>();
         int selected = 0;
         for (int i = 0; i < playQueue.size(); i++) {
