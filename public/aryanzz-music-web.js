@@ -278,7 +278,7 @@
     const cover = imageFor(track || {});
     $('musicNowArt').src = cover || $('musicNowArt').dataset.placeholder;
     $('musicMiniCover').src = cover || $('musicMiniCover').dataset.placeholder;
-    $('musicFavoriteButton').textContent = track && state.favorites.has(trackKey(track)) ? '♥' : '♡';
+    $('musicFavoriteButton').textContent = track && state.favorites.has(trackKey(track)) ? '♥ Favorit' : '♡ Favorit';
     $('musicNowSource').textContent = track ? 'Sumber: ' + track.source.replace(/_/g, ' ') : 'Streaming legal dan file audio milik sendiri';
     $('musicSourceLink').href = track && track.sourceUrl ? track.sourceUrl : '#';
     $('musicLicenseLink').href = track && track.licenseUrl ? track.licenseUrl : '#';
@@ -384,14 +384,16 @@
       updatePlayer();
       loadLyrics(track);
       if ('mediaSession' in navigator) {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title, artist: track.artist, album: track.album || 'ARYANZZ Music',
-          artwork: imageFor(track) ? [{ src: imageFor(track), sizes: '512x512', type: 'image/jpeg' }] : []
-        });
-        navigator.mediaSession.setActionHandler('play', () => audio.play());
-        navigator.mediaSession.setActionHandler('pause', () => audio.pause());
-        navigator.mediaSession.setActionHandler('previoustrack', previousTrack);
-        navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+        try {
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: track.title, artist: track.artist, album: track.album || 'ARYANZZ Music',
+            artwork: imageFor(track) ? [{ src: imageFor(track), sizes: '512x512', type: 'image/jpeg' }] : []
+          });
+          navigator.mediaSession.setActionHandler('play', () => audio.play());
+          navigator.mediaSession.setActionHandler('pause', () => audio.pause());
+          navigator.mediaSession.setActionHandler('previoustrack', previousTrack);
+          navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
+        } catch (_) {}
       }
     } catch (error) {
       setStatus('Stream tidak dapat diputar: ' + cleanText(error.message, 'sumber sedang tidak tersedia') + '. Coba lagu lain.');
