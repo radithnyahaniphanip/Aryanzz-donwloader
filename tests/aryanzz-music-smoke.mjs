@@ -174,6 +174,10 @@ assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()
 assert.ok(!main.includes('return "Apple Music";')
   && !main.includes('return "Shazam Charts";'),
   "Provider names must not be rendered as user-facing track metadata.");
+assert.ok(!main.includes('"Shazam Charts"')
+  && !main.includes('"Audius artist"')
+  && main.includes('selectedCollectionTitle = "Lagu teratas Indonesia"'),
+  "Chart collections and missing-artist fallbacks must not reveal the catalogue provider.");
 assert.ok(apple.includes("https://itunes.apple.com/search"));
 assert.ok(apple.includes("&entity=song&country="));
 assert.ok(apple.includes('"apple_catalog"'));
