@@ -193,7 +193,7 @@ for (const query of tabolaSearchQueries) {
         if (isTabolaTitle(item.title) && isTabolaArtist(item.creator)
             && item.url && String(item.url).startsWith("https://")
             && isReusableLicense(item.license_url)
-            && !(durationMs > 0 && durationMs <= 30000)) {
+            && durationMs > 30000) {
           altCandidates.push({
             source: "Openverse" + (source ? " / " + source : ""),
             title: String(item.title || ""),
@@ -243,7 +243,7 @@ const archiveCheck = (async () => {
         const name = String(file.name || "");
         const duration = Number(file.length) || 0;
         return isAudioFile(name) && !/sample|preview|thumbnail|spectrogram/i.test(name)
-          && !(duration > 0 && duration <= 30);
+          && duration > 30;
       });
       if (playable) altCandidates.push({
         source: "Internet Archive",
@@ -273,6 +273,9 @@ const wikimediaCheck = (async () => {
     address.searchParams.set("iiprop", "url|extmetadata");
     const payload = await quickJson(address);
     const pages = Object.values(payload?.query?.pages || {});
+    // Wikimedia's search response has no reliable duration field. Keep those
+    // results out of the "verified full-track" conclusion until duration can
+    // be confirmed from a separate media probe.
     for (const page of pages) {
       const info = page?.imageinfo?.[0];
       const meta = info?.extmetadata || {};
@@ -312,7 +315,7 @@ for (const candidate of altCandidates) {
 console.log("TABOLA_BALE_ALT_SOURCE_REPORT", JSON.stringify({
   candidates: altCandidates.map(({url,...item}) => item),
   providerChecks,
-  conclusion: altCandidates.some(item => item.streamProbe === "responded")
-    ? "A full-length, exact-title/artist open-source candidate was found; Android playback still needs emulator verification."
+  conclusion: altCandidates.some(item => item.streamProbe === "responded" && Number(item.durationSeconds) > 30)
+    ? "A declared full-length, exact-title/artist open-source candidate was found; Android playback still needs emulator verification."
     : "No verified full-length exact-title/artist candidate was found in the queried native catalogues. Do not substitute the Apple 30-second preview."
 }));
