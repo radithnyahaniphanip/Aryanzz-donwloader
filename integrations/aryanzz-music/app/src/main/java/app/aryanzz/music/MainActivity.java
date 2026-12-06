@@ -76,6 +76,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -115,8 +116,9 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> history = new ArrayList<>();
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
-    private final Set<String> playbackFallbackAttempted = new HashSet<>();
-    private final Set<String> shortPreviewRejected = new HashSet<>();
+    // These sets are read by background catalogue lookups and written by the UI/player callbacks.
+    private final Set<String> playbackFallbackAttempted = ConcurrentHashMap.newKeySet();
+    private final Set<String> shortPreviewRejected = ConcurrentHashMap.newKeySet();
     // Lyrics are prefetched once per track so the in-player lyrics action opens
     // immediately after the first lookup and does not repeat network requests.
     private final Map<String, LyricsSource.LyricsResult> lyricsCache = new HashMap<>();
