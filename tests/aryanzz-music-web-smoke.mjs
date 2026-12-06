@@ -15,7 +15,7 @@ assert.ok(html.includes('/aryanzz-music-web.css?v=__ARYANZZ_VERSION__') && html.
 assert.ok(sw.includes('/aryanzz-music-web.css?v=__ARYANZZ_VERSION__') && sw.includes('/aryanzz-music-web.js?v=__ARYANZZ_VERSION__'), 'The PWA shell must cache the private Music player assets.');
 assert.ok(css.includes('backdrop-filter:blur') && css.includes('feTurbulence') === false, 'Glass UI is provided by the shared grain layer and local page styles.');
 assert.ok(js.includes('https://api.audius.co/v1') && js.includes('https://api.openverse.org/v1/audio/'));
-assert.ok(js.includes("fetch('/api/search'") && js.includes("https://www.youtube.com/iframe_api") && js.includes("https://www.youtube-nocookie.com/embed/"), 'Copyrighted catalogue results must play through the official YouTube embed inside ARYANZZ, not extracted media URLs.');
+assert.ok(js.includes("fetch('/api/search'") && js.includes("https://www.youtube.com/iframe_api") && js.includes("host: 'https://www.youtube-nocookie.com'"), 'Copyrighted catalogue results must play through the official YouTube embed inside ARYANZZ, not extracted media URLs.');
 assert.ok(js.includes("function playOfficialEmbed(track)") && js.includes("youtubePlayer.loadVideoById(track.embedVideoId)") && js.includes("youtubePlayer.seekTo"), 'The official embedded player must support track changes and in-app seek controls.');
 assert.ok(privacy.includes('youtube-nocookie.com') && privacy.includes('policies.google.com/privacy') && privacy.includes('alamat IP'), 'The privacy notice must disclose YouTube embedded playback and third-party data processing.');
 assert.ok(js.includes('https://archive.org/advancedsearch.php') && js.includes('https://commons.wikimedia.org/w/api.php'));
