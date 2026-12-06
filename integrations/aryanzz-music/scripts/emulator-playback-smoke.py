@@ -113,6 +113,15 @@ def input_text(value):
 def media_session_text():
     return adb("shell", "dumpsys", "media_session", timeout=30)
 
+def media_session_position(session):
+    package_index = session.rfind("package=app.aryanzz.tube")
+    section = session[package_index:package_index + 6000] if package_index >= 0 else session
+    state_match = re.search(r"state=PlaybackState \\{state=(?:PLAYING\\(3\\)|3)", section)
+    if not state_match:
+        return None
+    position_match = re.search(r"position=(\\d+)", section[state_match.start():])
+    return int(position_match.group(1)) if position_match else None
+
 def emulator_network_validated():
     samples = []
     for attempt in range(4):
@@ -288,6 +297,30 @@ if not search_playing:
         + (search_session[-2500:] if search_session else "No MediaSession output")
     )
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
+
+# Verify that the MediaSessionService keeps the full track playing after the
+# Activity is backgrounded. This catches players that only work while visible.
+before_background_position = media_session_position(search_session)
+adb("shell", "input", "keyevent", "KEYCODE_HOME")
+time.sleep(5)
+background_session = media_session_text()
+after_background_position = media_session_position(background_session)
+(ARTIFACTS / "background-playback-media-session.txt").write_text(
+    background_session, encoding="utf-8"
+)
+if (before_background_position is None or after_background_position is None
+        or after_background_position <= before_background_position):
+    raise SystemExit(
+        "ARYANZZ Music stopped advancing its MediaSession after pressing Home.\\n"
+        + (background_session[-2500:] if background_session else "No MediaSession output")
+    )
+print("PASS ARYANZZ Music background playback: MediaSession position advanced after the app was sent to Home.")
+
+# Recover only the emulator launcher ANR overlay, then return to ARYANZZ.
+recover_launcher_anr()
+adb("shell", "am", "start", "-W", "-n",
+    "app.aryanzz.tube/app.aryanzz.music.MainActivity", timeout=30)
+time.sleep(2)
 
 # The full player intentionally hides bottom navigation on short screens.
 # Use Android Back, which maps to MainActivity.onBackPressed(), rather than
