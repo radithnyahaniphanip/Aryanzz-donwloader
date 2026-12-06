@@ -139,7 +139,7 @@ assert.ok(main.includes('OpenverseSource.search(query.trim(), 10, openSource)')
   "Unified search and exact playback fallback must query Jamendo and Freesound's open-license collections through Openverse.");
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
-assert.ok(main.includes("DeezerSource.search(query.trim(), 50)")
+assert.ok(main.includes("DeezerSource.search(cleanQuery, 50)")
   && main.includes('DeezerSource.search(cleanQuery + " DJ remix", 25)')
   && main.includes("MusicBrainzSource.search(cleanQuery, 35)")
   && main.includes('MusicBrainzSource.search(cleanQuery + " remix", 15)'),
