@@ -135,10 +135,11 @@ public final class OpenverseSource {
                 String provider = item.optString("provider",
                         item.optString("source", "Openverse"));
                 String artwork = item.optString("thumbnail", "");
+                // Openverse's API defines duration in milliseconds (not seconds).
                 long durationMs = Math.max(0L,
-                        (long) (item.optDouble("duration", 0.0) * 1000.0));
-                // If a source explicitly reports a preview-sized asset, do not
-                // present it as a full music track. Unknown duration remains eligible.
+                        Math.round(item.optDouble("duration", 0.0)));
+                // Reject declared preview-sized assets. Unknown duration remains eligible
+                // for discovery, but is not used as proof of a full-length recording.
                 if (durationMs > 0L && durationMs <= 30000L) continue;
 
                 tracks.add(new MusicTrack(
