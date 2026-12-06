@@ -48,6 +48,11 @@ assert.ok(main.includes("Color.rgb(96, 222, 216)"));
 assert.ok(main.includes("Color.argb(48, 210, 230, 255)") && main.includes("GradientDrawable.Orientation.TL_BR"), "Native surfaces must use the midnight glass gradient system.");
 assert.ok(officialPlayer.includes("Color.rgb(7, 10, 18)") && officialPlayer.includes("Color.rgb(96, 222, 216)"), "Official in-app player must share the ARYANZZ midnight glass palette.");
 assert.ok(main.includes('serifText("Dengarkan musik.", 27, TEXT, true)'));
+const headingHelper = main.slice(main.indexOf("private TextView serifText("), main.indexOf("private GradientDrawable outlined("));
+assert.ok(headingHelper.includes('Typeface.create("sans-serif"') && !headingHelper.includes('Typeface.create("serif"'),
+  "Native music headings must use the clean sans-serif ARYANZZ visual system, not Android's serif default.");
+assert.ok(headingHelper.includes("setIncludeFontPadding(false)"),
+  "Native headings must avoid excess font padding that makes the compact phone layout look uneven.");
 assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
 assert.ok(!main.includes("WELCOME TO YOUR MUSIC SPACE"));
 assert.ok(!main.includes("YOUR SOUND, YOUR SPACE"));
