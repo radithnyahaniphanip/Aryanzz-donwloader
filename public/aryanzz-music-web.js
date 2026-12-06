@@ -126,6 +126,11 @@
     return (url.startsWith('https://creativecommons.org/licenses/by/') || url.startsWith('https://creativecommons.org/licenses/by-sa/') ||
       url.startsWith('https://creativecommons.org/publicdomain/')) && !url.includes('/by-nc') && !url.includes('/by-nd');
   }
+  function parseArchiveDuration(value) {
+    const raw = String(value == null ? '' : value).trim();
+    if (raw.includes(':')) return raw.split(':').reduce((total, part) => total * 60 + (Number(part) || 0), 0);
+    return Number(raw) || 0;
+  }
   async function searchArchive(query) {
     const safe = query.replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim().split(' ').slice(0, 6);
     if (!safe.length) return [];
@@ -153,7 +158,7 @@
         });
         if (!file) continue;
         const fileName = String(file.name || '');
-        const length = Number(file.length) || 0;
+        const length = parseArchiveDuration(file.length);
         if (length <= 30) continue;
         selected.push(makeTrack({
           id: item.identifier + ':' + fileName, title: item.title,
