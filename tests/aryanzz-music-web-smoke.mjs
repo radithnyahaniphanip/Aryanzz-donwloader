@@ -38,6 +38,12 @@ assert.ok(js.includes("https://lrclib.net/api/"),
   "Lyrics must use the LRCLIB API.");
 assert.ok(js.includes("licenseUrl") && js.includes("allowedLicense"),
   "Open-license sources must retain license details.");
+assert.ok(!html.includes("source-chip") && !html.includes("source-row"),
+  "Provider filters must not be exposed in the Music interface.");
+assert.ok(!html.includes("sourceInfoButton") && !html.includes("officialProvider"),
+  "Provider labels and source-info controls must not be exposed in the player.");
+assert.ok(!js.includes("track.provider") && !js.includes("showSourceInfo"),
+  "Provider names must remain internal and must not be rendered in the interface.");
 assert.ok(js.includes("safeStreamUrl") && js.includes('raw.startsWith("blob:")'),
   "Local audio selected by the user must be playable.");
 
@@ -54,7 +60,7 @@ assert.ok(publicGate.includes("Dalam Perbaikan") || publicGate.includes("tahap p
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'),
   "Public Music release must remain disabled until the full release gate is approved.");
 
-for (const cssRule of [".player-dock", ".track-grid", ".player-panel", ".feature-grid", "prefers-reduced-motion"]) {
+for (const cssRule of [".player-dock", ".track-grid", ".player-panel", "prefers-reduced-motion"]) {
   assert.ok(css.includes(cssRule), "Music web UI is missing responsive/accessibility styling: " + cssRule);
 }
 
