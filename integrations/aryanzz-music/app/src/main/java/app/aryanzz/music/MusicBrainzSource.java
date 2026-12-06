@@ -121,8 +121,11 @@ public final class MusicBrainzSource {
                 name = String.valueOf(value).trim();
             }
             if (name.isEmpty()) continue;
-            if (result.length() > 0) result.append(" & ");
             result.append(name);
+            if (value instanceof JSONObject) {
+                String joinPhrase = ((JSONObject) value).optString("joinphrase", "");
+                if (!joinPhrase.isEmpty()) result.append(joinPhrase);
+            }
         }
         return result.toString();
     }
