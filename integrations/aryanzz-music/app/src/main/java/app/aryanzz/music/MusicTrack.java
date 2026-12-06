@@ -20,12 +20,13 @@ public final class MusicTrack {
     public final String license;
     public final String licenseUrl;
     public final String attribution;
+    public final String releaseYear;
 
     public MusicTrack(String id, String title, String artist, String album,
                       String artworkUrl, String streamUrl, String source,
                       String sourceUrl, long durationMs, boolean downloadable) {
         this(id, title, artist, album, artworkUrl, streamUrl, source, sourceUrl,
-                durationMs, downloadable, "", "", "", "");
+                durationMs, downloadable, "", "", "", "", "");
     }
 
     public MusicTrack(String id, String title, String artist, String album,
@@ -33,6 +34,15 @@ public final class MusicTrack {
                       String sourceUrl, long durationMs, boolean downloadable,
                       String provider, String license, String licenseUrl,
                       String attribution) {
+        this(id, title, artist, album, artworkUrl, streamUrl, source, sourceUrl,
+                durationMs, downloadable, provider, license, licenseUrl, attribution, "");
+    }
+
+    public MusicTrack(String id, String title, String artist, String album,
+                      String artworkUrl, String streamUrl, String source,
+                      String sourceUrl, long durationMs, boolean downloadable,
+                      String provider, String license, String licenseUrl,
+                      String attribution, String releaseYear) {
         this.id = clean(id, "unknown");
         this.title = clean(title, "Untitled");
         this.artist = clean(artist, "Unknown artist");
@@ -47,6 +57,20 @@ public final class MusicTrack {
         this.license = clean(license, "");
         this.licenseUrl = clean(licenseUrl, "");
         this.attribution = clean(attribution, "");
+        this.releaseYear = yearFromDate(releaseYear);
+    }
+
+    public static String yearFromDate(String value) {
+        String clean = value == null ? "" : value.trim();
+        if (clean.length() < 4) return "";
+        String year = clean.substring(0, 4);
+        if (!year.matches("\\d{4}")) return "";
+        try {
+            int number = Integer.parseInt(year);
+            return number >= 1000 && number <= 2999 ? year : "";
+        } catch (NumberFormatException ignored) {
+            return "";
+        }
     }
 
     private static String clean(String value, String fallback) {
@@ -92,6 +116,7 @@ public final class MusicTrack {
             o.put("downloadable", downloadable);
             o.put("provider", provider); o.put("license", license);
             o.put("licenseUrl", licenseUrl); o.put("attribution", attribution);
+            o.put("releaseYear", releaseYear);
         } catch (Exception ignored) {}
         return o;
     }
@@ -104,6 +129,6 @@ public final class MusicTrack {
                 o.optString("sourceUrl"), o.optLong("durationMs", 0L),
                 o.optBoolean("downloadable", false), o.optString("provider"),
                 o.optString("license"), o.optString("licenseUrl"),
-                o.optString("attribution"));
+                o.optString("attribution"), o.optString("releaseYear"));
     }
 }
