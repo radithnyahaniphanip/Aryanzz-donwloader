@@ -495,7 +495,7 @@ jobs:
           NODE
 
       - name: Probe live TikTok MP4 provider and download proxy for downloader changes
-        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205') || (github.event_name == 'push' && github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205')
+        if: (github.event_name == 'pull_request' && (github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205' || github.head_ref == 'feat/aryanzz-music-web-player-20261207')) || (github.event_name == 'push' && (github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205' || github.ref_name == 'feat/aryanzz-music-web-player-20261207'))
         continue-on-error: true
         timeout-minutes: 5
         env:
