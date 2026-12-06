@@ -8,7 +8,8 @@
   const state = {
     results: [], queue: [], index: -1, current: null,
     favorites: new Set(readFavorites()), lyrics: [], lyricNodes: [],
-    searching: false, searchToken: 0, repeat: false, shuffle: false, lyricActiveIndex: -1, lyricsToken: 0
+    searching: false, searchToken: 0, repeat: false, shuffle: false,
+    shuffleBag: [], shuffleHistory: [], lyricActiveIndex: -1, lyricsToken: 0
   };
 
   function readFavorites() {
@@ -260,7 +261,12 @@
       play.type = 'button';
       play.textContent = '▶';
       play.setAttribute('aria-label', 'Putar ' + track.title);
-      play.addEventListener('click', () => playTrack(track, index));
+      play.addEventListener('click', () => {
+        state.shuffleBag = [];
+        state.shuffleHistory = [];
+        playTrack(track, index);
+        if (state.shuffle) refillShuffleBag(index);
+      });
       actions.append(favorite, play);
       row.append(img, copy, actions);
       host.append(row);
@@ -412,14 +418,29 @@
       setStatus('Stream tidak dapat diputar: ' + cleanText(error.message, 'sumber sedang tidak tersedia') + '. Coba lagu lain.');
     }
   }
+  function refillShuffleBag(excludeIndex) {
+    const bag = state.queue.map((_, index) => index).filter(index => index !== excludeIndex);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [bag[i], bag[j]] = [bag[j], bag[i]];
+    }
+    state.shuffleBag = bag;
+  }
   function nextTrack() {
     if (!state.queue.length) return;
-    let next = state.index + 1;
-    if (state.shuffle && state.queue.length > 1) {
-      const candidates = state.queue.map((_, index) => index).filter(index => index !== state.index);
-      next = candidates[Math.floor(Math.random() * candidates.length)];
+    let next;
+    if (state.shuffle) {
+      if (!state.shuffleBag.length) {
+        if (!state.repeat) { audio.pause(); return; }
+        refillShuffleBag(state.queue.length > 1 ? state.index : -1);
+      }
+      next = state.shuffleBag.shift();
+      if (typeof next !== 'number') { audio.pause(); return; }
+      state.shuffleHistory.push(state.index);
+    } else {
+      next = state.index + 1;
+      if (next >= state.queue.length) next = state.repeat ? 0 : -1;
     }
-    if (!state.shuffle && next >= state.queue.length) next = state.repeat ? 0 : -1;
     if (next < 0) { audio.pause(); return; }
     state.index = next;
     playTrack(state.queue[next], next);
@@ -427,6 +448,13 @@
   function previousTrack() {
     if (audio.currentTime > 3) { audio.currentTime = 0; return; }
     if (!state.queue.length) return;
+    if (state.shuffle && state.shuffleHistory.length) {
+      const previous = state.shuffleHistory.pop();
+      state.shuffleBag.unshift(state.index);
+      state.index = previous;
+      playTrack(state.queue[previous], previous);
+      return;
+    }
     let previous = state.index - 1;
     if (previous < 0) previous = state.repeat ? state.queue.length - 1 : 0;
     state.index = previous;
@@ -469,7 +497,12 @@
   $('musicProgress').addEventListener('input', () => { if (Number.isFinite(audio.duration)) audio.currentTime = Number($('musicProgress').value); });
   $('musicVolume').addEventListener('input', () => { audio.volume = Number($('musicVolume').value); });
   $('musicFavoriteButton').addEventListener('click', () => { if (state.current) toggleFavorite(state.current); });
-  $('musicShuffle').addEventListener('click', () => { state.shuffle = !state.shuffle; $('musicShuffle').classList.toggle('active', state.shuffle); });
+  $('musicShuffle').addEventListener('click', () => {
+    state.shuffle = !state.shuffle;
+    state.shuffleHistory = [];
+    if (state.shuffle) refillShuffleBag(state.index); else state.shuffleBag = [];
+    $('musicShuffle').classList.toggle('active', state.shuffle);
+  });
   $('musicRepeat').addEventListener('click', () => { state.repeat = !state.repeat; $('musicRepeat').classList.toggle('active', state.repeat); });
   audio.volume = 0.85;
   audio.addEventListener('play', updatePlayer);
