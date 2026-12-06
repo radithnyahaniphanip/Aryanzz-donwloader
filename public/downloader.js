@@ -3262,7 +3262,13 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       bitrateLabel.style.marginTop="12px";bitrateLabel.hidden=true;
       const audioBitrate=make("select","field");
       audioBitrate.id="aryAudioBitrate";
-      [["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]].forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value==="192")option.selected=true;audioBitrate.append(option)});
+      const allAudioBitrates=[["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]];
+      const supportedServerBitrates=info.serverMp3Available===true
+        ?new Set((Array.isArray(info.serverMp3Bitrates)&&info.serverMp3Bitrates.length?info.serverMp3Bitrates:[128,192,256]).map(Number).filter(rate=>[128,192,256,320].includes(rate)))
+        :null;
+      const audioBitrateOptions=supportedServerBitrates?allAudioBitrates.filter(([value])=>supportedServerBitrates.has(Number(value))):allAudioBitrates;
+      const preferredAudioBitrate=audioBitrateOptions.some(([value])=>value==="192")?"192":audioBitrateOptions[0]?.[0]||"192";
+      audioBitrateOptions.forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value===preferredAudioBitrate)option.selected=true;audioBitrate.append(option)});
       audioBitrate.hidden=true;
       box.append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
       const actions = make("div", "feature-row");
