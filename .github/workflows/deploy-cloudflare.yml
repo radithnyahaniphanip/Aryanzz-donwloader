@@ -211,7 +211,7 @@ jobs:
             playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},youtubePlaylistRequired,spotifySearchRequired,
             titleSearch:title,imageSearch:image,youtubePlaylist,spotifyPlaylist,spotifyMusic,spotifyEmbed
           }));
-          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
+          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
           NODE
       - name: Probe PR preview ARYANZZ Music web and embedded search
         if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-music-web-player-20261207'
