@@ -416,6 +416,11 @@ assert.ok(playbackSmoke.includes("if class_name and text_fragment is None and hi
   && playbackSmoke.includes('class_name="android.widget.EditText"'),
   "Android UI discovery must support stable class-only selectors for redesigned search fields.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing") && playbackSmoke.includes("catalogue-playback-media-session.txt"), "Android QA must verify the selected catalogue result advances the MediaSession.");
+assert.ok(playbackSmoke.includes("KEYCODE_HOME")
+  && playbackSmoke.includes("media_session_position(search_session)")
+  && playbackSmoke.includes("background-playback-media-session.txt")
+  && playbackSmoke.includes("PASS ARYANZZ Music background playback"),
+  "Android QA must verify full-track playback continues after the Activity is sent to Home.");
 assert.ok(playbackSmoke.includes("recover_launcher_anr")&&playbackSmoke.includes("Pixel Launcher isn't responding")&&playbackSmoke.includes('text_fragment="Wait"'),
  "The emulator playback test must recover a launcher ANR overlay without masking ARYANZZ app crashes.");
 assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") && playbackSmoke.includes("position=") && playbackSmoke.includes("media_session"));
