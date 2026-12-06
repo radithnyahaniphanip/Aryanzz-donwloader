@@ -114,6 +114,10 @@ assert.ok(archive.includes("durationMs <= 30000L"), "Internet Archive must rejec
 assert.ok(main.includes("https://discoveryprovider.audius.co/v1") && main.includes("Audius catalogue ") && main.includes("streamable tracks"), "Audius catalogue search must retry the documented discovery provider when the primary host returns no playable results.");
 assert.ok(main.includes('search.setContentDescription("Jalankan pencarian musik")'), "The Android search action must have a unique accessible label for QA and TalkBack.");
 assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
+assert.ok(main.includes("YouTubeMusicSource.searchSongs(query.trim(), 50)"),
+  "Unified search must also query the song-only YouTube Music catalogue to improve exact track coverage.");
+assert.ok(main.includes("&limit=50&sort_method=relevant"),
+  "Audius discovery should request a wider first-page result set for full-track matches.");
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
