@@ -52,7 +52,7 @@ assert.ok(main.includes("showProviderIntegrationInfo"));
 assert.ok(main.includes("ProviderPlaybackRegistry.playbackRequirement(track.source)"));
 assert.ok(main.includes('addProfileAction(view, "♫", "Layanan streaming"'));
 assert.ok(main.includes("int artworkHeight = screenHeightDp < 720f ? 205 : 245"));
-assert.ok(main.includes("Only the emerald equalizer bars animate"));
+assert.ok(!main.includes("nowPlayingArtwork.animate") && !main.includes("artworkRotation"), "Keep album artwork still while audio visualizers animate.");
 assert.ok(main.includes("private void animatePageTree(View view, int[] order, int depth)")
   && main.includes("new DecelerateInterpolator()")
   && main.includes("setStartDelay(delay)"),
