@@ -24,7 +24,7 @@ function wavSample(seconds = 6) {
   return bytes;
 }
 
-const lyricText = "di ujung pagi mentari datang\nmembawa harapan untuk kita";
+const lyricText = "di ujung pagi mentari datang\nmembawa harapan baru untuk kita";
 const exactRecord = {
   trackName: "Jalan Pagi",
   artistName: "Ruang Musik",
@@ -150,7 +150,7 @@ const nextRemixSection = await handleMusicAiLyrics(
     positionMs: 40000,
     ip: "192.0.2.17"
   }),
-  makeEnv("membawa harapan untuk kita"),
+  makeEnv("membawa harapan baru untuk kita"),
   {fetcher: remixFetcher}
 );
 assert.equal(nextRemixSection.status, 200);
@@ -158,7 +158,7 @@ const nextRemixJson = await nextRemixSection.json();
 assert.equal(nextRemixJson.syncMode, "ai-snippet");
 assert.equal(nextRemixJson.sampleStartMs, 40000);
 assert.equal(nextRemixJson.sampleEndMs, 46000);
-assert.match(nextRemixJson.syncedLyrics, /\[00:40\.\d{2}\]membawa harapan untuk kita/);
+assert.match(nextRemixJson.syncedLyrics, /\[00:40\.\d{2}\]membawa harapan baru untuk kita/);
 
 const mismatch = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.12"}),
