@@ -138,10 +138,15 @@ assert.ok(main.includes("AppleMusicSource.search(query.trim(), 40)")
   "Apple catalogue metadata must appear separately from full-track playable results.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(shazam.includes("asDiscoveryTracks"));
-assert.ok(shazam.includes('track.artworkUrl, "", "shazam_chart"'),
-  "Apple Music chart metadata must never pass a preview URL into native playback.");
-assert.ok(shazam.includes('match.artworkUrl, "", "shazam_chart"'),
-  "Apple Music may enrich chart artwork only, not provide a playable stream.");
+assert.ok(shazam.includes('track.artworkUrl, "", "shazam_chart", track.sourceUrl')
+  && shazam.includes('match.artworkUrl, "", "shazam_chart", match.sourceUrl'),
+  "Apple chart discovery may retain official store links but must never pass preview audio into native playback.");
+assert.ok(main.includes("private final List<MusicTrack> indonesiaCharts")
+  && main.includes("ShazamSource.discoverCharts(50)")
+  && main.includes("Top 50 Indonesia")
+  && main.includes("addDiscoveryTrackShelf")
+  && main.includes("publishIndonesiaCharts"),
+  "Home must surface the Indonesia Top 50 discovery shelf while keeping chart entries separate from full streams.");
 assert.ok(!main.includes("openOfficialPlayer(") && !main.includes("openProviderInApp("));
 assert.ok(!main.includes("openCollection(") && !main.includes("YouTubeMusicSource.getCollectionTracks"),
   "Catalogue-only album and playlist links must not open provider pages.");
