@@ -21,7 +21,7 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 | Openverse | Native Media3 direct stream | Active for permitted licenses |
 | Internet Archive | Native Media3 direct stream | Active when rights and file access allow |
 | Wikimedia Commons | Native Media3 direct stream | Active for files whose license permits use |
-| YouTube video results | Visible official YouTube embedded player inside ARYANZZ | Active for videos that allow embedding; ads, region, account, and background restrictions apply |\n| YouTube Music catalogue | No full-track third-party route integrated | Discovery-only / not active |
+| YouTube video results | Visible official YouTube embedded player inside ARYANZZ | Active for videos that allow embedding; pauses when the player screen is left |\n| YouTube Music catalogue | No full-track third-party route integrated | Discovery-only / not active |
 | Apple Music | MusicKit provider playback | Developer token, user authorization, eligible subscription, and territory support required |
 | SoundCloud | Official embedded player / approved API | App registration and track-level playback permission required |
 | TIDAL | Authorized partner playback SDK | Partner access required |
