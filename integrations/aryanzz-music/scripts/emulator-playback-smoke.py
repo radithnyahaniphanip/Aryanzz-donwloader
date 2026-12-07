@@ -116,6 +116,32 @@ def input_text(value):
 def media_session_text():
     return adb("shell", "dumpsys", "media_session", timeout=30)
 
+
+def capture_failure_diagnostics(label):
+    safe = re.sub(r"[^a-z0-9-]+", "-", label.lower()).strip("-") or "playback"
+    try:
+        root = dump_ui()
+        (ARTIFACTS / (safe + "-failure-ui.xml")).write_text(
+            ET.tostring(root, encoding="unicode"), encoding="utf-8"
+        )
+    except Exception as error:
+        (ARTIFACTS / (safe + "-failure-ui-error.txt")).write_text(
+            str(error), encoding="utf-8"
+        )
+    try:
+        with open(ARTIFACTS / (safe + "-failure-screen.png"), "wb") as image_file:
+            subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                           stderr=subprocess.DEVNULL, timeout=30)
+    except Exception:
+        pass
+    try:
+        with open(ARTIFACTS / (safe + "-failure-logcat.txt"), "w", encoding="utf-8") as log_file:
+            subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
+                           stderr=subprocess.DEVNULL, timeout=45)
+    except Exception:
+        pass
+
+
 def emulator_network_validated():
     samples = []
     for attempt in range(12):
@@ -246,12 +272,28 @@ catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
 with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
 tap_node(catalogue_result)
-search_playing, search_session = wait_for_media_playing(timeout=40)
+search_playing, search_session = wait_for_media_playing(
+    timeout=40, expected_title=TRACK_TITLE
+)
 (ARTIFACTS / "catalogue-playback-media-session.txt").write_text(search_session, encoding="utf-8")
 if not search_playing:
+    capture_failure_diagnostics("catalogue-playback")
+    failure_log = ARTIFACTS / "catalogue-playback-failure-logcat.txt"
+    relevant_log = ""
+    if failure_log.is_file():
+        log_lines = failure_log.read_text(encoding="utf-8", errors="replace").splitlines()
+        relevant = [
+            line for line in log_lines
+            if any(token.lower() in line.lower() for token in (
+                "ARYANZZMusic", "ExoPlayer", "Media3", "PlaybackException",
+                "AudioTrack", "AudioSink", "MediaCodec", "HttpDataSource"
+            ))
+        ]
+        relevant_log = "\\n".join(relevant[-100:])
     raise SystemExit(
-        "Selecting the verified Audius search result did not start in-app playback with an advancing MediaSession position.\n"
+        "Selecting the verified Audius search result did not start in-app playback with an advancing MediaSession position.\\n"
         + (search_session[-2500:] if search_session else "No MediaSession output")
+        + ("\\nRelevant playback logcat:\\n" + relevant_log if relevant_log else "")
     )
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
