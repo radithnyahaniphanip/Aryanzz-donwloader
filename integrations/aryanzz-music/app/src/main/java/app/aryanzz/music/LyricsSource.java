@@ -39,6 +39,29 @@ public final class LyricsSource {
 
     private LyricsSource() {}
 
+    public static final class LyricsException extends IOException {
+        public final int statusCode;
+        public final long retryAfterMs;
+
+        LyricsException(int statusCode, String message, long retryAfterMs) {
+            super(message);
+            this.statusCode = statusCode;
+            this.retryAfterMs = Math.max(1000L, Math.min(60000L, retryAfterMs));
+        }
+
+        public boolean shouldRetry() {
+            return statusCode == 422 || statusCode == 429 || statusCode >= 500;
+        }
+    }
+
+    private static long retryAfterMillis(String value) {
+        try {
+            return Math.max(1000L, Math.min(60000L, Long.parseLong(value.trim()) * 1000L));
+        } catch (Exception ignored) {
+            return 10000L;
+        }
+    }
+
     public static LyricsResult findWithAi(MusicTrack track, byte[] audioWav,
                                           long sampleStartMs) throws Exception {
         if (track == null || track.title.isEmpty()) {
@@ -78,6 +101,11 @@ public final class LyricsSource {
             String responseType = connection.getHeaderField("Content-Type");
             if (responseType == null
                     || !responseType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
+                if (status < 200 || status >= 300) {
+                    throw new LyricsException(status,
+                            "Layanan AI Lyrics belum dapat memproses audio (HTTP " + status + ").",
+                            retryAfterMillis(connection.getHeaderField("Retry-After")));
+                }
                 throw new IOException("Layanan AI Lyrics mengirim respons yang bukan JSON.");
             }
             InputStream stream = status >= 200 && status < 300
@@ -101,7 +129,8 @@ public final class LyricsSource {
             JSONObject json = new JSONObject(body.toString());
             if (status < 200 || status >= 300 || !json.optBoolean("ok", false)) {
                 String message = json.optString("error", "AI belum dapat mencocokkan audio ini.");
-                throw new IOException(message);
+                throw new LyricsException(status, message,
+                        retryAfterMillis(connection.getHeaderField("Retry-After")));
             }
             if (!json.optBoolean("verified", false)) {
                 throw new IOException("Audio belum cocok dengan lirik katalog. Lirik tidak ditampilkan.");
