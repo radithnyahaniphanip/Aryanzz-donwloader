@@ -7,12 +7,15 @@ import android.os.Looper;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
-
+import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
@@ -68,7 +71,19 @@ public final class MusicPlaybackService extends MediaSessionService {
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
         DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(upstream)
                 .setLoadErrorHandlingPolicy(new RetryRateLimitedLoadErrorPolicy());
-        player = new ExoPlayer.Builder(this)
+        MusicAudioCaptureProcessor lyricsCapture = new MusicAudioCaptureProcessor();
+        DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
+            @Override
+            protected AudioSink buildAudioSink(Context context, boolean enableFloatOutput,
+                                               boolean enableAudioTrackPlaybackParams) {
+                return new DefaultAudioSink.Builder(context)
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .setAudioProcessors(new AudioProcessor[]{lyricsCapture})
+                        .build();
+            }
+        };
+        player = new ExoPlayer.Builder(this, renderers)
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
