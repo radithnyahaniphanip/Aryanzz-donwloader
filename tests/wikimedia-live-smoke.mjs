@@ -86,7 +86,7 @@ writeFileSync("build-artifacts/wikimedia-track-meta.json", JSON.stringify({
   sourceUrl: "https://commons.wikimedia.org/?curid=" + pageId,
   license: candidate.licenseName,
   licenseUrl: candidate.licenseUrl
-}, null, 2) + "\\n");
+}, null, 2) + "\n");
 
 console.log(
   "PASS Wikimedia Commons open audio catalogue and media URL:",
