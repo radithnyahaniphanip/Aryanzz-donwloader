@@ -53,7 +53,7 @@ public final class ArchiveSource {
             usedTerms++;
         }
         if (usedTerms == 0) return tracks;
-        String lucene = "mediatype:audio AND licenseurl:http* AND (" + termClauses + ")";
+        String lucene = "mediatype:audio AND licenseurl:http* AND NOT collection:librivox* AND NOT collection:audio_book* AND NOT collection:podcast* AND (" + termClauses + ")";
         StringBuilder address = new StringBuilder(SEARCH_ENDPOINT)
                 .append("?q=").append(encode(lucene))
                 .append("&fl%5B%5D=identifier")
@@ -63,7 +63,7 @@ public final class ArchiveSource {
                 .append("&fl%5B%5D=collection")
                 .append("&fl%5B%5D=subject")
                 .append("&fl%5B%5D=access-restricted-item")
-                .append("&rows=").append(Math.min(30, safeLimit * 3))
+                .append("&rows=").append(Math.min(60, safeLimit * 6))
                 .append("&page=1&sort%5B%5D=downloads%20desc&output=json");
 
         JSONObject payload = new JSONObject(get(address.toString()));
