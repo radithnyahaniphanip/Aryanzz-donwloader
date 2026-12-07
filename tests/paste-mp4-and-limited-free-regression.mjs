@@ -24,6 +24,10 @@ assert.equal(profileOf("early20"),null,"Retired 2.0 must not be available");
 assert.equal(priceForAI(profileOf("topux"),effortOf("low"),"chat"),1,"Starter chat uses ARYANZZ Credits.");
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false);
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),true);
-assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&backend.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false,creditOnly:true}),true);
+assert.ok(!backend.includes("reserveFreeMessage(db,user.id)")&&
+ backend.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:autoEffort.id})')&&
+ backend.includes("chatEntitlementFor(membership)"));
 assert.ok(!backend.includes("unmeteredChat")&&!ui.includes("basicFree")&&!ui.includes("Dasar gratis"));
-console.log("PASS pasted link MP4 source choice, verified fallback, membership-only Shiro and paid reasoning credits");
+assert.ok(ui.includes("const allowed=effort.unlocked!==false;"));
+console.log("PASS pasted link MP4 source choice, verified fallback, credit-only Shiro and paid reasoning credits");
