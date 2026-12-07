@@ -6864,8 +6864,7 @@ async function securityFetch(request,env){
     if(isMusicAiLyrics&&request.method==="POST"){
       let reader=null;
       try{
-        const copy=request.clone();
-        reader=copy.body?.getReader();
+        reader=request.body?.getReader();
         if(!reader)return securityError("Cuplikan audio tidak ditemukan.",400,requestId);
         const chunks=[];
         let total=0;
@@ -6883,7 +6882,15 @@ async function securityFetch(request,env){
         const body=new Uint8Array(total);
         let offset=0;
         for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.byteLength;}
-        request=new Request(request,{body});
+        const headers=new Headers(request.headers);
+        headers.delete("content-length");
+        request=new Request(request.url,{
+          method:request.method,
+          headers,
+          body,
+          redirect:request.redirect,
+          signal:request.signal
+        });
       }catch(error){
         if(reader)await reader.cancel().catch(()=>{});
         return securityError("Cuplikan audio gagal divalidasi.",400,requestId);
