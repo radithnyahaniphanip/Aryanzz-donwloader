@@ -248,6 +248,7 @@ public final class MainActivity extends ComponentActivity {
         installPressFeedback(settings);
         header.addView(settings, new LinearLayout.LayoutParams(dp(44), dp(44)));
         root.addView(header);
+        animateShellEntrance(header, 0L);
 
         scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -328,6 +329,7 @@ public final class MainActivity extends ComponentActivity {
             bottomNav.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
         root.addView(bottomNav);
+        animateShellEntrance(bottomNav, 90L);
     }
 
     private void connectPlaybackService() {
@@ -1962,7 +1964,9 @@ public final class MainActivity extends ComponentActivity {
         }
         if (miniPlayer == null) return;
         boolean show = currentTrack != null && !"now".equals(page);
+        boolean wasVisible = miniPlayer.getVisibility() == View.VISIBLE;
         miniPlayer.setVisibility(show ? LinearLayout.VISIBLE : LinearLayout.GONE);
+        if (show && !wasVisible) animateShellEntrance(miniPlayer, 0L);
         if (currentTrack != null) {
             miniTitle.setText(currentTrack.title);
             miniArtist.setText(currentTrack.artist);
@@ -2882,6 +2886,18 @@ public final class MainActivity extends ComponentActivity {
                 animatePageTree(group.getChildAt(i), order, depth + 1);
             }
         }
+    }
+
+    private void animateShellEntrance(View target, long delayMs) {
+        if (target == null) return;
+        target.animate().cancel();
+        target.setAlpha(0f);
+        target.setTranslationY(dp(7));
+        target.animate().alpha(1f).translationY(0f)
+                .setStartDelay(delayMs)
+                .setDuration(280L)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
     }
 
     private void installPressFeedback(View target) {
