@@ -83,10 +83,13 @@ const audioEngine=read("public/audio-direct-mp3.js");
 assert.ok(audioEngine.includes('onProgress({percent:100,stage:"ready"})'),"100% requires an actual ready MP3 job");
 assert.ok(audioEngine.includes('onProgress({percent:10,stage:"verifying"})')&&audioEngine.includes('onProgress({percent:100,stage:"ready"})'),"Progress must reflect direct-source verification and completed file readiness, not a third-party job");
 assert.ok(!audioEngine.includes("/api/scrapr/")&&!audioEngine.includes("Railway"),"AI media chat MP3 must not depend on a third-party conversion backend");
-assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
- "Shiro chat requires verified active membership before any AI inference.");
-assert.ok(server.includes("allowedChatProviders(env,user,membership)"),
- "Provider access must be derived from the user's verified membership.");
+const chatRoute=server.slice(server.indexOf('if(path==="/api/ai/chat"'),server.indexOf('if(path==="/api/ai/image"'));
+assert.ok(chatRoute.includes("chatEntitlementFor(membership)")&&!chatRoute.includes("membershipRequired(),403"),
+ "Shiro chat must debit Credits without requiring an active membership.");
+assert.ok(chatRoute.includes("allowedChatProviders(env,user,chatEntitlement)"),
+ "Credit-only chat may use the internal Shiro provider; external providers remain entitlement-gated.");
+assert.ok(providerRouter.includes('if(!canUseExternal(user,membership))return st.aryanzz?["aryanzz"]:[]'),
+ "Accounts without membership may use only the internal Shiro provider.");
 assert.ok(providerRouter.includes('const fallbackOrder=["groq","gemini","xai","openrouter","aryanzz","openai","anthropic"]')&&providerRouter.includes('typeof local==="function"?await local()'),
  "When an authorized external provider fails, the orchestrator can recover through the configured internal Workers AI route.");
 
