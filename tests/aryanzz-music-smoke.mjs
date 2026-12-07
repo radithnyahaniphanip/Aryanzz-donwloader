@@ -279,6 +279,9 @@ assert.ok(main.includes("AI sedang mengumpulkan audio yang sedang diputar"));
 assert.ok(main.includes("AI_LYRICS_SESSION_MS = 5L * 60L * 1000L"));
 assert.ok(main.includes("startCaptureSession(AI_LYRICS_SESSION_MS)"));
 assert.ok(main.includes("nextAiAnalysisAt") && main.includes("mergeAiSnippetAlignment"));
+assert.ok(main.includes("fingerprintMatchedForAlignment")
+  && main.includes("LyricsSource.findWithAi("),
+  "Incremental remix lyric alignment must retain the verified audio fingerprint context.");
 assert.ok(main.includes("checkForMusicUpdate(true)") && main.includes("MusicUpdateManager.checkForUpdate()"));
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;")
   && main.includes("catch (RejectedExecutionException rejected)")
