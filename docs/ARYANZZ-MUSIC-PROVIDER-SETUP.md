@@ -17,7 +17,7 @@ Keep every private key and client secret in Cloudflare Worker secrets for the ex
 
 | Provider | Required account/access | Secret names to configure when approved | Playback boundary |
 |---|---|---|---|
-| YouTube / YouTube Music | Google Cloud project with YouTube Data API v3 enabled | `YOUTUBE_DATA_API_KEY` | Search uses the official Data API. Playback uses the visible official YouTube embedded player; do not extract audio or promise audio-only/background playback. The embed does not require the Data API key. |
+| YouTube / YouTube Music | No playback integration in ARYANZZ Music | — | Not used as a playback source. Do not add a separate YouTube player screen or extract audio from YouTube videos. |
 | Apple Music | Apple Developer account, MusicKit key, Team ID, Key ID | `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY_P8` | The private key stays in the Worker, which issues a short-lived developer token. Each listener must authorize Apple Music and have eligible subscription/territory access. |
 | SoundCloud | Registered SoundCloud application and approved API access | `SOUNDCLOUD_CLIENT_ID`, `SOUNDCLOUD_CLIENT_SECRET` | Use the official Widget/API only for tracks that allow playback/embedding. A preview or blocked embed is not a full playable track. |
 | TIDAL | TIDAL developer/partner approval and authorized playback SDK/API access | `TIDAL_CLIENT_ID`, `TIDAL_CLIENT_SECRET` | Do not mark as playable until TIDAL grants the app full-playback entitlement and the approved SDK flow is implemented. |
