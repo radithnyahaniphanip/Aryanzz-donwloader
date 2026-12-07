@@ -302,9 +302,7 @@
   }
   function updatePlayer() {
     const track = state.current;
-    const officialEmbed = Boolean(track && track.embedVideoId);
-    $('musicOfficialFrame').hidden = !officialEmbed;
-    $('musicNowArt').hidden = officialEmbed;
+    $('musicNowArt').hidden = false;
     $('musicNowTitle').textContent = track ? track.title : 'Belum ada lagu diputar';
     $('musicNowArtist').textContent = track ? track.artist : 'Pilih lagu dari hasil pencarian';
     $('musicMiniTitle').textContent = track ? track.title : 'Aryanzz Music';
@@ -315,17 +313,17 @@
     $('musicNowArt').onerror = () => { $('musicNowArt').src = $('musicNowArt').dataset.placeholder; };
     $('musicMiniCover').onerror = () => { $('musicMiniCover').src = $('musicMiniCover').dataset.placeholder; };
     $('musicFavoriteButton').textContent = track && state.favorites.has(trackKey(track)) ? '♥ Favorit' : '♡ Favorit';
-    $('musicNowSource').textContent = track ? (officialEmbed ? 'Pemutar resmi YouTube · tanpa pengalihan aplikasi' : 'Sumber: ' + track.source.replace(/_/g, ' ')) : 'Streaming legal dan file audio milik sendiri';
+    $('musicNowSource').textContent = track ? 'Sumber: ' + track.source.replace(/_/g, ' ') : 'Streaming legal dan file audio milik sendiri';
     $('musicSourceLink').href = track && track.sourceUrl ? track.sourceUrl : '#';
     $('musicLicenseLink').href = track && track.licenseUrl ? track.licenseUrl : '#';
     $('musicAttribution').textContent = track ? (track.attribution || track.license || 'Periksa halaman sumber untuk detail hak penggunaan.') : '';
     $('musicAttributionBox').hidden = !track;
-    $('musicPlayButton').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
-    $('musicMiniPlay').textContent = (officialEmbed ? !state.embedPlaying : audio.paused) ? '▶' : 'Ⅱ';
+    $('musicPlayButton').textContent = audio.paused ? '▶' : 'Ⅱ';
+    $('musicMiniPlay').textContent = audio.paused ? '▶' : 'Ⅱ';
     syncTrackState();
-    const playing = officialEmbed ? state.embedPlaying : !audio.paused && !audio.ended;
+    const playing = !audio.paused && !audio.ended;
     document.body.classList.toggle('arya-music-playing', Boolean(playing));
-    window.dispatchEvent(new CustomEvent('aryanzz:music-playback-state', { detail: { playing: Boolean(playing), source: officialEmbed ? 'official-embed' : 'direct-audio' } }));
+    window.dispatchEvent(new CustomEvent('aryanzz:music-playback-state', { detail: { playing: Boolean(playing), source: 'direct-audio' } }));
   }
   function updateProgress() {
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
