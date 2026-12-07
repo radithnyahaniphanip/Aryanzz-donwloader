@@ -10,23 +10,26 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Captures a short, volatile PCM window from audio already being played by Media3.
+ * Captures a short, volatile PCM window only during an explicit AI Lyrics session.
  *
- * This processor is a zero-copy pass-through: it returns a slice of the input buffer
- * and advances the original input buffer. It never copies a buffer onto itself.
- * No microphone permission is used and audio is never written to disk.
+ * A five-minute listening session is processed as overlapping short samples; the
+ * app never uploads one five-minute audio file. This processor is a zero-copy
+ * pass-through, uses no microphone permission, and never writes captured audio to disk.
  */
 @UnstableApi
 public final class MusicAudioCaptureProcessor implements AudioProcessor {
     private static final int TARGET_SAMPLE_RATE = 16000;
-    private static final int RING_SECONDS = 12;
+    private static final int RING_SECONDS = 20;
     private static final int MIN_SAMPLE_SECONDS = 6;
+    private static final long MAX_CAPTURE_SESSION_MS = 5L * 60L * 1000L;
     private static final short[] RING = new short[TARGET_SAMPLE_RATE * RING_SECONDS];
     private static final Object RING_LOCK = new Object();
 
     private static int writeIndex;
     private static long totalSamples;
     private static long lastCaptureAtMs;
+    private static boolean captureEnabled;
+    private static long captureDeadlineMs;
 
     private AudioFormat pendingInputAudioFormat = AudioFormat.NOT_SET;
     private AudioFormat pendingOutputAudioFormat = AudioFormat.NOT_SET;
@@ -131,6 +134,7 @@ public final class MusicAudioCaptureProcessor implements AudioProcessor {
         int bytesPerFrame = bytesPerSample * inputChannels;
         boolean wroteSamples = false;
         synchronized (RING_LOCK) {
+            if (!captureSessionActiveLocked()) return;
             while (input.remaining() >= bytesPerFrame) {
                 double mono = 0.0;
                 for (int channel = 0; channel < inputChannels; channel++) {
@@ -156,11 +160,51 @@ public final class MusicAudioCaptureProcessor implements AudioProcessor {
         }
     }
 
+    private static void clearRingLocked() {
+        writeIndex = 0;
+        totalSamples = 0L;
+        lastCaptureAtMs = 0L;
+    }
+
     private static void clearRing() {
         synchronized (RING_LOCK) {
-            writeIndex = 0;
-            totalSamples = 0L;
-            lastCaptureAtMs = 0L;
+            clearRingLocked();
+        }
+    }
+
+    private static boolean captureSessionActiveLocked() {
+        if (!captureEnabled) return false;
+        if (SystemClock.elapsedRealtime() >= captureDeadlineMs) {
+            captureEnabled = false;
+            captureDeadlineMs = 0L;
+            clearRingLocked();
+            return false;
+        }
+        return true;
+    }
+
+    /** Starts an explicit, in-memory AI listening session, capped at five minutes. */
+    public static void startCaptureSession(long requestedDurationMs) {
+        synchronized (RING_LOCK) {
+            clearRingLocked();
+            long duration = Math.max(1000L,
+                    Math.min(MAX_CAPTURE_SESSION_MS, requestedDurationMs));
+            captureDeadlineMs = SystemClock.elapsedRealtime() + duration;
+            captureEnabled = true;
+        }
+    }
+
+    public static boolean isCaptureSessionActive() {
+        synchronized (RING_LOCK) {
+            return captureSessionActiveLocked();
+        }
+    }
+
+    public static void stopCaptureSession() {
+        synchronized (RING_LOCK) {
+            captureEnabled = false;
+            captureDeadlineMs = 0L;
+            clearRingLocked();
         }
     }
 
@@ -177,7 +221,8 @@ public final class MusicAudioCaptureProcessor implements AudioProcessor {
         int seconds = Math.max(MIN_SAMPLE_SECONDS, Math.min(RING_SECONDS, requestedSeconds));
         synchronized (RING_LOCK) {
             long now = SystemClock.elapsedRealtime();
-            if (lastCaptureAtMs == 0L || now - lastCaptureAtMs > 3000L) return null;
+            if (!captureSessionActiveLocked()
+                    || lastCaptureAtMs == 0L || now - lastCaptureAtMs > 3000L) return null;
 
             int count = (int) Math.min(totalSamples, (long) TARGET_SAMPLE_RATE * seconds);
             if (count < TARGET_SAMPLE_RATE * seconds) return null;
@@ -209,6 +254,7 @@ public final class MusicAudioCaptureProcessor implements AudioProcessor {
     public static long snapshotDurationMs(int requestedSeconds) {
         int seconds = Math.max(MIN_SAMPLE_SECONDS, Math.min(RING_SECONDS, requestedSeconds));
         synchronized (RING_LOCK) {
+            if (!captureSessionActiveLocked()) return 0L;
             long count = Math.min(totalSamples, (long) TARGET_SAMPLE_RATE * seconds);
             return count * 1000L / TARGET_SAMPLE_RATE;
         }
@@ -216,6 +262,7 @@ public final class MusicAudioCaptureProcessor implements AudioProcessor {
 
     public static int capturedSeconds() {
         synchronized (RING_LOCK) {
+            if (!captureSessionActiveLocked()) return 0;
             return (int) Math.min(RING_SECONDS, totalSamples / TARGET_SAMPLE_RATE);
         }
     }
