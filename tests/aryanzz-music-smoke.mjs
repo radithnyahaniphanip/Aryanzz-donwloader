@@ -237,6 +237,8 @@ assert.ok(main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"));
 assert.ok(main.includes("RejectedExecutionException"));
 assert.ok(playbackSmoke.includes("uiautomator"));
+assert.ok(playbackSmoke.includes("recover_launcher_anr()\\n\\n# Prefer the visible text label"),
+  "The emulator test must dismiss a Pixel Launcher ANR overlay before querying the Music app.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing"));
 assert.ok(playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"));
 assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
