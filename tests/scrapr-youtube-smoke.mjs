@@ -17,6 +17,9 @@ assert.equal(youtubeVideoId("http://localhost/watch?v="+videoId),"");
 const dockerfile=await readFile(new URL("../integrations/scrapr-bridge/Dockerfile",import.meta.url),"utf8");
 const mp4Source=await readFile(new URL("../integrations/scrapr-bridge/youtube-mp4.cjs",import.meta.url),"utf8");
 const audioSource=await readFile(new URL("../integrations/scrapr-bridge/youtube-audio.cjs",import.meta.url),"utf8");
+const releaseWorkflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+assert.match(releaseWorkflow,/name: Verify live Railway MP4 and MP3 transfers \(required release gate\)[\s\S]*?if: always\(\) && \(\(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\) \|\| github\.event_name == 'workflow_dispatch'\)/,
+  "The live production Railway transfer gate must run for production releases or explicit manual dispatch, not every PR.");
 assert.match(dockerfile,/yt-dlp-ejs/);
 assert.match(mp4Source,/--js-runtimes","node/);
 assert.match(audioSource,/--js-runtimes","node/);
