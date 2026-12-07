@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const endpoint = new URL("https://commons.wikimedia.org/w/api.php");
 endpoint.searchParams.set("action", "query");
@@ -67,6 +68,25 @@ assert.ok(
   "Wikimedia Commons audio URL must respond with media or a redirect"
 );
 if (mediaResponse.body) await mediaResponse.body.cancel();
+
+const metadata = candidate.page.imageinfo?.[0]?.extmetadata || {};
+const cleanMetadata = value => String(value || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+const title = cleanMetadata(metadata.ObjectName?.value) ||
+  String(candidate.page.title || "Wikimedia Commons QA track").replace(/^File:/i, "");
+const artist = cleanMetadata(metadata.Artist?.value) ||
+  cleanMetadata(metadata.Credit?.value) || "Wikimedia Commons contributor";
+const pageId = String(candidate.page.pageid || "");
+mkdirSync("build-artifacts", { recursive: true });
+writeFileSync("build-artifacts/wikimedia-track-meta.json", JSON.stringify({
+  source: "wikimedia_commons",
+  id: "commons-" + pageId,
+  title,
+  artist,
+  streamUrl: candidate.mediaUrl,
+  sourceUrl: "https://commons.wikimedia.org/?curid=" + pageId,
+  license: candidate.licenseName,
+  licenseUrl: candidate.licenseUrl
+}, null, 2) + "\\n");
 
 console.log(
   "PASS Wikimedia Commons open audio catalogue and media URL:",
