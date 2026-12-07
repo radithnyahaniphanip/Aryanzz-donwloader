@@ -70,7 +70,7 @@ assert.ok(
 if (mediaResponse.body) await mediaResponse.body.cancel();
 
 const metadata = candidate.page.imageinfo?.[0]?.extmetadata || {};
-const cleanMetadata = value => String(value || "").replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim();
+const cleanMetadata = value => String(value || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
 const title = cleanMetadata(metadata.ObjectName?.value) ||
   String(candidate.page.title || "Wikimedia Commons QA track").replace(/^File:/i, "");
 const artist = cleanMetadata(metadata.Artist?.value) ||
@@ -90,6 +90,6 @@ writeFileSync("build-artifacts/wikimedia-track-meta.json", JSON.stringify({
 
 console.log(
   "PASS Wikimedia Commons open audio catalogue and media URL:",
-  String(candidate.page.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 90),
+  String(candidate.page.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 90),
   "(" + candidate.licenseName + ")"
 );
