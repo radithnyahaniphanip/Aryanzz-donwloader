@@ -2662,12 +2662,51 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
+    private String normalizeLyricsLine(String value) {
+        return String.valueOf(value == null ? "" : value).toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceAll("\\s+", " ");
+    }
+
+    private List<LyricsSource.TimedLine> buildAiSnippetLines(
+            String plainLyrics, List<LyricsSource.TimedLine> alignedLines) {
+        List<LyricsSource.TimedLine> allLines = new ArrayList<>();
+        String[] rawLines = String.valueOf(plainLyrics == null ? "" : plainLyrics)
+                .replace("\\r", "").split("\\n");
+        for (String raw : rawLines) {
+            String line = raw.trim();
+            if (!line.isEmpty()) allLines.add(new LyricsSource.TimedLine(Long.MAX_VALUE, line));
+        }
+        mergeAiSnippetAlignment(alignedLines, allLines, null);
+        return allLines;
+    }
+
+    private void mergeAiSnippetAlignment(List<LyricsSource.TimedLine> newLines,
+                                         List<LyricsSource.TimedLine> allLines,
+                                         List<TextView> views) {
+        if (newLines == null || allLines == null || allLines.isEmpty()) return;
+        for (LyricsSource.TimedLine aligned : newLines) {
+            String wanted = normalizeLyricsLine(aligned.text);
+            if (wanted.isEmpty() || aligned.timeMs == Long.MAX_VALUE) continue;
+            for (int i = 0; i < allLines.size(); i++) {
+                LyricsSource.TimedLine current = allLines.get(i);
+                if (current.timeMs != Long.MAX_VALUE) continue;
+                if (!wanted.equals(normalizeLyricsLine(current.text))) continue;
+                allLines.set(i, new LyricsSource.TimedLine(aligned.timeMs, current.text));
+                if (views != null && i < views.size()) views.get(i).setAlpha(0.96f);
+                break;
+            }
+        }
+    }
+
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
-        List<LyricsSource.TimedLine> timedLines =
+        List<LyricsSource.TimedLine> parsedLines =
                 LyricsSource.parseSyncedLyrics(result.syncedLyrics);
+        final boolean aiSnippet = "ai-snippet".equals(result.syncMode);
+        final List<LyricsSource.TimedLine> timedLines = aiSnippet
+                ? buildAiSnippetLines(result.plainLyrics, parsedLines) : parsedLines;
         String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source
                 + (result.matchScore > 0 ? " · cocok " + result.matchScore + "%" : "");
-        if (timedLines.isEmpty()) {
+        if (timedLines.isEmpty() && !aiSnippet) {
             String plain = result.plainLyrics.isEmpty()
                     ? result.syncedLyrics : result.plainLyrics;
             LinearLayout content = column();
@@ -2690,7 +2729,9 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout lyricColumn = column();
         if (!result.note.isEmpty()) {
-            TextView note = text(result.note, 11, MUTED, false);
+            String noteText = result.note;
+            if (aiSnippet) noteText += " AI akan menambahkan waktu pada baris berikutnya saat lagu berjalan.";
+            TextView note = text(noteText, 11, MUTED, false);
             note.setPadding(dp(12), dp(8), dp(12), dp(6));
             lyricColumn.addView(note);
         }
@@ -2710,7 +2751,10 @@ public final class MainActivity extends ComponentActivity {
                 .setView(scrollLyrics)
                 .setPositiveButton("Tutup", null)
                 .create();
-        final int[] activeLine = {-1};
+        final int[] activeLine = {-2};
+        final boolean[] aiBusy = {false};
+        final long[] nextAiAnalysisAt = {Math.max(result.sampleEndMs,
+                controller == null ? 0L : controller.getCurrentPosition()) + 10000L};
         Runnable syncLyrics = new Runnable() {
             @Override public void run() {
                 if (!dialog.isShowing()) return;
@@ -2720,10 +2764,14 @@ public final class MainActivity extends ComponentActivity {
                 }
                 long position = controller == null || controller.getCurrentMediaItem() == null
                         ? 0L : Math.max(0L, controller.getCurrentPosition());
-                int active = 0;
+                int active = -1;
+                long latestTime = -1L;
                 for (int i = 0; i < timedLines.size(); i++) {
-                    if (timedLines.get(i).timeMs <= position) active = i;
-                    else break;
+                    long lineTime = timedLines.get(i).timeMs;
+                    if (lineTime != Long.MAX_VALUE && lineTime <= position && lineTime >= latestTime) {
+                        active = i;
+                        latestTime = lineTime;
+                    }
                 }
                 if (active != activeLine[0]) {
                     for (int i = 0; i < lyricViews.size(); i++) {
@@ -2743,10 +2791,47 @@ public final class MainActivity extends ComponentActivity {
                                 .setInterpolator(new DecelerateInterpolator())
                                 .start();
                     }
-                    TextView activeView = lyricViews.get(active);
-                    scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
-                            0, Math.max(0, activeView.getTop() - dp(110))));
+                    if (active >= 0) {
+                        TextView activeView = lyricViews.get(active);
+                        scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
+                                0, Math.max(0, activeView.getTop() - dp(110))));
+                    }
                     activeLine[0] = active;
+                }
+
+                if (aiSnippet && controller != null && controller.isPlaying()
+                        && !aiBusy[0] && position >= nextAiAnalysisAt[0]) {
+                    byte[] nextAudio = MusicAudioCaptureProcessor.snapshotWav(10);
+                    long nextDuration = MusicAudioCaptureProcessor.snapshotDurationMs(10);
+                    if (nextAudio != null && nextDuration >= 6000L) {
+                        long sampleStart = Math.max(0L, position - nextDuration);
+                        aiBusy[0] = true;
+                        nextAiAnalysisAt[0] = position + 10000L;
+                        io.execute(() -> {
+                            LyricsSource.LyricsResult update = null;
+                            try {
+                                update = LyricsSource.findWithAi(track, nextAudio, sampleStart);
+                            } catch (Exception error) {
+                                Log.w(TAG, "AI lyrics rolling alignment failed for " + track.title, error);
+                            }
+                            LyricsSource.LyricsResult finalUpdate = update;
+                            main.post(() -> {
+                                aiBusy[0] = false;
+                                if (!dialog.isShowing() || currentTrack == null
+                                        || !track.key().equals(currentTrack.key())
+                                        || finalUpdate == null || !finalUpdate.verified
+                                        || !"ai-snippet".equals(finalUpdate.syncMode)) return;
+                                mergeAiSnippetAlignment(
+                                        LyricsSource.parseSyncedLyrics(finalUpdate.syncedLyrics),
+                                        timedLines, lyricViews);
+                                if (finalUpdate.sampleEndMs > 0L) {
+                                    nextAiAnalysisAt[0] = finalUpdate.sampleEndMs + 10000L;
+                                }
+                            });
+                        });
+                    } else {
+                        nextAiAnalysisAt[0] = position + 1000L;
+                    }
                 }
                 main.postDelayed(this, 250);
             }
