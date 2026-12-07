@@ -24,13 +24,13 @@ function wavSample(seconds = 6) {
   return bytes;
 }
 
-const lyricText = "di ujung pagi mentari datang\nmembawa harapan baru untuk kita";
+const lyricText = "di ujung pagi mentari datang\nmembawa harapan baru untuk kita berjalan bersama sepanjang hari";
 const exactRecord = {
   trackName: "Jalan Pagi",
   artistName: "Ruang Musik",
   duration: 180,
   plainLyrics: lyricText,
-  syncedLyrics: "[00:12.00]di ujung pagi mentari datang\n[00:15.00]membawa harapan untuk kita"
+  syncedLyrics: "[00:12.00]di ujung pagi mentari datang\n[00:15.00]membawa harapan baru untuk kita berjalan bersama sepanjang hari"
 };
 
 function makeRequest({
@@ -82,7 +82,7 @@ const exactFetcher = async address => {
   return new Response("[]", {status: 200});
 };
 
-const transcript = "di ujung pagi mentari datang";
+const transcript = "di ujung pagi mentari datang membawa harapan baru untuk kita berjalan bersama sepanjang hari";
 const exact = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.10"}),
   makeEnv(transcript),
@@ -152,7 +152,7 @@ const nextRemixSection = await handleMusicAiLyrics(
     positionMs: 40000,
     ip: "192.0.2.17"
   }),
-  makeEnv("membawa harapan baru untuk kita"),
+  makeEnv("membawa harapan baru untuk kita berjalan bersama sepanjang hari"),
   {fetcher: remixFetcher}
 );
 assert.equal(nextRemixSection.status, 200);
