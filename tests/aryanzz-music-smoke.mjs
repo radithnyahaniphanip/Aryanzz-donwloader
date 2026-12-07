@@ -269,6 +269,10 @@ assert.ok(main.includes("AI_LYRICS_SESSION_MS = 5L * 60L * 1000L"));
 assert.ok(main.includes("startCaptureSession(AI_LYRICS_SESSION_MS)"));
 assert.ok(main.includes("nextAiAnalysisAt") && main.includes("mergeAiSnippetAlignment"));
 assert.ok(main.includes("checkForMusicUpdate(true)") && main.includes("MusicUpdateManager.checkForUpdate()"));
+assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;")
+  && main.includes("catch (RejectedExecutionException rejected)")
+  && main.includes("if (!activityDestroyed && !isFinishing() && !isDestroyed())"),
+  "A delayed update callback must not submit work after Activity teardown or crash on executor shutdown.");
 assert.ok(main.includes("musicUpdateCheckPending = true") && main.includes("musicUpdateCheckPending = false"));
 assert.ok(main.includes('preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();'));
 assert.ok(main.includes("downloadAndInstallMusicUpdate"));
