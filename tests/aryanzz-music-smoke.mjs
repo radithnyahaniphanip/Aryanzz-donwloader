@@ -52,7 +52,7 @@ assert.ok(providerRegistry.includes("Readiness.ACTIVE"));
 assert.ok(providerRegistry.includes("Apple Music"));
 assert.ok(providerRegistry.includes("SoundCloud"));
 assert.ok(providerRegistry.includes("PlaybackMode.DISCOVERY_ONLY"));
-assert.ok(!providerRegistry.includes('new ProviderInfo("soundcloud", "SoundCloud",\\n                PlaybackMode.OFFICIAL_EMBEDDED_PLAYER'));
+assert.ok(!/new ProviderInfo\("soundcloud", "SoundCloud",\s*PlaybackMode\.OFFICIAL_EMBEDDED_PLAYER/.test(providerRegistry));
 assert.ok(providerRegistry.includes("TIDAL"));
 assert.ok(providerRegistry.includes("Deezer"));
 assert.ok(providerRegistry.includes("Audius"));
