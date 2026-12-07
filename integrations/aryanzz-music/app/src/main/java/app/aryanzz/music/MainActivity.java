@@ -149,6 +149,8 @@ public final class MainActivity extends ComponentActivity {
     private MusicTrack pendingTrack;
     private List<MusicTrack> pendingQueue;
     private ActivityResultLauncher<Intent> audioPicker;
+    private ActivityResultLauncher<Intent> lyricsPicker;
+    private MusicTrack pendingLyricsTrack;
     private Equalizer equalizer;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
@@ -211,6 +213,20 @@ public final class MainActivity extends ComponentActivity {
                 result -> {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                         handleAudioPickerResult(result.getData());
+                    }
+                });
+        lyricsPicker = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                        Uri selectedUri = result.getData().getData();
+                        MusicTrack selectedTrack = pendingLyricsTrack;
+                        pendingLyricsTrack = null;
+                        if (selectedUri != null && selectedTrack != null) {
+                            importLyricsFromUri(selectedUri, selectedTrack);
+                        }
+                    } else {
+                        pendingLyricsTrack = null;
                     }
                 });
         buildShell();
@@ -474,18 +490,33 @@ public final class MainActivity extends ComponentActivity {
         String[][] genres = {
                 {"DJ Remix", "DJ remix"},
                 {"DJ Set", "DJ set"},
+                {"DJ Mashup", "DJ mashup"},
+                {"DJ Viral", "DJ viral remix"},
+                {"DJ Indonesia", "DJ Indonesia remix"},
                 {"Dangdut Remix", "dangdut remix"},
-                {"Koplo", "dangdut koplo"},
-                {"EDM", "electronic dance music"},
-                {"House", "house DJ mix"},
-                {"Techno", "techno DJ mix"},
-                {"Trance", "trance DJ mix"},
-                {"Breakbeat", "breakbeat DJ mix"},
+                {"Koplo", "dangdut koplo remix"},
                 {"Funkot", "funkot remix"},
+                {"Breakbeat", "breakbeat DJ mix"},
                 {"Bass Boosted", "bass boosted DJ remix"},
                 {"Nightcore", "nightcore remix"},
                 {"Slowed + Reverb", "slowed reverb remix"},
-                {"Mashup", "DJ mashup"}
+                {"Sped Up", "sped up remix"},
+                {"Phonk", "phonk remix"},
+                {"EDM", "electronic dance music remix"},
+                {"House", "house DJ mix"},
+                {"Deep House", "deep house DJ mix"},
+                {"Tech House", "tech house remix"},
+                {"Afro House", "afro house mix"},
+                {"Techno", "techno DJ mix"},
+                {"Melodic Techno", "melodic techno mix"},
+                {"Trance", "trance DJ mix"},
+                {"Hardstyle", "hardstyle DJ mix"},
+                {"Drum & Bass", "drum and bass DJ mix"},
+                {"Dubstep", "dubstep remix"},
+                {"Future Bass", "future bass remix"},
+                {"Jersey Club", "jersey club remix"},
+                {"Reggaeton", "reggaeton DJ remix"},
+                {"Disco Remix", "disco remix"}
         };
         for (String[] genre : genres) {
             TextView chip = pill(genre[0], PANEL, TEXT);
@@ -534,15 +565,29 @@ public final class MainActivity extends ComponentActivity {
             addTrackShelf(pageView, new ArrayList<>(trending));
         }
 
+        LinearLayout djHeadingRow = row();
+        djHeadingRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView djHeading = serifText("DJ & Remix", 22, TEXT, true);
         djHeading.setPadding(0, dp(20), 0, dp(6));
-        pageView.addView(djHeading);
+        djHeadingRow.addView(djHeading, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView djMore = pill("Lihat semua", PANEL, ACCENT);
+        djMore.setBackground(outlined(PANEL, LINE, 14));
+        djMore.setContentDescription("Tampilkan seluruh katalog DJ dan remix");
+        djHeadingRow.addView(djMore);
+        pageView.addView(djHeadingRow);
+        djMore.setOnClickListener(v -> {
+            collectionTracks.clear();
+            collectionTracks.addAll(djMixes);
+            selectedCollectionTitle = "DJ & Remix · " + djMixes.size() + " track";
+            showPage("search");
+        });
         if (djMixes.isEmpty()) {
             pageView.addView(emptyCard(djMixesLoadComplete
                     ? "Belum ada DJ mix dengan audio langsung yang tersedia."
                     : "Memuat DJ mix dan remix…"));
         } else {
-            addTrackShelf(pageView, new ArrayList<>(djMixes));
+            int shelfCount = Math.min(20, djMixes.size());
+            addTrackShelf(pageView, new ArrayList<>(djMixes.subList(0, shelfCount)));
         }
 
         TextView discoverHeading = serifText("Jelajahi", 22, TEXT, true);
@@ -749,7 +794,10 @@ public final class MainActivity extends ComponentActivity {
             });
             view.addView(serifText(selectedCollectionTitle, 24, TEXT, false));
             if (collectionTracks.isEmpty()) view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
-            else addTrackRows(view, collectionTracks, collectionTracks.size());
+            else addTrackRows(view, collectionTracks, Math.min(120, collectionTracks.size()));
+            if (collectionTracks.size() > 120) {
+                view.addView(text("Menampilkan 120 hasil pertama. Gunakan pencarian genre untuk menemukan versi lain.", 11, MUTED, false));
+            }
             return view;
         }
 
@@ -790,18 +838,33 @@ public final class MainActivity extends ComponentActivity {
         String[][] genres = {
                 {"DJ Remix", "DJ remix"},
                 {"DJ Set", "DJ set"},
+                {"DJ Mashup", "DJ mashup"},
+                {"DJ Viral", "DJ viral remix"},
+                {"DJ Indonesia", "DJ Indonesia remix"},
                 {"Dangdut Remix", "dangdut remix"},
-                {"Koplo", "dangdut koplo"},
-                {"EDM", "electronic dance music"},
-                {"House", "house DJ mix"},
-                {"Techno", "techno DJ mix"},
-                {"Trance", "trance DJ mix"},
-                {"Breakbeat", "breakbeat DJ mix"},
+                {"Koplo", "dangdut koplo remix"},
                 {"Funkot", "funkot remix"},
+                {"Breakbeat", "breakbeat DJ mix"},
                 {"Bass Boosted", "bass boosted DJ remix"},
                 {"Nightcore", "nightcore remix"},
                 {"Slowed + Reverb", "slowed reverb remix"},
-                {"Mashup", "DJ mashup"}
+                {"Sped Up", "sped up remix"},
+                {"Phonk", "phonk remix"},
+                {"EDM", "electronic dance music remix"},
+                {"House", "house DJ mix"},
+                {"Deep House", "deep house DJ mix"},
+                {"Tech House", "tech house remix"},
+                {"Afro House", "afro house mix"},
+                {"Techno", "techno DJ mix"},
+                {"Melodic Techno", "melodic techno mix"},
+                {"Trance", "trance DJ mix"},
+                {"Hardstyle", "hardstyle DJ mix"},
+                {"Drum & Bass", "drum and bass DJ mix"},
+                {"Dubstep", "dubstep remix"},
+                {"Future Bass", "future bass remix"},
+                {"Jersey Club", "jersey club remix"},
+                {"Reggaeton", "reggaeton DJ remix"},
+                {"Disco Remix", "disco remix"}
         };
         for (String[] genre : genres) {
             TextView chip = pill(genre[0], PANEL, TEXT);
@@ -1485,26 +1548,70 @@ public final class MainActivity extends ComponentActivity {
             publishTrending(result, completedTrendingSources);
         });
 
+        // Search multiple DJ sub-genres instead of relying on only two broad queries.
+        // Three independent batches keep the requests parallel without flooding Audius.
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try { result.addAll(fetchAudius("/tracks/search?query=DJ%20remix&limit=24&sort_method=relevant")); }
-            catch (Exception error) { Log.w(TAG, "Audius DJ remix search unavailable.", error); }
-            try { result.addAll(fetchAudius("/tracks/search?query=DJ%20mix&limit=24&sort_method=relevant")); }
-            catch (Exception error) { Log.w(TAG, "Audius DJ mix search unavailable.", error); }
+            String[] queries = {"DJ remix", "DJ mix", "DJ set", "DJ mashup", "DJ Indonesia remix"};
+            for (String query : queries) {
+                try {
+                    result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
+                            + "&limit=40&sort_method=relevant"));
+                } catch (Exception error) {
+                    Log.w(TAG, "Audius DJ catalogue query failed: " + query, error);
+                }
+            }
             publishDjMixes(result, completedDjSources);
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try { result.addAll(OpenverseSource.search("DJ mix electronic dance remix", 18)); }
-            catch (Exception error) { Log.w(TAG, "Openverse DJ/remix catalogue unavailable.", error); }
+            String[] queries = {"dangdut remix", "dangdut koplo remix", "funkot remix",
+                    "breakbeat DJ mix", "bass boosted DJ remix"};
+            for (String query : queries) {
+                try {
+                    result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
+                            + "&limit=40&sort_method=relevant"));
+                } catch (Exception error) {
+                    Log.w(TAG, "Audius regional remix query failed: " + query, error);
+                }
+            }
             publishDjMixes(result, completedDjSources);
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try { result.addAll(ArchiveSource.search("DJ mix", 10)); }
-            catch (Exception error) { Log.w(TAG, "Internet Archive DJ mix unavailable.", error); }
-            try { result.addAll(WikimediaSource.search("electronic dance music", 8)); }
+            String[] queries = {"nightcore remix", "slowed reverb remix", "sped up remix",
+                    "phonk remix", "EDM house techno trance DJ mix"};
+            for (String query : queries) {
+                try {
+                    result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
+                            + "&limit=40&sort_method=relevant"));
+                } catch (Exception error) {
+                    Log.w(TAG, "Audius electronic remix query failed: " + query, error);
+                }
+            }
+            publishDjMixes(result, completedDjSources);
+        });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            String[] queries = {"DJ remix", "electronic dance music", "funkot remix", "nightcore"};
+            for (String query : queries) {
+                try { result.addAll(OpenverseSource.search(query, 20)); }
+                catch (Exception error) {
+                    Log.w(TAG, "Openverse DJ/remix query failed: " + query, error);
+                }
+            }
+            publishDjMixes(result, completedDjSources);
+        });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(ArchiveSource.search("DJ remix", 10)); }
+            catch (Exception error) { Log.w(TAG, "Internet Archive DJ remix unavailable.", error); }
+            try { result.addAll(ArchiveSource.search("electronic dance music", 10)); }
+            catch (Exception error) { Log.w(TAG, "Internet Archive EDM unavailable.", error); }
+            try { result.addAll(WikimediaSource.search("DJ mix electronic music", 20)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia DJ mix unavailable.", error); }
+            try { result.addAll(WikimediaSource.search("funkot remix", 20)); }
+            catch (Exception error) { Log.w(TAG, "Wikimedia funkot remix unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
     }
@@ -1531,12 +1638,12 @@ public final class MainActivity extends ComponentActivity {
                 if (!isNativePlayableTrack(track)) continue;
                 boolean exists = false;
                 for (MusicTrack current : djMixes) if (current.key().equals(track.key())) { exists = true; break; }
-                if (!exists) djMixes.add(track);
+                if (!exists && djMixes.size() < 300) djMixes.add(track);
                 trackIndex.put(track.key(), track);
             }
             Collections.sort(djMixes, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
-            if (completedSources.incrementAndGet() >= 3) djMixesLoadComplete = true;
+            if (completedSources.incrementAndGet() >= 5) djMixesLoadComplete = true;
             if ("home".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
@@ -2499,22 +2606,29 @@ public final class MainActivity extends ComponentActivity {
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         MusicTrack track = currentTrack;
+        String imported = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getString(lyricsPreferenceKey(track), "");
+        if (!imported.trim().isEmpty()) {
+            LyricsSource.LyricsResult local = LyricsSource.fromImported(track, imported);
+            if (local != null && local.hasLyrics()) {
+                showLyricsDialog(track, local);
+                return;
+            }
+        }
+
         toast("Mencari lirik yang cocok…");
         io.execute(() -> {
-            LyricsSource.LyricsResult result = null;
-            try {
-                result = LyricsSource.find(track);
-            } catch (Exception error) {
-                Log.w(TAG, "LRCLIB exact lyrics lookup failed for " + track.title, error);
-            }
+            LyricsSource.LyricsResult result = LyricsSource.find(track);
             LyricsSource.LyricsResult finalResult = result;
             main.post(() -> {
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
                 if (finalResult == null || !finalResult.hasLyrics()) {
                     new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
-                            .setMessage("Lirik yang cocok dan terverifikasi belum tersedia untuk rekaman ini. Musik tetap dapat diputar; lirik tidak wajib tersedia. Coba lagi nanti atau gunakan file LRC milikmu.")
-                            .setPositiveButton("Tutup", null).show();
+                            .setMessage("Lirik otomatis yang cocok belum ditemukan. Panel lirik tetap tersedia untuk lagu ini: impor file .LRC yang tersinkronisasi atau .TXT untuk menampilkan teks lirik. Mix panjang dan mashup mungkin memerlukan file lirik sendiri agar tidak menampilkan lirik lagu yang salah.")
+                            .setPositiveButton("Impor LRC/TXT", (dialog, which) -> openLyricsPicker(track))
+                            .setNeutralButton("Cari lagi", (dialog, which) -> showLyrics())
+                            .setNegativeButton("Tutup", null).show();
                     return;
                 }
                 showLyricsDialog(track, finalResult);
@@ -2522,22 +2636,96 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
+    private String lyricsPreferenceKey(MusicTrack track) {
+        return "lyrics:" + Uri.encode(track.key());
+    }
+
+    private void openLyricsPicker(MusicTrack track) {
+        if (track == null || lyricsPicker == null) {
+            toast("Pemilih file lirik belum siap.");
+            return;
+        }
+        pendingLyricsTrack = track;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES,
+                new String[]{"text/plain", "application/x-subrip", "application/octet-stream"});
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        lyricsPicker.launch(intent);
+    }
+
+    private void importLyricsFromUri(Uri uri, MusicTrack track) {
+        if (uri == null || track == null) return;
+        io.execute(() -> {
+            StringBuilder content = new StringBuilder();
+            try (InputStream input = getContentResolver().openInputStream(uri)) {
+                if (input == null) throw new IllegalStateException("File lirik tidak dapat dibuka.");
+                BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    content.append(line).append('\n');
+                    if (content.length() > 750_000) {
+                        throw new IllegalStateException("File lirik terlalu besar (maksimum 750 KB).");
+                    }
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "Lyrics file import failed.", error);
+                main.post(() -> toast("Gagal membaca file lirik. Pilih file LRC atau TXT."));
+                return;
+            }
+
+            String lyricsText = content.toString().trim();
+            LyricsSource.LyricsResult imported = LyricsSource.fromImported(track, lyricsText);
+            if (imported == null || !imported.hasLyrics()) {
+                main.post(() -> toast("File tidak berisi teks lirik yang dapat dibaca."));
+                return;
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(lyricsPreferenceKey(track), lyricsText).apply();
+            main.post(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                if (currentTrack != null && track.key().equals(currentTrack.key())) {
+                    showLyricsDialog(track, imported);
+                } else {
+                    toast("Lirik tersimpan untuk " + track.title + ".");
+                }
+            });
+        });
+    }
+
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
         List<LyricsSource.TimedLine> timedLines =
                 LyricsSource.parseSyncedLyrics(result.syncedLyrics);
+        String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source;
         if (timedLines.isEmpty()) {
             String plain = result.plainLyrics.isEmpty()
                     ? result.syncedLyrics : result.plainLyrics;
+            LinearLayout content = column();
+            if (!result.note.isEmpty()) {
+                TextView note = text(result.note, 11, MUTED, false);
+                note.setPadding(dp(14), dp(10), dp(14), 0);
+                content.addView(note);
+            }
             TextView body = text(plain, 14, TEXT, false);
-            body.setPadding(dp(14), dp(12), dp(14), dp(12));
+            body.setPadding(dp(14), dp(12), dp(14), dp(14));
+            content.addView(body);
             ScrollView scrollLyrics = new ScrollView(this);
-            scrollLyrics.addView(body);
-            new AlertDialog.Builder(this).setTitle("Lirik · " + result.title)
-                    .setView(scrollLyrics).setPositiveButton("Tutup", null).show();
+            scrollLyrics.addView(content);
+            new AlertDialog.Builder(this).setTitle("Lirik" + sourceLabel + " · " + result.title)
+                    .setView(scrollLyrics)
+                    .setPositiveButton("Tutup", null)
+                    .setNeutralButton("Impor LRC/TXT", (dialog, which) -> openLyricsPicker(track))
+                    .show();
             return;
         }
 
         LinearLayout lyricColumn = column();
+        if (!result.note.isEmpty()) {
+            TextView note = text(result.note, 11, MUTED, false);
+            note.setPadding(dp(12), dp(8), dp(12), dp(6));
+            lyricColumn.addView(note);
+        }
         List<TextView> lyricViews = new ArrayList<>();
         for (LyricsSource.TimedLine line : timedLines) {
             TextView lyric = text(line.text, 14, MUTED, false);
@@ -2550,9 +2738,10 @@ public final class MainActivity extends ComponentActivity {
         scrollLyrics.addView(lyricColumn);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Lirik tersinkronisasi · " + result.title)
+                .setTitle("Lirik tersinkronisasi" + sourceLabel + " · " + result.title)
                 .setView(scrollLyrics)
                 .setPositiveButton("Tutup", null)
+                .setNeutralButton("Impor LRC/TXT", (ignored, which) -> openLyricsPicker(track))
                 .create();
         final int[] activeLine = {-1};
         Runnable syncLyrics = new Runnable() {
