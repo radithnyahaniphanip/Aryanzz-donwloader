@@ -77,9 +77,9 @@ public final class ProviderPlaybackRegistry {
                 Readiness.DEVELOPER_TOKEN_AND_USER_AUTH_REQUIRED,
                 "Memerlukan MusicKit developer token, otorisasi akun pengguna, langganan yang memenuhi syarat, dan dukungan wilayah."));
         items.add(new ProviderInfo("soundcloud", "SoundCloud",
-                PlaybackMode.OFFICIAL_EMBEDDED_PLAYER,
-                Readiness.APP_REGISTRATION_REQUIRED,
-                "Memerlukan akses aplikasi/API yang disetujui dan track yang memang mengizinkan pemutaran melalui pemutar resmi."));
+                PlaybackMode.DISCOVERY_ONLY,
+                Readiness.METADATA_ONLY,
+                "Belum ada jalur native full-track yang diotorisasi. Pemutar widget terpisah tidak digunakan karena ARYANZZ mempertahankan satu pemutar native."));
         items.add(new ProviderInfo("tidal", "TIDAL",
                 PlaybackMode.PARTNER_PLAYBACK_SDK,
                 Readiness.PARTNER_ACCESS_REQUIRED,
