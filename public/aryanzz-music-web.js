@@ -56,7 +56,6 @@
       streamUrl: safeHttps(data.streamUrl),
       source: data.source,
       sourceUrl: safeHttps(data.sourceUrl),
-      embedVideoId: /^[A-Za-z0-9_-]{11}$/.test(String(data.embedVideoId || '')) ? String(data.embedVideoId) : '',
       duration: Number(data.duration) || 0,
       license: cleanText(data.license, ''),
       licenseUrl: safeHttps(data.licenseUrl),
@@ -481,9 +480,7 @@
     playTrack(state.queue[next], next);
   }
   function previousTrack() {
-    if (state.current && state.current.embedVideoId && youtubePlayer) {
-      try { if (Number(youtubePlayer.getCurrentTime()) > 3) { youtubePlayer.seekTo(0, true); return; } } catch (_) {}
-    } else if (audio.currentTime > 3) { audio.currentTime = 0; return; }
+    if (audio.currentTime > 3) { audio.currentTime = 0; return; }
     if (!state.queue.length) return;
     if (state.shuffle && state.shuffleHistory.length) {
       const previous = state.shuffleHistory.pop();
@@ -505,39 +502,37 @@
     setBusy(true);
     setStatus('Mencari lagu yang memiliki stream full-length…');
     $('musicResults').innerHTML = '<div class="music-empty">Menghubungkan katalog musik…</div>';
-    const tasks = await Promise.allSettled([searchOfficialYouTube(query), searchAudius(query), searchOpenverse(query), searchArchive(query), searchWikimedia(query)]);
+    const tasks = await Promise.allSettled([searchAudius(query), searchOpenverse(query), searchArchive(query), searchWikimedia(query)]);
     if (token !== state.searchToken) return;
     const results = [];
     tasks.forEach(result => { if (result.status === 'fulfilled' && Array.isArray(result.value)) results.push(...result.value); });
     const seen = new Set();
     state.results = results.filter(track => {
       const key = normalize(track.title) + '|' + normalize(track.artist);
-      if ((!track.streamUrl && !track.embedVideoId) || seen.has(key)) return false;
+      if (!track.streamUrl || seen.has(key)) return false;
       seen.add(key); return true;
     }).sort((a, b) => {
-      const rank = { youtube_official: 0, audius: 1, openverse: 2, internet_archive: 3, wikimedia_commons: 4 };
+      const rank = { audius: 0, openverse: 1, internet_archive: 2, wikimedia_commons: 3 };
       return (rank[a.source] ?? 9) - (rank[b.source] ?? 9);
     });
     renderResults();
     const count = state.results.length;
-    setStatus(count ? count + ' hasil musik ditemukan. Pemutaran mengikuti sumber: stream langsung atau pemutar resmi di dalam ARYANZZ.' :
+    setStatus(count ? count + ' hasil musik ditemukan. Semua lagu diputar melalui player ARYANZZ.' :
       'Belum ada hasil yang dapat diputar dari sumber yang tersedia. Katalog komersial tidak akan disamarkan sebagai file audio.');
     setBusy(false);
   }
   $('musicSearchButton').addEventListener('click', runSearch);
   $('musicSearch').addEventListener('keydown', event => { if (event.key === 'Enter') runSearch(); });
-  $('musicPlayButton').addEventListener('click', () => (state.current && state.current.embedVideoId) ? (state.embedPlaying ? pauseCurrent() : playCurrent()) : (audio.paused ? playCurrent() : pauseCurrent()));
-  $('musicMiniPlay').addEventListener('click', () => (state.current && state.current.embedVideoId) ? (state.embedPlaying ? pauseCurrent() : playCurrent()) : (audio.paused ? playCurrent() : pauseCurrent()));
+  $('musicPlayButton').addEventListener('click', () => audio.paused ? playCurrent() : pauseCurrent());
+  $('musicMiniPlay').addEventListener('click', () => audio.paused ? playCurrent() : pauseCurrent());
   $('musicNext').addEventListener('click', nextTrack);
   $('musicPrevious').addEventListener('click', previousTrack);
   $('musicMiniNext').addEventListener('click', nextTrack);
   $('musicProgress').addEventListener('input', () => {
-    if (state.current && state.current.embedVideoId && youtubePlayer) { try { youtubePlayer.seekTo(Number($('musicProgress').value), true); } catch (_) {} }
-    else if (Number.isFinite(audio.duration)) audio.currentTime = Number($('musicProgress').value);
+    if (Number.isFinite(audio.duration)) audio.currentTime = Number($('musicProgress').value);
   });
   $('musicVolume').addEventListener('input', () => {
-    if (state.current && state.current.embedVideoId && youtubePlayer) { try { youtubePlayer.setVolume(Math.round(Number($('musicVolume').value) * 100)); } catch (_) {} }
-    else audio.volume = Number($('musicVolume').value);
+    audio.volume = Number($('musicVolume').value);
   });
   $('musicFavoriteButton').addEventListener('click', () => { if (state.current) toggleFavorite(state.current); });
   $('musicShuffle').addEventListener('click', () => {
