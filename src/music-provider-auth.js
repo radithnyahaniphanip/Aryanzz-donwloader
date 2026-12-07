@@ -3,7 +3,7 @@ const TOKEN_LIFETIME_SECONDS = 7 * 24 * 60 * 60;
 function base64Url(bytes) {
   let binary = "";
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return btoa(binary).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
 }
 
 function encodeJson(value) {
@@ -11,10 +11,10 @@ function encodeJson(value) {
 }
 
 function decodePrivateKey(pem) {
-  const normalized = String(pem || "").replace(/\\\\n/g, "\n").trim();
-  const match = normalized.match(/^-----BEGIN PRIVATE KEY-----([\\s\\S]+)-----END PRIVATE KEY-----$/);
+  const normalized = String(pem || "").replace(/\\n/g, "\n").trim();
+  const match = normalized.match(/^-----BEGIN PRIVATE KEY-----([\s\S]+)-----END PRIVATE KEY-----$/);
   if (!match) throw new Error("Invalid Apple Music private key PEM.");
-  const encoded = match[1].replace(/\\s+/g, "");
+  const encoded = match[1].replace(/\s+/g, "");
   const binary = atob(encoded);
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
