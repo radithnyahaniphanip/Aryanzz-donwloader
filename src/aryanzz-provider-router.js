@@ -81,11 +81,11 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
   ["aryanzz","groq","gemini","xai","openrouter","openai","anthropic"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
 }
-// Every AI provider requires an active membership or verified owner access.
- // Website/downloader features remain separate from Shiro AI entitlement.
+// The internal Shiro route is available to any authenticated account with Credits.
+// External API providers remain restricted to active membership or verified owner access.
 export function allowedChatProviders(env,user,membership){
- if(!canUseExternal(user,membership))return [];
  const st=providerStatus(env);
+ if(!canUseExternal(user,membership))return st.aryanzz?["aryanzz"]:[];
  return ["aryanzz","openai","anthropic","groq","gemini","xai","openrouter"].filter(id=>st[id]);
 }
 export const externalImageAvailable=env=>env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&
