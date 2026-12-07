@@ -31,7 +31,7 @@ function respond(body, status = 200) {
 
 function baseTitleForVersion(title) {
   return String(title || "").trim()
-    .replace(/(?i:)\s*[-–—|:]?\s*(?:\(|\[)?\s*(?:official\s+)?(?:dj\s+)?(?:remix|rework|bootleg|edit|slowed(?:\s*(?:\+|and)\s*reverb)?|sped\s*up|speed\s*up|nightcore|bass\s*boosted|funkot|breakbeat|koplo|phonk|house\s+mix|techno\s+mix|trance\s+mix)(?:\s+(?:version|edit|mix))?\s*(?:\)|\])?\s*$/i, "")
+    .replace(/\s*[-–—|:]?\s*(?:\(|\[)?\s*(?:official\s+)?(?:dj\s+)?(?:remix|rework|bootleg|edit|slowed(?:\s*(?:\+|and)\s*reverb)?|sped\s*up|speed\s*up|nightcore|bass\s*boosted|funkot|breakbeat|koplo|phonk|house\s+mix|techno\s+mix|trance\s+mix)(?:\s+(?:version|edit|mix))?\s*(?:\)|\])?\s*$/i, "")
     .trim()
     .replace(/\s+/g, " ");
 }
@@ -282,7 +282,31 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   if (declaredLength > MAX_AUDIO_BYTES) {
     return respond({ ok: false, error: "Cuplikan audio melebihi batas 600 KB." }, 413);
   }
-  const bytes = new Uint8Array(await request.arrayBuffer());
+  let bytes;
+  try {
+    const reader = request.body?.getReader();
+    if (!reader) return respond({ ok: false, error: "Audio tidak ditemukan." }, 400);
+    const chunks = [];
+    let total = 0;
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_AUDIO_BYTES) {
+        await reader.cancel();
+        return respond({ ok: false, error: "Cuplikan audio melebihi batas 600 KB." }, 413);
+      }
+      chunks.push(value);
+    }
+    bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+  } catch {
+    return respond({ ok: false, error: "Cuplikan audio gagal dibaca." }, 400);
+  }
   if (bytes.length < MIN_AUDIO_BYTES || bytes.length > MAX_AUDIO_BYTES) {
     return respond({ ok: false, error: "Cuplikan audio harus berisi 6–12 detik WAV mono." }, 413);
   }
