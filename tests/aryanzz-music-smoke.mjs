@@ -379,10 +379,10 @@ assert.ok(playbackSmoke.includes('STATUS_FILE = ARTIFACTS / "emulator-playback-s
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA"));
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("aryanzz-music-playing.png"));
-assert.ok(workflow.includes("emulator-playback-status.txt")
+assert.ok(workflow.includes("if [ -s build-artifacts/aryanzz-music-playing.png ]; then grep -q '^PASS ' build-artifacts/emulator-playback-status.txt; elif grep -q '^SKIP live Audius playback QA:'")
   && workflow.includes("Main branch release QA requires a network-validated live Audius playback run.")
   && workflow.includes("Public release remains blocked."),
-  "CI may classify an unvalidated PR emulator as an infrastructure skip, but main-branch release must require live playback.");
+  "CI must keep the emulator result gate on one shell line and require live playback before main-branch release.");
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
