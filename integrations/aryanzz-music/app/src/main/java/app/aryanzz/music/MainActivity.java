@@ -184,12 +184,21 @@ public final class MainActivity extends ComponentActivity {
 
         @Override
         public void onPlaybackStateChanged(int playbackState) {
+            MediaItem item = controller == null ? null : controller.getCurrentMediaItem();
+            Log.i(TAG, "Media3 playback state=" + playbackState
+                    + " mediaId=" + (item == null ? "none" : item.mediaId));
             updateMiniPlayer();
             updateNowPlayingProgress();
         }
 
         @Override
         public void onPlayerError(PlaybackException error) {
+            MediaItem failedItem = controller == null ? null : controller.getCurrentMediaItem();
+            String mediaId = failedItem == null ? "none" : failedItem.mediaId;
+            MusicTrack failedTrack = trackIndex.get(mediaId);
+            String source = failedTrack == null ? "unknown" : failedTrack.source;
+            Log.e(TAG, "Media3 playback failed: source=" + source + " mediaId=" + mediaId
+                    + " errorCode=" + error.errorCode + " errorName=" + error.getErrorCodeName(), error);
             handlePlaybackFallback(error);
         }
     };
@@ -1868,6 +1877,10 @@ public final class MainActivity extends ComponentActivity {
             if (item.key().equals(track.key())) selected = i;
         }
         currentTrack = track;
+        Uri playbackUri = Uri.parse(track.playableUrl());
+        Log.i(TAG, "Starting native track source=" + track.source + " mediaId=" + track.key()
+                + " host=" + playbackUri.getHost() + " scheme=" + playbackUri.getScheme()
+                + " durationMs=" + track.durationMs);
         controller.setMediaItems(mediaItems, selected, 0L);
         controller.prepare();
         controller.play();
