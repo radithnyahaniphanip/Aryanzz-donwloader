@@ -15,7 +15,6 @@ const wikimedia = read("app/src/main/java/app/aryanzz/music/WikimediaSource.java
 const youtube = read("app/src/main/java/app/aryanzz/music/YouTubeMusicSource.java");
 const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
 const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
-const officialPlayer = read("app/src/main/java/app/aryanzz/music/InAppOfficialPlayerActivity.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
@@ -52,30 +51,25 @@ assert.ok(main.includes("if (!isNativePlayableTrack(item)) continue;"),
   "Metadata-only catalogue entries must never enter the native Media3 queue.");
 assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
 assert.ok(main.includes("if (!isDisplayableTrack(track)) continue;"));
-assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
-assert.ok(main.includes("AppleMusicSource.search"));
+assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
+assert.ok(!main.includes("AppleMusicSource.search"), "Apple catalogue metadata must not be exposed as a playable search result.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
-assert.ok(main.includes("openOfficialPlayer("));
+assert.ok(!main.includes("openOfficialPlayer(") && !main.includes("openProviderInApp("));
 assert.ok(main.includes("openCollection("));
-assert.ok(manifest.includes(".InAppOfficialPlayerActivity"));
+assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
 assert.ok(workflow.includes("Probe Apple Music catalogue"));
 assert.ok(workflow.includes("Probe Shazam charts"));
-assert.ok(workflow.includes("Verify YouTube Music official in-app embedded playback"));
-assert.ok(officialPlayer.includes("youtube-nocookie.com/embed/"));
-assert.ok(officialPlayer.includes("Apple Music"));
-assert.ok(officialPlayer.includes("never extracts or downloads provider media"));
-assert.ok(officialPlayer.includes("Color.rgb(45, 255, 143)") && officialPlayer.includes("Color.rgb(3, 7, 5)"),
-  "The embedded official player must use the OLED emerald visual theme.");
+assert.ok(!workflow.includes("Verify YouTube Music official in-app embedded playback"));
 assert.ok(youtube.includes("metadata is never converted into an extracted audio stream"));
 assert.ok(apple.includes("itunes.apple.com/search"));
 assert.ok(shazam.includes("topIndonesia"));
 assert.ok(collection.includes("youtube_music_"));
-assert.ok(main.includes("addExternalProviderSearch(view)"));
+assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-search chips must not appear in the music player flow.");
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
-assert.ok(main.includes("completedSources[0] >= 6"));
-assert.ok(main.includes("Hasil dari katalog musik"));
+assert.ok(main.includes("completedSources[0] >= 4"));
+assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"DJ Remix", "DJ remix"}'));
 assert.ok(main.includes('{"Dangdut Remix", "dangdut remix"}'));
@@ -100,7 +94,18 @@ assert.ok(main.includes("private void publishDjMixes"));
 assert.ok(main.includes('serifText("Populer · Bisa diputar langsung", 21, TEXT, true)'));
 assert.ok(main.includes('serifText("DJ & Remix", 22, TEXT, true)'));
 assert.ok(main.includes("private void addTrackShelf"));
-assert.ok(main.includes("if (isDisplayableTrack(track)) cards.addView(horizontalTrackCard(track, queue))"));
+assert.ok(main.includes("if (isNativePlayableTrack(track)) cards.addView(horizontalTrackCard(track, queue)"));
+
+assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
+assert.ok(main.includes("return isNativePlayableTrack(track)"));
+assert.ok(main.includes("completedSources.incrementAndGet() >= 3"));
+assert.ok(!main.includes("YouTubeMusicSource.trending()"));
+assert.ok(!main.includes('serifText("Album & playlist"'));
+assert.ok(main.includes("Mencari audio yang dapat diputar langsung di ARYANZZ"));
+assert.ok(main.includes("Mencari versi yang bisa diputar langsung"));
+assert.ok(main.includes("Belum ada versi stream langsung yang cocok"));
+assert.ok(!main.includes("InAppOfficialPlayerActivity"));
+
 
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
