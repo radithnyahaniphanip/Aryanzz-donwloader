@@ -190,6 +190,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean updatingSeek = false;
     private boolean aiLyricsPending = false;
     private boolean aiSongRecognitionAttempted = false;
+    private boolean aiSongFingerprintMatched = false;
     private long aiLyricsSessionId = 0L;
     private AlertDialog aiListeningDialog;
     private AlertDialog aiConsentDialog;
@@ -3364,6 +3365,7 @@ public final class MainActivity extends ComponentActivity {
         if (track == null || controller == null || !controller.isPlaying()) return;
         MusicAudioCaptureProcessor.startCaptureSession(AI_LYRICS_SESSION_MS);
         aiSongRecognitionAttempted = false;
+        aiSongFingerprintMatched = false;
         final long sessionId = ++aiLyricsSessionId;
         aiSessionTransferred = false;
         AlertDialog dialog = new AlertDialog.Builder(this)
@@ -3449,6 +3451,7 @@ public final class MainActivity extends ComponentActivity {
                 && track.key().equals(currentTrack.key()) ? currentTrack : track;
         final boolean identifySong = !aiSongRecognitionAttempted
                 && !isMultiTrackAiLyricsTrack(startingTrack);
+        final boolean alreadyFingerprintMatched = aiSongFingerprintMatched;
         if (identifySong) aiSongRecognitionAttempted = true;
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
         long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
@@ -3457,12 +3460,14 @@ public final class MainActivity extends ComponentActivity {
         try {
             io.execute(() -> {
                 MusicTrack lyricsTrack = startingTrack;
+                boolean fingerprintMatched = alreadyFingerprintMatched;
                 if (identifySong) {
                     try {
                         MusicRecognitionSource.RecognitionResult recognition =
                                 MusicRecognitionSource.recognize(audioWav);
                         if (recognition != null && recognition.matched) {
                             lyricsTrack = applyRecognizedSong(startingTrack, recognition);
+                            fingerprintMatched = true;
                         }
                     } catch (Exception recognitionError) {
                         Log.w(TAG, "Audio fingerprint recognition unavailable; using player metadata.",
@@ -3473,7 +3478,8 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 Exception failure = null;
                 try {
-                    result = LyricsSource.findWithAi(lyricsTrack, audioWav, sampleStartMs);
+                    result = LyricsSource.findWithAi(
+                            lyricsTrack, audioWav, sampleStartMs, fingerprintMatched);
                 } catch (Exception error) {
                     failure = error;
                     Log.w(TAG, "AI lyrics recognition failed for " + lyricsTrack.title, error);
@@ -3481,9 +3487,11 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult finalResult = result;
                 Exception finalFailure = failure;
                 MusicTrack finalLyricsTrack = lyricsTrack;
+                boolean finalFingerprintMatched = fingerprintMatched;
                 main.post(() -> {
                     aiLyricsPending = false;
                     if (!isAiLyricsSessionCurrent(sessionId, track)) return;
+                    if (finalFingerprintMatched) aiSongFingerprintMatched = true;
                     boolean recognizedMetadataChanged = !finalLyricsTrack.title.equals(track.title)
                             || !finalLyricsTrack.artist.equals(track.artist);
                     if (recognizedMetadataChanged) {
