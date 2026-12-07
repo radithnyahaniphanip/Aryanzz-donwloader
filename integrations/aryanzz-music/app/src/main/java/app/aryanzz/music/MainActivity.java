@@ -170,6 +170,7 @@ public final class MainActivity extends ComponentActivity {
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
+            if (aiListeningDialog != null) stopAiLyricsSession(aiLyricsSessionId);
             MusicAudioCaptureProcessor.resetCaptureWindow();
             if (item != null) {
                 MusicTrack match = trackIndex.get(item.mediaId);
@@ -3470,6 +3471,8 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        stopAiLyricsSession(aiLyricsSessionId);
+        MusicAudioCaptureProcessor.stopCaptureSession();
         stopPlaybackAnimations();
         stopAmbientAnimations();
         cancelAnimationsRecursively(root);
