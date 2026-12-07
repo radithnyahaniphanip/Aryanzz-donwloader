@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,7 +65,7 @@ public final class LyricsSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setDoOutput(true);
         connection.setFixedLengthStreamingMode(audioWav.length);
-        connection.setRequestProperty("Content-Type", "application/octet-stream");
+        connection.setRequestProperty("Content-Type", "audio/wav");
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.1 (AI Lyrics)");
         try {
@@ -74,6 +75,11 @@ public final class LyricsSource {
             }
 
             int status = connection.getResponseCode();
+            String responseType = connection.getHeaderField("Content-Type");
+            if (responseType == null
+                    || !responseType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
+                throw new IOException("Layanan AI Lyrics mengirim respons yang bukan JSON.");
+            }
             InputStream stream = status >= 200 && status < 300
                     ? connection.getInputStream() : connection.getErrorStream();
             if (stream == null) {

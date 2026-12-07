@@ -21,6 +21,7 @@ const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
+const aiLyricsSecuritySmoke = readFileSync(new URL("../tests/music-ai-lyrics-security-smoke.mjs", import.meta.url), "utf8");
 const providerRegistry = read("app/src/main/java/app/aryanzz/music/ProviderPlaybackRegistry.java");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
@@ -229,12 +230,18 @@ assert.ok(main.includes("AI Lyrics · cocokkan audio dan lirik"));
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("extends BaseAudioProcessor"));
 assert.ok(audioCapture.includes("TARGET_SAMPLE_RATE = 16000") && audioCapture.includes("RING_SECONDS = 12"));
-assert.ok(audioCapture.includes("snapshotWav") && audioCapture.includes("RIFF"));
+assert.ok(audioCapture.includes("snapshotWav")
+  && audioCapture.includes("new byte[]{'R','I','F','F'}")
+  && audioCapture.includes("new byte[]{'W','A','V','E'}"));
 assert.ok(audioCapture.includes("count < TARGET_SAMPLE_RATE * seconds"));
 assert.ok(audioCapture.includes("resetCaptureWindow"));
+assert.ok(audioCapture.includes("formatChanged")
+  && audioCapture.includes("inputAudioFormat.sampleRate < TARGET_SAMPLE_RATE"));
 assert.ok(service.includes("setAudioProcessors(new AudioProcessor[]{lyricsCapture})"));
+assert.ok(service.includes("MusicAudioCaptureProcessor.resetCaptureWindow()"));
 assert.ok(lyrics.includes("/api/music/lyrics-ai"));
-assert.ok(lyrics.includes("application/octet-stream") && lyrics.includes("findWithAi"));
+assert.ok(lyrics.includes('setRequestProperty("Content-Type", "audio/wav")')
+  && lyrics.includes("findWithAi"));
 assert.ok(lyrics.includes("sampleEndMs"));
 assert.doesNotMatch(lyrics, /fromImported|Impor LRC\/TXT/);
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
@@ -243,7 +250,11 @@ assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
 assert.ok(aiLyrics.includes("sampleEndMs") && aiLyrics.includes("sampleDurationMs"));
 assert.ok(aiLyrics.includes("isMultiTrackMix") && aiLyrics.includes("RATE_LIMIT_MS"));
 assert.ok(aiLyrics.includes("PCM mono 16 kHz 16-bit"));
+assert.ok(aiLyrics.includes("inspectPcmWav") && aiLyrics.includes("MAX_AUDIO_DATA_BYTES"));
+assert.ok(worker.includes("MUSIC_AI_LYRICS_MAX_BODY_BYTES") && worker.includes("request.clone()"));
 assert.ok(workflow.includes("node tests/music-ai-lyrics-smoke.mjs"));
+assert.ok(workflow.includes("node tests/music-ai-lyrics-security-smoke.mjs"));
+assert.ok(aiLyricsSecuritySmoke.includes("worker.fetch") && aiLyricsSecuritySmoke.includes("audio/wav"));
 assert.ok(aiLyricsSmoke.includes("nextRemixSection"));
 assert.ok(worker.includes("handleMusicAiLyrics") && worker.includes("/api/music/lyrics-ai"));
 assert.ok(aiLyricsSmoke.includes("syncMode, \"ai-snippet\""));

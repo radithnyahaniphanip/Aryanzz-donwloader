@@ -10,6 +10,7 @@ on:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/music-ai-lyrics-smoke.mjs"
+      - "tests/music-ai-lyrics-security-smoke.mjs"
       - "src/music-ai-lyrics.js"
       - "tests/aryanzz-music-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
@@ -25,6 +26,7 @@ on:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/music-ai-lyrics-smoke.mjs"
+      - "tests/music-ai-lyrics-security-smoke.mjs"
       - "src/music-ai-lyrics.js"
       - "tests/aryanzz-music-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
@@ -66,6 +68,8 @@ jobs:
         run: node tests/aryanzz-music-smoke.mjs
       - name: AI Lyrics recognition and alignment regression
         run: node tests/music-ai-lyrics-smoke.mjs
+      - name: AI Lyrics security boundary regression
+        run: node tests/music-ai-lyrics-security-smoke.mjs
       - name: Probe Audius live catalogue and stream
         run: node tests/aryanzz-music-live-smoke.mjs
       - name: Probe Openverse openly licensed music catalogue

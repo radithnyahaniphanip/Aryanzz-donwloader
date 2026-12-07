@@ -1,7 +1,9 @@
 const MODEL = "@cf/openai/whisper-large-v3-turbo";
 const LRCLIB = "https://lrclib.net/api/";
+const WAV_HEADER_BYTES = 44;
 const MAX_AUDIO_BYTES = 600 * 1024;
-const MIN_AUDIO_BYTES = 44 + (16000 * 2 * 6);
+const MIN_AUDIO_DATA_BYTES = 16000 * 2 * 6;
+const MAX_AUDIO_DATA_BYTES = 16000 * 2 * 12;
 const RATE_LIMIT_MS = 8000;
 const lastRequestByIp = new Map();
 
@@ -27,6 +29,30 @@ function respond(body, status = 200) {
       "x-content-type-options": "nosniff"
     }
   });
+}
+
+function inspectPcmWav(bytes) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < WAV_HEADER_BYTES) return null;
+  const fourCc = offset => String.fromCharCode(
+    bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]
+  );
+  if (fourCc(0) !== "RIFF" || fourCc(8) !== "WAVE"
+    || fourCc(12) !== "fmt " || fourCc(36) !== "data") return null;
+
+  const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dataBytes = header.getUint32(40, true);
+  if (header.getUint32(4, true) !== bytes.length - 8
+    || header.getUint32(16, true) !== 16
+    || header.getUint16(20, true) !== 1
+    || header.getUint16(22, true) !== 1
+    || header.getUint32(24, true) !== 16000
+    || header.getUint32(28, true) !== 32000
+    || header.getUint16(32, true) !== 2
+    || header.getUint16(34, true) !== 16
+    || dataBytes !== bytes.length - WAV_HEADER_BYTES
+    || dataBytes % 2 !== 0) return null;
+
+  return { dataBytes };
 }
 
 function baseTitleForVersion(title) {
@@ -273,9 +299,9 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
     }, 422);
   }
 
-  const contentType = String(request.headers.get("content-type") || "").toLowerCase();
-  if (!contentType.startsWith("audio/wav") && !contentType.startsWith("audio/x-wav")
-    && !contentType.startsWith("application/octet-stream")) {
+  const contentType = String(request.headers.get("content-type") || "")
+    .split(";")[0].trim().toLowerCase();
+  if (!["audio/wav", "audio/x-wav", "application/octet-stream"].includes(contentType)) {
     return respond({ ok: false, error: "Cuplikan audio harus berupa WAV PCM." }, 415);
   }
 
@@ -308,19 +334,18 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   } catch {
     return respond({ ok: false, error: "Cuplikan audio gagal dibaca." }, 400);
   }
-  if (bytes.length < MIN_AUDIO_BYTES || bytes.length > MAX_AUDIO_BYTES) {
-    return respond({ ok: false, error: "Cuplikan audio harus berisi 6–12 detik WAV mono." }, 413);
+  if (bytes.length > MAX_AUDIO_BYTES) {
+    return respond({ ok: false, error: "Cuplikan audio melebihi batas 600 KB." }, 413);
   }
-  if (String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF"
-    || String.fromCharCode(...bytes.slice(8, 12)) !== "WAVE") {
-    return respond({ ok: false, error: "Header WAV tidak valid." }, 415);
+  const wav = inspectPcmWav(bytes);
+  if (!wav) {
+    return respond({ ok: false, error: "Header WAV tidak valid. Audio harus PCM mono 16 kHz 16-bit." }, 415);
   }
-  const wavHeader = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (wavHeader.getUint16(20, true) !== 1
-    || wavHeader.getUint16(22, true) !== 1
-    || wavHeader.getUint32(24, true) !== 16000
-    || wavHeader.getUint16(34, true) !== 16) {
-    return respond({ ok: false, error: "Audio harus PCM mono 16 kHz 16-bit." }, 415);
+  if (wav.dataBytes < MIN_AUDIO_DATA_BYTES) {
+    return respond({ ok: false, error: "Cuplikan audio harus berisi sedikitnya 6 detik WAV PCM." }, 400);
+  }
+  if (wav.dataBytes > MAX_AUDIO_DATA_BYTES) {
+    return respond({ ok: false, error: "Cuplikan audio tidak boleh lebih dari 12 detik." }, 413);
   }
 
   const ip = String(request.headers.get("cf-connecting-ip") || "unknown").slice(0, 64);
@@ -403,7 +428,7 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
     }
   }
 
-  const sampleDurationMs = Math.max(0, Math.round((bytes.length - 44) / 32000 * 1000));
+  const sampleDurationMs = Math.round(wav.dataBytes / 32000 * 1000);
   return respond({
     ok: true,
     verified: true,

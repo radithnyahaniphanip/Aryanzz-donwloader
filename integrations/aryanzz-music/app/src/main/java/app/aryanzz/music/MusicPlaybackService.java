@@ -133,9 +133,16 @@ public final class MusicPlaybackService extends MediaSessionService {
     public void onDestroy() {
         cancelSleepTimer();
         timerHandler.removeCallbacksAndMessages(null);
+        MusicAudioCaptureProcessor.resetCaptureWindow();
         audioSessionId = 0;
-        if (mediaSession != null) mediaSession.release();
-        if (player != null) player.release();
+        if (mediaSession != null) {
+            mediaSession.release();
+            mediaSession = null;
+        }
+        if (player != null) {
+            player.release();
+            player = null;
+        }
         super.onDestroy();
     }
 }

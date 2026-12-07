@@ -40,7 +40,8 @@ function makeRequest({
   positionMs = 30000,
   ip = "192.0.2.10",
   seconds = 6,
-  contentType = "audio/wav"
+  contentType = "audio/wav",
+  body = wavSample(seconds)
 } = {}) {
   const url = new URL("https://music.test/api/music/lyrics-ai");
   url.searchParams.set("title", title);
@@ -53,7 +54,7 @@ function makeRequest({
       "content-type": contentType,
       "cf-connecting-ip": ip
     },
-    body: wavSample(seconds)
+    body
   });
 }
 
@@ -189,6 +190,68 @@ const invalidType = await handleMusicAiLyrics(
   {fetcher: exactFetcher}
 );
 assert.equal(invalidType.status, 415);
+
+const invalidMime = await handleMusicAiLyrics(
+  makeRequest({contentType: "audio/wav-bogus", ip: "192.0.2.19"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(invalidMime.status, 415);
+
+const badHeader = wavSample(6);
+badHeader[0] = "N".charCodeAt(0);
+const invalidHeader = await handleMusicAiLyrics(
+  makeRequest({body: badHeader, ip: "192.0.2.20"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(invalidHeader.status, 415);
+
+const wrongRate = wavSample(6);
+const wrongRateView = new DataView(wrongRate.buffer);
+wrongRateView.setUint32(24, 44100, true);
+wrongRateView.setUint32(28, 88200, true);
+const invalidRate = await handleMusicAiLyrics(
+  makeRequest({body: wrongRate, ip: "192.0.2.21"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(invalidRate.status, 415);
+
+const tooShort = await handleMusicAiLyrics(
+  makeRequest({seconds: 5, ip: "192.0.2.22"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(tooShort.status, 400);
+
+const tooLong = await handleMusicAiLyrics(
+  makeRequest({seconds: 13, ip: "192.0.2.23"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(tooLong.status, 413);
+
+const wavWithParameters = await handleMusicAiLyrics(
+  makeRequest({contentType: "audio/wav; charset=binary", ip: "192.0.2.24"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(wavWithParameters.status, 200);
+
+const legacyOctetStream = await handleMusicAiLyrics(
+  makeRequest({contentType: "application/octet-stream", ip: "192.0.2.25"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(legacyOctetStream.status, 200);
+
+const xWav = await handleMusicAiLyrics(
+  makeRequest({contentType: "audio/x-wav", ip: "192.0.2.26"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(xWav.status, 200);
 
 const oversized = await handleMusicAiLyrics(
   makeRequest({seconds: 20, ip: "192.0.2.18"}),

@@ -37,10 +37,18 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
     @Override
     protected AudioFormat onConfigure(AudioFormat inputAudioFormat)
             throws UnhandledAudioFormatException {
-        if (inputAudioFormat.sampleRate <= 0 || inputAudioFormat.channelCount <= 0
+        if (inputAudioFormat.sampleRate < TARGET_SAMPLE_RATE || inputAudioFormat.channelCount <= 0
                 || (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT
                 && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)) {
             return AudioFormat.NOT_SET;
+        }
+        boolean formatChanged = inputSampleRate != inputAudioFormat.sampleRate
+                || inputChannels != inputAudioFormat.channelCount
+                || inputEncoding != inputAudioFormat.encoding;
+        if (formatChanged) {
+            inputFrameIndex = 0L;
+            nextOutputFrame = 0.0;
+            clearRing();
         }
         inputSampleRate = inputAudioFormat.sampleRate;
         inputChannels = inputAudioFormat.channelCount;
@@ -101,6 +109,8 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
         inputSampleRate = 0;
         inputChannels = 0;
         inputEncoding = C.ENCODING_INVALID;
+        inputFrameIndex = 0L;
+        nextOutputFrame = 0.0;
         clearRing();
     }
 
