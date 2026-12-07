@@ -238,6 +238,7 @@ public final class MainActivity extends ComponentActivity {
         loadTrending();
         loadRecommendations();
         showPage("home");
+        if (!BuildConfig.DEBUG) main.postDelayed(() -> checkForMusicUpdate(true), 3500L);
     }
 
     @Override
@@ -251,6 +252,9 @@ public final class MainActivity extends ComponentActivity {
     protected void onStop() {
         stopAmbientAnimations();
         stopPlaybackAnimations();
+        if (MusicAudioCaptureProcessor.isCaptureSessionActive()) {
+            stopAiLyricsSession(aiLyricsSessionId);
+        }
         super.onStop();
     }
 
@@ -1053,12 +1057,115 @@ public final class MainActivity extends ComponentActivity {
                 new AlertDialog.Builder(this).setTitle("Privasi")
                         .setMessage("Audio lokal tetap berada di perangkat. ARYANZZ Music tidak meminta akses kontak, kamera, mikrofon, atau lokasi.")
                         .setPositiveButton("Tutup", null).show());
-        addProfileAction(view, "♫", "Lirik", "Cari lirik", this::showLyrics);
+        addProfileAction(view, "♫", "Lirik", "AI Lyrics · sesi mendengarkan hingga 5 menit", this::showLyrics);
+        addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
+                checkForMusicUpdate(false));
         addProfileAction(view, "◈", "Tentang", "ARYANZZ Music", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
                         .setMessage("ARYANZZ Music menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
+    }
+
+    private void checkForMusicUpdate(boolean automatic) {
+        SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        long lastCheck = preferences.getLong("music_update_last_check", 0L);
+        if (automatic && (BuildConfig.DEBUG || now - lastCheck < 12L * 60L * 60L * 1000L)) return;
+        preferences.edit().putLong("music_update_last_check", now).apply();
+        if (!automatic) toast("Memeriksa pembaruan ARYANZZ Music…");
+
+        io.execute(() -> {
+            MusicUpdateManager.UpdateInfo update = null;
+            Exception failure = null;
+            try {
+                update = MusicUpdateManager.checkForUpdate();
+            } catch (Exception error) {
+                failure = error;
+                Log.w(TAG, "Music update check failed.", error);
+            }
+            MusicUpdateManager.UpdateInfo finalUpdate = update;
+            Exception finalFailure = failure;
+            main.post(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                if (finalFailure != null) {
+                    if (!automatic) {
+                        new AlertDialog.Builder(this).setTitle("Pembaruan aplikasi")
+                                .setMessage("Pemeriksaan pembaruan gagal: " + finalFailure.getMessage())
+                                .setPositiveButton("Tutup", null).show();
+                    }
+                    return;
+                }
+                if (finalUpdate == null) {
+                    if (!automatic) {
+                        new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
+                                .setMessage("Belum ada rilis stabil yang lebih baru. Pembaruan otomatis aktif setelah APK rilis stabil diterbitkan dengan kunci tanda tangan yang tetap.")
+                                .setPositiveButton("Tutup", null).show();
+                    }
+                    return;
+                }
+                showMusicUpdatePrompt(finalUpdate);
+            });
+        });
+    }
+
+    private void showMusicUpdatePrompt(MusicUpdateManager.UpdateInfo update) {
+        String notes = update.releaseNotes == null ? "" : update.releaseNotes.trim();
+        if (notes.length() > 1800) notes = notes.substring(0, 1800) + "…";
+        String message = "Versi " + update.versionName + " tersedia.\n\n"
+                + (notes.isEmpty() ? "Peningkatan dan perbaikan aplikasi." : notes)
+                + "\n\nAPK akan diverifikasi SHA-256 dan tanda tangan digital sebelum Android membuka konfirmasi instalasi.";
+        new AlertDialog.Builder(this).setTitle("Pembaruan ARYANZZ Music")
+                .setMessage(message)
+                .setPositiveButton("Unduh & pasang", (dialog, which) -> downloadAndInstallMusicUpdate(update))
+                .setNegativeButton("Nanti", null)
+                .show();
+    }
+
+    private void downloadAndInstallMusicUpdate(MusicUpdateManager.UpdateInfo update) {
+        toast("Mengunduh dan memverifikasi pembaruan…");
+        io.execute(() -> {
+            File apk = null;
+            Exception failure = null;
+            try {
+                apk = MusicUpdateManager.downloadAndVerify(this, update);
+            } catch (Exception error) {
+                failure = error;
+                Log.w(TAG, "Music update download or verification failed.", error);
+            }
+            File finalApk = apk;
+            Exception finalFailure = failure;
+            main.post(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                if (finalFailure != null) {
+                    new AlertDialog.Builder(this).setTitle("Pembaruan tidak dapat dipasang")
+                            .setMessage(finalFailure.getMessage())
+                            .setPositiveButton("Tutup", null).show();
+                    return;
+                }
+                if (finalApk == null) return;
+                if (!MusicUpdateManager.canInstallPackages(this)) {
+                    new AlertDialog.Builder(this).setTitle("Izinkan pemasangan pembaruan")
+                            .setMessage("Aktifkan izin memasang aplikasi dari ARYANZZ Music. Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
+                            .setPositiveButton("Buka pengaturan", (dialog, which) -> {
+                                try {
+                                    startActivity(MusicUpdateManager.installPermissionIntent(this));
+                                } catch (Exception error) {
+                                    toast("Pengaturan izin pemasangan tidak dapat dibuka.");
+                                }
+                            })
+                            .setNegativeButton("Batal", null).show();
+                    return;
+                }
+                try {
+                    startActivity(MusicUpdateManager.installIntent(this, finalApk));
+                } catch (Exception error) {
+                    new AlertDialog.Builder(this).setTitle("Installer Android")
+                            .setMessage("Android tidak dapat membuka paket pembaruan: " + error.getMessage())
+                            .setPositiveButton("Tutup", null).show();
+                }
+            });
+        });
     }
 
     private void showProviderIntegrationInfo() {
