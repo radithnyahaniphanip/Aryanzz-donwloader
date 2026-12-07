@@ -62,28 +62,30 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
     private void captureFrames(ByteBuffer input) {
         int bytesPerSample = inputEncoding == C.ENCODING_PCM_FLOAT ? 4 : 2;
         int bytesPerFrame = bytesPerSample * inputChannels;
-        while (input.remaining() >= bytesPerFrame) {
-            double mono = 0.0;
-            for (int channel = 0; channel < inputChannels; channel++) {
-                double sample = inputEncoding == C.ENCODING_PCM_FLOAT
-                        ? input.getFloat()
-                        : input.getShort() / 32768.0;
-                mono += Math.max(-1.0, Math.min(1.0, sample));
-            }
-            mono /= inputChannels;
+        boolean wroteSamples = false;
+        synchronized (RING_LOCK) {
+            while (input.remaining() >= bytesPerFrame) {
+                double mono = 0.0;
+                for (int channel = 0; channel < inputChannels; channel++) {
+                    double sample = inputEncoding == C.ENCODING_PCM_FLOAT
+                            ? input.getFloat()
+                            : input.getShort() / 32768.0;
+                    mono += Math.max(-1.0, Math.min(1.0, sample));
+                }
+                mono /= inputChannels;
 
-            if (inputFrameIndex + 0.0001 >= nextOutputFrame) {
-                short value = (short) Math.max(Short.MIN_VALUE,
-                        Math.min(Short.MAX_VALUE, Math.round(mono * 32767.0)));
-                synchronized (RING_LOCK) {
+                if (inputFrameIndex + 0.0001 >= nextOutputFrame) {
+                    short value = (short) Math.max(Short.MIN_VALUE,
+                            Math.min(Short.MAX_VALUE, Math.round(mono * 32767.0)));
                     RING[writeIndex] = value;
                     writeIndex = (writeIndex + 1) % RING.length;
                     totalSamples++;
-                    lastCaptureAtMs = SystemClock.elapsedRealtime();
+                    wroteSamples = true;
+                    nextOutputFrame += (double) inputSampleRate / TARGET_SAMPLE_RATE;
                 }
-                nextOutputFrame += (double) inputSampleRate / TARGET_SAMPLE_RATE;
+                inputFrameIndex++;
             }
-            inputFrameIndex++;
+            if (wroteSamples) lastCaptureAtMs = SystemClock.elapsedRealtime();
         }
     }
 
@@ -145,6 +147,14 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
                 header.putShort(RING[(start + i) % RING.length]);
             }
             return wav;
+        }
+    }
+
+    public static long snapshotDurationMs(int requestedSeconds) {
+        int seconds = Math.max(6, Math.min(RING_SECONDS, requestedSeconds));
+        synchronized (RING_LOCK) {
+            long count = Math.min(totalSamples, (long) TARGET_SAMPLE_RATE * seconds);
+            return count * 1000L / TARGET_SAMPLE_RATE;
         }
     }
 
