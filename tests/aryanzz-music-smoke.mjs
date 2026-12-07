@@ -301,6 +301,10 @@ assert.ok(updateManager.includes("verifyPackageAndSignature"));
 assert.ok(updateManager.includes("getApkContentsSigners"));
 assert.ok(updateManager.includes("FileProvider.getUriForFile"));
 assert.ok(updateManager.includes("canRequestPackageInstalls"));
+assert.ok(updateManager.includes("Exception manifestFailure = null")
+  && updateManager.includes("if (best == null && manifestFailure != null) throw manifestFailure;")
+  && updateManager.includes("An older release with a missing or temporarily unavailable manifest"),
+  "A stale release manifest must not hide a newer valid Music update.");
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
 assert.ok(openverse.includes("license_url") && openverse.includes("foreign_landing_url"));
 assert.ok(openverse.includes("isCommerciallyUsableLicense")
