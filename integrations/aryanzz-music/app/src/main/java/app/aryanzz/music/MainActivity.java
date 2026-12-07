@@ -82,13 +82,13 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int BG = Color.rgb(7, 10, 18);
-    private static final int PANEL = Color.rgb(18, 26, 42);
-    private static final int PANEL_ALT = Color.rgb(27, 37, 57);
-    private static final int TEXT = Color.rgb(241, 246, 255);
-    private static final int MUTED = Color.rgb(155, 171, 194);
-    private static final int ACCENT = Color.rgb(96, 222, 216);
-    private static final int LINE = Color.rgb(50, 65, 91);
+    private static final int BG = Color.rgb(3, 7, 5);
+    private static final int PANEL = Color.rgb(11, 20, 15);
+    private static final int PANEL_ALT = Color.rgb(18, 31, 23);
+    private static final int TEXT = Color.rgb(240, 255, 246);
+    private static final int MUTED = Color.rgb(151, 178, 159);
+    private static final int ACCENT = Color.rgb(45, 255, 143);
+    private static final int LINE = Color.rgb(38, 76, 54);
     private static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "ARYANZZMusic";
 
@@ -215,7 +215,7 @@ public final class MainActivity extends ComponentActivity {
     private void buildShell() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(gradient(BG, Color.rgb(11, 18, 32), 0));
+        root.setBackground(gradient(BG, Color.rgb(6, 14, 9), 0));
         setContentView(root);
         ViewCompat.setOnApplyWindowInsetsListener(root, (view, windowInsets) -> {
             Insets systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
@@ -227,7 +227,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout header = row();
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(17), dp(12), dp(17), dp(10));
-        header.setBackground(glassCard(Color.argb(190, 18, 31, 51), Color.argb(150, 8, 15, 28), Color.argb(55, 190, 220, 255), 18));
+        header.setBackground(glassCard(Color.argb(190, 13, 27, 19), Color.argb(150, 5, 12, 8), Color.argb(65, 75, 255, 155), 18));
         LinearLayout brandStack = column();
         TextView brand = text("ARYANZZ MUSIC", 18, TEXT, true);
         brand.setLetterSpacing(0.06f);
@@ -252,8 +252,8 @@ public final class MainActivity extends ComponentActivity {
         miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
         miniPlayer.setPadding(dp(10), dp(9), dp(10), dp(9));
         miniPlayer.setBackground(glassCard(
-                Color.argb(222, 28, 43, 65), Color.argb(218, 12, 20, 35),
-                Color.argb(100, 174, 218, 255), 17));
+                Color.argb(222, 16, 33, 23), Color.argb(218, 6, 13, 9),
+                Color.argb(100, 55, 245, 145), 17));
         miniPlayer.setOnClickListener(v -> showPage("now"));
         miniArtView = coverView(48);
         miniPlayer.addView(miniArtView);
@@ -276,8 +276,8 @@ public final class MainActivity extends ComponentActivity {
         bottomNav.setGravity(Gravity.CENTER);
         bottomNav.setPadding(dp(8), dp(7), dp(8), dp(8));
         bottomNav.setBackground(glassCard(
-                Color.argb(238, 20, 31, 50), Color.argb(232, 12, 21, 38),
-                Color.argb(90, 173, 204, 240), 19));
+                Color.argb(238, 10, 23, 15), Color.argb(232, 5, 11, 8),
+                Color.argb(90, 50, 170, 100), 19));
         String[][] nav = {
                 {"⌂", "Beranda", "home"},
                 {"⌕", "Cari", "search"},
@@ -352,6 +352,11 @@ public final class MainActivity extends ComponentActivity {
         updateNavigation();
         updateMiniPlayer();
         scroll.scrollTo(0, 0);
+        pageHost.animate().cancel();
+        pageHost.setAlpha(0.94f);
+        pageHost.setTranslationY(dp(8));
+        pageHost.animate().alpha(1f).translationY(0f)
+                .setDuration(220L).setInterpolator(new LinearInterpolator()).start();
     }
 
     private void refreshCurrentPagePreservingScroll() {
@@ -380,8 +385,8 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout hero = column();
         hero.setPadding(dp(19), dp(18), dp(19), dp(18));
         GradientDrawable heroBackground = glassCard(
-                Color.argb(232, 30, 52, 77), Color.argb(218, 13, 22, 39),
-                Color.argb(115, 109, 231, 255), 23);
+                Color.argb(232, 16, 39, 24), Color.argb(218, 6, 12, 8),
+                Color.argb(115, 50, 255, 145), 23);
         hero.setBackground(heroBackground);
         TextView headline = serifText("Dengarkan musik.", 27, TEXT, true);
         headline.setPadding(0, dp(2), 0, dp(2));
@@ -392,7 +397,7 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(hero);
 
         LinearLayout actions = row();
-        TextView addMp3 = pill("＋ Tambah musik", ACCENT, Color.rgb(7, 10, 18));
+        TextView addMp3 = pill("＋ Tambah musik", ACCENT, Color.rgb(3, 7, 5));
         TextView addUrl = pill("URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
         addUrl.setContentDescription("Tambah streaming URL");
@@ -645,7 +650,7 @@ public final class MainActivity extends ComponentActivity {
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setInputType(InputType.TYPE_CLASS_TEXT);
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
-        TextView search = pill("⌕", ACCENT, Color.rgb(7, 10, 18));
+        TextView search = pill("⌕", ACCENT, Color.rgb(3, 7, 5));
         search.setContentDescription("Jalankan pencarian musik");
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(54), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
@@ -760,7 +765,7 @@ public final class MainActivity extends ComponentActivity {
         for (String[] filter : filters) {
             boolean selected = openverseSourceFilter.equals(filter[1]);
             TextView chip = pill(filter[0], selected ? ACCENT : PANEL,
-                    selected ? Color.rgb(7, 10, 18) : TEXT);
+                    selected ? Color.rgb(3, 7, 5) : TEXT);
             chip.setBackground(rounded(selected ? ACCENT : PANEL, 16));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
             params.setMargins(0, 0, dp(7), 0);
@@ -782,7 +787,7 @@ public final class MainActivity extends ComponentActivity {
         view.addView(serifText("Pustaka", 28, TEXT, true));
 
         LinearLayout actions = row();
-        TextView addMp3 = pill("＋ Tambah musik", ACCENT, Color.rgb(7, 10, 18));
+        TextView addMp3 = pill("＋ Tambah musik", ACCENT, Color.rgb(3, 7, 5));
         TextView addUrl = pill("URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
         addUrl.setContentDescription("Tambah streaming URL");
@@ -799,9 +804,9 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout filters = row();
         TextView all = pill("Semua", "all".equals(libraryFilter) ? ACCENT : PANEL,
-                "all".equals(libraryFilter) ? Color.rgb(7, 10, 18) : TEXT);
+                "all".equals(libraryFilter) ? Color.rgb(3, 7, 5) : TEXT);
         TextView liked = pill("♡ Favorit", "favorites".equals(libraryFilter) ? ACCENT : PANEL,
-                "favorites".equals(libraryFilter) ? Color.rgb(7, 10, 18) : TEXT);
+                "favorites".equals(libraryFilter) ? Color.rgb(3, 7, 5) : TEXT);
         filters.addView(all, new LinearLayout.LayoutParams(0, dp(41), 1));
         LinearLayout.LayoutParams likedParams = new LinearLayout.LayoutParams(0, dp(41), 1);
         likedParams.setMargins(dp(8), 0, 0, 0);
@@ -858,7 +863,7 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
-        TextView create = pill("＋ Buat playlist", ACCENT, Color.rgb(7, 10, 18));
+        TextView create = pill("＋ Buat playlist", ACCENT, Color.rgb(3, 7, 5));
         LinearLayout.LayoutParams createParams = new LinearLayout.LayoutParams(-1, dp(47));
         createParams.setMargins(0, dp(14), 0, dp(12));
         view.addView(create, createParams);
@@ -889,8 +894,8 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout buildSettingsPage() {
         LinearLayout view = column();
         view.addView(serifText("Pengaturan", 28, TEXT, true));
-        addProfileAction(view, "◐", "Tampilan", "Tema gelap", () ->
-                toast("Tema gelap aktif."));
+        addProfileAction(view, "◐", "Tampilan", "OLED Black · Emerald Neon", () ->
+                toast("Tema OLED Emerald aktif."));
         addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
@@ -923,8 +928,8 @@ public final class MainActivity extends ComponentActivity {
         int artworkSize = screenHeightDp < 720f ? 190 : 250;
         FrameLayout artFrame = new FrameLayout(this);
         GradientDrawable artBackground = glassCard(
-                Color.argb(225, 53, 83, 117), Color.argb(224, 12, 21, 38),
-                Color.argb(130, 120, 178, 255), 28);
+                Color.argb(225, 22, 58, 35), Color.argb(224, 5, 11, 8),
+                Color.argb(130, 70, 255, 155), 28);
         artFrame.setBackground(artBackground);
         ImageView art = new ImageView(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -998,7 +1003,7 @@ public final class MainActivity extends ComponentActivity {
         controls.setGravity(Gravity.CENTER);
         TextView shuffle = text("⤨", 22, MUTED, true);
         TextView previous = text("⏮", 24, TEXT, true);
-        nowPlayButton = text("▶", 27, Color.rgb(7, 10, 18), true);
+        nowPlayButton = text("▶", 27, Color.rgb(3, 7, 5), true);
         nowPlayButton.setGravity(Gravity.CENTER);
         nowPlayButton.setBackground(rounded(ACCENT, 40));
         TextView next = text("⏭", 24, TEXT, true);
@@ -1760,9 +1765,9 @@ public final class MainActivity extends ComponentActivity {
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
-            cell.setBackground(selected ? rounded(Color.rgb(26, 52, 70), 13) : null);
+            cell.setBackground(selected ? rounded(Color.rgb(14, 42, 25), 13) : null);
             for (int j = 0; j < cell.getChildCount(); j++) {
-                ((TextView) cell.getChildAt(j)).setTextColor(selected ? Color.rgb(124, 228, 225) : MUTED);
+                ((TextView) cell.getChildAt(j)).setTextColor(selected ? Color.rgb(58, 255, 154) : MUTED);
             }
         }
     }
@@ -2139,8 +2144,8 @@ public final class MainActivity extends ComponentActivity {
             queueRow.setGravity(Gravity.CENTER_VERTICAL);
             queueRow.setPadding(dp(11), dp(8), dp(8), dp(8));
             queueRow.setBackground(glassCard(
-                    Color.argb(218, 28, 43, 65), Color.argb(210, 12, 20, 35),
-                    Color.argb(75, 176, 214, 255), 14));
+                    Color.argb(218, 16, 33, 23), Color.argb(210, 6, 13, 9),
+                    Color.argb(75, 45, 180, 100), 14));
             LinearLayout meta = column();
             TextView title = text((index + 1) + ". " + track.title, 12, TEXT, true);
             title.setMaxLines(1);
@@ -2457,7 +2462,7 @@ public final class MainActivity extends ComponentActivity {
         final String requestToken = track.key();
         final String generatedKey = "generated:" + requestToken;
         target.setTag(requestToken);
-        target.setBackground(gradient(Color.rgb(60, 85, 139), Color.rgb(20, 29, 48), 16));
+        target.setBackground(gradient(Color.rgb(25, 76, 42), Color.rgb(6, 15, 9), 16));
 
         Bitmap generated = artworkCache.get(generatedKey);
         if (generated != null) {
@@ -2495,7 +2500,7 @@ public final class MainActivity extends ComponentActivity {
     private void loadArtwork(ImageView target, String address, Bitmap fallback, String requestToken) {
         if (target == null) return;
         target.setTag(requestToken);
-        target.setBackground(gradient(Color.rgb(60, 85, 139), Color.rgb(20, 29, 48), 16));
+        target.setBackground(gradient(Color.rgb(25, 76, 42), Color.rgb(6, 15, 9), 16));
         if (fallback != null) target.setImageBitmap(fallback);
         else target.setImageDrawable(null);
         if (address == null || address.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
@@ -2571,7 +2576,7 @@ public final class MainActivity extends ComponentActivity {
     private ImageView coverView(int sizeDp) {
         ImageView image = new ImageView(this);
         image.setLayoutParams(new LinearLayout.LayoutParams(dp(sizeDp), dp(sizeDp)));
-        image.setBackground(gradient(Color.rgb(60, 85, 139), Color.rgb(20, 29, 48), 14));
+        image.setBackground(gradient(Color.rgb(25, 76, 42), Color.rgb(6, 15, 9), 14));
         image.setScaleType(ImageView.ScaleType.CENTER_CROP);
         return image;
     }
@@ -2603,8 +2608,8 @@ public final class MainActivity extends ComponentActivity {
         tile.setGravity(Gravity.CENTER_VERTICAL);
         tile.setPadding(dp(16), dp(12), dp(14), dp(12));
         tile.setBackground(glassCard(
-                Color.argb(218, 30, 52, 77), Color.argb(188, 10, 18, 32),
-                Color.argb(82, 96, 222, 216), 18));
+                Color.argb(218, 30, 52, 77), Color.argb(188, 4, 10, 6),
+                Color.argb(82, 45, 255, 143), 18));
         tile.setElevation(dp(3));
         tile.addView(text(glyph, 22, ACCENT, true));
         TextView name = serifText(title, 20, TEXT, true);
@@ -2671,7 +2676,7 @@ public final class MainActivity extends ComponentActivity {
         GradientDrawable d = new GradientDrawable(
                 GradientDrawable.Orientation.TL_BR, new int[]{top, bottom});
         d.setCornerRadius(dp(radiusDp));
-        d.setStroke(dp(1), Color.argb(48, 210, 230, 255));
+        d.setStroke(dp(1), Color.argb(48, 75, 255, 155));
         return d;
     }
 
