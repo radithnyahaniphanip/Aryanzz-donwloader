@@ -25,6 +25,7 @@ const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs",
 const aiLyricsSecuritySmoke = readFileSync(new URL("../tests/music-ai-lyrics-security-smoke.mjs", import.meta.url), "utf8");
 const providerRegistry = read("app/src/main/java/app/aryanzz/music/ProviderPlaybackRegistry.java");
 const workflow = readFileSync(new URL("../.github/workflows/aryanzz-music-android.yml", import.meta.url), "utf8");
+const updateLiveSmoke = readFileSync(new URL("../tests/aryanzz-music-update-live-smoke.mjs", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
 const wrangler = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8");
 const playbackSmoke = read("scripts/emulator-playback-smoke.py");
@@ -301,6 +302,9 @@ assert.ok(updateManager.includes("verifyPackageAndSignature"));
 assert.ok(updateManager.includes("getApkContentsSigners"));
 assert.ok(updateManager.includes("FileProvider.getUriForFile"));
 assert.ok(updateManager.includes("canRequestPackageInstalls"));
+assert.ok(updateLiveSmoke.includes("process.env.GITHUB_TOKEN")
+  && workflow.includes("GITHUB_TOKEN: ${{ github.token }}"),
+  "The live Music update-channel check must use the scoped GitHub Actions token to avoid anonymous API rate limits.");
 assert.ok(updateManager.includes("Exception manifestFailure = null")
   && updateManager.includes("if (best == null && manifestFailure != null) throw manifestFailure;")
   && updateManager.includes("An older release with a missing or temporarily unavailable manifest"),
