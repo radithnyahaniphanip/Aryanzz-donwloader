@@ -165,12 +165,15 @@ public final class MainActivity extends ComponentActivity {
     private AlertDialog aiListeningDialog;
     private Runnable aiListeningRetry;
     private boolean aiSessionTransferred = false;
+    private File pendingMusicUpdateApk;
     private volatile boolean activityDestroyed = false;
 
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
-            if (aiListeningDialog != null) stopAiLyricsSession(aiLyricsSessionId);
+            if (aiListeningDialog != null || MusicAudioCaptureProcessor.isCaptureSessionActive()) {
+                stopAiLyricsSession(aiLyricsSessionId);
+            }
             MusicAudioCaptureProcessor.resetCaptureWindow();
             if (item != null) {
                 MusicTrack match = trackIndex.get(item.mediaId);
@@ -246,6 +249,25 @@ public final class MainActivity extends ComponentActivity {
         super.onStart();
         startAmbientAnimations();
         updatePlaybackAnimations();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pendingMusicUpdateApk != null && MusicUpdateManager.canInstallPackages(this)) {
+            File readyApk = pendingMusicUpdateApk;
+            pendingMusicUpdateApk = null;
+            main.postDelayed(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                try {
+                    startActivity(MusicUpdateManager.installIntent(this, readyApk));
+                } catch (Exception error) {
+                    new AlertDialog.Builder(this).setTitle("Installer Android")
+                            .setMessage("Android tidak dapat membuka paket pembaruan: " + error.getMessage())
+                            .setPositiveButton("Tutup", null).show();
+                }
+            }, 250L);
+        }
     }
 
     @Override
@@ -1148,6 +1170,7 @@ public final class MainActivity extends ComponentActivity {
                     new AlertDialog.Builder(this).setTitle("Izinkan pemasangan pembaruan")
                             .setMessage("Aktifkan izin memasang aplikasi dari ARYANZZ Music. Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
                             .setPositiveButton("Buka pengaturan", (dialog, which) -> {
+                                pendingMusicUpdateApk = finalApk;
                                 try {
                                     startActivity(MusicUpdateManager.installPermissionIntent(this));
                                 } catch (Exception error) {
