@@ -2,7 +2,6 @@ package app.aryanzz.music;
 
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Gravity;
@@ -22,7 +21,6 @@ import android.widget.Toast;
 
 import androidx.activity.ComponentActivity;
 
-import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
@@ -37,7 +35,6 @@ public final class YouTubeOfficialPlayerActivity extends ComponentActivity {
     private static final String BASE_ORIGIN =
             "https://aryanzz-donwloader.aryanz.workers.dev/";
     private static final int BG = Color.rgb(3, 7, 5);
-    private static final int PANEL = Color.rgb(11, 20, 15);
     private static final int TEXT = Color.rgb(240, 255, 246);
     private static final int MUTED = Color.rgb(151, 178, 159);
     private static final int ACCENT = Color.rgb(45, 255, 143);
@@ -107,7 +104,7 @@ public final class YouTubeOfficialPlayerActivity extends ComponentActivity {
 
         TextView notice = new TextView(this);
         notice.setText("Diputar langsung di ARYANZZ melalui pemutar resmi YouTube. "
-                + "Kontrol dan video tetap terlihat; iklan, wilayah, dan pemutaran latar mengikuti YouTube.");
+                + "Kontrol dan video tetap terlihat. Pemutaran dari layar ini dijeda saat aplikasi ditinggalkan; iklan dan wilayah mengikuti YouTube.");
         notice.setTextColor(MUTED);
         notice.setTextSize(11);
         notice.setPadding(dp(3), dp(12), dp(3), dp(12));
