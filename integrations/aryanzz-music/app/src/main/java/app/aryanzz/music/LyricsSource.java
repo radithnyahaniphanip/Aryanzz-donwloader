@@ -64,7 +64,7 @@ public final class LyricsSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setDoOutput(true);
         connection.setFixedLengthStreamingMode(audioWav.length);
-        connection.setRequestProperty("Content-Type", "audio/wav");
+        connection.setRequestProperty("Content-Type", "application/octet-stream");
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.1 (AI Lyrics)");
         try {
