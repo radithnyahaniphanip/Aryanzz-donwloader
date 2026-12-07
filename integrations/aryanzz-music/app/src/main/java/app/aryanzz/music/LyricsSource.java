@@ -39,7 +39,7 @@ public final class LyricsSource {
     private LyricsSource() {}
 
     public static LyricsResult findWithAi(MusicTrack track, byte[] audioWav,
-                                          long playbackPositionMs) throws Exception {
+                                          long sampleStartMs) throws Exception {
         if (track == null || track.title.isEmpty()) {
             throw new IllegalArgumentException("Lagu yang sedang diputar tidak dikenali.");
         }
@@ -54,7 +54,7 @@ public final class LyricsSource {
                 .appendQueryParameter("artist", track.artist)
                 .appendQueryParameter("album", track.album)
                 .appendQueryParameter("durationMs", String.valueOf(track.durationMs))
-                .appendQueryParameter("positionMs", String.valueOf(Math.max(0L, playbackPositionMs)))
+                .appendQueryParameter("positionMs", String.valueOf(Math.max(0L, sampleStartMs)))
                 .appendQueryParameter("source", track.source)
                 .build();
 
