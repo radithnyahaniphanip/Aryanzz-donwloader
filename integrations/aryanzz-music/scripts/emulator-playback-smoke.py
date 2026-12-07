@@ -71,6 +71,9 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     last_root = None
     while time.time() < deadline:
         last_root = dump_ui()
+        if find_node(last_root, text_fragment="Pixel Launcher isn't responding") is not None:
+            recover_launcher_anr()
+            continue
         node = find_node(last_root, text_fragment, hint_fragment, class_name)
         if node is not None:
             return node
