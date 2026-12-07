@@ -56,4 +56,6 @@ assert.ok(server.includes("promptDirector,renderer:useXaiVideo?"),
  "The response must identify the prompt director separately from the video renderer.");
 assert.ok(client.includes('videoProvider:"cloudflare"'),
  "Long stitched sequences must stay on one renderer.");
+assert.ok(client.includes("Penyusun prompt:")&&client.includes("Perender:"),
+ "The user must be able to see whether Claude or the fallback prompt director was used.");
 console.log("PASS Shiro animation Claude prompt-director fallback plus Grok/Pruna video rendering, moderation, MP4 verification and renderer isolation.");
