@@ -143,6 +143,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
     private boolean recommendationsLoading = false;
+    private boolean musicUpdateCheckPending = false;
     private String recommendationArtistSeed = "";
     private Future<?> recommendationTask;
     private String selectedPlaylist = null;
@@ -1094,7 +1095,11 @@ public final class MainActivity extends ComponentActivity {
         long now = System.currentTimeMillis();
         long lastCheck = preferences.getLong("music_update_last_check", 0L);
         if (automatic && (BuildConfig.DEBUG || now - lastCheck < 12L * 60L * 60L * 1000L)) return;
-        preferences.edit().putLong("music_update_last_check", now).apply();
+        if (musicUpdateCheckPending) {
+            if (!automatic) toast("Pemeriksaan pembaruan sedang berlangsung…");
+            return;
+        }
+        musicUpdateCheckPending = true;
         if (!automatic) toast("Memeriksa pembaruan ARYANZZ Music…");
 
         io.execute(() -> {
@@ -1109,6 +1114,7 @@ public final class MainActivity extends ComponentActivity {
             MusicUpdateManager.UpdateInfo finalUpdate = update;
             Exception finalFailure = failure;
             main.post(() -> {
+                musicUpdateCheckPending = false;
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 if (finalFailure != null) {
                     if (!automatic) {
@@ -1118,6 +1124,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                     return;
                 }
+                preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();
                 if (finalUpdate == null) {
                     if (!automatic) {
                         new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
