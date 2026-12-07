@@ -128,7 +128,7 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
             if (lastCaptureAtMs == 0L || now - lastCaptureAtMs > 3000L) return null;
 
             int count = (int) Math.min(totalSamples, (long) TARGET_SAMPLE_RATE * seconds);
-            if (count < TARGET_SAMPLE_RATE * MIN_SAMPLE_SECONDS) return null;
+            if (count < TARGET_SAMPLE_RATE * seconds) return null;
 
             int start = (writeIndex - count + RING.length) % RING.length;
             int dataBytes = count * 2;
