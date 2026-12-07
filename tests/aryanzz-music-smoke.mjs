@@ -64,6 +64,8 @@ assert.ok(workflow.includes("Verify YouTube Music official in-app embedded playb
 assert.ok(officialPlayer.includes("youtube-nocookie.com/embed/"));
 assert.ok(officialPlayer.includes("Apple Music"));
 assert.ok(officialPlayer.includes("never extracts or downloads provider media"));
+assert.ok(officialPlayer.includes("Color.rgb(45, 255, 143)") && officialPlayer.includes("Color.rgb(3, 7, 5)"),
+  "The embedded official player must use the OLED emerald visual theme.");
 assert.ok(youtube.includes("metadata is never converted into an extracted audio stream"));
 assert.ok(apple.includes("itunes.apple.com/search"));
 assert.ok(shazam.includes("topIndonesia"));
