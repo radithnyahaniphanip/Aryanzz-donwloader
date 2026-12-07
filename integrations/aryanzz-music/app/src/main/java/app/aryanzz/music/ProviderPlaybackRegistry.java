@@ -72,10 +72,10 @@ public final class ProviderPlaybackRegistry {
                 PlaybackMode.OFFICIAL_EMBEDDED_PLAYER,
                 Readiness.ACTIVE,
                 "Video musik yang dapat di-embed diputar melalui pemutar resmi YouTube yang terlihat di dalam ARYANZZ. Pemutaran embedded dijeda saat layar ditinggalkan; iklan, wilayah, akun, dan pembatasan embed mengikuti YouTube serta pemilik konten."));
-        items.add(new ProviderInfo("youtube_music", "YouTube / YouTube Music",
-                PlaybackMode.OFFICIAL_EMBEDDED_PLAYER,
-                Readiness.PLAYER_INTEGRATION_REQUIRED,
-                "Pemutaran harus memakai YouTube Embedded Player yang terlihat dan mematuhi aturan iklan, kontrol, wilayah, serta background playback."));
+        items.add(new ProviderInfo("youtube_music", "YouTube Music",
+                PlaybackMode.DISCOVERY_ONLY,
+                Readiness.METADATA_ONLY,
+                "Metadata katalog YouTube Music bukan stream audio. Jalur playback full-track resmi yang terpisah belum terintegrasi."));
         items.add(new ProviderInfo("apple_catalog", "Apple Music",
                 PlaybackMode.OFFICIAL_PROVIDER_SDK,
                 Readiness.DEVELOPER_TOKEN_AND_USER_AUTH_REQUIRED,
