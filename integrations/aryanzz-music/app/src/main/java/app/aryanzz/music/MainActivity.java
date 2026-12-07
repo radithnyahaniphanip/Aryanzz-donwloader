@@ -452,7 +452,7 @@ public final class MainActivity extends ComponentActivity {
 
         List<MusicTrack> recentPlayable = new ArrayList<>();
         for (MusicTrack track : library) {
-            if (isNativePlayableTrack(track)) recentPlayable.add(track);
+            if (isDisplayableTrack(track)) recentPlayable.add(track);
         }
         if (!recentPlayable.isEmpty()) {
             TextView libraryHeading = serifText("Baru ditambahkan", 22, TEXT, true);
@@ -720,8 +720,8 @@ public final class MainActivity extends ComponentActivity {
         view.addView(onlineHeading);
         if (searchResults.isEmpty()) {
             view.addView(emptyCard(searchLoading
-                    ? "Mencari stream audio langsung dari sumber yang didukung…"
-                    : "Belum ada stream langsung yang cocok. Coba judul, artis, DJ, atau genre lain."));
+                    ? "Mencari lagu dari sumber yang dapat diputar di dalam ARYANZZ…"
+                    : "Belum ada lagu yang dapat diputar di ARYANZZ. Coba judul, artis, DJ, atau genre lain."));
         } else {
             addTrackRows(view, searchResults, searchResults.size());
         }
@@ -851,7 +851,7 @@ public final class MainActivity extends ComponentActivity {
 
         List<MusicTrack> list = new ArrayList<>();
         for (MusicTrack t : library) {
-            if (isNativePlayableTrack(t)
+            if (isDisplayableTrack(t)
                     && ("all".equals(libraryFilter) || favorites.contains(t.key()))) list.add(t);
         }
         if (list.isEmpty()) {
@@ -883,7 +883,7 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             if (ids != null) for (String id : ids) {
                 MusicTrack t = trackIndex.get(id);
-                if (isNativePlayableTrack(t)) tracks.add(t);
+                if (isDisplayableTrack(t)) tracks.add(t);
             }
             if (tracks.isEmpty()) view.addView(emptyCard("Playlist ini belum memiliki lagu."));
             else addTrackRows(view, tracks, tracks.size());
@@ -905,7 +905,7 @@ public final class MainActivity extends ComponentActivity {
             meta.addView(text("♫  " + entry.getKey(), 15, TEXT, true));
             int playableCount = 0;
             for (String id : entry.getValue()) {
-                if (isNativePlayableTrack(trackIndex.get(id))) playableCount++;
+                if (isDisplayableTrack(trackIndex.get(id))) playableCount++;
             }
             meta.addView(text(playableCount + " lagu", 11, MUTED, false));
             card.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
@@ -1283,7 +1283,7 @@ public final class MainActivity extends ComponentActivity {
         List<MusicTrack> result = new ArrayList<>();
         String q = query == null ? "" : query.toLowerCase(Locale.ROOT);
         for (MusicTrack t : library) {
-            if (!isNativePlayableTrack(t)) continue;
+            if (!isDisplayableTrack(t)) continue;
             if (q.isEmpty() || (t.title + " " + t.artist).toLowerCase(Locale.ROOT).contains(q)) result.add(t);
         }
         return result;
@@ -1309,9 +1309,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private boolean isDisplayableTrack(MusicTrack track) {
-        // Only direct, authorized streams appear as playable tracks.
-        // Shazam chart rows are discovery metadata and must resolve to a direct stream before playback.
-        return isNativePlayableTrack(track)
+        // Native streams and visible official YouTube embeds can play inside ARYANZZ.
+        // Shazam chart rows remain discovery metadata until they resolve to a playable source.
+        return isNativePlayableTrack(track) || isOfficialYouTubeTrack(track)
                 || (track != null && "shazam_chart".equals(track.source));
     }
 
@@ -1319,11 +1319,33 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return;
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
+        } else if (isOfficialYouTubeTrack(track)) {
+            openYouTubeOfficialPlayer(track);
         } else if (isNativePlayableTrack(track)) {
             playTrack(track, queue);
         } else {
             toast(ProviderPlaybackRegistry.playbackRequirement(track.source));
         }
+    }
+
+    private boolean isOfficialYouTubeTrack(MusicTrack track) {
+        return track != null && "youtube_official".equals(track.source)
+                && track.id != null && track.id.matches("[A-Za-z0-9_-]{11}");
+    }
+
+    private void openYouTubeOfficialPlayer(MusicTrack track) {
+        if (!isOfficialYouTubeTrack(track)) {
+            toast("Video YouTube tidak valid.");
+            return;
+        }
+        if (controller != null && controller.isPlaying()) controller.pause();
+        trackIndex.put(track.key(), track);
+        addHistory(track);
+        Intent intent = new Intent(this, YouTubeOfficialPlayerActivity.class);
+        intent.putExtra(YouTubeOfficialPlayerActivity.EXTRA_VIDEO_ID, track.id);
+        intent.putExtra(YouTubeOfficialPlayerActivity.EXTRA_TITLE, track.title);
+        intent.putExtra(YouTubeOfficialPlayerActivity.EXTRA_ARTIST, track.artist);
+        startActivity(intent);
     }
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
@@ -1499,8 +1521,14 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari audio yang dapat diputar langsung di ARYANZZ…");
+        toast("Mencari lagu yang dapat diputar di dalam ARYANZZ…");
 
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(YouTubeOfficialSource.search(query.trim(), 20)); }
+            catch (Exception error) { Log.w(TAG, "Official YouTube search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
@@ -1547,7 +1575,7 @@ public final class MainActivity extends ComponentActivity {
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
-                    if (!isNativePlayableTrack(track)) continue;
+                    if (!isDisplayableTrack(track)) continue;
                     boolean exists = false;
                     for (MusicTrack current : searchResults) {
                         if (current.key().equals(track.key())) { exists = true; break; }
@@ -1569,7 +1597,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 4) {
+            if (completedSources[0] >= 5) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -1588,8 +1616,8 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 4 && searchResults.isEmpty()) {
-                toast("Belum ada stream langsung yang cocok. Coba judul, artis, atau genre lain.");
+            if (completedSources[0] >= 5 && searchResults.isEmpty()) {
+                toast("Belum ada lagu yang dapat diputar di ARYANZZ. Coba judul, artis, atau genre lain.");
             }
         });
     }
@@ -1597,11 +1625,12 @@ public final class MainActivity extends ComponentActivity {
     private int playbackPriority(MusicTrack track) {
         if (track == null) return 9;
         if ("local".equals(track.source)) return 0;
-        if ("audius".equals(track.source)) return 1;
-        if ("openverse".equals(track.source)) return 2;
-        if ("internet_archive".equals(track.source)) return 3;
-        if ("wikimedia_commons".equals(track.source)) return 4;
-        return track.playableUrl().isEmpty() ? 9 : 5;
+        if ("youtube_official".equals(track.source)) return 1;
+        if ("audius".equals(track.source)) return 2;
+        if ("openverse".equals(track.source)) return 3;
+        if ("internet_archive".equals(track.source)) return 4;
+        if ("wikimedia_commons".equals(track.source)) return 5;
+        return track.playableUrl().isEmpty() ? 9 : 6;
     }
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
@@ -2845,6 +2874,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private String sourceLabel(String source) {
+        if ("youtube_official".equals(source)) return "YouTube · pemutar resmi";
         if ("youtube_music".equals(source)) return "YouTube Music";
         if ("audius".equals(source)) return "Audius";
         if ("openverse".equals(source)) return "Openverse";
