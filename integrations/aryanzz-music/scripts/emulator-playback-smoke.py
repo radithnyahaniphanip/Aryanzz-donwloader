@@ -233,7 +233,15 @@ def wait_for_audius_result(title, artist, timeout=45):
     while time.time() < deadline:
         last_root = dump_ui()
         for node in last_root.iter("node"):
-            if node.attrib.get("clickable") != "true":
+            attrs = node.attrib
+            if attrs.get("clickable") != "true":
+                continue
+            # The EditText contains the same title/artist query. Only tap the
+            # actual clickable track row, whose accessibility label is stable.
+            if attrs.get("class") != "android.widget.LinearLayout":
+                continue
+            row_description = attrs.get("content-desc", "").strip()
+            if not row_description.lower().startswith("lagu:"):
                 continue
             subtree_text = " ".join(
                 (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
