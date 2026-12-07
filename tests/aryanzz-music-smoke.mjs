@@ -252,6 +252,11 @@ assert.ok(main.includes("AI_LYRICS_SESSION_MS = 5L * 60L * 1000L"));
 assert.ok(main.includes("startCaptureSession(AI_LYRICS_SESSION_MS)"));
 assert.ok(main.includes("nextAiAnalysisAt") && main.includes("mergeAiSnippetAlignment"));
 assert.ok(main.includes("checkForMusicUpdate(true)") && main.includes("MusicUpdateManager.checkForUpdate()"));
+assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;")
+  && main.includes("catch (java.util.concurrent.RejectedExecutionException rejected)")
+  && main.includes("Music update check skipped because the activity executor is shutting down.")
+  && main.includes("Music update download skipped because the activity executor is shutting down."),
+  "Automatic and manual update work must safely handle Activity teardown and executor rejection.");
 assert.ok(main.includes("musicUpdateCheckPending = true") && main.includes("musicUpdateCheckPending = false"));
 assert.ok(main.includes('preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();'));
 assert.ok(main.includes("downloadAndInstallMusicUpdate"));
