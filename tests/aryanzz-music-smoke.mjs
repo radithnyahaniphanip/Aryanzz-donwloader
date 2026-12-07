@@ -415,7 +415,10 @@ assert.ok(playbackSmoke.includes("catalogue_result = wait_for_audius_result(TRAC
 assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
 assert.ok(playbackSmoke.includes("archive-track-meta.json"));
 assert.ok(playbackSmoke.includes("wikimedia-track-meta.json"));
-assert.ok(playbackSmoke.includes("expected_title=qa_title"));
+assert.ok(playbackSmoke.includes("The in-app Audius catalogue search above is the playback smoke test.")
+  && !playbackSmoke.includes("Tambah streaming URL")
+  && !playbackSmoke.includes("add_and_play_provider_stream"),
+  "Emulator QA must validate catalogue playback without relying on the removed manual streaming-URL UI.");
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA"));
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("aryanzz-music-playing.png"));
