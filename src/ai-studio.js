@@ -1312,8 +1312,8 @@ export async function handleAIStudio(request,env){
    const resolution=["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p";
    let videoPrompt=prompt;
    let promptDirector="User prompt";
-   const shiroAnimationPrompt=/\\bshiro\\b/i.test(prompt)&&
-    /\\b(animasi|animation|animated|avatar|berbicara|talking|karakter|character)\\b/i.test(prompt);
+   const shiroAnimationPrompt=/\bshiro\b/i.test(prompt)&&
+    /\b(animasi|animation|animated|avatar|berbicara|talking|karakter|character)\b/i.test(prompt);
    if(shiroAnimationPrompt&&env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&String(env.ANTHROPIC_API_KEY||"").trim()){
     try{
      const claude=await callExternalChat(env,"anthropic",[{role:"user",content:prompt}],{
