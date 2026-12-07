@@ -159,6 +159,7 @@ async function findLyrics(track, fetcher) {
     const exactUrl = new URL("get", LRCLIB);
     exactUrl.searchParams.set("track_name", option.title);
     exactUrl.searchParams.set("artist_name", track.artist);
+    if (track.album) exactUrl.searchParams.set("album_name", track.album);
     if (!option.versionFallback && track.durationMs > 0) {
       exactUrl.searchParams.set("duration", String(Math.round(track.durationMs / 1000)));
     }
@@ -313,6 +314,13 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   if (String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF"
     || String.fromCharCode(...bytes.slice(8, 12)) !== "WAVE") {
     return respond({ ok: false, error: "Header WAV tidak valid." }, 415);
+  }
+  const wavHeader = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (wavHeader.getUint16(20, true) !== 1
+    || wavHeader.getUint16(22, true) !== 1
+    || wavHeader.getUint32(24, true) !== 16000
+    || wavHeader.getUint16(34, true) !== 16) {
+    return respond({ ok: false, error: "Audio harus PCM mono 16 kHz 16-bit." }, 415);
   }
 
   const ip = String(request.headers.get("cf-connecting-ip") || "unknown").slice(0, 64);
