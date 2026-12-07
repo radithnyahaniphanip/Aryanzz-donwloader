@@ -242,6 +242,7 @@ public final class MainActivity extends ComponentActivity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         loadStore();
+        loadAppearancePreferences();
         clearLegacyImportedLyrics();
         audioPicker = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
