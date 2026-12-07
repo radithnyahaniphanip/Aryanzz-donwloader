@@ -29,6 +29,6 @@ A public catalogue listing, artwork, preview URL, chart entry, or webpage does n
 - Application ID: `app.aryanzz.tube` (preserved to support in-place updates from the existing ARYANZZ Tube installation).
 - Namespace: `app.aryanzz.music`.
 - Native playback engine: AndroidX Media3 ExoPlayer and MediaSessionService.
-- Official provider activity: `app/src/main/java/app/aryanzz/music/InAppOfficialPlayerActivity.java`.
+- Provider catalogue metadata is discovery-only unless a provider grants an authorized full-playback integration.
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
 - Android QA workflow: `.github/workflows/aryanzz-music-android.yml`.
