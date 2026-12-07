@@ -19,7 +19,7 @@ Keep every private key and client secret in Cloudflare Worker secrets for the ex
 |---|---|---|---|
 | YouTube / YouTube Music | No playback integration in ARYANZZ Music | — | Not used as a playback source. Do not add a separate YouTube player screen or extract audio from YouTube videos. |
 | Apple Music | Apple Developer account, MusicKit key, Team ID, Key ID | `APPLE_MUSIC_TEAM_ID`, `APPLE_MUSIC_KEY_ID`, `APPLE_MUSIC_PRIVATE_KEY_P8` | The private key stays in the Worker, which issues a short-lived developer token. Each listener must authorize Apple Music and have eligible subscription/territory access. |
-| SoundCloud | Registered SoundCloud application and approved API access | `SOUNDCLOUD_CLIENT_ID`, `SOUNDCLOUD_CLIENT_SECRET` | Use the official Widget/API only for tracks that allow playback/embedding. A preview or blocked embed is not a full playable track. |
+| SoundCloud | Registered SoundCloud application and approved native playback API access | `SOUNDCLOUD_CLIENT_ID`, `SOUNDCLOUD_CLIENT_SECRET` | Do not add the separate official widget to ARYANZZ Now Playing. Enable native playback only if SoundCloud explicitly authorizes a direct native audio route for the track and app. |
 | TIDAL | TIDAL developer/partner approval and authorized playback SDK/API access | `TIDAL_CLIENT_ID`, `TIDAL_CLIENT_SECRET` | Do not mark as playable until TIDAL grants the app full-playback entitlement and the approved SDK flow is implemented. |
 | Deezer | Registered Deezer application and current full-playback/SDK entitlement | `DEEZER_APP_ID`, `DEEZER_APP_SECRET` | Do not treat preview clips as full tracks. App registration alone does not prove that full third-party playback is enabled. |
 
