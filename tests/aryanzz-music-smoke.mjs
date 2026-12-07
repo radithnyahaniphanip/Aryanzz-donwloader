@@ -179,7 +179,10 @@ assert.ok(main.includes('{"Hardstyle", "hardstyle DJ mix"}'));
 assert.ok(main.includes('{"Drum & Bass", "drum and bass DJ mix"}'));
 assert.ok(main.includes('{"Dubstep", "dubstep remix"}'));
 assert.ok(main.includes('{"DJ Mashup", "DJ mashup"}'));
-assert.ok(main.includes('heroSubtitle = text("Audio langsung · DJ & remix · pemutar native ARYANZZ"'));
+assert.ok(main.includes("private LinearLayout buildHomePage()")
+  && main.includes('serifText("Selamat datang kembali", 27, TEXT, false)')
+  && main.includes('text("Musik pilihan untuk menemani harimu", 12, MUTED, false)'),
+  "Home must use the refreshed welcome header and subtitle.");
 assert.ok(main.includes('if (searchQuery.isEmpty()) {'));
 assert.ok(main.includes('Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix.'));
 assert.ok(main.includes('searchGeneration++;'));
@@ -193,12 +196,18 @@ assert.ok(main.includes('OpenverseSource.search(query, 20)'));
 assert.ok(main.includes('ArchiveSource.search("DJ remix", 10)'));
 assert.ok(main.includes('if (!exists && djMixes.size() < 300) djMixes.add(track)'));
 assert.ok(main.includes('completedSources.incrementAndGet() >= 5) djMixesLoadComplete = true'));
-assert.ok(main.includes('int shelfCount = Math.min(20, djMixes.size())'));
+assert.ok(main.includes("new ArrayList<>(djMixes.subList(0, Math.min(20, djMixes.size())))"),
+  "The DJ & Remix home shelf must stay bounded to 20 tracks.");
 assert.ok(main.includes('Math.min(120, collectionTracks.size())'));
-assert.ok(main.includes('Tampilkan seluruh katalog DJ dan remix'));
+assert.ok(main.includes("djMore.setOnClickListener(v -> {")
+  && main.includes("collectionTracks.addAll(djMixes)")
+  && main.includes('selectedCollectionTitle = "DJ & Remix · " + djMixes.size() + " track"'),
+  "The DJ & Remix see-all action must expose the complete collection.");
 assert.ok(main.includes("private void publishDjMixes"));
-assert.ok(main.includes('serifText("Populer · Bisa diputar langsung", 21, TEXT, true)'));
-assert.ok(main.includes('serifText("DJ & Remix", 22, TEXT, true)'));
+assert.ok(main.includes('addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts)')
+  && main.includes("new ArrayList<>(trending.subList(0, Math.min(16, trending.size())))"),
+  "The popular shelf must use the chart loader and a bounded trending list.");
+assert.ok(main.includes('TextView djHeading = serifText("DJ & Remix", 22, TEXT, false);'));
 assert.ok(main.includes("private void addTrackShelf"));
 assert.ok(main.includes("if (isNativePlayableTrack(track)) cards.addView(horizontalTrackCard(track, queue)"));
 
@@ -241,10 +250,12 @@ assert.ok(main.includes("downloadAndInstallMusicUpdate"));
 assert.ok(main.includes("pendingMusicUpdateApk"));
 assert.ok(!main.includes("addOpenverseSourceFilters(view)"));
 assert.ok(!main.includes('serifText("Di perangkat"'));
-assert.ok(main.includes("pill(\"AI Lyrics\""));
+assert.ok(main.includes('TextView lyrics = pill("LIRIK", PANEL, accentColor);')
+  && main.includes("lyrics.setOnClickListener(v -> showLyrics());"),
+  "Now Playing must expose the synchronized lyrics action.");
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
-assert.ok(main.includes("AI Lyrics · cocokkan audio dan lirik"));
+assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);'));
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("implements AudioProcessor"));
 assert.ok(audioCapture.includes("inputBuffer.slice()")
@@ -358,10 +369,20 @@ assert.ok(playbackSmoke.includes("catalogue_result = wait_for_audius_result(TRAC
 assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
 assert.ok(playbackSmoke.includes("archive-track-meta.json"));
 assert.ok(playbackSmoke.includes("wikimedia-track-meta.json"));
-assert.ok(playbackSmoke.includes("expected_title=qa_title"));
+assert.ok(playbackSmoke.includes("expected_title=TRACK_TITLE")
+  && playbackSmoke.includes("PASS ARYANZZ Music in-app Audius catalogue search")
+  && !playbackSmoke.includes("expected_title=qa_title"),
+  "The emulator must verify the exact live catalogue track, not an obsolete manually injected URL.");
+assert.ok(playbackSmoke.includes('STATUS_FILE = ARTIFACTS / "emulator-playback-status.txt"')
+  && playbackSmoke.includes("STATUS_FILE.write_text"),
+  "The playback smoke test must leave an explicit pass/skip result for CI.");
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA"));
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("aryanzz-music-playing.png"));
+assert.ok(workflow.includes("emulator-playback-status.txt")
+  && workflow.includes("Main branch release QA requires a network-validated live Audius playback run.")
+  && workflow.includes("Public release remains blocked."),
+  "CI may classify an unvalidated PR emulator as an infrastructure skip, but main-branch release must require live playback.");
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
