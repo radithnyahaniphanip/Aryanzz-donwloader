@@ -704,7 +704,8 @@ public final class MainActivity extends ComponentActivity {
                 Color.rgb(111, 83, 155), Color.rgb(62, 107, 145),
                 Color.rgb(49, 126, 103), Color.rgb(70, 126, 137),
                 Color.rgb(190, 91, 55), Color.rgb(119, 79, 116),
-                Color.rgb(129, 105, 70), Color.rgb(154, 71, 107)
+                Color.rgb(129, 105, 70), Color.rgb(154, 71, 107),
+                Color.rgb(89, 119, 161)
         };
         for (int i = 0; i < genres.length; i += 2) {
             LinearLayout genreRow = row();
