@@ -207,7 +207,7 @@ public final class LyricsSource {
             );
         }
 
-        Uri address = Uri.parse(AI_ENDPOINT).buildUpon()
+        Uri.Builder address = Uri.parse(AI_ENDPOINT).buildUpon()
                 .appendQueryParameter("title", track.title)
                 .appendQueryParameter("artist", track.artist)
                 .appendQueryParameter("album", track.album)
