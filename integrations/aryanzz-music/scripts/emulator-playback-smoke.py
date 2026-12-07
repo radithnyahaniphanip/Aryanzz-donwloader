@@ -286,12 +286,9 @@ def wait_for_media_playing(timeout=40, expected_title=None):
 catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
 with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
-# Search results can sit behind the Android soft keyboard. Tapping the stale
-# accessibility bounds would hit the IME instead of the track card. Dismiss
-# the keyboard, then query the hierarchy again so the tap uses fresh bounds.
-adb("shell", "input", "keyevent", "KEYCODE_BACK")
-time.sleep(1)
-catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST, timeout=15)
+# The search button dismisses the IME before results are rendered. Use the
+# fresh result-row bounds returned above; KEYCODE_BACK here would leave Search
+# when the keyboard is already hidden.
 tap_node(catalogue_result)
 search_playing, search_session = wait_for_media_playing(
     timeout=40, expected_title=TRACK_TITLE
