@@ -103,7 +103,16 @@ public final class MainActivity extends ComponentActivity {
     private int lyricsTextSize = 26;
     private boolean lyricsAutoScroll = true;
     private boolean lyricsTapToSeek = true;
+    private boolean lyricsAutoOpen = true;
     private boolean miniWaveformEnabled = true;
+    private int gridCellSize = 1;
+    private float displayScale = 1.0f;
+    private boolean showLikedShelf = true;
+    private boolean showSpeedDialShelf = true;
+    private boolean showRecommendationsShelf = true;
+    private boolean showPlaylistsShelf = true;
+    private boolean showChartsShelf = true;
+    private boolean showDjShelf = true;
     private String historyFilter = "local";
     private static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "ARYANZZMusic";
@@ -125,11 +134,21 @@ public final class MainActivity extends ComponentActivity {
             return value.getByteCount();
         }
     };
+    private final Map<String, String> artworkLookupCache = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, LyricsSource.LyricsResult> catalogLyricsCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    private final Set<String> lyricsCatalogLookups =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<String> lyricsLookupInFlight =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Set<String> lyricsManualRequests =
+            java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final List<MusicTrack> library = new ArrayList<>();
     private final List<MusicTrack> trending = new ArrayList<>();
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
+    private final List<MusicTrack> catalogResults = new ArrayList<>();
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
@@ -194,6 +213,9 @@ public final class MainActivity extends ComponentActivity {
                 if (match != null) {
                     currentTrack = match;
                     addHistory(match);
+                    if (lyricsAutoOpen && !"apple_preview".equals(match.source)) {
+                        lookupCatalogLyrics(match, true);
+                    }
                 }
             }
             updateMiniPlayer();
@@ -428,7 +450,16 @@ public final class MainActivity extends ComponentActivity {
         lyricsTextSize = prefs.getInt("lyrics_text_size", 26);
         lyricsAutoScroll = prefs.getBoolean("lyrics_auto_scroll", true);
         lyricsTapToSeek = prefs.getBoolean("lyrics_tap_to_seek", true);
+        lyricsAutoOpen = prefs.getBoolean("lyrics_auto_open", true);
         miniWaveformEnabled = prefs.getBoolean("mini_waveform", true);
+        gridCellSize = Math.max(0, Math.min(2, prefs.getInt("grid_cell_size", 1)));
+        displayScale = Math.max(0.9f, Math.min(1.1f, prefs.getFloat("display_scale", 1.0f)));
+        showLikedShelf = prefs.getBoolean("home_show_liked", true);
+        showSpeedDialShelf = prefs.getBoolean("home_show_speed_dial", true);
+        showRecommendationsShelf = prefs.getBoolean("home_show_recommendations", true);
+        showPlaylistsShelf = prefs.getBoolean("home_show_playlists", true);
+        showChartsShelf = prefs.getBoolean("home_show_charts", true);
+        showDjShelf = prefs.getBoolean("home_show_dj", true);
     }
 
     private void persistAppearance() {
@@ -439,7 +470,16 @@ public final class MainActivity extends ComponentActivity {
                 .putInt("lyrics_text_size", lyricsTextSize)
                 .putBoolean("lyrics_auto_scroll", lyricsAutoScroll)
                 .putBoolean("lyrics_tap_to_seek", lyricsTapToSeek)
+                .putBoolean("lyrics_auto_open", lyricsAutoOpen)
                 .putBoolean("mini_waveform", miniWaveformEnabled)
+                .putInt("grid_cell_size", gridCellSize)
+                .putFloat("display_scale", displayScale)
+                .putBoolean("home_show_liked", showLikedShelf)
+                .putBoolean("home_show_speed_dial", showSpeedDialShelf)
+                .putBoolean("home_show_recommendations", showRecommendationsShelf)
+                .putBoolean("home_show_playlists", showPlaylistsShelf)
+                .putBoolean("home_show_charts", showChartsShelf)
+                .putBoolean("home_show_dj", showDjShelf)
                 .apply();
     }
 
@@ -555,6 +595,7 @@ public final class MainActivity extends ComponentActivity {
         for (MusicTrack track : library) {
             if (favorites.contains(track.key()) && isDisplayableTrack(track)) likedTracks.add(track);
         }
+        if (showLikedShelf) {
         addSection(pageView, "Liked Music", "Lihat semua", () -> {
             libraryFilter = "favorites";
             showPage("library");
@@ -565,6 +606,9 @@ public final class MainActivity extends ComponentActivity {
             addTrackShelf(pageView, likedTracks);
         }
 
+        }
+
+        if (showSpeedDialShelf) {
         List<MusicTrack> speedDial = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         List<List<MusicTrack>> speedSources = new ArrayList<>();
@@ -589,8 +633,11 @@ public final class MainActivity extends ComponentActivity {
             addTrackShelf(pageView, speedDial);
         }
 
-        addPersonalRecommendations(pageView);
+        }
 
+        if (showRecommendationsShelf) addPersonalRecommendations(pageView);
+
+        if (showPlaylistsShelf) {
         addSection(pageView, "Playlist kamu", "Lihat semua", () -> showPage("playlists"));
         if (playlists.isEmpty()) {
             pageView.addView(emptyCard("Buat playlist untuk mengelompokkan lagu pilihanmu."));
@@ -619,12 +666,17 @@ public final class MainActivity extends ComponentActivity {
             }
         }
 
+        }
+
+        if (showChartsShelf) {
         addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
         if (!trending.isEmpty()) {
             addTrackShelf(pageView, new ArrayList<>(trending.subList(0, Math.min(16, trending.size()))));
         } else {
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Lagu populer belum tersedia." : "Memuat lagu populer…"));
+        }
+
         }
 
         addSection(pageView, "Mood & Genre", "Jelajahi", null);
@@ -660,6 +712,7 @@ public final class MainActivity extends ComponentActivity {
             pageView.addView(genreRow);
         }
 
+        if (showDjShelf) {
         LinearLayout djHeadingRow = row();
         djHeadingRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView djHeading = serifText("DJ & Remix", 22, TEXT, false);
@@ -681,6 +734,8 @@ public final class MainActivity extends ComponentActivity {
                     : "Memuat DJ mix dan remix…"));
         } else {
             addTrackShelf(pageView, new ArrayList<>(djMixes.subList(0, Math.min(20, djMixes.size()))));
+        }
+
         }
 
         LinearLayout personalActions = row();
@@ -844,6 +899,7 @@ public final class MainActivity extends ComponentActivity {
                 cancelSearchTasks();
                 searchLoading = false;
                 searchResults.clear();
+                catalogResults.clear();
                 collectionResults.clear();
                 selectedCollectionTitle = "";
                 collectionTracks.clear();
@@ -896,11 +952,20 @@ public final class MainActivity extends ComponentActivity {
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
         if (displayResults.isEmpty()) {
-            view.addView(emptyCard(searchLoading
-                    ? "Mencari lagu dari berbagai katalog musik…"
-                    : "Belum ditemukan audio yang dapat diputar untuk pencarian ini."));
+            String message = searchLoading
+                    ? "Mencari audio, versi DJ/remix, dan katalog resmi…"
+                    : catalogResults.isEmpty()
+                    ? "Belum ditemukan audio yang dapat diputar untuk pencarian ini."
+                    : "Audio penuh belum tersedia dari sumber langsung. Katalog resmi dan preview tersedia di bawah.";
+            view.addView(emptyCard(message));
         } else {
             addTrackRows(view, displayResults, displayResults.size());
+        }
+
+        if (!catalogResults.isEmpty()) {
+            view.addView(serifText("Katalog resmi · Apple Music", 19, TEXT, true));
+            view.addView(text("Ketuk untuk membuka Apple Music atau memutar preview resmi 30 detik jika tersedia.", 10, MUTED, false));
+            addTrackRows(view, catalogResults, catalogResults.size());
         }
 
         return view;
@@ -918,7 +983,10 @@ public final class MainActivity extends ComponentActivity {
                 {"DJ Set", "DJ set"},
                 {"DJ Mashup", "DJ mashup"},
                 {"DJ Viral", "DJ viral remix"},
+                {"DJ TikTok Indonesia", "DJ TikTok viral Indonesia"},
                 {"DJ Indonesia", "DJ Indonesia remix"},
+                {"DJ Slow", "DJ slow Indonesia"},
+                {"Jedag Jedug", "jedag jedug remix"},
                 {"Dangdut Remix", "dangdut remix"},
                 {"Koplo", "dangdut koplo remix"},
                 {"Funkot", "funkot remix"},
@@ -1154,8 +1222,8 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Tampilan Lirik", "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
         addProfileAction(view, "◉", "Dynamic Island", "Kapsul mini-player · animasi equalizer", this::showMiniPlayerSettingsDialog);
         addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
-        addProfileAction(view, "♫", "Layanan streaming", "4 layanan komersial belum terhubung untuk pemutaran penuh",
-                this::showProviderIntegrationInfo);
+        addProfileAction(view, "▦", "Tampilan", "Ukuran sel grid · skala tampilan", this::showDisplaySettingsDialog);
+        addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan", this::showAutoPlaylistSettingsDialog);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
@@ -1207,12 +1275,17 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsSettingsDialog() {
-        String[] options = {"Auto-scroll mengikuti lagu", "Ketuk baris lirik untuk seek"};
-        boolean[] checked = {lyricsAutoScroll, lyricsTapToSeek};
+        String[] options = {
+                "Auto-scroll mengikuti lagu",
+                "Ketuk baris lirik untuk seek",
+                "Buka lirik otomatis saat lagu diputar"
+        };
+        boolean[] checked = {lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen};
         new AlertDialog.Builder(this).setTitle("Tampilan Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
                     if (which == 0) lyricsAutoScroll = enabled;
-                    else lyricsTapToSeek = enabled;
+                    else if (which == 1) lyricsTapToSeek = enabled;
+                    else lyricsAutoOpen = enabled;
                     persistAppearance();
                 })
                 .setNeutralButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -1230,6 +1303,71 @@ public final class MainActivity extends ComponentActivity {
                     persistAppearance();
                     dialog.dismiss();
                 }).setNegativeButton("Tutup", null).show();
+    }
+
+
+    private void showDisplaySettingsDialog() {
+        String cell = gridCellSize == 0 ? "Kecil" : gridCellSize == 2 ? "Besar" : "Sedang";
+        String scale = Math.round(displayScale * 100f) + "%";
+        new AlertDialog.Builder(this).setTitle("Tampilan")
+                .setItems(new String[]{"Ukuran sel grid · " + cell, "Skala tampilan · " + scale},
+                        (dialog, which) -> {
+                            if (which == 0) showGridCellSizeDialog();
+                            else showDisplayScaleDialog();
+                        }).show();
+    }
+
+    private void showGridCellSizeDialog() {
+        String[] options = {"Kecil", "Sedang", "Besar"};
+        new AlertDialog.Builder(this).setTitle("Ukuran sel grid")
+                .setSingleChoiceItems(options, gridCellSize, (dialog, which) -> {
+                    gridCellSize = which;
+                    persistAppearance();
+                    dialog.dismiss();
+                    showPage(page);
+                }).setNegativeButton("Tutup", null).show();
+    }
+
+    private void showDisplayScaleDialog() {
+        String[] options = {"90%", "100%", "110%"};
+        int selected = displayScale < 0.95f ? 0 : displayScale > 1.05f ? 2 : 1;
+        float[] values = {0.9f, 1.0f, 1.1f};
+        new AlertDialog.Builder(this).setTitle("Skala tampilan")
+                .setSingleChoiceItems(options, selected, (dialog, which) -> {
+                    displayScale = values[which];
+                    persistAppearance();
+                    dialog.dismiss();
+                    showPage(page);
+                }).setNegativeButton("Tutup", null).show();
+    }
+
+    private void showAutoPlaylistSettingsDialog() {
+        String[] options = {
+                "Liked Music",
+                "Speed dial",
+                "Untukmu",
+                "Playlist kamu",
+                "Charts Indonesia",
+                "DJ & Remix"
+        };
+        boolean[] checked = {
+                showLikedShelf, showSpeedDialShelf, showRecommendationsShelf,
+                showPlaylistsShelf, showChartsShelf, showDjShelf
+        };
+        new AlertDialog.Builder(this).setTitle("Playlist otomatis")
+                .setMessage("Pilih rak musik yang ingin ditampilkan di Beranda.")
+                .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
+                    if (which == 0) showLikedShelf = enabled;
+                    else if (which == 1) showSpeedDialShelf = enabled;
+                    else if (which == 2) showRecommendationsShelf = enabled;
+                    else if (which == 3) showPlaylistsShelf = enabled;
+                    else if (which == 4) showChartsShelf = enabled;
+                    else showDjShelf = enabled;
+                    persistAppearance();
+                })
+                .setPositiveButton("Selesai", (dialog, which) -> showPage(page))
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void showMiniPlayerSettingsDialog() {
@@ -1659,7 +1797,8 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout card = column();
         card.setPadding(dp(9), dp(9), dp(9), dp(9));
         card.setBackground(outlined(PANEL, LINE, 16));
-        ImageView art = coverView(126);
+        int artSize = gridCellSize == 0 ? 112 : gridCellSize == 2 ? 142 : 126;
+        ImageView art = coverView(artSize);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         card.addView(art);
         loadArtwork(art, track);
@@ -1672,7 +1811,8 @@ public final class MainActivity extends ComponentActivity {
         TextView artist = text(details, 10, MUTED, false);
         artist.setMaxLines(1);
         card.addView(artist);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(145), -2);
+        int cardWidth = gridCellSize == 0 ? 132 : gridCellSize == 2 ? 164 : 145;
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(cardWidth), -2);
         cp.setMargins(0, 0, dp(9), 0);
         card.setOnClickListener(v -> handleTrackTap(track, queue));
         card.setLayoutParams(cp);
@@ -1773,7 +1913,8 @@ public final class MainActivity extends ComponentActivity {
         String source = track.source == null ? "" : track.source;
         boolean supportedSource = "local".equals(source) || "url".equals(source)
                 || "audius".equals(source) || "openverse".equals(source)
-                || "internet_archive".equals(source) || "wikimedia_commons".equals(source);
+                || "internet_archive".equals(source) || "wikimedia_commons".equals(source)
+                || "apple_preview".equals(source);
         if (!supportedSource) return false;
         String address = track.playableUrl();
         if (address == null || address.trim().isEmpty()) return false;
@@ -1788,20 +1929,54 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private boolean isDisplayableTrack(MusicTrack track) {
-        // Only native-playable audio and unresolved chart discovery rows are shown.
+        // Metadata-only Apple entries appear separately and are never presented as full streams.
         return isNativePlayableTrack(track)
-                || (track != null && "shazam_chart".equals(track.source));
+                || (track != null && ("shazam_chart".equals(track.source)
+                || "apple_catalog".equals(track.source)));
     }
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
-        if ("shazam_chart".equals(track.source)) {
+        if ("apple_catalog".equals(track.source)) {
+            showAppleCatalogActions(track);
+        } else if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
         } else if (isNativePlayableTrack(track)) {
             playTrack(track, queue);
         } else {
             toast(ProviderPlaybackRegistry.playbackRequirement(track.source));
         }
+    }
+
+    private void showAppleCatalogActions(MusicTrack track) {
+        boolean hasPreview = track != null && !track.streamUrl.isEmpty();
+        String[] actions = hasPreview
+                ? new String[]{"Putar preview resmi 30 detik", "Buka lagu penuh di Apple Music"}
+                : new String[]{"Buka lagu di Apple Music"};
+        new AlertDialog.Builder(this)
+                .setTitle(track == null ? "Apple Music" : track.title)
+                .setItems(actions, (dialog, which) -> {
+                    if (hasPreview && which == 0) {
+                        MusicTrack preview = new MusicTrack(
+                                track.id + "-preview", track.title, track.artist, track.album,
+                                track.artworkUrl, track.streamUrl, "apple_preview", track.sourceUrl,
+                                track.durationMs > 0L ? Math.min(track.durationMs, 30000L) : 30000L,
+                                false, "Apple Music · preview resmi", "Preview 30 detik",
+                                "", "Cuplikan resmi; putar lagu penuh melalui Apple Music.");
+                        trackIndex.put(preview.key(), preview);
+                        playTrack(preview, Collections.singletonList(preview));
+                    } else {
+                        try {
+                            if (track != null && !track.sourceUrl.isEmpty()) {
+                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(track.sourceUrl)));
+                            } else {
+                                toast("Tautan Apple Music tidak tersedia.");
+                            }
+                        } catch (Exception error) {
+                            toast("Apple Music tidak dapat dibuka di perangkat ini.");
+                        }
+                    }
+                }).show();
     }
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
@@ -2014,6 +2189,7 @@ public final class MainActivity extends ComponentActivity {
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
+        catalogResults.clear();
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
@@ -2021,7 +2197,7 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari lagu yang dapat diputar di dalam ARYANZZ…");
+        toast("Mencari lagu, versi DJ/remix, dan katalog resmi…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -2049,6 +2225,70 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(AppleMusicSource.search(query.trim(), 40)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music catalogue search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(searchAudiusRemixVariants(query.trim())); }
+            catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+    }
+
+    private List<MusicTrack> searchAudiusRemixVariants(String query) {
+        List<MusicTrack> results = new ArrayList<>();
+        String clean = query == null ? "" : query.trim();
+        if (clean.length() < 3) return results;
+        String normalized = clean.toLowerCase(Locale.ROOT);
+        if (normalized.matches(".*\\b(dj|remix|mashup|mix|set|funkot|koplo|breakbeat|slowed|reverb|sped|viral|jedag|nightcore|phonk)\\b.*")) {
+            return results;
+        }
+
+        String[] variants = {
+                "DJ remix",
+                "DJ viral remix",
+                "DJ slow",
+                "funkot remix",
+                "dangdut koplo remix",
+                "breakbeat jedag jedug"
+        };
+        Set<String> seen = new HashSet<>();
+        for (String variant : variants) {
+            try {
+                String search = URLEncoder.encode(clean + " " + variant, StandardCharsets.UTF_8.name());
+                List<MusicTrack> candidates = fetchAudius(
+                        "/tracks/search?query=" + search + "&limit=18&sort_method=relevant");
+                for (MusicTrack candidate : candidates) {
+                    if (!matchesRemixSearch(clean, candidate) || !seen.add(candidate.key())) continue;
+                    results.add(candidate);
+                    if (results.size() >= 90) return results;
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "Audius remix variant unavailable: " + variant, error);
+            }
+        }
+        return results;
+    }
+
+    private boolean matchesRemixSearch(String query, MusicTrack candidate) {
+        if (candidate == null) return false;
+        String haystack = (candidate.title + " " + candidate.artist)
+                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ");
+        String normalized = query.toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        String[] words = normalized.split("\\s+");
+        int useful = 0;
+        int matched = 0;
+        for (String word : words) {
+            if (word.length() < 3) continue;
+            useful++;
+            if (haystack.contains(word)) matched++;
+        }
+        return useful > 0 && matched >= Math.min(2, useful);
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
@@ -2069,6 +2309,16 @@ public final class MainActivity extends ComponentActivity {
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
+                    if (track == null) continue;
+                    if ("apple_catalog".equals(track.source)) {
+                        boolean exists = false;
+                        for (MusicTrack current : catalogResults) {
+                            if (current.key().equals(track.key())) { exists = true; break; }
+                        }
+                        if (!exists) catalogResults.add(track);
+                        trackIndex.put(track.key(), track);
+                        continue;
+                    }
                     if (!isDisplayableTrack(track)) continue;
                     boolean exists = false;
                     for (MusicTrack current : searchResults) {
@@ -2091,7 +2341,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 4) {
+            if (completedSources[0] >= 6) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -2110,8 +2360,8 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 4 && searchResults.isEmpty()) {
-                toast("Belum ada lagu yang dapat diputar di ARYANZZ. Coba judul, artis, atau genre lain.");
+            if (completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()) {
+                toast("Belum ada lagu yang cocok. Coba judul, artis, atau genre lain.");
             }
         });
     }
@@ -2854,6 +3104,13 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+            if ("apple_catalog".equals(track.source)) {
+                details += track.streamUrl.isEmpty()
+                        ? " · Apple Music"
+                        : " · Apple Music · preview 30 detik";
+            } else if ("apple_preview".equals(track.source)) {
+                details += " · preview 30 detik";
+            }
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
             meta.addView(title);
@@ -2983,23 +3240,106 @@ public final class MainActivity extends ComponentActivity {
 
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
+        MusicTrack track = currentTrack;
+        if ("apple_preview".equals(track.source)) {
+            toast("Lirik tidak tersedia untuk preview 30 detik.");
+            return;
+        }
+        LyricsSource.LyricsResult cached = catalogLyricsCache.get(track.key());
+        if (cached != null && cached.hasLyrics()) {
+            showLyricsDialog(track, cached);
+            return;
+        }
         if (controller == null || !controller.isPlaying()) {
-            toast("Putar lagu dan tunggu bagian vokal terdengar.");
+            toast("Putar lagu terlebih dahulu untuk mencari lirik.");
             return;
         }
         if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
             toast("AI Lyrics sedang mendengarkan dan menganalisis lagu.");
             return;
         }
-        MusicTrack track = currentTrack;
+        String key = track.key();
+        if (lyricsLookupInFlight.contains(key)) {
+            lyricsManualRequests.add(key);
+            toast("Sedang mencari lirik dari katalog. AI akan menjadi cadangan jika tidak ditemukan.");
+            return;
+        }
+        if (lyricsCatalogLookups.contains(key)) {
+            requestAiLyricsFallback(track);
+            return;
+        }
+        lyricsManualRequests.add(key);
+        toast("Mencari lirik tersinkronisasi…");
+        lookupCatalogLyrics(track, false);
+    }
 
+    private void lookupCatalogLyrics(MusicTrack track, boolean autoOpen) {
+        if (track == null || "apple_preview".equals(track.source)) return;
+        String key = track.key();
+        LyricsSource.LyricsResult cached = catalogLyricsCache.get(key);
+        if (cached != null) {
+            if (autoOpen && lyricsAutoOpen && currentTrack != null
+                    && key.equals(currentTrack.key())) {
+                showLyricsDialog(track, cached);
+            }
+            return;
+        }
+        if (!lyricsCatalogLookups.add(key)) return;
+        lyricsLookupInFlight.add(key);
+        try {
+            io.execute(() -> {
+                LyricsSource.LyricsResult result = null;
+                Exception failure = null;
+                try {
+                    result = LyricsSource.findCatalogLyrics(track);
+                } catch (Exception error) {
+                    failure = error;
+                    Log.w(TAG, "LRCLIB catalogue lookup failed for " + track.title, error);
+                }
+                LyricsSource.LyricsResult finalResult = result;
+                Exception finalFailure = failure;
+                main.post(() -> {
+                    lyricsLookupInFlight.remove(key);
+                    if (finalResult != null && finalResult.hasLyrics()) {
+                        catalogLyricsCache.put(key, finalResult);
+                    }
+                    boolean manualRequest = lyricsManualRequests.remove(key);
+                    if (currentTrack == null || !key.equals(currentTrack.key())) return;
+                    if (finalResult != null && finalResult.hasLyrics()) {
+                        if (manualRequest || (autoOpen && lyricsAutoOpen)) {
+                            showLyricsDialog(track, finalResult);
+                        }
+                    } else {
+                        if (finalFailure != null) {
+                            Log.w(TAG, "No catalogue lyrics for " + track.title, finalFailure);
+                        }
+                        if (manualRequest) requestAiLyricsFallback(track);
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            lyricsLookupInFlight.remove(key);
+            lyricsManualRequests.remove(key);
+            Log.w(TAG, "Lyrics lookup skipped because the activity is shutting down.", rejected);
+        }
+    }
+
+    private void requestAiLyricsFallback(MusicTrack track) {
+        if (track == null || controller == null || !controller.isPlaying()) {
+            toast("Putar lagu untuk mencoba AI Lyrics.");
+            return;
+        }
+        if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
+            toast("AI Lyrics sedang berjalan.");
+            return;
+        }
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
             new AlertDialog.Builder(this).setTitle("Analisis audio AI")
-                    .setMessage("Dengan persetujuanmu, AI Lyrics dapat mendengarkan lagu hingga 5 menit. Aplikasi mengirim cuplikan audio 15 detik secara berkala (sekitar setiap 10 detik), bukan satu rekaman 5 menit. Audio hanya disimpan sementara di memori, tidak menggunakan mikrofon, dan tidak ditulis ke file.")
+                    .setMessage("Lirik tidak ditemukan di katalog. Jika kamu setuju, AI akan menganalisis cuplikan audio 15 detik dari pemutaran untuk memverifikasi kecocokan lirik. Audio hanya disimpan sementara di memori, tidak memakai mikrofon, dan tidak ditulis ke file.")
                     .setPositiveButton("Setuju & lanjutkan", (dialog, which) -> {
                         privacy.edit().putBoolean("ai_lyrics_audio_consent", true).apply();
-                        showLyrics();
+                        startAiLyricsListeningSession(track);
                     })
                     .setNegativeButton("Batal", null).show();
             return;
@@ -3638,6 +3978,37 @@ public final class MainActivity extends ComponentActivity {
         }
         if (!track.artworkUrl.isEmpty()) {
             loadArtwork(target, track.artworkUrl, generated, requestToken);
+        } else {
+            resolveMissingArtwork(target, track, generated, requestToken);
+        }
+    }
+
+    private void resolveMissingArtwork(ImageView target, MusicTrack track,
+                                       Bitmap fallback, String requestToken) {
+        if (target == null || track == null || activityDestroyed || artworkIo.isShutdown()) return;
+        String cached = artworkLookupCache.get(track.key());
+        if (cached != null) {
+            if (!cached.isEmpty()) loadArtwork(target, cached, fallback, requestToken);
+            return;
+        }
+        try {
+            artworkIo.execute(() -> {
+                String resolved = "";
+                try { resolved = AppleMusicSource.findArtwork(track); }
+                catch (Exception error) {
+                    Log.w(TAG, "Artwork catalogue lookup failed for " + track.title, error);
+                }
+                artworkLookupCache.put(track.key(), resolved == null ? "" : resolved);
+                if (resolved == null || resolved.isEmpty() || activityDestroyed) return;
+                main.post(() -> {
+                    if (!activityDestroyed && !isFinishing()
+                            && requestToken.equals(target.getTag())) {
+                        loadArtwork(target, resolved, fallback, requestToken);
+                    }
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException ignored) {
+            // The Activity may be shutting down while a cover lookup is queued.
         }
     }
 
@@ -3951,7 +4322,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private int dp(float value) {
-        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+        return (int) (value * displayScale * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     private String sourceLabel(String source) {
@@ -3961,6 +4332,7 @@ public final class MainActivity extends ComponentActivity {
         if ("internet_archive".equals(source)) return "Internet Archive";
         if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";
         if ("apple_catalog".equals(source)) return "Apple Music";
+        if ("apple_preview".equals(source)) return "Apple Music · Preview 30 detik";
         if ("shazam_chart".equals(source)) return "Shazam Charts";
         if ("local".equals(source)) return "Perangkat";
         return "URL";
