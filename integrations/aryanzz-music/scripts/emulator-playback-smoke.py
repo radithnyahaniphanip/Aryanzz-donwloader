@@ -315,90 +315,9 @@ if not search_playing:
     )
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
-def navigate_to_library():
-    # The full player intentionally hides bottom navigation on short screens.
-    # Android Back maps to MainActivity.onBackPressed() and returns to Home.
-    subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True, timeout=15)
-    time.sleep(2)
-    recover_launcher_anr()
-    library_tab = wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
-    tap_node(library_tab)
-    time.sleep(1)
-    wait_for_node(hint_fragment="Tambah streaming URL", class_name="android.widget.TextView", timeout=30)
-
-def add_and_play_provider_stream(provider, stream_url):
-    if not stream_url.startswith("https://"):
-        raise RuntimeError(provider + " QA stream URL is not HTTPS.")
-    navigate_to_library()
-    safe_provider = re.sub(r"[^A-Z0-9]+", "_", provider.upper()).strip("_")
-    qa_title = "ARYANZZ_QA_" + safe_provider
-    qa_artist = "ARYANZZ_NATIVE_" + safe_provider
-    stream_button = wait_for_node(
-        hint_fragment="Tambah streaming URL",
-        class_name="android.widget.TextView",
-        timeout=20,
-    )
-    tap_node(stream_button)
-    wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
-
-    fields = [
-        ("Judul lagu", qa_title),
-        ("Nama artis", qa_artist),
-        ("URL audio HTTPS", stream_url),
-    ]
-    for hint, value in fields:
-        root = dump_ui()
-        node = find_node(root, hint_fragment=hint, class_name="android.widget.EditText")
-        if node is None:
-            edit_nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText"]
-            edit_nodes.sort(key=lambda n: bounds_center(n)[1])
-            index = [item[0] for item in fields].index(hint)
-            if index >= len(edit_nodes):
-                raise RuntimeError("Could not locate the " + hint + " input for " + provider + ".")
-            node = edit_nodes[index]
-        tap_node(node)
-        input_text(value)
-
-    add_button = wait_for_node(
-        text_fragment="Tambahkan",
-        class_name="android.widget.Button",
-        timeout=15,
-    )
-    tap_node(add_button)
-    track_node = wait_for_node(
-        text_fragment=qa_title,
-        class_name="android.widget.TextView",
-        timeout=25,
-    )
-    tap_node(track_node)
-
-    playing, session_dump = wait_for_media_playing(timeout=45, expected_title=qa_title)
-    safe_name = safe_provider.lower()
-    (ARTIFACTS / (safe_name + "-playback-media-session.txt")).write_text(session_dump, encoding="utf-8")
-    with open(ARTIFACTS / ("aryanzz-music-playing-" + safe_name + ".png"), "wb") as image_file:
-        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
-                       stderr=subprocess.DEVNULL, timeout=30)
-    with open(ARTIFACTS / (safe_name + "-playback-logcat.txt"), "w", encoding="utf-8") as log_file:
-        subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
-                       stderr=subprocess.DEVNULL, timeout=45)
-    if not playing:
-        excerpt = session_dump[-2500:] if session_dump else "No MediaSession output"
-        raise SystemExit(
-            "ARYANZZ Media3 did not play the " + provider + " direct audio stream with an advancing position.\n"
-            + excerpt
-        )
-    (ARTIFACTS / "playback-media-session.txt").write_text(session_dump, encoding="utf-8")
-    with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
-        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
-                       stderr=subprocess.DEVNULL, timeout=30)
-    print("PASS ARYANZZ native Media3 playback:", provider, "reached PLAYING with the expected MediaSession title and advancing position.")
-
-# Each source probe writes its exact verified HTTPS media URL. The Android
-# emulator opens those URLs through ARYANZZ's own Media3 engine; no provider
-# player, browser, or external music app is used.
-sources = [
-    ("Audius", STREAM_URL),
-]
+# The in-app Audius catalogue search above is the playback smoke test.
+# Older manual HTTPS-stream injection UI was removed from the app by design;
+# keep independent provider metadata probes, but do not navigate to that legacy UI.
 for provider, filename in [
     ("Openverse", "openverse-track-meta.json"),
     ("Internet Archive", "archive-track-meta.json"),
@@ -406,15 +325,12 @@ for provider, filename in [
 ]:
     metadata_path = ARTIFACTS / filename
     if not metadata_path.is_file():
-        print("SKIP " + provider + " emulator playback: live provider probe did not produce a verified media URL.")
+        print("SKIP " + provider + " emulator metadata check: live provider probe did not produce a verified media URL.")
         continue
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     url = str(metadata.get("streamUrl") or "").strip()
-    if url:
-        sources.append((provider, url))
+    if url.startswith("https://"):
+        print("PASS " + provider + " provider probe: verified HTTPS media metadata; no obsolete manual-stream UI used.")
     else:
-        print("SKIP " + provider + " emulator playback: verified metadata has no direct media URL.")
-
-for provider, stream_url in sources:
-    add_and_play_provider_stream(provider, stream_url)
+        print("SKIP " + provider + " provider probe: verified metadata has no direct HTTPS media URL.")
 
