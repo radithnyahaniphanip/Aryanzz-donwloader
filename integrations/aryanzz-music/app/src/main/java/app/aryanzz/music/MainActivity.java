@@ -3882,10 +3882,12 @@ public final class MainActivity extends ComponentActivity {
                         long sampleStart = Math.max(0L, position - nextDuration);
                         aiBusy[0] = true;
                         nextAiAnalysisAt[0] = position + AI_LYRICS_RETRY_MS;
+                        final boolean fingerprintMatchedForAlignment = aiSongFingerprintMatched;
                         io.execute(() -> {
                             LyricsSource.LyricsResult update = null;
                             try {
-                                update = LyricsSource.findWithAi(track, nextAudio, sampleStart);
+                                update = LyricsSource.findWithAi(
+                                        track, nextAudio, sampleStart, fingerprintMatchedForAlignment);
                             } catch (Exception error) {
                                 Log.w(TAG, "AI lyrics rolling alignment failed for " + track.title, error);
                             }
