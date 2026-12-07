@@ -149,7 +149,6 @@ public final class MainActivity extends ComponentActivity {
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
     private ImageView nowPlayingArtwork;
-    private ObjectAnimator artworkRotation;
     private final List<ObjectAnimator> visualizerAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
     private volatile boolean activityDestroyed = false;
@@ -953,30 +952,34 @@ public final class MainActivity extends ComponentActivity {
 
         float screenHeightDp = getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density;
-        int artworkSize = screenHeightDp < 720f ? 190 : 250;
+        int artworkHeight = screenHeightDp < 720f ? 205 : 245;
         FrameLayout artFrame = new FrameLayout(this);
         GradientDrawable artBackground = glassCard(
                 Color.argb(225, 22, 58, 35), Color.argb(224, 5, 11, 8),
-                Color.argb(130, 70, 255, 155), 28);
+                Color.argb(150, 70, 255, 155), 28);
         artFrame.setBackground(artBackground);
+        artFrame.setClipToOutline(true);
         ImageView art = new ImageView(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        GradientDrawable vinylMask = new GradientDrawable();
-        vinylMask.setShape(GradientDrawable.OVAL);
-        vinylMask.setColor(PANEL);
-        art.setBackground(vinylMask);
+        GradientDrawable artworkMask = new GradientDrawable();
+        artworkMask.setColor(PANEL);
+        artworkMask.setCornerRadius(dp(22));
+        art.setBackground(artworkMask);
         art.setClipToOutline(true);
         nowPlayingArtwork = art;
         FrameLayout.LayoutParams artParams = new FrameLayout.LayoutParams(
-                dp(artworkSize), dp(artworkSize), Gravity.CENTER);
+                -1, -1, Gravity.CENTER);
+        artParams.setMargins(dp(2), dp(2), dp(2), dp(2));
         artFrame.addView(art, artParams);
-        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkSize + 28));
+        LinearLayout.LayoutParams afp = new LinearLayout.LayoutParams(-1, dp(artworkHeight));
         afp.setMargins(0, dp(12), 0, dp(15));
         view.addView(artFrame, afp);
         loadArtwork(art, currentTrack);
 
         TextView title = serifText(currentTrack.title, 24, TEXT, false);
         title.setGravity(Gravity.CENTER);
+        title.setMaxLines(3);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         view.addView(title);
         TextView artist = text(currentTrack.artist, 13, MUTED, false);
         artist.setGravity(Gravity.CENTER);
@@ -1036,10 +1039,20 @@ public final class MainActivity extends ComponentActivity {
         nowPlayButton.setBackground(rounded(ACCENT, 40));
         TextView next = text("⏭", 24, TEXT, true);
         TextView repeat = text("↻", 22, MUTED, true);
+        LinearLayout.LayoutParams shuffleParams = new LinearLayout.LayoutParams(0, dp(58), 1);
+        LinearLayout.LayoutParams previousParams = new LinearLayout.LayoutParams(0, dp(58), 1);
+        LinearLayout.LayoutParams playParams = new LinearLayout.LayoutParams(dp(72), dp(72));
+        LinearLayout.LayoutParams nextParams = new LinearLayout.LayoutParams(0, dp(58), 1);
+        LinearLayout.LayoutParams repeatParams = new LinearLayout.LayoutParams(0, dp(58), 1);
+        controls.addView(shuffle, shuffleParams);
+        controls.addView(previous, previousParams);
+        controls.addView(nowPlayButton, playParams);
+        controls.addView(next, nextParams);
+        controls.addView(repeat, repeatParams);
         for (TextView control : new TextView[]{shuffle, previous, nowPlayButton, next, repeat}) {
-            LinearLayout.LayoutParams c = new LinearLayout.LayoutParams(0, dp(58), 1);
-            controls.addView(control, c);
             control.setGravity(Gravity.CENTER);
+            control.setMinWidth(dp(42));
+            control.setMinHeight(dp(44));
         }
         previous.setOnClickListener(v -> { if (controller != null) controller.seekToPreviousMediaItem(); });
         next.setOnClickListener(v -> { if (controller != null) controller.seekToNextMediaItem(); });
@@ -1074,7 +1087,7 @@ public final class MainActivity extends ComponentActivity {
                         ? "Ulangi antrean" : "Ulangi nonaktif");
             }
         });
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(62));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, dp(78));
         cp.setMargins(0, dp(8), 0, dp(7));
         view.addView(controls, cp);
 
@@ -1911,28 +1924,14 @@ public final class MainActivity extends ComponentActivity {
             stopPlaybackAnimations();
             return;
         }
-        if (nowPlayingArtwork != null) {
-            if (artworkRotation == null || artworkRotation.getTarget() != nowPlayingArtwork) {
-                if (artworkRotation != null) artworkRotation.cancel();
-                artworkRotation = ObjectAnimator.ofFloat(nowPlayingArtwork, View.ROTATION, 0f, 360f);
-                artworkRotation.setDuration(24000L);
-                artworkRotation.setRepeatCount(ObjectAnimator.INFINITE);
-                artworkRotation.setInterpolator(new LinearInterpolator());
-                artworkRotation.start();
-            } else if (!artworkRotation.isStarted()) {
-                artworkRotation.start();
-            }
-        }
+        // Keep album artwork still, as in the requested Now Playing reference.
+        // Only the emerald equalizer bars animate while audio is playing.
         for (ObjectAnimator animation : visualizerAnimations) {
             if (!animation.isStarted()) animation.start();
         }
     }
 
     private void stopPlaybackAnimations() {
-        if (artworkRotation != null) {
-            artworkRotation.cancel();
-            artworkRotation = null;
-        }
         for (ObjectAnimator animation : visualizerAnimations) {
             animation.cancel();
         }
