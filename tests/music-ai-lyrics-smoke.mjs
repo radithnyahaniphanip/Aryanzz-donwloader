@@ -119,7 +119,7 @@ assert.equal(fingerprintedRemixJson.verified, true);
 assert.equal(fingerprintedRemixJson.syncMode, "ai-snippet",
   "Do not reuse base-track timestamps when the fingerprinted remix runtime differs.");
 assert.equal(fingerprintedRemixJson.sampleStartMs, 30000);
-assert.match(fingerprintedRemixJson.syncedLyrics, /\\[00:30\\.\\d{2}\\]di ujung pagi mentari datang/);
+assert.match(fingerprintedRemixJson.syncedLyrics, /\[00:30\.\d{2}\]di ujung pagi mentari datang/);
 
 const rateLimited = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.10"}),
