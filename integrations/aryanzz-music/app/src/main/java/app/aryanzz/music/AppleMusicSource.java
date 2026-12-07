@@ -117,17 +117,80 @@ public final class AppleMusicSource {
                 if (!artwork.isEmpty()) {
                     artwork = artwork.replace("100x100bb", "600x600bb");
                 }
+                // Apple exposes a short promotional preview, not a full-length stream.
+                String preview = secureUrl(item.optString("previewUrl", ""));
                 tracks.add(new MusicTrack(
                         id, title, artist,
                         item.optString("collectionName", ""),
-                        artwork, "", "apple_catalog", storeUrl,
+                        artwork, preview, "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
-                        "Apple Music", "", "", ""));
+                        "Apple Music catalogue", preview.isEmpty() ? "" : "30-second preview",
+                        "", "Open the full track in Apple Music"));
             }
             return tracks;
         } finally {
             connection.disconnect();
         }
+    }
+
+    /**
+     * Resolve real album artwork for tracks whose audio source does not provide a cover.
+     * Matching is intentionally strict: title and artist must both match the catalogue.
+     */
+    public static String findArtwork(MusicTrack track) throws Exception {
+        if (track == null || track.title.trim().isEmpty()) return "";
+        String title = artworkSearchTitle(track.title);
+        String artist = track.artist == null ? "" : track.artist.trim();
+        if (title.isEmpty()) return "";
+
+        String query = (title + " " + artist).trim();
+        List<MusicTrack> candidates = new ArrayList<>();
+        try { candidates.addAll(searchCountry(query, 20, "id")); } catch (Exception ignored) {}
+        if (candidates.size() < 8) {
+            try { candidates.addAll(searchCountry(query, 20, "us")); } catch (Exception ignored) {}
+        }
+
+        String wantedTitle = normalizeArtworkText(title);
+        String wantedArtist = normalizeArtworkText(artist);
+        MusicTrack best = null;
+        int bestScore = -1;
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || candidate.artworkUrl.isEmpty()) continue;
+            String candidateTitle = normalizeArtworkText(candidate.title);
+            String candidateArtist = normalizeArtworkText(candidate.artist);
+            if (!wantedTitle.equals(candidateTitle)) continue;
+            boolean artistMatch = wantedArtist.isEmpty()
+                    || wantedArtist.equals(candidateArtist)
+                    || wantedArtist.contains(candidateArtist)
+                    || candidateArtist.contains(wantedArtist);
+            if (!artistMatch) continue;
+            int score = 100;
+            if (!wantedArtist.isEmpty() && wantedArtist.equals(candidateArtist)) score += 25;
+            if (!track.album.isEmpty()
+                    && normalizeArtworkText(track.album).equals(normalizeArtworkText(candidate.album))) score += 10;
+            if (score > bestScore) {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+        return best == null ? "" : best.artworkUrl;
+    }
+
+    private static String artworkSearchTitle(String value) {
+        String clean = value == null ? "" : value.trim();
+        clean = clean.replaceAll("(?i)\\s*\\([^)]*(dj|remix|edit|mix|slowed|reverb|sped|funkot|koplo|breakbeat|mashup)[^)]*\\)", "");
+        clean = clean.replaceAll("(?i)\\s*\\[[^]]*(dj|remix|edit|mix|slowed|reverb|sped|funkot|koplo|breakbeat|mashup)[^]]*\\]", "");
+        clean = clean.replaceAll("(?i)\\s*[-–]\\s*(dj\\s*)?(remix|edit|mix|slowed|reverb|sped up|funkot|koplo|breakbeat|mashup).*?$", "");
+        return clean.trim();
+    }
+
+    private static String normalizeArtworkText(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
     }
 
     private static String secureUrl(String value) {
