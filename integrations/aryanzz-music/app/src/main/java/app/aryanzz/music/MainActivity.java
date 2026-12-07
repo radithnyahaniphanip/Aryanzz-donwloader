@@ -189,7 +189,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
     private boolean aiLyricsPending = false;
-    private boolean aiSongRecognitionAttempted = false;
+    private int aiSongRecognitionAttempts = 0;
     private boolean aiSongFingerprintMatched = false;
     private long aiLyricsSessionId = 0L;
     private AlertDialog aiListeningDialog;
@@ -3364,7 +3364,7 @@ public final class MainActivity extends ComponentActivity {
     private void startAiLyricsListeningSession(MusicTrack track) {
         if (track == null || controller == null || !controller.isPlaying()) return;
         MusicAudioCaptureProcessor.startCaptureSession(AI_LYRICS_SESSION_MS);
-        aiSongRecognitionAttempted = false;
+        aiSongRecognitionAttempts = 0;
         aiSongFingerprintMatched = false;
         final long sessionId = ++aiLyricsSessionId;
         aiSessionTransferred = false;
@@ -3449,10 +3449,11 @@ public final class MainActivity extends ComponentActivity {
         aiLyricsPending = true;
         final MusicTrack startingTrack = currentTrack != null
                 && track.key().equals(currentTrack.key()) ? currentTrack : track;
-        final boolean identifySong = !aiSongRecognitionAttempted
-                && !isMultiTrackAiLyricsTrack(startingTrack);
         final boolean alreadyFingerprintMatched = aiSongFingerprintMatched;
-        if (identifySong) aiSongRecognitionAttempted = true;
+        final boolean identifySong = !alreadyFingerprintMatched
+                && aiSongRecognitionAttempts < 3
+                && !isMultiTrackAiLyricsTrack(startingTrack);
+        if (identifySong) aiSongRecognitionAttempts++;
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
         long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
         long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
@@ -3491,7 +3492,10 @@ public final class MainActivity extends ComponentActivity {
                 main.post(() -> {
                     aiLyricsPending = false;
                     if (!isAiLyricsSessionCurrent(sessionId, track)) return;
-                    if (finalFingerprintMatched) aiSongFingerprintMatched = true;
+                    if (finalFingerprintMatched) {
+                        aiSongFingerprintMatched = true;
+                        aiSongRecognitionAttempts = 3;
+                    }
                     boolean recognizedMetadataChanged = !finalLyricsTrack.title.equals(track.title)
                             || !finalLyricsTrack.artist.equals(track.artist);
                     if (recognizedMetadataChanged) {
