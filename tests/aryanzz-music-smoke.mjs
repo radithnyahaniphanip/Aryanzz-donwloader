@@ -32,6 +32,11 @@ assert.ok(!manifest.includes("READ_MEDIA_AUDIO") && !manifest.includes("READ_EXT
 assert.ok(service.includes("extends MediaSessionService"));
 assert.ok(service.includes("new MediaSession.Builder"));
 assert.ok(service.includes("DefaultHttpDataSource.Factory"));
+assert.ok(service.includes("RetryRateLimitedLoadErrorPolicy") && service.includes("code == 429 || code == 503")
+  && service.includes("setLoadErrorHandlingPolicy"), "Media3 must retry temporary provider rate limits before falling back.");
+assert.ok(wikimedia.includes("CACHE_TTL_MS") && wikimedia.includes("REQUEST_INTERVAL_MS")
+  && wikimedia.includes("backoffUntilMs") && wikimedia.includes("cleanMediaUrl"),
+  "Wikimedia search must cache results, throttle requests and remove tracking parameters from media URLs.");
 assert.ok(service.includes("setHandleAudioBecomingNoisy(true)"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
