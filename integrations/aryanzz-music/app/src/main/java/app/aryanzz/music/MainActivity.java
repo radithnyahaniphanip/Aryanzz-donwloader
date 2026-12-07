@@ -1225,11 +1225,18 @@ public final class MainActivity extends ComponentActivity {
         view.addView(serifText("Pengaturan", 28, TEXT, false));
         addProfileAction(view, "◐", "Tema & Warna", "Charcoal · Burnt Orange · palet aksen", this::showThemeDialog);
         addProfileAction(view, "Aa", "Font & Tipografi", "Auralys Serif · System · SF Mono", this::showFontDialog);
-        addProfileAction(view, "♫", "Tampilan Lirik", "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
+        addProfileAction(view, "▦", "Ukuran sel grid",
+                gridCellSize == 0 ? "Kecil" : gridCellSize == 1 ? "Sedang" : "Besar",
+                this::showGridCellSizeDialog);
+        addProfileAction(view, "▦", "Skala tampilan",
+                (displayScalePercent == 100 ? "Native" : displayScalePercent < 100 ? "Kompak" : "Besar")
+                        + " (" + displayScalePercent + "%)", this::showDisplayScaleDialog);
+        addProfileAction(view, "♫", "Tampilan Lirik", "Buka otomatis · auto-scroll · ukuran · ketuk untuk seek",
+                this::showLyricsSettingsDialog);
         addProfileAction(view, "◉", "Dynamic Island", "Kapsul mini-player · animasi equalizer", this::showMiniPlayerSettingsDialog);
         addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
-        addProfileAction(view, "♫", "Layanan streaming", "4 layanan komersial belum terhubung untuk pemutaran penuh",
-                this::showProviderIntegrationInfo);
+        addProfileAction(view, "▤", "Playlist otomatis", "Disukai · Diunduh · Teratas · Tersimpan",
+                this::showAutomaticPlaylistsDialog);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
@@ -1281,17 +1288,87 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsSettingsDialog() {
-        String[] options = {"Auto-scroll mengikuti lagu", "Ketuk baris lirik untuk seek"};
-        boolean[] checked = {lyricsAutoScroll, lyricsTapToSeek};
+        String[] options = {
+                "Buka lirik otomatis saat lagu diputar",
+                "Auto-scroll mengikuti lagu",
+                "Ketuk baris lirik untuk seek"
+        };
+        boolean[] checked = {lyricsAutoOpen, lyricsAutoScroll, lyricsTapToSeek};
         new AlertDialog.Builder(this).setTitle("Tampilan Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
-                    if (which == 0) lyricsAutoScroll = enabled;
+                    if (which == 0) lyricsAutoOpen = enabled;
+                    else if (which == 1) lyricsAutoScroll = enabled;
                     else lyricsTapToSeek = enabled;
                     persistAppearance();
                 })
                 .setNeutralButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
                 .setPositiveButton("Selesai", null)
                 .show();
+    }
+
+    private void showGridCellSizeDialog() {
+        String[] sizes = {"Kecil", "Sedang", "Besar"};
+        new AlertDialog.Builder(this).setTitle("Ukuran sel grid")
+                .setSingleChoiceItems(sizes, gridCellSize, (dialog, which) -> {
+                    gridCellSize = which;
+                    persistAppearance();
+                    dialog.dismiss();
+                    showPage(page);
+                }).setNegativeButton("Tutup", null).show();
+    }
+
+    private void showDisplayScaleDialog() {
+        String[] labels = {"Kompak (90%)", "Native (100%)", "Besar (110%)"};
+        int[] values = {90, 100, 110};
+        int selected = displayScalePercent <= 90 ? 0 : displayScalePercent >= 110 ? 2 : 1;
+        new AlertDialog.Builder(this).setTitle("Skala tampilan")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    displayScalePercent = values[which];
+                    persistAppearance();
+                    dialog.dismiss();
+                    showPage(page);
+                }).setNegativeButton("Tutup", null).show();
+    }
+
+    private void showAutomaticPlaylistsDialog() {
+        LinearLayout panel = column();
+        panel.setPadding(dp(12), dp(8), dp(12), dp(8));
+        addPreferenceToggle(panel, "Tampilkan playlist Disukai", showLikedPlaylist, enabled -> {
+            showLikedPlaylist = enabled;
+            persistAppearance();
+        });
+        addPreferenceToggle(panel, "Tampilkan playlist Diunduh", showDownloadedPlaylist, enabled -> {
+            showDownloadedPlaylist = enabled;
+            persistAppearance();
+        });
+        addPreferenceToggle(panel, "Tampilkan playlist Teratas", showTopPlaylist, enabled -> {
+            showTopPlaylist = enabled;
+            persistAppearance();
+        });
+        addPreferenceToggle(panel, "Tampilkan playlist Tersimpan", showSavedPlaylist, enabled -> {
+            showSavedPlaylist = enabled;
+            persistAppearance();
+        });
+        new AlertDialog.Builder(this).setTitle("Playlist otomatis")
+                .setView(panel)
+                .setPositiveButton("Selesai", (dialog, which) -> showPage(page))
+                .show();
+    }
+
+    private void addPreferenceToggle(LinearLayout target, String label, boolean checked,
+                                     java.util.function.Consumer<Boolean> action) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(8), dp(8), dp(8), dp(8));
+        TextView title = text(label, 13, TEXT, true);
+        item.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+        Switch toggle = new Switch(this);
+        toggle.setChecked(checked);
+        toggle.setThumbTintList(android.content.res.ColorStateList.valueOf(TEXT));
+        toggle.setTrackTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        toggle.setOnCheckedChangeListener((button, enabled) -> action.accept(enabled));
+        item.addView(toggle);
+        target.addView(item, new LinearLayout.LayoutParams(-1, dp(56)));
     }
 
     private void showLyricsSizeDialog() {
@@ -1735,7 +1812,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout cards = row();
         List<MusicTrack> queue = new ArrayList<>(tracks);
         for (MusicTrack track : queue) {
-            if (isNativePlayableTrack(track)) cards.addView(horizontalTrackCard(track, queue));
+            if (isDisplayableTrack(track)) cards.addView(horizontalTrackCard(track, queue));
         }
         shelf.addView(cards);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
@@ -3099,6 +3176,55 @@ public final class MainActivity extends ComponentActivity {
         if (changed) editor.apply();
     }
 
+    private void showLyricsForTrack(MusicTrack track, boolean autoOpen) {
+        if (track == null) return;
+        LyricsSource.LyricsResult cached = lyricsCache.get(track.key());
+        if (cached != null) {
+            if (autoOpen && currentTrack != null && track.key().equals(currentTrack.key())) {
+                showLyricsDialog(track, cached);
+            }
+            return;
+        }
+        if (track.key().equals(lyricsLookupTrackKey)) return;
+        lyricsLookupTrackKey = track.key();
+        final int requestId = ++lyricsLookupGeneration;
+        if (autoOpen) toast("Memuat lirik tersinkronisasi…");
+        try {
+            lyricsIo.execute(() -> {
+                LyricsSource.LyricsResult result = null;
+                Exception failure = null;
+                try {
+                    result = LyricsSource.findByMetadata(track);
+                } catch (Exception error) {
+                    failure = error;
+                    Log.w(TAG, "LRCLIB metadata lyrics lookup failed for " + track.title, error);
+                }
+                final LyricsSource.LyricsResult resolvedResult = result;
+                final Exception lookupFailure = failure;
+                main.post(() -> {
+                    if (requestId != lyricsLookupGeneration) return;
+                    if (track.key().equals(lyricsLookupTrackKey)) lyricsLookupTrackKey = "";
+                    if (activityDestroyed || currentTrack == null
+                            || !track.key().equals(currentTrack.key())) return;
+                    LyricsSource.LyricsResult resolved = resolvedResult;
+                    if (resolved == null) {
+                        String note = lookupFailure == null
+                                ? "Lirik belum tersedia di katalog untuk versi rekaman ini. AI Lyrics dapat mencoba mencocokkan audio setelah kamu menyetujuinya."
+                                : "Katalog lirik sedang tidak dapat diakses. Periksa koneksi atau coba AI Lyrics.";
+                        resolved = new LyricsSource.LyricsResult(track.title, track.artist,
+                                "", "", track.durationMs, "LRCLIB", note,
+                                false, 0, "plain", 0L);
+                    }
+                    lyricsCache.put(track.key(), resolved);
+                    if (autoOpen) showLyricsDialog(track, resolved);
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            lyricsLookupTrackKey = "";
+            Log.w(TAG, "Lyrics lookup skipped because the Activity is shutting down.", rejected);
+        }
+    }
+
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         if (controller == null || !controller.isPlaying()) {
@@ -3481,7 +3607,7 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout actions = row();
         actions.setGravity(Gravity.CENTER);
-        TextView lyricsAction = pill("LIRIK", PANEL, accentColor);
+        TextView lyricsAction = pill("AI LYRICS", PANEL, accentColor);
         TextView queueAction = pill("ANTREAN", PANEL, TEXT);
         TextView shareAction = pill("BAGIKAN", PANEL, TEXT);
         TextView timerAction = pill("TIMER TIDUR", PANEL, TEXT);
@@ -3492,7 +3618,10 @@ public final class MainActivity extends ComponentActivity {
             actionParams.setMargins(dp(3), 0, dp(3), 0);
             actions.addView(action, actionParams);
         }
-        lyricsAction.setOnClickListener(v -> showLyricsForTrack(track, true));
+        lyricsAction.setOnClickListener(v -> {
+            dialog.dismiss();
+            showLyrics();
+        });
         queueAction.setOnClickListener(v -> showQueueDialog());
         shareAction.setOnClickListener(v -> {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
