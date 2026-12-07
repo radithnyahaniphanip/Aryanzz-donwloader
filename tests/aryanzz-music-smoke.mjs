@@ -13,8 +13,6 @@ const openverse = read("app/src/main/java/app/aryanzz/music/OpenverseSource.java
 const archive = read("app/src/main/java/app/aryanzz/music/ArchiveSource.java");
 const wikimedia = read("app/src/main/java/app/aryanzz/music/WikimediaSource.java");
 const youtube = read("app/src/main/java/app/aryanzz/music/YouTubeMusicSource.java");
-const youtubeOfficialSource = read("app/src/main/java/app/aryanzz/music/YouTubeOfficialSource.java");
-const youtubeOfficialPlayer = read("app/src/main/java/app/aryanzz/music/YouTubeOfficialPlayerActivity.java");
 const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
 const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
@@ -30,7 +28,6 @@ assert.ok(gradle.includes('applicationId "app.aryanzz.tube"'));
 assert.ok(gradle.includes("media3-exoplayer") && gradle.includes("media3-session"));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes(".MusicPlaybackService"));
-assert.ok(manifest.includes(".YouTubeOfficialPlayerActivity"));
 assert.ok(!manifest.includes("READ_MEDIA_AUDIO") && !manifest.includes("READ_EXTERNAL_STORAGE"));
 assert.ok(service.includes("extends MediaSessionService"));
 assert.ok(service.includes("new MediaSession.Builder"));
@@ -51,7 +48,6 @@ assert.ok(main.includes("Only the emerald equalizer bars animate"));
 assert.ok(!main.includes("artworkRotation"), "The album artwork in Now Playing must remain still.");
 assert.ok(providerRegistry.includes("YouTube Music"));
 assert.ok(providerRegistry.includes("Jalur playback full-track resmi yang terpisah belum terintegrasi."));
-assert.ok(providerRegistry.includes('new ProviderInfo("youtube_official", "YouTube"'));
 assert.ok(providerRegistry.includes("Readiness.ACTIVE"));
 assert.ok(providerRegistry.includes("Apple Music"));
 assert.ok(providerRegistry.includes("SoundCloud"));
@@ -75,10 +71,6 @@ assert.ok(main.includes("if (!isNativePlayableTrack(track)) {"),
 assert.ok(main.includes("if (!isNativePlayableTrack(item)) continue;"),
   "Metadata-only catalogue entries must never enter the native Media3 queue.");
 assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
-assert.ok(main.includes("private boolean isOfficialYouTubeTrack(MusicTrack track)"));
-assert.ok(main.includes("openYouTubeOfficialPlayer(track)"));
-assert.ok(main.includes("new Intent(this, YouTubeOfficialPlayerActivity.class)"));
-assert.ok(main.includes("YouTubeOfficialSource.search(query.trim(), 20)"));
 assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(!main.includes("AppleMusicSource.search"), "Apple catalogue metadata must not be exposed as a playable search result.");
@@ -92,6 +84,8 @@ assert.ok(!main.includes("openOfficialPlayer(") && !main.includes("openProviderI
 assert.ok(!main.includes("openCollection(") && !main.includes("YouTubeMusicSource.getCollectionTracks"),
   "Catalogue-only album and playlist links must not open provider pages.");
 assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
+assert.ok(!manifest.includes(".YouTubeOfficialPlayerActivity"));
+assert.ok(!main.includes("YouTubeOfficialPlayerActivity") && !main.includes("YouTubeOfficialSource.search"));
 assert.ok(workflow.includes("Probe Apple Music catalogue"));
 assert.ok(workflow.includes("Probe Shazam charts"));
 assert.ok(!workflow.includes("Verify YouTube Music official in-app embedded playback"));
@@ -103,8 +97,8 @@ assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-se
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
-assert.ok(main.includes("completedSources[0] >= 5"));
-assert.ok(main.includes("if (completedSources[0] >= 5 && searchResults.isEmpty())"));
+assert.ok(main.includes("completedSources[0] >= 4"));
+assert.ok(main.includes("if (completedSources[0] >= 4 && searchResults.isEmpty())"));
 assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"DJ Remix", "DJ remix"}'));
@@ -141,18 +135,6 @@ assert.ok(main.includes("Mencari lagu yang dapat diputar di dalam ARYANZZ"));
 assert.ok(main.includes("Mencari versi yang bisa diputar langsung"));
 assert.ok(main.includes("Belum ada versi stream langsung yang cocok"));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
-assert.ok(youtubeOfficialSource.includes("never requests, extracts, or stores an audio stream URL"));
-assert.ok(youtubeOfficialSource.includes('"youtube_official"'));
-assert.ok(youtubeOfficialSource.includes("https://www.youtube.com/watch?v="));
-assert.ok(youtubeOfficialPlayer.includes("youtube-nocookie.com/embed/"));
-assert.ok(youtubeOfficialPlayer.includes("controls=1"));
-assert.ok(youtubeOfficialPlayer.includes("enablejsapi=1"));
-assert.ok(youtubeOfficialPlayer.includes("origin=https%3A%2F%2Faryanzz-donwloader.aryanz.workers.dev"));
-assert.ok(youtubeOfficialPlayer.includes("setMediaPlaybackRequiresUserGesture(false)"));
-assert.ok(youtubeOfficialPlayer.includes("return request != null && request.isForMainFrame();"),
-  "The in-app player must block top-level navigation away from ARYANZZ.");
-
-
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
 assert.ok(main.includes('final String generatedKey = "generated:" + requestToken'));
