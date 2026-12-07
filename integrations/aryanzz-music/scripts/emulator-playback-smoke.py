@@ -72,7 +72,9 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     while time.time() < deadline:
         last_root = dump_ui()
         if find_node(last_root, text_fragment="Pixel Launcher isn't responding") is not None:
-            recover_launcher_anr()
+            if recover_launcher_anr():
+                continue
+            time.sleep(0.8)
             continue
         node = find_node(last_root, text_fragment, hint_fragment, class_name)
         if node is not None:
@@ -94,19 +96,19 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
 
 def recover_launcher_anr():
-    # Heavy first-boot emulator startup can occasionally stall Pixel Launcher,
-    # even while the ARYANZZ Activity is healthy and visible behind the dialog.
+    # The launcher can stall independently while ARYANZZ Music remains visible.
+    # Dismiss only the system "Wait" dialog; do not relaunch the healthy Activity,
+    # because repeatedly starting it can recreate the launcher ANR during UI QA.
     root = dump_ui()
     title = find_node(root, text_fragment="Pixel Launcher isn't responding")
     if title is None:
-        return
+        return False
     wait_button = find_node(root, text_fragment="Wait", class_name="android.widget.Button")
-    if wait_button is not None:
-        tap_node(wait_button)
-        time.sleep(2)
-    adb("shell", "am", "start", "-W", "-n",
-        "app.aryanzz.tube/app.aryanzz.music.MainActivity", timeout=30)
-    time.sleep(2)
+    if wait_button is None:
+        return False
+    tap_node(wait_button)
+    time.sleep(1.5)
+    return True
 
 def input_text(value):
     # Quote for the device shell; Android input uses %s as a space escape.
