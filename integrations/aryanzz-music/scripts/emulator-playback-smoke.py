@@ -72,9 +72,14 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     while time.time() < deadline:
         last_root = dump_ui()
         if find_node(last_root, text_fragment="Pixel Launcher isn't responding") is not None:
-            if recover_launcher_anr():
-                continue
-            time.sleep(0.8)
+            # Use the same hierarchy snapshot to avoid a race where a second
+            # uiautomator dump misses the transient system dialog.
+            wait_button = find_node(last_root, text_fragment="Wait", class_name="android.widget.Button")
+            if wait_button is not None:
+                tap_node(wait_button)
+                time.sleep(1.5)
+            else:
+                time.sleep(0.8)
             continue
         node = find_node(last_root, text_fragment, hint_fragment, class_name)
         if node is not None:
