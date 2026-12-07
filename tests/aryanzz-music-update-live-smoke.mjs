@@ -5,6 +5,7 @@ const repository = "radithnyahaniphanip/Aryanzz-donwloader";
 const releasesUrl = "https://api.github.com/repos/" + repository + "/releases?per_page=20";
 const tagPrefix = "aryanzz-music-";
 const maxApkBytes = 120 * 1024 * 1024;
+const githubToken = String(process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "").trim();
 
 async function request(url, options = {}) {
   let lastError;
@@ -17,6 +18,7 @@ async function request(url, options = {}) {
         headers: {
           "User-Agent": "ARYANZZMusic-UpdateChannel-QA/1.0",
           accept: "application/vnd.github+json",
+          ...(githubToken ? { authorization: "Bearer " + githubToken } : {}),
           ...(options.headers || {})
         }
       });
