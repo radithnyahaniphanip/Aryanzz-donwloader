@@ -103,7 +103,7 @@ try{
  assert.equal(blockedPrompt.status,403);
  assert.equal(blockedPrompt.body.code,"AI_SECURITY_BLOCKED");
  assert.equal(aiCalls.length,callsAfterPaid,"Protected prompts must be blocked before inference.");
- assert.equal(await creditBalance(db,userId),initialBalance-starter.body.spent,"Protected prompts must not debit Credits.");
+ assert.equal(await creditBalance(db,userId),balanceAfterPaid,"Protected prompts must not debit Credits.");
 
  const greeting=await ask("shiro","low","halo shiro");
  assert.equal(greeting.status,200,JSON.stringify(greeting.body));
