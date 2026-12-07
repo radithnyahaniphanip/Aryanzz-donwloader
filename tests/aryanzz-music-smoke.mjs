@@ -94,6 +94,9 @@ assert.ok(main.includes("private void setArtworkBitmap(ImageView target, Bitmap 
 assert.ok(main.includes("lineView.animate()")
   && main.includes("selected ? 240L : 170L"),
   "Synchronized lyrics must animate the active line as playback progresses.");
+assert.ok(main.includes("if (activityDestroyed || !dialog.isShowing())")
+  && main.includes("catch (RejectedExecutionException rejected)"),
+  "Lyrics background work must stop cleanly when the Activity is destroyed.");
 assert.ok(main.includes("protected void onStart()")
   && main.includes("protected void onStop()")
   && main.includes("stopAmbientAnimations();")
