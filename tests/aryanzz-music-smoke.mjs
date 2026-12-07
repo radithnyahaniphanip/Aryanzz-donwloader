@@ -163,6 +163,7 @@ assert.ok(!apple.includes("previewUrl")
   && apple.includes("public static String findArtwork"),
   "Apple Music catalogue metadata must never expose promotional preview audio.");
 assert.ok(lyrics.includes("findWithAi")
+  && lyrics.includes('appendQueryParameter("fingerprintVerified", "true")')
   && lyrics.includes("Math.abs(track.durationMs - candidateMs) > 12000L"),
   "AI lyrics must verify the sung audio against a matching catalogue recording.");
 assert.ok(!main.includes("lookupCatalogLyrics")
