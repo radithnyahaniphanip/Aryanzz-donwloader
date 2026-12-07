@@ -97,7 +97,7 @@ public final class MainActivity extends ComponentActivity {
     private static final int MUTED = Color.rgb(151, 143, 132);
     private static final int ACCENT = Color.rgb(207, 107, 68);
     private static final int LINE = Color.rgb(66, 58, 50);
-    private int accentColor = accentColor;
+    private int accentColor = Color.rgb(207, 107, 68);
     private String uiFont = "serif";
     private String lyricsFont = "serif";
     private int lyricsTextSize = 26;
