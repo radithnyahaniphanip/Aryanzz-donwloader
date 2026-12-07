@@ -115,8 +115,8 @@ writeFileSync("build-artifacts/archive-track-meta.json", JSON.stringify({
 }, null, 2) + "\n");
 console.log(
   "PASS Internet Archive licensed audio catalogue and stream:",
-  String(playable.item.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 80),
+  String(playable.item.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80),
   "—",
-  creator.replace(/[\\r\\n]/g, " ").slice(0, 60),
+  creator.replace(/[\r\n]/g, " ").slice(0, 60),
   "(" + playable.license + ")"
 );
