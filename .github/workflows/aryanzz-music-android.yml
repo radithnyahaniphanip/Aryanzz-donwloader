@@ -105,7 +105,9 @@ jobs:
                 return 0
               fi
               echo "SDK image download failed; clearing incomplete package files before retry."
-              rm -rf "$ANDROID_HOME/.temp/"* "$ANDROID_HOME/system-images/android-"*/google_apis/x86_64
+              api_level="${package#system-images;android-}"
+              api_level="${api_level%%;*}"
+              rm -rf "$ANDROID_HOME/.temp/"* "$ANDROID_HOME/system-images/android-$api_level/google_apis/x86_64"
               sleep 5
             done
             echo "::error::Could not install Android emulator image $package after 3 attempts."
