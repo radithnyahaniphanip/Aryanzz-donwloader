@@ -145,6 +145,8 @@ assert.ok(youtubeOfficialSource.includes('"youtube_official"'));
 assert.ok(youtubeOfficialSource.includes("https://www.youtube.com/watch?v="));
 assert.ok(youtubeOfficialPlayer.includes("youtube-nocookie.com/embed/"));
 assert.ok(youtubeOfficialPlayer.includes("controls=1"));
+assert.ok(youtubeOfficialPlayer.includes("enablejsapi=1"));
+assert.ok(youtubeOfficialPlayer.includes("origin=https%3A%2F%2Faryanzz-donwloader.aryanz.workers.dev"));
 assert.ok(youtubeOfficialPlayer.includes("setMediaPlaybackRequiresUserGesture(false)"));
 assert.ok(youtubeOfficialPlayer.includes("return request != null && request.isForMainFrame();"),
   "The in-app player must block top-level navigation away from ARYANZZ.");
