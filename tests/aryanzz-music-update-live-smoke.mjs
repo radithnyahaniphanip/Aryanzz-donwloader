@@ -40,16 +40,14 @@ const candidates = releases.filter(release =>
 );
 assert.ok(candidates.length > 0, "At least one published ARYANZZ Music release must exist.");
 
-const release = candidates.find(item => {
-  const assets = Array.isArray(item.assets) ? item.assets : [];
-  return assets.some(asset => asset.name === "aryanzz-music-update.json") &&
-    assets.some(asset => asset.name === "aryanzz-music.apk");
-});
-assert.ok(release, "The latest published Music channel must include both APK and update manifest.");
+const release = candidates[0];
+assert.ok(release, "The latest published ARYANZZ Music release must exist.");
 
-const assets = release.assets;
+const assets = Array.isArray(release.assets) ? release.assets : [];
 const manifestAsset = assets.find(asset => asset.name === "aryanzz-music-update.json");
 const apkAsset = assets.find(asset => asset.name === "aryanzz-music.apk");
+assert.ok(manifestAsset && apkAsset,
+  "The newest published Music release must include both its APK and update manifest.");
 const manifestResponse = await request(manifestAsset.browser_download_url);
 const manifest = await manifestResponse.json();
 
