@@ -3435,8 +3435,12 @@ public final class MainActivity extends ComponentActivity {
         String title = recognition.title.isEmpty() ? original.title : recognition.title;
         String artist = recognition.artist.isEmpty() ? original.artist : recognition.artist;
         String album = recognition.album.isEmpty() ? original.album : recognition.album;
-        String artwork = recognition.artworkUrl.isEmpty()
-                ? original.artworkUrl : recognition.artworkUrl;
+        String artwork = original.artworkUrl;
+        if (recognition.artworkUrl.startsWith("https://")
+                && !recognition.artworkUrl.contains("{")
+                && !recognition.artworkUrl.contains("}")) {
+            artwork = recognition.artworkUrl;
+        }
         return new MusicTrack(original.id, title, artist, album, artwork,
                 original.streamUrl, original.source, original.sourceUrl,
                 original.durationMs, original.downloadable, original.provider,
