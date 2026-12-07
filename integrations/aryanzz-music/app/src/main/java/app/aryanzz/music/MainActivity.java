@@ -2707,7 +2707,7 @@ public final class MainActivity extends ComponentActivity {
             String plainLyrics, List<LyricsSource.TimedLine> alignedLines) {
         List<LyricsSource.TimedLine> allLines = new ArrayList<>();
         String[] rawLines = String.valueOf(plainLyrics == null ? "" : plainLyrics)
-                .replace("\\r", "").split("\\n");
+                .replace("\r", "").split("\\n");
         for (String raw : rawLines) {
             String line = raw.trim();
             if (!line.isEmpty()) allLines.add(new LyricsSource.TimedLine(Long.MAX_VALUE, line));
