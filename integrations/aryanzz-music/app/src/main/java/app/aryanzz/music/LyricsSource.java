@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
  */
 public final class LyricsSource {
     private static final String AI_ENDPOINT =
-            "https://aryanzz-donwloader.aryanz.workers.dev/api/music/lyrics-ai";
+            BuildConfig.MUSIC_API_BASE_URL + "/api/music/lyrics-ai";
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 45000;
     private static final int MAX_RESPONSE_CHARS = 1_000_000;
