@@ -82,6 +82,7 @@ jobs:
         if: always()
         run: |
           node --check src/index.js
+          node --check src/music-provider-auth.js
           node --check server/index.js
           node --check src/apk-builder-proxy.js
           node --check integrations/apk-builder/server.cjs
