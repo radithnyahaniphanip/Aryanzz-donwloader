@@ -67,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          artifact_ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk") | .id')"
+          artifact_ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk" or .name == "aryanzz-music-emulator-diagnostics") | .id')"
           if [ -n "$artifact_ids" ]; then
             printf '%s\n' "$artifact_ids" | xargs -r -P 12 -I {} gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/{}" >/dev/null
             echo "Deleted existing public ARYANZZ Music APK artifacts."
@@ -96,8 +96,23 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          # Emulator system images are installed by the emulator-runner steps after the APK artifact is safely uploaded.
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "platforms;android-33" "build-tools;35.0.0" "platform-tools"
+          install_system_image() {
+            package="$1"
+            for attempt in 1 2 3; do
+              echo "Installing $package (attempt $attempt/3)"
+              if yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "$package" --channel=0; then
+                return 0
+              fi
+              echo "SDK image download failed; clearing incomplete package files before retry."
+              rm -rf "$ANDROID_HOME/.temp/"* "$ANDROID_HOME/system-images/android-"*/google_apis/x86_64
+              sleep 5
+            done
+            echo "::error::Could not install Android emulator image $package after 3 attempts."
+            return 1
+          }
+          install_system_image "system-images;android-35;google_apis;x86_64"
+          install_system_image "system-images;android-33;google_apis;x86_64"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
       - name: Verify published Music update channel and APK checksum
@@ -309,6 +324,7 @@ jobs:
           name: aryanzz-music-emulator-diagnostics
           path: |
             build-artifacts/
+            !build-artifacts/aryanzz-music.apk
             integrations/aryanzz-music/app/build/reports/
           if-no-files-found: warn
           retention-days: 7
