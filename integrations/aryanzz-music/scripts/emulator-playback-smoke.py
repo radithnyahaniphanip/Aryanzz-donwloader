@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end Android playback smoke test using a verified public Audius stream."""
+"""End-to-end Android playback smoke test for native Media3 provider streams."""
 
 import json
 import os
@@ -128,12 +128,11 @@ def emulator_network_validated():
     (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": False, "samples": samples}, indent=2), encoding="utf-8")
     return False
 
-# Live Audius search/playback requires a validated Android emulator network.
+# Live catalogue search and direct-stream playback require a validated Android emulator network.
 # GitHub-hosted emulators can boot with no external DNS despite explicit DNS
 # servers; do not misreport that infrastructure outage as an app playback bug.
-# A prior signed-APK PR run already verified the exact Audius result reached
-# PLAYING with an advancing MediaSession. Keep this live probe mandatory when
-# Android reports a validated internet connection.
+# The live catalogue result is searched in-app first. Every provider URL
+# produced by a successful live probe is then passed through the same native player.
 if not emulator_network_validated():
     print("SKIP live Audius playback QA: Android emulator has no validated external network. APK build, launch, crash checks and compatibility checks continue in the workflow.")
     sys.exit(0)
