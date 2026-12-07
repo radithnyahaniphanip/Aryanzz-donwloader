@@ -68,8 +68,8 @@ writeFileSync("build-artifacts/openverse-track-meta.json", JSON.stringify({
 
 console.log(
   "PASS Openverse music catalogue and media URL:",
-  String(track.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 80),
+  String(track.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80),
   "—",
-  String(track.creator || "Unknown creator").replace(/[\\r\\n]/g, " ").slice(0, 60),
+  String(track.creator || "Unknown creator").replace(/[\r\n]/g, " ").slice(0, 60),
   "(" + String(track.provider || track.source || "Openverse") + ", " + track.license + ")"
 );
