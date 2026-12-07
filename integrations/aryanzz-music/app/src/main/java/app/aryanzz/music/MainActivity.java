@@ -1245,7 +1245,8 @@ public final class MainActivity extends ComponentActivity {
                 new AlertDialog.Builder(this).setTitle("Privasi")
                         .setMessage("Audio lokal tetap berada di perangkat. ARYANZZ Music tidak meminta akses kontak, kamera, mikrofon, atau lokasi.")
                         .setPositiveButton("Tutup", null).show());
-        addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);
+        addProfileAction(view, "♫", "Lirik", "Lirik tersinkronisasi · AI Lyrics jika belum tersedia",
+                () -> showLyricsForTrack(currentTrack, true));
         addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
                 checkForMusicUpdate(false));
         addProfileAction(view, "◈", "Tentang", "ARYANZZ Music", () ->
@@ -1870,6 +1871,7 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+            if (!isNativePlayableTrack(track)) details += " · " + sourceLabel(track.source);
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
             meta.addView(title);
@@ -2339,8 +2341,8 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 4 && searchResults.isEmpty()) {
-                toast("Belum ada lagu yang dapat diputar di ARYANZZ. Coba judul, artis, atau genre lain.");
+            if (completedSources[0] >= 6 && searchResults.isEmpty()) {
+                toast("Belum ditemukan hasil yang cocok. Coba judul, artis, atau genre lain.");
             }
         });
     }
