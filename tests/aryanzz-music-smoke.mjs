@@ -337,6 +337,9 @@ assert.ok(playbackSmoke.includes('if find_node(last_root, text_fragment="Pixel L
   "The emulator UI wait loop must recover from a launcher ANR whenever it appears.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing"));
 assert.ok(playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"));
+assert.ok(playbackSmoke.includes('adb("shell", "input", "keyevent", "KEYCODE_BACK")')
+  && playbackSmoke.includes("timeout=15)\\ntap_node(catalogue_result)"),
+  "The emulator test must dismiss the soft keyboard and refresh the result bounds before tapping a track.");
 assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
 assert.ok(playbackSmoke.includes("archive-track-meta.json"));
 assert.ok(playbackSmoke.includes("wikimedia-track-meta.json"));
