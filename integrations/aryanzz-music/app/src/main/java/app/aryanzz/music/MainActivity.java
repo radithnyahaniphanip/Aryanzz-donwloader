@@ -2098,6 +2098,14 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia popular music unavailable.", error); }
             publishTrending(result, completedTrendingSources);
         });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(YouTubeMusicSource.trending()); }
+            catch (Exception error) { Log.w(TAG, "YouTube Music Indonesia chart unavailable.", error); }
+            try { result.addAll(AppleMusicSource.topCharts(50)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music Indonesia chart unavailable.", error); }
+            publishTrending(result, completedTrendingSources);
+        });
 
         // Search multiple DJ sub-genres instead of relying on only two broad queries.
         // Three independent batches keep the requests parallel without flooding Audius.
@@ -2165,19 +2173,37 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia funkot remix unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            String[] queries = {
+                    "DJ viral Indonesia", "DJ TikTok Indonesia",
+                    "DJ Instagram Reels Indonesia", "DJ YouTube Shorts Indonesia",
+                    "DJ Tabola Bale remix", "Tabola Bale DJ Remix",
+                    "DJ dangdut koplo viral", "DJ Minang viral"
+            };
+            for (String query : queries) {
+                try { result.addAll(YouTubeMusicSource.searchSongs(query, 40)); }
+                catch (Exception error) {
+                    Log.w(TAG, "YouTube Music DJ discovery failed: " + query, error);
+                }
+            }
+            publishDjMixes(result, completedDjSources);
+        });
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (incoming != null) for (MusicTrack track : incoming) {
-                if (!isNativePlayableTrack(track)) continue;
+                if (!isDisplayableTrack(track)) continue;
                 boolean exists = false;
                 for (MusicTrack current : trending) if (current.key().equals(track.key())) { exists = true; break; }
                 if (!exists) trending.add(track);
                 trackIndex.put(track.key(), track);
             }
-            if (completedSources.incrementAndGet() >= 3) trendingLoadComplete = true;
+            Collections.sort(trending, (left, right) ->
+                    Integer.compare(playbackPriority(left), playbackPriority(right)));
+            if (completedSources.incrementAndGet() >= 4) trendingLoadComplete = true;
             if ("home".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
@@ -2186,7 +2212,7 @@ public final class MainActivity extends ComponentActivity {
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (incoming != null) for (MusicTrack track : incoming) {
-                if (!isNativePlayableTrack(track)) continue;
+                if (!isDisplayableTrack(track)) continue;
                 boolean exists = false;
                 for (MusicTrack current : djMixes) if (current.key().equals(track.key())) { exists = true; break; }
                 if (!exists && djMixes.size() < 300) djMixes.add(track);
@@ -2194,7 +2220,7 @@ public final class MainActivity extends ComponentActivity {
             }
             Collections.sort(djMixes, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
-            if (completedSources.incrementAndGet() >= 5) djMixesLoadComplete = true;
+            if (completedSources.incrementAndGet() >= 6) djMixesLoadComplete = true;
             if ("home".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
@@ -2212,7 +2238,7 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari lagu yang dapat diputar di dalam ARYANZZ…");
+        toast("Mencari lagu Indonesia, remix, dan katalog musik…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -2238,6 +2264,18 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(WikimediaSource.search(query.trim(), 20)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(YouTubeMusicSource.searchSongs(query.trim(), 50)); }
+            catch (Exception error) { Log.w(TAG, "YouTube Music song search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(AppleMusicSource.search(query.trim(), 50)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music Indonesia song search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
     }
@@ -2282,7 +2320,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 4) {
+            if (completedSources[0] >= 6) {
                 searchLoading = false;
                 searchTasks.clear();
             }
