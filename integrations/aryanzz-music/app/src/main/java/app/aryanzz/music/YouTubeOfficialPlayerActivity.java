@@ -199,7 +199,8 @@ public final class YouTubeOfficialPlayerActivity extends ComponentActivity {
                 + "background:#000}iframe{display:block;width:100%;height:100%;border:0}</style>"
                 + "</head><body><iframe title='YouTube official player' "
                 + "src='https://www.youtube-nocookie.com/embed/" + videoId
-                + "?autoplay=1&amp;controls=1&amp;playsinline=1&amp;rel=0' "
+                + "?autoplay=1&amp;controls=1&amp;playsinline=1&amp;rel=0"
+                + "&amp;enablejsapi=1&amp;origin=https%3A%2F%2Faryanzz-donwloader.aryanz.workers.dev' "
                 + "allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share' "
                 + "referrerpolicy='strict-origin-when-cross-origin' allowfullscreen></iframe>"
                 + "</body></html>";
