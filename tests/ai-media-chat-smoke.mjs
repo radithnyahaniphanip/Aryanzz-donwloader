@@ -86,8 +86,8 @@ assert.ok(!audioEngine.includes("/api/scrapr/")&&!audioEngine.includes("Railway"
 const chatRoute=server.slice(server.indexOf('if(path==="/api/ai/chat"'),server.indexOf('if(path==="/api/ai/image"'));
 assert.ok(chatRoute.includes("chatEntitlementFor(membership)")&&!chatRoute.includes("membershipRequired(),403"),
  "Shiro chat must debit Credits without requiring an active membership.");
-assert.ok(chatRoute.includes("allowedChatProviders(env,user,chatEntitlement)"),
- "Credit-only chat may use the internal Shiro provider; external providers remain entitlement-gated.");
+assert.ok(chatRoute.includes("allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true})"),
+ "Only Shiro chat opts into the internal provider for credit-only accounts; other surfaces keep the membership gate.");
 assert.ok(providerRouter.includes('if(!canUseExternal(user,membership))return creditOnlyChat&&st.aryanzz?["aryanzz"]:[]'),
  "Only explicitly marked Shiro chat requests may use the internal provider without membership.");
 assert.ok(chatRoute.includes("allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true})"),
