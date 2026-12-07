@@ -2,6 +2,7 @@ package app.aryanzz.music;
 
 import android.net.Uri;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -10,6 +11,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -30,6 +32,7 @@ import java.util.regex.Pattern;
 public final class LyricsSource {
     private static final String AI_ENDPOINT =
             BuildConfig.MUSIC_API_BASE_URL + "/api/music/lyrics-ai";
+    private static final String LRCLIB_ENDPOINT = "https://lrclib.net/api/";
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 45000;
     private static final int MAX_RESPONSE_CHARS = 1_000_000;
@@ -59,6 +62,133 @@ public final class LyricsSource {
             return Math.max(1000L, Math.min(60000L, Long.parseLong(value.trim()) * 1000L));
         } catch (Exception ignored) {
             return 10000L;
+        }
+    }
+
+
+    /**
+     * Fast, metadata-matched catalogue lookup used before the optional AI audio path.
+     * It never guesses a remix match: title, artist and (when known) duration must agree.
+     */
+    public static LyricsResult findCatalogLyrics(MusicTrack track) throws Exception {
+        if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) {
+            return null;
+        }
+
+        Uri.Builder exact = Uri.parse(LRCLIB_ENDPOINT + "get").buildUpon()
+                .appendQueryParameter("track_name", track.title)
+                .appendQueryParameter("artist_name", track.artist);
+        if (!track.album.trim().isEmpty()) {
+            exact.appendQueryParameter("album_name", track.album);
+        }
+        if (track.durationMs > 0L) {
+            exact.appendQueryParameter("duration", String.valueOf(Math.round(track.durationMs / 1000.0)));
+        }
+
+        JSONObject record = null;
+        String exactBody = fetchCatalogBody(exact.build().toString());
+        if (exactBody != null) {
+            try { record = new JSONObject(exactBody); } catch (Exception ignored) {}
+        }
+        if (!isCatalogMatch(track, record)) {
+            Uri search = Uri.parse(LRCLIB_ENDPOINT + "search").buildUpon()
+                    .appendQueryParameter("q", track.title + " " + track.artist).build();
+            String searchBody = fetchCatalogBody(search.toString());
+            if (searchBody == null) return null;
+            JSONArray candidates;
+            try { candidates = new JSONArray(searchBody); }
+            catch (Exception invalid) { return null; }
+            record = null;
+            for (int i = 0; i < candidates.length(); i++) {
+                JSONObject candidate = candidates.optJSONObject(i);
+                if (isCatalogMatch(track, candidate)) {
+                    record = candidate;
+                    break;
+                }
+            }
+        }
+
+        if (!isCatalogMatch(track, record)) return null;
+        String synced = record.optString("syncedLyrics", "");
+        String plain = record.optString("plainLyrics", "");
+        if (synced.trim().isEmpty() && plain.trim().isEmpty()) return null;
+        long durationMs = Math.round(record.optDouble("duration", 0.0) * 1000.0);
+        String mode = synced.trim().isEmpty() ? "plain" : "provider";
+        return new LyricsResult(
+                record.optString("trackName", track.title),
+                record.optString("artistName", track.artist),
+                synced,
+                plain,
+                durationMs > 0L ? durationMs : track.durationMs,
+                "LRCLIB",
+                "Lirik ditemukan melalui kecocokan judul, artis, dan durasi katalog. Sinkronisasi mengikuti timestamp LRCLIB jika tersedia.",
+                true,
+                100,
+                mode,
+                0L
+        );
+    }
+
+    private static boolean isCatalogMatch(MusicTrack track, JSONObject record) {
+        if (track == null || record == null) return false;
+        String wantedTitle = normalizeCatalogText(track.title);
+        String foundTitle = normalizeCatalogText(record.optString("trackName", ""));
+        String wantedArtist = normalizeCatalogText(track.artist);
+        String foundArtist = normalizeCatalogText(record.optString("artistName", ""));
+        if (wantedTitle.isEmpty() || !wantedTitle.equals(foundTitle)
+                || wantedArtist.isEmpty() || foundArtist.isEmpty()) return false;
+        if (!(wantedArtist.equals(foundArtist)
+                || wantedArtist.contains(foundArtist)
+                || foundArtist.contains(wantedArtist))) return false;
+        if (track.durationMs > 0L && record.optDouble("duration", 0.0) > 0.0) {
+            long candidateMs = Math.round(record.optDouble("duration", 0.0) * 1000.0);
+            if (Math.abs(track.durationMs - candidateMs) > 12000L) return false;
+        }
+        return true;
+    }
+
+    private static String normalizeCatalogText(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
+    }
+
+    private static String fetchCatalogBody(String address) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(12000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Lrclib-Client", "ARYANZZ-Music/2.2");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.2 (catalog lyrics)");
+        try {
+            int status = connection.getResponseCode();
+            if (status == 404) return null;
+            InputStream stream = status >= 200 && status < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) throw new IOException("Katalog LRCLIB tidak memberikan respons.");
+            StringBuilder body = new StringBuilder();
+            try (InputStream input = stream;
+                 BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    body.append(line);
+                    if (body.length() > MAX_RESPONSE_CHARS) {
+                        throw new IOException("Respons LRCLIB terlalu besar.");
+                    }
+                }
+            }
+            if (status < 200 || status >= 300) {
+                throw new IOException("Katalog LRCLIB tidak tersedia (HTTP " + status + ").");
+            }
+            return body.toString();
+        } finally {
+            connection.disconnect();
         }
     }
 
