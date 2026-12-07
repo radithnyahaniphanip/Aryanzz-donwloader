@@ -79,6 +79,11 @@ assert.ok(main.includes("private void setArtworkBitmap(ImageView target, Bitmap 
 assert.ok(main.includes("lineView.animate()")
   && main.includes("selected ? 240L : 170L"),
   "Synchronized lyrics must animate the active line as playback progresses.");
+assert.ok(main.includes("protected void onStart()")
+  && main.includes("protected void onStop()")
+  && main.includes("stopAmbientAnimations();")
+  && main.includes("stopPlaybackAnimations();"),
+  "Decorative animations must pause when the app leaves the foreground.");
 assert.ok(main.includes("animateShellEntrance(header, 0L)")
   && main.includes("animateShellEntrance(bottomNav, 90L)")
   && main.includes("animateShellEntrance(miniPlayer, 0L)"),
