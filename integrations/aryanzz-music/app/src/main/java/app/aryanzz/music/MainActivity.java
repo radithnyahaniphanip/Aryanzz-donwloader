@@ -727,15 +727,6 @@ public final class MainActivity extends ComponentActivity {
             addTrackRows(view, searchResults, searchResults.size());
         }
 
-        TextView collectionHeading = serifText("Album & playlist", 20, TEXT, true);
-        collectionHeading.setPadding(0, dp(20), 0, dp(2));
-        view.addView(collectionHeading);
-        if (collectionResults.isEmpty()) {
-            view.addView(emptyCard("Album, artis, dan playlist YouTube Music akan muncul di sini."));
-        } else {
-            addCollectionRows(view, collectionResults, collectionResults.size());
-        }
-
         return view;
     }
 
