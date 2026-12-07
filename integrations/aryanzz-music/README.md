@@ -6,7 +6,7 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 
 - The Home **Populer · Bisa diputar langsung** and **DJ & Remix** shelves contain only tracks with a direct HTTPS audio stream that ARYANZZ can load in its native Media3 player.
 - Native direct-stream sources currently include Audius, Openverse results with permitted licenses, Internet Archive audio with source/license metadata, and Wikimedia Commons audio with source/license metadata.
-- Apple Music, YouTube Music, SoundCloud, TIDAL, and Deezer catalogue metadata is not mislabeled as a full-length native stream. Unsupported catalogue-only tracks are not sent to external websites or inserted into the Media3 queue.
+- YouTube video search results play through the visible official YouTube embedded player inside ARYANZZ; they are not extracted into native audio streams. Apple Music, YouTube Music, SoundCloud, TIDAL, and Deezer catalogue-only metadata is never mislabeled as a full-length native stream or inserted into the Media3 queue.
 - Shazam chart entries are discovery metadata. Selecting one searches for an exact title/artist match in supported direct-stream sources; if no match exists, ARYANZZ reports that no direct stream is available.
 - Openverse results are limited to CC0, Public Domain, CC-BY and CC-BY-SA. Internet Archive and Wikimedia results retain source and license attribution.
 - DJ & Remix discovery searches DJ remix, DJ set, electronic dance, and related terms across direct-stream catalogues. Quick genres include DJ Remix, DJ Set, Dangdut Remix, Koplo, EDM, House, Techno, Trance, Breakbeat, Funkot, Bass Boosted, Nightcore, Slowed + Reverb, and Mashup.
@@ -21,7 +21,7 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 | Openverse | Native Media3 direct stream | Active for permitted licenses |
 | Internet Archive | Native Media3 direct stream | Active when rights and file access allow |
 | Wikimedia Commons | Native Media3 direct stream | Active for files whose license permits use |
-| YouTube / YouTube Music | Official visible embedded player | Integration required; player visibility and provider restrictions apply |
+| YouTube video results | Visible official YouTube embedded player inside ARYANZZ | Active for videos that allow embedding; ads, region, account, and background restrictions apply |\n| YouTube Music catalogue | No full-track third-party route integrated | Discovery-only / not active |
 | Apple Music | MusicKit provider playback | Developer token, user authorization, eligible subscription, and territory support required |
 | SoundCloud | Official embedded player / approved API | App registration and track-level playback permission required |
 | TIDAL | Authorized partner playback SDK | Partner access required |
