@@ -64,7 +64,7 @@ writeFileSync("build-artifacts/openverse-track-meta.json", JSON.stringify({
   sourceUrl: String(track.foreign_landing_url),
   license: String(track.license),
   licenseUrl: String(track.license_url)
-}, null, 2) + "\\n");
+}, null, 2) + "\n");
 
 console.log(
   "PASS Openverse music catalogue and media URL:",
