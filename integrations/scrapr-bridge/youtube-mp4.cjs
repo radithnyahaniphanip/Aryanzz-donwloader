@@ -11,7 +11,7 @@ const ROOT=path.join(os.tmpdir(),"aryanzz-youtube-hd");
 const HEIGHTS=[360,480,720,1080,1440,2160,4320];
 const MAX_BYTES=380*1024*1024;
 const MAX_DURATION=1800;
-const TTL=15*60*1000;
+const TTL=25*60*1000;
 const idValid=id=>/^[A-Za-z0-9_-]{11}$/.test(String(id||""));
 const heightValid=h=>HEIGHTS.includes(Number(h));
 // Distinguish server reputation/bot checks from a genuinely restricted user
@@ -198,8 +198,9 @@ function createYoutubeMp4Service(options={}){
       // the EXACT requested source height; no low-res stream is relabelled 8K.
       const compatible="bv"+quality+"+ba/b"+quality;
       const common=["--no-playlist","--no-warnings","--no-part","--js-runtimes","node",
-        "--socket-timeout","15","--retries","1","--fragment-retries","1",
-        "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION];
+        "--socket-timeout","15","--retries","2","--fragment-retries","3",
+        "--concurrent-fragments","4","--max-filesize",String(MAX_BYTES),
+        "--match-filter","duration <= "+MAX_DURATION];
       const errors=[];
       for(const [selector,index] of [[strict,0],[compatible,1]]){
         if(index>0){
@@ -210,7 +211,7 @@ function createYoutubeMp4Service(options={}){
           await command([...common,"-f",selector,"--merge-output-format","mp4",
             ...(index===1&&job.height<=1080?["--recode-video","mp4"]:["--remux-video","mp4"]),
             "--newline","-o",path.join(job.dir,job.id+".%(ext)s"),url],
-            index===0?85000:130000,value=>{job.progress=value;});
+            index===0?240000:360000,value=>{job.progress=value;});
           if(!fs.existsSync(file))throw Error("Penggabungan tidak menghasilkan MP4.");
           break;
         }catch(error){
@@ -261,7 +262,7 @@ function createYoutubeMp4Service(options={}){
     const pathname=url.pathname;
     if(pathname==="/youtube/mp4/health"&&req.method==="GET")
       return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg (Railway)",maxDurationMinutes:30,
-        maxFileMB:380,maxConcurrentJobs:1,activeJobs:active,jobLifetimeMinutes:15});
+        maxFileMB:380,maxConcurrentJobs:1,activeJobs:active,jobLifetimeMinutes:25});
     if(pathname==="/youtube/mp4/qualities"&&req.method==="GET"){
       const videoId=url.searchParams.get("id");
       if(!idValid(videoId))return fail(res,400,"ID YouTube harus 11 karakter.", "INVALID_YOUTUBE_ID");
