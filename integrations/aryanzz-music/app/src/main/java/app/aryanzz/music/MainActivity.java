@@ -2558,9 +2558,20 @@ public final class MainActivity extends ComponentActivity {
                 if (active != activeLine[0]) {
                     for (int i = 0; i < lyricViews.size(); i++) {
                         boolean selected = i == active;
-                        lyricViews.get(i).setTextColor(selected ? ACCENT : MUTED);
-                        lyricViews.get(i).setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
-                        lyricViews.get(i).setBackground(selected ? rounded(PANEL_ALT, 12) : null);
+                        TextView lineView = lyricViews.get(i);
+                        lineView.setTextColor(selected ? ACCENT : MUTED);
+                        lineView.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+                        lineView.setBackground(selected ? rounded(PANEL_ALT, 12) : null);
+                        lineView.animate().cancel();
+                        lineView.setAlpha(selected ? 0.72f : 0.82f);
+                        lineView.setScaleX(selected ? 0.985f : 1f);
+                        lineView.setScaleY(selected ? 0.985f : 1f);
+                        lineView.animate()
+                                .alpha(selected ? 1f : 0.82f)
+                                .scaleX(1f).scaleY(1f)
+                                .setDuration(selected ? 240L : 170L)
+                                .setInterpolator(new DecelerateInterpolator())
+                                .start();
                     }
                     TextView activeView = lyricViews.get(active);
                     scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
