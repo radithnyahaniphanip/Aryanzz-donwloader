@@ -50,7 +50,10 @@ assert.ok(wikimedia.includes("CACHE_TTL_MS") && wikimedia.includes("REQUEST_INTE
   "Wikimedia search must cache results, throttle requests and remove tracking parameters from media URLs.");
 assert.ok(service.includes("setHandleAudioBecomingNoisy(true)"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
-assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
+assert.ok(main.includes('serifText("Beranda", 26, TEXT, false)'));
+assert.ok(main.includes('private LinearLayout buildHistoryPage()'));
+assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActionBar)'));
+assert.ok(main.includes('Auralys · Burnt Orange'));
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
