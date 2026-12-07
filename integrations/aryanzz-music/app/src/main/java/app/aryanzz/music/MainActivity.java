@@ -924,7 +924,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "◐", "Tampilan", "OLED Black · Emerald Neon", () ->
                 toast("Tema OLED Emerald aktif."));
         addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
-        addProfileAction(view, "♫", "Layanan streaming", "Audius aktif · 5 integrasi komersial menunggu akses resmi",
+        addProfileAction(view, "♫", "Layanan streaming", "4 layanan komersial belum terhubung untuk pemutaran penuh",
                 this::showProviderIntegrationInfo);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
@@ -948,9 +948,9 @@ public final class MainActivity extends ComponentActivity {
                     .append("Status: ").append(provider.readinessLabel()).append("\\n")
                     .append(provider.requirement).append("\\n\\n");
         }
-        details.append("Pemutar Now Playing ARYANZZ tetap menjadi tampilan utama. ")
-                .append("Namun layanan yang mensyaratkan player resmi atau SDK harus diputar melalui jalur resmi tersebut. ")
-                .append("Katalog dan preview tidak akan dianggap sebagai stream lagu penuh.");
+        details.append("Semua sumber aktif diputar melalui satu pemutar native ARYANZZ. ")
+                .append("Layanan yang belum menyediakan jalur playback penuh yang diizinkan tidak ditampilkan sebagai lagu yang bisa diputar. ")
+                .append("Katalog, artwork, dan preview tidak otomatis memberi akses ke audio full-length.");
         new AlertDialog.Builder(this)
                 .setTitle("Layanan streaming")
                 .setMessage(details.toString())
