@@ -18,52 +18,93 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Exact-match lyrics lookup with synchronized LRC timestamps from LRCLIB.
- * Search candidates are checked against title, artist and (when known) duration.
+ * Lyrics lookup for every playable track.
+ *
+ * LRCLIB is the automatic source. Exact recordings can use synchronized LRC;
+ * version-title fallbacks are plain text only when the remix duration differs.
+ * Long DJ sets and mashups are never assigned one unrelated song's lyrics.
+ * Users can import their own LRC/TXT file when a provider has no matching lyrics.
  */
 public final class LyricsSource {
     private static final String BASE_URL = "https://lrclib.net/api/";
     private static final int CONNECT_TIMEOUT_MS = 8000;
     private static final int READ_TIMEOUT_MS = 12000;
+    private static final int MAX_RESPONSE_CHARS = 2_000_000;
     private static final Pattern TIMESTAMP = Pattern.compile(
             "\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]"
+    );
+    private static final Pattern MULTI_TRACK_MIX = Pattern.compile(
+            "(?i).*(?:\\bdj\\s*set\\b|\\bfull\\s*mix\\b|\\bcontinuous\\s*mix\\b|" +
+            "\\bnonstop\\b|\\bmashup\\b|\\bmega\\s*remix\\b|\\bmegaremix\\b|" +
+            "\\bcompilation\\b|\\b(?:1|2|3)\\s*(?:hour|hr)s?\\b).*"
+    );
+    private static final Pattern VERSION_SUFFIX = Pattern.compile(
+            "(?i)\\s*[-–—|:]?\\s*(?:\\(|\\[)?\\s*(?:official\\s+)?(?:dj\\s+)?" +
+            "(?:remix|rework|bootleg|edit|slowed(?:\\s*(?:\\+|and)\\s*reverb)?|" +
+            "sped\\s*up|speed\\s*up|nightcore|bass\\s*boosted|funkot|breakbeat|" +
+            "koplo|phonk|house\\s+mix|techno\\s+mix|trance\\s+mix)" +
+            "(?:\\s+(?:version|edit|mix))?\\s*(?:\\)|\\])?\\s*$"
     );
 
     private LyricsSource() {}
 
-    public static LyricsResult find(MusicTrack track) throws Exception {
+    public static LyricsResult find(MusicTrack track) {
         if (track == null || track.title.isEmpty()) return null;
 
+        LyricsResult exact = findInLrclib(track, track.title, false);
+        if (exact != null && exact.hasLyrics()) return exact;
+
+        // A multi-song set/mashup has no single correct lyric sheet.
+        if (isMultiTrackMix(track.title)) return null;
+
+        String baseTitle = baseTitleForVersion(track.title);
+        if (baseTitle.isEmpty() || normalize(baseTitle).equals(normalize(track.title))) return null;
+
+        LyricsResult baseVersion = findInLrclib(track, baseTitle, true);
+        return baseVersion != null && baseVersion.hasLyrics() ? baseVersion : null;
+    }
+
+    private static LyricsResult findInLrclib(MusicTrack track, String lookupTitle,
+                                              boolean versionFallback) {
         StringBuilder exactUrl = new StringBuilder(BASE_URL).append("get?")
-                .append("track_name=").append(encode(track.title))
+                .append("track_name=").append(encode(lookupTitle))
                 .append("&artist_name=").append(encode(track.artist));
         if (!track.album.isEmpty()) exactUrl.append("&album_name=").append(encode(track.album));
-        if (track.durationMs > 0) {
+        if (track.durationMs > 0 && !versionFallback) {
             exactUrl.append("&duration=").append(Math.round(track.durationMs / 1000.0));
         }
 
-        JSONObject exact = getObject(exactUrl.toString());
-        if (exact != null && matches(track, exact)) {
-            LyricsResult result = toResult(exact);
-            if (result.hasLyrics()) return result;
+        try {
+            JSONObject exact = getObject(exactUrl.toString());
+            if (exact != null) {
+                int score = matchScore(track, exact, lookupTitle, versionFallback);
+                if (score >= 0) {
+                    LyricsResult result = toResult(exact, versionFallback);
+                    if (result.hasLyrics()) return result;
+                }
+            }
+        } catch (Exception ignored) {
+            // Try the search endpoint; a missing exact record is normal.
         }
 
-        String query = (track.title + " " + track.artist).trim();
-        JSONArray candidates = getArray(BASE_URL + "search?q=" + encode(query));
+        JSONArray candidates;
+        try {
+            String query = (lookupTitle + " " + track.artist).trim();
+            candidates = getArray(BASE_URL + "search?q=" + encode(query));
+        } catch (Exception ignored) {
+            return null;
+        }
         if (candidates == null) return null;
 
-        // Never choose the first title-only hit: remixes, covers and live versions
-        // frequently share a title. Rank only candidates that pass strict identity checks.
         LyricsResult best = null;
         int bestScore = Integer.MIN_VALUE;
         for (int i = 0; i < candidates.length(); i++) {
             JSONObject item = candidates.optJSONObject(i);
             if (item == null) continue;
-            int score = matchScore(track, item);
+            int score = matchScore(track, item, lookupTitle, versionFallback);
             if (score < 0) continue;
-            LyricsResult result = toResult(item);
+            LyricsResult result = toResult(item, versionFallback);
             if (!result.hasLyrics()) continue;
-            // Prefer synchronized lines, then the closest duration and exact artist credit.
             if (!result.syncedLyrics.trim().isEmpty()) score += 100;
             if (score > bestScore) {
                 best = result;
@@ -73,11 +114,110 @@ public final class LyricsSource {
         return best;
     }
 
+    private static int matchScore(MusicTrack track, JSONObject item, String lookupTitle,
+                                  boolean versionFallback) {
+        String wantedTitle = normalize(lookupTitle);
+        String candidateTitle = normalize(item.optString("trackName", ""));
+        if (wantedTitle.isEmpty() || !wantedTitle.equals(candidateTitle)) return -1;
+
+        String wantedArtist = normalize(track.artist);
+        String candidateArtist = normalize(item.optString("artistName", ""));
+        boolean artistUnknown = wantedArtist.isEmpty()
+                || wantedArtist.equals("unknown artist")
+                || wantedArtist.equals("unknown creator");
+        if (!artistUnknown) {
+            if (candidateArtist.isEmpty()) return -1;
+            if (!candidateArtist.equals(wantedArtist)
+                    && !candidateArtist.contains(wantedArtist)
+                    && !wantedArtist.contains(candidateArtist)) return -1;
+        }
+
+        long expectedSeconds = Math.round(track.durationMs / 1000.0);
+        long candidateSeconds = Math.round(item.optDouble("duration", 0.0));
+        long difference = expectedSeconds > 0 && candidateSeconds > 0
+                ? Math.abs(expectedSeconds - candidateSeconds) : 0L;
+
+        if (!versionFallback && expectedSeconds > 0 && candidateSeconds > 0
+                && difference > 6L) return -1;
+        // A remixed version may be longer, but a wildly different duration is not
+        // reliable evidence that the original recording is the same song.
+        if (versionFallback && expectedSeconds > 0 && candidateSeconds > 0
+                && difference > 90L) return -1;
+        if (artistUnknown && (expectedSeconds <= 0 || candidateSeconds <= 0
+                || difference > 3L)) return -1;
+
+        int score = 1000;
+        if (!artistUnknown && candidateArtist.equals(wantedArtist)) score += 300;
+        if (expectedSeconds > 0 && candidateSeconds > 0) {
+            score += Math.max(0, 120 - (int) Math.min(120L, difference) * 2);
+        }
+        if (versionFallback) score -= 100;
+        return score;
+    }
+
+    private static LyricsResult toResult(JSONObject item, boolean versionFallback) {
+        String synced = item.optString("syncedLyrics", "");
+        String plain = item.optString("plainLyrics", "");
+        long resultDuration = Math.round(item.optDouble("duration", 0.0) * 1000.0);
+        boolean durationConfirmed = resultDuration > 0L;
+        boolean sameDuration = durationConfirmed;
+        if (durationConfirmed) {
+            // The caller has already checked the allowed difference. Exact version
+            // matches are synchronized; base-version fallbacks are not.
+            sameDuration = !versionFallback;
+        }
+        String note = "";
+        if (versionFallback) {
+            if (!plain.isEmpty()) {
+                synced = "";
+            } else if (!synced.isEmpty()) {
+                plain = plainFromSynced(synced);
+                synced = "";
+            }
+            note = "Lirik dari versi dasar; sinkronisasi dimatikan agar tidak meleset.";
+        } else if (!sameDuration && !synced.isEmpty()) {
+            plain = plain.isEmpty() ? plainFromSynced(synced) : plain;
+            synced = "";
+            note = "Durasi rekaman berbeda; lirik ditampilkan tanpa sinkronisasi.";
+        }
+        return new LyricsResult(
+                item.optString("trackName", "Lirik"),
+                item.optString("artistName", ""),
+                synced,
+                plain,
+                resultDuration,
+                "LRCLIB",
+                note
+        );
+    }
+
+    public static LyricsResult fromImported(MusicTrack track, String content) {
+        if (track == null || content == null || content.trim().isEmpty()) return null;
+        String normalized = content.replace("\r\n", "\n").replace('\r', '\n').trim();
+        List<TimedLine> timed = parseSyncedLyrics(normalized);
+        if (!timed.isEmpty()) {
+            return new LyricsResult(track.title, track.artist, normalized, "",
+                    track.durationMs, "File lokal", "Lirik diimpor dari perangkat.");
+        }
+        return new LyricsResult(track.title, track.artist, "", normalized,
+                track.durationMs, "File lokal", "Teks lirik diimpor dari perangkat.");
+    }
+
+    public static boolean isMultiTrackMix(String title) {
+        return title != null && MULTI_TRACK_MIX.matcher(title.trim()).matches();
+    }
+
+    public static String baseTitleForVersion(String title) {
+        if (title == null) return "";
+        String base = VERSION_SUFFIX.matcher(title.trim()).replaceFirst("").trim();
+        return base.replaceAll("\\s+", " ");
+    }
+
     public static List<TimedLine> parseSyncedLyrics(String source) {
         List<TimedLine> lines = new ArrayList<>();
         if (source == null || source.trim().isEmpty()) return lines;
 
-        String[] rawLines = source.replace("\\r", "").split("\\n");
+        String[] rawLines = source.replace("\r", "").split("\n");
         for (String raw : rawLines) {
             Matcher matcher = TIMESTAMP.matcher(raw);
             List<Long> timestamps = new ArrayList<>();
@@ -101,53 +241,11 @@ public final class LyricsSource {
         return lines;
     }
 
-    private static boolean matches(MusicTrack track, JSONObject item) {
-        return matchScore(track, item) >= 0;
-    }
-
-    private static int matchScore(MusicTrack track, JSONObject item) {
-        String wantedTitle = normalize(track.title);
-        String candidateTitle = normalize(item.optString("trackName", ""));
-        if (wantedTitle.isEmpty() || !wantedTitle.equals(candidateTitle)) return -1;
-
-        String wantedArtist = normalize(track.artist);
-        String candidateArtist = normalize(item.optString("artistName", ""));
-        boolean artistUnknown = wantedArtist.isEmpty()
-                || wantedArtist.equals("unknown artist")
-                || wantedArtist.equals("unknown creator");
-        if (!artistUnknown) {
-            // Require a real artist credit. A title-only match can show lyrics
-            // from another artist's cover or remix, so it is deliberately rejected.
-            if (candidateArtist.isEmpty()) return -1;
-            if (!candidateArtist.equals(wantedArtist)
-                    && !candidateArtist.contains(wantedArtist)
-                    && !wantedArtist.contains(candidateArtist)) return -1;
-        }
-
-        long expectedSeconds = Math.round(track.durationMs / 1000.0);
-        long candidateSeconds = Math.round(item.optDouble("duration", 0.0));
-        long difference = expectedSeconds > 0 && candidateSeconds > 0
-                ? Math.abs(expectedSeconds - candidateSeconds) : 0L;
-        if (expectedSeconds > 0 && candidateSeconds > 0 && difference > 6L) return -1;
-        // When artist metadata is absent, duration must independently corroborate
-        // the match; otherwise lyrics for a same-title recording are too ambiguous.
-        if (artistUnknown && (expectedSeconds <= 0 || candidateSeconds <= 0 || difference > 3L)) {
-            return -1;
-        }
-        int score = 1000;
-        if (!artistUnknown && candidateArtist.equals(wantedArtist)) score += 300;
-        if (expectedSeconds > 0 && candidateSeconds > 0) score += Math.max(0, 120 - (int) difference * 20);
-        return score;
-    }
-
-    private static LyricsResult toResult(JSONObject item) {
-        return new LyricsResult(
-                item.optString("trackName", "Lirik"),
-                item.optString("artistName", ""),
-                item.optString("syncedLyrics", ""),
-                item.optString("plainLyrics", ""),
-                Math.round(item.optDouble("duration", 0.0) * 1000.0)
-        );
+    private static String plainFromSynced(String synced) {
+        List<TimedLine> lines = parseSyncedLyrics(synced);
+        List<String> text = new ArrayList<>();
+        for (TimedLine line : lines) if (!line.text.trim().isEmpty()) text.add(line.text.trim());
+        return String.join("\n", text);
     }
 
     private static String normalize(String value) {
@@ -164,8 +262,12 @@ public final class LyricsSource {
         catch (Exception ignored) { return 0L; }
     }
 
-    private static String encode(String value) throws Exception {
-        return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8.name());
+    private static String encode(String value) {
+        try {
+            return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8.name());
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     private static JSONObject getObject(String address) throws Exception {
@@ -185,7 +287,7 @@ public final class LyricsSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0 (lyrics lookup)");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.1 (lyrics lookup)");
         try {
             int status = connection.getResponseCode();
             if (status == HttpURLConnection.HTTP_NOT_FOUND) return null;
@@ -199,7 +301,7 @@ public final class LyricsSource {
                 String line;
                 while ((line = reader.readLine()) != null) {
                     body.append(line);
-                    if (body.length() > 2_000_000) {
+                    if (body.length() > MAX_RESPONSE_CHARS) {
                         throw new IllegalStateException("LRCLIB response is too large");
                     }
                 }
@@ -219,14 +321,18 @@ public final class LyricsSource {
         public final String syncedLyrics;
         public final String plainLyrics;
         public final long durationMs;
+        public final String source;
+        public final String note;
 
         LyricsResult(String title, String artist, String syncedLyrics,
-                     String plainLyrics, long durationMs) {
+                     String plainLyrics, long durationMs, String source, String note) {
             this.title = title == null ? "" : title;
             this.artist = artist == null ? "" : artist;
             this.syncedLyrics = syncedLyrics == null ? "" : syncedLyrics;
             this.plainLyrics = plainLyrics == null ? "" : plainLyrics;
             this.durationMs = Math.max(0L, durationMs);
+            this.source = source == null ? "" : source;
+            this.note = note == null ? "" : note;
         }
 
         public boolean hasLyrics() {
