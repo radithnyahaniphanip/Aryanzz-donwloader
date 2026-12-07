@@ -241,10 +241,10 @@ def wait_for_audius_result(title, artist, timeout=45):
             )
             normalized = normalize_match(subtree_text)
             has_title = any(variant and variant in normalized for variant in title_variants)
-            # The clickable row's content description carries complete title,
-            # artist and provider metadata even when the second visual line is
-            # temporarily below the screen edge.
-            if "audius" in normalized and wanted_artist in normalized and has_title:
+            # Search rows intentionally hide provider names. Their content
+            # description carries the complete title and artist without leaking
+            # the catalogue provider into the search menu.
+            if wanted_artist in normalized and has_title:
                 return node
         time.sleep(1)
     if last_root is not None:
