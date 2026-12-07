@@ -3826,7 +3826,10 @@ public final class MainActivity extends ComponentActivity {
                 controller == null ? 0L : controller.getCurrentPosition()) + AI_LYRICS_RETRY_MS};
         Runnable syncLyrics = new Runnable() {
             @Override public void run() {
-                if (!dialog.isShowing()) return;
+                if (activityDestroyed || !dialog.isShowing()) {
+                    if (dialog.isShowing()) dialog.dismiss();
+                    return;
+                }
                 if (currentTrack == null || !track.key().equals(currentTrack.key())) {
                     dialog.dismiss();
                     return;
