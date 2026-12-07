@@ -34,7 +34,7 @@ assert.ok(server.includes("function chooseVideoModel(input,entitlement)")&&
  "Separate media generation remains membership-gated.");
 assert.ok(!server.includes("unmeteredChat")&&!server.includes("freeMode")&&!server.includes("reserveFreeMessage(db,user.id)"),
  "Retired free-chat paths must not be reachable from the AI endpoint.");
-assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
+assert.ok(chatRoute.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:autoEffort.id})'));
 const client=read("public/ai-studio.js");
 assert.ok(!client.includes("data.unmetered")&&!client.includes("basicFree")&&!client.includes("Dasar gratis"));
 assert.ok(client.includes("60%")||client.includes("levelPercent"),"The seven paid reasoning levels must be visible.");
