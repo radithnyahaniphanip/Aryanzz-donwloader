@@ -36,7 +36,7 @@ public final class ShazamSource {
         for (MusicTrack track : apple) {
             if (track == null) continue;
             discovery.add(new MusicTrack(track.id, track.title, track.artist, track.album,
-                    track.artworkUrl, "", "shazam_chart", "", 0L, false,
+                    track.artworkUrl, "", "shazam_chart", track.sourceUrl, 0L, false,
                     provider + " · discovery only", "", "", ""));
         }
         return discovery;
@@ -53,7 +53,7 @@ public final class ShazamSource {
             }
             String provider = "Shazam Charts Indonesia · Apple Music";
             enriched.add(new MusicTrack(chartTrack.id, chartTrack.title, chartTrack.artist, "",
-                    match.artworkUrl, "", "shazam_chart", "", 0L, false,
+                    match.artworkUrl, "", "shazam_chart", match.sourceUrl, 0L, false,
                     provider + " · artwork metadata", "", "", ""));
         }
         return enriched;
