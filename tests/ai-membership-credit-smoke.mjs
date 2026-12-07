@@ -120,8 +120,14 @@ await retries.refund();assert.equal(await creditBalance(fake,"account-A"),WELCOM
 const inactiveCatalog=publicAiCatalog({active:false,tier:"free",period:null});
 assert.equal(inactiveCatalog.models.length,1);
 assert.equal(inactiveCatalog.models[0].id,"shiro");
-assert.equal(inactiveCatalog.models[0].unlocked,false,"Shiro must be locked without membership.");
-assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===false));
+assert.equal(inactiveCatalog.models[0].unlocked,true,"Shiro chat is available when Credits are present, without membership.");
+assert.equal(inactiveCatalog.models[0].creditOnly,true);
+assert.equal(inactiveCatalog.models[0].minPeriod,"free");
+assert.equal(inactiveCatalog.access.requiresMembership,false);
+assert.equal(inactiveCatalog.access.creditOnly,true);
+assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===true));
+assert.ok(inactiveCatalog.guides.every(g=>g.allowed===true));
+assert.equal(inactiveCatalog.costs.length,AI_EFFORTS.length);
 assert.equal(profileOf("ary22"),null,"The free ARYANZZ 2.2 profile is retired.");
 assert.equal(BASIC_EFFORT,null,"There is no free/basic reasoning mode.");
 assert.equal(featuredAiProfile({active:false,tier:"free",period:null}),null);
@@ -181,7 +187,9 @@ assert.equal(priceForAI(profileOf("astrarail"),effortOf("hard-extreme"),"image")
 
 assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false,
- "No chat effort is available without an active membership.");
+ "Credit-only access must be explicitly granted by the chat route.");
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false,creditOnly:true}),true,
+ "Topux Shiro chat is available when Credits are used without membership.");
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),true);
 assert.equal(canUseChatEffort(profileOf("arzrall"),effortOf("low"),{active:true,period:"weekly",tier:"starter"}),false,
  "A Starter account cannot access the Pro execution profile.");
@@ -190,8 +198,13 @@ const aiServer=read("src/ai-studio.js"),aiBrowser=read("public/ai-studio.js"),
  membershipBrowser=read("public/membership-ui.js"),membershipStore=read("src/membership-store.js");
 assert.equal(aiServer.split('const selection=chooseModel(body,membership,{autoEffort:"high"});').length-1,3,
  "Image, voice and music must validate the selected Shiro profile");
-assert.ok(aiServer.includes("chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})"));
-assert.ok(aiServer.includes("if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)"));
+const chatRoute=aiServer.slice(aiServer.indexOf('if(path==="/api/ai/chat"'),aiServer.indexOf('if(path==="/api/ai/image"'));
+assert.ok(chatRoute.includes("const chatEntitlement=chatEntitlementFor(membership)"));
+assert.ok(chatRoute.includes("chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:autoEffort.id})"));
+assert.ok(!chatRoute.includes("membershipRequired(),403"),"Shiro chat must not require an active subscription.");
+assert.ok(aiServer.includes("function chooseVideoModel(input,entitlement)"));
+assert.ok(aiServer.includes("if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired()"),
+ "Image, voice, music and video generation retain their separate membership gate.");
 assert.ok(!aiServer.includes("unmeteredChat")&&!aiServer.includes("freeMode"));
 assert.ok(aiServer.includes('const {profile,effort}=selection;'),
  "Media must use an authorized selected ARYANZZ model");
