@@ -2651,12 +2651,20 @@ public final class MainActivity extends ComponentActivity {
 
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
+        if (controller == null || !controller.isPlaying()) {
+            toast("Putar lagu dan tunggu bagian vokal terdengar.");
+            return;
+        }
+        if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
+            toast("AI Lyrics sedang mendengarkan dan menganalisis lagu.");
+            return;
+        }
         MusicTrack track = currentTrack;
 
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
             new AlertDialog.Builder(this).setTitle("Analisis audio AI")
-                    .setMessage("AI Lyrics akan menganalisis cuplikan sekitar 10 detik dari audio yang sedang diputar melalui Cloudflare Workers AI. Saat panel lirik terbuka, cuplikan berikutnya juga dianalisis berkala agar lirik remix dapat mengikuti bagian vokal berikutnya. Aplikasi tidak meminta akses mikrofon dan tidak menyimpan cuplikan sebagai file permanen.")
+                    .setMessage("Dengan persetujuanmu, AI Lyrics dapat mendengarkan lagu hingga 5 menit. Aplikasi mengirim cuplikan audio 15 detik secara berkala (sekitar setiap 10 detik), bukan satu rekaman 5 menit. Audio hanya disimpan sementara di memori, tidak menggunakan mikrofon, dan tidak ditulis ke file.")
                     .setPositiveButton("Setuju & lanjutkan", (dialog, which) -> {
                         privacy.edit().putBoolean("ai_lyrics_audio_consent", true).apply();
                         showLyrics();
@@ -2664,82 +2672,129 @@ public final class MainActivity extends ComponentActivity {
                     .setNegativeButton("Batal", null).show();
             return;
         }
-
-        byte[] audioWav = MusicAudioCaptureProcessor.snapshotWav(10);
-        if (audioWav == null) {
-            if (controller != null && controller.isPlaying() && !aiLyricsPending) {
-                aiLyricsPending = true;
-                toast("AI sedang mendengarkan 10 detik audio…");
-                io.execute(() -> {
-                    byte[] captured = null;
-                    long deadline = System.currentTimeMillis() + 12000L;
-                    while (!activityDestroyed && System.currentTimeMillis() < deadline) {
-                        captured = MusicAudioCaptureProcessor.snapshotWav(10);
-                        if (captured != null) break;
-                        try { Thread.sleep(350L); }
-                        catch (InterruptedException interrupted) {
-                            Thread.currentThread().interrupt();
-                            break;
-                        }
-                    }
-                    byte[] finalAudio = captured;
-                    main.post(() -> {
-                        aiLyricsPending = false;
-                        if (activityDestroyed || isFinishing() || isDestroyed()
-                                || currentTrack == null || !track.key().equals(currentTrack.key())) return;
-                        if (finalAudio == null) {
-                            new AlertDialog.Builder(this).setTitle("AI Lyrics")
-                                    .setMessage("Belum terkumpul 10 detik audio yang stabil. Pastikan lagu terus diputar, lalu coba lagi.")
-                                    .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
-                                    .setNegativeButton("Tutup", null).show();
-                            return;
-                        }
-                        startAiLyricsRecognition(track, finalAudio);
-                    });
-                });
-                return;
-            }
-            new AlertDialog.Builder(this).setTitle("AI Lyrics")
-                    .setMessage("Putar lagu selama 10 detik dan tunggu bagian vokal terdengar. AI membutuhkan cuplikan audio yang sedang diputar untuk mencocokkan lirik.")
-                    .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
-                    .setNegativeButton("Tutup", null).show();
-            return;
-        }
-        startAiLyricsRecognition(track, audioWav);
+        startAiLyricsListeningSession(track);
     }
 
-    private void startAiLyricsRecognition(MusicTrack track, byte[] audioWav) {
-        if (track == null || audioWav == null) return;
+    private void startAiLyricsListeningSession(MusicTrack track) {
+        if (track == null || controller == null || !controller.isPlaying()) return;
+        MusicAudioCaptureProcessor.startCaptureSession(AI_LYRICS_SESSION_MS);
+        final long sessionId = ++aiLyricsSessionId;
+        aiSessionTransferred = false;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("AI Lyrics · " + track.title)
+                .setMessage("AI sedang mendengarkan hingga 5 menit. Kumpulkan 15 detik audio; analisis akan diulang otomatis setiap sekitar 10 detik sampai lirik cocok atau sesi selesai.")
+                .setNegativeButton("Berhenti", (ignored, which) -> stopAiLyricsSession(sessionId))
+                .create();
+        dialog.setOnCancelListener(ignored -> stopAiLyricsSession(sessionId));
+        dialog.setOnDismissListener(ignored -> {
+            if (sessionId == aiLyricsSessionId && !aiSessionTransferred) {
+                stopAiLyricsSession(sessionId);
+            }
+        });
+        aiListeningDialog = dialog;
+        dialog.show();
+        scheduleAiLyricsSample(track, sessionId, 500L);
+    }
+
+    private boolean isAiLyricsSessionCurrent(long sessionId, MusicTrack track) {
+        return !activityDestroyed && sessionId == aiLyricsSessionId
+                && currentTrack != null && track.key().equals(currentTrack.key())
+                && aiListeningDialog != null && aiListeningDialog.isShowing();
+    }
+
+    private void scheduleAiLyricsSample(MusicTrack track, long sessionId, long delayMs) {
+        if (aiListeningRetry != null) main.removeCallbacks(aiListeningRetry);
+        aiListeningRetry = () -> {
+            if (!isAiLyricsSessionCurrent(sessionId, track)) return;
+            if (!MusicAudioCaptureProcessor.isCaptureSessionActive()) {
+                stopAiLyricsSession(sessionId);
+                toast("Sesi AI Lyrics 5 menit selesai. Tekan AI Lyrics lagi untuk memulai sesi baru.");
+                return;
+            }
+            byte[] audioWav = MusicAudioCaptureProcessor.snapshotWav(AI_LYRICS_SAMPLE_SECONDS);
+            if (audioWav == null) {
+                aiListeningDialog.setMessage("AI sedang mengumpulkan audio yang sedang diputar. Tunggu sampai 15 detik vokal terkumpul; sesi dapat berjalan hingga 5 menit.");
+                scheduleAiLyricsSample(track, sessionId, 1000L);
+                return;
+            }
+            startAiLyricsRecognition(track, audioWav, sessionId);
+        };
+        main.postDelayed(aiListeningRetry, Math.max(0L, delayMs));
+    }
+
+    private void stopAiLyricsSession(long sessionId) {
+        if (sessionId != aiLyricsSessionId) return;
+        aiLyricsSessionId++;
+        aiLyricsPending = false;
+        if (aiListeningRetry != null) {
+            main.removeCallbacks(aiListeningRetry);
+            aiListeningRetry = null;
+        }
+        MusicAudioCaptureProcessor.stopCaptureSession();
+        AlertDialog dialog = aiListeningDialog;
+        aiListeningDialog = null;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+    }
+
+    private void startAiLyricsRecognition(MusicTrack track, byte[] audioWav, long sessionId) {
+        if (track == null || audioWav == null || aiLyricsPending
+                || !isAiLyricsSessionCurrent(sessionId, track)) return;
+        aiLyricsPending = true;
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
-        long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(10);
+        long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
         long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
-        toast("AI Lyrics sedang mencocokkan vokal dengan katalog…");
+        aiListeningDialog.setMessage("AI sedang menganalisis 15 detik audio, mengenali vokal, lalu mencocokkan lirik dan identitas artis…");
         io.execute(() -> {
             LyricsSource.LyricsResult result = null;
-            String failure = "";
+            Exception failure = null;
             try {
                 result = LyricsSource.findWithAi(track, audioWav, sampleStartMs);
-                if (result == null || !result.hasLyrics()) {
-                    failure = "AI belum menemukan lirik yang cocok untuk rekaman ini.";
-                }
             } catch (Exception error) {
+                failure = error;
                 Log.w(TAG, "AI lyrics recognition failed for " + track.title, error);
-                failure = error.getMessage() == null
-                        ? "AI Lyrics belum dapat mengenali bagian audio ini." : error.getMessage();
             }
             LyricsSource.LyricsResult finalResult = result;
-            String finalFailure = failure;
+            Exception finalFailure = failure;
             main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
-                if (finalResult == null || !finalResult.hasLyrics()) {
-                    new AlertDialog.Builder(this).setTitle("AI Lyrics · " + track.title)
-                            .setMessage(finalFailure + "\n\nCoba lagi saat vokal terdengar jelas. AI tidak akan menampilkan tebakan lirik yang belum cocok.")
-                            .setPositiveButton("Analisis ulang", (dialog, which) -> showLyrics())
-                            .setNegativeButton("Tutup", null).show();
+                aiLyricsPending = false;
+                if (!isAiLyricsSessionCurrent(sessionId, track)) return;
+                if (finalResult != null && finalResult.hasLyrics()) {
+                    aiSessionTransferred = true;
+                    AlertDialog progress = aiListeningDialog;
+                    aiListeningDialog = null;
+                    if (progress != null && progress.isShowing()) progress.dismiss();
+                    if (!"ai-snippet".equals(finalResult.syncMode)) {
+                        MusicAudioCaptureProcessor.stopCaptureSession();
+                    }
+                    showLyricsDialog(track, finalResult);
                     return;
                 }
-                showLyricsDialog(track, finalResult);
+
+                String message = finalFailure == null || finalFailure.getMessage() == null
+                        ? "Bagian audio ini belum cocok dengan lirik katalog." : finalFailure.getMessage();
+                boolean retry = true;
+                long retryMs = AI_LYRICS_RETRY_MS;
+                if (finalFailure instanceof LyricsSource.LyricsException) {
+                    LyricsSource.LyricsException typed = (LyricsSource.LyricsException) finalFailure;
+                    retry = typed.shouldRetry();
+                    if (typed.statusCode == 429) retryMs = Math.max(AI_LYRICS_RETRY_MS, typed.retryAfterMs);
+                    else if (typed.statusCode >= 500) retryMs = 15000L;
+                }
+                if (message.toLowerCase(Locale.ROOT).contains("dj set")
+                        || message.toLowerCase(Locale.ROOT).contains("mashup multi-lagu")) {
+                    retry = false;
+                }
+                if (!MusicAudioCaptureProcessor.isCaptureSessionActive()) retry = false;
+                if (retry) {
+                    aiListeningDialog.setMessage(message + "\n\nAI tetap mendengarkan dan akan mencoba bagian vokal berikutnya secara otomatis. Sesi maksimal 5 menit.");
+                    scheduleAiLyricsSample(track, sessionId, retryMs);
+                } else {
+                    stopAiLyricsSession(sessionId);
+                    new AlertDialog.Builder(this).setTitle("AI Lyrics · " + track.title)
+                            .setMessage(message + "\n\nLirik yang belum terverifikasi tidak akan ditampilkan.")
+                            .setPositiveButton("Coba lagi", (dialog, which) -> main.post(this::showLyrics))
+                            .setNegativeButton("Tutup", null).show();
+                }
             });
         });
     }
@@ -2836,7 +2891,7 @@ public final class MainActivity extends ComponentActivity {
         final int[] activeLine = {-2};
         final boolean[] aiBusy = {false};
         final long[] nextAiAnalysisAt = {Math.max(result.sampleEndMs,
-                controller == null ? 0L : controller.getCurrentPosition()) + 10000L};
+                controller == null ? 0L : controller.getCurrentPosition()) + AI_LYRICS_RETRY_MS};
         Runnable syncLyrics = new Runnable() {
             @Override public void run() {
                 if (!dialog.isShowing()) return;
@@ -2881,14 +2936,19 @@ public final class MainActivity extends ComponentActivity {
                     activeLine[0] = active;
                 }
 
+                if (aiSnippet && !MusicAudioCaptureProcessor.isCaptureSessionActive()) {
+                    toast("Sesi AI Lyrics 5 menit selesai. Tekan AI Lyrics lagi untuk melanjutkan.");
+                    dialog.dismiss();
+                    return;
+                }
                 if (aiSnippet && controller != null && controller.isPlaying()
                         && !aiBusy[0] && position >= nextAiAnalysisAt[0]) {
-                    byte[] nextAudio = MusicAudioCaptureProcessor.snapshotWav(10);
-                    long nextDuration = MusicAudioCaptureProcessor.snapshotDurationMs(10);
+                    byte[] nextAudio = MusicAudioCaptureProcessor.snapshotWav(AI_LYRICS_SAMPLE_SECONDS);
+                    long nextDuration = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
                     if (nextAudio != null && nextDuration >= 6000L) {
                         long sampleStart = Math.max(0L, position - nextDuration);
                         aiBusy[0] = true;
-                        nextAiAnalysisAt[0] = position + 10000L;
+                        nextAiAnalysisAt[0] = position + AI_LYRICS_RETRY_MS;
                         io.execute(() -> {
                             LyricsSource.LyricsResult update = null;
                             try {
@@ -2907,7 +2967,7 @@ public final class MainActivity extends ComponentActivity {
                                         LyricsSource.parseSyncedLyrics(finalUpdate.syncedLyrics),
                                         timedLines, lyricViews);
                                 if (finalUpdate.sampleEndMs > 0L) {
-                                    nextAiAnalysisAt[0] = finalUpdate.sampleEndMs + 10000L;
+                                    nextAiAnalysisAt[0] = finalUpdate.sampleEndMs + AI_LYRICS_RETRY_MS;
                                 }
                             });
                         });
@@ -2918,7 +2978,10 @@ public final class MainActivity extends ComponentActivity {
                 main.postDelayed(this, 250);
             }
         };
-        dialog.setOnDismissListener(ignored -> main.removeCallbacks(syncLyrics));
+        dialog.setOnDismissListener(ignored -> {
+            main.removeCallbacks(syncLyrics);
+            stopAiLyricsSession(aiLyricsSessionId);
+        });
         dialog.setOnShowListener(ignored -> main.post(syncLyrics));
         dialog.show();
     }
