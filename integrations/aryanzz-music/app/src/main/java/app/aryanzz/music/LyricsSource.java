@@ -206,7 +206,7 @@ public final class LyricsSource {
                 item.optString("artistName", ""),
                 synced, plain,
                 Math.max(0L, item.optLong("duration", 0L)) * 1000L,
-                "LRCLIB", note, true, 0,
+                "LRCLIB", note, false, 0,
                 synced.trim().isEmpty() ? "plain" : "provider", 0L);
     }
 
