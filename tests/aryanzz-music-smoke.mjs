@@ -6,6 +6,13 @@ const read = path => readFileSync(new URL(path, base), "utf8");
 const gradle = read("app/build.gradle");
 const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
+const genreBlock = main.match(/String\\[\\]\\[\\] genres = \\{([\\s\\S]*?)\\n        };\\s*\\n        int\\[\\] genreColors = \\{([\\s\\S]*?)\\n        };/);
+assert.ok(genreBlock, "Home page genre labels and colors must be declared together.");
+const genreCount = (genreBlock[1].match(/\\{\\s*"/g) || []).length;
+const genreColorCount = (genreBlock[2].match(/Color\\.rgb\\(/g) || []).length;
+assert.ok(genreColorCount >= genreCount,
+  "Every home page genre tile needs a matching color (" + genreCount + " genres, " + genreColorCount + " colors).");
+
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
