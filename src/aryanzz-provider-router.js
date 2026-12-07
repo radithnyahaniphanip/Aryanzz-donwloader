@@ -81,11 +81,12 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
   ["aryanzz","groq","gemini","xai","openrouter","openai","anthropic"];
  return order.find(p=>available[p]&&(p==="aryanzz"||allowExternal)&&(!allowed||allowed.includes(p)))||null;
 }
-// The internal Shiro route is available to any authenticated account with Credits.
-// External API providers remain restricted to active membership or verified owner access.
-export function allowedChatProviders(env,user,membership){
+// The internal Shiro route is available to credit-only accounts only when a caller
+// explicitly identifies the request as Shiro chat/settings. Other AI surfaces keep
+// the original membership/owner entitlement gate.
+export function allowedChatProviders(env,user,membership,{creditOnlyChat=false}={}){
  const st=providerStatus(env);
- if(!canUseExternal(user,membership))return st.aryanzz?["aryanzz"]:[];
+ if(!canUseExternal(user,membership))return creditOnlyChat&&st.aryanzz?["aryanzz"]:[];
  return ["aryanzz","openai","anthropic","groq","gemini","xai","openrouter"].filter(id=>st[id]);
 }
 export const externalImageAvailable=env=>env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&
