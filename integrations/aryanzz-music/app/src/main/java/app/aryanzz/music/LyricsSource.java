@@ -116,7 +116,8 @@ public final class LyricsSource {
                     json.optString("note", ""),
                     true,
                     json.optInt("matchScore", 0),
-                    json.optString("syncMode", "plain")
+                    json.optString("syncMode", "plain"),
+                    json.optLong("sampleEndMs", sampleStartMs)
             );
         } finally {
             connection.disconnect();
@@ -167,10 +168,11 @@ public final class LyricsSource {
         public final boolean verified;
         public final int matchScore;
         public final String syncMode;
+        public final long sampleEndMs;
 
         LyricsResult(String title, String artist, String syncedLyrics,
                      String plainLyrics, long durationMs, String source, String note,
-                     boolean verified, int matchScore, String syncMode) {
+                     boolean verified, int matchScore, String syncMode, long sampleEndMs) {
             this.title = title == null ? "" : title;
             this.artist = artist == null ? "" : artist;
             this.syncedLyrics = syncedLyrics == null ? "" : syncedLyrics;
@@ -181,6 +183,7 @@ public final class LyricsSource {
             this.verified = verified;
             this.matchScore = Math.max(0, Math.min(100, matchScore));
             this.syncMode = syncMode == null ? "plain" : syncMode;
+            this.sampleEndMs = Math.max(0L, sampleEndMs);
         }
 
         public boolean hasLyrics() {
