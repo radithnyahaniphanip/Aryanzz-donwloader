@@ -472,7 +472,7 @@ export async function handleAIStudio(request,env){
    qaVision:membership.testOnly?await qaAiActionAllowance(db,user.id,"image"):null,
    free,catalog:publicAiCatalog(membership),
    moderation:await aiModerationState(db,user.id),profileModeration:await shiroProfileState(db,user.id),
-   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
+   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Chat Shiro dapat digunakan tanpa membership aktif selama saldo Credits mencukupi. Saldo berasal dari bonus akun atau kredit paket yang telah dibayar; pembelian Credits terpisah belum diaktifkan."});
  }
  if(path==="/api/ai/profile"&&request.method==="GET"){
   const [persona,membership]=await Promise.all([personaFor(db,user.id),memberForMode(db,user,{})]);
