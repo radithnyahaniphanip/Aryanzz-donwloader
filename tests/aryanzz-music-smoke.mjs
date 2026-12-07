@@ -57,7 +57,10 @@ assert.ok(main.includes('Auralys · Burnt Orange'));
 assert.ok(main.includes("loadAppearancePreferences();")
   && main.includes('prefs.getInt("ui_accent", ACCENT)')
   && main.includes('putBoolean("mini_waveform", miniWaveformEnabled)')
-  && main.includes("playing && miniWaveformEnabled"),
+  && main.includes("playing && miniWaveformEnabled")
+  && main.includes("grid_cell_size")
+  && main.includes("display_scale_percent")
+  && main.includes("show_auto_liked"),
   "Auralys appearance preferences must load before shell creation and persist across launches.");
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
@@ -273,7 +276,7 @@ assert.ok(main.includes("downloadAndInstallMusicUpdate"));
 assert.ok(main.includes("pendingMusicUpdateApk"));
 assert.ok(!main.includes("addOpenverseSourceFilters(view)"));
 assert.ok(!main.includes('serifText("Di perangkat"'));
-assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio"'));
+assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "Lirik tersinkronisasi · AI Lyrics jika belum tersedia"'));
 assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActionBar)')
   && main.includes('dialog.setOnDismissListener(ignored ->')
   && main.includes('main.removeCallbacks(syncLyrics)')
@@ -284,8 +287,10 @@ assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActio
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
 assert.ok(main.includes("private void showLyrics()")
-  && main.includes("lyrics.setOnClickListener(v -> showLyrics())"),
-  "The Now Playing lyrics action must launch the AI Lyrics listening flow.");
+  && main.includes("private void showLyricsForTrack(MusicTrack track, boolean autoOpen)")
+  && main.includes("lyrics.setOnClickListener(v -> showLyricsForTrack(currentTrack, true))")
+  && main.includes("lyricsAutoOpen"),
+  "Now Playing must open catalogue lyrics automatically and retain AI Lyrics as the fallback.");
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("implements AudioProcessor"));
 assert.ok(audioCapture.includes("inputBuffer.slice()")
@@ -308,7 +313,11 @@ assert.ok(lyrics.includes('BuildConfig.MUSIC_API_BASE_URL + "/api/music/lyrics-a
   && !lyrics.includes("https://aryanzz-donwloader.aryanz.workers.dev/api/music/lyrics-ai"),
   "AI Lyrics must use the configured API origin so private QA APKs can target a preview Worker.");
 assert.ok(lyrics.includes('setRequestProperty("Content-Type", "audio/wav")')
-  && lyrics.includes("findWithAi"));
+  && lyrics.includes("findWithAi")
+  && lyrics.includes("findByMetadata")
+  && lyrics.includes("https://lrclib.net/api/")
+  && lyrics.includes("isExactCatalogMatch"),
+  "The lyrics screen must first look up exact LRCLIB metadata and only use AI audio matching as fallback.");
 assert.ok(lyrics.includes("sampleEndMs"));
 assert.doesNotMatch(lyrics, /fromImported|Impor LRC\/TXT/);
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
@@ -370,8 +379,11 @@ assert.ok(wikimedia.includes("iiprop=url%7Cextmetadata"));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
 assert.ok(track.includes("return streamUrl;"));
 assert.ok(!track.includes("aryanzz-ytmusic://"));
-assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)"));
-assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)"));
+assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)")
+  && main.includes("private final ExecutorService lyricsIo = Executors.newSingleThreadExecutor()"));
+assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)")
+  && main.includes("private final ExecutorService artworkFallbackIo = Executors.newFixedThreadPool(2)")
+  && main.includes("artworkFallbackIo.execute(() -> {"));
 assert.ok(main.includes("cancelSearchTasks()"));
 assert.ok(main.includes("searchResultsAutoScrolled"));
 assert.ok(main.includes("safeArtworkHost(address)"));
