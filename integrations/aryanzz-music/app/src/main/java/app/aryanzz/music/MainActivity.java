@@ -1166,37 +1166,6 @@ public final class MainActivity extends ComponentActivity {
         return card;
     }
 
-    private void addCollectionRows(LinearLayout target, List<MusicCollection> collections, int limit) {
-        for (int i = 0; i < Math.min(limit, collections.size()); i++) {
-            MusicCollection collection = collections.get(i);
-            LinearLayout item = row();
-            item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(9), dp(8), dp(10), dp(8));
-            item.setBackground(outlined(PANEL, LINE, 15));
-            ImageView art = coverView(54);
-            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            item.addView(art);
-            loadArtwork(art, collection.artworkUrl);
-            LinearLayout meta = column();
-            meta.setPadding(dp(11), 0, dp(5), 0);
-            TextView title = text(collection.title, 13, TEXT, true);
-            title.setMaxLines(1);
-            String typeLabel = "album".equals(collection.type) ? "Album"
-                    : "artist".equals(collection.type) ? "Artis" : "Playlist";
-            TextView subtitle = text(typeLabel + (collection.subtitle.isEmpty()
-                    ? "" : " · " + collection.subtitle), 10, MUTED, false);
-            subtitle.setMaxLines(2);
-            meta.addView(title);
-            meta.addView(subtitle);
-            item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
-            item.addView(text("›", 23, ACCENT, true));
-            item.setOnClickListener(v -> openCollection(collection));
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.setMargins(0, dp(5), 0, 0);
-            target.addView(item, params);
-        }
-    }
-
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit) {
         List<MusicTrack> queue = new ArrayList<>();
         for (MusicTrack track : tracks) {
@@ -1389,36 +1358,10 @@ public final class MainActivity extends ComponentActivity {
                 collectionTracks.addAll(result);
                 for (MusicTrack track : result) trackIndex.put(track.key(), track);
                 selectedCollectionTitle = result.isEmpty()
-                        ? "Shazam Charts"
-                        : result.get(0).provider;
+                        ? "Chart Indonesia"
+                        : "Chart Indonesia · pilih lagu untuk mencari stream langsung";
                 showPage("search");
                 if (result.isEmpty()) toast("Shazam Charts belum dapat dimuat. Coba lagi nanti.");
-            });
-        });
-    }
-
-    private void openCollection(MusicCollection collection) {
-        if (collection == null) return;
-        toast("Memuat " + collection.title + "…");
-        io.execute(() -> {
-            List<MusicTrack> tracks;
-            try {
-                tracks = YouTubeMusicSource.getCollectionTracks(collection, 80);
-            } catch (Exception ignored) {
-                tracks = new ArrayList<>();
-            }
-            List<MusicTrack> finalTracks = tracks;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (finalTracks.isEmpty()) {
-                    toast("Lagu dalam koleksi ini belum dapat dimuat.");
-                    return;
-                }
-                collectionTracks.clear();
-                collectionTracks.addAll(finalTracks);
-                for (MusicTrack track : collectionTracks) trackIndex.put(track.key(), track);
-                selectedCollectionTitle = collection.title;
-                showPage("search");
             });
         });
     }
@@ -1612,8 +1555,8 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 6 && searchResults.isEmpty() && collectionResults.isEmpty()) {
-                toast("Belum ada hasil katalog yang cocok. Coba judul, artis, atau genre lain.");
+            if (completedSources[0] >= 4 && searchResults.isEmpty()) {
+                toast("Belum ada stream langsung yang cocok. Coba judul, artis, atau genre lain.");
             }
         });
     }
@@ -1625,8 +1568,6 @@ public final class MainActivity extends ComponentActivity {
         if ("openverse".equals(track.source)) return 2;
         if ("internet_archive".equals(track.source)) return 3;
         if ("wikimedia_commons".equals(track.source)) return 4;
-        if ("youtube_music".equals(track.source)) return 7;
-        if ("apple_catalog".equals(track.source)) return 8;
         return track.playableUrl().isEmpty() ? 9 : 5;
     }
 
