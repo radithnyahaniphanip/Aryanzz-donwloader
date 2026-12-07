@@ -75,6 +75,8 @@ jobs:
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
       - name: Verify published Music update channel and APK checksum
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: node tests/aryanzz-music-update-live-smoke.mjs
       - name: AI Lyrics recognition and alignment regression
         run: node tests/music-ai-lyrics-smoke.mjs
