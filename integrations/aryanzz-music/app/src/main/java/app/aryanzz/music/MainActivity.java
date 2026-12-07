@@ -591,17 +591,35 @@ public final class MainActivity extends ComponentActivity {
 
         addPersonalRecommendations(pageView);
 
-        addSection(pageView, "Trending playlists", "Playlist saya", () -> showPage("playlists"));
-        if (!djMixes.isEmpty()) {
-            addTrackShelf(pageView, new ArrayList<>(djMixes.subList(0, Math.min(16, djMixes.size()))));
-        } else if (!trending.isEmpty()) {
-            addTrackShelf(pageView, new ArrayList<>(trending.subList(0, Math.min(16, trending.size()))));
+        addSection(pageView, "Playlist kamu", "Lihat semua", () -> showPage("playlists"));
+        if (playlists.isEmpty()) {
+            pageView.addView(emptyCard("Buat playlist untuk mengelompokkan lagu pilihanmu."));
         } else {
-            pageView.addView(emptyCard(djMixesLoadComplete
-                    ? "Playlist dan DJ mix belum tersedia." : "Memuat playlist dan DJ mix…"));
+            int shown = 0;
+            for (Map.Entry<String, ArrayList<String>> entry : playlists.entrySet()) {
+                if (shown++ >= 4) break;
+                LinearLayout playlistCard = row();
+                playlistCard.setGravity(Gravity.CENTER_VERTICAL);
+                playlistCard.setPadding(dp(13), dp(12), dp(13), dp(12));
+                playlistCard.setBackground(outlined(PANEL, LINE, 17));
+                TextView glyph = text("♫", 24, accentColor, true);
+                playlistCard.addView(glyph, new LinearLayout.LayoutParams(dp(42), dp(42)));
+                LinearLayout meta = column();
+                meta.addView(text(entry.getKey(), 14, TEXT, true));
+                meta.addView(text(entry.getValue().size() + " lagu", 10, MUTED, false));
+                playlistCard.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+                playlistCard.addView(text("›", 23, MUTED, false));
+                LinearLayout.LayoutParams playlistParams = new LinearLayout.LayoutParams(-1, -2);
+                playlistParams.setMargins(0, dp(6), 0, 0);
+                pageView.addView(playlistCard, playlistParams);
+                playlistCard.setOnClickListener(v -> {
+                    selectedPlaylist = entry.getKey();
+                    showPage("playlists");
+                });
+            }
         }
 
-        addSection(pageView, "All Time Hits", "Charts", this::loadShazamCharts);
+        addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
         if (!trending.isEmpty()) {
             addTrackShelf(pageView, new ArrayList<>(trending.subList(0, Math.min(16, trending.size()))));
         } else {
