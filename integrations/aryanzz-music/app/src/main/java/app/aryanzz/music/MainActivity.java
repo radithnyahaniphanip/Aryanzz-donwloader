@@ -2974,6 +2974,7 @@ public final class MainActivity extends ComponentActivity {
                 ? buildAiSnippetLines(result.plainLyrics, parsedLines) : parsedLines;
         String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source
                 + (result.matchScore > 0 ? " · cocok " + result.matchScore + "%" : "");
+        String lyricsArtist = result.artist.isEmpty() ? track.artist : result.artist;
         if (timedLines.isEmpty() && !aiSnippet) {
             String plain = result.plainLyrics.isEmpty()
                     ? result.syncedLyrics : result.plainLyrics;
@@ -2988,7 +2989,7 @@ public final class MainActivity extends ComponentActivity {
             content.addView(body);
             ScrollView scrollLyrics = new ScrollView(this);
             scrollLyrics.addView(content);
-            new AlertDialog.Builder(this).setTitle("AI Lyrics" + sourceLabel + " · " + result.title)
+            new AlertDialog.Builder(this).setTitle("AI Lyrics" + sourceLabel + " · " + result.title + " — " + lyricsArtist)
                     .setView(scrollLyrics)
                     .setPositiveButton("Tutup", null)
                     .show();
@@ -3015,7 +3016,7 @@ public final class MainActivity extends ComponentActivity {
         scrollLyrics.addView(lyricColumn);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("AI Lyrics tersinkronisasi" + sourceLabel + " · " + result.title)
+                .setTitle("AI Lyrics tersinkronisasi" + sourceLabel + " · " + result.title + " — " + lyricsArtist)
                 .setView(scrollLyrics)
                 .setPositiveButton("Tutup", null)
                 .create();
