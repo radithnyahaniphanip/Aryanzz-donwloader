@@ -155,6 +155,8 @@ const nextRemixSection = await handleMusicAiLyrics(
 assert.equal(nextRemixSection.status, 200);
 const nextRemixJson = await nextRemixSection.json();
 assert.equal(nextRemixJson.syncMode, "ai-snippet");
+assert.equal(nextRemixJson.sampleStartMs, 40000);
+assert.equal(nextRemixJson.sampleEndMs, 46000);
 assert.match(nextRemixJson.syncedLyrics, /\[00:40\.\d{2}\]membawa harapan untuk kita/);
 
 const mismatch = await handleMusicAiLyrics(
