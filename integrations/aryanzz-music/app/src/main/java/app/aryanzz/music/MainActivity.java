@@ -220,6 +220,20 @@ public final class MainActivity extends ComponentActivity {
         showPage("home");
     }
 
+    @Override
+    protected void onStart() {
+        super.onStart();
+        startAmbientAnimations();
+        updatePlaybackAnimations();
+    }
+
+    @Override
+    protected void onStop() {
+        stopAmbientAnimations();
+        stopPlaybackAnimations();
+        super.onStop();
+    }
+
     private void buildShell() {
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
