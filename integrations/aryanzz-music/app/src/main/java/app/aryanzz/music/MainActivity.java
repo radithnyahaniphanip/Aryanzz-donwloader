@@ -3500,8 +3500,12 @@ public final class MainActivity extends ComponentActivity {
                         aiSongFingerprintMatched = true;
                         aiSongRecognitionAttempts = 3;
                     }
-                    boolean recognizedMetadataChanged = !finalLyricsTrack.title.equals(track.title)
-                            || !finalLyricsTrack.artist.equals(track.artist);
+                    MusicTrack displayedTrack = currentTrack;
+                    boolean recognizedMetadataChanged = displayedTrack == null
+                            || !finalLyricsTrack.title.equals(displayedTrack.title)
+                            || !finalLyricsTrack.artist.equals(displayedTrack.artist)
+                            || !finalLyricsTrack.album.equals(displayedTrack.album)
+                            || !finalLyricsTrack.artworkUrl.equals(displayedTrack.artworkUrl);
                     if (recognizedMetadataChanged) {
                         currentTrack = finalLyricsTrack;
                         trackIndex.put(finalLyricsTrack.key(), finalLyricsTrack);
