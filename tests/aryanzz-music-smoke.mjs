@@ -328,6 +328,9 @@ assert.ok(workflow.includes("aryanzz-music-playing.png"));
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
+assert.ok(wrangler.includes("[previews.ai]") && wrangler.includes('binding = "AI"')
+  && wrangler.includes('ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"'),
+  "The private Music Preview must expose Workers AI for AI Lyrics without inheriting production D1 or paid-provider bindings.");
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PROVIDER_AUTH_ENABLED = "false"'));
 assert.ok(worker.includes('import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";'));
 assert.ok(worker.includes('if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);'));
