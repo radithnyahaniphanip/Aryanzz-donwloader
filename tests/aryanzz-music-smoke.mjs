@@ -19,6 +19,7 @@ const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
+const updateManager = read("app/src/main/java/app/aryanzz/music/MusicUpdateManager.java");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
 const aiLyricsSecuritySmoke = readFileSync(new URL("../tests/music-ai-lyrics-security-smoke.mjs", import.meta.url), "utf8");
@@ -36,6 +37,7 @@ assert.ok(gradle.includes('project.findProperty("musicApiBaseUrl")')
 assert.ok(gradle.includes("media3-exoplayer") && gradle.includes("media3-session"));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes(".MusicPlaybackService"));
+assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES") && manifest.includes("FileProvider"));
 assert.ok(!manifest.includes("READ_MEDIA_AUDIO") && !manifest.includes("READ_EXTERNAL_STORAGE"));
 assert.ok(service.includes("extends MediaSessionService"));
 assert.ok(service.includes("new MediaSession.Builder"));
@@ -222,10 +224,17 @@ assert.ok(main.includes("artworkCache.put(address, result)"));
 assert.ok(main.includes("artworkIo.shutdownNow()"));
 
 assert.ok(main.includes("LyricsSource.findWithAi") && main.includes("parseSyncedLyrics"));
-assert.ok(main.includes("MusicAudioCaptureProcessor.snapshotWav(10)"));
-assert.ok(main.includes("snapshotDurationMs(10)") && main.includes("sampleStartMs"));
-assert.ok(main.includes("AI sedang mendengarkan 10 detik audio"));
+assert.ok(main.includes("MusicAudioCaptureProcessor.snapshotWav(AI_LYRICS_SAMPLE_SECONDS)"));
+assert.ok(main.includes("snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS)") && main.includes("sampleStartMs"));
+assert.ok(main.includes("AI sedang mengumpulkan audio yang sedang diputar"));
+assert.ok(main.includes("AI_LYRICS_SESSION_MS = 5L * 60L * 1000L"));
+assert.ok(main.includes("startCaptureSession(AI_LYRICS_SESSION_MS)"));
 assert.ok(main.includes("nextAiAnalysisAt") && main.includes("mergeAiSnippetAlignment"));
+assert.ok(main.includes("MusicUpdateManager.checkForUpdate(true)"));
+assert.ok(main.includes("downloadAndInstallMusicUpdate"));
+assert.ok(main.includes("pendingMusicUpdateApk"));
+assert.ok(!main.includes("addOpenverseSourceFilters(view)"));
+assert.ok(!main.includes('serifText("Di perangkat"'));
 assert.ok(main.includes("pill(\"AI Lyrics\""));
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
@@ -236,7 +245,9 @@ assert.ok(audioCapture.includes("inputBuffer.slice()")
   && audioCapture.includes("inputBuffer.position(inputBuffer.limit())")
   && !audioCapture.includes("output.put(inputBuffer)"),
  "Audio capture must be a zero-copy pass-through and must never copy a buffer onto itself.");
-assert.ok(audioCapture.includes("TARGET_SAMPLE_RATE = 16000") && audioCapture.includes("RING_SECONDS = 12"));
+assert.ok(audioCapture.includes("TARGET_SAMPLE_RATE = 16000") && audioCapture.includes("RING_SECONDS = 20"));
+assert.ok(audioCapture.includes("MAX_CAPTURE_SESSION_MS = 5L * 60L * 1000L"));
+assert.ok(audioCapture.includes("startCaptureSession") && audioCapture.includes("stopCaptureSession"));
 assert.ok(audioCapture.includes("snapshotWav")
   && audioCapture.includes("new byte[]{'R','I','F','F'}")
   && audioCapture.includes("new byte[]{'W','A','V','E'}"));
@@ -282,6 +293,12 @@ assert.ok(main.includes("showPlaybackSpeedDialog"));
 assert.ok(main.includes("showSleepTimerDialog"));
 assert.ok(main.includes("showVolumeDialog"));
 assert.ok(main.includes("private void showLicenseInfo"));
+assert.ok(updateManager.includes("api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases"));
+assert.ok(updateManager.includes("MessageDigest.getInstance(\"SHA-256\")"));
+assert.ok(updateManager.includes("verifyPackageAndSignature"));
+assert.ok(updateManager.includes("getApkContentsSigners"));
+assert.ok(updateManager.includes("FileProvider.getUriForFile"));
+assert.ok(updateManager.includes("canRequestPackageInstalls"));
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
 assert.ok(openverse.includes("license_url") && openverse.includes("foreign_landing_url"));
 assert.ok(openverse.includes("isCommerciallyUsableLicense")
