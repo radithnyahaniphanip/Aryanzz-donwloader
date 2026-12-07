@@ -69,13 +69,8 @@ jobs:
           set -eu
           artifact_ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk") | .id')"
           if [ -n "$artifact_ids" ]; then
-            while IFS= read -r artifact_id; do
-              [ -n "$artifact_id" ] || continue
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
-              echo "Deleted public APK artifact $artifact_id"
-            done <<EOF
-          $artifact_ids
-          EOF
+            printf '%s\n' "$artifact_ids" | xargs -r -P 12 -I {} gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/{}" >/dev/null
+            echo "Deleted existing public ARYANZZ Music APK artifacts."
           fi
 
   build-and-emulator-qa:
