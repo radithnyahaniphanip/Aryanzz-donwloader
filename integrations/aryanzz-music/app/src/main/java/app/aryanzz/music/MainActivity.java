@@ -97,7 +97,7 @@ public final class MainActivity extends ComponentActivity {
     private static final int MUTED = Color.rgb(151, 143, 132);
     private static final int ACCENT = Color.rgb(207, 107, 68);
     private static final int LINE = Color.rgb(66, 58, 50);
-    private int accentColor = accentColor;
+    private int accentColor = ACCENT;
     private String uiFont = "serif";
     private String lyricsFont = "serif";
     private int lyricsTextSize = 26;
@@ -2472,8 +2472,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void updatePlaybackAnimations() {
         boolean playing = controller != null && controller.isPlaying();
-        boolean showMiniWave = playing && miniPlayer != null
-                && miniPlayer.getVisibility() == View.VISIBLE;
+        boolean showMiniWave = playing && miniWaveformEnabled && miniWaveformView != null
+                && miniWaveformView.getVisibility() == View.VISIBLE
+                && miniPlayer != null && miniPlayer.getVisibility() == View.VISIBLE;
         boolean showFullVisualizer = playing && "now".equals(page);
         syncAnimatorList(miniVisualizerAnimations, showMiniWave);
         syncAnimatorList(visualizerAnimations, showFullVisualizer);
