@@ -57,7 +57,7 @@ const isSpokenWordItem = item => {
     item?.title,
     allStrings(item?.collection),
     allStrings(item?.subject)
-  ].join(" ").toLowerCase().replace(/[-\\s]+/g, "_");
+  ].join(" ").toLowerCase().replace(/[-\s]+/g, "_");
   return /librivox|audio_book|audiobook|podcast|spoken_word|lecture|speech|talk_radio/.test(combined);
 };
 let playable = null;
