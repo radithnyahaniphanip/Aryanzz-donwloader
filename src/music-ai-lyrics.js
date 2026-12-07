@@ -123,7 +123,7 @@ function longestCommonRun(left, right) {
 }
 
 function longestCommonSubsequence(left, right) {
-  if (!left.length || !right.length) return [];
+  if (!left.length || !right.length) return {words: [], rightPositions: []};
   const boundedRight = right.slice(0, 2500);
   const rows = Array.from({length: left.length + 1},
     () => new Uint16Array(boundedRight.length + 1));
@@ -134,12 +134,14 @@ function longestCommonSubsequence(left, right) {
         : Math.max(rows[i - 1][j], rows[i][j - 1]);
     }
   }
-  const matched = [];
+  const words = [];
+  const rightPositions = [];
   let i = left.length;
   let j = boundedRight.length;
   while (i > 0 && j > 0) {
     if (left[i - 1] === boundedRight[j - 1]) {
-      matched.push(left[i - 1]);
+      words.push(left[i - 1]);
+      rightPositions.push(j - 1);
       i--;
       j--;
     } else if (rows[i - 1][j] >= rows[i][j - 1]) {
@@ -148,19 +150,28 @@ function longestCommonSubsequence(left, right) {
       j--;
     }
   }
-  return matched.reverse();
+  return {
+    words: words.reverse(),
+    rightPositions: rightPositions.reverse()
+  };
 }
 
 function verifyTranscript(transcript, lyrics) {
   const heard = tokens(transcript);
   const printed = tokens(lyrics);
-  if (heard.length < 5 || printed.length < 5) return { verified: false, score: 0 };
-  // Whisper can miss a word or punctuation in a noisy mix. Use ordered word
-  // alignment rather than requiring one perfectly contiguous phrase.
-  const matched = longestCommonSubsequence(heard, printed);
+  if (heard.length < 6 || printed.length < 6) return { verified: false, score: 0 };
+  // Permit small Whisper omissions, but require a substantial, ordered phrase
+  // clustered within the actual lyric text rather than scattered common words.
+  const alignment = longestCommonSubsequence(heard, printed);
+  const matched = alignment.words;
   const ratio = matched.length / heard.length;
   const unique = new Set(matched).size;
-  const verified = matched.length >= 5 && ratio >= 0.25 && unique >= 4;
+  const first = alignment.rightPositions[0] ?? -1;
+  const last = alignment.rightPositions[alignment.rightPositions.length - 1] ?? -1;
+  const cohesion = first >= 0 && last >= first
+    ? matched.length / (last - first + 1) : 0;
+  const verified = matched.length >= 6 && ratio >= 0.30
+    && unique >= 5 && cohesion >= 0.40;
   return {
     verified,
     score: Math.max(0, Math.min(100, Math.round(ratio * 100))),
@@ -420,7 +431,7 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
     return respond({ ok: false, error: "Cuplikan audio harus berisi sedikitnya 6 detik WAV PCM." }, 400);
   }
   if (wav.dataBytes > MAX_AUDIO_DATA_BYTES) {
-    return respond({ ok: false, error: "Cuplikan audio tidak boleh lebih dari 12 detik." }, 413);
+    return respond({ ok: false, error: "Cuplikan audio tidak boleh lebih dari 15 detik." }, 413);
   }
 
   const ip = String(request.headers.get("cf-connecting-ip") || "unknown").slice(0, 64);
