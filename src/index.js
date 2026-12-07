@@ -6,6 +6,7 @@ import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
+import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
@@ -6544,6 +6545,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/donghua/"))return handleDonghuaApi(request,env);
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
+  if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
   if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
     const primary=await playlistApi(request,env);
