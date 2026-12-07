@@ -40,6 +40,8 @@ assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
 
 assert.ok(main.includes("private boolean isNativePlayableTrack(MusicTrack track)"));
+assert.ok(main.includes("List<MediaItem> replacementQueue") && main.includes("controller.setMediaItems(replacementQueue, failedIndex, 0L)"),
+  "A source fallback must preserve the rest of the user's playback queue.");
 assert.ok(main.includes("showProviderIntegrationInfo"));
 assert.ok(main.includes("ProviderPlaybackRegistry.playbackRequirement(track.source)"));
 assert.ok(main.includes('addProfileAction(view, "♫", "Layanan streaming"'));
