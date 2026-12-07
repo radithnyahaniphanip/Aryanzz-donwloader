@@ -737,9 +737,44 @@
   }
   async function fetchYoutubeTrackRanges(target,total,info,item,bar,progressText,progressMeta,label,base,span,speed){
     const chunkSize=1024*1024,count=Math.ceil(total/chunkSize),output=(()=>{try{return new Uint8Array(total)}catch{throw new Error("Ukuran komponen terlalu besar untuk memori HP. Pilih kualitas MP4 lebih rendah.")}})();
-    const prefix=downloadResumePrefix(info.url||"",item),networkPlan=socialNetworkPlan(Number(speed)||0),requested=Math.max(1,Math.min(5,Number(speed)||3)),concurrency=Math.max(1,Math.min(requested,networkPlan.automatic));
+    const prefix=downloadResumePrefix(info.url||"",item),networkPlan=socialNetworkPlan(Number(speed)||0),requested=Math.max(1,Math.min(5,Number(speed)||3)),concurrency=Math.max(1,Math.min(requested,networkPlan.automatic,3));
     let next=0,received=0,resumed=0,inFlight=0,failure=null;
     const startedAt=Date.now();
+    const fetchRangePart=async(start,end)=>{
+      const expected=end-start+1;
+      let response=null;
+      for(let attempt=0;attempt<3;attempt++){
+        response=await fetchWithHeaderTimeout(target,{headers:{Range:"bytes="+start+"-"+end},cache:"no-store"},45000);
+        if(response.status===206)break;
+        const status=response.status;
+        if(response.body)await response.body.cancel().catch(()=>{});
+        if(status===200)throw new Error("Server sumber tidak mendukung Range untuk mode paralel.");
+        if(![429,500,502,503,504].includes(status)||attempt===2)throw new Error("Rentang "+start+"-"+end+" ditolak (HTTP "+status+").");
+        await new Promise(resolve=>setTimeout(resolve,350*(attempt+1)));
+      }
+      if(!response||response.status!==206)throw new Error("Provider tidak mengembalikan rentang byte yang valid.");
+      const contentRange=response.headers.get("content-range")||"";
+      if(contentRange!=="bytes "+start+"-"+end+"/"+total)throw new Error("Rentang byte dari provider tidak cocok; unduhan dihentikan agar file tidak rusak.");
+      const reader=response.body?.getReader();
+      if(!reader)throw new Error("Browser tidak dapat membaca potongan unduhan.");
+      const part=new Uint8Array(expected);
+      let offset=0,accounted=0;
+      try{
+        while(true){
+          const result=await reader.read();if(result.done)break;
+          if(offset+result.value.byteLength>expected)throw new Error("Provider mengirim potongan lebih besar dari rentang yang diminta.");
+          part.set(result.value,offset);offset+=result.value.byteLength;inFlight+=result.value.byteLength;accounted+=result.value.byteLength;
+          updateDownloadProgress(bar,progressText,progressMeta,{stage:resumed?label+" · melanjutkan data tersimpan":label,received:received+inFlight,total,startedAt,base,span,target:"1 file "+String(item.ext||"media").toUpperCase()});
+        }
+        if(offset!==expected)throw new Error("Ukuran potongan unduhan tidak lengkap.");
+        inFlight-=accounted;
+        return part;
+      }catch(error){
+        inFlight=Math.max(0,inFlight-accounted);
+        await reader.cancel().catch(()=>{});
+        throw error;
+      }
+    };
     const worker=async()=>{
       while(!failure){
         const index=next++;if(index>=count)return;
@@ -747,26 +782,19 @@
         try{
           let part=await readDownloadChunk(key);
           if(!part||part.byteLength!==expected){
-            const response=await fetchWithHeaderTimeout(target,{headers:{Range:"bytes="+start+"-"+end},cache:"no-store"},45000);
-            if(response.status!==206){
-              if(response.body)await response.body.cancel().catch(()=>{});
-              if(response.status===200)throw new Error("Server sumber tidak mendukung Range untuk mode paralel.");
-              throw new Error("Potongan "+(index+1)+"/"+count+" ditolak (HTTP "+response.status+").");
+            try{
+              part=await fetchRangePart(start,end);
+            }catch(error){
+              const status=Number(String(error?.message||"").match(/HTTP\s*(\d+)/i)?.[1]||0);
+              if(![429,500,502,503,504].includes(status))throw error;
+              const fallbackChunk=256*1024;
+              part=new Uint8Array(expected);
+              for(let subStart=start;subStart<=end;subStart+=fallbackChunk){
+                const subEnd=Math.min(end,subStart+fallbackChunk-1);
+                const subPart=await fetchRangePart(subStart,subEnd);
+                part.set(subPart,subStart-start);
+              }
             }
-            const contentRange=response.headers.get("content-range")||"";
-            if(contentRange!=="bytes "+start+"-"+end+"/"+total)throw new Error("Rentang byte dari provider tidak cocok; unduhan dihentikan agar file tidak rusak.");
-            const reader=response.body?.getReader();
-            if(!reader)throw new Error("Browser tidak dapat membaca potongan unduhan.");
-            part=new Uint8Array(expected);
-            let offset=0;
-            while(true){
-              const result=await reader.read();if(result.done)break;
-              if(offset+result.value.byteLength>expected){await reader.cancel().catch(()=>{});throw new Error("Provider mengirim potongan lebih besar dari rentang yang diminta.");}
-              part.set(result.value,offset);offset+=result.value.byteLength;inFlight+=result.value.byteLength;
-              updateDownloadProgress(bar,progressText,progressMeta,{stage:resumed?label+" · melanjutkan data tersimpan":label,received:received+inFlight,total,startedAt,base,span,target:"1 file "+String(item.ext||"media").toUpperCase()});
-            }
-            if(offset!==expected)throw new Error("Ukuran potongan unduhan tidak lengkap.");
-            inFlight-=expected;
             const saved=await writeDownloadChunk(key,part);
             if(!saved)progressMeta.textContent="Penyimpanan sementara HP tidak tersedia. Biarkan tab tetap terbuka sampai selesai.";
           }else resumed+=expected;
@@ -840,7 +868,37 @@
       if(check.ok&&check.status===206&&total>0){
         if(total>maxBytes)throw new Error(label+" berukuran "+formatDownloadSize(total)+" dan melewati batas aman memori perangkat. Coba kualitas lebih rendah.");
         try{return await fetchYoutubeTrackRanges(transferTarget,total,info,effectiveItem,bar,progressText,progressMeta,label,base,span,speed);}
-        catch(error){if(!/tidak mendukung Range/i.test(String(error.message||error)))throw error;}
+        catch(workerRangeError){
+          if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+          const alreadyUsingBrowser=transferTarget.includes("/api/youtube/hybrid/browser-file");
+          // A 16-byte Worker preflight does not prove that every later GoogleVideo
+          // range can be fetched from Cloudflare egress. If a later range returns
+          // 5xx/403, retry the same validated source through the phone's network
+          // using the installed Service Worker, sequentially to reduce CDN throttling.
+          if(!alreadyUsingBrowser&&await waitForServiceWorkerController()){
+            const query=new URLSearchParams(transferTarget.split("?")[1]||"");
+            const browserTarget="/api/youtube/hybrid/browser-file?"+query.toString();
+            progressText.textContent="Mengalihkan stream ke jaringan HP…";
+            progressMeta.textContent="Koneksi server terputus pada potongan media. ARYANZZ mencoba sumber yang sama melalui Chrome.";
+            try{
+              const browserProbe=await fetch(browserTarget,{headers:{Range:"bytes=0-63"},cache:"no-store",signal:downloadTimeoutSignal(15000)});
+              if(browserProbe.status!==206){
+                const detail=await browserProbe.json().catch(()=>({}));
+                await browserProbe.body?.cancel().catch(()=>{});
+                throw new Error(detail.error||"Jalur jaringan HP tidak mendukung Range (HTTP "+browserProbe.status+").");
+              }
+              const range=String(browserProbe.headers.get("content-range")||"").match(/^bytes\s+0-(\d+)\/(\d+)$/i);
+              const prefix=new Uint8Array(await browserProbe.arrayBuffer());
+              if(!range||Number(range[2])!==total||!directMediaSignatureMatches(prefix,item.ext))
+                throw new Error("Pemeriksaan awal stream melalui jaringan HP tidak cocok dengan file sumber.");
+              return await fetchYoutubeTrackRanges(browserTarget,total,info,effectiveItem,bar,progressText,progressMeta,label,base,span,1);
+            }catch(browserRangeError){
+              if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+              throw new Error(String(workerRangeError?.message||workerRangeError).slice(0,180)+" · Jalur HP: "+String(browserRangeError?.message||browserRangeError).slice(0,180));
+            }
+          }
+          if(!/tidak mendukung Range/i.test(String(workerRangeError.message||workerRangeError)))throw workerRangeError;
+        }
       }
     }catch(error){
       if(/melewati batas aman memori/.test(String(error.message||error)))throw error;
@@ -1236,10 +1294,27 @@
   }
   async function downloadYouTube(url,mode,quality,bar,progressText,progressMeta,info={},audioFormat="m4a",speed=3,retryState={refreshed:false,attempted:[]},audioBitrate=192){
     if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady){
-      if(mode==="audio"&&info.serverMp3Available===true)
-        return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
-      if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||720))
-        return await downloadSelfHostedFile(url,"video",quality,bar,progressText,progressMeta,info,audioBitrate);
+      const serverCanHandle=mode==="audio"
+        ?info.serverMp3Available===true
+        :(info.serverMp4Heights||[]).includes(Number(quality)||720);
+      if(serverCanHandle){
+        try{
+          if(mode==="audio")return await downloadSelfHostedFile(url,"audio",0,bar,progressText,progressMeta,info,audioBitrate);
+          return await downloadSelfHostedFile(url,"video",quality,bar,progressText,progressMeta,info,audioBitrate);
+        }catch(serverError){
+          // A healthy Railway process can still be blocked by YouTube's
+          // source-side verification. Retry the same requested format through
+          // the public Hybrid providers before declaring the download failed.
+          const hybrid=await refreshYoutubeProviderInfo(url,info).catch(()=>null);
+          if(hybrid)return await downloadYouTube(url,mode,quality,bar,progressText,progressMeta,hybrid,audioFormat,speed,retryState,audioBitrate);
+          throw serverError;
+        }
+      }
+      // Provider readiness is not media readiness. When yt-dlp has no
+      // verified format for this specific video, try Piped/Invidious/InnerTube.
+      const hybrid=await refreshYoutubeProviderInfo(url,info).catch(()=>null);
+      if(hybrid)return await downloadYouTube(url,mode,quality,bar,progressText,progressMeta,hybrid,audioFormat,speed,retryState,audioBitrate);
+      throw new Error((mode==="audio"?info.serverMp3Error:info.serverMp4Error)||"Backend yt-dlp belum mendapatkan stream untuk video ini dan provider alternatif belum tersedia.");
     }
     if(info.providerName!=="Hybrid"||!info.providerReady){
       if(mode==="video"&&(info.serverMp4Heights||[]).includes(Number(quality)||480))
@@ -2250,8 +2325,14 @@ function socialNetworkPlan(selected=0){
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
           if(recovered.providerName==="Self-hosted yt-dlp"&&recovered.providerReady===true){
             const heights=[...new Set(files.map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
-            info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,
-              serverMp4Heights:heights,serverMp3Available:recovered.audioAvailable===true,providerName:"Self-hosted yt-dlp",providerReady:true};
+            const serverInfo={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,
+              serverMp4Heights:heights,serverMp3Available:recovered.audioAvailable===true,
+              serverMp4Error:recovered.serverMp4Error||recovered.serverMp3Error||"",providerName:"Self-hosted yt-dlp",providerReady:true};
+            // Keep Railway as a fallback, not the only provider. YouTube may
+            // block Railway's IP while public Hybrid sources still expose real
+            // formats, including adaptive 2K/4K/8K tracks for local FFmpeg mux.
+            const hybrid=await refreshYoutubeProviderInfo(url.href,serverInfo).catch(()=>null);
+            info=hybrid||serverInfo;
           }else if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
               ["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase()))){
             info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,providerName:"Public API",providerReady:true};
@@ -3245,7 +3326,7 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       const progressMeta = make("small","download-progress-meta","Siap diunduh.");
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
-      const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
+      const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[];
       const audioChoices=!directMedia&&sourceAudioChoices.length
         ?[["mp3","MP3 · Konversi audio"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]
         :!directMedia&&hasPublicMp3Source?[["mp3","MP3 · server audio"]]:sourceAudioChoices;

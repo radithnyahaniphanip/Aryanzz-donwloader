@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#080d17">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="ARYANZZ Music — temukan, putar, dan kelola musik dalam satu ruang.">
+  <title>ARYANZZ Music — Unlisted Preview</title>
+  <link rel="preconnect" href="https://api.audius.co">
+  <link rel="preconnect" href="https://api.openverse.org">
+  <link rel="stylesheet" href="/music-web.css">
+  <script src="/music-web.js" defer></script>
+</head>
+<body>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Kembali ke ARYANZZ">
+      <span class="brand-mark" aria-hidden="true">♫</span>
+      <span class="brand-name">ARYANZZ <strong>Music</strong></span>
+    </a>
+    <div class="top-actions">
+      <span class="preview-label"><span></span> UNLISTED PREVIEW</span>
+      <button class="icon-button" id="localFileButton" type="button" aria-label="Putar file audio dari perangkat" title="Buka file audio"> <span aria-hidden="true">＋</span> <span class="button-word">File lokal</span></button>
+      <input id="localFileInput" type="file" accept="audio/*" hidden>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" id="homeHero">
+      <div class="hero-copy">
+        <p class="eyebrow">YOUR SOUND. YOUR SPACE.</p>
+        <h1>Semua suara.<br><span>Satu ruang.</span></h1>
+        <p class="hero-description">Temukan lagu, putar musik, dan kelola koleksi dalam satu ruang yang rapi.</p>
+        <div class="hero-pills">
+          <span>♫ Pencarian terpadu</span><span>◈ Pemutar musik</span><span>▣ Koleksi pribadi</span>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="disc disc-back"></div><div class="disc disc-front"><span>♫</span></div>
+        <div class="sound-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      </div>
+    </section>
+
+    <section class="search-panel" id="searchPanel" aria-label="Pencarian musik">
+      <form id="searchForm" class="search-form">
+        <span class="search-symbol" aria-hidden="true">⌕</span>
+        <label class="visually-hidden" for="searchInput">Cari judul lagu, artis, atau album</label>
+        <input id="searchInput" type="search" maxlength="120" autocomplete="off" placeholder="Cari judul lagu, artis, atau album..." required>
+        <button class="primary-button" type="submit">Cari musik</button>
+      </form>
+      <p id="searchStatus" class="status-line" role="status" aria-live="polite">Cari judul lagu, artis, atau album untuk mulai.</p>
+    </section>
+
+    <div class="workspace">
+      <aside class="sidebar" aria-label="Navigasi Music">
+        <p class="sidebar-label">MUSIC</p>
+        <button class="nav-item is-active" data-view="discover" type="button"><span>⌂</span> Beranda</button>
+        <button class="nav-item" data-view="search" type="button"><span>⌕</span> Cari</button>
+        <p class="sidebar-label">PUSTAKA</p>
+        <button class="nav-item" data-view="favorites" type="button"><span>♡</span> Favorit <b id="favoriteCount">0</b></button>
+        <button class="nav-item" data-view="playlists" type="button"><span>▤</span> Playlist <b id="playlistCount">0</b></button>
+        <button class="nav-item" data-view="history" type="button"><span>◷</span> Riwayat <b id="historyCount">0</b></button>
+        <button class="nav-item" data-view="queue" type="button"><span>≡</span> Antrean <b id="queueCount">0</b></button>
+        <p class="sidebar-label">PREFERENSI</p>
+        <button class="nav-item" data-view="settings" type="button"><span>⚙</span> Pengaturan</button>
+        <div class="sidebar-note">
+          <span class="note-icon">◈</span>
+          <b>Putar dengan benar</b>
+          <p>Koleksi dan antrean pribadimu tersimpan di perangkat ini.</p>
+        </div>
+      </aside>
+
+      <section class="main-content">
+        <div class="section-heading">
+          <div><p class="eyebrow" id="viewEyebrow">DISCOVER</p><h2 id="viewTitle">Temukan musik</h2></div>
+          <button class="text-button" id="refreshButton" type="button">Muat ulang <span aria-hidden="true">↻</span></button>
+        </div>
+
+        <div id="resultsArea">
+          <div class="results-heading"><h3 id="resultsTitle">Pilihan untuk dijelajahi</h3><span id="resultCount">0 hasil</span></div>
+          <div id="results" class="track-grid" aria-live="polite">
+            <div class="empty-state"><span>♫</span><strong>Ruang musikmu dimulai di sini</strong><p>Cari judul lagu atau nama artis untuk menemukan musik.</p></div>
+          </div>
+        </div>
+        <section id="settingsView" class="settings-grid" hidden aria-label="Pengaturan pemutar">
+          <article class="settings-card">
+            <p class="eyebrow">AUDIO</p><h3>Equalizer</h3>
+            <p>Atur karakter suara untuk audio langsung yang mendukung akses lintas-origin. Pemutar tertanam mengikuti kontrol audionya sendiri.</p>
+            <label for="eqPreset">Preset suara</label>
+            <select id="eqPreset">
+              <option value="flat">Flat</option><option value="bass">Bass Boost</option>
+              <option value="vocal">Vocal</option><option value="treble">Treble</option>
+            </select>
+            <button id="eqApplyButton" class="primary-button" type="button">Terapkan equalizer</button>
+            <p id="eqStatus" class="settings-status" role="status">Equalizer nonaktif.</p>
+          </article>
+          <article class="settings-card">
+            <p class="eyebrow">LISTENING</p><h3>Sleep timer</h3>
+            <p>Hentikan pemutaran otomatis setelah waktu yang dipilih atau saat lagu langsung selesai.</p>
+            <label for="sleepTimerSelect">Matikan pemutar</label>
+            <select id="sleepTimerSelect">
+              <option value="off">Nonaktif</option><option value="15">15 menit</option>
+              <option value="30">30 menit</option><option value="45">45 menit</option>
+              <option value="60">60 menit</option><option value="90">90 menit</option>
+              <option value="end">Saat lagu selesai</option>
+            </select>
+            <p id="sleepTimerStatus" class="settings-status" role="status">Sleep timer nonaktif.</p>
+          </article>
+        </section>
+      </section>
+    </div>
+  </main>
+
+  <section class="player-dock" aria-label="Pemutar musik">
+    <div class="dock-track">
+      <img id="dockArtwork" src="" alt="" hidden>
+      <div class="dock-placeholder" id="dockPlaceholder">♫</div>
+      <div class="dock-meta"><strong id="dockTitle">Belum ada lagu diputar</strong><span id="dockArtist">Pilih musik dari katalog</span></div>
+      <button id="dockFavorite" class="dock-icon" type="button" aria-label="Tambah ke favorit" disabled>♡</button>
+    </div>
+    <div class="dock-center">
+      <div class="dock-controls">
+        <button id="shuffleButton" class="dock-icon" type="button" aria-label="Acak antrean" title="Acak">⤨</button>
+        <button id="previousButton" class="dock-icon" type="button" aria-label="Lagu sebelumnya" disabled>◀</button>
+        <button id="playButton" class="play-button" type="button" aria-label="Putar atau jeda" disabled>▶</button>
+        <button id="nextButton" class="dock-icon" type="button" aria-label="Lagu berikutnya" disabled>▶</button>
+        <button id="repeatButton" class="dock-icon" type="button" aria-label="Ulangi antrean" title="Ulangi">↻</button>
+      </div>
+      <div class="timeline">
+        <span id="elapsedTime">0:00</span>
+        <input id="seekBar" type="range" min="0" max="1000" value="0" aria-label="Posisi pemutaran" disabled>
+        <span id="durationTime">0:00</span>
+      </div>
+    </div>
+    <div class="dock-extra">
+      <button id="lyricsButton" class="dock-icon" type="button" aria-label="Lihat lirik" title="Lirik">文</button>
+      <button id="queueButton" class="dock-icon" type="button" aria-label="Lihat antrean" title="Antrean">≡</button>
+      <label class="volume-control"><span aria-hidden="true">◖</span><input id="volumeBar" type="range" min="0" max="100" value="80" aria-label="Volume"></label>
+    </div>
+  </section>
+
+  <section id="playerPanel" class="player-panel" hidden aria-label="Detail pemutar">
+    <div class="panel-topbar">
+      <div><p class="eyebrow">NOW PLAYING</p><h2 id="panelHeading">Pemutar ARYANZZ</h2></div>
+      <button id="closePanel" class="icon-button" type="button" aria-label="Tutup panel">✕</button>
+    </div>
+    <div class="panel-grid">
+      <div class="panel-art-column">
+        <div class="large-art"><img id="panelArtwork" src="" alt="" hidden><span id="panelPlaceholder">♫</span></div>
+        <div class="panel-track-meta"><h3 id="panelTitle">Belum ada lagu</h3><p id="panelArtist">Pilih musik untuk memulai</p></div>
+        <div class="panel-actions">
+          <button id="panelFavorite" class="secondary-button" type="button" disabled>♡ Favorit</button>
+          <button id="addPlaylistButton" class="secondary-button" type="button" disabled>＋ Playlist</button>
+        </div>
+      </div>
+      <div class="panel-details">
+        <div id="officialPlayer" class="official-player" hidden>
+          <iframe id="officialFrame" title="Pemutar resmi musik" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+          <p class="official-note">Pemutaran berjalan di dalam ARYANZZ. Jika putar otomatis dibatasi, gunakan tombol pada pemutar.</p>
+        </div>
+        <div id="lyricsPanel" class="detail-card">
+          <div class="detail-heading"><div><p class="eyebrow">LYRICS</p><h3>Lirik lagu</h3></div><button id="loadLyricsButton" class="text-button" type="button" disabled>Cari lirik</button></div>
+          <div id="lyricsContent" class="lyrics-content"><p>Lirik akan tersinkron untuk audio langsung. Pemutar resmi hanya menampilkan teks lirik karena posisi audio tidak dapat dibaca dari iframe.</p></div>
+        </div>
+        <div id="queuePanel" class="detail-card" hidden>
+          <div class="detail-heading"><div><p class="eyebrow">UP NEXT</p><h3>Antrean lagu</h3></div><button id="clearQueueButton" class="text-button" type="button">Bersihkan</button></div>
+          <div id="queueList" class="queue-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <audio id="audioPlayer" preload="none"></audio>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <footer class="footer-note">ARYANZZ Music Private Preview · Pemutaran mengikuti izin dan ketentuan setiap katalog.</footer>
+</body>
+</html>

@@ -16,6 +16,10 @@ assert.ok(effects.includes('localStorage.setItem(KEY,reduced?"reduced":"full")')
 assert.ok(effects.includes('caches.keys()')&&effects.includes('caches.delete(name)')&&effects.includes('BUILD_PREFIX+build'));
 assert.ok(!effects.includes('localStorage.clear(')&&!effects.includes('indexedDB.deleteDatabase'));
 assert.ok(effects.includes('Cache aktif dipertahankan')&&effects.includes('Credits, riwayat, antrean unduhan, dan Pustaka'));
+assert.ok(visual.includes('.ary-reveal{')&&visual.includes('.ary-reveal.ary-visible'),"Full effects must visibly reveal cards as they enter the viewport.");
+assert.ok(visual.includes('.arya-pointer-active::after')&&visual.includes('var(--arya-pointer-x,50%)'),"Pointer movement must produce a localized card glow.");
+assert.ok(visual.includes('.arya-tap{animation:aryaTapPop')&&visual.includes('@keyframes aryaTapPop'),"Tapping controls must trigger a visible press animation.");
+assert.ok(visual.includes('html[data-arya-effects="full"] :is(button')&&visual.includes('html[data-arya-effects="reduced"] *::before'),"Full and reduced modes must apply distinct live visual behavior.");
 assert.ok(html.includes('<b>Photo Studio</b>')&&html.includes('id="imageTools"')&&!html.includes('id="imageTools" data-membership-min="max"'));
 assert.ok(photoStudio.includes('window.ARYANZZPhotoStudio = Object.freeze({ openRemoteImage })'));
 assert.ok(photoStudio.includes('url.origin !== location.origin')&&photoStudio.includes('"/api/social-image-file"'));

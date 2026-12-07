@@ -149,7 +149,7 @@ body[data-motion="on"] .v6-download:before{animation:softPulse 3.5s ease-in-out 
 body[data-motion="off"] *,body[data-motion="off"] *:before,body[data-motion="off"] *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 @keyframes v75Rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:680px){.v25-cover-actions{justify-content:flex-start;padding:9px 14px 0;gap:6px}.v25-profile-identity{margin-top:9px;padding:0 15px}.v75-motion-card{margin:0 15px 14px}}
-@media(prefers-reduced-motion:reduce){body[data-motion="on"] .hero-v6,body[data-motion="on"] .v6-download,body[data-motion="on"] .home-shortcuts,body[data-motion="on"] .home-bottom,body[data-motion="on"] .all-tools-grid .tool,body[data-motion="on"] .shortcut,body[data-motion="on"] .v25-profile-card,body[data-motion="on"] .owner-profile-card,body[data-motion="on"] .audio-studio-panel,body[data-motion="on"] .youtube-result{animation:none!important}}
+@media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) body[data-motion="on"] .hero-v6,html:not([data-arya-effects="full"]) body[data-motion="on"] .v6-download,html:not([data-arya-effects="full"]) body[data-motion="on"] .home-shortcuts,html:not([data-arya-effects="full"]) body[data-motion="on"] .home-bottom,html:not([data-arya-effects="full"]) body[data-motion="on"] .all-tools-grid .tool,html:not([data-arya-effects="full"]) body[data-motion="on"] .shortcut,html:not([data-arya-effects="full"]) body[data-motion="on"] .v25-profile-card,html:not([data-arya-effects="full"]) body[data-motion="on"] .owner-profile-card,html:not([data-arya-effects="full"]) body[data-motion="on"] .audio-studio-panel,html:not([data-arya-effects="full"]) body[data-motion="on"] .youtube-result{animation:none!important}}
 
 /* V85.0 — explicit profile motion preference and richer profile motion */
 body[data-motion="on"] .v25-profile-cover:before{animation:v25Orbit 18s linear infinite!important}
@@ -180,7 +180,7 @@ body[data-motion="on"] .v674-logo{animation:v851-float 4.5s ease-in-out infinite
 body[data-motion="on"] .v674-download{animation:v851-glow 7s ease-in-out infinite}
 body.v25-motion-pulse .v25-profile-card{animation:v851-pop .45s ease both}
 body[data-motion="off"] *,body[data-motion="off"] *:before,body[data-motion="off"] *:after{animation:none!important;scroll-behavior:auto!important;transition:none!important}
-@media(prefers-reduced-motion:reduce){body:not([data-motion="on"]) *,body:not([data-motion="on"]) *:before,body:not([data-motion="on"]) *:after{animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) body:not([data-motion="on"]) *,html:not([data-arya-effects="full"]) body:not([data-motion="on"]) *:before,html:not([data-arya-effects="full"]) body:not([data-motion="on"]) *:after{animation:none!important;transition:none!important}}
 @media(max-width:700px){body[data-motion="on"] .v25-profile-card{animation-duration:7s}body[data-motion="on"] .v25-profile-cover:after{animation-duration:9s}}
 
 
@@ -349,7 +349,7 @@ body[data-motion="off"] *,body[data-motion="off"] *:before,body[data-motion="off
 #profile.ary-profile-v2 .ary-profile2-text-button{border:0;background:transparent;color:#ff9da9;font-size:10px;font-weight:850;cursor:pointer}
 @media(max-width:720px){#profile.ary-profile-v2{padding:12px!important}#profile.ary-profile-v2 .ary-profile2-grid,#profile.ary-profile-v2 .ary-profile2-device-grid{grid-template-columns:1fr}#profile.ary-profile-v2 .ary-profile2-stats{gap:8px}#profile.ary-profile-v2 .ary-profile2-stat{padding:11px;gap:8px}#profile.ary-profile-v2 .ary-profile2-stat-icon{width:32px;height:32px;font-size:17px}#profile.ary-profile-v2 .ary-profile2-stat b{font-size:17px}#profile.ary-profile-v2 .ary-profile2-stat small{font-size:9px}}
 @media(max-width:460px){#profile.ary-profile-v2 .ary-profile2-header{align-items:flex-start}#profile.ary-profile-v2 .ary-profile2-private{font-size:8px;padding:7px 8px}#profile.ary-profile-v2 .ary-profile2-identity{gap:12px;padding:0 14px 17px;margin-top:-34px}#profile.ary-profile-v2 .ary-profile2-avatar-wrap,#profile.ary-profile-v2 .ary-profile2-avatar{width:78px!important;height:78px!important}#profile.ary-profile-v2 .ary-profile2-avatar{border-width:4px;border-radius:20px;font-size:27px}#profile.ary-profile-v2 .ary-profile2-identity-copy{padding-top:30px}#profile.ary-profile-v2 .ary-profile2-identity-copy h2{font-size:18px}#profile.ary-profile-v2 .ary-profile2-identity-copy p{font-size:10px}#profile.ary-profile-v2 .ary-profile2-card{padding:15px}#profile.ary-profile-v2 .ary-profile2-stat{display:block;text-align:center}#profile.ary-profile-v2 .ary-profile2-stat-icon{margin:0 auto 7px}#profile.ary-profile-v2 .ary-profile2-form-actions{flex-wrap:wrap}#profile.ary-profile-v2 .ary-profile2-primary{flex:1}#profile.ary-profile-v2 .ary-profile2-location{align-items:flex-start;flex-direction:column}#profile.ary-profile-v2 .ary-profile2-device-footer{align-items:flex-start;flex-direction:column}#profile.ary-profile-v2 .ary-profile2-cover-actions{right:9px;top:9px}#profile.ary-profile-v2 .ary-profile2-action{min-height:31px;padding:7px 9px;font-size:10px}}
-@media(prefers-reduced-motion:reduce){#profile.ary-profile-v2 *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+@media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) #profile.ary-profile-v2 *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 
 /* V95.4.1716 — restore the developer account ID's dedicated shimmer and glow.
    This identity accent remains animated when general page motion is disabled;
@@ -380,7 +380,7 @@ body[data-motion="off"] *,body[data-motion="off"] *:before,body[data-motion="off
   will-change:background-position,box-shadow,transform;
 }
 @media(prefers-reduced-motion:reduce){
-  #profile.ary-profile-v2 #profileRandomId.ary-developer-id{
+  html:not([data-arya-effects="full"]) #profile.ary-profile-v2 #profileRandomId.ary-developer-id{
     animation:none!important;
     will-change:auto;
   }
@@ -448,7 +448,7 @@ body[data-motion="off"] *,body[data-motion="off"] *:before,body[data-motion="off
   #profile.ary-profile-v2 .ary-profile2-identity-copy{padding-top:0!important}
 }
 @media(prefers-reduced-motion:reduce){
-  #profile.ary-profile-v2 .ary-profile2-avatar-animated{animation:none!important;transition:none!important}
+  html:not([data-arya-effects="full"]) #profile.ary-profile-v2 .ary-profile2-avatar-animated{animation:none!important;transition:none!important}
 }
 
 

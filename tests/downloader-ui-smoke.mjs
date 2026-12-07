@@ -46,6 +46,7 @@ assert.ok(
   audioResultCss.includes(".ary-audio-v2-actions"),
   "Audio inspection card has responsive mobile styling"
 );
+assert.ok(downloader.includes('const sourceAudioChoices=info.serverMp3Available===true?') && downloader.includes('):[];'), "unverified YouTube MP3/M4A options are hidden when the source has no verified audio stream");
 assert.ok(downloader.includes("preview.controls=true") && downloader.includes('preview.setAttribute("controls","")'), "media preview exposes native playback controls instead of an inert custom player");
 assert.ok(search.includes("const requestId=++searchRequestId") && search.includes("if(requestId!==searchRequestId)return;") && !search.includes("recentTitleSearch"), "repeated identical title searches always run a fresh request and stale requests cannot overwrite results");
 assert.ok(search.includes("searchResultBelongsTo(item,selected)") && search.includes('selected==="all"&&!hasYoutubeResult') &&

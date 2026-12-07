@@ -127,7 +127,7 @@ footer:not(.owner-footer){color:#7185a5;text-align:center;font-size:11px}
  .v736-platforms{grid-template-columns:repeat(4,minmax(0,1fr))!important}
  .nav button{font-size:8px!important}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) *,html:not([data-arya-effects="full"]) *:before,html:not([data-arya-effects="full"]) *:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 
 /* ARYANZZ V93.2 — consistent full-width responsive workspace */
@@ -256,7 +256,7 @@ html,body{scroll-behavior:auto!important}
   0%,100%{background-position:0% 50%;filter:drop-shadow(0 0 8px rgba(111,197,255,.18)) drop-shadow(0 5px 18px rgba(0,0,0,.24))}
   50%{background-position:100% 50%;filter:drop-shadow(0 0 16px rgba(160,128,255,.42)) drop-shadow(0 5px 20px rgba(0,0,0,.3))}
 }
-@media(prefers-reduced-motion:reduce){.v89-welcome h1 span{animation:none!important;background-position:50% 50%}}
+@media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) .v89-welcome h1 span{animation:none!important;background-position:50% 50%}}
 
 
 /* V95.1.1658 — deterministic panel visibility and no menu-entry motion */
@@ -280,7 +280,7 @@ html,body{scroll-behavior:auto!important}
 #allTools .tool:active,
 .nav button,
 .nav button:hover,
-.nav button:active{transition:none!important;transform:none!important}
+html:not([data-arya-effects="full"]) .nav button:active{transition:none!important;transform:none!important}
 #profile .ary-theme-studio,
 #profile #colorStudio,
 #profile [data-theme-studio]{display:none!important}
