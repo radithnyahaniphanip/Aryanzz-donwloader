@@ -231,7 +231,8 @@ function scoreLyricsCandidate(track, option, item) {
   if (!candidateTitle || !candidateArtist || !lyricsText(item).trim()) return -1;
   if (!(queryTitle === candidateTitle || phraseContained(queryTitle, candidateTitle))) return -1;
   if (candidateTitle.split(" ").length < 2 && queryTitle !== candidateTitle) return -1;
-  if (!durationMatches(track.durationMs, item.duration, option.versionFallback)) return -1;
+  if (!durationMatches(track.durationMs, item.duration,
+    option.versionFallback || track.fingerprintVerified)) return -1;
 
   const directArtist = artistMatches(track.artist, item.artistName);
   const artistEmbeddedInMetadata = phraseContained(metadata, item.artistName);
@@ -261,7 +262,7 @@ async function findLyrics(track, fetcher) {
     exactUrl.searchParams.set("track_name", option.title);
     exactUrl.searchParams.set("artist_name", track.artist);
     if (track.album) exactUrl.searchParams.set("album_name", track.album);
-    if (!option.versionFallback && track.durationMs > 0) {
+    if (!option.versionFallback && !track.fingerprintVerified && track.durationMs > 0) {
       exactUrl.searchParams.set("duration", String(Math.round(track.durationMs / 1000)));
     }
 
@@ -273,7 +274,8 @@ async function findLyrics(track, fetcher) {
     }
     if (exact && normalize(exact.trackName) === normalize(option.title)
       && artistMatches(track.artist, exact.artistName)
-      && durationMatches(track.durationMs, exact.duration, option.versionFallback)
+      && durationMatches(track.durationMs, exact.duration,
+        option.versionFallback || track.fingerprintVerified)
       && lyricsText(exact).trim()) {
       return { record: exact, versionFallback: option.versionFallback };
     }
@@ -374,6 +376,7 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   const positionMs = Math.max(0, Math.min(24 * 60 * 60 * 1000,
     Number(url.searchParams.get("positionMs") || 0) || 0));
   const source = String(url.searchParams.get("source") || "").trim().slice(0, 32);
+  const fingerprintVerified = url.searchParams.get("fingerprintVerified") === "true";
 
   if (title.length < 2 || artist.length < 2) {
     return respond({ ok: false, error: "Judul dan artis lagu harus tersedia untuk pencocokan." }, 400);
@@ -478,7 +481,7 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
 
   let candidate;
   try {
-    candidate = await findLyrics({ title, artist, album, durationMs }, fetcher);
+    candidate = await findLyrics({ title, artist, album, durationMs, fingerprintVerified }, fetcher);
   } catch (error) {
     console.warn("[MUSIC_AI_LYRICS] catalogue_lookup_failed",
       error instanceof Error ? error.name : "unknown");
