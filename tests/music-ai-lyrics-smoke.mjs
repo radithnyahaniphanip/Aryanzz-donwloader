@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import {handleMusicAiLyrics} from "../src/music-ai-lyrics.js";
+
+function wavSample(seconds = 6) {
+  const dataBytes = 16000 * 2 * seconds;
+  const bytes = new Uint8Array(44 + dataBytes);
+  const view = new DataView(bytes.buffer);
+  const text = (offset, value) => {
+    for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i);
+  };
+  text(0, "RIFF");
+  view.setUint32(4, 36 + dataBytes, true);
+  text(8, "WAVE");
+  text(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 16000, true);
+  view.setUint32(28, 32000, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, "data");
+  view.setUint32(40, dataBytes, true);
+  return bytes;
+}
+
+const lyricText = "di ujung pagi mentari datang\\nmembawa harapan untuk kita";
+const exactRecord = {
+  trackName: "Jalan Pagi",
+  artistName: "Ruang Musik",
+  duration: 180,
+  plainLyrics: lyricText,
+  syncedLyrics: "[00:12.00]di ujung pagi mentari datang\\n[00:15.00]membawa harapan untuk kita"
+};
+
+function makeRequest({
+  title = "Jalan Pagi",
+  artist = "Ruang Musik",
+  durationMs = 180000,
+  positionMs = 30000,
+  ip = "192.0.2.10",
+  seconds = 6,
+  contentType = "audio/wav"
+} = {}) {
+  const url = new URL("https://music.test/api/music/lyrics-ai");
+  url.searchParams.set("title", title);
+  url.searchParams.set("artist", artist);
+  url.searchParams.set("durationMs", String(durationMs));
+  url.searchParams.set("positionMs", String(positionMs));
+  return new Request(url, {
+    method: "POST",
+    headers: {
+      "content-type": contentType,
+      "cf-connecting-ip": ip
+    },
+    body: wavSample(seconds)
+  });
+}
+
+function makeEnv(transcript, segments = [{start: 0, end: 6, text: transcript}]) {
+  return {
+    AI: {
+      run: async (model, input) => {
+        assert.equal(model, "@cf/openai/whisper-large-v3-turbo");
+        assert.equal(input.task, "transcribe");
+        assert.equal(input.condition_on_previous_text, false);
+        assert.ok(Array.isArray(input.audio) && input.audio.length > 1000);
+        return {text: transcript, segments};
+      }
+    }
+  };
+}
+
+const exactFetcher = async address => {
+  const url = new URL(address);
+  if (url.pathname.endsWith("/get")) {
+    return new Response(JSON.stringify(exactRecord), {
+      status: 200, headers: {"content-type": "application/json"}
+    });
+  }
+  return new Response("[]", {status: 200});
+};
+
+const transcript = "di ujung pagi mentari datang";
+const exact = await handleMusicAiLyrics(
+  makeRequest({ip: "192.0.2.10"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(exact.status, 200);
+const exactJson = await exact.json();
+assert.equal(exactJson.ok, true);
+assert.equal(exactJson.verified, true);
+assert.equal(exactJson.syncMode, "provider");
+assert.equal(exactJson.syncedLyrics, exactRecord.syncedLyrics);
+assert.equal(exactJson.matchScore, 100);
+assert.ok(!("transcript" in exactJson), "Do not return the ASR transcript as substitute lyrics");
+
+const remixFetcher = async address => {
+  const url = new URL(address);
+  if (url.pathname.endsWith("/get") && url.searchParams.get("track_name") === "Jalan Pagi DJ Remix") {
+    return new Response("{}", {status: 404});
+  }
+  if (url.pathname.endsWith("/search")) {
+    return new Response("[]", {status: 200});
+  }
+  if (url.pathname.endsWith("/get") && url.searchParams.get("track_name") === "Jalan Pagi") {
+    return new Response(JSON.stringify({
+      ...exactRecord,
+      syncedLyrics: "",
+      duration: 180
+    }), {status: 200, headers: {"content-type": "application/json"}});
+  }
+  return new Response("[]", {status: 200});
+};
+const remix = await handleMusicAiLyrics(
+  makeRequest({
+    title: "Jalan Pagi DJ Remix",
+    durationMs: 240000,
+    positionMs: 30000,
+    ip: "192.0.2.11"
+  }),
+  makeEnv(transcript),
+  {fetcher: remixFetcher}
+);
+assert.equal(remix.status, 200);
+const remixJson = await remix.json();
+assert.equal(remixJson.verified, true);
+assert.equal(remixJson.syncMode, "ai-snippet");
+assert.match(remixJson.syncedLyrics, /\[00:30\.\d{2}\]di ujung pagi mentari datang/);
+assert.match(remixJson.note, /bagian yang terdengar/);
+
+const mismatch = await handleMusicAiLyrics(
+  makeRequest({ip: "192.0.2.12"}),
+  makeEnv("kata berbeda yang tidak ada di dalam lirik"),
+  {fetcher: exactFetcher}
+);
+assert.equal(mismatch.status, 422);
+const mismatchJson = await mismatch.json();
+assert.equal(mismatchJson.ok, false);
+assert.ok(!("syncedLyrics" in mismatchJson));
+
+const noVocals = await handleMusicAiLyrics(
+  makeRequest({ip: "192.0.2.13"}),
+  makeEnv("hmm"),
+  {fetcher: exactFetcher}
+);
+assert.equal(noVocals.status, 422);
+
+const multiMix = await handleMusicAiLyrics(
+  makeRequest({title: "DJ Set Nonstop 2 Hours", ip: "192.0.2.14"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(multiMix.status, 422);
+
+const invalidType = await handleMusicAiLyrics(
+  makeRequest({contentType: "application/json", ip: "192.0.2.15"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(invalidType.status, 415);
+
+const missingAi = await handleMusicAiLyrics(
+  makeRequest({ip: "192.0.2.16"}),
+  {},
+  {fetcher: exactFetcher}
+);
+assert.equal(missingAi.status, 503);
+
+console.log("PASS AI Lyrics: live PCM WAV recognition, LRCLIB verification, remix snippet alignment, no guessed lyrics and no manual import.");
