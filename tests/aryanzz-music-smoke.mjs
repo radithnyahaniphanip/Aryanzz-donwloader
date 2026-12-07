@@ -316,8 +316,9 @@ assert.ok(lyrics.includes('setRequestProperty("Content-Type", "audio/wav")')
   && lyrics.includes("findWithAi")
   && lyrics.includes("findByMetadata")
   && lyrics.includes("https://lrclib.net/api/")
-  && lyrics.includes("isExactCatalogMatch"),
-  "The lyrics screen must first look up exact LRCLIB metadata and only use AI audio matching as fallback.");
+  && lyrics.includes("isExactCatalogMatch")
+  && lyrics.includes('"LRCLIB", note, false, 0'),
+  "The lyrics screen must first look up exact LRCLIB metadata, keep catalogue matches distinct from AI audio verification, and use AI only as fallback.");
 assert.ok(lyrics.includes("sampleEndMs"));
 assert.doesNotMatch(lyrics, /fromImported|Impor LRC\/TXT/);
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
