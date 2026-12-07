@@ -427,138 +427,22 @@
       navigator.mediaSession.setActionHandler('nexttrack', nextTrack);
     } catch (_) {}
   }
-  function stopEmbedSync() {
-    if (embedSyncTimer) clearInterval(embedSyncTimer);
-    embedSyncTimer = null;
-  }
-  function updateEmbedProgress() {
-    if (!youtubePlayer || !state.current || !state.current.embedVideoId) return;
-    try {
-      const current = Math.max(0, Number(youtubePlayer.getCurrentTime()) || 0);
-      const duration = Math.max(0, Number(youtubePlayer.getDuration()) || Number(state.current.duration) || 0);
-      if (duration > 0) {
-        $('musicProgress').max = duration;
-        $('musicProgress').value = Math.min(current, duration);
-        $('musicElapsed').textContent = durationText(current);
-        $('musicDuration').textContent = durationText(duration);
-      }
-      syncLyrics(current * 1000);
-    } catch (_) {}
-  }
-  function startEmbedSync() {
-    stopEmbedSync();
-    updateEmbedProgress();
-    embedSyncTimer = setInterval(updateEmbedProgress, 500);
-  }
-  function loadYouTubeIframeApi() {
-    if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
-    if (youtubeApiPromise) return youtubeApiPromise;
-    youtubeApiPromise = new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        document.querySelector('script[data-aryanzz-youtube-api]')?.remove();
-        reject(new Error('Pemutar YouTube belum merespons.'));
-      }, 15000);
-      const previous = window.onYouTubeIframeAPIReady;
-      window.onYouTubeIframeAPIReady = () => {
-        if (typeof previous === 'function') { try { previous(); } catch (_) {} }
-        clearTimeout(timeout);
-        resolve(window.YT);
-      };
-      let script = document.querySelector('script[data-aryanzz-youtube-api]');
-      if (!script) {
-        script = document.createElement('script');
-        script.src = 'https://www.youtube.com/iframe_api';
-        script.async = true;
-        script.dataset.aryanzzYoutubeApi = '1';
-        script.onerror = () => { clearTimeout(timeout); script.remove(); reject(new Error('API pemutar YouTube gagal dimuat.')); };
-        document.head.append(script);
-      }
-    }).catch(error => {
-      youtubeApiPromise = null;
-      throw error;
-    });
-    return youtubeApiPromise;
-  }
-  async function playOfficialEmbed(track) {
-    const api = await loadYouTubeIframeApi();
-    if (!state.current || state.current.embedVideoId !== track.embedVideoId) return;
-    $('musicOfficialFrame').hidden = false;
-    $('musicNowArt').hidden = true;
-    const onStateChange = event => {
-      if (!state.current || !state.current.embedVideoId) return;
-      if (event.data === 1) {
-        state.embedPlaying = true;
-        startEmbedSync();
-        updatePlayer();
-      } else if (event.data === 0) {
-        state.embedPlaying = false;
-        stopEmbedSync();
-        nextTrack();
-      } else if (event.data === 2 || event.data === -1 || event.data === 5) {
-        state.embedPlaying = false;
-        stopEmbedSync();
-        updatePlayer();
-      }
-    };
-    if (!youtubePlayer) {
-      youtubePlayer = new api.Player('musicOfficialFrame', {
-        width: '100%', height: '220', videoId: track.embedVideoId,
-        host: 'https://www.youtube-nocookie.com',
-        playerVars: { autoplay: 1, controls: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: location.origin },
-        events: {
-          onReady: event => {
-            const currentId = state.current && state.current.embedVideoId;
-            event.target.setVolume(Math.round(Number($('musicVolume').value) * 100));
-            if (currentId) event.target.loadVideoById(currentId);
-          },
-          onStateChange
-        }
-      });
-    } else {
-      youtubePlayer.setVolume(Math.round(Number($('musicVolume').value) * 100));
-      youtubePlayer.loadVideoById(track.embedVideoId);
-      state.embedPlaying = true;
-      updatePlayer();
-    }
-  }
   function playCurrent() {
-    if (state.current && state.current.embedVideoId) {
-      try { youtubePlayer?.playVideo(); } catch (_) {}
-    } else audio.play().catch(() => {});
+    audio.play().catch(() => {});
   }
   function pauseCurrent() {
-    if (state.current && state.current.embedVideoId) {
-      try { youtubePlayer?.pauseVideo(); } catch (_) {}
-    } else audio.pause();
+    audio.pause();
   }
   async function playTrack(track, index) {
-    if (!track || (!track.streamUrl && !track.embedVideoId)) return;
+    if (!track || !track.streamUrl) return;
     state.queue = state.results.slice();
     state.index = index;
     state.current = track;
-    state.embedPlaying = false;
     const lyricToken = ++state.lyricsToken;
     updatePlayer();
     $('musicLyricsLines').textContent = 'Mencari lirik yang cocok…';
     updateMediaSession(track);
-    if (track.embedVideoId) {
-      audio.pause();
-      audio.removeAttribute('src');
-      audio.load();
-      try {
-        await playOfficialEmbed(track);
-        loadLyrics(track, lyricToken);
-        setStatus('Memutar melalui pemutar resmi YouTube di dalam ARYANZZ. Ketersediaan durasi penuh mengikuti akun, wilayah, iklan, dan pemilik konten.');
-      } catch (error) {
-        setStatus('Pemutar resmi YouTube tidak dapat dimuat: ' + cleanText(error.message, 'coba lagi atau pilih sumber lain') + '.');
-      }
-      updatePlayer();
-      return;
-    }
-    stopEmbedSync();
-    if (youtubePlayer) { try { youtubePlayer.stopVideo(); } catch (_) {} }
-    $('musicOfficialFrame').hidden = true;
-    $('musicNowArt').hidden = false;
+    audio.pause();
     audio.src = track.streamUrl;
     audio.load();
     try {
