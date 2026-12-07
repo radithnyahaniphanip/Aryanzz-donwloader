@@ -8,13 +8,9 @@
   const state = {
     results: [], queue: [], index: -1, current: null,
     favorites: new Set(readFavorites()), lyrics: [], lyricNodes: [],
-    searching: false, searchToken: 0, repeat: false, shuffle: false, embedPlaying: false,
+    searching: false, searchToken: 0, repeat: false, shuffle: false,
     shuffleBag: [], shuffleHistory: [], lyricActiveIndex: -1, lyricsToken: 0
   };
-  let youtubeApiPromise = null;
-  let youtubePlayer = null;
-  let embedSyncTimer = null;
-
   function readFavorites() {
     try {
       const value = JSON.parse(localStorage.getItem('aryanzz.music.favorites') || '[]');
@@ -221,47 +217,6 @@
       })];
     });
   }
-  async function searchOfficialYouTube(query) {
-    try {
-      const response = await fetch('/api/search', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', accept: 'application/json' },
-        body: JSON.stringify({ query }),
-        signal: AbortSignal.timeout(16000),
-        cache: 'no-store'
-      });
-      if (!response.ok) return [];
-      const data = await response.json();
-      const rows = Array.isArray(data.results) ? data.results : [];
-      return rows.slice(0, 20).map(item => {
-        const raw = safeHttps(item.url);
-        if (!raw || item.isShort === true) return null;
-        let videoId = '';
-        try {
-          const url = new URL(raw);
-          if (['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(url.hostname.toLowerCase())) {
-            videoId = url.searchParams.get('v') || (url.pathname.match(/^\/(?:shorts|live|embed)\/([A-Za-z0-9_-]{11})(?:\/|$)/) || [])[1] || '';
-          } else if (['youtu.be','www.youtu.be'].includes(url.hostname.toLowerCase())) {
-            videoId = url.pathname.split('/').filter(Boolean)[0] || '';
-          }
-        } catch (_) {}
-        if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) return null;
-        const duration = Number(item.duration) || 0;
-        if (duration > 0 && duration <= 30) return null;
-        const title = cleanText(item.title, '');
-        if (!title) return null;
-        const artist = cleanText(item.channel || item.uploader || item.author, 'YouTube');
-        return {
-          id: videoId, embedVideoId: videoId, title, artist, album: '',
-          artwork: safeHttps(item.thumbnail), streamUrl: '',
-          source: 'youtube_official', sourceUrl: 'https://www.youtube.com/watch?v=' + videoId,
-          duration, license: 'Pemutar resmi YouTube · hak konten tetap milik pemiliknya',
-          licenseUrl: 'https://www.youtube.com/t/terms',
-          attribution: 'Pemutaran berlangsung di dalam ARYANZZ melalui pemutar resmi YouTube. Akses, iklan, wilayah, akun, dan hak tiap konten mengikuti YouTube serta pemilik konten.'
-        };
-      }).filter(Boolean);
-    } catch (_) { return []; }
-  }
   function renderResults() {
     const host = $('musicResults');
     host.replaceChildren();
@@ -327,7 +282,7 @@
     rows.forEach((row, index) => {
       const track = state.results[index];
       const current = Boolean(track && state.current && trackKey(track) === trackKey(state.current));
-      const playing = current && (track.embedVideoId ? state.embedPlaying : !audio.paused && !audio.ended);
+      const playing = current && !audio.paused && !audio.ended;
       row.classList.toggle('is-current', current);
       row.classList.toggle('is-playing', Boolean(playing));
       if (current) row.setAttribute('aria-current', 'true'); else row.removeAttribute('aria-current');
