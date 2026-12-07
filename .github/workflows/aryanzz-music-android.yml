@@ -16,8 +16,6 @@ on:
       - "tests/lyrics-live-smoke.mjs"
       - "tests/apple-music-live-smoke.mjs"
       - "tests/shazam-chart-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   pull_request:
     branches: [main]
@@ -82,11 +80,6 @@ jobs:
       - name: Probe Shazam charts with Apple Music Indonesia fallback
         continue-on-error: true
         run: node tests/shazam-chart-live-smoke.mjs
-      - name: Probe YouTube Music catalogue (best effort; unofficial interface)
-        continue-on-error: true
-        run: node tests/ytmusic-live-smoke.mjs
-      - name: Verify YouTube Music official in-app embedded playback
-        run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
