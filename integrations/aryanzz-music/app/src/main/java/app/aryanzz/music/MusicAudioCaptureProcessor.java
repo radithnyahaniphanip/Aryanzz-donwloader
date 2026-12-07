@@ -4,20 +4,20 @@ import android.os.SystemClock;
 
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.common.audio.BaseAudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Keeps a short, volatile PCM window of the audio already being played by Media3.
+ * Captures a short, volatile PCM window from audio already being played by Media3.
  *
- * No microphone permission is used. Audio is never written to disk. The ring buffer is
- * overwritten continuously and is read only when the user opens AI Lyrics.
+ * This processor is a zero-copy pass-through: it returns a slice of the input buffer
+ * and advances the original input buffer. It never copies a buffer onto itself.
+ * No microphone permission is used and audio is never written to disk.
  */
 @UnstableApi
-public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
+public final class MusicAudioCaptureProcessor implements AudioProcessor {
     private static final int TARGET_SAMPLE_RATE = 16000;
     private static final int RING_SECONDS = 12;
     private static final int MIN_SAMPLE_SECONDS = 6;
@@ -28,6 +28,13 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
     private static long totalSamples;
     private static long lastCaptureAtMs;
 
+    private AudioFormat pendingInputAudioFormat = AudioFormat.NOT_SET;
+    private AudioFormat pendingOutputAudioFormat = AudioFormat.NOT_SET;
+    private AudioFormat inputAudioFormat = AudioFormat.NOT_SET;
+    private AudioFormat outputAudioFormat = AudioFormat.NOT_SET;
+    private ByteBuffer outputBuffer = AudioProcessor.EMPTY_BUFFER;
+    private boolean inputEnded;
+
     private int inputSampleRate;
     private int inputChannels;
     private int inputEncoding;
@@ -35,36 +42,88 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
     private double nextOutputFrame;
 
     @Override
-    protected AudioFormat onConfigure(AudioFormat inputAudioFormat)
+    public AudioFormat configure(AudioFormat inputAudioFormat)
             throws UnhandledAudioFormatException {
+        pendingInputAudioFormat = inputAudioFormat;
         if (inputAudioFormat.sampleRate < TARGET_SAMPLE_RATE || inputAudioFormat.channelCount <= 0
                 || (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT
                 && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT)) {
-            return AudioFormat.NOT_SET;
+            pendingOutputAudioFormat = AudioFormat.NOT_SET;
+        } else {
+            pendingOutputAudioFormat = inputAudioFormat;
         }
-        boolean formatChanged = inputSampleRate != inputAudioFormat.sampleRate
-                || inputChannels != inputAudioFormat.channelCount
-                || inputEncoding != inputAudioFormat.encoding;
-        if (formatChanged) {
-            inputFrameIndex = 0L;
-            nextOutputFrame = 0.0;
-            clearRing();
-        }
-        inputSampleRate = inputAudioFormat.sampleRate;
-        inputChannels = inputAudioFormat.channelCount;
-        inputEncoding = inputAudioFormat.encoding;
-        return inputAudioFormat;
+        return pendingOutputAudioFormat;
+    }
+
+    @Override
+    public boolean isActive() {
+        return pendingOutputAudioFormat != AudioFormat.NOT_SET;
     }
 
     @Override
     public void queueInput(ByteBuffer inputBuffer) {
-        ByteBuffer capture = inputBuffer.duplicate().order(ByteOrder.nativeOrder());
-        int byteCount = inputBuffer.remaining();
-        ByteBuffer output = replaceOutputBuffer(byteCount);
+        if (!inputBuffer.hasRemaining()) return;
 
+        // Read samples from a duplicate, then return a distinct slice as pass-through output.
+        // The original input is advanced to its limit as required by AudioProcessor.
+        ByteBuffer capture = inputBuffer.duplicate().order(ByteOrder.nativeOrder());
         captureFrames(capture);
-        output.put(inputBuffer);
-        output.flip();
+        outputBuffer = inputBuffer.slice().order(ByteOrder.nativeOrder());
+        inputBuffer.position(inputBuffer.limit());
+    }
+
+    @Override
+    public void queueEndOfStream() {
+        inputEnded = true;
+    }
+
+    @Override
+    public ByteBuffer getOutput() {
+        ByteBuffer result = outputBuffer;
+        outputBuffer = AudioProcessor.EMPTY_BUFFER;
+        return result;
+    }
+
+    @Override
+    public boolean isEnded() {
+        return inputEnded && !outputBuffer.hasRemaining();
+    }
+
+    @Override
+    public void flush() {
+        outputBuffer = AudioProcessor.EMPTY_BUFFER;
+        inputEnded = false;
+        inputAudioFormat = pendingInputAudioFormat;
+        outputAudioFormat = pendingOutputAudioFormat;
+
+        if (outputAudioFormat != AudioFormat.NOT_SET) {
+            boolean formatChanged = inputSampleRate != inputAudioFormat.sampleRate
+                    || inputChannels != inputAudioFormat.channelCount
+                    || inputEncoding != inputAudioFormat.encoding;
+            if (formatChanged) {
+                inputFrameIndex = 0L;
+                nextOutputFrame = 0.0;
+                clearRing();
+            }
+            inputSampleRate = inputAudioFormat.sampleRate;
+            inputChannels = inputAudioFormat.channelCount;
+            inputEncoding = inputAudioFormat.encoding;
+        }
+    }
+
+    @Override
+    public void reset() {
+        flush();
+        pendingInputAudioFormat = AudioFormat.NOT_SET;
+        pendingOutputAudioFormat = AudioFormat.NOT_SET;
+        inputAudioFormat = AudioFormat.NOT_SET;
+        outputAudioFormat = AudioFormat.NOT_SET;
+        inputSampleRate = 0;
+        inputChannels = 0;
+        inputEncoding = C.ENCODING_INVALID;
+        inputFrameIndex = 0L;
+        nextOutputFrame = 0.0;
+        clearRing();
     }
 
     private void captureFrames(ByteBuffer input) {
@@ -97,23 +156,6 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
         }
     }
 
-    @Override
-    protected void onFlush() {
-        inputFrameIndex = 0L;
-        nextOutputFrame = 0.0;
-        clearRing();
-    }
-
-    @Override
-    protected void onReset() {
-        inputSampleRate = 0;
-        inputChannels = 0;
-        inputEncoding = C.ENCODING_INVALID;
-        inputFrameIndex = 0L;
-        nextOutputFrame = 0.0;
-        clearRing();
-    }
-
     private static void clearRing() {
         synchronized (RING_LOCK) {
             writeIndex = 0;
@@ -132,7 +174,7 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
      * user-requested AI Lyrics recognition request only.
      */
     public static byte[] snapshotWav(int requestedSeconds) {
-        int seconds = Math.max(6, Math.min(RING_SECONDS, requestedSeconds));
+        int seconds = Math.max(MIN_SAMPLE_SECONDS, Math.min(RING_SECONDS, requestedSeconds));
         synchronized (RING_LOCK) {
             long now = SystemClock.elapsedRealtime();
             if (lastCaptureAtMs == 0L || now - lastCaptureAtMs > 3000L) return null;
@@ -165,7 +207,7 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
     }
 
     public static long snapshotDurationMs(int requestedSeconds) {
-        int seconds = Math.max(6, Math.min(RING_SECONDS, requestedSeconds));
+        int seconds = Math.max(MIN_SAMPLE_SECONDS, Math.min(RING_SECONDS, requestedSeconds));
         synchronized (RING_LOCK) {
             long count = Math.min(totalSamples, (long) TARGET_SAMPLE_RATE * seconds);
             return count * 1000L / TARGET_SAMPLE_RATE;
