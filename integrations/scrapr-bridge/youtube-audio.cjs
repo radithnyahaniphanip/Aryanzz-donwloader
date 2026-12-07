@@ -9,7 +9,7 @@ const {randomUUID}=require("node:crypto");
 const ROOT=path.join(os.tmpdir(),"aryanzz-audio-mp3");
 const VALID_ID=/^[A-Za-z0-9_-]{11}$/;
 const RATES=new Set([128,192,256,320]);
-const MAX_DURATION=15*60,MAX_BYTES=65*1024*1024,TTL=10*60*1000;
+const MAX_DURATION=15*60,MAX_BYTES=65*1024*1024,TTL=15*60*1000;
 function audioValidId(id){return VALID_ID.test(String(id||""))}
 
 const PUBLIC_AUDIO_HOSTS=[
@@ -83,10 +83,11 @@ function createYoutubeAudioService(options={}){
       const url=job.sourceUrl||("https://www.youtube.com/watch?v="+job.videoId);
       const output=path.join(job.dir,job.id+".%(ext)s");
       const detectedTitle=await execute(["--ignore-config","--no-playlist","--no-warnings","--no-part","--no-overwrites","--js-runtimes","node",
-        "--socket-timeout","12","--retries","1","--fragment-retries","1",
-        "--max-filesize",String(MAX_BYTES),"--match-filter","duration <= "+MAX_DURATION,
+        "--socket-timeout","12","--retries","2","--fragment-retries","3",
+        "--concurrent-fragments","4","--max-filesize",String(MAX_BYTES),
+        "--match-filter","duration <= "+MAX_DURATION,
         "-f","bestaudio[ext=m4a]/bestaudio","--extract-audio","--audio-format","mp3",
-        "--audio-quality",job.bitrate+"K","--newline","--print","after_move:%(title)s","-o",output,url],150000,percent=>{job.progress=percent});
+        "--audio-quality",job.bitrate+"K","--newline","--print","after_move:%(title)s","-o",output,url],240000,percent=>{job.progress=percent});
       if(detectedTitle.trim())job.title=titleSafe(detectedTitle.trim().split("\n").at(-1));
       const target=path.join(job.dir,job.id+".mp3");
       if(!fs.existsSync(target))throw Error("Provider tidak menghasilkan file MP3.");

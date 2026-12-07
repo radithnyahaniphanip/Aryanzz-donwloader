@@ -99,7 +99,7 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     serverMp3Error:audioAvailable?"":String(audioData.error||audio.error||"Layanan MP3 belum siap.").slice(0,250),
     serverMp4MaximumHeight:Number(mp4Data.maximumHeight)||Math.max(0,...heights),
     serverMp4MaxFileMB:380,serverMp3MaxFileMB:65,
-    serverMaxDurationMinutes:30,
+    serverMaxDurationMinutes:30,serverMp3MaxDurationMinutes:15,
     message:"YouTube diproses melalui yt-dlp + FFmpeg di Railway. Kualitas hanya ditampilkan jika server benar-benar mendeteksinya; file diperiksa sebelum dikirim."
   };
 }

@@ -94,8 +94,12 @@ assert.ok(server.includes("chooseVideoModel(body,membership)")&&!server.includes
  "Video must be available to all membership tiers when credits suffice");
 assert.ok(!server.includes("reserveFreeMessage(db,user.id)")&&!server.includes("unmeteredChat")&&!server.includes("freeMode"),
  "No free chat entitlement or retired rolling quota may be reachable.");
-assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
- "Shiro chat must require membership before inference.");
+const chatRoute=server.slice(server.indexOf('if(path==="/api/ai/chat"'),server.indexOf('if(path==="/api/ai/image"'));
+assert.ok(chatRoute.includes("chatEntitlementFor(membership)")&&!chatRoute.includes("membershipRequired(),403"),
+ "Chat Shiro must require Credits but not an active membership.");
+assert.ok(server.includes("function chooseVideoModel(input,entitlement)")&&
+ server.includes("if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired()"),
+ "Video generation keeps its separate membership requirement.");
 assert.ok(server.includes("duration,resolution,aspect_ratio:ratio"),"Backend must pass duration and 9:16 ratio to Pruna");
 assert.ok(server.includes('["extreme","hard-extreme","ultra-extreme","astra-max"].includes(effort.id)?"1080p":"720p"'),
  "Ultra Extreme and Astra Max must not reduce resolution below Extreme");
@@ -121,4 +125,4 @@ assert.ok(ui.includes("Mode video tanpa kredit belum tersedia")&&ui.includes("Ge
  "Shiro must not advertise the removed free creative renderer; free requests are rejected before billing.");
 assert.ok(server.includes('path.startsWith("/api/ai/creative/")')&&server.includes("AI_CREATIVE_FALLBACK_UNAVAILABLE"),
  "Removed media fallback endpoints must fail closed.");
-console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; membership-gated chat; video 1–20s and 9:16");
+console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; credit-only Shiro chat; membership-gated video 1–20s and 9:16");

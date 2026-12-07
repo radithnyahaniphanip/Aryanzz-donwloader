@@ -10,7 +10,8 @@
     "build:version": "node scripts/build-version.mjs",
     "deploy": "npm run build:version && wrangler deploy",
     "test:seo": "node tests/seo-smoke.mjs",
-    "test:membership": "node --check src/membership-store.js && node --check public/membership-ui.js && node tests/airpay-membership-smoke.mjs && node tests/membership-store-smoke.mjs && node tests/membership-v2-experience-smoke.mjs && node tests/airpay-429-repeat-regression.mjs && node tests/membership-second-phone-cooldown-smoke.mjs && node tests/membership-expired-checkout-recovery.mjs && node tests/airpay-support-diagnostic-smoke.mjs && node --check src/i18n-translate.js && node tests/i18n-fullsite-smoke.mjs"
+    "test:membership": "node --check src/membership-store.js && node --check public/membership-ui.js && node tests/airpay-membership-smoke.mjs && node tests/membership-store-smoke.mjs && node tests/membership-v2-experience-smoke.mjs && node tests/airpay-429-repeat-regression.mjs && node tests/membership-second-phone-cooldown-smoke.mjs && node tests/membership-expired-checkout-recovery.mjs && node tests/airpay-support-diagnostic-smoke.mjs && node --check src/i18n-translate.js && node tests/i18n-fullsite-smoke.mjs",
+    "build:preview": "node scripts/build-preview-version.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

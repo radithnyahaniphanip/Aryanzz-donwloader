@@ -49,6 +49,13 @@ assert.ok(server.includes("isGatewayOwner(user)&&configuredXaiVideo(env)&&durati
  "Grok video must be Owner-only and limited to the documented clip length.");
 assert.ok(server.includes("await verifyGeneratedMediaReady(video.href,\"video\")"),
  "Generated MP4 must be verified before it is saved or returned.");
+assert.ok(server.includes("const shiroAnimationPrompt=")&&server.includes('callExternalChat(env,"anthropic"')&&
+ server.includes("env.ANTHROPIC_API_KEY"),
+ "Shiro animation prompts must use Claude when the Anthropic Worker secret is configured.");
+assert.ok(server.includes("promptDirector,renderer:useXaiVideo?"),
+ "The response must identify the prompt director separately from the video renderer.");
 assert.ok(client.includes('videoProvider:"cloudflare"'),
  "Long stitched sequences must stay on one renderer.");
-console.log("PASS Grok Imagine video: owner-gated asynchronous generation, polling, moderation, MP4 verification and long-film renderer isolation.");
+assert.ok(client.includes("Penyusun prompt:")&&client.includes("Perender:"),
+ "The user must be able to see whether Claude or the fallback prompt director was used.");
+console.log("PASS Shiro animation Claude prompt-director fallback plus Grok/Pruna video rendering, moderation, MP4 verification and renderer isolation.");

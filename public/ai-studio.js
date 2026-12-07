@@ -7,7 +7,7 @@ const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 const modelPicker=$("aryAiModelPicker"),modelTrigger=$("aryAiModelTrigger"),modelMenu=$("aryAiModelMenu"),modelLabel=$("aryAiModelLabel");
 const modeTrigger=$("aryAiModeTrigger"),modeMenu=$("aryAiModeMenu");
 const MODE_LABELS={chat:"✦ Percakapan",image:"🎨 Buat gambar",video:"🎬 Buat video",voice:"🎙️ Voice-over MP3",music:"🎹 Musik original MP3"};
-const MODEL_PERIOD_LABELS={free:"Gratis",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
+const MODEL_PERIOD_LABELS={free:"Berbasis Credits",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
 const MODEL_TIER_LABELS={starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
 
 const SHIRO_AVATAR_STORAGE_KEY="aryanzz-shiro-avatar-v1";
@@ -55,8 +55,8 @@ function closeModelPicker(){
 }
 function renderModelPicker(){
  if(!modelChoice||!modelTrigger||!modelMenu)return;
- const fallback={id:"shiro",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",unlocked:false,
-  description:"Satu asisten AI terpadu dengan kemampuan yang dipilih otomatis berdasarkan tugas dan membership."};
+ const fallback={id:"shiro",name:"Shiro ARYANZZ",minPeriod:"free",minTier:null,unlocked:false,creditOnly:true,
+  description:"Chat Shiro memakai Credits dan tidak memerlukan membership aktif."};
  const models=Array.isArray(catalog.models)&&catalog.models.length?catalog.models:[fallback];
  const selected=models.find(item=>item.id===modelChoice.value)||models.find(item=>item.id==="shiro")||models[0];
  const selectedText=selected?selected.name:"Memeriksa akses Shiro…";
@@ -78,7 +78,7 @@ function renderModelPicker(){
    if(!unlocked)row.setAttribute("aria-disabled","true");
    const name=document.createElement("strong");name.textContent=item.name;
    const detail=document.createElement("small");
-   detail.textContent=unlocked?(MODEL_PERIOD_LABELS[period]||period)+" · "+tier+" · "+(item.description||""):
+   detail.textContent=unlocked?(item.creditOnly?"Credits · tanpa langganan · "+(item.description||""):(MODEL_PERIOD_LABELS[period]||period)+" · "+tier+" · "+(item.description||"")):
     "🔒 Terkunci · Membership "+(MODEL_PERIOD_LABELS[period]||period)+" "+tier+" · "+(item.description||"");
    row.append(name,detail);
    row.addEventListener("click",()=>{
@@ -258,12 +258,13 @@ function updateCredits(value){
  $("aryAiCreditLabel").textContent="Credits";
 }
 function resetLabel(){
- return membership.active?"Saldo "+credits+" Credits. Shiro ARYANZZ siap digunakan.":"Shiro ARYANZZ memerlukan Membership aktif dan Credits. Pilih paket Membership untuk membuka asisten AI terpadu.";
+ return membership.active?"Saldo "+credits+" Credits. Shiro ARYANZZ siap digunakan.":
+  "Tanpa membership aktif, Chat Shiro tetap bisa dipakai selama saldo Credits mencukupi. Saldo saat ini "+credits+" Credits.";
 }
 function buildChoices(){
  const models=Array.isArray(catalog.models)&&catalog.models.length?catalog.models:[{
-  id:"shiro",name:"Shiro ARYANZZ",minPeriod:"weekly",minTier:"starter",unlocked:false,
-  description:"Satu asisten AI terpadu yang memerlukan membership aktif."
+  id:"shiro",name:"Shiro ARYANZZ",minPeriod:"free",minTier:null,unlocked:false,creditOnly:true,
+  description:"Chat Shiro memakai Credits tanpa membership aktif."
  }];
  const previous=modelChoice.value||"shiro";
  modelChoice.replaceChildren();
@@ -288,7 +289,7 @@ function buildChoices(){
  const model=models.find(p=>p.id===modelChoice.value);
  for(const effort of catalog.efforts||[]){
   const option=document.createElement("option");option.value=effort.id;
-  const allowed=membership.active&&effort.unlocked!==false;
+  const allowed=effort.unlocked!==false;
   option.disabled=!allowed;
   const strength=Number(effort.levelPercent);
   option.textContent=effort.label+(Number.isFinite(strength)&&strength>0?" · "+strength+"%":"")+(allowed?"":" 🔒 Membership");
@@ -299,7 +300,7 @@ function buildChoices(){
  effortChoice.value=oldOption?.value||[...effortChoice.options].find(o=>!o.disabled)?.value||"auto";
  if(videoControls)videoControls.hidden=!video;
  const imageOpt=mode.querySelector('option[value="image"]');
- if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
+ if(imageOpt){imageOpt.disabled=!membership.active;imageOpt.textContent=membership.active?"🎨 Buat gambar · gunakan Credits":"🎨 Buat gambar · perlu Membership";}
  const videoOpt=mode.querySelector('option[value="video"]');
  if(videoOpt){videoOpt.disabled=!videoEnabled;videoOpt.textContent=videoEnabled?"🎬 Buat video AI · 2D/3D":"🎬 Video AI · perlu aktivasi";}
  const videoModeButton=modeMenu?.querySelector('[data-ai-mode="video"]');
@@ -308,7 +309,7 @@ function buildChoices(){
  if(voiceOpt){voiceOpt.disabled=!voiceEnabled;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ Voice over · perlu aktivasi";}
  const musicOpt=mode.querySelector('option[value="music"]');
  if(musicOpt){musicOpt.disabled=!musicEnabled;musicOpt.textContent=musicEnabled?"🎹 Musik original MP3":"🎹 Musik · perlu aktivasi";}
- // Model selection is membership-gated; media credits remain separately metered.
+ // Chat Shiro is credit-only; image, video, voice and music retain their own access rules.
  renderModelPicker();
  updateCost();
 }
@@ -1035,7 +1036,8 @@ function showMediaOutput(data,kind,description,src,pending,requestedView,autoApp
   if(kind==="image")addImage(src,description,autoApplyAvatar);
   else if(kind==="video")addVideo(src,description);
   else addVoice(src,description);
-  note("Media berhasil dibuat, namun riwayat belum tersimpan. Segera simpan file ke perangkat.",true);
+  const pipeline=kind==="video"?" Penyusun prompt: "+(data.promptDirector||"Prompt pengguna")+". Perender: "+(data.renderer||"Video AI")+".":"";
+  note("Media berhasil dibuat, namun riwayat belum tersimpan."+pipeline+" Segera simpan file ke perangkat.",true);
   return;
  }
  threadId=history.threadId;rememberThread(threadId);
@@ -1057,7 +1059,8 @@ function showMediaOutput(data,kind,description,src,pending,requestedView,autoApp
   const content=document.createElement("p");content.textContent=data.script;
   details.append(summary,content);card.querySelector(".ary-ai-bubble")?.append(details);
  }
- note("Hasil "+kind+" berhasil dibuat"+engine+
+ const videoPipeline=kind==="video"?" · Penyusun prompt: "+(data.promptDirector||"Prompt pengguna")+" · Perender: "+(data.renderer||"Video AI"):"";
+ note("Hasil "+kind+" berhasil dibuat"+engine+videoPipeline+
   (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
   ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();

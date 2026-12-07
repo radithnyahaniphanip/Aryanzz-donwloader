@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 
 const worker = readFileSync("src/index.js", "utf8");
 const downloader = readFileSync("public/downloader.js", "utf8");
+const mp4Bridge = readFileSync("integrations/scrapr-bridge/youtube-mp4.cjs", "utf8");
+const mp3Bridge = readFileSync("integrations/scrapr-bridge/youtube-audio.cjs", "utf8");
 
 function functionSource(source, name, indent = "") {
   const pattern = new RegExp("(^|\\n)" + indent + "(?:async )?function " + name + "\\([^\\n]*\\)\\s*\\{[\\s\\S]*?\\n" + indent + "\\}", "m");
@@ -44,6 +46,20 @@ assert.match(downloader, /!\[144,240,360,480,720,1080,1440,2160,4320\]\.includes
 assert.match(downloader, /value===2160\?"4K \(2160p\)"/, "The quality selector must label genuine 4K sources.");
 assert.match(downloader, /value===4320\?"8K \(4320p\)"/, "The quality selector must label genuine 8K sources.");
 assert.match(downloader, /height<=\(premiumResolutions\?4320:1080\)/, "High resolutions remain gated by the existing Premium entitlement.");
+assert.match(mp4Bridge, /const HEIGHTS=\[360,480,720,1080,1440,2160,4320\]/,
+  "The server must accept genuine 480p through 8K source heights.");
+assert.match(mp4Bridge, /--concurrent-fragments","4"/,
+  "High-resolution MP4 extraction must download media fragments concurrently.");
+assert.match(mp4Bridge, /index===0\?240000:360000/,
+  "Adaptive MP4 remux jobs need enough processing time for large source streams.");
+assert.match(downloader, /audio\?360000:660000/,
+  "The browser must keep polling long enough for a high-resolution MP4 job.");
+assert.match(mp3Bridge, /const RATES=new Set\(\[128,192,256,320\]\)/,
+  "MP3 output must expose 128, 192, 256 and 320 kbps.");
+assert.match(mp3Bridge, /--concurrent-fragments","4"/,
+  "MP3 source extraction must use concurrent media fragments.");
+assert.match(mp3Bridge, /--audio-quality",job\.bitrate\+"K"/,
+  "The selected MP3 bitrate must be passed to FFmpeg rather than relabelled.");
 assert.match(downloader, /needsServerMuxFallback=youtubeRestoredMp4Formats\(info\)\.some/, "Adaptive qualities rejected by device-memory checks must trigger the server MP4 fallback.");
 assert.match(worker, /const \[piped,inv,innerTube\]=await Promise\.all\(/, "Official YouTube player and community directories must be checked concurrently");
 assert.match(worker, /const innerTubeLive=innerTube\.results\.find\(item=>item\.isLive\|\|item\.isUpcoming\)/, "A confirmed Live/Upcoming state must be returned before slow community media probes");
