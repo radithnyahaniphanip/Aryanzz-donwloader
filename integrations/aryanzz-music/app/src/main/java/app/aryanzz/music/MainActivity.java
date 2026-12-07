@@ -3998,12 +3998,13 @@ public final class MainActivity extends ComponentActivity {
                 catch (Exception error) {
                     Log.w(TAG, "Artwork catalogue lookup failed for " + track.title, error);
                 }
-                artworkLookupCache.put(track.key(), resolved == null ? "" : resolved);
-                if (resolved == null || resolved.isEmpty() || activityDestroyed) return;
+                final String resolvedAddress = resolved == null ? "" : resolved;
+                artworkLookupCache.put(track.key(), resolvedAddress);
+                if (resolvedAddress.isEmpty() || activityDestroyed) return;
                 main.post(() -> {
                     if (!activityDestroyed && !isFinishing()
                             && requestToken.equals(target.getTag())) {
-                        loadArtwork(target, resolved, fallback, requestToken);
+                        loadArtwork(target, resolvedAddress, fallback, requestToken);
                     }
                 });
             });
