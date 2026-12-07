@@ -11,6 +11,7 @@ const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
 const openverse = read("app/src/main/java/app/aryanzz/music/OpenverseSource.java");
 const archive = read("app/src/main/java/app/aryanzz/music/ArchiveSource.java");
+const archiveLive = readFileSync(new URL("../tests/internet-archive-live-smoke.mjs", import.meta.url), "utf8");
 const wikimedia = read("app/src/main/java/app/aryanzz/music/WikimediaSource.java");
 const youtube = read("app/src/main/java/app/aryanzz/music/YouTubeMusicSource.java");
 const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
