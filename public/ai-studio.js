@@ -1036,7 +1036,8 @@ function showMediaOutput(data,kind,description,src,pending,requestedView,autoApp
   if(kind==="image")addImage(src,description,autoApplyAvatar);
   else if(kind==="video")addVideo(src,description);
   else addVoice(src,description);
-  note("Media berhasil dibuat, namun riwayat belum tersimpan. Segera simpan file ke perangkat.",true);
+  const pipeline=kind==="video"?" Penyusun prompt: "+(data.promptDirector||"Prompt pengguna")+". Perender: "+(data.renderer||"Video AI")+".":"";
+  note("Media berhasil dibuat, namun riwayat belum tersimpan."+pipeline+" Segera simpan file ke perangkat.",true);
   return;
  }
  threadId=history.threadId;rememberThread(threadId);
@@ -1058,7 +1059,8 @@ function showMediaOutput(data,kind,description,src,pending,requestedView,autoApp
   const content=document.createElement("p");content.textContent=data.script;
   details.append(summary,content);card.querySelector(".ary-ai-bubble")?.append(details);
  }
- note("Hasil "+kind+" berhasil dibuat"+engine+
+ const videoPipeline=kind==="video"?" · Penyusun prompt: "+(data.promptDirector||"Prompt pengguna")+" · Perender: "+(data.renderer||"Video AI"):"";
+ note("Hasil "+kind+" berhasil dibuat"+engine+videoPipeline+
   (data.usingFallback?" · Mesin cadangan digunakan karena mesin pertama gagal.":"")+
   ". Simpan file sebelum tautan kedaluwarsa.");
  void listThreads();
