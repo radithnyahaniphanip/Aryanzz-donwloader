@@ -2,6 +2,12 @@
 
 ARYANZZ Music is an Android-first music player with one native Media3 playback engine for local and supported direct-stream audio, a private library, playlists, favorites, synchronized lyrics, and per-track artwork.
 
+## Visual direction
+
+- The Android interface follows an Auralys-inspired charcoal-black visual direction: warm burnt-orange controls, muted cream typography, elegant serif headings and centered synchronized lyrics. It keeps the ARYANZZ Music name and identity and does not use Auralys source code, logos or protected artwork.
+- Home uses Liked Music, Speed dial, trending shelves and colorful mood/genre tiles. The shell has a page-specific serif header, quick actions, a persistent capsule mini-player and a floating three-destination bottom bar.
+- The full-screen lyrics view highlights the current line in cream, dims surrounding lines, follows playback with smooth scrolling, and supports tapping timestamped lines to seek. Plain lyrics remain readable without pretending they are synchronized.
+
 ## Discovery and playback
 
 - The Home **Populer · Bisa diputar langsung** and **DJ & Remix** shelves contain only tracks with a direct HTTPS audio stream that ARYANZZ can load in its native Media3 player.
