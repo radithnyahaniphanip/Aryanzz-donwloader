@@ -183,6 +183,9 @@ assert.ok(openverse.includes("isCommerciallyUsableLicense")
   "Openverse discovery must exclude non-commercial and no-derivatives licenses from the playable catalogue.");
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("licenseurl:http*") && archive.includes("archive.org/download/"));
+assert.ok(archive.includes("isSpokenWordItem") && archive.includes("collection:librivox*")
+  && archive.includes("audio_book*"), "Internet Archive audiobooks and spoken-word collections must not be shown as music.");
+assert.ok(archiveLive.includes("isSpokenWordItem") && archiveLive.includes("archive-track-meta.json"));
 assert.ok(wikimedia.includes("commons.wikimedia.org/w/api.php"));
 assert.ok(wikimedia.includes("iiprop=url%7Cextmetadata"));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
