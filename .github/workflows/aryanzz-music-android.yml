@@ -135,6 +135,9 @@ jobs:
           MUSIC_API_BASE_URL: ${{ github.event.inputs.music_api_base_url || '' }}
         run: |
           GRADLE_API_ARGS=()
+          if [ -z "$MUSIC_API_BASE_URL" ] && [ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" = "feat/aryanzz-music-catalog-lyrics-20261207" ]; then
+            MUSIC_API_BASE_URL="https://feat-aryanzz-music-catalog-lyrics-20261207-aryanzz-donwloader.aryanz.workers.dev"
+          fi
           if [ -n "$MUSIC_API_BASE_URL" ]; then
             case "$MUSIC_API_BASE_URL" in
               https://*) ;;
