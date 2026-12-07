@@ -165,7 +165,7 @@ assert.ok(main.includes('{"Techno", "techno DJ mix"}'));
 assert.ok(main.includes('{"Hardstyle", "hardstyle DJ mix"}'));
 assert.ok(main.includes('{"Drum & Bass", "drum and bass DJ mix"}'));
 assert.ok(main.includes('{"Dubstep", "dubstep remix"}'));
-assert.ok(main.includes('{"Mashup", "DJ mashup"}'));
+assert.ok(main.includes('{"DJ Mashup", "DJ mashup"}'));
 assert.ok(main.includes('heroSubtitle = text("Audio langsung · DJ & remix · pemutar native ARYANZZ"'));
 assert.ok(main.includes('if (searchQuery.isEmpty()) {'));
 assert.ok(main.includes('Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix.'));
