@@ -54,6 +54,11 @@ assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(!main.includes("AppleMusicSource.search"), "Apple catalogue metadata must not be exposed as a playable search result.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
+assert.ok(shazam.includes("asDiscoveryTracks"));
+assert.ok(shazam.includes('track.artworkUrl, "", "shazam_chart"'),
+  "Apple Music chart metadata must never pass a preview URL into native playback.");
+assert.ok(shazam.includes('match.artworkUrl, "", "shazam_chart"'),
+  "Apple Music may enrich chart artwork only, not provide a playable stream.");
 assert.ok(!main.includes("openOfficialPlayer(") && !main.includes("openProviderInApp("));
 assert.ok(!main.includes("openCollection(") && !main.includes("YouTubeMusicSource.getCollectionTracks"),
   "Catalogue-only album and playlist links must not open provider pages.");
