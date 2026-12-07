@@ -195,4 +195,7 @@ assert.ok(workflow.includes("aryanzz-music-playing.png"));
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
+assert.ok(wrangler.includes('ARYANZZ_MUSIC_PROVIDER_AUTH_ENABLED = "false"'));
+assert.ok(worker.includes('import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";'));
+assert.ok(worker.includes('if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);'));
 console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, Shazam charts, DJ/remix discovery, artwork, lyrics, queue and privacy checks.");
