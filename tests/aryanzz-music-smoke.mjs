@@ -76,6 +76,9 @@ assert.ok(main.includes("private void setArtworkBitmap(ImageView target, Bitmap 
   && main.includes("private void pulseControl(View target)")
   && main.includes("setDuration(280L)"),
   "Artwork and playback-control state changes must animate smoothly.");
+assert.ok(main.includes("lineView.animate()")
+  && main.includes("selected ? 240L : 170L"),
+  "Synchronized lyrics must animate the active line as playback progresses.");
 assert.ok(main.includes("animateShellEntrance(header, 0L)")
   && main.includes("animateShellEntrance(bottomNav, 90L)")
   && main.includes("animateShellEntrance(miniPlayer, 0L)"),
