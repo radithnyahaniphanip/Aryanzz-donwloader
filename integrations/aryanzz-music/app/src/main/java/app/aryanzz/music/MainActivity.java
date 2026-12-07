@@ -145,6 +145,7 @@ public final class MainActivity extends ComponentActivity {
             java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final List<MusicTrack> library = new ArrayList<>();
     private final List<MusicTrack> trending = new ArrayList<>();
+    private final List<MusicTrack> indonesiaCharts = new ArrayList<>();
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
@@ -172,6 +173,7 @@ public final class MainActivity extends ComponentActivity {
     private View searchResultsAnchor;
     private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
+    private boolean indonesiaChartsLoadComplete = false;
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
     private boolean recommendationsLoading = false;
@@ -675,6 +677,13 @@ public final class MainActivity extends ComponentActivity {
         } else {
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Lagu populer belum tersedia." : "Memuat lagu populer…"));
+        }
+        if (!indonesiaCharts.isEmpty()) {
+            addSection(pageView, "Top 50 Indonesia", "Lihat semua", this::loadShazamCharts);
+            addDiscoveryTrackShelf(pageView, indonesiaCharts, 12);
+        } else if (!indonesiaChartsLoadComplete) {
+            addSection(pageView, "Top 50 Indonesia", "Charts", this::loadShazamCharts);
+            pageView.addView(emptyCard("Memuat chart Indonesia…"));
         }
 
         }
@@ -1793,6 +1802,23 @@ public final class MainActivity extends ComponentActivity {
         target.addView(shelf, params);
     }
 
+    private void addDiscoveryTrackShelf(LinearLayout target, List<MusicTrack> tracks, int limit) {
+        HorizontalScrollView shelf = new HorizontalScrollView(this);
+        shelf.setHorizontalScrollBarEnabled(false);
+        LinearLayout cards = row();
+        List<MusicTrack> queue = new ArrayList<>(tracks);
+        int shown = 0;
+        for (MusicTrack track : queue) {
+            if (track == null || !"shazam_chart".equals(track.source)) continue;
+            cards.addView(horizontalTrackCard(track, queue));
+            if (++shown >= Math.max(1, limit)) break;
+        }
+        shelf.addView(cards);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(11), 0, 0);
+        target.addView(shelf, params);
+    }
+
     private LinearLayout horizontalTrackCard(MusicTrack track, List<MusicTrack> queue) {
         LinearLayout card = column();
         card.setPadding(dp(9), dp(9), dp(9), dp(9));
@@ -2022,6 +2048,13 @@ public final class MainActivity extends ComponentActivity {
                 if (playable != null && isNativePlayableTrack(playable)) {
                     trackIndex.put(playable.key(), playable);
                     playTrack(playable, Collections.singletonList(playable));
+                } else if (chartTrack != null && !chartTrack.sourceUrl.isEmpty()) {
+                    toast("Stream langsung belum tersedia. Membuka lagu di Apple Music.");
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(chartTrack.sourceUrl)));
+                    } catch (Exception error) {
+                        toast("Apple Music tidak dapat dibuka di perangkat ini.");
+                    }
                 } else {
                     toast("Belum ada versi stream langsung yang cocok di sumber audio yang didukung ARYANZZ.");
                 }
@@ -2054,8 +2087,10 @@ public final class MainActivity extends ComponentActivity {
 
     private void loadTrending() {
         trending.clear();
+        indonesiaCharts.clear();
         djMixes.clear();
         trendingLoadComplete = false;
+        indonesiaChartsLoadComplete = false;
         djMixesLoadComplete = false;
         AtomicInteger completedTrendingSources = new AtomicInteger(0);
         AtomicInteger completedDjSources = new AtomicInteger(0);
@@ -2149,6 +2184,13 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia funkot remix unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
+        // Surface Indonesia's actual chart metadata on Home; tapping still resolves only a legal stream.
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(ShazamSource.discoverCharts(50)); }
+            catch (Exception error) { Log.w(TAG, "Indonesia chart discovery unavailable.", error); }
+            publishIndonesiaCharts(result);
+        });
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
@@ -2162,6 +2204,26 @@ public final class MainActivity extends ComponentActivity {
                 trackIndex.put(track.key(), track);
             }
             if (completedSources.incrementAndGet() >= 3) trendingLoadComplete = true;
+            if ("home".equals(page)) refreshCurrentPagePreservingScroll();
+        });
+    }
+
+    private void publishIndonesiaCharts(List<MusicTrack> incoming) {
+        main.post(() -> {
+            if (activityDestroyed || isFinishing() || isDestroyed()) return;
+            indonesiaCharts.clear();
+            if (incoming != null) {
+                for (MusicTrack track : incoming) {
+                    if (track == null || !"shazam_chart".equals(track.source)) continue;
+                    boolean exists = false;
+                    for (MusicTrack current : indonesiaCharts) {
+                        if (current.key().equals(track.key())) { exists = true; break; }
+                    }
+                    if (!exists && indonesiaCharts.size() < 50) indonesiaCharts.add(track);
+                    trackIndex.put(track.key(), track);
+                }
+            }
+            indonesiaChartsLoadComplete = true;
             if ("home".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
