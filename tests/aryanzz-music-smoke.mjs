@@ -80,7 +80,7 @@ assert.ok(main.includes("private void installPressFeedback(View target)")
 assert.ok(main.includes("private LinearLayout addStatusBadge(String label)")
   && main.includes("ambientAnimations.add(pulse)")
   && main.includes("startAmbientAnimations()"),
-  "Home and Now Playing status badges must have a live emerald pulse.");
+  "Home and Now Playing status badges must pulse using the selected accent color.");
 assert.ok(main.includes("miniVisualizerAnimations")
   && main.includes("miniWaveform")
   && main.includes("syncAnimatorList(miniVisualizerAnimations, showMiniWave)"),
@@ -197,8 +197,14 @@ assert.ok(main.includes('int shelfCount = Math.min(20, djMixes.size())'));
 assert.ok(main.includes('Math.min(120, collectionTracks.size())'));
 assert.ok(main.includes('Tampilkan seluruh katalog DJ dan remix'));
 assert.ok(main.includes("private void publishDjMixes"));
-assert.ok(main.includes('serifText("Populer · Bisa diputar langsung", 21, TEXT, true)'));
-assert.ok(main.includes('serifText("DJ & Remix", 22, TEXT, true)'));
+assert.ok(main.includes('addSection(pageView, "Liked Music", "Lihat semua"'));
+assert.ok(main.includes('addSection(pageView, "Speed dial", "Putar cepat"'));
+assert.ok(main.includes('addSection(pageView, "Trending playlists", "Playlist saya"'));
+assert.ok(main.includes('addSection(pageView, "All Time Hits", "Charts"'));
+assert.ok(main.includes('addSection(pageView, "Mood & Genre", "Jelajahi"'));
+assert.ok(main.includes('serifText("DJ & Remix", 22, TEXT, false)'));
+assert.ok(main.includes('private int accentColor = ACCENT;'),
+  "The persisted Auralys accent must initialize from the default burnt-orange theme.");
 assert.ok(main.includes("private void addTrackShelf"));
 assert.ok(main.includes("if (isNativePlayableTrack(track)) cards.addView(horizontalTrackCard(track, queue)"));
 
@@ -241,7 +247,14 @@ assert.ok(main.includes("downloadAndInstallMusicUpdate"));
 assert.ok(main.includes("pendingMusicUpdateApk"));
 assert.ok(!main.includes("addOpenverseSourceFilters(view)"));
 assert.ok(!main.includes('serifText("Di perangkat"'));
-assert.ok(main.includes("pill(\"AI Lyrics\""));
+assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio"'));
+assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActionBar)')
+  && main.includes('dialog.setOnDismissListener(ignored ->')
+  && main.includes('main.removeCallbacks(syncLyrics)')
+  && main.includes('lyricsTextSize')
+  && main.includes('lyricsAutoScroll')
+  && main.includes('lyricsTapToSeek'),
+  "AI Lyrics must use the full-screen synchronized reader with configurable typography and lifecycle cleanup.");
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
 assert.ok(main.includes("AI Lyrics · cocokkan audio dan lirik"));
