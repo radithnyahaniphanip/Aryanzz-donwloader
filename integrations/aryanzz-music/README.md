@@ -43,3 +43,9 @@ A public catalogue listing, artwork, preview URL, chart entry, or webpage does n
 - Provider catalogue metadata is discovery-only unless a provider grants an authorized full-playback integration.
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
 - Android QA workflow: `.github/workflows/aryanzz-music-android.yml`.
+
+## Private QA backend
+
+- The APK defaults to the production ARYANZZ Worker origin for normal release builds.
+- A private QA build can target a branch Preview by passing `-PmusicApiBaseUrl=https://<preview-host>` to Gradle, or by using the optional `music_api_base_url` input on the manual Android QA workflow.
+- Only use a Preview origin after its access is restricted and its D1 binding points to a separate staging database. Do not point a QA build at a public, unprotected AI endpoint.
