@@ -229,7 +229,7 @@ assert.ok(audioCapture.includes("TARGET_SAMPLE_RATE = 16000") && audioCapture.in
 assert.ok(audioCapture.includes("snapshotWav") && audioCapture.includes("RIFF"));
 assert.ok(service.includes("setAudioProcessors(new AudioProcessor[]{lyricsCapture})"));
 assert.ok(lyrics.includes("/api/music/lyrics-ai"));
-assert.ok(lyrics.includes("audio/wav") && lyrics.includes("findWithAi"));
+assert.ok(lyrics.includes("application/octet-stream") && lyrics.includes("findWithAi"));
 assert.doesNotMatch(lyrics, /fromImported|Impor LRC\/TXT/);
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
