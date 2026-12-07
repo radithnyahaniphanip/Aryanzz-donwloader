@@ -19,6 +19,7 @@ const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
+const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
 const updateManager = read("app/src/main/java/app/aryanzz/music/MusicUpdateManager.java");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
@@ -264,6 +265,16 @@ assert.ok(main.includes("artworkIo.shutdownNow()"));
 assert.ok(main.includes("LyricsSource.findWithAi") && main.includes("parseSyncedLyrics"));
 assert.ok(main.includes("MusicAudioCaptureProcessor.snapshotWav(AI_LYRICS_SAMPLE_SECONDS)"));
 assert.ok(main.includes("snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS)") && main.includes("sampleStartMs"));
+assert.ok(recognition.includes("/api/music/recognize")
+  && recognition.includes("multipart/form-data; boundary=")
+  && recognition.includes("SAMPLE_SECONDS = 12")
+  && recognition.includes("lastSecondsWav"),
+  "Native playback recognition must send a bounded 12-second fingerprint sample to the server-side AudD route.");
+assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
+  && main.includes("aiSongRecognitionAttempted")
+  && main.includes("applyRecognizedSong")
+  && main.includes("isMultiTrackAiLyricsTrack"),
+  "AI Lyrics must identify a single song from audio before matching lyrics, without assigning one song to a full DJ set.");
 assert.ok(main.includes("AI sedang mengumpulkan audio yang sedang diputar"));
 assert.ok(main.includes("AI_LYRICS_SESSION_MS = 5L * 60L * 1000L"));
 assert.ok(main.includes("startCaptureSession(AI_LYRICS_SESSION_MS)"));
