@@ -68,7 +68,7 @@ assert.ok(youtube.includes("metadata is never converted into an extracted audio 
 assert.ok(apple.includes("itunes.apple.com/search"));
 assert.ok(shazam.includes("topIndonesia"));
 assert.ok(collection.includes("youtube_music_"));
-assert.ok(!main.includes("addExternalProviderSearch(view)"));
+assert.ok(main.includes("addExternalProviderSearch(view)"));
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
