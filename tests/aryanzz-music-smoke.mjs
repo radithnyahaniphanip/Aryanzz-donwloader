@@ -30,6 +30,9 @@ const playbackSmoke = read("scripts/emulator-playback-smoke.py");
 
 assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
 assert.ok(gradle.includes('applicationId "app.aryanzz.tube"'));
+assert.ok(gradle.includes('project.findProperty("musicApiBaseUrl")')
+  && gradle.includes('buildConfigField "String", "MUSIC_API_BASE_URL"'),
+  "The Music APK must support a build-time HTTPS API origin for isolated QA.");
 assert.ok(gradle.includes("media3-exoplayer") && gradle.includes("media3-session"));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes(".MusicPlaybackService"));
@@ -243,7 +246,9 @@ assert.ok(audioCapture.includes("formatChanged")
   && audioCapture.includes("inputAudioFormat.sampleRate < TARGET_SAMPLE_RATE"));
 assert.ok(service.includes("setAudioProcessors(new AudioProcessor[]{lyricsCapture})"));
 assert.ok(service.includes("MusicAudioCaptureProcessor.resetCaptureWindow()"));
-assert.ok(lyrics.includes("/api/music/lyrics-ai"));
+assert.ok(lyrics.includes('BuildConfig.MUSIC_API_BASE_URL + "/api/music/lyrics-ai"')
+  && !lyrics.includes("https://aryanzz-donwloader.aryanz.workers.dev/api/music/lyrics-ai"),
+  "AI Lyrics must use the configured API origin so private QA APKs can target a preview Worker.");
 assert.ok(lyrics.includes('setRequestProperty("Content-Type", "audio/wav")')
   && lyrics.includes("findWithAi"));
 assert.ok(lyrics.includes("sampleEndMs"));
@@ -258,6 +263,10 @@ assert.ok(aiLyrics.includes("inspectPcmWav") && aiLyrics.includes("MAX_AUDIO_DAT
 assert.ok(worker.includes("MUSIC_AI_LYRICS_MAX_BODY_BYTES") && worker.includes("request.clone()"));
 assert.ok(workflow.includes("node tests/music-ai-lyrics-smoke.mjs"));
 assert.ok(workflow.includes("node tests/music-ai-lyrics-security-smoke.mjs"));
+assert.ok(workflow.includes("music_api_base_url")
+  && workflow.includes("-PmusicApiBaseUrl=")
+  && workflow.includes("refs/heads/main"),
+  "A private QA API override must be manual and blocked on the production branch.");
 assert.ok(aiLyricsSecuritySmoke.includes("worker.fetch") && aiLyricsSecuritySmoke.includes("audio/wav"));
 assert.ok(aiLyricsSmoke.includes("nextRemixSection"));
 assert.ok(worker.includes("handleMusicAiLyrics") && worker.includes("/api/music/lyrics-ai"));
