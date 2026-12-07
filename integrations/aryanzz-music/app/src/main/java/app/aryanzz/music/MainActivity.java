@@ -647,6 +647,76 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void addExternalProviderSearch(LinearLayout target) {
+        String query = searchQuery == null ? "" : searchQuery.trim();
+        if (query.isEmpty()) return;
+
+        TextView heading = text("Platform", 11, MUTED, true);
+        heading.setPadding(0, dp(14), 0, dp(6));
+        target.addView(heading);
+
+        String[][] providers = {
+                {"YouTube", "https://www.youtube.com/results?search_query=", ""},
+                {"YouTube Music", "https://music.youtube.com/search?q=", ""},
+                {"TikTok", "https://www.tiktok.com/search?q=", ""},
+                {"Spotify", "https://open.spotify.com/search/", ""},
+                {"Apple Music", "https://music.apple.com/us/search?term=", ""},
+                {"SoundCloud", "https://soundcloud.com/search/sounds?q=", ""},
+                {"Deezer", "https://www.deezer.com/search/", ""},
+                {"Bandcamp", "https://bandcamp.com/search?q=", ""},
+                {"Audiomack", "https://audiomack.com/search?q=", ""},
+                {"Mixcloud", "https://www.mixcloud.com/search/?q=", ""},
+                {"Audius", "https://audius.co/search?q=", ""},
+                {"JOOX", "https://www.joox.com/id/search?query=", ""},
+                {"Genius", "https://genius.com/search?q=", ""},
+                {"Last.fm", "https://www.last.fm/search?q=", ""},
+                {"Amazon Music", "https://music.amazon.com/search/", ""},
+                {"TIDAL", "https://tidal.com/search?q=", ""},
+                {"Shazam", "https://www.shazam.com/search/", ""},
+                {"Internet Archive", "https://archive.org/search?query=", "%20AND%20mediatype%3Aaudio"},
+                {"Jamendo", "https://www.jamendo.com/search?q=", ""},
+                {"Pixabay Music", "https://pixabay.com/music/search/", "/"},
+                {"Free Music Archive", "https://freemusicarchive.org/search/?quicksearch=", ""},
+                {"Wikimedia Commons", "https://commons.wikimedia.org/w/index.php?search=", ""},
+                {"Openverse", "https://openverse.org/search/?q=", ""}
+        };
+
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        String encoded = Uri.encode(query);
+        int visibleProviderCount = Math.min(6, providers.length);
+        for (int i = 0; i < visibleProviderCount; i++) {
+            String[] provider = providers[i];
+            TextView chip = pill(provider[0], PANEL, TEXT);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
+            params.setMargins(0, 0, dp(7), 0);
+            chips.addView(chip, params);
+            chip.setOnClickListener(v -> openProviderInApp(
+                    provider[1] + encoded + provider[2], provider[0]));
+        }
+        if (providers.length > visibleProviderCount) {
+            TextView more = pill("Lainnya", PANEL, TEXT);
+            more.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-2, dp(38));
+            moreParams.setMargins(0, 0, dp(7), 0);
+            chips.addView(more, moreParams);
+            String[] providerNames = new String[providers.length];
+            for (int i = 0; i < providers.length; i++) providerNames[i] = providers[i][0];
+            more.setOnClickListener(v -> new AlertDialog.Builder(this)
+                    .setTitle("Cari di platform")
+                    .setItems(providerNames, (dialog, which) -> {
+                        String[] provider = providers[which];
+                        openProviderInApp(provider[1] + encoded + provider[2], provider[0]);
+                    }).show());
+        }
+        horizontal.addView(chips);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(8), 0, dp(5));
+        target.addView(horizontal, params);
+    }
+
     private LinearLayout buildSearchPage() {
         LinearLayout view = column();
         view.addView(serifText("Cari", 28, TEXT, true));
@@ -709,6 +779,7 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
         addOpenverseSourceFilters(view);
+        addExternalProviderSearch(view);
 
         view.addView(serifText("Di perangkat", 20, TEXT, true));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
