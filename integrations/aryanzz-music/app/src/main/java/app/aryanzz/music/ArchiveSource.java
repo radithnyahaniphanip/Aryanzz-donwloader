@@ -60,6 +60,8 @@ public final class ArchiveSource {
                 .append("&fl%5B%5D=title")
                 .append("&fl%5B%5D=creator")
                 .append("&fl%5B%5D=licenseurl")
+                .append("&fl%5B%5D=collection")
+                .append("&fl%5B%5D=subject")
                 .append("&fl%5B%5D=access-restricted-item")
                 .append("&rows=").append(Math.min(30, safeLimit * 3))
                 .append("&page=1&sort%5B%5D=downloads%20desc&output=json");
@@ -77,8 +79,11 @@ public final class ArchiveSource {
             String licenseUrl = secureUrl(firstString(doc.opt("licenseurl")));
             String title = cleanText(doc.optString("title", ""));
             String creator = cleanText(firstString(doc.opt("creator")));
+            String collections = cleanText(allStrings(doc.opt("collection")));
+            String subjects = cleanText(allStrings(doc.opt("subject")));
             if (identifier.isEmpty() || title.isEmpty() || !isOpenLicense(licenseUrl)) continue;
             if (isTruthy(firstString(doc.opt("access-restricted-item")))) continue;
+            if (isSpokenWordItem(identifier, title, collections, subjects)) continue;
 
             try {
                 String filesAddress = METADATA_ENDPOINT + encodePathSegment(identifier)
@@ -194,6 +199,33 @@ public final class ArchiveSource {
             return array.length() == 0 ? "" : array.optString(0, "");
         }
         return String.valueOf(value);
+    }
+
+    private static String allStrings(Object value) {
+        if (value == null || value == JSONObject.NULL) return "";
+        if (value instanceof JSONArray) {
+            JSONArray array = (JSONArray) value;
+            List<String> values = new ArrayList<>();
+            for (int i = 0; i < array.length(); i++) {
+                String item = array.optString(i, "").trim();
+                if (!item.isEmpty()) values.add(item);
+            }
+            return String.join(" ", values);
+        }
+        return String.valueOf(value);
+    }
+
+    private static boolean isSpokenWordItem(String identifier, String title, String collection, String subject) {
+        String combined = (identifier + " " + title + " " + collection + " " + subject)
+                .toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        return combined.contains("librivox")
+                || combined.contains("audio_book")
+                || combined.contains("audiobook")
+                || combined.contains("podcast")
+                || combined.contains("spoken_word")
+                || combined.contains("lecture")
+                || combined.contains("speech")
+                || combined.contains("talk_radio");
     }
 
     private static String cleanText(String value) {
