@@ -80,12 +80,16 @@ ARYANZZ_D1_SCHEMA_BOOTSTRAP = "enabled"
 [ai]
 binding = "AI"
 
-# Branch previews intentionally do not inherit production D1, Durable Object,
-# AI bindings, secrets, or paid-provider settings. Public browse/search routes
-# can be smoke-tested without exposing or mutating production resources.
+# Branch previews never inherit production D1, Durable Object namespaces,
+# secrets, or paid-provider settings. Workers AI is enabled only as a binding
+# for the bounded, size-limited and rate-limited native AI Lyrics endpoint.
 [previews]
 
+[previews.ai]
+binding = "AI"
+
 [previews.vars]
+ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"
