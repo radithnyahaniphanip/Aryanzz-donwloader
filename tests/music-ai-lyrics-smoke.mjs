@@ -94,7 +94,17 @@ assert.equal(exactJson.verified, true);
 assert.equal(exactJson.syncMode, "provider");
 assert.equal(exactJson.syncedLyrics, exactRecord.syncedLyrics);
 assert.equal(exactJson.matchScore, 100);
+assert.equal(exactJson.sampleStartMs, 30000);
+assert.equal(exactJson.sampleDurationMs, 6000);
+assert.equal(exactJson.sampleEndMs, 36000);
 assert.ok(!("transcript" in exactJson), "Do not return the ASR transcript as substitute lyrics");
+
+const rateLimited = await handleMusicAiLyrics(
+  makeRequest({ip: "192.0.2.10"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(rateLimited.status, 429);
 
 const remixFetcher = async address => {
   const url = new URL(address);
@@ -128,7 +138,24 @@ const remixJson = await remix.json();
 assert.equal(remixJson.verified, true);
 assert.equal(remixJson.syncMode, "ai-snippet");
 assert.match(remixJson.syncedLyrics, /\[00:30\.\d{2}\]di ujung pagi mentari datang/);
-assert.match(remixJson.note, /bagian yang terdengar/);
+assert.match(remixJson.note, /baris yang terdengar/);
+assert.equal(remixJson.plainLyrics, lyricText);
+assert.equal(remixJson.sampleEndMs, 36000);
+
+const nextRemixSection = await handleMusicAiLyrics(
+  makeRequest({
+    title: "Jalan Pagi DJ Remix",
+    durationMs: 240000,
+    positionMs: 40000,
+    ip: "192.0.2.17"
+  }),
+  makeEnv("membawa harapan untuk kita"),
+  {fetcher: remixFetcher}
+);
+assert.equal(nextRemixSection.status, 200);
+const nextRemixJson = await nextRemixSection.json();
+assert.equal(nextRemixJson.syncMode, "ai-snippet");
+assert.match(nextRemixJson.syncedLyrics, /\\[00:40\\.\\d{2}\\]membawa harapan untuk kita/);
 
 const mismatch = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.12"}),
@@ -160,6 +187,13 @@ const invalidType = await handleMusicAiLyrics(
   {fetcher: exactFetcher}
 );
 assert.equal(invalidType.status, 415);
+
+const oversized = await handleMusicAiLyrics(
+  makeRequest({seconds: 20, ip: "192.0.2.18"}),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(oversized.status, 413);
 
 const missingAi = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.16"}),
