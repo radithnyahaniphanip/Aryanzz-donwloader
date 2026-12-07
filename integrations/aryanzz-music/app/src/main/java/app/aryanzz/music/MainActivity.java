@@ -1966,7 +1966,9 @@ public final class MainActivity extends ComponentActivity {
         if (currentTrack != null) {
             miniTitle.setText(currentTrack.title);
             miniArtist.setText(currentTrack.artist);
-            miniPlay.setText(controller != null && controller.isPlaying() ? "Ⅱ" : "▶");
+            String miniPlayLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
+            if (!miniPlayLabel.equals(miniPlay.getText().toString())) pulseControl(miniPlay);
+            miniPlay.setText(miniPlayLabel);
             if (miniArtView != null && !currentTrack.key().equals(miniArtworkKey)) {
                 miniArtworkKey = currentTrack.key();
                 loadArtwork(miniArtView, currentTrack);
@@ -2012,7 +2014,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void updateNowPlayButton() {
         if (nowPlayButton != null) {
-            nowPlayButton.setText(controller != null && controller.isPlaying() ? "Ⅱ" : "▶");
+            String playLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
+            if (!playLabel.equals(nowPlayButton.getText().toString())) pulseControl(nowPlayButton);
+            nowPlayButton.setText(playLabel);
         }
     }
 
@@ -2667,7 +2671,7 @@ public final class MainActivity extends ComponentActivity {
 
         Bitmap generated = artworkCache.get(generatedKey);
         if (generated != null) {
-            target.setImageBitmap(generated);
+            setArtworkBitmap(target, generated);
         } else {
             target.setImageDrawable(null);
             if (!activityDestroyed && !artworkIo.isShutdown()) {
@@ -2680,7 +2684,7 @@ public final class MainActivity extends ComponentActivity {
                             if (!activityDestroyed && !isFinishing()
                                     && requestToken.equals(target.getTag())
                                     && target.getDrawable() == null) {
-                                target.setImageBitmap(fallback);
+                                setArtworkBitmap(target, fallback);
                             }
                         });
                     });
@@ -2702,13 +2706,13 @@ public final class MainActivity extends ComponentActivity {
         if (target == null) return;
         target.setTag(requestToken);
         target.setBackground(gradient(Color.rgb(25, 76, 42), Color.rgb(6, 15, 9), 16));
-        if (fallback != null) target.setImageBitmap(fallback);
+        if (fallback != null) setArtworkBitmap(target, fallback);
         else target.setImageDrawable(null);
         if (address == null || address.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
 
         Bitmap cached = artworkCache.get(address);
         if (cached != null) {
-            target.setImageBitmap(cached);
+            setArtworkBitmap(target, cached);
             return;
         }
 
@@ -2755,7 +2759,7 @@ public final class MainActivity extends ComponentActivity {
                     main.post(() -> {
                         if (!activityDestroyed && !isFinishing()
                                 && requestToken.equals(target.getTag())) {
-                            target.setImageBitmap(result);
+                            setArtworkBitmap(target, result);
                         }
                     });
                 }
@@ -2763,6 +2767,28 @@ public final class MainActivity extends ComponentActivity {
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
             // The Activity may be shutting down while an old render callback arrives.
         }
+    }
+
+    private void setArtworkBitmap(ImageView target, Bitmap bitmap) {
+        if (target == null || bitmap == null) return;
+        target.animate().cancel();
+        target.setAlpha(0f);
+        target.setImageBitmap(bitmap);
+        target.animate().alpha(1f)
+                .setDuration(280L)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+    }
+
+    private void pulseControl(View target) {
+        if (target == null) return;
+        target.animate().cancel();
+        target.setScaleX(0.88f);
+        target.setScaleY(0.88f);
+        target.animate().scaleX(1f).scaleY(1f)
+                .setDuration(220L)
+                .setInterpolator(new OvershootInterpolator(1.45f))
+                .start();
     }
 
     private String safeArtworkHost(String address) {
