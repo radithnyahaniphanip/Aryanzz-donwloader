@@ -219,16 +219,18 @@ def wait_for_audius_result(title, artist, timeout=45):
                        stderr=subprocess.DEVNULL, timeout=45)
     raise RuntimeError("The in-app search did not show the exact live Audius title/artist row: " + title + " — " + artist)
 
-def wait_for_media_playing(timeout=40):
+def wait_for_media_playing(timeout=40, expected_title=None):
     deadline = time.time() + timeout
     last_dump = ""
+    expected = normalize_match(expected_title) if expected_title else ""
     while time.time() < deadline:
         last_dump = media_session_text()
         package_index = last_dump.rfind("package=app.aryanzz.tube")
         section = last_dump[package_index:package_index + 6000] if package_index >= 0 else last_dump
         state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
         position_match = re.search(r"position=(\d+)", state_match.string[state_match.start():] if state_match else section)
-        if state_match and position_match and int(position_match.group(1)) > 0:
+        title_matches = not expected or expected in normalize_match(section)
+        if state_match and position_match and int(position_match.group(1)) > 0 and title_matches:
             return True, last_dump
         time.sleep(1)
     return False, last_dump
@@ -246,80 +248,106 @@ if not search_playing:
     )
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
-# The full player intentionally hides bottom navigation on short screens.
-# Use Android Back, which maps to MainActivity.onBackPressed(), rather than
-# relying on a decorative TextView being exposed by every UIAutomator version.
-subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True, timeout=15)
-time.sleep(2)
-wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
-# Recover only the emulator launcher ANR overlay; do not dismiss or mask
-# an ARYANZZ process crash.
-recover_launcher_anr()
-library_tab = wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
-tap_node(library_tab)
-time.sleep(2)
-stream_button = wait_for_node(hint_fragment="Tambah streaming URL", class_name="android.widget.TextView", timeout=30)
-tap_node(stream_button)
-wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
-
-fields = [
-    ("Judul lagu", "ARYANZZ_QA_SAMPLE"),
-    ("Nama artis", "Audius_Playback_Test"),
-    ("URL audio HTTPS", STREAM_URL),
-]
-for hint, value in fields:
-    root = dump_ui()
-    node = find_node(root, hint_fragment=hint, class_name="android.widget.EditText")
-    if node is None:
-        edit_nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText"]
-        edit_nodes.sort(key=lambda n: bounds_center(n)[1])
-        index = [item[0] for item in fields].index(hint)
-        if index >= len(edit_nodes):
-            raise RuntimeError("Could not locate the " + hint + " input.")
-        node = edit_nodes[index]
-    tap_node(node)
-    input_text(value)
-
-# Target the actual dialog button. The title also contains "Tambahkan",
-# so matching that word without a class selector taps the title instead.
-add_button = wait_for_node(
-    text_fragment="TAMBAHKAN",
-    class_name="android.widget.Button",
-    timeout=15,
-)
-tap_node(add_button)
-
-# The dialog's title field is also named ARYANZZ_QA_SAMPLE. Wait for the
-# visible track row (TextView) so the test cannot accidentally tap the EditText.
-track_node = wait_for_node(
-    text_fragment="ARYANZZ_QA_SAMPLE",
-    class_name="android.widget.TextView",
-    timeout=20,
-)
-tap_node(track_node)
-
-# Confirm the app's own MediaSession actually advances into PLAYING.
-deadline = time.time() + 35
-last_dump = ""
-playing = False
-while time.time() < deadline:
-    last_dump = media_session_text()
-    package_index = last_dump.rfind("package=app.aryanzz.tube")
-    section = last_dump[package_index:package_index + 6000] if package_index >= 0 else last_dump
-    state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
-    position_match = re.search(r"position=(\d+)", state_match.string[state_match.start():] if state_match else section)
-    if state_match and position_match and int(position_match.group(1)) > 0:
-        playing = True
-        break
+def navigate_to_library():
+    # The full player intentionally hides bottom navigation on short screens.
+    # Android Back maps to MainActivity.onBackPressed() and returns to Home.
+    subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True, timeout=15)
+    time.sleep(2)
+    recover_launcher_anr()
+    library_tab = wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
+    tap_node(library_tab)
     time.sleep(1)
+    wait_for_node(hint_fragment="Tambah streaming URL", class_name="android.widget.TextView", timeout=30)
 
-(ARTIFACTS / "playback-media-session.txt").write_text(last_dump, encoding="utf-8")
-subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=open(ARTIFACTS / "playback-logcat.txt", "w", encoding="utf-8"), stderr=subprocess.DEVNULL, timeout=45)
-with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
-    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
+def add_and_play_provider_stream(provider, stream_url):
+    if not stream_url.startswith("https://"):
+        raise RuntimeError(provider + " QA stream URL is not HTTPS.")
+    navigate_to_library()
+    safe_provider = re.sub(r"[^A-Z0-9]+", "_", provider.upper()).strip("_")
+    qa_title = "ARYANZZ_QA_" + safe_provider
+    qa_artist = "ARYANZZ_NATIVE_" + safe_provider
+    stream_button = wait_for_node(
+        hint_fragment="Tambah streaming URL",
+        class_name="android.widget.TextView",
+        timeout=20,
+    )
+    tap_node(stream_button)
+    wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
 
-if not playing:
-    excerpt = last_dump[-2500:] if last_dump else "No MediaSession output"
-    raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified Audius stream.\n" + excerpt)
+    fields = [
+        ("Judul lagu", qa_title),
+        ("Nama artis", qa_artist),
+        ("URL audio HTTPS", stream_url),
+    ]
+    for hint, value in fields:
+        root = dump_ui()
+        node = find_node(root, hint_fragment=hint, class_name="android.widget.EditText")
+        if node is None:
+            edit_nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText"]
+            edit_nodes.sort(key=lambda n: bounds_center(n)[1])
+            index = [item[0] for item in fields].index(hint)
+            if index >= len(edit_nodes):
+                raise RuntimeError("Could not locate the " + hint + " input for " + provider + ".")
+            node = edit_nodes[index]
+        tap_node(node)
+        input_text(value)
 
-print("PASS ARYANZZ Music Android playback: verified Audius stream reached PLAYING and position advanced.")
+    add_button = wait_for_node(
+        text_fragment="Tambahkan",
+        class_name="android.widget.Button",
+        timeout=15,
+    )
+    tap_node(add_button)
+    track_node = wait_for_node(
+        text_fragment=qa_title,
+        class_name="android.widget.TextView",
+        timeout=25,
+    )
+    tap_node(track_node)
+
+    playing, session_dump = wait_for_media_playing(timeout=45, expected_title=qa_title)
+    safe_name = safe_provider.lower()
+    (ARTIFACTS / (safe_name + "-playback-media-session.txt")).write_text(session_dump, encoding="utf-8")
+    with open(ARTIFACTS / ("aryanzz-music-playing-" + safe_name + ".png"), "wb") as image_file:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                       stderr=subprocess.DEVNULL, timeout=30)
+    with open(ARTIFACTS / (safe_name + "-playback-logcat.txt"), "w", encoding="utf-8") as log_file:
+        subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
+                       stderr=subprocess.DEVNULL, timeout=45)
+    if not playing:
+        excerpt = session_dump[-2500:] if session_dump else "No MediaSession output"
+        raise SystemExit(
+            "ARYANZZ Media3 did not play the " + provider + " direct audio stream with an advancing position.\n"
+            + excerpt
+        )
+    (ARTIFACTS / "playback-media-session.txt").write_text(session_dump, encoding="utf-8")
+    with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
+        subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                       stderr=subprocess.DEVNULL, timeout=30)
+    print("PASS ARYANZZ native Media3 playback:", provider, "reached PLAYING with the expected MediaSession title and advancing position.")
+
+# Each source probe writes its exact verified HTTPS media URL. The Android
+# emulator opens those URLs through ARYANZZ's own Media3 engine; no provider
+# player, browser, or external music app is used.
+sources = [
+    ("Audius", STREAM_URL),
+]
+for provider, filename in [
+    ("Openverse", "openverse-track-meta.json"),
+    ("Internet Archive", "archive-track-meta.json"),
+    ("Wikimedia Commons", "wikimedia-track-meta.json"),
+]:
+    metadata_path = ARTIFACTS / filename
+    if not metadata_path.is_file():
+        print("SKIP " + provider + " emulator playback: live provider probe did not produce a verified media URL.")
+        continue
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    url = str(metadata.get("streamUrl") or "").strip()
+    if url:
+        sources.append((provider, url))
+    else:
+        print("SKIP " + provider + " emulator playback: verified metadata has no direct media URL.")
+
+for provider, stream_url in sources:
+    add_and_play_provider_stream(provider, stream_url)
+
