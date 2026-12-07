@@ -313,6 +313,9 @@ if not search_playing:
         + (search_session[-2500:] if search_session else "No MediaSession output")
         + ("\\nRelevant playback logcat:\\n" + relevant_log if relevant_log else "")
     )
+with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
+    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                   stderr=subprocess.DEVNULL, timeout=30)
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
 # The in-app Audius catalogue search above is the playback smoke test.
