@@ -192,6 +192,12 @@ public final class LyricsSource {
 
     public static LyricsResult findWithAi(MusicTrack track, byte[] audioWav,
                                           long sampleStartMs) throws Exception {
+        return findWithAi(track, audioWav, sampleStartMs, false);
+    }
+
+    public static LyricsResult findWithAi(MusicTrack track, byte[] audioWav,
+                                          long sampleStartMs,
+                                          boolean fingerprintVerified) throws Exception {
         if (track == null || track.title.isEmpty()) {
             throw new IllegalArgumentException("Lagu yang sedang diputar tidak dikenali.");
         }
@@ -207,10 +213,13 @@ public final class LyricsSource {
                 .appendQueryParameter("album", track.album)
                 .appendQueryParameter("durationMs", String.valueOf(track.durationMs))
                 .appendQueryParameter("positionMs", String.valueOf(Math.max(0L, sampleStartMs)))
-                .appendQueryParameter("source", track.source)
-                .build();
+                .appendQueryParameter("source", track.source);
+        if (fingerprintVerified) {
+            address.appendQueryParameter("fingerprintVerified", "true");
+        }
+        Uri requestAddress = address.build();
 
-        HttpURLConnection connection = (HttpURLConnection) new URL(address.toString()).openConnection();
+        HttpURLConnection connection = (HttpURLConnection) new URL(requestAddress.toString()).openConnection();
         connection.setRequestMethod("POST");
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
         connection.setReadTimeout(READ_TIMEOUT_MS);
