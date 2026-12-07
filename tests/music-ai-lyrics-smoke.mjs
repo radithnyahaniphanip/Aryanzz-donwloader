@@ -41,6 +41,7 @@ function makeRequest({
   ip = "192.0.2.10",
   seconds = 6,
   contentType = "audio/wav",
+  fingerprintVerified = false,
   body = wavSample(seconds)
 } = {}) {
   const url = new URL("https://music.test/api/music/lyrics-ai");
@@ -48,6 +49,7 @@ function makeRequest({
   url.searchParams.set("artist", artist);
   url.searchParams.set("durationMs", String(durationMs));
   url.searchParams.set("positionMs", String(positionMs));
+  if (fingerprintVerified) url.searchParams.set("fingerprintVerified", "true");
   return new Request(url, {
     method: "POST",
     headers: {
@@ -99,6 +101,25 @@ assert.equal(exactJson.sampleStartMs, 30000);
 assert.equal(exactJson.sampleDurationMs, 6000);
 assert.equal(exactJson.sampleEndMs, 36000);
 assert.ok(!("transcript" in exactJson), "Do not return the ASR transcript as substitute lyrics");
+
+const fingerprintedRemix = await handleMusicAiLyrics(
+  makeRequest({
+    durationMs: 240000,
+    positionMs: 30000,
+    fingerprintVerified: true,
+    ip: "192.0.2.31"
+  }),
+  makeEnv(transcript),
+  {fetcher: exactFetcher}
+);
+assert.equal(fingerprintedRemix.status, 200,
+  "A fingerprint-confirmed remix may use the matching base-song lyric entry despite a different runtime.");
+const fingerprintedRemixJson = await fingerprintedRemix.json();
+assert.equal(fingerprintedRemixJson.verified, true);
+assert.equal(fingerprintedRemixJson.syncMode, "ai-snippet",
+  "Do not reuse base-track timestamps when the fingerprinted remix runtime differs.");
+assert.equal(fingerprintedRemixJson.sampleStartMs, 30000);
+assert.match(fingerprintedRemixJson.syncedLyrics, /\\[00:30\\.\\d{2}\\]di ujung pagi mentari datang/);
 
 const rateLimited = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.10"}),
