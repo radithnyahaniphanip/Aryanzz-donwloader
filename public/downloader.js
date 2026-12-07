@@ -1199,7 +1199,7 @@
     const startData=await startResponse.json().catch(()=>({}));
     if(!startResponse.ok||!startData.id)throw new Error(startData.error||"Server Railway gagal memulai pekerjaan unduhan.");
     const statusUrl=endpoint+"/"+encodeURIComponent(startData.id);
-    const deadline=Date.now()+(audio?240000:540000);
+    const deadline=Date.now()+(audio?360000:660000);
     let job=startData;
     while(!job.fileReady&&job.status!=="ready"&&job.status!=="failed"){
       if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
