@@ -112,6 +112,10 @@ public final class MusicAudioCaptureProcessor extends BaseAudioProcessor {
         }
     }
 
+    public static void resetCaptureWindow() {
+        clearRing();
+    }
+
     /**
      * Returns the most recent audio as a mono 16 kHz PCM WAV, or null until enough
      * recent playback has been captured. The returned bytes are intended for one
