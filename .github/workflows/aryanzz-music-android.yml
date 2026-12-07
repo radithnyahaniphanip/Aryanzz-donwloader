@@ -35,6 +35,12 @@ on:
       - "tests/lyrics-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
+    inputs:
+      music_api_base_url:
+        description: "Optional HTTPS Worker origin for a private QA APK; blank uses the production origin."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -125,12 +131,29 @@ jobs:
             exit 1
           fi
       - name: Build installable APK
+        env:
+          MUSIC_API_BASE_URL: ${{ github.event.inputs.music_api_base_url || '' }}
         run: |
+          GRADLE_API_ARGS=()
+          if [ -n "$MUSIC_API_BASE_URL" ]; then
+            case "$MUSIC_API_BASE_URL" in
+              https://*) ;;
+              *) echo "::error::The private QA API origin must use HTTPS."; exit 1 ;;
+            esac
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error::A private preview API origin cannot be used for a main-branch build."
+              exit 1
+            fi
+            GRADLE_API_ARGS+=("-PmusicApiBaseUrl=$MUSIC_API_BASE_URL")
+            echo "- QA API origin: $MUSIC_API_BASE_URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- QA API origin: production default" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
-            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleRelease
+            gradle -p integrations/aryanzz-music --no-daemon --console=plain "${GRADLE_API_ARGS[@]}" :app:assembleRelease
             APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/release/app-release.apk"
           else
-            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleDebug
+            gradle -p integrations/aryanzz-music --no-daemon --console=plain "${GRADLE_API_ARGS[@]}" :app:assembleDebug
             APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk"
           fi
           test -s "$APK_PATH"
