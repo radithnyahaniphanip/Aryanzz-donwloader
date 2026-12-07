@@ -66,7 +66,8 @@ assert.ok(main.includes("List<MediaItem> replacementQueue") && main.includes("co
   "A source fallback must preserve the rest of the user's playback queue.");
 assert.ok(main.includes("showProviderIntegrationInfo"));
 assert.ok(main.includes("ProviderPlaybackRegistry.playbackRequirement(track.source)"));
-assert.ok(main.includes('addProfileAction(view, "♫", "Layanan streaming"'));
+assert.ok(!main.includes('addProfileAction(view, "♫", "Layanan streaming"'),
+  "The disconnected streaming-services settings row must stay removed.");
 assert.ok(main.includes("int artworkHeight = screenHeightDp < 720f ? 205 : 245"));
 assert.ok(!main.includes("nowPlayingArtwork.animate") && !main.includes("artworkRotation"), "Keep album artwork still while audio visualizers animate.");
 assert.ok(main.includes("private void animatePageTree(View view, int[] order, int depth)")
@@ -131,7 +132,10 @@ assert.ok(main.includes("if (!isNativePlayableTrack(item)) continue;"),
 assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
 assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
-assert.ok(!main.includes("AppleMusicSource.search"), "Apple catalogue metadata must not be exposed as a playable search result.");
+assert.ok(main.includes("AppleMusicSource.search(query.trim(), 40)")
+  && main.includes("Katalog resmi · Apple Music")
+  && main.includes("showAppleCatalogActions"),
+  "Apple catalogue metadata must appear separately from full-track playable results.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(shazam.includes("asDiscoveryTracks"));
 assert.ok(shazam.includes('track.artworkUrl, "", "shazam_chart"'),
@@ -149,14 +153,25 @@ assert.ok(workflow.includes("Probe Shazam charts"));
 assert.ok(!workflow.includes("Verify YouTube Music official in-app embedded playback"));
 assert.ok(youtube.includes("never creates a") && youtube.includes("native Media3 playback queue"));
 assert.ok(apple.includes("itunes.apple.com/search"));
+assert.ok(apple.includes('item.optString("previewUrl", "")')
+  && apple.includes("public static String findArtwork"),
+  "Apple catalogue must provide official preview metadata and exact-match artwork lookup.");
+assert.ok(lyrics.includes("findCatalogLyrics")
+  && lyrics.includes("Math.abs(track.durationMs - candidateMs) > 12000L"),
+  "Catalogue lyrics must use strict title/artist/duration matching before the AI fallback.");
+assert.ok(main.includes("lookupCatalogLyrics(match, true)")
+  && main.includes("lyricsAutoOpen")
+  && main.includes("searchAudiusRemixVariants(query.trim())")
+  && main.includes("Putar preview resmi 30 detik"),
+  "Playback should auto-open matched lyrics and discover related DJ versions without mislabelling previews.");
 assert.ok(shazam.includes("topIndonesia"));
 assert.ok(collection.includes("youtube_music_"));
 assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-search chips must not appear in the music player flow.");
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
-assert.ok(main.includes("completedSources[0] >= 4"));
-assert.ok(main.includes("if (completedSources[0] >= 4 && searchResults.isEmpty())"));
+assert.ok(main.includes("completedSources[0] >= 6"));
+assert.ok(main.includes("completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()"));
 assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"DJ Remix", "DJ remix"}'));
@@ -216,7 +231,7 @@ assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(main.includes("completedSources.incrementAndGet() >= 3"));
 assert.ok(!main.includes("YouTubeMusicSource.trending()"));
 assert.ok(!main.includes('serifText("Album & playlist"'));
-assert.ok(main.includes("Mencari lagu yang dapat diputar di dalam ARYANZZ"));
+assert.ok(main.includes("Mencari lagu, versi DJ/remix, dan katalog resmi"));
 assert.ok(main.includes("Mencari versi yang bisa diputar langsung"));
 assert.ok(main.includes("Belum ada versi stream langsung yang cocok"));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
