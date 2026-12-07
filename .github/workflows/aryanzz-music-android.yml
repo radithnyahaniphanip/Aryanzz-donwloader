@@ -10,8 +10,6 @@ on:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/aryanzz-music-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
@@ -25,14 +23,10 @@ on:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/aryanzz-music-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
       - "tests/lyrics-live-smoke.mjs"
-      - "tests/apple-music-live-smoke.mjs"
-      - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
 
@@ -62,7 +56,8 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "system-images;android-33;google_apis;x86_64"
+          # Emulator system images are installed by the emulator-runner steps after the APK artifact is safely uploaded.
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
       - name: Probe Audius live catalogue and stream
@@ -85,11 +80,6 @@ jobs:
       - name: Probe Shazam charts with Apple Music Indonesia fallback
         continue-on-error: true
         run: node tests/shazam-chart-live-smoke.mjs
-      - name: Probe YouTube Music catalogue (best effort; unofficial interface)
-        continue-on-error: true
-        run: node tests/ytmusic-live-smoke.mjs
-      - name: Verify YouTube Music official in-app embedded playback
-        run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
@@ -169,6 +159,13 @@ jobs:
             echo "- Release status: preview only; stable signing secrets are not configured in this run." >> "$GITHUB_STEP_SUMMARY"
           fi
           cat "$RUNNER_TEMP/music-signing.txt" | grep -E "SHA1:|SHA256:"
+      - name: Publish installable APK artifact before emulator QA
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
+          path: build-artifacts/aryanzz-music.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
@@ -247,13 +244,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
-          path: build-artifacts/*
-          if-no-files-found: ignore
-          retention-days: 14
       - name: Publish verified ARYANZZ Music release
         if: github.ref == 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release'
         env:
@@ -285,7 +275,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music catalogue entries open Apple's official in-app player; full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
+          Native playback is limited to local files and supported direct audio streams from Audius, openly licensed Openverse, Internet Archive and Wikimedia sources. Apple Music, Shazam and YouTube catalogue metadata is discovery-only and is never presented as a full-length native stream. Full-length commercial music requires an authorized provider playback SDK/API and the user's required account/subscription entitlement. ARYANZZ does not extract provider audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF

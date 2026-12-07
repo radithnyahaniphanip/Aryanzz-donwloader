@@ -26,16 +26,16 @@ assert.equal(landing.status, 200);
 assert.match(landing.headers.get("content-type") || "", /text\/html/i);
 assertPrivateRobots(landing);
 const html = await landing.text();
-assert.match(html, /<title>ARYANZZ Music — Dalam Perbaikan<\/title>/);
+assert.match(html, /<title>ARYANZZ Music — Private Preview<\/title>/);
 assert.match(html, /<meta name="robots" content="noindex,nofollow">/);
-assert.match(html, /<h1>ARYANZZ Music<\/h1>/);
-assert.match(html, /Lagi dalam tahap perbaikan dan penyempurnaan\./);
+assert.match(html, /<h1>Dengarkan musik\.<\/h1>/);
+assert.match(html, /id="musicSearch"/); assert.match(html, /id="musicAudio"/);
 assert.match(html, /href="\/"/);
 assert.doesNotMatch(html, /downloadButton|\/api\/tube\/apk|github\.com\/.*releases\/download/i);
 
 for (const path of ["/youtube-app", "/youtube-app/"]) {
   const response = await request(path);
-  assert.equal(response.status, 302, path + " must resolve through the maintenance landing.");
+  assert.equal(response.status, 302, path + " must resolve through the private Music landing.");
   assert.equal(new URL(response.headers.get("location"), base).pathname, "/youtube-app.html");
   const target = await request("/youtube-app.html");
   assert.equal(target.status, 200);

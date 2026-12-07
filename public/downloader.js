@@ -3074,10 +3074,15 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       if(isYouTube){
         const hasServerMp4=Array.isArray(info.serverMp4Heights)&&info.serverMp4Heights.length>0;
         const retryWait=Number(info.serverMp4RetryAfterSeconds)||0;
-        const providerText=info.providerReady?"Metadata sumber ditemukan · akses file diuji saat unduh":hasServerMp4
-          ?"Format MP4 tambahan terdeteksi.":String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
+        const serverVerificationBlocked=info.serverMp4Code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"&&!hasServerMp4;
+        const providerText=serverVerificationBlocked
+          ?String(info.serverMp4Error||"YouTube meminta verifikasi keamanan dari koneksi server.").slice(0,220)+
+            (info.serverMp3Available===true?" Pemeriksaan kesehatan jalur MP3 merespons; file tetap harus diverifikasi saat diproses.":" Jalur MP3 juga belum terverifikasi.")
+          :hasServerMp4?"Format MP4 tambahan terdeteksi."
+          :info.providerReady?"Metadata sumber ditemukan · akses file diuji saat unduh"
+          :String(info.serverMp4Error||info.providerMessage||"Sumber sedang sibuk.").slice(0,220)+
             (retryWait?" Coba lagi setelah "+retryWait+" detik.":"");
-        const providerNote=make("p",info.providerReady||hasServerMp4?"youtube-provider-state":"youtube-provider-state is-offline",providerText);
+        const providerNote=make("p",serverVerificationBlocked||(!info.providerReady&&!hasServerMp4)?"youtube-provider-state is-offline":"youtube-provider-state",providerText);
         box.append(providerNote);
       }
 
@@ -3257,7 +3262,13 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       bitrateLabel.style.marginTop="12px";bitrateLabel.hidden=true;
       const audioBitrate=make("select","field");
       audioBitrate.id="aryAudioBitrate";
-      [["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]].forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value==="192")option.selected=true;audioBitrate.append(option)});
+      const allAudioBitrates=[["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]];
+      const supportedServerBitrates=info.serverMp3Available===true
+        ?new Set((Array.isArray(info.serverMp3Bitrates)&&info.serverMp3Bitrates.length?info.serverMp3Bitrates:[128,192,256]).map(Number).filter(rate=>[128,192,256,320].includes(rate)))
+        :null;
+      const audioBitrateOptions=supportedServerBitrates?allAudioBitrates.filter(([value])=>supportedServerBitrates.has(Number(value))):allAudioBitrates;
+      const preferredAudioBitrate=audioBitrateOptions.some(([value])=>value==="192")?"192":audioBitrateOptions[0]?.[0]||"192";
+      audioBitrateOptions.forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value===preferredAudioBitrate)option.selected=true;audioBitrate.append(option)});
       audioBitrate.hidden=true;
       box.append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
       const actions = make("div", "feature-row");

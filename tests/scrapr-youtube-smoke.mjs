@@ -20,9 +20,12 @@ const audioSource=await readFile(new URL("../integrations/scrapr-bridge/youtube-
 assert.match(dockerfile,/yt-dlp-ejs/);
 assert.match(mp4Source,/--js-runtimes","node/);
 assert.match(audioSource,/--js-runtimes","node/);
+assert.match(audioSource,/const RATES=new Set\(\[128,192,256,320\]\)/);
+assert.match(audioSource,/bitrates:\[\.\.\.RATES\]\.sort/);
 
 const originalFetch=globalThis.fetch;
 let calls=[];
+let mockAudioBitrates=[128,192,256,320];
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));
   const headers=new Headers(init.headers||{});
@@ -31,7 +34,9 @@ globalThis.fetch=async(input,init={})=>{
     return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/audio/health"){
-    return new Response(JSON.stringify({ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65}),{status:200,headers:{"content-type":"application/json"}});
+    const health={ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65};
+    if(Array.isArray(mockAudioBitrates))health.bitrates=mockAudioBitrates;
+    return new Response(JSON.stringify(health),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/mp4/jobs"&&init.method==="POST"){
     return new Response(JSON.stringify({ok:true,id:jobId,status:"processing",progress:0,fileReady:false}),{status:202,headers:{"content-type":"application/json"}});
@@ -60,6 +65,7 @@ try {
   assert.equal(info.providerReady,true);
   assert.deepEqual(info.serverMp4Heights,[360,720]);
   assert.equal(info.serverMp3Available,true);
+  assert.deepEqual(info.serverMp3Bitrates,[128,192,256,320]);
   assert.ok(info.formats.some(item=>item.mode==="video"&&item.height===720&&item.ext==="mp4"));
   assert.ok(info.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"));
   assert.ok(calls.every(call=>call.authorization==="Bearer "+env.SCRAPR_BRIDGE_TOKEN));
@@ -120,6 +126,12 @@ try {
   const workerData=await workerInfo.json();
   assert.equal(workerData.providerName,"Self-hosted yt-dlp");
   assert.equal(workerData.serverMp3Available,true);
+  assert.deepEqual(workerData.serverMp3Bitrates,[128,192,256,320]);
+
+  // Older live bridges do not advertise bitrates; never expose 320 kbps to them.
+  mockAudioBitrates=null;
+  const legacyInfo=await scraprYoutubeInfo("https://www.youtube.com/watch?v="+videoId,env);
+  assert.deepEqual(legacyInfo.serverMp3Bitrates,[128,192,256]);
 } finally {
   globalThis.fetch=originalFetch;
 }

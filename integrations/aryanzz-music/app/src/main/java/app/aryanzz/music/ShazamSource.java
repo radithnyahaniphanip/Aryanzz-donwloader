@@ -19,17 +19,27 @@ public final class ShazamSource {
         } catch (Exception ignored) {
             // Shazam's public chart endpoint is undocumented and may be blocked by some networks.
         }
-        if (shazam.isEmpty()) return AppleMusicSource.topCharts(limit);
-
-        // Shazam's CSV chart has titles and artists but no cover art.
-        // Enrich chart entries with artwork and official Apple Music links only.
+        // Apple Music is used only as a chart/artwork metadata fallback. Its preview URL
+        // must never be treated as a full-length native stream in ARYANZZ.
         try {
             List<MusicTrack> apple = AppleMusicSource.topCharts(limit);
+            if (shazam.isEmpty()) return asDiscoveryTracks(apple, "Apple Music Indonesia chart metadata");
             if (!apple.isEmpty()) return mergeAppleArtwork(shazam, apple);
         } catch (Exception ignored) {
             // Keep the original Shazam chart available when the artwork catalogue is offline.
         }
         return shazam;
+    }
+
+    private static List<MusicTrack> asDiscoveryTracks(List<MusicTrack> apple, String provider) {
+        List<MusicTrack> discovery = new ArrayList<>();
+        for (MusicTrack track : apple) {
+            if (track == null) continue;
+            discovery.add(new MusicTrack(track.id, track.title, track.artist, track.album,
+                    track.artworkUrl, "", "shazam_chart", "", 0L, false,
+                    provider + " · discovery only", "", "", ""));
+        }
+        return discovery;
     }
 
     private static List<MusicTrack> mergeAppleArtwork(List<MusicTrack> chart,
@@ -42,9 +52,9 @@ public final class ShazamSource {
                 continue;
             }
             String provider = "Shazam Charts Indonesia · Apple Music";
-            enriched.add(new MusicTrack(match.id, match.title, match.artist, match.album,
-                    match.artworkUrl, match.streamUrl, "apple_catalog", match.sourceUrl,
-                    match.durationMs, false, provider, "", "", ""));
+            enriched.add(new MusicTrack(chartTrack.id, chartTrack.title, chartTrack.artist, "",
+                    match.artworkUrl, "", "shazam_chart", "", 0L, false,
+                    provider + " · artwork metadata", "", "", ""));
         }
         return enriched;
     }

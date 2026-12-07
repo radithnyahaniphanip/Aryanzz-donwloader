@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Searches Wikimedia Commons for audio files with reusable open-license metadata.
@@ -24,6 +26,23 @@ public final class WikimediaSource {
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 15000;
     private static final int MAX_BODY_CHARS = 2_000_000;
+    private static final int MAX_CACHED_TRACKS = 20;
+    private static final long CACHE_TTL_MS = 10L * 60L * 1000L;
+    private static final long REQUEST_INTERVAL_MS = 2500L;
+    private static final long DEFAULT_RATE_LIMIT_BACKOFF_MS = 60L * 1000L;
+    private static final Map<String, CacheEntry> CACHE = new ConcurrentHashMap<>();
+    private static final Object REQUEST_LOCK = new Object();
+    private static long nextRequestAtMs;
+    private static long backoffUntilMs;
+
+    private static final class CacheEntry {
+        final long expiresAtMs;
+        final List<MusicTrack> tracks;
+        CacheEntry(long expiresAtMs, List<MusicTrack> tracks) {
+            this.expiresAtMs = expiresAtMs;
+            this.tracks = new ArrayList<>(tracks);
+        }
+    }
 
     private WikimediaSource() {}
 
@@ -37,6 +56,15 @@ public final class WikimediaSource {
         if (safeQuery.isEmpty()) return tracks;
 
         int safeLimit = Math.max(1, Math.min(limit, 20));
+        String cacheKey = safeQuery.toLowerCase(Locale.ROOT);
+        CacheEntry cached = CACHE.get(cacheKey);
+        long now = System.currentTimeMillis();
+        if (cached != null && cached.expiresAtMs > now) {
+            return limitedCopy(cached.tracks, safeLimit);
+        }
+        if (cached != null) CACHE.remove(cacheKey, cached);
+        if (!awaitRequestSlot()) return tracks;
+
         String address = API_ENDPOINT
                 + "?action=query"
                 + "&format=json"
@@ -44,7 +72,7 @@ public final class WikimediaSource {
                 + "&generator=search"
                 + "&gsrsearch=" + encode("filetype:audio " + safeQuery)
                 + "&gsrnamespace=6"
-                + "&gsrlimit=" + Math.min(30, safeLimit * 2)
+                + "&gsrlimit=40"
                 + "&prop=imageinfo"
                 + "&iiprop=url%7Cextmetadata";
 
@@ -54,14 +82,14 @@ public final class WikimediaSource {
         if (pages == null) return tracks;
 
         Iterator<String> pageIds = pages.keys();
-        while (pageIds.hasNext() && tracks.size() < safeLimit) {
+        while (pageIds.hasNext() && tracks.size() < MAX_CACHED_TRACKS) {
             JSONObject page = pages.optJSONObject(pageIds.next());
             if (page == null) continue;
             JSONArray imageInfo = page.optJSONArray("imageinfo");
             JSONObject info = imageInfo == null ? null : imageInfo.optJSONObject(0);
             if (info == null) continue;
 
-            String mediaUrl = secureUrl(info.optString("url", ""));
+            String mediaUrl = cleanMediaUrl(info.optString("url", ""));
             if (!isAudioFile(mediaUrl)) continue;
 
             JSONObject metadata = info.optJSONObject("extmetadata");
@@ -103,7 +131,27 @@ public final class WikimediaSource {
                     attribution
             ));
         }
-        return tracks;
+        if (CACHE.size() > 64) CACHE.clear();
+        CACHE.put(cacheKey, new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS, tracks));
+        return limitedCopy(tracks, safeLimit);
+    }
+
+    private static List<MusicTrack> limitedCopy(List<MusicTrack> tracks, int limit) {
+        int count = Math.min(limit, tracks.size());
+        return new ArrayList<>(tracks.subList(0, count));
+    }
+
+    private static boolean awaitRequestSlot() throws InterruptedException {
+        synchronized (REQUEST_LOCK) {
+            long now = System.currentTimeMillis();
+            if (now < backoffUntilMs) return false;
+            long waitMs = nextRequestAtMs - now;
+            if (waitMs > 0L) Thread.sleep(waitMs);
+            now = System.currentTimeMillis();
+            if (now < backoffUntilMs) return false;
+            nextRequestAtMs = now + REQUEST_INTERVAL_MS;
+            return true;
+        }
     }
 
     private static String metadataValue(JSONObject metadata, String key) {
@@ -152,8 +200,33 @@ public final class WikimediaSource {
         return clean.startsWith("https://") ? clean : "";
     }
 
+    private static String cleanMediaUrl(String value) {
+        String clean = secureUrl(value);
+        int queryStart = clean.indexOf('?');
+        if (queryStart < 0) return clean;
+        String base = clean.substring(0, queryStart);
+        String query = clean.substring(queryStart + 1);
+        List<String> kept = new ArrayList<>();
+        for (String part : query.split("&")) {
+            if (part.isEmpty()) continue;
+            String name = part.split("=", 2)[0].toLowerCase(Locale.ROOT);
+            if (!name.startsWith("utm_")) kept.add(part);
+        }
+        return kept.isEmpty() ? base : base + "?" + String.join("&", kept);
+    }
+
     private static String encode(String value) throws Exception {
         return URLEncoder.encode(value, StandardCharsets.UTF_8.name());
+    }
+
+    private static long parseRetryAfterMs(String value) {
+        if (value == null || value.trim().isEmpty()) return DEFAULT_RATE_LIMIT_BACKOFF_MS;
+        try {
+            long seconds = Long.parseLong(value.trim());
+            return Math.max(15000L, Math.min(seconds * 1000L, 10L * 60L * 1000L));
+        } catch (NumberFormatException ignored) {
+            return DEFAULT_RATE_LIMIT_BACKOFF_MS;
+        }
     }
 
     private static String get(String address) throws Exception {
@@ -163,9 +236,15 @@ public final class WikimediaSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0 (Wikimedia Commons audio search)");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0 (Android; https://aryanzz-donwloader.aryanz.workers.dev)");
         try {
             int status = connection.getResponseCode();
+            if (status == 429) {
+                long retryAfterMs = parseRetryAfterMs(connection.getHeaderField("Retry-After"));
+                synchronized (REQUEST_LOCK) {
+                    backoffUntilMs = Math.max(backoffUntilMs, System.currentTimeMillis() + retryAfterMs);
+                }
+            }
             InputStream stream = status >= 200 && status < 300
                     ? connection.getInputStream() : connection.getErrorStream();
             if (stream == null) throw new IllegalStateException("Wikimedia Commons returned HTTP " + status);
