@@ -149,8 +149,6 @@ public final class MainActivity extends ComponentActivity {
     private MusicTrack pendingTrack;
     private List<MusicTrack> pendingQueue;
     private ActivityResultLauncher<Intent> audioPicker;
-    private ActivityResultLauncher<Intent> lyricsPicker;
-    private MusicTrack pendingLyricsTrack;
     private Equalizer equalizer;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
@@ -208,25 +206,12 @@ public final class MainActivity extends ComponentActivity {
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
         loadStore();
+        clearLegacyImportedLyrics();
         audioPicker = registerForActivityResult(
                 new ActivityResultContracts.StartActivityForResult(),
                 result -> {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                         handleAudioPickerResult(result.getData());
-                    }
-                });
-        lyricsPicker = registerForActivityResult(
-                new ActivityResultContracts.StartActivityForResult(),
-                result -> {
-                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
-                        Uri selectedUri = result.getData().getData();
-                        MusicTrack selectedTrack = pendingLyricsTrack;
-                        pendingLyricsTrack = null;
-                        if (selectedUri != null && selectedTrack != null) {
-                            importLyricsFromUri(selectedUri, selectedTrack);
-                        }
-                    } else {
-                        pendingLyricsTrack = null;
                     }
                 });
         buildShell();
@@ -1232,7 +1217,7 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout more = row();
         more.setGravity(Gravity.CENTER);
-        TextView lyrics = pill("♫", PANEL, TEXT);
+        TextView lyrics = pill("AI", PANEL, ACCENT);
         TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥" : "♡", PANEL, TEXT);
         TextView add = pill("+", PANEL, TEXT);
         TextView source = pill("ⓘ", PANEL, TEXT);
@@ -1240,7 +1225,7 @@ public final class MainActivity extends ComponentActivity {
         for (TextView action : new TextView[]{lyrics, favorite, add, source, moreOptions}) {
             action.setTextSize(17);
             action.setBackground(outlined(PANEL, LINE, 15));
-            action.setContentDescription(action == lyrics ? "Lirik"
+            action.setContentDescription(action == lyrics ? "AI Lyrics · cocokkan audio dan lirik"
                     : action == favorite ? "Favorit"
                     : action == add ? "Tambah ke playlist"
                     : action == source ? "Info sumber" : "Kontrol lainnya");
@@ -2603,31 +2588,58 @@ public final class MainActivity extends ComponentActivity {
                 .setView(content).setPositiveButton("Selesai", null).show();
     }
 
+    private void clearLegacyImportedLyrics() {
+        SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        SharedPreferences.Editor editor = preferences.edit();
+        boolean changed = false;
+        for (String key : preferences.getAll().keySet()) {
+            if (key.startsWith("lyrics:")) {
+                editor.remove(key);
+                changed = true;
+            }
+        }
+        if (changed) editor.apply();
+    }
+
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         MusicTrack track = currentTrack;
-        String imported = getSharedPreferences(PREFS, MODE_PRIVATE)
-                .getString(lyricsPreferenceKey(track), "");
-        if (!imported.trim().isEmpty()) {
-            LyricsSource.LyricsResult local = LyricsSource.fromImported(track, imported);
-            if (local != null && local.hasLyrics()) {
-                showLyricsDialog(track, local);
-                return;
-            }
+        byte[] audioWav = MusicAudioCaptureProcessor.snapshotWav(10);
+        if (audioWav == null) {
+            int seconds = MusicAudioCaptureProcessor.capturedSeconds();
+            new AlertDialog.Builder(this).setTitle("AI Lyrics")
+                    .setMessage("AI perlu mendengar sedikitnya 6 detik audio yang baru diputar. "
+                            + "Putar lagu selama beberapa detik, tunggu bagian vokal terdengar, lalu tekan AI Lyrics lagi. "
+                            + "Cuplikan audio singkat dikirim ke Cloudflare AI untuk pengenalan; tidak memakai mikrofon dan tidak disimpan sebagai file.")
+                    .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
+                    .setNegativeButton("Tutup", null).show();
+            return;
         }
 
-        toast("Mencari lirik yang cocok…");
+        long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
+        toast("AI Lyrics sedang mencocokkan vokal dengan katalog…");
         io.execute(() -> {
-            LyricsSource.LyricsResult result = LyricsSource.find(track);
+            LyricsSource.LyricsResult result = null;
+            String failure = "";
+            try {
+                result = LyricsSource.findWithAi(track, audioWav, positionMs);
+                if (result == null || !result.hasLyrics()) {
+                    failure = "AI belum menemukan lirik yang cocok untuk rekaman ini.";
+                }
+            } catch (Exception error) {
+                Log.w(TAG, "AI lyrics recognition failed for " + track.title, error);
+                failure = error.getMessage() == null
+                        ? "AI Lyrics belum dapat mengenali bagian audio ini." : error.getMessage();
+            }
             LyricsSource.LyricsResult finalResult = result;
+            String finalFailure = failure;
             main.post(() -> {
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
                 if (finalResult == null || !finalResult.hasLyrics()) {
-                    new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
-                            .setMessage("Lirik otomatis yang cocok belum ditemukan. Panel lirik tetap tersedia untuk lagu ini: impor file .LRC yang tersinkronisasi atau .TXT untuk menampilkan teks lirik. Mix panjang dan mashup mungkin memerlukan file lirik sendiri agar tidak menampilkan lirik lagu yang salah.")
-                            .setPositiveButton("Impor LRC/TXT", (dialog, which) -> openLyricsPicker(track))
-                            .setNeutralButton("Cari lagi", (dialog, which) -> showLyrics())
+                    new AlertDialog.Builder(this).setTitle("AI Lyrics · " + track.title)
+                            .setMessage(finalFailure + "\n\nCoba lagi saat vokal terdengar jelas. AI tidak akan menampilkan tebakan lirik yang belum cocok.")
+                            .setPositiveButton("Analisis ulang", (dialog, which) -> showLyrics())
                             .setNegativeButton("Tutup", null).show();
                     return;
                 }
@@ -2636,68 +2648,11 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
-    private String lyricsPreferenceKey(MusicTrack track) {
-        return "lyrics:" + Uri.encode(track.key());
-    }
-
-    private void openLyricsPicker(MusicTrack track) {
-        if (track == null || lyricsPicker == null) {
-            toast("Pemilih file lirik belum siap.");
-            return;
-        }
-        pendingLyricsTrack = track;
-        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        intent.addCategory(Intent.CATEGORY_OPENABLE);
-        intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES,
-                new String[]{"text/plain", "application/x-subrip", "application/octet-stream"});
-        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        lyricsPicker.launch(intent);
-    }
-
-    private void importLyricsFromUri(Uri uri, MusicTrack track) {
-        if (uri == null || track == null) return;
-        io.execute(() -> {
-            StringBuilder content = new StringBuilder();
-            try (InputStream input = getContentResolver().openInputStream(uri)) {
-                if (input == null) throw new IllegalStateException("File lirik tidak dapat dibuka.");
-                BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8));
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    content.append(line).append('\n');
-                    if (content.length() > 750_000) {
-                        throw new IllegalStateException("File lirik terlalu besar (maksimum 750 KB).");
-                    }
-                }
-            } catch (Exception error) {
-                Log.w(TAG, "Lyrics file import failed.", error);
-                main.post(() -> toast("Gagal membaca file lirik. Pilih file LRC atau TXT."));
-                return;
-            }
-
-            String lyricsText = content.toString().trim();
-            LyricsSource.LyricsResult imported = LyricsSource.fromImported(track, lyricsText);
-            if (imported == null || !imported.hasLyrics()) {
-                main.post(() -> toast("File tidak berisi teks lirik yang dapat dibaca."));
-                return;
-            }
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString(lyricsPreferenceKey(track), lyricsText).apply();
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (currentTrack != null && track.key().equals(currentTrack.key())) {
-                    showLyricsDialog(track, imported);
-                } else {
-                    toast("Lirik tersimpan untuk " + track.title + ".");
-                }
-            });
-        });
-    }
-
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
         List<LyricsSource.TimedLine> timedLines =
                 LyricsSource.parseSyncedLyrics(result.syncedLyrics);
-        String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source;
+        String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source
+                + (result.matchScore > 0 ? " · cocok " + result.matchScore + "%" : "");
         if (timedLines.isEmpty()) {
             String plain = result.plainLyrics.isEmpty()
                     ? result.syncedLyrics : result.plainLyrics;
@@ -2712,10 +2667,9 @@ public final class MainActivity extends ComponentActivity {
             content.addView(body);
             ScrollView scrollLyrics = new ScrollView(this);
             scrollLyrics.addView(content);
-            new AlertDialog.Builder(this).setTitle("Lirik" + sourceLabel + " · " + result.title)
+            new AlertDialog.Builder(this).setTitle("AI Lyrics" + sourceLabel + " · " + result.title)
                     .setView(scrollLyrics)
                     .setPositiveButton("Tutup", null)
-                    .setNeutralButton("Impor LRC/TXT", (dialog, which) -> openLyricsPicker(track))
                     .show();
             return;
         }
@@ -2738,10 +2692,9 @@ public final class MainActivity extends ComponentActivity {
         scrollLyrics.addView(lyricColumn);
 
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Lirik tersinkronisasi" + sourceLabel + " · " + result.title)
+                .setTitle("AI Lyrics tersinkronisasi" + sourceLabel + " · " + result.title)
                 .setView(scrollLyrics)
                 .setPositiveButton("Tutup", null)
-                .setNeutralButton("Impor LRC/TXT", (ignored, which) -> openLyricsPicker(track))
                 .create();
         final int[] activeLine = {-1};
         Runnable syncLyrics = new Runnable() {
