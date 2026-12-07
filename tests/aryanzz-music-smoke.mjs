@@ -54,6 +54,11 @@ assert.ok(main.includes('serifText("Beranda", 26, TEXT, false)'));
 assert.ok(main.includes('private LinearLayout buildHistoryPage()'));
 assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActionBar)'));
 assert.ok(main.includes('Auralys · Burnt Orange'));
+assert.ok(main.includes("loadAppearancePreferences();")
+  && main.includes('prefs.getInt("ui_accent", ACCENT)')
+  && main.includes('putBoolean("mini_waveform", miniWaveformEnabled)')
+  && main.includes("playing && miniWaveformEnabled"),
+  "Auralys appearance preferences must load before shell creation and persist across launches.");
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
