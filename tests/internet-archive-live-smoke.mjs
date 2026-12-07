@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
 
 const endpoint = new URL("https://archive.org/advancedsearch.php");
 const query = 'mediatype:audio AND licenseurl:http* AND (title:"instrumental music" OR creator:"instrumental music" OR subject:"instrumental music")';
@@ -95,10 +96,27 @@ for (const item of docs.slice(0, 12)) {
 }
 
 assert.ok(playable, "Internet Archive must expose at least one public, openly licensed audio file");
+const identifier = String(playable.item.identifier);
+const fileName = String(playable.file.name);
+const streamUrl = "https://archive.org/download/" + encodeURIComponent(identifier) + "/" + encodeURIComponent(fileName);
+const creator = Array.isArray(playable.item.creator)
+  ? playable.item.creator.join(", ")
+  : String(playable.item.creator || "Internet Archive creator");
+mkdirSync("build-artifacts", { recursive: true });
+writeFileSync("build-artifacts/archive-track-meta.json", JSON.stringify({
+  source: "internet_archive",
+  id: identifier + ":" + fileName,
+  title: String(playable.item.title || "Internet Archive QA track"),
+  artist: creator,
+  streamUrl,
+  sourceUrl: "https://archive.org/details/" + encodeURIComponent(identifier),
+  license: playable.license,
+  licenseUrl: playable.license
+}, null, 2) + "\\n");
 console.log(
   "PASS Internet Archive licensed audio catalogue and stream:",
   String(playable.item.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 80),
   "—",
-  String(playable.item.creator || "Unknown creator").replace(/[\\r\\n]/g, " ").slice(0, 60),
+  creator.replace(/[\\r\\n]/g, " ").slice(0, 60),
   "(" + playable.license + ")"
 );
