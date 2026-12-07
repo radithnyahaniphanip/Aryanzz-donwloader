@@ -117,14 +117,13 @@ public final class AppleMusicSource {
                 if (!artwork.isEmpty()) {
                     artwork = artwork.replace("100x100bb", "600x600bb");
                 }
-                // Apple exposes a short promotional preview, not a full-length stream.
-                String preview = secureUrl(item.optString("previewUrl", ""));
+                // Apple catalogue rows are metadata-only; never add promotional preview audio.
                 tracks.add(new MusicTrack(
                         id, title, artist,
                         item.optString("collectionName", ""),
-                        artwork, preview, "apple_catalog", storeUrl,
+                        artwork, "", "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
-                        "Apple Music catalogue", preview.isEmpty() ? "" : "30-second preview",
+                        "Apple Music catalogue", "",
                         "", "Open the full track in Apple Music"));
             }
             return tracks;
