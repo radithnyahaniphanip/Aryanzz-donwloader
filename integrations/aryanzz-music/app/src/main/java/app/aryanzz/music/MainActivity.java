@@ -1989,6 +1989,13 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
             cell.setBackground(selected ? rounded(Color.rgb(14, 42, 25), 13) : null);
+            cell.animate().cancel();
+            cell.animate()
+                    .scaleX(selected ? 1.035f : 1f)
+                    .scaleY(selected ? 1.035f : 1f)
+                    .setDuration(190L)
+                    .setInterpolator(new OvershootInterpolator(1.12f))
+                    .start();
             for (int j = 0; j < cell.getChildCount(); j++) {
                 ((TextView) cell.getChildAt(j)).setTextColor(selected ? Color.rgb(58, 255, 154) : MUTED);
             }
