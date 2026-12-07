@@ -43,6 +43,8 @@ ARYANZZ_TUBE_PUBLIC_RELEASE = "true"
 ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"
+# Keep Apple Music developer-token issuance disabled until the owner adds approved Apple MusicKit secrets.
+ARYANZZ_MUSIC_PROVIDER_AUTH_ENABLED = "false"
 # External image/video providers are server-side only, owner/member gated, and credit-metered.
 # Provider API usage may be billed separately by the configured provider.
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "true"
@@ -87,6 +89,7 @@ binding = "AI"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"
+ARYANZZ_MUSIC_PROVIDER_AUTH_ENABLED = "false"
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "false"
 ARYANZZ_VIDEO_ENABLED = "false"
 ARYANZZ_LOCAL_VISUAL_ONLY = "true"
