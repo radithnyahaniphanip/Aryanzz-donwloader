@@ -223,14 +223,14 @@ assert.ok(main.includes("snapshotDurationMs(10)") && main.includes("sampleStartM
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
 assert.ok(main.includes("AI Lyrics · cocokkan audio dan lirik"));
-assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\\/TXT|ACTION_OPEN_DOCUMENT/);
+assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT|ACTION_OPEN_DOCUMENT/);
 assert.ok(audioCapture.includes("extends BaseAudioProcessor"));
 assert.ok(audioCapture.includes("TARGET_SAMPLE_RATE = 16000") && audioCapture.includes("RING_SECONDS = 12"));
 assert.ok(audioCapture.includes("snapshotWav") && audioCapture.includes("RIFF"));
 assert.ok(service.includes("setAudioProcessors(new AudioProcessor[]{lyricsCapture})"));
 assert.ok(lyrics.includes("/api/music/lyrics-ai"));
 assert.ok(lyrics.includes("audio/wav") && lyrics.includes("findWithAi"));
-assert.doesNotMatch(lyrics, /fromImported|Impor LRC\\/TXT/);
+assert.doesNotMatch(lyrics, /fromImported|Impor LRC\/TXT/);
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
 assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
