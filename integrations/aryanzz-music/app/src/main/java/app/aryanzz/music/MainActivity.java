@@ -157,6 +157,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<ObjectAnimator> miniVisualizerAnimations = new ArrayList<>();
     private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
+    private boolean aiLyricsPending = false;
     private volatile boolean activityDestroyed = false;
 
     private final Player.Listener playerListener = new Player.Listener() {
@@ -2605,21 +2606,11 @@ public final class MainActivity extends ComponentActivity {
     private void showLyrics() {
         if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
         MusicTrack track = currentTrack;
-        byte[] audioWav = MusicAudioCaptureProcessor.snapshotWav(10);
-        if (audioWav == null) {
-            new AlertDialog.Builder(this).setTitle("AI Lyrics")
-                    .setMessage("AI perlu mendengar sedikitnya 6 detik audio yang baru diputar. "
-                            + "Putar lagu selama beberapa detik, tunggu bagian vokal terdengar, lalu tekan AI Lyrics lagi. "
-                            + "Tidak memakai mikrofon.")
-                    .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
-                    .setNegativeButton("Tutup", null).show();
-            return;
-        }
 
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
             new AlertDialog.Builder(this).setTitle("Analisis audio AI")
-                    .setMessage("Saat AI Lyrics digunakan, cuplikan sekitar 10 detik dari audio yang sedang diputar dikirim ke Cloudflare Workers AI untuk mengenali vokal dan mencocokkannya dengan katalog lirik. Aplikasi tidak meminta akses mikrofon dan tidak menyimpan cuplikan sebagai file permanen.")
+                    .setMessage("AI Lyrics akan menganalisis cuplikan sekitar 10 detik dari audio yang sedang diputar melalui Cloudflare Workers AI. Saat panel lirik terbuka, cuplikan berikutnya juga dianalisis berkala agar lirik remix dapat mengikuti bagian vokal berikutnya. Aplikasi tidak meminta akses mikrofon dan tidak menyimpan cuplikan sebagai file permanen.")
                     .setPositiveButton("Setuju & lanjutkan", (dialog, which) -> {
                         privacy.edit().putBoolean("ai_lyrics_audio_consent", true).apply();
                         showLyrics();
@@ -2628,6 +2619,51 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
 
+        byte[] audioWav = MusicAudioCaptureProcessor.snapshotWav(10);
+        if (audioWav == null) {
+            if (controller != null && controller.isPlaying() && !aiLyricsPending) {
+                aiLyricsPending = true;
+                toast("AI sedang mendengarkan 10 detik audio…");
+                io.execute(() -> {
+                    byte[] captured = null;
+                    long deadline = System.currentTimeMillis() + 12000L;
+                    while (!activityDestroyed && System.currentTimeMillis() < deadline) {
+                        captured = MusicAudioCaptureProcessor.snapshotWav(10);
+                        if (captured != null) break;
+                        try { Thread.sleep(350L); }
+                        catch (InterruptedException interrupted) {
+                            Thread.currentThread().interrupt();
+                            break;
+                        }
+                    }
+                    byte[] finalAudio = captured;
+                    main.post(() -> {
+                        aiLyricsPending = false;
+                        if (activityDestroyed || isFinishing() || isDestroyed()
+                                || currentTrack == null || !track.key().equals(currentTrack.key())) return;
+                        if (finalAudio == null) {
+                            new AlertDialog.Builder(this).setTitle("AI Lyrics")
+                                    .setMessage("Belum terkumpul 10 detik audio yang stabil. Pastikan lagu terus diputar, lalu coba lagi.")
+                                    .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
+                                    .setNegativeButton("Tutup", null).show();
+                            return;
+                        }
+                        startAiLyricsRecognition(track, finalAudio);
+                    });
+                });
+                return;
+            }
+            new AlertDialog.Builder(this).setTitle("AI Lyrics")
+                    .setMessage("Putar lagu selama 10 detik dan tunggu bagian vokal terdengar. AI membutuhkan cuplikan audio yang sedang diputar untuk mencocokkan lirik.")
+                    .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
+                    .setNegativeButton("Tutup", null).show();
+            return;
+        }
+        startAiLyricsRecognition(track, audioWav);
+    }
+
+    private void startAiLyricsRecognition(MusicTrack track, byte[] audioWav) {
+        if (track == null || audioWav == null) return;
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
         long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(10);
         long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
