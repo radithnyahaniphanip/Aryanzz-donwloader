@@ -158,17 +158,22 @@ assert.ok(workflow.includes("Probe Shazam charts"));
 assert.ok(!workflow.includes("Verify YouTube Music official in-app embedded playback"));
 assert.ok(youtube.includes("never creates a") && youtube.includes("native Media3 playback queue"));
 assert.ok(apple.includes("itunes.apple.com/search"));
-assert.ok(apple.includes('item.optString("previewUrl", "")')
+assert.ok(!apple.includes("previewUrl")
   && apple.includes("public static String findArtwork"),
-  "Apple catalogue must provide official preview metadata and exact-match artwork lookup.");
-assert.ok(lyrics.includes("findCatalogLyrics")
+  "Apple Music catalogue metadata must never expose promotional preview audio.");
+assert.ok(lyrics.includes("findWithAi")
   && lyrics.includes("Math.abs(track.durationMs - candidateMs) > 12000L"),
-  "Catalogue lyrics must use strict title/artist/duration matching before the AI fallback.");
-assert.ok(main.includes("lookupCatalogLyrics(match, true)")
-  && main.includes("lyricsAutoOpen")
-  && main.includes("searchAudiusRemixVariants(query.trim())")
-  && main.includes("Putar preview resmi 30 detik"),
-  "Playback should auto-open matched lyrics and discover related DJ versions without mislabelling previews.");
+  "AI lyrics must verify the sung audio against a matching catalogue recording.");
+assert.ok(!main.includes("lookupCatalogLyrics")
+  && !main.includes("catalogLyricsCache")
+  && main.includes("maybeStartAutomaticAiLyrics(match)")
+  && main.includes("if (isPlaying) maybeStartAutomaticAiLyrics(currentTrack)")
+  && main.includes("AI_LYRICS_SAMPLE_SECONDS = 15")
+  && main.includes("showAiLyricsConsentDialog(track, true)")
+  && !main.includes("apple_preview")
+  && !main.includes("preview 30 detik")
+  && main.includes("searchAudiusRemixVariants(query.trim())"),
+  "Lyrics must start automatically after consent, verify the audio, and never show metadata-only or preview audio.");
 assert.ok(shazam.includes("topIndonesia"));
 assert.ok(collection.includes("youtube_music_"));
 assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-search chips must not appear in the music player flow.");
