@@ -36,11 +36,11 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
     public static final String EXTRA_TITLE = "app.aryanzz.music.extra.TITLE";
     public static final String EXTRA_SUBTITLE = "app.aryanzz.music.extra.SUBTITLE";
 
-    private static final int BG = Color.rgb(7, 10, 18);
-    private static final int PANEL = Color.rgb(18, 26, 42);
-    private static final int TEXT = Color.rgb(241, 246, 255);
-    private static final int MUTED = Color.rgb(155, 171, 194);
-    private static final int ACCENT = Color.rgb(96, 222, 216);
+    private static final int BG = Color.rgb(3, 7, 5);
+    private static final int PANEL = Color.rgb(11, 20, 15);
+    private static final int TEXT = Color.rgb(240, 255, 246);
+    private static final int MUTED = Color.rgb(151, 178, 159);
+    private static final int ACCENT = Color.rgb(45, 255, 143);
     private static final Pattern VIDEO_ID = Pattern.compile("^[A-Za-z0-9_-]{11}$");
 
     private WebView webView;
@@ -139,9 +139,9 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(16), dp(12), dp(12), dp(9));
         GradientDrawable headerGlass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{Color.argb(238, 24, 43, 69), Color.argb(218, 10, 19, 34)});
+                new int[]{Color.argb(238, 13, 27, 19), Color.argb(218, 5, 12, 8)});
         headerGlass.setCornerRadius(dp(18));
-        headerGlass.setStroke(dp(1), Color.argb(55, 190, 220, 255));
+        headerGlass.setStroke(dp(1), Color.argb(65, 75, 255, 155));
         header.setBackground(headerGlass);
 
         LinearLayout labels = new LinearLayout(this);
