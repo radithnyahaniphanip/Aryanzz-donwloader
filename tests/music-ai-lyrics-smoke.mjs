@@ -24,13 +24,13 @@ function wavSample(seconds = 6) {
   return bytes;
 }
 
-const lyricText = "di ujung pagi mentari datang\\nmembawa harapan untuk kita";
+const lyricText = "di ujung pagi mentari datang\nmembawa harapan untuk kita";
 const exactRecord = {
   trackName: "Jalan Pagi",
   artistName: "Ruang Musik",
   duration: 180,
   plainLyrics: lyricText,
-  syncedLyrics: "[00:12.00]di ujung pagi mentari datang\\n[00:15.00]membawa harapan untuk kita"
+  syncedLyrics: "[00:12.00]di ujung pagi mentari datang\n[00:15.00]membawa harapan untuk kita"
 };
 
 function makeRequest({
