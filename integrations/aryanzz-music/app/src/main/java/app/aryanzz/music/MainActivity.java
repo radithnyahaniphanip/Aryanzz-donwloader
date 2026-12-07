@@ -711,11 +711,12 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout genreRow = row();
             for (int j = i; j < Math.min(i + 2, genres.length); j++) {
                 final String query = genres[j][1];
-                TextView tile = pill(genres[j][0], genreColors[j], Color.WHITE);
+                int genreColor = genreColors[j % genreColors.length];
+                TextView tile = pill(genres[j][0], genreColor, Color.WHITE);
                 tile.setTextSize(13);
                 tile.setGravity(Gravity.CENTER_VERTICAL);
                 tile.setPadding(dp(17), dp(12), dp(14), dp(12));
-                tile.setBackground(rounded(genreColors[j], 15));
+                tile.setBackground(rounded(genreColor, 15));
                 tile.setContentDescription("Cari genre " + genres[j][0]);
                 tile.setOnClickListener(v -> searchPreset(query));
                 installPressFeedback(tile);
