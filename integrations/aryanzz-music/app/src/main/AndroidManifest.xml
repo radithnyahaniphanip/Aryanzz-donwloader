@@ -25,11 +25,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".YouTubeOfficialPlayerActivity"
-            android:exported="false"
-            android:hardwareAccelerated="true" />
-
         <service
             android:name=".MusicPlaybackService"
             android:exported="true"
