@@ -87,6 +87,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
@@ -272,7 +273,11 @@ public final class MainActivity extends ComponentActivity {
         loadTrending();
         loadRecommendations();
         showPage("home");
-        if (!BuildConfig.DEBUG) main.postDelayed(() -> checkForMusicUpdate(true), 3500L);
+        if (!BuildConfig.DEBUG) main.postDelayed(() -> {
+            if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
+                checkForMusicUpdate(true);
+            }
+        }, 3500L);
     }
 
     @Override
@@ -1395,6 +1400,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void checkForMusicUpdate(boolean automatic) {
+        if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         long now = System.currentTimeMillis();
         long lastCheck = preferences.getLong("music_update_last_check", 0L);
@@ -1406,40 +1412,47 @@ public final class MainActivity extends ComponentActivity {
         musicUpdateCheckPending = true;
         if (!automatic) toast("Memeriksa pembaruan ARYANZZ Music…");
 
-        io.execute(() -> {
-            MusicUpdateManager.UpdateInfo update = null;
-            Exception failure = null;
-            try {
-                update = MusicUpdateManager.checkForUpdate();
-            } catch (Exception error) {
-                failure = error;
-                Log.w(TAG, "Music update check failed.", error);
-            }
-            MusicUpdateManager.UpdateInfo finalUpdate = update;
-            Exception finalFailure = failure;
-            main.post(() -> {
-                musicUpdateCheckPending = false;
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (finalFailure != null) {
-                    if (!automatic) {
-                        new AlertDialog.Builder(this).setTitle("Pembaruan aplikasi")
-                                .setMessage("Pemeriksaan pembaruan gagal: " + finalFailure.getMessage())
-                                .setPositiveButton("Tutup", null).show();
-                    }
-                    return;
+        try {
+            io.execute(() -> {
+                MusicUpdateManager.UpdateInfo update = null;
+                Exception failure = null;
+                try {
+                    update = MusicUpdateManager.checkForUpdate();
+                } catch (Exception error) {
+                    failure = error;
+                    Log.w(TAG, "Music update check failed.", error);
                 }
-                preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();
-                if (finalUpdate == null) {
-                    if (!automatic) {
-                        new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                                .setMessage("Belum ada rilis stabil yang lebih baru. Pembaruan otomatis aktif setelah APK rilis stabil diterbitkan dengan kunci tanda tangan yang tetap.")
-                                .setPositiveButton("Tutup", null).show();
+                MusicUpdateManager.UpdateInfo finalUpdate = update;
+                Exception finalFailure = failure;
+                main.post(() -> {
+                    musicUpdateCheckPending = false;
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (finalFailure != null) {
+                        if (!automatic) {
+                            new AlertDialog.Builder(this).setTitle("Pembaruan aplikasi")
+                                    .setMessage("Pemeriksaan pembaruan gagal: " + finalFailure.getMessage())
+                                    .setPositiveButton("Tutup", null).show();
+                        }
+                        return;
                     }
-                    return;
-                }
-                showMusicUpdatePrompt(finalUpdate);
+                    preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();
+                    if (finalUpdate == null) {
+                        if (!automatic) {
+                            new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
+                                    .setMessage("Belum ada rilis stabil yang lebih baru. Pembaruan otomatis aktif setelah APK rilis stabil diterbitkan dengan kunci tanda tangan yang tetap.")
+                                    .setPositiveButton("Tutup", null).show();
+                        }
+                        return;
+                    }
+                    showMusicUpdatePrompt(finalUpdate);
+                });
             });
-        });
+        } catch (RejectedExecutionException rejected) {
+            musicUpdateCheckPending = false;
+            if (!activityDestroyed && !automatic) {
+                toast("Pemeriksaan pembaruan tidak dapat dimulai. Coba lagi nanti.");
+            }
+        }
     }
 
     private void showMusicUpdatePrompt(MusicUpdateManager.UpdateInfo update) {
