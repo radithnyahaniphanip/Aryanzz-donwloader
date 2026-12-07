@@ -189,6 +189,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
     private boolean aiLyricsPending = false;
+    private boolean aiSongRecognitionAttempted = false;
     private long aiLyricsSessionId = 0L;
     private AlertDialog aiListeningDialog;
     private AlertDialog aiConsentDialog;
@@ -3335,7 +3336,7 @@ public final class MainActivity extends ComponentActivity {
         if (aiConsentDialog != null && aiConsentDialog.isShowing()) return;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · persetujuan audio")
-                .setMessage("Setelah 15 detik pemutaran, ARYANZZ mengirim cuplikan audio yang sedang diputar ke AI untuk memeriksa kecocokan vokal dengan lirik lagu. Audio hanya diproses sementara, tidak memakai mikrofon, dan tidak disimpan sebagai file. AI Lyrics memeriksa lagu yang sudah diketahui pemutar; fitur ini bukan pengenal judul lagu dari audio mentah.")
+                .setMessage("Setelah 15 detik pemutaran, ARYANZZ mengirim cuplikan audio ke layanan pengenal lagu AudD (jika token server aktif) untuk mencari judul dan artis, lalu ke Workers AI untuk mencocokkan vokal dengan lirik. ARYANZZ tidak memakai mikrofon dan tidak menyimpan file audio lokal. Pemrosesan serta kebijakan retensi di AudD dan Cloudflare mengikuti ketentuan masing-masing penyedia. Jika AudD belum dikonfigurasi, AI Lyrics hanya memverifikasi judul dan artis yang sudah diketahui pemutar.")
                 .setPositiveButton("Setuju & aktifkan", (ignored, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("ai_lyrics_audio_consent", true).apply();
@@ -3362,11 +3363,12 @@ public final class MainActivity extends ComponentActivity {
     private void startAiLyricsListeningSession(MusicTrack track) {
         if (track == null || controller == null || !controller.isPlaying()) return;
         MusicAudioCaptureProcessor.startCaptureSession(AI_LYRICS_SESSION_MS);
+        aiSongRecognitionAttempted = false;
         final long sessionId = ++aiLyricsSessionId;
         aiSessionTransferred = false;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · " + track.title)
-                .setMessage("AI sedang mendengarkan hingga 5 menit. Kumpulkan 15 detik audio; analisis akan diulang otomatis setiap sekitar 10 detik sampai lirik cocok atau sesi selesai.")
+                .setMessage("Mengumpulkan 15 detik audio. ARYANZZ mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
                 .setNegativeButton("Berhenti", (ignored, which) -> stopAiLyricsSession(sessionId))
                 .create();
         dialog.setOnCancelListener(ignored -> stopAiLyricsSession(sessionId));
@@ -3420,67 +3422,126 @@ public final class MainActivity extends ComponentActivity {
         if (dialog != null && dialog.isShowing()) dialog.dismiss();
     }
 
+    private boolean isMultiTrackAiLyricsTrack(MusicTrack track) {
+        String title = track == null ? "" : track.title;
+        return title.matches("(?is).*(\\b(dj\\s*set|full\\s*mix|continuous\\s*mix|nonstop|mashup|mega\\s*remix|megaremix|compilation|[123]\\s*(?:hour|hr)s?)\\b).*");
+    }
+
+    private MusicTrack applyRecognizedSong(MusicTrack original,
+                                           MusicRecognitionSource.RecognitionResult recognition) {
+        if (original == null || recognition == null || !recognition.matched) return original;
+        String title = recognition.title.isEmpty() ? original.title : recognition.title;
+        String artist = recognition.artist.isEmpty() ? original.artist : recognition.artist;
+        String album = recognition.album.isEmpty() ? original.album : recognition.album;
+        String artwork = recognition.artworkUrl.isEmpty()
+                ? original.artworkUrl : recognition.artworkUrl;
+        return new MusicTrack(original.id, title, artist, album, artwork,
+                original.streamUrl, original.source, original.sourceUrl,
+                original.durationMs, original.downloadable, original.provider,
+                original.license, original.licenseUrl, original.attribution);
+    }
+
     private void startAiLyricsRecognition(MusicTrack track, byte[] audioWav, long sessionId) {
         if (track == null || audioWav == null || aiLyricsPending
                 || !isAiLyricsSessionCurrent(sessionId, track)) return;
         aiLyricsPending = true;
+        final MusicTrack startingTrack = currentTrack != null
+                && track.key().equals(currentTrack.key()) ? currentTrack : track;
+        final boolean identifySong = !aiSongRecognitionAttempted
+                && !isMultiTrackAiLyricsTrack(startingTrack);
+        if (identifySong) aiSongRecognitionAttempted = true;
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
         long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
         long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
-        aiListeningDialog.setMessage("AI sedang memeriksa 15 detik audio dan mencocokkan vokal dengan lirik lagu yang sedang diputar…");
-        io.execute(() -> {
-            LyricsSource.LyricsResult result = null;
-            Exception failure = null;
-            try {
-                result = LyricsSource.findWithAi(track, audioWav, sampleStartMs);
-            } catch (Exception error) {
-                failure = error;
-                Log.w(TAG, "AI lyrics recognition failed for " + track.title, error);
-            }
-            LyricsSource.LyricsResult finalResult = result;
-            Exception finalFailure = failure;
-            main.post(() -> {
-                aiLyricsPending = false;
-                if (!isAiLyricsSessionCurrent(sessionId, track)) return;
-                if (finalResult != null && finalResult.hasLyrics()) {
-                    aiSessionTransferred = true;
-                    AlertDialog progress = aiListeningDialog;
-                    aiListeningDialog = null;
-                    if (progress != null && progress.isShowing()) progress.dismiss();
-                    if (!"ai-snippet".equals(finalResult.syncMode)) {
-                        MusicAudioCaptureProcessor.stopCaptureSession();
+        aiListeningDialog.setMessage("Memeriksa cuplikan 15 detik: mengenali lagu jika layanan tersedia, lalu mencocokkan vokal dengan lirik…");
+        try {
+            io.execute(() -> {
+                MusicTrack lyricsTrack = startingTrack;
+                if (identifySong) {
+                    try {
+                        MusicRecognitionSource.RecognitionResult recognition =
+                                MusicRecognitionSource.recognize(audioWav);
+                        if (recognition != null && recognition.matched) {
+                            lyricsTrack = applyRecognizedSong(startingTrack, recognition);
+                        }
+                    } catch (Exception recognitionError) {
+                        Log.w(TAG, "Audio fingerprint recognition unavailable; using player metadata.",
+                                recognitionError);
                     }
-                    showLyricsDialog(track, finalResult);
-                    return;
                 }
 
-                String message = finalFailure == null || finalFailure.getMessage() == null
-                        ? "Bagian audio ini belum cocok dengan lirik katalog." : finalFailure.getMessage();
-                boolean retry = true;
-                long retryMs = AI_LYRICS_RETRY_MS;
-                if (finalFailure instanceof LyricsSource.LyricsException) {
-                    LyricsSource.LyricsException typed = (LyricsSource.LyricsException) finalFailure;
-                    retry = typed.shouldRetry();
-                    if (typed.statusCode == 429) retryMs = Math.max(AI_LYRICS_RETRY_MS, typed.retryAfterMs);
-                    else if (typed.statusCode >= 500) retryMs = 15000L;
+                LyricsSource.LyricsResult result = null;
+                Exception failure = null;
+                try {
+                    result = LyricsSource.findWithAi(lyricsTrack, audioWav, sampleStartMs);
+                } catch (Exception error) {
+                    failure = error;
+                    Log.w(TAG, "AI lyrics recognition failed for " + lyricsTrack.title, error);
                 }
-                if (message.toLowerCase(Locale.ROOT).contains("dj set")
-                        || message.toLowerCase(Locale.ROOT).contains("mashup multi-lagu")) {
-                    retry = false;
-                }
-                if (!MusicAudioCaptureProcessor.isCaptureSessionActive()) retry = false;
-                if (retry) {
-                    aiListeningDialog.setMessage(message + "\n\nAI tetap mendengarkan dan akan mencoba bagian vokal berikutnya secara otomatis. Sesi maksimal 5 menit.");
-                    scheduleAiLyricsSample(track, sessionId, retryMs);
-                } else {
-                    stopAiLyricsSession(sessionId);
-                    new AlertDialog.Builder(this).setTitle("AI Lyrics · " + track.title)
-                            .setMessage(message + "\n\nLirik yang belum terverifikasi tidak akan ditampilkan.")
-                            .setPositiveButton("Coba lagi", (dialog, which) -> main.post(this::showLyrics))
-                            .setNegativeButton("Tutup", null).show();
-                }
+                LyricsSource.LyricsResult finalResult = result;
+                Exception finalFailure = failure;
+                MusicTrack finalLyricsTrack = lyricsTrack;
+                main.post(() -> {
+                    aiLyricsPending = false;
+                    if (!isAiLyricsSessionCurrent(sessionId, track)) return;
+                    boolean recognizedMetadataChanged = !finalLyricsTrack.title.equals(track.title)
+                            || !finalLyricsTrack.artist.equals(track.artist);
+                    if (recognizedMetadataChanged) {
+                        currentTrack = finalLyricsTrack;
+                        trackIndex.put(finalLyricsTrack.key(), finalLyricsTrack);
+                        updateMiniPlayer();
+                        if ("now".equals(page)) showPage("now");
+                    }
+                    if (finalResult != null && finalResult.hasLyrics()) {
+                        aiSessionTransferred = true;
+                        AlertDialog progress = aiListeningDialog;
+                        aiListeningDialog = null;
+                        if (progress != null && progress.isShowing()) progress.dismiss();
+                        if (!"ai-snippet".equals(finalResult.syncMode)) {
+                            MusicAudioCaptureProcessor.stopCaptureSession();
+                        }
+                        showLyricsDialog(finalLyricsTrack, finalResult);
+                        return;
+                    }
+
+                    String message = finalFailure == null || finalFailure.getMessage() == null
+                            ? "Bagian audio ini belum cocok dengan lirik katalog." : finalFailure.getMessage();
+                    if (recognizedMetadataChanged) {
+                        message = "Lagu dikenali sebagai " + finalLyricsTrack.title + " — "
+                                + finalLyricsTrack.artist + ", tetapi lirik belum berhasil dicocokkan.\n\n"
+                                + message;
+                    }
+                    boolean retry = true;
+                    long retryMs = AI_LYRICS_RETRY_MS;
+                    if (finalFailure instanceof LyricsSource.LyricsException) {
+                        LyricsSource.LyricsException typed = (LyricsSource.LyricsException) finalFailure;
+                        retry = typed.shouldRetry();
+                        if (typed.statusCode == 429) retryMs = Math.max(AI_LYRICS_RETRY_MS, typed.retryAfterMs);
+                        else if (typed.statusCode >= 500) retryMs = 15000L;
+                    }
+                    if (message.toLowerCase(Locale.ROOT).contains("dj set")
+                            || message.toLowerCase(Locale.ROOT).contains("mashup multi-lagu")) {
+                        retry = false;
+                    }
+                    if (!MusicAudioCaptureProcessor.isCaptureSessionActive()) retry = false;
+                    if (retry) {
+                        aiListeningDialog.setMessage(message + "\n\nAI tetap mendengarkan dan akan mencoba bagian vokal berikutnya secara otomatis. Sesi maksimal 5 menit.");
+                        scheduleAiLyricsSample(track, sessionId, retryMs);
+                    } else {
+                        stopAiLyricsSession(sessionId);
+                        new AlertDialog.Builder(this).setTitle("AI Lyrics · " + finalLyricsTrack.title)
+                                .setMessage(message + "\n\nLirik yang belum terverifikasi tidak akan ditampilkan.")
+                                .setPositiveButton("Coba lagi", (dialog, which) -> main.post(this::showLyrics))
+                                .setNegativeButton("Tutup", null).show();
+                    }
+                });
             });
-        });
+        } catch (RejectedExecutionException rejected) {
+            aiLyricsPending = false;
+            if (isAiLyricsSessionCurrent(sessionId, track)) {
+                aiListeningDialog.setMessage("Analisis dihentikan karena aplikasi sedang ditutup.");
+            }
+        }
     }
 
     private String normalizeLyricsLine(String value) {
