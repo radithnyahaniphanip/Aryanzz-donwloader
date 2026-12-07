@@ -50,12 +50,13 @@ assert.ok(main.includes("if (!isNativePlayableTrack(track)) {"),
 assert.ok(main.includes("if (!isNativePlayableTrack(item)) continue;"),
   "Metadata-only catalogue entries must never enter the native Media3 queue.");
 assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
-assert.ok(main.includes("if (!isDisplayableTrack(track)) continue;"));
+assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(!main.includes("AppleMusicSource.search"), "Apple catalogue metadata must not be exposed as a playable search result.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(!main.includes("openOfficialPlayer(") && !main.includes("openProviderInApp("));
-assert.ok(main.includes("openCollection("));
+assert.ok(!main.includes("openCollection(") && !main.includes("YouTubeMusicSource.getCollectionTracks"),
+  "Catalogue-only album and playlist links must not open provider pages.");
 assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
 assert.ok(workflow.includes("Probe Apple Music catalogue"));
 assert.ok(workflow.includes("Probe Shazam charts"));
@@ -69,6 +70,7 @@ assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
 assert.ok(main.includes("completedSources[0] >= 4"));
+assert.ok(main.includes("if (completedSources[0] >= 4 && searchResults.isEmpty())"));
 assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"DJ Remix", "DJ remix"}'));
