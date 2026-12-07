@@ -95,6 +95,9 @@ public final class MainActivity extends ComponentActivity {
     private static final int LINE = Color.rgb(38, 76, 54);
     private static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "ARYANZZMusic";
+    private static final int AI_LYRICS_SAMPLE_SECONDS = 15;
+    private static final long AI_LYRICS_SESSION_MS = 5L * 60L * 1000L;
+    private static final long AI_LYRICS_RETRY_MS = 10000L;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
@@ -158,6 +161,10 @@ public final class MainActivity extends ComponentActivity {
     private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
     private boolean aiLyricsPending = false;
+    private long aiLyricsSessionId = 0L;
+    private AlertDialog aiListeningDialog;
+    private Runnable aiListeningRetry;
+    private boolean aiSessionTransferred = false;
     private volatile boolean activityDestroyed = false;
 
     private final Player.Listener playerListener = new Player.Listener() {
@@ -802,23 +809,26 @@ public final class MainActivity extends ComponentActivity {
             view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
-        addOpenverseSourceFilters(view);
-
-        view.addView(serifText("Di perangkat", 20, TEXT, true));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
-        if (localMatches.isEmpty()) view.addView(emptyCard("Belum ada lagu lokal yang cocok."));
-        else addTrackRows(view, localMatches, localMatches.size());
+        List<MusicTrack> displayResults = new ArrayList<>();
+        Set<String> displayedKeys = new HashSet<>();
+        for (MusicTrack track : localMatches) {
+            if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
+        }
+        for (MusicTrack track : searchResults) {
+            if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
+        }
 
         TextView onlineHeading = serifText("Hasil yang bisa diputar di ARYANZZ", 19, TEXT, true);
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
-        if (searchResults.isEmpty()) {
+        if (displayResults.isEmpty()) {
             view.addView(emptyCard(searchLoading
-                    ? "Mencari lagu dari sumber yang dapat diputar di dalam ARYANZZ…"
-                    : "Belum ada lagu yang dapat diputar di ARYANZZ. Coba judul, artis, DJ, atau genre lain."));
+                    ? "Mencari lagu dari berbagai katalog musik…"
+                    : "Belum ditemukan audio yang dapat diputar untuk pencarian ini."));
         } else {
-            addTrackRows(view, searchResults, searchResults.size());
+            addTrackRows(view, displayResults, displayResults.size());
         }
 
         return view;
@@ -1120,6 +1130,20 @@ public final class MainActivity extends ComponentActivity {
         artist.setGravity(Gravity.CENTER);
         view.addView(artist);
 
+        // A visible album-art breathing pulse accompanies the equalizer while audio plays.
+        ObjectAnimator artworkPulseX = ObjectAnimator.ofFloat(art, View.SCALE_X, 1.0f, 1.035f);
+        artworkPulseX.setDuration(1700L);
+        artworkPulseX.setRepeatCount(ObjectAnimator.INFINITE);
+        artworkPulseX.setRepeatMode(ObjectAnimator.REVERSE);
+        artworkPulseX.setInterpolator(new LinearInterpolator());
+        visualizerAnimations.add(artworkPulseX);
+        ObjectAnimator artworkPulseY = ObjectAnimator.ofFloat(art, View.SCALE_Y, 1.0f, 1.035f);
+        artworkPulseY.setDuration(1700L);
+        artworkPulseY.setRepeatCount(ObjectAnimator.INFINITE);
+        artworkPulseY.setRepeatMode(ObjectAnimator.REVERSE);
+        artworkPulseY.setInterpolator(new LinearInterpolator());
+        visualizerAnimations.add(artworkPulseY);
+
         LinearLayout visualizer = row();
         visualizer.setGravity(Gravity.CENTER);
         visualizer.setPadding(0, dp(9), 0, dp(7));
@@ -1172,6 +1196,18 @@ public final class MainActivity extends ComponentActivity {
         nowPlayButton = text("▶", 27, Color.rgb(3, 7, 5), true);
         nowPlayButton.setGravity(Gravity.CENTER);
         nowPlayButton.setBackground(rounded(ACCENT, 40));
+        ObjectAnimator playPulseX = ObjectAnimator.ofFloat(nowPlayButton, View.SCALE_X, 1.0f, 1.065f);
+        playPulseX.setDuration(950L);
+        playPulseX.setRepeatCount(ObjectAnimator.INFINITE);
+        playPulseX.setRepeatMode(ObjectAnimator.REVERSE);
+        playPulseX.setInterpolator(new LinearInterpolator());
+        visualizerAnimations.add(playPulseX);
+        ObjectAnimator playPulseY = ObjectAnimator.ofFloat(nowPlayButton, View.SCALE_Y, 1.0f, 1.065f);
+        playPulseY.setDuration(950L);
+        playPulseY.setRepeatCount(ObjectAnimator.INFINITE);
+        playPulseY.setRepeatMode(ObjectAnimator.REVERSE);
+        playPulseY.setInterpolator(new LinearInterpolator());
+        visualizerAnimations.add(playPulseY);
         TextView next = text("⏭", 24, TEXT, true);
         TextView repeat = text("↻", 22, MUTED, true);
         LinearLayout.LayoutParams shuffleParams = new LinearLayout.LayoutParams(0, dp(58), 1);
@@ -1303,7 +1339,6 @@ public final class MainActivity extends ComponentActivity {
         card.addView(title);
         String details = track.artist;
         if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
-        details += " · " + sourceLabel(track.source);
         TextView artist = text(details, 10, MUTED, false);
         artist.setMaxLines(1);
         card.addView(artist);
@@ -1335,7 +1370,6 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
-            details += " · " + sourceLabel(track.source);
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
             meta.addView(title);
@@ -1348,7 +1382,7 @@ public final class MainActivity extends ComponentActivity {
             more.setOnClickListener(v -> showTrackActionsDialog(track));
             item.setOnClickListener(v -> handleTrackTap(track, queue));
             item.setContentDescription("Lagu: " + track.title + " · Artis: "
-                    + track.artist + " · Sumber: " + sourceLabel(track.source));
+                    + track.artist);
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
@@ -1663,7 +1697,7 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
                 String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=40&sort_method=relevant"));
+                tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant"));
             } catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
@@ -1681,7 +1715,7 @@ public final class MainActivity extends ComponentActivity {
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(WikimediaSource.search(query.trim(), 18)); }
+            try { tracks.addAll(WikimediaSource.search(query.trim(), 20)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
@@ -2488,7 +2522,6 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
-            details += " · " + sourceLabel(track.source);
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
             meta.addView(title);
