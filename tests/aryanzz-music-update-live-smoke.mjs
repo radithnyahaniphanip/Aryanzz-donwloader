@@ -56,7 +56,7 @@ const manifest = await manifestResponse.json();
 assert.equal(manifest.ok, true, "Update manifest must explicitly be valid.");
 assert.equal(manifest.product, "music", "Tube and Music update channels must remain separate.");
 assert.ok(Number.isSafeInteger(manifest.versionCode) && manifest.versionCode >= 200000);
-assert.match(String(manifest.versionName || ""), /^2\\.0\\./);
+assert.ok(String(manifest.versionName || "").startsWith("2.0."));
 assert.equal(release.tag_name, tagPrefix + manifest.versionCode);
 assert.equal(
   manifest.apkUrl,
