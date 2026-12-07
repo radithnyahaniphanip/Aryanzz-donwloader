@@ -275,7 +275,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music catalogue entries open Apple's official in-app player; full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
+          Native playback is limited to local files and supported direct audio streams from Audius, openly licensed Openverse, Internet Archive and Wikimedia sources. Apple Music, Shazam and YouTube catalogue metadata is discovery-only and is never presented as a full-length native stream. Full-length commercial music requires an authorized provider playback SDK/API and the user's required account/subscription entitlement. ARYANZZ does not extract provider audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF
