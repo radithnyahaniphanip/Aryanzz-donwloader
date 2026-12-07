@@ -381,8 +381,8 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   const durationClose = durationMatches(durationMs, record.duration, false);
   const providerSynced = String(record.syncedLyrics || "").trim();
   let syncedLyrics = "";
-  let syncMode = "plain";
-  let note = "Audio cocok dengan katalog lirik. Sumber lirik: LRCLIB.";
+  let syncMode = "ai-snippet";
+  let note = "AI memverifikasi audio. Baris lirik akan diberi waktu saat bagian vokalnya terdengar.";
 
   if (!candidate.versionFallback && durationClose && providerSynced) {
     syncedLyrics = providerSynced;
@@ -391,13 +391,11 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   } else {
     syncedLyrics = alignPlainLyrics(plain, segments, positionMs);
     if (syncedLyrics) {
-      syncMode = "ai-snippet";
-      note = "AI menyelaraskan baris yang terdengar pada cuplikan terakhir. Baris lain belum diberi waktu agar tidak mengarang sinkronisasi.";
-    } else {
-      note = "AI memverifikasi kecocokan lagu, tetapi katalog hanya menyediakan lirik tanpa waktu.";
+      note = "AI menyelaraskan baris yang terdengar. Baris lain akan diselaraskan bertahap saat musik berjalan.";
     }
   }
 
+  const sampleDurationMs = Math.max(0, Math.round((bytes.length - 44) / 32000 * 1000));
   return respond({
     ok: true,
     verified: true,
@@ -407,8 +405,11 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
     provider: "LRCLIB",
     matchScore: verification.score,
     syncedLyrics,
-    plainLyrics: syncedLyrics ? "" : plain,
+    plainLyrics: syncMode === "ai-snippet" ? plain : "",
     syncMode,
+    sampleStartMs: positionMs,
+    sampleDurationMs,
+    sampleEndMs: positionMs + sampleDurationMs,
     note,
     source
   });
