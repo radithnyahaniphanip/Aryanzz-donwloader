@@ -1219,7 +1219,7 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout more = row();
         more.setGravity(Gravity.CENTER);
-        TextView lyrics = pill("AI", PANEL, ACCENT);
+        TextView lyrics = pill("AI Lyrics", PANEL, ACCENT);
         TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥" : "♡", PANEL, TEXT);
         TextView add = pill("+", PANEL, TEXT);
         TextView source = pill("ⓘ", PANEL, TEXT);
