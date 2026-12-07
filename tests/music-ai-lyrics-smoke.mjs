@@ -106,6 +106,8 @@ const rateLimited = await handleMusicAiLyrics(
   {fetcher: exactFetcher}
 );
 assert.equal(rateLimited.status, 429);
+assert.equal(rateLimited.headers.get("retry-after"), "8");
+
 
 const remixFetcher = async address => {
   const url = new URL(address);
@@ -226,7 +228,7 @@ const tooShort = await handleMusicAiLyrics(
 assert.equal(tooShort.status, 400);
 
 const tooLong = await handleMusicAiLyrics(
-  makeRequest({seconds: 13, ip: "192.0.2.23"}),
+  makeRequest({seconds: 16, ip: "192.0.2.23"}),
   makeEnv(transcript),
   {fetcher: exactFetcher}
 );
@@ -260,6 +262,50 @@ const oversized = await handleMusicAiLyrics(
 );
 assert.equal(oversized.status, 413);
 
+
+const onMyWayLyrics = "when the night is falling and the lights are calling we can find our way home";
+const onMyWayRecord = {
+  trackName: "On My Way",
+  artistName: "Alan Walker",
+  albumName: "Different World",
+  duration: 193,
+  plainLyrics: onMyWayLyrics,
+  syncedLyrics: "[00:12.00]when the night is falling and the lights are calling"
+};
+const uploaderMetadataFetcher = async address => {
+  const url = new URL(address);
+  if (url.pathname.endsWith("/get")) return new Response("{}", {status: 404});
+  if (url.pathname.endsWith("/search")) {
+    const query = url.searchParams.get("q") || "";
+    if (query === "On My Way Alan Walker") {
+      return new Response(JSON.stringify([onMyWayRecord]), {
+        status: 200, headers: {"content-type": "application/json"}
+      });
+    }
+    return new Response("[]", {status: 200});
+  }
+  return new Response("[]", {status: 200});
+};
+const onMyWay = await handleMusicAiLyrics(
+  makeRequest({
+    title: "On My Way Alan Walker",
+    artist: "Music Series",
+    durationMs: 193000,
+    seconds: 15,
+    ip: "192.0.2.27"
+  }),
+  makeEnv("when the night is falling the lights are calling we can find", [
+    {start: 0, end: 15, text: "when the night is falling the lights are calling we can find"}
+  ]),
+  {fetcher: uploaderMetadataFetcher}
+);
+assert.equal(onMyWay.status, 200, "AI Lyrics should resolve the actual artist embedded in an uploader-style track title.");
+const onMyWayJson = await onMyWay.json();
+assert.equal(onMyWayJson.title, "On My Way");
+assert.equal(onMyWayJson.artist, "Alan Walker");
+assert.equal(onMyWayJson.sampleDurationMs, 15000);
+assert.equal(onMyWayJson.verified, true);
+
 const missingAi = await handleMusicAiLyrics(
   makeRequest({ip: "192.0.2.16"}),
   {},
@@ -267,4 +313,4 @@ const missingAi = await handleMusicAiLyrics(
 );
 assert.equal(missingAi.status, 503);
 
-console.log("PASS AI Lyrics: live PCM WAV recognition, LRCLIB verification, remix snippet alignment, no guessed lyrics and no manual import.");
+console.log("PASS AI Lyrics: 15-second PCM windows, uploader/artist metadata recovery, tolerant transcript alignment, LRCLIB verification, remix snippet alignment and no guessed lyrics.");
