@@ -3371,12 +3371,8 @@ public final class MainActivity extends ComponentActivity {
         dialog.setContentView(screen);
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(true);
-        dialog.setOnDismissListener(ignored -> {
-            main.removeCallbacks(syncLyrics);
-            stopAiLyricsSession(aiLyricsSessionId);
-        });
 
-        final int[] activeLine = {-2};
+        final int[] activeLine = {timedLines.isEmpty() && !aiSnippet ? -1 : -2};
         final boolean[] aiBusy = {false};
         final long[] nextAiAnalysisAt = {Math.max(result.sampleEndMs,
                 controller == null ? 0L : controller.getCurrentPosition()) + AI_LYRICS_RETRY_MS};
@@ -3475,6 +3471,10 @@ public final class MainActivity extends ComponentActivity {
                 main.postDelayed(this, 250);
             }
         };
+        dialog.setOnDismissListener(ignored -> {
+            main.removeCallbacks(syncLyrics);
+            stopAiLyricsSession(aiLyricsSessionId);
+        });
         dialog.setOnShowListener(ignored -> main.post(syncLyrics));
         dialog.show();
         Window window = dialog.getWindow();
