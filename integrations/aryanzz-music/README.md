@@ -4,21 +4,30 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 
 ## Discovery and playback
 
-- The Home **Populer · Bisa diputar langsung** and **DJ & Remix** shelves contain only tracks with a direct HTTPS audio stream that ARYANZZ can load in its native Media3 player. Catalogue-only Apple Music or YouTube Music metadata is never inserted into these shelves.
-- Search results are limited to sources that provide a direct stream for in-app playback: Audius, Openverse results with permitted licenses, Internet Archive audio with source/license metadata, and Wikimedia Commons audio with source/license metadata.
-- The search screen does not show provider website-search chips, Apple Music store pages, YouTube Music catalogue-only tracks, or external album/playlist links as playable results.
-- Shazam chart entries are discovery metadata. Selecting one searches for an exact title/artist match in the supported direct-stream sources; if no match exists, ARYANZZ reports that no direct stream is available and does not open another music website.
-- Audius tracks use the Audius stream endpoint. Openverse results are limited to CC0, Public Domain, CC-BY and CC-BY-SA; Internet Archive and Wikimedia results retain source and license attribution.
+- The Home **Populer · Bisa diputar langsung** and **DJ & Remix** shelves contain only tracks with a direct HTTPS audio stream that ARYANZZ can load in its native Media3 player.
+- Native direct-stream sources currently include Audius, Openverse results with permitted licenses, Internet Archive audio with source/license metadata, and Wikimedia Commons audio with source/license metadata.
+- Apple Music, YouTube Music, SoundCloud, TIDAL, and Deezer catalogue metadata is not mislabeled as a full-length native stream. Unsupported catalogue-only tracks are not sent to external websites or inserted into the Media3 queue.
+- Shazam chart entries are discovery metadata. Selecting one searches for an exact title/artist match in supported direct-stream sources; if no match exists, ARYANZZ reports that no direct stream is available.
+- Openverse results are limited to CC0, Public Domain, CC-BY and CC-BY-SA. Internet Archive and Wikimedia results retain source and license attribution.
 - DJ & Remix discovery searches DJ remix, DJ set, electronic dance, and related terms across direct-stream catalogues. Quick genres include DJ Remix, DJ Set, Dangdut Remix, Koplo, EDM, House, Techno, Trance, Breakbeat, Funkot, Bass Boosted, Nightcore, Slowed + Reverb, and Mashup.
 - Every track card and the Now Playing screen uses source artwork when available. When a source has no artwork, ARYANZZ creates a unique local cover from the track title and artist; generated covers are not represented as official label artwork.
-- Apple Music and YouTube Music catalogue adapters are not currently connected to a full-playback entitlement inside the native player. Their catalogue metadata is not presented as a playable ARYANZZ track. A future integration must use each provider's authorized playback SDK/API and the user's required account/subscription authorization.
+- The Now Playing page uses a wide rounded artwork panel, centered title/artist, emerald visualizer, seek bar, elapsed/total time, shuffle, previous, play/pause, next, repeat, and quick actions. Album artwork stays still; only the visualizer animates during playback.
 
-## Player features
+## Provider integration readiness
 
-- One native Media3 playback engine for local audio and supported direct HTTPS streams.
-- Background playback for native Media3 streams through MediaSessionService and lock-screen controls.
-- Queue management, shuffle, repeat, playback speed, volume, sleep timer, equalizer, local files, favorites, playlists, and listening history.
-- LRCLIB exact-match lyrics lookup uses title, artist, and duration when available. Synchronized LRC lines follow the currently playing native track.
+| Provider | Playback route | Current status |
+|---|---|---|
+| Audius | Native Media3 direct stream | Active |
+| Openverse | Native Media3 direct stream | Active for permitted licenses |
+| Internet Archive | Native Media3 direct stream | Active when rights and file access allow |
+| Wikimedia Commons | Native Media3 direct stream | Active for files whose license permits use |
+| YouTube / YouTube Music | Official visible embedded player | Integration required; player visibility and provider restrictions apply |
+| Apple Music | MusicKit provider playback | Developer token, user authorization, eligible subscription, and territory support required |
+| SoundCloud | Official embedded player / approved API | App registration and track-level playback permission required |
+| TIDAL | Authorized partner playback SDK | Partner access required |
+| Deezer | Authorized app/SDK playback | App registration and full-playback entitlement required |
+
+The shared ARYANZZ Now Playing design is the target shell, not permission to replace a provider's required player UI. Some services require their official player to remain visible. The provider registry is the source of truth for current readiness; a provider is not advertised as playable until its authorized playback route is implemented and verified.
 
 ## Copyright and provider restrictions
 
