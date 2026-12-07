@@ -46,6 +46,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}
@@ -202,12 +203,32 @@ jobs:
           fi
           cat "$RUNNER_TEMP/music-signing.txt" | grep -E "SHA1:|SHA256:"
       - name: Publish installable APK artifact before emulator QA
+        if: github.repository_visibility != 'public'
         uses: actions/upload-artifact@v4
         with:
           name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
           path: build-artifacts/aryanzz-music.apk
           if-no-files-found: error
           retention-days: 14
+      - name: Remove APK artifacts from public repository
+        if: >-
+          github.repository_visibility == 'public' &&
+          (github.event_name != 'pull_request' ||
+           github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          artifact_ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk") | .id')"
+          if [ -n "$artifact_ids" ]; then
+            while IFS= read -r artifact_id; do
+              [ -n "$artifact_id" ] || continue
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
+              echo "Removed public APK artifact $artifact_id"
+            done <<EOF
+          $artifact_ids
+          EOF
+          fi
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
