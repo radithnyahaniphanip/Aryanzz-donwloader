@@ -1,0 +1,391 @@
+const MODEL = "@cf/openai/whisper-large-v3-turbo";
+const LRCLIB = "https://lrclib.net/api/";
+const MAX_AUDIO_BYTES = 600 * 1024;
+const MIN_AUDIO_BYTES = 44 + (16000 * 2 * 6);
+const RATE_LIMIT_MS = 8000;
+const lastRequestByIp = new Map();
+
+const normalize = value => String(value || "")
+  .toLowerCase()
+  .normalize("NFKD")
+  .replace(/[\u0300-\u036f]/g, "")
+  .replace(/\[(?:verse|chorus|bridge|intro|outro)[^\]]*\]/gi, " ")
+  .replace(/\s*\((?:feat\.?|ft\.?)[^)]*\)/gi, " ")
+  .replace(/\s*\[(?:feat\.?|ft\.?)[^\]]*\]/gi, " ")
+  .replace(/[^\p{L}\p{N}]+/gu, " ")
+  .trim()
+  .replace(/\s+/g, " ");
+
+const tokens = value => normalize(value).split(" ").filter(Boolean);
+
+function respond(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
+
+function baseTitleForVersion(title) {
+  return String(title || "").trim()
+    .replace(/(?i:)\s*[-–—|:]?\s*(?:\(|\[)?\s*(?:official\s+)?(?:dj\s+)?(?:remix|rework|bootleg|edit|slowed(?:\s*(?:\+|and)\s*reverb)?|sped\s*up|speed\s*up|nightcore|bass\s*boosted|funkot|breakbeat|koplo|phonk|house\s+mix|techno\s+mix|trance\s+mix)(?:\s+(?:version|edit|mix))?\s*(?:\)|\])?\s*$/i, "")
+    .trim()
+    .replace(/\s+/g, " ");
+}
+
+function isMultiTrackMix(title) {
+  return /(?:\bdj\s*set\b|\bfull\s*mix\b|\bcontinuous\s*mix\b|\bnonstop\b|\bmashup\b|\bmega\s*remix\b|\bmegaremix\b|\bcompilation\b|\b(?:1|2|3)\s*(?:hour|hr)s?\b)/i
+    .test(String(title || ""));
+}
+
+function parseSegments(result) {
+  if (Array.isArray(result?.segments)) {
+    return result.segments.map(segment => ({
+      start: Number(segment?.start),
+      end: Number(segment?.end),
+      text: String(segment?.text || "").trim()
+    })).filter(segment => Number.isFinite(segment.start)
+      && Number.isFinite(segment.end) && segment.end > segment.start && segment.text);
+  }
+
+  const vtt = String(result?.vtt || "");
+  const segments = [];
+  const blocks = vtt.replace(/\r/g, "").split(/\n\s*\n/);
+  for (const block of blocks) {
+    const match = block.match(/(\d{2}):(\d{2}):(\d{2})[.,](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[.,](\d{3})\s*\n([\s\S]+)/);
+    if (!match) continue;
+    const seconds = (h, m, s, ms) =>
+      Number(h) * 3600 + Number(m) * 60 + Number(s) + Number(ms) / 1000;
+    segments.push({
+      start: seconds(match[1], match[2], match[3], match[4]),
+      end: seconds(match[5], match[6], match[7], match[8]),
+      text: match[9].trim().replace(/\s+/g, " ")
+    });
+  }
+  return segments;
+}
+
+function transcriptText(result, segments) {
+  const text = String(result?.text || result?.transcription_info?.text || "").trim();
+  return text || segments.map(segment => segment.text).join(" ").trim();
+}
+
+function longestCommonRun(left, right) {
+  if (!left.length || !right.length) return { length: 0, leftStart: -1, rightStart: -1 };
+  let previous = new Array(right.length + 1).fill(0);
+  let best = { length: 0, leftStart: -1, rightStart: -1 };
+  for (let i = 1; i <= left.length; i++) {
+    const current = new Array(right.length + 1).fill(0);
+    for (let j = 1; j <= right.length; j++) {
+      if (left[i - 1] !== right[j - 1]) continue;
+      current[j] = previous[j - 1] + 1;
+      if (current[j] > best.length) {
+        best = {
+          length: current[j],
+          leftStart: i - current[j],
+          rightStart: j - current[j]
+        };
+      }
+    }
+    previous = current;
+  }
+  return best;
+}
+
+function verifyTranscript(transcript, lyrics) {
+  const heard = tokens(transcript);
+  const printed = tokens(lyrics);
+  if (heard.length < 5 || printed.length < 5) return { verified: false, score: 0 };
+  const match = longestCommonRun(heard, printed);
+  const ratio = match.length / heard.length;
+  const unique = new Set(heard.slice(match.leftStart, match.leftStart + match.length)).size;
+  const verified = match.length >= 5 && ratio >= 0.22 && unique >= 4;
+  return {
+    verified,
+    score: Math.max(0, Math.min(100, Math.round(ratio * 100))),
+    matchedWords: match.length,
+    heardWords: heard.length
+  };
+}
+
+function lyricsText(record) {
+  const plain = String(record?.plainLyrics || "").trim();
+  if (plain) return plain;
+  return String(record?.syncedLyrics || "")
+    .replace(/\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]/g, " ")
+    .replace(/\r/g, "\n");
+}
+
+function durationMatches(trackDurationMs, recordDurationSeconds, versionFallback) {
+  const wanted = Number(trackDurationMs);
+  const actual = Number(recordDurationSeconds) * 1000;
+  if (!(wanted > 0) || !(actual > 0)) return true;
+  const difference = Math.abs(wanted - actual);
+  return versionFallback ? difference <= 90000 : difference <= 8000;
+}
+
+function artistMatches(wanted, candidate) {
+  const a = normalize(wanted);
+  const b = normalize(candidate);
+  return !!a && !!b && (a === b || a.includes(b) || b.includes(a));
+}
+
+async function fetchJson(url, fetcher) {
+  const response = await fetcher(url, {
+    headers: {
+      accept: "application/json",
+      "Lrclib-Client": "ARYANZZ-Music-AI-Lyrics/1.0"
+    },
+    signal: AbortSignal.timeout(9000)
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Katalog lirik tidak tersedia (HTTP " + response.status + ").");
+  const text = await response.text();
+  if (text.length > 1_500_000) throw new Error("Respons katalog lirik terlalu besar.");
+  return JSON.parse(text);
+}
+
+async function findLyrics(track, fetcher) {
+  const titles = [{ title: track.title, versionFallback: false }];
+  const base = baseTitleForVersion(track.title);
+  if (base && normalize(base) !== normalize(track.title) && !isMultiTrackMix(track.title)) {
+    titles.push({ title: base, versionFallback: true });
+  }
+
+  for (const option of titles) {
+    const exactUrl = new URL("get", LRCLIB);
+    exactUrl.searchParams.set("track_name", option.title);
+    exactUrl.searchParams.set("artist_name", track.artist);
+    if (!option.versionFallback && track.durationMs > 0) {
+      exactUrl.searchParams.set("duration", String(Math.round(track.durationMs / 1000)));
+    }
+
+    let exact = null;
+    try {
+      exact = await fetchJson(exactUrl, fetcher);
+    } catch {
+      // Continue to the bounded search endpoint if the exact endpoint is unavailable.
+    }
+    if (exact && normalize(exact.trackName) === normalize(option.title)
+      && artistMatches(track.artist, exact.artistName)
+      && durationMatches(track.durationMs, exact.duration, option.versionFallback)
+      && lyricsText(exact).trim()) {
+      return { record: exact, versionFallback: option.versionFallback };
+    }
+
+    const searchUrl = new URL("search", LRCLIB);
+    searchUrl.searchParams.set("q", option.title + " " + track.artist);
+    const records = await fetchJson(searchUrl, fetcher);
+    if (!Array.isArray(records)) continue;
+
+    const candidate = records
+      .filter(item => normalize(item?.trackName) === normalize(option.title))
+      .filter(item => artistMatches(track.artist, item?.artistName))
+      .filter(item => durationMatches(track.durationMs, item?.duration, option.versionFallback))
+      .filter(item => lyricsText(item).trim())
+      .sort((a, b) => {
+        const exactArtist = Number(normalize(b.artistName) === normalize(track.artist))
+          - Number(normalize(a.artistName) === normalize(track.artist));
+        const hasSync = Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics);
+        return exactArtist || hasSync;
+      })[0];
+    if (candidate) return { record: candidate, versionFallback: option.versionFallback };
+  }
+  return null;
+}
+
+function timedTokens(segments, offsetMs) {
+  const result = [];
+  for (const segment of segments) {
+    const words = tokens(segment.text);
+    if (!words.length) continue;
+    for (let i = 0; i < words.length; i++) {
+      const fraction = (i + 0.15) / words.length;
+      result.push({
+        word: words[i],
+        timeMs: Math.max(0, Math.round(offsetMs + (segment.start
+          + (segment.end - segment.start) * fraction) * 1000))
+      });
+    }
+  }
+  return result;
+}
+
+function alignPlainLyrics(plainLyrics, segments, positionMs) {
+  const heard = timedTokens(segments, positionMs);
+  if (heard.length < 5) return "";
+  const output = [];
+  const used = new Set();
+  const lines = String(plainLyrics || "").replace(/\r/g, "").split("\n");
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    const wanted = tokens(line);
+    if (wanted.length < 3) continue;
+    const match = longestCommonRun(wanted, heard.map(item => item.word));
+    const coverage = match.length / wanted.length;
+    if (match.length < 3 || coverage < 0.55 || match.rightStart < 0) continue;
+    const timeMs = heard[match.rightStart].timeMs;
+    const dedupe = normalize(line);
+    if (used.has(dedupe)) continue;
+    used.add(dedupe);
+    const centiseconds = Math.floor(timeMs / 10);
+    const minutes = Math.floor(centiseconds / 6000);
+    const seconds = Math.floor((centiseconds % 6000) / 100);
+    const fraction = centiseconds % 100;
+    output.push({
+      timeMs,
+      lrc: "[" + String(minutes).padStart(2, "0") + ":"
+        + String(seconds).padStart(2, "0") + "."
+        + String(fraction).padStart(2, "0") + "]" + line
+    });
+  }
+  output.sort((a, b) => a.timeMs - b.timeMs);
+  return output.length ? output.map(item => item.lrc).join("\n") : "";
+}
+
+export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}) {
+  if (request.method !== "POST") return respond({ ok: false, error: "Gunakan POST." }, 405);
+  if (!env?.AI || typeof env.AI.run !== "function") {
+    return respond({ ok: false, error: "Layanan AI Lyrics belum diaktifkan pada Worker ini." }, 503);
+  }
+
+  const url = new URL(request.url);
+  const title = String(url.searchParams.get("title") || "").trim().slice(0, 180);
+  const artist = String(url.searchParams.get("artist") || "").trim().slice(0, 160);
+  const album = String(url.searchParams.get("album") || "").trim().slice(0, 160);
+  const durationMs = Math.max(0, Math.min(24 * 60 * 60 * 1000,
+    Number(url.searchParams.get("durationMs") || 0) || 0));
+  const positionMs = Math.max(0, Math.min(24 * 60 * 60 * 1000,
+    Number(url.searchParams.get("positionMs") || 0) || 0));
+  const source = String(url.searchParams.get("source") || "").trim().slice(0, 32);
+
+  if (title.length < 2 || artist.length < 2) {
+    return respond({ ok: false, error: "Judul dan artis lagu harus tersedia untuk pencocokan." }, 400);
+  }
+  if (isMultiTrackMix(title)) {
+    return respond({
+      ok: false,
+      error: "Ini terdeteksi sebagai DJ set atau mashup multi-lagu. AI tidak akan memasangkan satu lembar lirik ke seluruh mix."
+    }, 422);
+  }
+
+  const contentType = String(request.headers.get("content-type") || "").toLowerCase();
+  if (!contentType.startsWith("audio/wav") && !contentType.startsWith("audio/x-wav")
+    && !contentType.startsWith("application/octet-stream")) {
+    return respond({ ok: false, error: "Cuplikan audio harus berupa WAV PCM." }, 415);
+  }
+
+  const declaredLength = Number(request.headers.get("content-length") || 0);
+  if (declaredLength > MAX_AUDIO_BYTES) {
+    return respond({ ok: false, error: "Cuplikan audio melebihi batas 600 KB." }, 413);
+  }
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length < MIN_AUDIO_BYTES || bytes.length > MAX_AUDIO_BYTES) {
+    return respond({ ok: false, error: "Cuplikan audio harus berisi 6–12 detik WAV mono." }, 413);
+  }
+  if (String.fromCharCode(...bytes.slice(0, 4)) !== "RIFF"
+    || String.fromCharCode(...bytes.slice(8, 12)) !== "WAVE") {
+    return respond({ ok: false, error: "Header WAV tidak valid." }, 415);
+  }
+
+  const ip = String(request.headers.get("cf-connecting-ip") || "unknown").slice(0, 64);
+  const now = Date.now();
+  const last = lastRequestByIp.get(ip) || 0;
+  if (now - last < RATE_LIMIT_MS) {
+    return respond({ ok: false, error: "AI Lyrics sedang memproses. Tunggu beberapa detik sebelum mencoba lagi." }, 429);
+  }
+  lastRequestByIp.set(ip, now);
+  if (lastRequestByIp.size > 1000) {
+    for (const [key, timestamp] of lastRequestByIp) {
+      if (now - timestamp > 60_000) lastRequestByIp.delete(key);
+    }
+  }
+
+  let recognition;
+  try {
+    recognition = await env.AI.run(MODEL, {
+      audio: Array.from(bytes),
+      task: "transcribe",
+      condition_on_previous_text: false,
+      beam_size: 3,
+      no_speech_threshold: 0.6
+    });
+  } catch (error) {
+    console.warn("[MUSIC_AI_LYRICS] transcription_failed",
+      error instanceof Error ? error.name : "unknown");
+    return respond({ ok: false, error: "AI belum dapat membaca vokal pada cuplikan ini. Coba lagi saat bagian penyanyi terdengar." }, 503);
+  }
+
+  const segments = parseSegments(recognition);
+  const transcript = transcriptText(recognition, segments);
+  if (tokens(transcript).length < 5) {
+    return respond({
+      ok: false,
+      error: "Vokal belum cukup jelas untuk dikenali. Coba lagi saat penyanyi sedang bernyanyi, bukan pada bagian instrumental."
+    }, 422);
+  }
+
+  let candidate;
+  try {
+    candidate = await findLyrics({ title, artist, album, durationMs }, fetcher);
+  } catch (error) {
+    console.warn("[MUSIC_AI_LYRICS] catalogue_lookup_failed",
+      error instanceof Error ? error.name : "unknown");
+    return respond({ ok: false, error: "Katalog lirik sedang tidak tersedia. AI belum akan menampilkan lirik yang belum terverifikasi." }, 503);
+  }
+  if (!candidate) {
+    return respond({
+      ok: false,
+      error: "AI mengenali vokal, tetapi lirik resmi yang cocok belum tersedia di katalog."
+    }, 404);
+  }
+
+  const record = candidate.record;
+  const plain = lyricsText(record);
+  const verification = verifyTranscript(transcript, plain);
+  if (!verification.verified) {
+    return respond({
+      ok: false,
+      error: "Audio yang terdengar belum cocok kuat dengan lirik katalog. Lirik tidak ditampilkan agar tidak salah."
+    }, 422);
+  }
+
+  const recordDurationMs = Math.round(Number(record.duration || 0) * 1000);
+  const durationClose = durationMatches(durationMs, record.duration, false);
+  const providerSynced = String(record.syncedLyrics || "").trim();
+  let syncedLyrics = "";
+  let syncMode = "plain";
+  let note = "Audio cocok dengan katalog lirik. Sumber lirik: LRCLIB.";
+
+  if (!candidate.versionFallback && durationClose && providerSynced) {
+    syncedLyrics = providerSynced;
+    syncMode = "provider";
+    note = "AI memverifikasi audio; lirik tersinkronisasi berasal dari katalog untuk rekaman yang sama.";
+  } else {
+    syncedLyrics = alignPlainLyrics(plain, segments, positionMs);
+    if (syncedLyrics) {
+      syncMode = "ai-snippet";
+      note = "AI menyelaraskan baris yang terdengar pada cuplikan terakhir. Baris lain belum diberi waktu agar tidak mengarang sinkronisasi.";
+    } else {
+      note = "AI memverifikasi kecocokan lagu, tetapi katalog hanya menyediakan lirik tanpa waktu.";
+    }
+  }
+
+  return respond({
+    ok: true,
+    verified: true,
+    title: String(record.trackName || title),
+    artist: String(record.artistName || artist),
+    durationMs: recordDurationMs || durationMs,
+    provider: "LRCLIB",
+    matchScore: verification.score,
+    syncedLyrics,
+    plainLyrics: syncedLyrics ? "" : plain,
+    syncMode,
+    note,
+    source
+  });
+}
