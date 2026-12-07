@@ -53,6 +53,30 @@ assert.ok(main.includes("ProviderPlaybackRegistry.playbackRequirement(track.sour
 assert.ok(main.includes('addProfileAction(view, "♫", "Layanan streaming"'));
 assert.ok(main.includes("int artworkHeight = screenHeightDp < 720f ? 205 : 245"));
 assert.ok(main.includes("Only the emerald equalizer bars animate"));
+assert.ok(main.includes("private void animatePageTree(View view, int[] order, int depth)")
+  && main.includes("new DecelerateInterpolator()")
+  && main.includes("setStartDelay(delay)"),
+  "Every Music page must use staggered fade-and-rise entrance animation.");
+assert.ok(main.includes("private void installPressFeedback(View target)")
+  && main.includes("MotionEvent.ACTION_DOWN")
+  && main.includes("new OvershootInterpolator(1.15f)"),
+  "Interactive Music controls must have tactile press/release motion.");
+assert.ok(main.includes("private LinearLayout addStatusBadge(String label)")
+  && main.includes("ambientAnimations.add(pulse)")
+  && main.includes("startAmbientAnimations()"),
+  "Home and Now Playing status badges must have a live emerald pulse.");
+assert.ok(main.includes("miniVisualizerAnimations")
+  && main.includes("miniWaveform")
+  && main.includes("syncAnimatorList(miniVisualizerAnimations, showMiniWave)"),
+  "The mini-player must show an animated equalizer while audio is playing.");
+assert.ok(main.includes("private void setArtworkBitmap(ImageView target, Bitmap bitmap)")
+  && main.includes("private void pulseControl(View target)")
+  && main.includes("setDuration(280L)"),
+  "Artwork and playback-control state changes must animate smoothly.");
+assert.ok(main.includes("animateShellEntrance(header, 0L)")
+  && main.includes("animateShellEntrance(bottomNav, 90L)")
+  && main.includes("animateShellEntrance(miniPlayer, 0L)"),
+  "The persistent app shell must animate into view.");
 assert.ok(!main.includes("artworkRotation"), "The album artwork in Now Playing must remain still.");
 assert.ok(providerRegistry.includes("YouTube Music"));
 assert.ok(providerRegistry.includes("Jalur playback full-track resmi yang terpisah belum terintegrasi."));
