@@ -924,6 +924,8 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "◐", "Tampilan", "OLED Black · Emerald Neon", () ->
                 toast("Tema OLED Emerald aktif."));
         addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
+        addProfileAction(view, "♫", "Layanan streaming", "Audius aktif · 5 integrasi komersial menunggu akses resmi",
+                this::showProviderIntegrationInfo);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "♧", "Privasi", "Pengaturan data", () ->
@@ -936,6 +938,24 @@ public final class MainActivity extends ComponentActivity {
                         .setMessage("ARYANZZ Music menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
+    }
+
+    private void showProviderIntegrationInfo() {
+        StringBuilder details = new StringBuilder();
+        details.append("Status koneksi sumber musik ARYANZZ\\n\\n");
+        for (ProviderPlaybackRegistry.ProviderInfo provider : ProviderPlaybackRegistry.all()) {
+            details.append(provider.name).append("\\n")
+                    .append("Status: ").append(provider.readinessLabel()).append("\\n")
+                    .append(provider.requirement).append("\\n\\n");
+        }
+        details.append("Pemutar Now Playing ARYANZZ tetap menjadi tampilan utama. ")
+                .append("Namun layanan yang mensyaratkan player resmi atau SDK harus diputar melalui jalur resmi tersebut. ")
+                .append("Katalog dan preview tidak akan dianggap sebagai stream lagu penuh.");
+        new AlertDialog.Builder(this)
+                .setTitle("Layanan streaming")
+                .setMessage(details.toString())
+                .setPositiveButton("Tutup", null)
+                .show();
     }
 
     private LinearLayout buildNowPlayingPage() {
@@ -1302,7 +1322,7 @@ public final class MainActivity extends ComponentActivity {
         } else if (isNativePlayableTrack(track)) {
             playTrack(track, queue);
         } else {
-            toast("Stream langsung untuk lagu ini belum tersedia di ARYANZZ.");
+            toast(ProviderPlaybackRegistry.playbackRequirement(track.source));
         }
     }
 
@@ -2156,7 +2176,7 @@ public final class MainActivity extends ComponentActivity {
         details.append("\n\nStatus audio: ")
                 .append(isNativePlayableTrack(track)
                         ? "Stream langsung tersedia di pemutar internal ARYANZZ."
-                        : "Katalog saja — belum ada stream langsung yang dapat diputar di ARYANZZ.");
+                        : ProviderPlaybackRegistry.playbackRequirement(track.source));
         details.append("\nMetadata katalog tidak otomatis memberikan hak pemutaran atau akses ke file audio penuh.");
         new AlertDialog.Builder(this)
                 .setTitle("Info sumber")
