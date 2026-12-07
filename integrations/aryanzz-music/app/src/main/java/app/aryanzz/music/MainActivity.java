@@ -162,6 +162,7 @@ public final class MainActivity extends ComponentActivity {
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
+            MusicAudioCaptureProcessor.resetCaptureWindow();
             if (item != null) {
                 MusicTrack match = trackIndex.get(item.mediaId);
                 if (match != null) {
