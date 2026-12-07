@@ -3,7 +3,7 @@ const LRCLIB = "https://lrclib.net/api/";
 const WAV_HEADER_BYTES = 44;
 const MAX_AUDIO_BYTES = 600 * 1024;
 const MIN_AUDIO_DATA_BYTES = 16000 * 2 * 6;
-const MAX_AUDIO_DATA_BYTES = 16000 * 2 * 12;
+const MAX_AUDIO_DATA_BYTES = 16000 * 2 * 15;
 const RATE_LIMIT_MS = 8000;
 const lastRequestByIp = new Map();
 
@@ -20,13 +20,14 @@ const normalize = value => String(value || "")
 
 const tokens = value => normalize(value).split(" ").filter(Boolean);
 
-function respond(body, status = 200) {
+function respond(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
-      "x-content-type-options": "nosniff"
+      "x-content-type-options": "nosniff",
+      ...extraHeaders
     }
   });
 }
@@ -121,18 +122,49 @@ function longestCommonRun(left, right) {
   return best;
 }
 
+function longestCommonSubsequence(left, right) {
+  if (!left.length || !right.length) return [];
+  const boundedRight = right.slice(0, 2500);
+  const rows = Array.from({length: left.length + 1},
+    () => new Uint16Array(boundedRight.length + 1));
+  for (let i = 1; i <= left.length; i++) {
+    for (let j = 1; j <= boundedRight.length; j++) {
+      rows[i][j] = left[i - 1] === boundedRight[j - 1]
+        ? rows[i - 1][j - 1] + 1
+        : Math.max(rows[i - 1][j], rows[i][j - 1]);
+    }
+  }
+  const matched = [];
+  let i = left.length;
+  let j = boundedRight.length;
+  while (i > 0 && j > 0) {
+    if (left[i - 1] === boundedRight[j - 1]) {
+      matched.push(left[i - 1]);
+      i--;
+      j--;
+    } else if (rows[i - 1][j] >= rows[i][j - 1]) {
+      i--;
+    } else {
+      j--;
+    }
+  }
+  return matched.reverse();
+}
+
 function verifyTranscript(transcript, lyrics) {
   const heard = tokens(transcript);
   const printed = tokens(lyrics);
   if (heard.length < 5 || printed.length < 5) return { verified: false, score: 0 };
-  const match = longestCommonRun(heard, printed);
-  const ratio = match.length / heard.length;
-  const unique = new Set(heard.slice(match.leftStart, match.leftStart + match.length)).size;
-  const verified = match.length >= 5 && ratio >= 0.22 && unique >= 4;
+  // Whisper can miss a word or punctuation in a noisy mix. Use ordered word
+  // alignment rather than requiring one perfectly contiguous phrase.
+  const matched = longestCommonSubsequence(heard, printed);
+  const ratio = matched.length / heard.length;
+  const unique = new Set(matched).size;
+  const verified = matched.length >= 5 && ratio >= 0.25 && unique >= 4;
   return {
     verified,
     score: Math.max(0, Math.min(100, Math.round(ratio * 100))),
-    matchedWords: match.length,
+    matchedWords: matched.length,
     heardWords: heard.length
   };
 }
@@ -174,6 +206,38 @@ async function fetchJson(url, fetcher) {
   return JSON.parse(text);
 }
 
+function phraseContained(haystack, phrase) {
+  const whole = " " + normalize(haystack) + " ";
+  const part = normalize(phrase);
+  return !!part && whole.includes(" " + part + " ");
+}
+
+function scoreLyricsCandidate(track, option, item) {
+  const candidateTitle = normalize(item?.trackName);
+  const queryTitle = normalize(option.title);
+  const metadata = [track.title, track.artist, track.album].filter(Boolean).join(" ");
+  const candidateArtist = normalize(item?.artistName);
+  if (!candidateTitle || !candidateArtist || !lyricsText(item).trim()) return -1;
+  if (!(queryTitle === candidateTitle || phraseContained(queryTitle, candidateTitle))) return -1;
+  if (candidateTitle.split(" ").length < 2 && queryTitle !== candidateTitle) return -1;
+  if (!durationMatches(track.durationMs, item.duration, option.versionFallback)) return -1;
+
+  const directArtist = artistMatches(track.artist, item.artistName);
+  const artistEmbeddedInMetadata = phraseContained(metadata, item.artistName);
+  if (!directArtist && !artistEmbeddedInMetadata) return -1;
+
+  let score = queryTitle === candidateTitle ? 100 : 70;
+  score += directArtist ? 45 : 30;
+  if (normalize(track.album) && normalize(item.albumName)
+    && normalize(track.album) === normalize(item.albumName)) score += 8;
+  if (item.syncedLyrics) score += 5;
+  if (track.durationMs > 0 && Number(item.duration) > 0) {
+    const delta = Math.abs(track.durationMs - Number(item.duration) * 1000);
+    score += Math.max(0, 8 - Math.floor(delta / 1000));
+  }
+  return score;
+}
+
 async function findLyrics(track, fetcher) {
   const titles = [{ title: track.title, versionFallback: false }];
   const base = baseTitleForVersion(track.title);
@@ -194,7 +258,7 @@ async function findLyrics(track, fetcher) {
     try {
       exact = await fetchJson(exactUrl, fetcher);
     } catch {
-      // Continue to the bounded search endpoint if the exact endpoint is unavailable.
+      // Continue to the bounded catalogue search if the exact endpoint is unavailable.
     }
     if (exact && normalize(exact.trackName) === normalize(option.title)
       && artistMatches(track.artist, exact.artistName)
@@ -203,23 +267,34 @@ async function findLyrics(track, fetcher) {
       return { record: exact, versionFallback: option.versionFallback };
     }
 
-    const searchUrl = new URL("search", LRCLIB);
-    searchUrl.searchParams.set("q", option.title + " " + track.artist);
-    const records = await fetchJson(searchUrl, fetcher);
-    if (!Array.isArray(records)) continue;
+    // Some streaming catalogues put the performer at the end of the title and
+    // put an uploader/channel name in the artist field. Search the full title,
+    // title alone, and album context; accept an alternate artist only when its
+    // complete name is actually present in the supplied track metadata.
+    const queries = [...new Set([
+      [option.title, track.artist].filter(Boolean).join(" "),
+      option.title,
+      [option.title, track.album].filter(Boolean).join(" ")
+    ].map(value => value.trim()).filter(Boolean))];
 
-    const candidate = records
-      .filter(item => normalize(item?.trackName) === normalize(option.title))
-      .filter(item => artistMatches(track.artist, item?.artistName))
-      .filter(item => durationMatches(track.durationMs, item?.duration, option.versionFallback))
-      .filter(item => lyricsText(item).trim())
-      .sort((a, b) => {
-        const exactArtist = Number(normalize(b.artistName) === normalize(track.artist))
-          - Number(normalize(a.artistName) === normalize(track.artist));
-        const hasSync = Number(!!b.syncedLyrics) - Number(!!a.syncedLyrics);
-        return exactArtist || hasSync;
-      })[0];
-    if (candidate) return { record: candidate, versionFallback: option.versionFallback };
+    let best = null;
+    let bestScore = -1;
+    for (const query of queries) {
+      const searchUrl = new URL("search", LRCLIB);
+      searchUrl.searchParams.set("q", query);
+      const records = await fetchJson(searchUrl, fetcher);
+      if (!Array.isArray(records)) continue;
+      for (const item of records) {
+        const score = scoreLyricsCandidate(track, option, item);
+        if (score > bestScore) {
+          best = item;
+          bestScore = score;
+        }
+      }
+    }
+    if (best && bestScore >= 100) {
+      return { record: best, versionFallback: option.versionFallback };
+    }
   }
   return null;
 }
@@ -352,7 +427,12 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   const now = Date.now();
   const last = lastRequestByIp.get(ip) || 0;
   if (now - last < RATE_LIMIT_MS) {
-    return respond({ ok: false, error: "AI Lyrics sedang memproses. Tunggu beberapa detik sebelum mencoba lagi." }, 429);
+    const retryAfterSeconds = Math.max(1, Math.ceil((RATE_LIMIT_MS - (now - last)) / 1000));
+    return respond({
+      ok: false,
+      error: "AI Lyrics sedang memproses. Tunggu " + retryAfterSeconds + " detik sebelum mencoba lagi.",
+      retryAfterSeconds
+    }, 429, {"retry-after": String(retryAfterSeconds)});
   }
   lastRequestByIp.set(ip, now);
   if (lastRequestByIp.size > 1000) {
