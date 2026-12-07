@@ -337,6 +337,9 @@ assert.ok(playbackSmoke.includes('if find_node(last_root, text_fragment="Pixel L
   "The emulator UI wait loop must recover from a launcher ANR whenever it appears.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing"));
 assert.ok(playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"));
+assert.ok(playbackSmoke.includes('attrs.get("class") != "android.widget.LinearLayout"')
+  && playbackSmoke.includes('row_description.lower().startswith("lagu:")'),
+  "The emulator must tap the accessible track row, never the EditText containing the search query.");
 assert.ok(playbackSmoke.includes('adb("shell", "input", "keyevent", "KEYCODE_BACK")')
   && playbackSmoke.includes("catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST, timeout=15)")),
   "The emulator test must dismiss the soft keyboard and refresh the result bounds before tapping a track.");
