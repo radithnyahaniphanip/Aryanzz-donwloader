@@ -179,7 +179,9 @@ assert.ok(main.includes('{"Hardstyle", "hardstyle DJ mix"}'));
 assert.ok(main.includes('{"Drum & Bass", "drum and bass DJ mix"}'));
 assert.ok(main.includes('{"Dubstep", "dubstep remix"}'));
 assert.ok(main.includes('{"DJ Mashup", "DJ mashup"}'));
-assert.ok(main.includes('heroSubtitle = text("Audio langsung · DJ & remix · pemutar native ARYANZZ"'));
+assert.ok(main.includes('serifText("Hasil yang bisa diputar di ARYANZZ", 19, TEXT, true)')
+  && main.includes("addSearchGenreChips(view)"),
+  "The search screen must keep native-playable results and genre discovery visible.");
 assert.ok(main.includes('if (searchQuery.isEmpty()) {'));
 assert.ok(main.includes('Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix.'));
 assert.ok(main.includes('searchGeneration++;'));
@@ -193,9 +195,13 @@ assert.ok(main.includes('OpenverseSource.search(query, 20)'));
 assert.ok(main.includes('ArchiveSource.search("DJ remix", 10)'));
 assert.ok(main.includes('if (!exists && djMixes.size() < 300) djMixes.add(track)'));
 assert.ok(main.includes('completedSources.incrementAndGet() >= 5) djMixesLoadComplete = true'));
-assert.ok(main.includes('int shelfCount = Math.min(20, djMixes.size())'));
+assert.ok(main.includes('Math.min(20, djMixes.size())')
+  && main.includes('selectedCollectionTitle = "DJ & Remix · " + djMixes.size() + " track"'),
+  "The home DJ & Remix shelf must show a bounded playable preview and expose the full collection.");
 assert.ok(main.includes('Math.min(120, collectionTracks.size())'));
-assert.ok(main.includes('Tampilkan seluruh katalog DJ dan remix'));
+assert.ok(main.includes('djMore.setOnClickListener(v -> {')
+  && main.includes('collectionTracks.addAll(djMixes)'),
+  "The DJ & Remix see-all action must open the full collection.");
 assert.ok(main.includes("private void publishDjMixes"));
 assert.ok(main.includes('addSection(pageView, "Liked Music", "Lihat semua"'));
 assert.ok(main.includes('addSection(pageView, "Speed dial", "Putar cepat"'));
@@ -257,7 +263,9 @@ assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActio
   "AI Lyrics must use the full-screen synchronized reader with configurable typography and lifecycle cleanup.");
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
-assert.ok(main.includes("AI Lyrics · cocokkan audio dan lirik"));
+assert.ok(main.includes("private void showLyrics()")
+  && main.includes("lyrics.setOnClickListener(v -> showLyrics())"),
+  "The Now Playing lyrics action must launch the AI Lyrics listening flow.");
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("implements AudioProcessor"));
 assert.ok(audioCapture.includes("inputBuffer.slice()")
