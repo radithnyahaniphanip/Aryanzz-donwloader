@@ -71,8 +71,18 @@ assert.match(response.headers.get("cache-control"), /no-store/);
 const body = await response.json();
 assert.equal(body.ok, true);
 assert.equal(body.provider, "apple_music");
-assert.equal(body.token, issued.token === body.token ? issued.token : body.token);
-assert.equal(body.token.split(".").length, 3);
+const responseParts = body.token.split(".");
+assert.equal(responseParts.length, 3);
+const responsePayload = decodePart(responseParts[1]);
+assert.equal(responsePayload.iss, env.APPLE_MUSIC_TEAM_ID);
+assert.equal(responsePayload.exp > responsePayload.iat, true);
+const responseSignatureValid = await crypto.subtle.verify(
+  { name: "ECDSA", hash: "SHA-256" },
+  pair.publicKey,
+  b64urlDecode(responseParts[2]),
+  encoder.encode(responseParts[0] + "." + responseParts[1])
+);
+assert.equal(responseSignatureValid, true, "The endpoint must return a valid signed developer token.");
 assert.equal(JSON.stringify(body).includes(privateKeyPem), false);
 
 const invalid = await handleAppleMusicDeveloperToken(
