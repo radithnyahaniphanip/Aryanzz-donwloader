@@ -121,9 +121,9 @@ public final class LyricsSource {
                 plain,
                 durationMs > 0L ? durationMs : track.durationMs,
                 "LRCLIB",
-                "Lirik ditemukan melalui kecocokan judul, artis, dan durasi katalog. Sinkronisasi mengikuti timestamp LRCLIB jika tersedia.",
-                true,
-                100,
+                "Lirik cocok berdasarkan metadata katalog; audio belum diverifikasi oleh AI. Sinkronisasi mengikuti timestamp LRCLIB jika tersedia.",
+                false,
+                0,
                 mode,
                 0L
         );
@@ -137,9 +137,7 @@ public final class LyricsSource {
         String foundArtist = normalizeCatalogText(record.optString("artistName", ""));
         if (wantedTitle.isEmpty() || !wantedTitle.equals(foundTitle)
                 || wantedArtist.isEmpty() || foundArtist.isEmpty()) return false;
-        if (!(wantedArtist.equals(foundArtist)
-                || wantedArtist.contains(foundArtist)
-                || foundArtist.contains(wantedArtist))) return false;
+        if (!wantedArtist.equals(foundArtist)) return false;
         if (track.durationMs > 0L && record.optDouble("duration", 0.0) > 0.0) {
             long candidateMs = Math.round(record.optDouble("duration", 0.0) * 1000.0);
             if (Math.abs(track.durationMs - candidateMs) > 12000L) return false;
