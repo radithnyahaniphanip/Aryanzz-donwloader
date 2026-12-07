@@ -521,7 +521,7 @@ export async function handleAIStudio(request,env){
   const chatEntitlement=chatEntitlementFor(membership);
   const selected=chooseModel(saved,chatEntitlement,{chatAccess:true,autoEffort:"high"});
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
-  const allowed=allowedChatProviders(env,user,chatEntitlement);
+  const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
   const provider=(preferred==="auto"||allowed.includes(preferred)||(preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:"shiro",effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
    gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(configuredOpenAIImage(env)||configuredXaiImage(env))&&isGatewayOwner(user),
@@ -535,7 +535,7 @@ export async function handleAIStudio(request,env){
   if(!selected.ok)return reply(selected,403);
   const provider=body?.provider===undefined?await getProviderPreference(db,user.id):providerOf(body.provider);
   if(!provider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  const allowed=allowedChatProviders(env,user,chatEntitlement);
+  const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
   if(provider!=="auto"&&!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2)){
    if(!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Layanan AI belum terhubung di server."},503);
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider tersebut belum termasuk akses membership akun."},403);
@@ -871,7 +871,7 @@ export async function handleAIStudio(request,env){
    if(!selection.ok)return reply(selection,403);
    const requestedProvider=providerOf(body?.provider||"auto");
    if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-   const allowed=allowedChatProviders(env,user,chatEntitlement);
+   const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
    const provider=securityCommand?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{allowExternal:allowed.some(p=>p!=="aryanzz"),allowed});
    if(!provider||!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Belum ada layanan AI yang aktif untuk Shiro. Periksa konfigurasi provider di Cloudflare."},503);
    if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider ini belum termasuk akses membership akun."},403);
