@@ -25,6 +25,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".InAppOfficialPlayerActivity"
+            android:exported="false"
+            android:hardwareAccelerated="true" />
+
         <service
             android:name=".MusicPlaybackService"
             android:exported="true"
