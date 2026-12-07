@@ -6,7 +6,7 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 
 - The Home **Populer · Bisa diputar langsung** and **DJ & Remix** shelves contain only tracks with a direct HTTPS audio stream that ARYANZZ can load in its native Media3 player.
 - Native direct-stream sources currently include Audius, Openverse results with permitted licenses, Internet Archive audio with source/license metadata, and Wikimedia Commons audio with source/license metadata.
-- YouTube video search results play through the visible official YouTube embedded player inside ARYANZZ; they are not extracted into native audio streams. Apple Music, YouTube Music, SoundCloud, TIDAL, and Deezer catalogue-only metadata is never mislabeled as a full-length native stream or inserted into the Media3 queue.
+- YouTube and YouTube Music are not playback sources in the ARYANZZ Music player. Catalogue metadata, video pages, and preview URLs are never converted into native audio streams. Apple Music, SoundCloud, TIDAL, and Deezer catalogue-only metadata is likewise never mislabeled as a full-length native stream or inserted into the Media3 queue.
 - Shazam chart entries are discovery metadata. Selecting one searches for an exact title/artist match in supported direct-stream sources; if no match exists, ARYANZZ reports that no direct stream is available.
 - Openverse results are limited to CC0, Public Domain, CC-BY and CC-BY-SA. Internet Archive and Wikimedia results retain source and license attribution.
 - DJ & Remix discovery searches DJ remix, DJ set, electronic dance, and related terms across direct-stream catalogues. Quick genres include DJ Remix, DJ Set, Dangdut Remix, Koplo, EDM, House, Techno, Trance, Breakbeat, Funkot, Bass Boosted, Nightcore, Slowed + Reverb, and Mashup.
@@ -27,7 +27,7 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 | TIDAL | Authorized partner playback SDK | Partner access required |
 | Deezer | Authorized app/SDK playback | App registration and full-playback entitlement required |
 
-The shared ARYANZZ Now Playing design is the target shell, not permission to replace a provider's required player UI. Some services require their official player to remain visible. The provider registry is the source of truth for current readiness; a provider is not advertised as playable until its authorized playback route is implemented and verified.
+All supported tracks use the ARYANZZ Now Playing interface. Playback is enabled only through native audio streams or an approved provider SDK/API that permits the app's playback flow. Catalogue results, artwork, and previews alone are never treated as playable audio.
 
 ## Copyright and provider restrictions
 
