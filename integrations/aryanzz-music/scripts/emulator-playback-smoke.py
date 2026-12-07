@@ -148,10 +148,15 @@ TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
 if not TRACK_TITLE or not TRACK_ARTIST:
     raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
 
+# First-boot Pixel Launcher can display a system ANR dialog over the
+# healthy ARYANZZ Activity. Dismiss that launcher-only dialog before querying
+# the app's navigation accessibility tree.
+recover_launcher_anr()
+
 # Prefer the visible text label, but also accept the parent navigation cell's
 # content description. This keeps the test stable if Android exposes the
 # clickable LinearLayout rather than its child TextView in the accessibility tree.
-search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=20)
+search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=30)
 tap_node(search_tab)
 # The placeholder wording has changed during the UI redesign. Locate the
 # single search input by its stable Android widget type rather than hard-coding
