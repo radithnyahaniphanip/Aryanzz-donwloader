@@ -68,10 +68,6 @@ public final class ProviderPlaybackRegistry {
 
     static {
         List<ProviderInfo> items = new ArrayList<>();
-        items.add(new ProviderInfo("youtube_official", "YouTube",
-                PlaybackMode.OFFICIAL_EMBEDDED_PLAYER,
-                Readiness.ACTIVE,
-                "Video musik yang dapat di-embed diputar melalui pemutar resmi YouTube yang terlihat di dalam ARYANZZ. Pemutaran embedded dijeda saat layar ditinggalkan; iklan, wilayah, akun, dan pembatasan embed mengikuti YouTube serta pemilik konten."));
         items.add(new ProviderInfo("youtube_music", "YouTube Music",
                 PlaybackMode.DISCOVERY_ONLY,
                 Readiness.METADATA_ONLY,
