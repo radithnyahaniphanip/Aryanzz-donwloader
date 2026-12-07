@@ -81,6 +81,21 @@ if (existsSync(sitemapPath)) {
 const shellMatch = sw.match(/const SHELL=\[(.*?)\];/s);
 if (!shellMatch) throw new Error("Service-worker shell asset list is missing.");
 const shellUrls = [...shellMatch[1].matchAll(/"([^"]+)"/g)].map(match => match[1]);
+
+// Standalone HTML pages in the offline shell must receive the same release
+// version as the homepage. Without this pass, Music can keep requesting the
+// literal placeholder asset URL and retain stale CSS/JS after a deployment.
+const shellPagePaths = new Set(shellUrls
+  .map(url => new URL(url, "https://aryanzz.local").pathname)
+  .filter(path => path.endsWith(".html") && path !== "/index.html"));
+for (const pathname of shellPagePaths) {
+  const assetPath = resolve(root, "public", pathname.replace(/^\/+/, ""));
+  if (!existsSync(assetPath)) throw new Error("Missing shell HTML page: " + assetPath);
+  let page = readFileSync(assetPath, "utf8").replaceAll("__ARYANZZ_VERSION__", version);
+  page = page.replace(/((?:src|href)=["']\/[^"']+\.(?:js|css))\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
+  page = page.replace(/(serviceWorker\.register\(["']\/sw\.js)\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
+  writeFileSync(assetPath, page);
+}
 const shellAliases = new Map([
   ["/", "index.html"],
   ["/panduan", "panduan.html"],

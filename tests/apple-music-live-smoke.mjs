@@ -29,12 +29,12 @@ console.log(
   song.trackName,
   "—",
   song.artistName,
-  previewAvailable?"(preview URL available for in-app playback)":"(catalog-only; ARYANZZ will not open an external music app)"
+  previewAvailable?"(preview metadata only; not a full native ARYANZZ stream)":"(catalogue metadata only; no native full-track stream)"
 );
 
 // Verify the Indonesian song example requested for ARYANZZ Music has real
 // Apple catalogue artwork and an official store destination. A preview is
-// optional because Apple does not expose one for every recording.
+// optional metadata only and is never treated as a full native ARYANZZ stream.
 async function searchApple(query, country) {
   const target = new URL("https://itunes.apple.com/search");
   target.searchParams.set("term", query);
@@ -62,4 +62,4 @@ const tabola = tabolaResults.find(item =>
 assert.ok(tabola, "Apple catalogue must provide Tabola Bale with cover artwork and an official store link");
 const tabolaPreview = typeof tabola.previewUrl === "string" && tabola.previewUrl.startsWith("https://");
 console.log("PASS Tabola Bale artwork:", tabola.trackName, "—", tabola.artistName,
-  tabolaPreview ? "(official 30-second preview available)" : "(artwork verified; full track uses official Apple Music handoff)");
+  tabolaPreview ? "(30-second preview metadata only; not a full native stream)" : "(artwork verified; no native full-track route)");

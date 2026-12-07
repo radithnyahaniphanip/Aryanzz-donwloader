@@ -10,6 +10,15 @@ def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias
         .every { it != null && !it.isEmpty() }
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
+def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
+        ?: "https://aryanzz-donwloader.aryanz.workers.dev").toString().trim().replaceAll(/\/+$/, "")
+if (!configuredMusicApiBaseUrl.startsWith("https://")
+        || configuredMusicApiBaseUrl.contains("\\")
+        || configuredMusicApiBaseUrl.contains('"')
+        || configuredMusicApiBaseUrl.contains("\n")
+        || configuredMusicApiBaseUrl.contains("\r")) {
+    throw new GradleException("The ARYANZZ Music API base URL must be a valid HTTPS origin.")
+}
 
 android {
     namespace "app.aryanzz.music"
@@ -23,6 +32,7 @@ android {
         targetSdk 35
         versionCode ciVersionCode
         versionName "2.0.${ciRunNumber}"
+        buildConfigField "String", "MUSIC_API_BASE_URL", '"' + configuredMusicApiBaseUrl + '"'
     }
 
     signingConfigs {

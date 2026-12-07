@@ -111,4 +111,5 @@ assert.equal(kindApi.classify({info:{contentKind:"photo-carousel"},photos:0}).id
  "A carousel claim without images must not be promoted to verified Photo Slide");
 const downloaderSource=read("../public/downloader.js");
 assert.ok(downloaderSource.includes('engineStatus.hidden=false;engineStatus.style.display="block";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
+assert.ok(downloaderSource.includes("info.serverMp3Bitrates") && downloaderSource.includes("[128,192,256]") && downloaderSource.includes("supportedServerBitrates.has(Number(value))"), "MP3 bitrate choices follow actual backend capabilities and safely default to 128/192/256 for older backends");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");

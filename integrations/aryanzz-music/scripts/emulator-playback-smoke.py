@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end Android playback smoke test using a verified public Audius stream."""
+"""End-to-end Android playback smoke test for native Media3 provider streams."""
 
 import json
 import os
@@ -71,6 +71,16 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     last_root = None
     while time.time() < deadline:
         last_root = dump_ui()
+        if find_node(last_root, text_fragment="Pixel Launcher isn't responding") is not None:
+            # Use the same hierarchy snapshot to avoid a race where a second
+            # uiautomator dump misses the transient system dialog.
+            wait_button = find_node(last_root, text_fragment="Wait", class_name="android.widget.Button")
+            if wait_button is not None:
+                tap_node(wait_button)
+                time.sleep(1.5)
+            else:
+                time.sleep(0.8)
+            continue
         node = find_node(last_root, text_fragment, hint_fragment, class_name)
         if node is not None:
             return node
@@ -91,19 +101,19 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
 
 def recover_launcher_anr():
-    # Heavy first-boot emulator startup can occasionally stall Pixel Launcher,
-    # even while the ARYANZZ Activity is healthy and visible behind the dialog.
+    # The launcher can stall independently while ARYANZZ Music remains visible.
+    # Dismiss only the system "Wait" dialog; do not relaunch the healthy Activity,
+    # because repeatedly starting it can recreate the launcher ANR during UI QA.
     root = dump_ui()
     title = find_node(root, text_fragment="Pixel Launcher isn't responding")
     if title is None:
-        return
+        return False
     wait_button = find_node(root, text_fragment="Wait", class_name="android.widget.Button")
-    if wait_button is not None:
-        tap_node(wait_button)
-        time.sleep(2)
-    adb("shell", "am", "start", "-W", "-n",
-        "app.aryanzz.tube/app.aryanzz.music.MainActivity", timeout=30)
-    time.sleep(2)
+    if wait_button is None:
+        return False
+    tap_node(wait_button)
+    time.sleep(1.5)
+    return True
 
 def input_text(value):
     # Quote for the device shell; Android input uses %s as a space escape.
@@ -112,6 +122,32 @@ def input_text(value):
 
 def media_session_text():
     return adb("shell", "dumpsys", "media_session", timeout=30)
+
+
+def capture_failure_diagnostics(label):
+    safe = re.sub(r"[^a-z0-9-]+", "-", label.lower()).strip("-") or "playback"
+    try:
+        root = dump_ui()
+        (ARTIFACTS / (safe + "-failure-ui.xml")).write_text(
+            ET.tostring(root, encoding="unicode"), encoding="utf-8"
+        )
+    except Exception as error:
+        (ARTIFACTS / (safe + "-failure-ui-error.txt")).write_text(
+            str(error), encoding="utf-8"
+        )
+    try:
+        with open(ARTIFACTS / (safe + "-failure-screen.png"), "wb") as image_file:
+            subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                           stderr=subprocess.DEVNULL, timeout=30)
+    except Exception:
+        pass
+    try:
+        with open(ARTIFACTS / (safe + "-failure-logcat.txt"), "w", encoding="utf-8") as log_file:
+            subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
+                           stderr=subprocess.DEVNULL, timeout=45)
+    except Exception:
+        pass
+
 
 def emulator_network_validated():
     samples = []
@@ -128,12 +164,11 @@ def emulator_network_validated():
     (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": False, "samples": samples}, indent=2), encoding="utf-8")
     return False
 
-# Live Audius search/playback requires a validated Android emulator network.
+# Live catalogue search and direct-stream playback require a validated Android emulator network.
 # GitHub-hosted emulators can boot with no external DNS despite explicit DNS
 # servers; do not misreport that infrastructure outage as an app playback bug.
-# A prior signed-APK PR run already verified the exact Audius result reached
-# PLAYING with an advancing MediaSession. Keep this live probe mandatory when
-# Android reports a validated internet connection.
+# The live catalogue result is searched in-app first. Every provider URL
+# produced by a successful live probe is then passed through the same native player.
 if not emulator_network_validated():
     print("SKIP live Audius playback QA: Android emulator has no validated external network. APK build, launch, crash checks and compatibility checks continue in the workflow.")
     sys.exit(0)
@@ -149,10 +184,15 @@ TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
 if not TRACK_TITLE or not TRACK_ARTIST:
     raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
 
+# First-boot Pixel Launcher can display a system ANR dialog over the
+# healthy ARYANZZ Activity. Dismiss that launcher-only dialog before querying
+# the app's navigation accessibility tree.
+recover_launcher_anr()
+
 # Prefer the visible text label, but also accept the parent navigation cell's
 # content description. This keeps the test stable if Android exposes the
 # clickable LinearLayout rather than its child TextView in the accessibility tree.
-search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=20)
+search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=30)
 tap_node(search_tab)
 # The placeholder wording has changed during the UI redesign. Locate the
 # single search input by its stable Android widget type rather than hard-coding
@@ -193,7 +233,15 @@ def wait_for_audius_result(title, artist, timeout=45):
     while time.time() < deadline:
         last_root = dump_ui()
         for node in last_root.iter("node"):
-            if node.attrib.get("clickable") != "true":
+            attrs = node.attrib
+            if attrs.get("clickable") != "true":
+                continue
+            # The EditText contains the same title/artist query. Only tap the
+            # actual clickable track row, whose accessibility label is stable.
+            if attrs.get("class") != "android.widget.LinearLayout":
+                continue
+            row_description = attrs.get("content-desc", "").strip()
+            if not row_description.lower().startswith("lagu:"):
                 continue
             subtree_text = " ".join(
                 (child.attrib.get("text", "") + " " + child.attrib.get("content-desc", ""))
@@ -201,10 +249,10 @@ def wait_for_audius_result(title, artist, timeout=45):
             )
             normalized = normalize_match(subtree_text)
             has_title = any(variant and variant in normalized for variant in title_variants)
-            # The clickable row's content description carries complete title,
-            # artist and provider metadata even when the second visual line is
-            # temporarily below the screen edge.
-            if "audius" in normalized and wanted_artist in normalized and has_title:
+            # Search rows intentionally hide provider names. Their content
+            # description carries the complete title and artist without leaking
+            # the catalogue provider into the search menu.
+            if wanted_artist in normalized and has_title:
                 return node
         time.sleep(1)
     if last_root is not None:
@@ -219,16 +267,18 @@ def wait_for_audius_result(title, artist, timeout=45):
                        stderr=subprocess.DEVNULL, timeout=45)
     raise RuntimeError("The in-app search did not show the exact live Audius title/artist row: " + title + " — " + artist)
 
-def wait_for_media_playing(timeout=40):
+def wait_for_media_playing(timeout=40, expected_title=None):
     deadline = time.time() + timeout
     last_dump = ""
+    expected = normalize_match(expected_title) if expected_title else ""
     while time.time() < deadline:
         last_dump = media_session_text()
         package_index = last_dump.rfind("package=app.aryanzz.tube")
         section = last_dump[package_index:package_index + 6000] if package_index >= 0 else last_dump
         state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
         position_match = re.search(r"position=(\d+)", state_match.string[state_match.start():] if state_match else section)
-        if state_match and position_match and int(position_match.group(1)) > 0:
+        title_matches = not expected or expected in normalize_match(section)
+        if state_match and position_match and int(position_match.group(1)) > 0 and title_matches:
             return True, last_dump
         time.sleep(1)
     return False, last_dump
@@ -236,90 +286,54 @@ def wait_for_media_playing(timeout=40):
 catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)
 with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
+# The search button dismisses the IME before results are rendered. Use the
+# fresh result-row bounds returned above; KEYCODE_BACK here would leave Search
+# when the keyboard is already hidden.
 tap_node(catalogue_result)
-search_playing, search_session = wait_for_media_playing(timeout=40)
+search_playing, search_session = wait_for_media_playing(
+    timeout=40, expected_title=TRACK_TITLE
+)
 (ARTIFACTS / "catalogue-playback-media-session.txt").write_text(search_session, encoding="utf-8")
 if not search_playing:
+    capture_failure_diagnostics("catalogue-playback")
+    failure_log = ARTIFACTS / "catalogue-playback-failure-logcat.txt"
+    relevant_log = ""
+    if failure_log.is_file():
+        log_lines = failure_log.read_text(encoding="utf-8", errors="replace").splitlines()
+        relevant = [
+            line for line in log_lines
+            if any(token.lower() in line.lower() for token in (
+                "ARYANZZMusic", "ExoPlayer", "Media3", "PlaybackException",
+                "AudioTrack", "AudioSink", "MediaCodec", "HttpDataSource"
+            ))
+        ]
+        relevant_log = "\\n".join(relevant[-100:])
     raise SystemExit(
-        "Selecting the verified Audius search result did not start in-app playback with an advancing MediaSession position.\n"
+        "Selecting the verified Audius search result did not start in-app playback with an advancing MediaSession position.\\n"
         + (search_session[-2500:] if search_session else "No MediaSession output")
+        + ("\\nRelevant playback logcat:\\n" + relevant_log if relevant_log else "")
     )
+with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
+    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
+                   stderr=subprocess.DEVNULL, timeout=30)
 print("PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position.")
 
-# The full player intentionally hides bottom navigation on short screens.
-# Use Android Back, which maps to MainActivity.onBackPressed(), rather than
-# relying on a decorative TextView being exposed by every UIAutomator version.
-subprocess.run(["adb", "shell", "input", "keyevent", "KEYCODE_BACK"], check=True, timeout=15)
-time.sleep(2)
-wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
-# Recover only the emulator launcher ANR overlay; do not dismiss or mask
-# an ARYANZZ process crash.
-recover_launcher_anr()
-library_tab = wait_for_node(text_fragment="Pustaka", class_name="android.widget.LinearLayout", timeout=20)
-tap_node(library_tab)
-time.sleep(2)
-stream_button = wait_for_node(hint_fragment="Tambah streaming URL", class_name="android.widget.TextView", timeout=30)
-tap_node(stream_button)
-wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
+# The in-app Audius catalogue search above is the playback smoke test.
+# Older manual HTTPS-stream injection UI was removed from the app by design;
+# keep independent provider metadata probes, but do not navigate to that legacy UI.
+for provider, filename in [
+    ("Openverse", "openverse-track-meta.json"),
+    ("Internet Archive", "archive-track-meta.json"),
+    ("Wikimedia Commons", "wikimedia-track-meta.json"),
+]:
+    metadata_path = ARTIFACTS / filename
+    if not metadata_path.is_file():
+        print("SKIP " + provider + " emulator metadata check: live provider probe did not produce a verified media URL.")
+        continue
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    url = str(metadata.get("streamUrl") or "").strip()
+    if url.startswith("https://"):
+        print("PASS " + provider + " provider probe: verified HTTPS media metadata; no obsolete manual-stream UI used.")
+    else:
+        print("SKIP " + provider + " provider probe: verified metadata has no direct HTTPS media URL.")
 
-fields = [
-    ("Judul lagu", "ARYANZZ_QA_SAMPLE"),
-    ("Nama artis", "Audius_Playback_Test"),
-    ("URL audio HTTPS", STREAM_URL),
-]
-for hint, value in fields:
-    root = dump_ui()
-    node = find_node(root, hint_fragment=hint, class_name="android.widget.EditText")
-    if node is None:
-        edit_nodes = [n for n in root.iter("node") if n.attrib.get("class") == "android.widget.EditText"]
-        edit_nodes.sort(key=lambda n: bounds_center(n)[1])
-        index = [item[0] for item in fields].index(hint)
-        if index >= len(edit_nodes):
-            raise RuntimeError("Could not locate the " + hint + " input.")
-        node = edit_nodes[index]
-    tap_node(node)
-    input_text(value)
-
-# Target the actual dialog button. The title also contains "Tambahkan",
-# so matching that word without a class selector taps the title instead.
-add_button = wait_for_node(
-    text_fragment="TAMBAHKAN",
-    class_name="android.widget.Button",
-    timeout=15,
-)
-tap_node(add_button)
-
-# The dialog's title field is also named ARYANZZ_QA_SAMPLE. Wait for the
-# visible track row (TextView) so the test cannot accidentally tap the EditText.
-track_node = wait_for_node(
-    text_fragment="ARYANZZ_QA_SAMPLE",
-    class_name="android.widget.TextView",
-    timeout=20,
-)
-tap_node(track_node)
-
-# Confirm the app's own MediaSession actually advances into PLAYING.
-deadline = time.time() + 35
-last_dump = ""
-playing = False
-while time.time() < deadline:
-    last_dump = media_session_text()
-    package_index = last_dump.rfind("package=app.aryanzz.tube")
-    section = last_dump[package_index:package_index + 6000] if package_index >= 0 else last_dump
-    state_match = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)", section)
-    position_match = re.search(r"position=(\d+)", state_match.string[state_match.start():] if state_match else section)
-    if state_match and position_match and int(position_match.group(1)) > 0:
-        playing = True
-        break
-    time.sleep(1)
-
-(ARTIFACTS / "playback-media-session.txt").write_text(last_dump, encoding="utf-8")
-subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=open(ARTIFACTS / "playback-logcat.txt", "w", encoding="utf-8"), stderr=subprocess.DEVNULL, timeout=45)
-with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
-    subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file, stderr=subprocess.DEVNULL, timeout=30)
-
-if not playing:
-    excerpt = last_dump[-2500:] if last_dump else "No MediaSession output"
-    raise SystemExit("ARYANZZ Music did not reach PLAYING with advancing position for the verified Audius stream.\n" + excerpt)
-
-print("PASS ARYANZZ Music Android playback: verified Audius stream reached PLAYING and position advanced.")

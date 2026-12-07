@@ -76,12 +76,19 @@ export async function scraprYoutubeInfo(rawUrl,env) {
   ]);
   const [mp4Data,audioData] = await Promise.all([responseJson(mp4),responseJson(audio)]);
   const audioAvailable = audio.response?.ok === true && audioData.ok === true;
+  const audioBitrates = audioAvailable
+    ? [...new Set((Array.isArray(audioData.bitrates) && audioData.bitrates.length ? audioData.bitrates : [128,192,256])
+      .map(Number).filter(rate=>[128,192,256,320].includes(rate)))].sort((a,b)=>a-b)
+    : [];
   const heights = mp4.response?.ok === true && mp4Data.ok === true && Array.isArray(mp4Data.heights)
     ? [...new Set(mp4Data.heights.map(Number).filter(height=>VIDEO_HEIGHTS.has(height)))].sort((a,b)=>a-b)
     : [];
   const recognizableYoutubeError = /^YOUTUBE_/.test(String(mp4Data.code||""));
-  const providerReady = audioAvailable || mp4.response?.ok === true || recognizableYoutubeError;
-  if (!providerReady) return null;
+  // A provider error is useful diagnostic information, not proof that media
+  // can be downloaded. Keep the diagnostic card visible without advertising
+  // the provider as ready or exposing unavailable quality choices.
+  const providerReady = audioAvailable || heights.length > 0;
+  if (!providerReady && !recognizableYoutubeError && mp4.response?.ok !== true) return null;
   const formats = [
     ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p MP4",videoOnly:false,verified:true})),
     ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3",verified:true}]:[])
@@ -92,15 +99,17 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     thumbnail:typeof mp4Data.thumbnail==="string"?mp4Data.thumbnail:null,
     duration:Number(mp4Data.duration)||null,type:"video",mediaMode:"video",
     providerName:"Self-hosted yt-dlp",provider:"Railway yt-dlp + FFmpeg",
-    providerReady:true,backend:"railway-ytdlp-scrapr-bridge",
-    formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,
+    providerReady,backend:"railway-ytdlp-scrapr-bridge",
+    formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,serverMp3Bitrates:audioBitrates,
     audioAvailable,serverMp4Error:mp4Error,
     serverMp4Code:String(mp4Data.code||"").slice(0,80),
     serverMp3Error:audioAvailable?"":String(audioData.error||audio.error||"Layanan MP3 belum siap.").slice(0,250),
     serverMp4MaximumHeight:Number(mp4Data.maximumHeight)||Math.max(0,...heights),
     serverMp4MaxFileMB:380,serverMp3MaxFileMB:65,
     serverMaxDurationMinutes:30,
-    message:"YouTube diproses melalui yt-dlp + FFmpeg di Railway. Kualitas hanya ditampilkan jika server benar-benar mendeteksinya; file diperiksa sebelum dikirim."
+    message:providerReady
+      ?"YouTube diproses melalui yt-dlp + FFmpeg di Railway. Kualitas hanya ditampilkan jika server benar-benar mendeteksinya; file diperiksa sebelum dikirim."
+      :"Backend terdeteksi, tetapi YouTube belum memberikan akses media yang dapat diverifikasi. Pilihan unduhan dinonaktifkan sampai sumber dapat diakses."
   };
 }
 

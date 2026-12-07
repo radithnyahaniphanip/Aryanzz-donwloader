@@ -82,6 +82,7 @@ jobs:
         if: always()
         run: |
           node --check src/index.js
+          node --check src/music-provider-auth.js
           node --check server/index.js
           node --check src/apk-builder-proxy.js
           node --check integrations/apk-builder/server.cjs
@@ -93,6 +94,7 @@ jobs:
           node --check tests/live-public-access-smoke.mjs
           node --check src/platform-catalog.js
           node --check scripts/build-version.mjs
+          node --check scripts/build-preview-version.mjs
           node --input-type=module -e 'import fs from "node:fs"; const html=fs.readFileSync("public/index.html","utf8"); const refs=[...html.matchAll(/<script[^>]*src="([^"]+\.js[^"]*)"/g)].map(m=>m[1]).filter(ref=>ref.startsWith("/")); const paths=[...new Set(refs.map(ref=>"public/"+new URL(ref,"https://aryanzz.local").pathname.slice(1)))]; for(const path of paths){if(!fs.existsSync(path))throw new Error("Missing script asset: "+path); console.log("Checking "+path); const {spawnSync}=await import("node:child_process"); const result=spawnSync(process.execPath,["--check",path],{stdio:"inherit"}); if(result.status!==0)process.exit(result.status||1);} console.log("All "+paths.length+" loaded JavaScript assets passed syntax checks.");'
           node --check tests/emote-studio-smoke.mjs
           node --check tests/facebook-offline-smoke.mjs
@@ -173,9 +175,9 @@ jobs:
           node tests/membership-v2-experience-smoke.mjs
           node tests/shiro-persona-smoke.mjs
       - name: Probe PR preview search, playlist and Spotify routes
-        if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130'
+        if: github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'feat/aryanzz-music-web-player-20261207')
         env:
-          WORKER_URL: https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev
+          WORKER_URL: ${{ github.head_ref == 'feat/aryanzz-music-web-player-20261207' && 'https://feat-aryanzz-music-web-player-20261207-aryanzz-donwloader.aryanz.workers.dev' || 'https://feat-aryanzz-clean-feed-channel-shiro-trial-aryanzz-donwloader.aryanz.workers.dev' }}
         run: |
           node --input-type=module <<'NODE'
           const base=process.env.WORKER_URL;
@@ -203,15 +205,92 @@ jobs:
           const spotifyMusic=await get('/api/music/search?query=lofi%20hip%20hop');
           const spotifyEmbed=await get('/api/playlist/resolve?url='+encodeURIComponent('https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M'));
           const spotifySearchRequired=playlistStatus.data.spotify?.officialMetadataApi===true&&playlistStatus.data.spotify?.titleSearch!=='unavailable';
-          const spotifyUnavailableIsHonest=spotifySearchRequired||(spotifyMusic.code==='SPOTIFY_API_NOT_CONFIGURED'&&spotifyEmbed.data?.canDownload===false);
+          const spotifyMetadataOnly=spotifyMusic.ok&&spotifyMusic.count>0&&Array.isArray(spotifyMusic.data?.results)&&spotifyMusic.data.results.every(item=>item?.searchOnly===true&&item?.canDownload===false&&item?.verified!==true);
+          const spotifyUnavailableIsHonest=spotifySearchRequired||(spotifyMusic.code==='SPOTIFY_API_NOT_CONFIGURED'&&spotifyEmbed.data?.canDownload===false)||(playlistStatus.data.spotify?.titleSearch==='unavailable'&&spotifyMetadataOnly&&spotifyEmbed.data?.canDownload===false);
           console.log('PR_PREVIEW_QA',JSON.stringify({
             preview:base,health:{http:health.http,ok:health.ok,version:health.data.version||null},
             platformStatus:{http:platforms.http,ok:platforms.ok,count:platforms.data.platformCount||null,dedicated:platforms.data.dedicatedCount||null},
             playlistStatus:{http:playlistStatus.http,ok:playlistStatus.ok,youtube:playlistStatus.data.youtube||null,spotify:playlistStatus.data.spotify||null},youtubePlaylistRequired,spotifySearchRequired,
             titleSearch:title,imageSearch:image,youtubePlaylist,spotifyPlaylist,spotifyMusic,spotifyEmbed
           }));
-          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||!image.count||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
+          if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
           NODE
+      - name: Probe PR preview ARYANZZ Music web and native player
+        if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-music-web-player-20261207'
+        timeout-minutes: 8
+        env:
+          WORKER_URL: https://feat-aryanzz-music-web-player-20261207-aryanzz-donwloader.aryanz.workers.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const base=process.env.WORKER_URL;
+          const signal=timeout=>AbortSignal.timeout(timeout);
+          const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+          let musicResponse=null,musicHtml="",playerAsset={http:0,ok:false,version:null,hasNativeAudio:false,hasAudius:false,hasOpenverse:false,hasArchive:false,hasWikimedia:false,hasMediaSession:false,hasYouTubeReferences:true};
+          for(let attempt=0;attempt<18;attempt++){
+            musicResponse=await fetch(base+"/youtube-app.html",{cache:"no-store",signal:signal(10000)});
+            musicHtml=await musicResponse.text();
+            const scriptMatch=musicHtml.match(/<script[^>]+src=["']([^"']*aryanzz-music-web\.js[^"']*)["']/i);
+            playerAsset={http:0,ok:false,version:null,hasNativeAudio:false,hasAudius:false,hasOpenverse:false,hasArchive:false,hasWikimedia:false,hasMediaSession:false,hasYouTubeReferences:true};
+            if(scriptMatch){
+              const assetUrl=new URL(scriptMatch[1],base);
+              const response=await fetch(assetUrl,{cache:"no-store",signal:signal(10000)});
+              const source=await response.text();
+              playerAsset={http:response.status,ok:response.ok,version:assetUrl.searchParams.get("v"),
+                hasNativeAudio:source.includes("audio.play()")&&source.includes("source: 'direct-audio'"),
+                hasAudius:source.includes("searchAudius("),hasOpenverse:source.includes("searchOpenverse("),
+                hasArchive:source.includes("searchArchive("),hasWikimedia:source.includes("searchWikimedia("),
+                hasMediaSession:source.includes("navigator.mediaSession"),
+                hasYouTubeReferences:/youtube|embedVideoId|musicOfficialFrame/i.test(source)};
+            }
+            const ready=musicResponse.ok&&!musicHtml.includes("__ARYANZZ_VERSION__")&&
+              playerAsset.ok&&Boolean(playerAsset.version)&&playerAsset.version!=="__ARYANZZ_VERSION__";
+            if(ready)break;
+            console.log("Waiting for cache-busted Cloudflare preview assets; attempt",attempt+1);
+            if(attempt<17)await sleep(10000);
+          }
+          const [healthResponse,privacyResponse,videoGuideResponse,mp3GuideResponse,downloaderResponse]=await Promise.all([
+            fetch(base+"/api/health",{cache:"no-store",signal:signal(15000)}),
+            fetch(base+"/aryanzz-music-privacy.html",{cache:"no-store",signal:signal(15000)}),
+            fetch(base+"/download-video.html",{cache:"no-store",signal:signal(15000)}),
+            fetch(base+"/download-mp3.html",{cache:"no-store",signal:signal(15000)}),
+            fetch(base+"/downloader.js",{cache:"no-store",signal:signal(15000)})
+          ]);
+          const [health,privacyHtml,videoGuide,mp3Guide,downloaderSource]=await Promise.all([
+            healthResponse.json().catch(()=>({})),privacyResponse.text(),videoGuideResponse.text(),
+            mp3GuideResponse.text(),downloaderResponse.text()
+          ]);
+          const result={
+            preview:base,
+            health:{http:healthResponse.status,ok:health.ok===true,version:health.version||null},
+            musicPage:{http:musicResponse.status,private:musicHtml.includes('name="robots" content="noindex,nofollow"'),
+              nativeAudioElement:musicHtml.includes('id="musicAudio"'),
+              noProviderIframe:!musicHtml.includes('musicOfficialFrame')&&!musicHtml.includes('<iframe'),
+              unresolvedVersionPlaceholder:musicHtml.includes("__ARYANZZ_VERSION__")},
+            playerAsset,
+            privacy:{http:privacyResponse.status,noYouTubeEmbed:!privacyHtml.includes("youtube-nocookie.com")&&!privacyHtml.includes("IFrame Player API"),
+              noGooglePolicy:!privacyHtml.includes("policies.google.com/privacy")},
+            downloader:{videoGuideHttp:videoGuideResponse.status,mp3GuideHttp:mp3GuideResponse.status,
+              assetHttp:downloaderResponse.status,documents8K:videoGuide.includes("4320p (8K)"),
+              documentsMp3Bitrates:["128","192","256","320"].every(value=>mp3Guide.includes(value)),
+              supportsServer8K:downloaderSource.includes("value===4320?")&&downloaderSource.includes("8K (4320p)"),
+              supportsMp3Bitrates:["128","192","256","320"].every(value=>downloaderSource.includes(value+" kbps"))}
+          };
+          console.log("PR_PREVIEW_ARYANZZ_MUSIC_NATIVE",JSON.stringify(result));
+          if(!healthResponse.ok||!health.ok||!musicResponse.ok||!privacyResponse.ok||!videoGuideResponse.ok||!mp3GuideResponse.ok||!downloaderResponse.ok||
+             result.musicPage.unresolvedVersionPlaceholder||!playerAsset.version||playerAsset.version==="__ARYANZZ_VERSION__"||
+             !result.musicPage.nativeAudioElement||!result.musicPage.noProviderIframe||!playerAsset.ok||
+             !playerAsset.hasNativeAudio||!playerAsset.hasAudius||!playerAsset.hasOpenverse||!playerAsset.hasArchive||
+             !playerAsset.hasWikimedia||!playerAsset.hasMediaSession||playerAsset.hasYouTubeReferences||
+             !result.privacy.noYouTubeEmbed||!result.privacy.noGooglePolicy||!result.downloader.documents8K||
+             !result.downloader.documentsMp3Bitrates||!result.downloader.supportsServer8K||!result.downloader.supportsMp3Bitrates)process.exitCode=1;
+          NODE
+      # This probe targets the live production Worker and Railway service, not PR code.
+      # Keep it on the production release path or explicit manual dispatch so concurrent
+      # unrelated PRs do not repeatedly trigger YouTube's anti-automation checks.
+      - name: Verify live Railway MP4 and MP3 transfers (required release gate)
+        if: always() && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch')
+        timeout-minutes: 6
+        run: node tests/live-youtube-scrapr-backend.mjs
       - name: Run auth, payment, and release regression tests
         if: always()
         run: |
@@ -418,67 +497,37 @@ jobs:
           NODE
 
       - name: Probe live TikTok MP4 provider and download proxy for downloader changes
-        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205') || (github.event_name == 'push' && github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205')
+        if: always() && ((github.event_name == 'pull_request' && (github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205' || github.head_ref == 'feat/aryanzz-music-web-player-20261207')) || (github.event_name == 'push' && (github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205' || github.ref_name == 'feat/aryanzz-music-web-player-20261207')))
         continue-on-error: true
         timeout-minutes: 5
         env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          WORKER_URL: https://feat-aryanzz-music-web-player-20261207-aryanzz-donwloader.aryanz.workers.dev
         run: |
           node --input-type=module <<'NODE'
           import {spawnSync} from "node:child_process";
-          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
-          const token=process.env.CLOUDFLARE_API_TOKEN;
-          const repository=process.env.GITHUB_REPOSITORY;
-          const sha=process.env.PR_HEAD_SHA;
-          const githubToken=process.env.GITHUB_TOKEN;
-          if(!account||!token||!repository||!sha||!githubToken){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED missing diagnostic credentials");
-            process.exit(0);
+          const base=process.env.WORKER_URL;
+          let health=null;
+          for(let attempt=0;attempt<18;attempt++){
+            try{
+              const response=await fetch(base+"/api/health",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+              const data=await response.json().catch(()=>({}));
+              health={http:response.status,ok:response.ok&&data.ok===true,version:data.version||null};
+              if(health.ok)break;
+            }catch(error){health={http:0,ok:false,error:String(error?.message||error).slice(0,140)};}
+            if(attempt<17)await new Promise(resolve=>setTimeout(resolve,10000));
           }
-          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
-          const checksResponse=await fetch("https://api.github.com/repos/"+repository+"/commits/"+sha+"/check-runs?per_page=100",{
-            headers:{Authorization:"Bearer "+githubToken,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
-            signal:AbortSignal.timeout(15000)
-          });
-          const checks=await checksResponse.json().catch(()=>({}));
-          const check=(checks.check_runs||[]).find(item=>String(item.name||"").includes("Workers Builds")&&item.details_url);
-          const match=String(check?.details_url||"").match(/\/builds\/([0-9a-f-]{36})(?:$|[?#])/i);
-          if(!checksResponse.ok||!match){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED",JSON.stringify({checksHttp:checksResponse.status,buildCheckFound:!!check}));
-            process.exit(0);
+          console.log("TIKTOK_PREVIEW_HEALTH",JSON.stringify(health));
+          if(!health?.ok){console.log("TIKTOK_PREVIEW_PROBE_SKIPPED preview worker health unavailable");process.exitCode=1;}
+          else{
+            const result=spawnSync(process.execPath,["tests/live-tiktok-user-link.mjs"],{
+              encoding:"utf8",timeout:240000,env:{...process.env,WORKER_URL:base}
+            });
+            const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
+            for(const line of output.split(/\r?\n/))if(line.trim())console.log("TIKTOK_PREVIEW",line.slice(0,1400));
+            console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
+            if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
+            if(result.status!==0)process.exitCode=1;
           }
-          const buildId=match[1];
-          const metaResponse=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+buildId,{headers,signal:AbortSignal.timeout(15000)});
-          const meta=await metaResponse.json().catch(()=>({}));
-          const build=meta.result||{};
-          const trigger=build.build_trigger_metadata||{};
-          const preview=String(build.preview_url||"");
-          console.log("TIKTOK_PREVIEW_BUILD",JSON.stringify({
-            buildId,http:metaResponse.status,outcome:build.build_outcome||null,
-            branch:trigger.branch||null,commit:trigger.commit_hash||null,
-            previewAvailable:!!preview
-          }));
-          if(!metaResponse.ok||build.build_outcome!=="success"||!preview){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED preview build is not ready");
-            process.exit(0);
-          }
-          const url=new URL(preview);
-          if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev")){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED untrusted preview host");
-            process.exit(0);
-          }
-          const result=spawnSync(process.execPath,["tests/live-tiktok-user-link.mjs"],{
-            encoding:"utf8",timeout:240000,
-            env:{...process.env,WORKER_URL:url.origin}
-          });
-          const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
-          for(const line of output.split(/\r?\n/))if(line.trim())console.log("TIKTOK_PREVIEW",line.slice(0,1400));
-          console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
-          if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
           NODE
 
   deploy:

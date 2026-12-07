@@ -9,9 +9,11 @@ on:
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
+      - "tests/aryanzz-music-update-live-smoke.mjs"
+      - "tests/music-ai-lyrics-smoke.mjs"
+      - "tests/music-ai-lyrics-security-smoke.mjs"
+      - "src/music-ai-lyrics.js"
       - "tests/aryanzz-music-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
@@ -24,27 +26,59 @@ on:
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
+      - "tests/aryanzz-music-update-live-smoke.mjs"
+      - "tests/music-ai-lyrics-smoke.mjs"
+      - "tests/music-ai-lyrics-security-smoke.mjs"
+      - "src/music-ai-lyrics.js"
       - "tests/aryanzz-music-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
       - "tests/lyrics-live-smoke.mjs"
-      - "tests/apple-music-live-smoke.mjs"
-      - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
+    inputs:
+      music_api_base_url:
+        description: "Optional HTTPS Worker origin for a private QA APK; blank uses the production origin."
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
+  cleanup-public-apk-artifacts:
+    if: >-
+      github.repository_visibility == 'public' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete existing public ARYANZZ Music APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          artifact_ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk" or .name == "aryanzz-music-emulator-diagnostics") | .id')"
+          if [ -n "$artifact_ids" ]; then
+            printf '%s\n' "$artifact_ids" | xargs -r -P 12 -I {} gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/{}" >/dev/null
+            echo "Deleted existing public ARYANZZ Music APK artifacts."
+          fi
+
   build-and-emulator-qa:
+    needs: cleanup-public-apk-artifacts
+    if: >-
+      always() &&
+      (needs.cleanup-public-apk-artifacts.result == 'success' ||
+       needs.cleanup-public-apk-artifacts.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -62,9 +96,35 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -maxdepth 3 -name sdkmanager -type f | head -1)
           test -n "$SDKMANAGER"
           yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --licenses >/dev/null || true
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "system-images;android-33;google_apis;x86_64"
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "platforms;android-33" "build-tools;35.0.0" "platform-tools"
+          install_system_image() {
+            package="$1"
+            for attempt in 1 2 3; do
+              echo "Installing $package (attempt $attempt/3)"
+              if yes | "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install "$package" --channel=0; then
+                return 0
+              fi
+              echo "SDK image download failed; clearing incomplete package files before retry."
+              api_level="${package#system-images;android-}"
+              api_level="${api_level%%;*}"
+              rm -rf "$ANDROID_HOME/.temp/"* "$ANDROID_HOME/system-images/android-$api_level/google_apis/x86_64"
+              sleep 5
+            done
+            echo "::error::Could not install Android emulator image $package after 3 attempts."
+            return 1
+          }
+          install_system_image "system-images;android-35;google_apis;x86_64"
+          install_system_image "system-images;android-33;google_apis;x86_64"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
+      - name: Verify published Music update channel and APK checksum
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tests/aryanzz-music-update-live-smoke.mjs
+      - name: AI Lyrics recognition and alignment regression
+        run: node tests/music-ai-lyrics-smoke.mjs
+      - name: AI Lyrics security boundary regression
+        run: node tests/music-ai-lyrics-security-smoke.mjs
       - name: Probe Audius live catalogue and stream
         run: node tests/aryanzz-music-live-smoke.mjs
       - name: Probe Openverse openly licensed music catalogue
@@ -85,11 +145,6 @@ jobs:
       - name: Probe Shazam charts with Apple Music Indonesia fallback
         continue-on-error: true
         run: node tests/shazam-chart-live-smoke.mjs
-      - name: Probe YouTube Music catalogue (best effort; unofficial interface)
-        continue-on-error: true
-        run: node tests/ytmusic-live-smoke.mjs
-      - name: Verify YouTube Music official in-app embedded playback
-        run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Prepare stable release or fallback debug signing
         env:
           KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
@@ -125,12 +180,32 @@ jobs:
             exit 1
           fi
       - name: Build installable APK
+        env:
+          MUSIC_API_BASE_URL: ${{ github.event.inputs.music_api_base_url || '' }}
         run: |
+          GRADLE_API_ARGS=()
+          if [ -z "$MUSIC_API_BASE_URL" ] && [ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" = "feat/aryanzz-music-catalog-lyrics-20261207" ]; then
+            MUSIC_API_BASE_URL="https://feat-aryanzz-music-catalog-lyrics-20261207-aryanzz-donwloader.aryanz.workers.dev"
+          fi
+          if [ -n "$MUSIC_API_BASE_URL" ]; then
+            case "$MUSIC_API_BASE_URL" in
+              https://*) ;;
+              *) echo "::error::The private QA API origin must use HTTPS."; exit 1 ;;
+            esac
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error::A private preview API origin cannot be used for a main-branch build."
+              exit 1
+            fi
+            GRADLE_API_ARGS+=("-PmusicApiBaseUrl=$MUSIC_API_BASE_URL")
+            echo "- QA API origin: $MUSIC_API_BASE_URL" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "- QA API origin: production default" >> "$GITHUB_STEP_SUMMARY"
+          fi
           if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
-            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleRelease
+            gradle -p integrations/aryanzz-music --no-daemon --console=plain "${GRADLE_API_ARGS[@]}" :app:assembleRelease
             APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/release/app-release.apk"
           else
-            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleDebug
+            gradle -p integrations/aryanzz-music --no-daemon --console=plain "${GRADLE_API_ARGS[@]}" :app:assembleDebug
             APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk"
           fi
           test -s "$APK_PATH"
@@ -169,6 +244,14 @@ jobs:
             echo "- Release status: preview only; stable signing secrets are not configured in this run." >> "$GITHUB_STEP_SUMMARY"
           fi
           cat "$RUNNER_TEMP/music-signing.txt" | grep -E "SHA1:|SHA256:"
+      - name: Publish installable APK artifact before emulator QA
+        if: github.repository_visibility != 'public'
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
+          path: build-artifacts/aryanzz-music.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
@@ -243,17 +326,36 @@ jobs:
           name: aryanzz-music-emulator-diagnostics
           path: |
             build-artifacts/
+            !build-artifacts/aryanzz-music.apk
             integrations/aryanzz-music/app/build/reports/
           if-no-files-found: warn
           retention-days: 7
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: aryanzz-music-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
-          path: build-artifacts/*
-          if-no-files-found: ignore
-          retention-days: 14
+      - name: Publish private QA draft APK for testing
+        if: success() && github.ref != 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          APK="build-artifacts/aryanzz-music.apk"
+          test -s "$APK"
+          VERSION="2.0.${GITHUB_RUN_NUMBER}"
+          TAG="aryanzz-music-qa-${GITHUB_RUN_NUMBER}"
+          CHECKSUM="build-artifacts/aryanzz-music.apk.sha256"
+          sha256sum "$APK" > "$CHECKSUM"
+          gh release create "$TAG" "$APK" "$CHECKSUM" \
+            --draft \
+            --title "ARYANZZ Music $VERSION — Private QA" \
+            --notes "Private testing build for ARYANZZ Music. This release is a GitHub draft and has not been published publicly. Do not redistribute." \
+            --target "$GITHUB_SHA"
+          RELEASE_JSON="$(gh release view "$TAG" --json url,isDraft,assets)"
+          printf '%s' "$RELEASE_JSON" | jq -e '.isDraft == true and any(.assets[]; .name == "aryanzz-music.apk")' >/dev/null
+          RELEASE_URL="$(printf '%s' "$RELEASE_JSON" | jq -r '.url')"
+          echo "## Private ARYANZZ Music QA APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Status: GitHub draft; not publicly published" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Download page: $RELEASE_URL" >> "$GITHUB_STEP_SUMMARY"
+          echo "Created private QA draft release: $RELEASE_URL"
       - name: Publish verified ARYANZZ Music release
         if: github.ref == 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release'
         env:
@@ -285,7 +387,7 @@ jobs:
           - Android 13 compatibility and MediaSession checks.
           - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
 
-          Music sources include YouTube Music catalogue discovery with a visible official embedded player inside ARYANZZ (no external YouTube app handoff), Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music catalogue entries open Apple's official in-app player; full access depends on the user's Apple Music account and subscription. Background playback for embedded provider pages remains subject to provider restrictions. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
+          Native playback is limited to local files and supported direct audio streams from Audius, openly licensed Openverse, Internet Archive and Wikimedia sources. Apple Music, Shazam and YouTube catalogue metadata is discovery-only and is never presented as a full-length native stream. Full-length commercial music requires an authorized provider playback SDK/API and the user's required account/subscription entitlement. ARYANZZ does not extract provider audio, bypass DRM, or claim every internet recording is available.
 
           APK SHA-256: $SHA256
           EOF

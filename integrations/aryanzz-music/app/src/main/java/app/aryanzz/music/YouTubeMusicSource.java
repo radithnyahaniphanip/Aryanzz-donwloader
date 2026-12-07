@@ -25,12 +25,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * YouTube Music catalogue discovery adapter for ARYANZZ Music.
+ * YouTube Music metadata-only discovery adapter for ARYANZZ Music.
  *
- * Search and browse metadata are best-effort because YouTube Music does not
- * provide a public Android streaming API for this integration. Playback is
- * routed to a visible official embedded player inside ARYANZZ; catalogue
- * metadata is never converted into an extracted audio stream.
+ * Search and browse metadata are best-effort. This class never creates a
+ * playable stream, opens a provider player, or extracts audio. YouTube Music
+ * results are not inserted into the native Media3 playback queue.
  */
 public final class YouTubeMusicSource {
     private static final String ORIGIN = "https://music.youtube.com";
@@ -62,7 +61,7 @@ public final class YouTubeMusicSource {
         return parseCatalog(response, Math.max(1, Math.min(limit, 50)));
     }
 
-    /** Open an album or playlist and return its playable track list. */
+    /** Read album or playlist catalogue metadata; returned tracks are discovery-only. */
     public static List<MusicTrack> getCollectionTracks(MusicCollection collection, int limit)
             throws Exception {
         if (collection == null || collection.browseId.isEmpty()) return new ArrayList<>();

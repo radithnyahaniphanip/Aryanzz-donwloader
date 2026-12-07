@@ -342,11 +342,11 @@ assert.ok(app.includes('@Override public void onBackPressed()') && app.includes(
 assert.ok(app.includes("DonghuaScheduleActivity.class"), "Anime and Donghua schedule must open a native calendar rather than the source website");
 const appCenter = fs.readFileSync("public/youtube-app.html", "utf8");
 assert.ok(appCenter.toLowerCase().includes("aryanzz music") && appCenter.includes('name="robots" content="noindex,nofollow"')
-  && appCenter.includes("<title>ARYANZZ Music — Dalam Perbaikan</title>")
-  && appCenter.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+  && appCenter.includes("<title>ARYANZZ Music — Private Preview</title>")
+  && appCenter.includes('id="musicAudio"') && appCenter.includes('id="musicSearch"')
   && !appCenter.includes("downloadButton") && !appCenter.includes("/api/tube/apk")
   && !appCenter.includes("github.com"),
-  "Music page must remain a noindex maintenance notice with no public APK action.");
+  "Music page must remain a noindex private player preview with no public APK action.");
 assert.ok(!appCenter.includes("Shiro AI") && !appCenter.includes("LibreTube"),
   "Music App Center must not advertise removed integrations or third-party APKs");
 assert.ok(worker.includes('headers.set("x-robots-tag",musicPublic?"index, follow":"noindex, nofollow")')

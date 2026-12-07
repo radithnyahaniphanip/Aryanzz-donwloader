@@ -109,7 +109,7 @@ function createYoutubeAudioService(options={}){
   }
   async function handle(req,res,url){
     const pathname=url.pathname;
-    if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
+    if(pathname==="/youtube/audio/health"&&req.method==="GET")return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg",mode:"audio-only",format:"mp3",bitrates:[...RATES].sort((a,b)=>a-b),maxDurationSeconds:MAX_DURATION,maxFileMB:65,activeJobs:active});
     if((pathname==="/youtube/audio/jobs"||pathname==="/public/audio/jobs")&&req.method==="POST"){
       if(!limited(req,true))return fail(res,429,"Terlalu banyak permintaan MP3.");
       let body;try{body=await readBody(req)}catch{return fail(res,400,"Data MP3 tidak valid.")}

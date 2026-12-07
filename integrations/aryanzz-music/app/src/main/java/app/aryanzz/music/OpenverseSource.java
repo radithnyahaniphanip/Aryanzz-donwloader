@@ -102,7 +102,7 @@ public final class OpenverseSource {
                         || !mediaUrl.startsWith("https://")
                         || !landingUrl.startsWith("https://")
                         || !licenseUrl.startsWith("https://")
-                        || licenseCode.isEmpty()) {
+                        || !isCommerciallyUsableLicense(licenseCode)) {
                     continue;
                 }
 
@@ -126,6 +126,13 @@ public final class OpenverseSource {
         } finally {
             connection.disconnect();
         }
+    }
+
+    private static boolean isCommerciallyUsableLicense(String code) {
+        String normalized = code == null ? "" : code.trim().toLowerCase(Locale.ROOT);
+        return "cc0".equals(normalized) || "publicdomain".equals(normalized)
+                || "public-domain".equals(normalized) || "by".equals(normalized)
+                || "by-sa".equals(normalized);
     }
 
     private static String formatLicense(String code, String version) {
