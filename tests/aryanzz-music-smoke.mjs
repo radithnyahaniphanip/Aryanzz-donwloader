@@ -271,7 +271,7 @@ assert.ok(recognition.includes("/api/music/recognize")
   && recognition.includes("lastSecondsWav"),
   "Native playback recognition must send a bounded 12-second fingerprint sample to the server-side AudD route.");
 assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
-  && main.includes("aiSongRecognitionAttempted")
+  && main.includes("aiSongRecognitionAttempts < 3")
   && main.includes("applyRecognizedSong")
   && main.includes("isMultiTrackAiLyricsTrack"),
   "AI Lyrics must identify a single song from audio before matching lyrics, without assigning one song to a full DJ set.");
