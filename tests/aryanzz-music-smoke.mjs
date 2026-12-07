@@ -239,6 +239,9 @@ assert.ok(main.includes("RejectedExecutionException"));
 assert.ok(playbackSmoke.includes("uiautomator"));
 assert.ok(playbackSmoke.includes("recover_launcher_anr()\\n\\n# Prefer the visible text label"),
   "The emulator test must dismiss a Pixel Launcher ANR overlay before querying the Music app.");
+assert.ok(playbackSmoke.includes('if find_node(last_root, text_fragment="Pixel Launcher isn\'t responding") is not None:')
+  && playbackSmoke.includes("            recover_launcher_anr()\\n            continue"),
+  "The emulator UI wait loop must recover from a launcher ANR whenever it appears.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing"));
 assert.ok(playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"));
 assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
