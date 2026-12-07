@@ -345,7 +345,7 @@ assert.ok(playbackSmoke.includes('attrs.get("class") != "android.widget.LinearLa
   && playbackSmoke.includes('row_description.lower().startswith("lagu:")'),
   "The emulator must tap the accessible track row, never the EditText containing the search query.");
 assert.ok(playbackSmoke.includes('adb("shell", "input", "keyevent", "KEYCODE_BACK")')
-  && playbackSmoke.includes("catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST, timeout=15)")),
+  && playbackSmoke.includes("catalogue_result = wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST, timeout=15)"),
   "The emulator test must dismiss the soft keyboard and refresh the result bounds before tapping a track.");
 assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
 assert.ok(playbackSmoke.includes("archive-track-meta.json"));
