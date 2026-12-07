@@ -23,8 +23,12 @@ import android.text.InputType;
 import android.util.Log;
 import android.util.LruCache;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
+import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -150,6 +154,8 @@ public final class MainActivity extends ComponentActivity {
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
     private ImageView nowPlayingArtwork;
     private final List<ObjectAnimator> visualizerAnimations = new ArrayList<>();
+    private final List<ObjectAnimator> miniVisualizerAnimations = new ArrayList<>();
+    private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
     private volatile boolean activityDestroyed = false;
 
@@ -239,6 +245,7 @@ public final class MainActivity extends ComponentActivity {
         settings.setTextSize(20);
         settings.setBackground(outlined(PANEL, LINE, 14));
         settings.setOnClickListener(v -> showPage("settings"));
+        installPressFeedback(settings);
         header.addView(settings, new LinearLayout.LayoutParams(dp(44), dp(44)));
         root.addView(header);
 
@@ -257,6 +264,7 @@ public final class MainActivity extends ComponentActivity {
                 Color.argb(222, 16, 33, 23), Color.argb(218, 6, 13, 9),
                 Color.argb(100, 55, 245, 145), 17));
         miniPlayer.setOnClickListener(v -> showPage("now"));
+        installPressFeedback(miniPlayer);
         miniArtView = coverView(48);
         miniPlayer.addView(miniArtView);
         LinearLayout miniMeta = column();
@@ -265,9 +273,27 @@ public final class MainActivity extends ComponentActivity {
         miniMeta.addView(miniTitle);
         miniMeta.addView(miniArtist);
         miniPlayer.addView(miniMeta, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout miniWaveform = row();
+        miniWaveform.setGravity(Gravity.CENTER);
+        for (int i = 0; i < 3; i++) {
+            View bar = new View(this);
+            bar.setBackground(rounded(ACCENT, 3));
+            bar.setPivotY(dp(6));
+            LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(dp(3), dp(12));
+            barParams.setMargins(dp(2), 0, dp(2), 0);
+            miniWaveform.addView(bar, barParams);
+            ObjectAnimator pulse = ObjectAnimator.ofFloat(bar, View.SCALE_Y, 0.25f, 1.0f);
+            pulse.setDuration(340L + (i * 95L));
+            pulse.setRepeatCount(ObjectAnimator.INFINITE);
+            pulse.setRepeatMode(ObjectAnimator.REVERSE);
+            pulse.setInterpolator(new LinearInterpolator());
+            miniVisualizerAnimations.add(pulse);
+        }
+        miniPlayer.addView(miniWaveform, new LinearLayout.LayoutParams(dp(28), dp(34)));
         miniPlay = text("▶", 21, ACCENT, true);
         miniPlay.setGravity(Gravity.CENTER);
         miniPlay.setOnClickListener(v -> togglePlayback());
+        installPressFeedback(miniPlay);
         miniPlayer.addView(miniPlay, new LinearLayout.LayoutParams(dp(42), dp(42)));
         LinearLayout.LayoutParams miniParams = new LinearLayout.LayoutParams(-1, -2);
         miniParams.setMargins(dp(12), dp(4), dp(12), dp(6));
@@ -298,6 +324,7 @@ public final class MainActivity extends ComponentActivity {
             cell.setContentDescription(item[1]);
             cell.setFocusable(true);
             cell.setOnClickListener(v -> showPage(item[2]));
+            installPressFeedback(cell);
             bottomNav.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
         root.addView(bottomNav);
@@ -334,6 +361,9 @@ public final class MainActivity extends ComponentActivity {
             bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
         }
         stopPlaybackAnimations();
+        stopAmbientAnimations();
+        ambientAnimations.clear();
+        cancelAnimationsRecursively(pageHost);
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
         pageHost.removeAllViews();
@@ -354,6 +384,10 @@ public final class MainActivity extends ComponentActivity {
         updateNavigation();
         updateMiniPlayer();
         scroll.scrollTo(0, 0);
+        if (pageHost.getChildCount() > 0) {
+            animatePageTree(pageHost.getChildAt(0), new int[]{0}, 0);
+        }
+        startAmbientAnimations();
         pageHost.animate().cancel();
         pageHost.setAlpha(0.94f);
         pageHost.setTranslationY(dp(8));
@@ -390,6 +424,7 @@ public final class MainActivity extends ComponentActivity {
                 Color.argb(232, 16, 39, 24), Color.argb(218, 6, 12, 8),
                 Color.argb(115, 50, 255, 145), 23);
         hero.setBackground(heroBackground);
+        hero.addView(addStatusBadge("NATIVE AUDIO  ·  ARYANZZ PLAYER"));
         TextView headline = serifText("Dengarkan musik.", 27, TEXT, true);
         headline.setPadding(0, dp(2), 0, dp(2));
         hero.addView(headline);
@@ -973,6 +1008,11 @@ public final class MainActivity extends ComponentActivity {
         float screenHeightDp = getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density;
         int artworkHeight = screenHeightDp < 720f ? 205 : 245;
+        LinearLayout nowBadge = addStatusBadge("NOW PLAYING  ·  ARYANZZ");
+        LinearLayout.LayoutParams nowBadgeParams = new LinearLayout.LayoutParams(-2, -2);
+        nowBadgeParams.gravity = Gravity.CENTER_HORIZONTAL;
+        nowBadgeParams.setMargins(0, dp(6), 0, dp(5));
+        view.addView(nowBadge, nowBadgeParams);
         FrameLayout artFrame = new FrameLayout(this);
         GradientDrawable artBackground = glassCard(
                 Color.argb(225, 22, 58, 35), Color.argb(224, 5, 11, 8),
@@ -1932,6 +1972,7 @@ public final class MainActivity extends ComponentActivity {
                 loadArtwork(miniArtView, currentTrack);
             }
         }
+        updatePlaybackAnimations();
     }
 
     private void updateNavigation() {
@@ -1949,22 +1990,24 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void updatePlaybackAnimations() {
-        boolean playing = controller != null && controller.isPlaying() && "now".equals(page);
-        if (!playing) {
-            stopPlaybackAnimations();
-            return;
-        }
-        // Keep album artwork still, as in the requested Now Playing reference.
-        // Only the emerald equalizer bars animate while audio is playing.
-        for (ObjectAnimator animation : visualizerAnimations) {
-            if (!animation.isStarted()) animation.start();
+        boolean playing = controller != null && controller.isPlaying();
+        boolean showMiniWave = playing && miniPlayer != null
+                && miniPlayer.getVisibility() == View.VISIBLE;
+        boolean showFullVisualizer = playing && "now".equals(page);
+        syncAnimatorList(miniVisualizerAnimations, showMiniWave);
+        syncAnimatorList(visualizerAnimations, showFullVisualizer);
+    }
+
+    private void syncAnimatorList(List<ObjectAnimator> animations, boolean shouldRun) {
+        for (ObjectAnimator animation : animations) {
+            if (shouldRun && !animation.isStarted()) animation.start();
+            else if (!shouldRun && animation.isStarted()) animation.cancel();
         }
     }
 
     private void stopPlaybackAnimations() {
-        for (ObjectAnimator animation : visualizerAnimations) {
-            animation.cancel();
-        }
+        syncAnimatorList(visualizerAnimations, false);
+        syncAnimatorList(miniVisualizerAnimations, false);
     }
 
     private void updateNowPlayButton() {
@@ -2761,6 +2804,91 @@ public final class MainActivity extends ComponentActivity {
         return v;
     }
 
+    private LinearLayout addStatusBadge(String label) {
+        LinearLayout badge = row();
+        badge.setGravity(Gravity.CENTER_VERTICAL);
+        badge.setPadding(dp(9), dp(5), dp(10), dp(5));
+        badge.setBackground(glassCard(
+                Color.argb(150, 12, 39, 24), Color.argb(125, 4, 12, 8),
+                Color.argb(90, 55, 255, 145), 20));
+        View dot = new View(this);
+        dot.setBackground(rounded(ACCENT, 8));
+        badge.addView(dot, new LinearLayout.LayoutParams(dp(6), dp(6)));
+        TextView caption = text(label, 9, MUTED, true);
+        caption.setLetterSpacing(0.11f);
+        LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-2, -2);
+        captionParams.setMargins(dp(7), 0, 0, 0);
+        badge.addView(caption, captionParams);
+        ObjectAnimator pulse = ObjectAnimator.ofFloat(dot, View.ALPHA, 0.35f, 1f);
+        pulse.setDuration(950L);
+        pulse.setRepeatCount(ObjectAnimator.INFINITE);
+        pulse.setRepeatMode(ObjectAnimator.REVERSE);
+        pulse.setInterpolator(new LinearInterpolator());
+        ambientAnimations.add(pulse);
+        return badge;
+    }
+
+    private void startAmbientAnimations() {
+        for (ObjectAnimator animation : ambientAnimations) {
+            if (!animation.isStarted()) animation.start();
+        }
+    }
+
+    private void stopAmbientAnimations() {
+        for (ObjectAnimator animation : ambientAnimations) animation.cancel();
+    }
+
+    private void animatePageTree(View view, int[] order, int depth) {
+        if (view == null || view.getVisibility() != View.VISIBLE) return;
+        view.animate().cancel();
+        view.setAlpha(0f);
+        view.setTranslationY(dp(Math.min(14, 5 + (depth * 2))));
+        long delay = Math.min(order[0]++ * 12L, 280L);
+        view.animate().alpha(1f).translationY(0f)
+                .setStartDelay(delay)
+                .setDuration(260L)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+        if (view.isClickable() || view.isLongClickable()) installPressFeedback(view);
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                animatePageTree(group.getChildAt(i), order, depth + 1);
+            }
+        }
+    }
+
+    private void installPressFeedback(View target) {
+        target.setOnTouchListener((view, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                view.animate().cancel();
+                view.animate().scaleX(0.975f).scaleY(0.975f)
+                        .setDuration(85L)
+                        .setInterpolator(new DecelerateInterpolator())
+                        .start();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                view.animate().cancel();
+                view.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(170L)
+                        .setInterpolator(new OvershootInterpolator(1.15f))
+                        .start();
+            }
+            return false;
+        });
+    }
+
+    private void cancelAnimationsRecursively(View view) {
+        if (view == null) return;
+        view.animate().cancel();
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                cancelAnimationsRecursively(group.getChildAt(i));
+            }
+        }
+    }
+
     private LinearLayout discoveryTile(String glyph, String title, String subtitle, Runnable action) {
         LinearLayout tile = column();
         tile.setGravity(Gravity.CENTER_VERTICAL);
@@ -2779,14 +2907,7 @@ public final class MainActivity extends ComponentActivity {
         tile.setContentDescription(title + (subtitle == null || subtitle.trim().isEmpty()
                 ? "" : ". " + subtitle));
         tile.setFocusable(true);
-        tile.setOnClickListener(v -> v.animate().scaleX(0.985f).scaleY(0.985f)
-                .setDuration(75L).withEndAction(() -> {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
-                    action.run();
-                }).start());
-        tile.setAlpha(0f);
-        tile.setTranslationY(dp(8));
-        tile.animate().alpha(1f).translationY(0f).setStartDelay(45L).setDuration(260L).start();
+        tile.setOnClickListener(v -> action.run());
         return tile;
     }
 
@@ -2890,8 +3011,12 @@ public final class MainActivity extends ComponentActivity {
     protected void onDestroy() {
         activityDestroyed = true;
         stopPlaybackAnimations();
+        stopAmbientAnimations();
+        cancelAnimationsRecursively(root);
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
+        miniVisualizerAnimations.clear();
+        ambientAnimations.clear();
         searchGeneration++;
         cancelSearchTasks();
         main.removeCallbacks(progressTick);
