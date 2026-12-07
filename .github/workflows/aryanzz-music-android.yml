@@ -9,6 +9,8 @@ on:
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
+      - "tests/music-ai-lyrics-smoke.mjs"
+      - "src/music-ai-lyrics.js"
       - "tests/aryanzz-music-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
@@ -22,6 +24,8 @@ on:
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
+      - "tests/music-ai-lyrics-smoke.mjs"
+      - "src/music-ai-lyrics.js"
       - "tests/aryanzz-music-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
@@ -60,6 +64,8 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
+      - name: AI Lyrics recognition and alignment regression
+        run: node tests/music-ai-lyrics-smoke.mjs
       - name: Probe Audius live catalogue and stream
         run: node tests/aryanzz-music-live-smoke.mjs
       - name: Probe Openverse openly licensed music catalogue
