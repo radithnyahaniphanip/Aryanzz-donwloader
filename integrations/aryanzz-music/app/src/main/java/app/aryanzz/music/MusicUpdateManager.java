@@ -68,6 +68,7 @@ public final class MusicUpdateManager {
             JSONArray releases = new JSONArray(readLimited(
                     connection.getInputStream(), MAX_RELEASES_BYTES));
             UpdateInfo best = null;
+            Exception manifestFailure = null;
             for (int i = 0; i < releases.length(); i++) {
                 JSONObject release = releases.optJSONObject(i);
                 if (release == null || release.optBoolean("draft", true)
@@ -89,7 +90,15 @@ public final class MusicUpdateManager {
                     }
                 }
                 if (manifestUrl.isEmpty() || apkUrl.isEmpty()) continue;
-                JSONObject manifest = fetchManifest(manifestUrl);
+                JSONObject manifest;
+                try {
+                    manifest = fetchManifest(manifestUrl);
+                } catch (Exception error) {
+                    // An older release with a missing or temporarily unavailable manifest
+                    // must not hide a newer valid update already found above.
+                    manifestFailure = error;
+                    continue;
+                }
                 if (!manifest.optBoolean("ok", false)
                         || !"music".equals(manifest.optString("product", ""))) continue;
                 int versionCode = manifest.optInt("versionCode", 0);
@@ -112,6 +121,7 @@ public final class MusicUpdateManager {
                         tag);
                 if (best == null || candidate.versionCode > best.versionCode) best = candidate;
             }
+            if (best == null && manifestFailure != null) throw manifestFailure;
             return best;
         } finally {
             connection.disconnect();
