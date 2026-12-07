@@ -88,8 +88,10 @@ assert.ok(chatRoute.includes("chatEntitlementFor(membership)")&&!chatRoute.inclu
  "Shiro chat must debit Credits without requiring an active membership.");
 assert.ok(chatRoute.includes("allowedChatProviders(env,user,chatEntitlement)"),
  "Credit-only chat may use the internal Shiro provider; external providers remain entitlement-gated.");
-assert.ok(providerRouter.includes('if(!canUseExternal(user,membership))return st.aryanzz?["aryanzz"]:[]'),
- "Accounts without membership may use only the internal Shiro provider.");
+assert.ok(providerRouter.includes('if(!canUseExternal(user,membership))return creditOnlyChat&&st.aryanzz?["aryanzz"]:[]'),
+ "Only explicitly marked Shiro chat requests may use the internal provider without membership.");
+assert.ok(chatRoute.includes("allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true})"),
+ "The chat route must opt into credit-only provider access explicitly.");
 assert.ok(providerRouter.includes('const fallbackOrder=["groq","gemini","xai","openrouter","aryanzz","openai","anthropic"]')&&providerRouter.includes('typeof local==="function"?await local()'),
  "When an authorized external provider fails, the orchestrator can recover through the configured internal Workers AI route.");
 
