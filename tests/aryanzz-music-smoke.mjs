@@ -44,6 +44,9 @@ assert.ok(main.includes('text("ARYANZZ MUSIC", 18, TEXT, true)'));
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
+assert.ok(main.includes("scaleX(selected ? 1.035f : 1f)")
+  && main.includes("new OvershootInterpolator(1.12f)"),
+  "The selected bottom-navigation tab must animate when the active page changes.");
 
 assert.ok(main.includes("private boolean isNativePlayableTrack(MusicTrack track)"));
 assert.ok(main.includes("List<MediaItem> replacementQueue") && main.includes("controller.setMediaItems(replacementQueue, failedIndex, 0L)"),
