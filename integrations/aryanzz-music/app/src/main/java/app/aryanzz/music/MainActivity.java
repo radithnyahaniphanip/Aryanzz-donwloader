@@ -674,6 +674,9 @@ public final class MainActivity extends ComponentActivity {
                 cancelSearchTasks();
                 searchLoading = false;
                 searchResults.clear();
+                collectionResults.clear();
+                selectedCollectionTitle = "";
+                collectionTracks.clear();
                 showPage("search");
             }
         };
@@ -1615,7 +1618,7 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari audio yang bisa diputar langsung…");
+        toast("Mencari di katalog musik dan sumber audio langsung…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -1662,6 +1665,11 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
+    }
+
+    private void publishSearchResults(int requestId, List<MusicTrack> tracks,
+                                       int[] completedSources) {
+        publishSearchResults(requestId, tracks, Collections.emptyList(), completedSources);
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
