@@ -40,12 +40,18 @@ if(process.env.ARYANZZ_LIVE_AUTH_QA==="yes"){
   const password="QA!"+randomBytes(16).toString("hex")+"zZ";
   const claim=await request("/api/auth/guest/claim","POST",{fullName:"ARYANZZ AI QA TEST",password,passwordConfirm:password});
   assert.equal(claim.status,200);assert.equal(claim.data.user.role,"member");assert.equal(claim.data.user.id,guest.data.user.id);claimed=true;
-  const gate=await request("/api/ai/chat","POST",{
-   message:"Jelaskan manfaat membaca buku dalam dua kalimat.",model:"topux",effort:"low",provider:"auto"
+  const walletBefore=await request("/api/ai/wallet");
+  const chat=await request("/api/ai/chat","POST",{
+   message:"Jelaskan manfaat membaca buku dalam dua kalimat.",model:"shiro",effort:"low",provider:"auto"
   });
-  const gateOk=gate.status===403&&gate.data.code==="AI_MEMBERSHIP_REQUIRED";
-  console.log("LIVE SHIRO MEMBERSHIP GATE","HTTP",gate.status,gateOk?"PASS":"FAIL","code",String(gate.data.code||"none"));
-  if(!gateOk)failures++;
+  const walletAfter=await request("/api/ai/wallet");
+  const expectedBalance=Number(walletBefore.data.balance)-Number(chat.data.spent||0);
+  const chatOk=walletBefore.status===200&&walletAfter.status===200&&chat.status===200&&
+   walletBefore.data.membership?.active!==true&&chat.data.identity==="Shiro ARYANZZ"&&
+   Number(chat.data.spent)>0&&Number(walletAfter.data.balance)===expectedBalance;
+  console.log("LIVE SHIRO CREDIT-ONLY CHAT","HTTP",chat.status,chatOk?"PASS":"FAIL",
+   "spent",Number(chat.data.spent||0),"membershipActive",!!walletBefore.data.membership?.active);
+  if(!chatOk)failures++;
  }catch{console.log("LIVE BASIC CHAT: synthetic signup or chat probe failed.");failures++;}
  finally{
   if(claimed)try{
@@ -56,5 +62,5 @@ if(process.env.ARYANZZ_LIVE_AUTH_QA==="yes"){
    assert.equal(done.status,200);assert.equal(done.data.deleted,true);console.log("LIVE QA synthetic account cleanup PASS");
   }catch{console.log("LIVE QA cleanup not confirmed; owner may need to remove the labeled synthetic account.");failures++;}
  }
-}else console.log("LIVE SHIRO MEMBERSHIP GATE SKIPPED: synthetic account creation not enabled.");
+}else console.log("LIVE SHIRO CREDIT-ONLY CHAT SKIPPED: synthetic account creation not enabled.");
 if(failures)process.exitCode=1;
