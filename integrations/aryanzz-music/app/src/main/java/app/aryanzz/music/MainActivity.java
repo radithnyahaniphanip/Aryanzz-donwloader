@@ -135,14 +135,6 @@ public final class MainActivity extends ComponentActivity {
         }
     };
     private final Map<String, String> artworkLookupCache = new java.util.concurrent.ConcurrentHashMap<>();
-    private final Map<String, LyricsSource.LyricsResult> catalogLyricsCache =
-            new java.util.concurrent.ConcurrentHashMap<>();
-    private final Set<String> lyricsCatalogLookups =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final Set<String> lyricsLookupInFlight =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private final Set<String> lyricsManualRequests =
-            java.util.concurrent.ConcurrentHashMap.newKeySet();
     private final List<MusicTrack> library = new ArrayList<>();
     private final List<MusicTrack> trending = new ArrayList<>();
     private final List<MusicTrack> indonesiaCharts = new ArrayList<>();
@@ -198,6 +190,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean aiLyricsPending = false;
     private long aiLyricsSessionId = 0L;
     private AlertDialog aiListeningDialog;
+    private AlertDialog aiConsentDialog;
     private Runnable aiListeningRetry;
     private boolean aiSessionTransferred = false;
     private File pendingMusicUpdateApk;
@@ -215,9 +208,7 @@ public final class MainActivity extends ComponentActivity {
                 if (match != null) {
                     currentTrack = match;
                     addHistory(match);
-                    if (lyricsAutoOpen && !"apple_preview".equals(match.source)) {
-                        lookupCatalogLyrics(match, true);
-                    }
+                    maybeStartAutomaticAiLyrics(match);
                 }
             }
             updateMiniPlayer();
@@ -229,6 +220,7 @@ public final class MainActivity extends ComponentActivity {
             updateMiniPlayer();
             updateNowPlayButton();
             updatePlaybackAnimations();
+            if (isPlaying) maybeStartAutomaticAiLyrics(currentTrack);
         }
 
         @Override
@@ -973,7 +965,7 @@ public final class MainActivity extends ComponentActivity {
 
         if (!catalogResults.isEmpty()) {
             view.addView(serifText("Katalog resmi · Apple Music", 19, TEXT, true));
-            view.addView(text("Ketuk untuk membuka Apple Music atau memutar preview resmi 30 detik jika tersedia.", 10, MUTED, false));
+            view.addView(text("Ketuk untuk membuka lagu penuh di Apple Music. ARYANZZ tidak memutar cuplikan katalog.", 10, MUTED, false));
             addTrackRows(view, catalogResults, catalogResults.size());
         }
 
@@ -1298,7 +1290,9 @@ public final class MainActivity extends ComponentActivity {
                     persistAppearance();
                 })
                 .setNeutralButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
-                .setPositiveButton("Selesai", null)
+                .setPositiveButton("Selesai", (dialog, which) -> {
+                    if (lyricsAutoOpen) maybeStartAutomaticAiLyrics(currentTrack);
+                })
                 .show();
     }
 
@@ -1518,7 +1512,7 @@ public final class MainActivity extends ComponentActivity {
         }
         details.append("Semua sumber aktif diputar melalui satu pemutar native ARYANZZ. ")
                 .append("Layanan yang belum menyediakan jalur playback penuh yang diizinkan tidak ditampilkan sebagai lagu yang bisa diputar. ")
-                .append("Katalog, artwork, dan preview tidak otomatis memberi akses ke audio full-length.");
+                .append("Katalog dan artwork tidak otomatis memberi akses ke audio full-length.");
         new AlertDialog.Builder(this)
                 .setTitle("Layanan streaming")
                 .setMessage(details.toString())
@@ -1939,8 +1933,7 @@ public final class MainActivity extends ComponentActivity {
         String source = track.source == null ? "" : track.source;
         boolean supportedSource = "local".equals(source) || "url".equals(source)
                 || "audius".equals(source) || "openverse".equals(source)
-                || "internet_archive".equals(source) || "wikimedia_commons".equals(source)
-                || "apple_preview".equals(source);
+                || "internet_archive".equals(source) || "wikimedia_commons".equals(source);
         if (!supportedSource) return false;
         String address = track.playableUrl();
         if (address == null || address.trim().isEmpty()) return false;
@@ -1975,34 +1968,15 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showAppleCatalogActions(MusicTrack track) {
-        boolean hasPreview = track != null && !track.streamUrl.isEmpty();
-        String[] actions = hasPreview
-                ? new String[]{"Putar preview resmi 30 detik", "Buka lagu penuh di Apple Music"}
-                : new String[]{"Buka lagu di Apple Music"};
-        new AlertDialog.Builder(this)
-                .setTitle(track == null ? "Apple Music" : track.title)
-                .setItems(actions, (dialog, which) -> {
-                    if (hasPreview && which == 0) {
-                        MusicTrack preview = new MusicTrack(
-                                track.id + "-preview", track.title, track.artist, track.album,
-                                track.artworkUrl, track.streamUrl, "apple_preview", track.sourceUrl,
-                                track.durationMs > 0L ? Math.min(track.durationMs, 30000L) : 30000L,
-                                false, "Apple Music · preview resmi", "Preview 30 detik",
-                                "", "Cuplikan resmi; putar lagu penuh melalui Apple Music.");
-                        trackIndex.put(preview.key(), preview);
-                        playTrack(preview, Collections.singletonList(preview));
-                    } else {
-                        try {
-                            if (track != null && !track.sourceUrl.isEmpty()) {
-                                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(track.sourceUrl)));
-                            } else {
-                                toast("Tautan Apple Music tidak tersedia.");
-                            }
-                        } catch (Exception error) {
-                            toast("Apple Music tidak dapat dibuka di perangkat ini.");
-                        }
-                    }
-                }).show();
+        if (track == null || track.sourceUrl == null || track.sourceUrl.trim().isEmpty()) {
+            toast("Tautan lagu Apple Music tidak tersedia.");
+            return;
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(track.sourceUrl)));
+        } catch (Exception error) {
+            toast("Apple Music tidak dapat dibuka di perangkat ini.");
+        }
     }
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
@@ -3167,11 +3141,7 @@ public final class MainActivity extends ComponentActivity {
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
             if ("apple_catalog".equals(track.source)) {
-                details += track.streamUrl.isEmpty()
-                        ? " · Apple Music"
-                        : " · Apple Music · preview 30 detik";
-            } else if ("apple_preview".equals(track.source)) {
-                details += " · preview 30 detik";
+                details += " · Buka di Apple Music";
             }
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
@@ -3301,112 +3271,79 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyrics() {
-        if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
-        MusicTrack track = currentTrack;
-        if ("apple_preview".equals(track.source)) {
-            toast("Lirik tidak tersedia untuk preview 30 detik.");
+        if (currentTrack == null) {
+            toast("Putar lagu terlebih dahulu.");
             return;
         }
-        LyricsSource.LyricsResult cached = catalogLyricsCache.get(track.key());
-        if (cached != null && cached.hasLyrics()) {
-            showLyricsDialog(track, cached);
+        MusicTrack track = currentTrack;
+        if (!isNativePlayableTrack(track)) {
+            toast("AI Lyrics hanya dapat membaca audio yang sedang diputar di pemutar ARYANZZ.");
             return;
         }
         if (controller == null || !controller.isPlaying()) {
-            toast("Putar lagu terlebih dahulu untuk mencari lirik.");
+            toast("Putar lagu terlebih dahulu untuk memulai AI Lyrics.");
             return;
         }
         if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
-            toast("AI Lyrics sedang mendengarkan dan menganalisis lagu.");
+            toast("AI sedang menganalisis lagu yang sedang diputar.");
             return;
         }
-        String key = track.key();
-        if (lyricsLookupInFlight.contains(key)) {
-            lyricsManualRequests.add(key);
-            toast("Sedang mencari lirik dari katalog. AI akan menjadi cadangan jika tidak ditemukan.");
-            return;
-        }
-        if (lyricsCatalogLookups.contains(key)) {
-            requestAiLyricsFallback(track);
-            return;
-        }
-        lyricsManualRequests.add(key);
-        toast("Mencari lirik tersinkronisasi…");
-        lookupCatalogLyrics(track, false);
-    }
-
-    private void lookupCatalogLyrics(MusicTrack track, boolean autoOpen) {
-        if (track == null || "apple_preview".equals(track.source)) return;
-        String key = track.key();
-        LyricsSource.LyricsResult cached = catalogLyricsCache.get(key);
-        if (cached != null) {
-            if (autoOpen && lyricsAutoOpen && currentTrack != null
-                    && key.equals(currentTrack.key())) {
-                showLyricsDialog(track, cached);
-            }
-            return;
-        }
-        if (!lyricsCatalogLookups.add(key)) return;
-        lyricsLookupInFlight.add(key);
-        try {
-            io.execute(() -> {
-                LyricsSource.LyricsResult result = null;
-                Exception failure = null;
-                try {
-                    result = LyricsSource.findCatalogLyrics(track);
-                } catch (Exception error) {
-                    failure = error;
-                    Log.w(TAG, "LRCLIB catalogue lookup failed for " + track.title, error);
-                }
-                LyricsSource.LyricsResult finalResult = result;
-                Exception finalFailure = failure;
-                main.post(() -> {
-                    lyricsLookupInFlight.remove(key);
-                    if (finalResult != null && finalResult.hasLyrics()) {
-                        catalogLyricsCache.put(key, finalResult);
-                    }
-                    boolean manualRequest = lyricsManualRequests.remove(key);
-                    if (currentTrack == null || !key.equals(currentTrack.key())) return;
-                    if (finalResult != null && finalResult.hasLyrics()) {
-                        if (manualRequest || (autoOpen && lyricsAutoOpen)) {
-                            showLyricsDialog(track, finalResult);
-                        }
-                    } else {
-                        if (finalFailure != null) {
-                            Log.w(TAG, "No catalogue lyrics for " + track.title, finalFailure);
-                        }
-                        if (manualRequest) requestAiLyricsFallback(track);
-                    }
-                });
-            });
-        } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            lyricsLookupInFlight.remove(key);
-            lyricsManualRequests.remove(key);
-            Log.w(TAG, "Lyrics lookup skipped because the activity is shutting down.", rejected);
-        }
+        requestAiLyricsFallback(track);
     }
 
     private void requestAiLyricsFallback(MusicTrack track) {
-        if (track == null || controller == null || !controller.isPlaying()) {
-            toast("Putar lagu untuk mencoba AI Lyrics.");
-            return;
-        }
-        if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
-            toast("AI Lyrics sedang berjalan.");
+        if (track == null || !isNativePlayableTrack(track)
+                || controller == null || !controller.isPlaying()) {
+            toast("Putar lagu penuh di pemutar ARYANZZ untuk menggunakan AI Lyrics.");
             return;
         }
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
-            new AlertDialog.Builder(this).setTitle("Analisis audio AI")
-                    .setMessage("Lirik tidak ditemukan di katalog. Jika kamu setuju, AI akan menganalisis cuplikan audio 15 detik dari pemutaran untuk memverifikasi kecocokan lirik. Audio hanya disimpan sementara di memori, tidak memakai mikrofon, dan tidak ditulis ke file.")
-                    .setPositiveButton("Setuju & lanjutkan", (dialog, which) -> {
-                        privacy.edit().putBoolean("ai_lyrics_audio_consent", true).apply();
-                        startAiLyricsListeningSession(track);
-                    })
-                    .setNegativeButton("Batal", null).show();
+            showAiLyricsConsentDialog(track, false);
             return;
         }
         startAiLyricsListeningSession(track);
+    }
+
+    private void maybeStartAutomaticAiLyrics(MusicTrack track) {
+        if (!lyricsAutoOpen || track == null || !isNativePlayableTrack(track)
+                || controller == null || !controller.isPlaying()
+                || aiListeningDialog != null
+                || MusicAudioCaptureProcessor.isCaptureSessionActive()) return;
+        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
+            showAiLyricsConsentDialog(track, true);
+            return;
+        }
+        startAiLyricsListeningSession(track);
+    }
+
+    private void showAiLyricsConsentDialog(MusicTrack track, boolean automatic) {
+        if (aiConsentDialog != null && aiConsentDialog.isShowing()) return;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("AI Lyrics · persetujuan audio")
+                .setMessage("Setelah 15 detik pemutaran, ARYANZZ mengirim cuplikan audio yang sedang diputar ke AI untuk memeriksa kecocokan vokal dengan lirik lagu. Audio hanya diproses sementara, tidak memakai mikrofon, dan tidak disimpan sebagai file. AI Lyrics memeriksa lagu yang sudah diketahui pemutar; fitur ini bukan pengenal judul lagu dari audio mentah.")
+                .setPositiveButton("Setuju & aktifkan", (ignored, which) -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("ai_lyrics_audio_consent", true).apply();
+                    MusicTrack active = currentTrack == null ? track : currentTrack;
+                    if (active != null && controller != null && controller.isPlaying()
+                            && isNativePlayableTrack(active)) {
+                        startAiLyricsListeningSession(active);
+                    }
+                })
+                .setNegativeButton("Nanti", (ignored, which) -> {
+                    if (automatic) {
+                        lyricsAutoOpen = false;
+                        persistAppearance();
+                    }
+                })
+                .create();
+        aiConsentDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (aiConsentDialog == dialog) aiConsentDialog = null;
+        });
+        dialog.show();
     }
 
     private void startAiLyricsListeningSession(MusicTrack track) {
@@ -3477,7 +3414,7 @@ public final class MainActivity extends ComponentActivity {
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
         long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
         long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
-        aiListeningDialog.setMessage("AI sedang menganalisis 15 detik audio, mengenali vokal, lalu mencocokkan lirik dan identitas artis…");
+        aiListeningDialog.setMessage("AI sedang memeriksa 15 detik audio dan mencocokkan vokal dengan lirik lagu yang sedang diputar…");
         io.execute(() -> {
             LyricsSource.LyricsResult result = null;
             Exception failure = null;
@@ -4395,7 +4332,6 @@ public final class MainActivity extends ComponentActivity {
         if ("internet_archive".equals(source)) return "Internet Archive";
         if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";
         if ("apple_catalog".equals(source)) return "Apple Music";
-        if ("apple_preview".equals(source)) return "Apple Music · Preview 30 detik";
         if ("shazam_chart".equals(source)) return "Shazam Charts";
         if ("local".equals(source)) return "Perangkat";
         return "URL";
