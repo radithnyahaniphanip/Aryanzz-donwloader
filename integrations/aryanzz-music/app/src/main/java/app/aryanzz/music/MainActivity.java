@@ -2606,23 +2606,36 @@ public final class MainActivity extends ComponentActivity {
         MusicTrack track = currentTrack;
         byte[] audioWav = MusicAudioCaptureProcessor.snapshotWav(10);
         if (audioWav == null) {
-            int seconds = MusicAudioCaptureProcessor.capturedSeconds();
             new AlertDialog.Builder(this).setTitle("AI Lyrics")
                     .setMessage("AI perlu mendengar sedikitnya 6 detik audio yang baru diputar. "
                             + "Putar lagu selama beberapa detik, tunggu bagian vokal terdengar, lalu tekan AI Lyrics lagi. "
-                            + "Cuplikan audio singkat dikirim ke Cloudflare AI untuk pengenalan; tidak memakai mikrofon dan tidak disimpan sebagai file.")
+                            + "Tidak memakai mikrofon.")
                     .setPositiveButton("Coba lagi", (dialog, which) -> showLyrics())
                     .setNegativeButton("Tutup", null).show();
             return;
         }
 
+        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
+            new AlertDialog.Builder(this).setTitle("Analisis audio AI")
+                    .setMessage("Saat AI Lyrics digunakan, cuplikan sekitar 10 detik dari audio yang sedang diputar dikirim ke Cloudflare Workers AI untuk mengenali vokal dan mencocokkannya dengan katalog lirik. Aplikasi tidak meminta akses mikrofon dan tidak menyimpan cuplikan sebagai file permanen.")
+                    .setPositiveButton("Setuju & lanjutkan", (dialog, which) -> {
+                        privacy.edit().putBoolean("ai_lyrics_audio_consent", true).apply();
+                        showLyrics();
+                    })
+                    .setNegativeButton("Batal", null).show();
+            return;
+        }
+
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
+        long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(10);
+        long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
         toast("AI Lyrics sedang mencocokkan vokal dengan katalog…");
         io.execute(() -> {
             LyricsSource.LyricsResult result = null;
             String failure = "";
             try {
-                result = LyricsSource.findWithAi(track, audioWav, positionMs);
+                result = LyricsSource.findWithAi(track, audioWav, sampleStartMs);
                 if (result == null || !result.hasLyrics()) {
                     failure = "AI belum menemukan lirik yang cocok untuk rekaman ini.";
                 }
