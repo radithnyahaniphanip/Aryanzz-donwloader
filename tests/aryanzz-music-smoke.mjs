@@ -228,7 +228,11 @@ assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
 assert.ok(main.includes("AI Lyrics · cocokkan audio dan lirik"));
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
-assert.ok(audioCapture.includes("extends BaseAudioProcessor"));
+assert.ok(audioCapture.includes("implements AudioProcessor"));
+assert.ok(audioCapture.includes("inputBuffer.slice()")
+  && audioCapture.includes("inputBuffer.position(inputBuffer.limit())")
+  && !audioCapture.includes("output.put(inputBuffer)"),
+ "Audio capture must be a zero-copy pass-through and must never copy a buffer onto itself.");
 assert.ok(audioCapture.includes("TARGET_SAMPLE_RATE = 16000") && audioCapture.includes("RING_SECONDS = 12"));
 assert.ok(audioCapture.includes("snapshotWav")
   && audioCapture.includes("new byte[]{'R','I','F','F'}")
