@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const endpoint = new URL("https://archive.org/advancedsearch.php");
-const query = 'mediatype:audio AND licenseurl:http* AND (title:"instrumental music" OR creator:"instrumental music" OR subject:"instrumental music")';
+const query = 'mediatype:audio AND licenseurl:http* AND NOT collection:librivox* AND NOT collection:audio_book* AND NOT collection:podcast* AND (title:"instrumental music" OR creator:"instrumental music" OR subject:"instrumental music")';
 endpoint.searchParams.set("q", query);
 for (const field of ["identifier", "title", "creator", "licenseurl", "collection", "subject", "access-restricted-item"]) {
   endpoint.searchParams.append("fl[]", field);
