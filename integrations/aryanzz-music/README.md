@@ -1,6 +1,6 @@
 # ARYANZZ Music
 
-ARYANZZ Music is an Android-first music player with a native Media3 playback engine, an in-app official-provider player, private library, playlists, favorites, synchronized lyrics, and per-track artwork.
+ARYANZZ Music is an Android-first music player with one native Media3 playback engine for local and supported direct-stream audio, a private library, playlists, favorites, synchronized lyrics, and per-track artwork.
 
 ## Discovery and playback
 
