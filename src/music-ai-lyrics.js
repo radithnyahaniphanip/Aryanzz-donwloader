@@ -363,7 +363,7 @@ export async function handleMusicAiLyrics(request, env, { fetcher = fetch } = {}
   if (!candidate) {
     return respond({
       ok: false,
-      error: "AI mengenali vokal, tetapi lirik resmi yang cocok belum tersedia di katalog."
+      error: "AI mengenali vokal, tetapi lirik katalog yang cocok belum tersedia."
     }, 404);
   }
 
