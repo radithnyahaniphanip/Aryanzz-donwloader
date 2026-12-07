@@ -71,7 +71,8 @@ assert.ok(main.includes("List<MediaItem> replacementQueue") && main.includes("co
   "A source fallback must preserve the rest of the user's playback queue.");
 assert.ok(main.includes("showProviderIntegrationInfo"));
 assert.ok(main.includes("ProviderPlaybackRegistry.playbackRequirement(track.source)"));
-assert.ok(main.includes('addProfileAction(view, "♫", "Layanan streaming"'));
+assert.ok(!main.includes('addProfileAction(view, "♫", "Layanan streaming"'),
+  "The obsolete Layanan streaming settings row must be removed.");
 assert.ok(main.includes("int artworkHeight = screenHeightDp < 720f ? 205 : 245"));
 assert.ok(!main.includes("nowPlayingArtwork.animate") && !main.includes("artworkRotation"), "Keep album artwork still while audio visualizers animate.");
 assert.ok(main.includes("private void animatePageTree(View view, int[] order, int depth)")
@@ -134,9 +135,17 @@ assert.ok(main.includes("if (!isNativePlayableTrack(track)) {"),
 assert.ok(main.includes("if (!isNativePlayableTrack(item)) continue;"),
   "Metadata-only catalogue entries must never enter the native Media3 queue.");
 assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
-assert.ok(main.includes("return isNativePlayableTrack(track)"));
-assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
-assert.ok(!main.includes("AppleMusicSource.search"), "Apple catalogue metadata must not be exposed as a playable search result.");
+assert.ok(main.includes("if (isNativePlayableTrack(track)) return true;"));
+assert.ok(main.includes('"youtube_music".equals(track.source)')
+  && main.includes('"apple_catalog".equals(track.source)'));
+assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"),
+  "YouTube catalogue metadata must be listed as individual songs, not mixed collection results.");
+assert.ok(main.includes("YouTubeMusicSource.searchSongs(query.trim(), 50)")
+  && main.includes("AppleMusicSource.search(query.trim(), 50)"),
+  "Search must include Indonesian YouTube Music and Apple Music catalogue results.");
+assert.ok(main.includes("openDiscoveryTrack(track)")
+  && main.includes("Intent.ACTION_VIEW"),
+  "Metadata-only results must open their official provider and never masquerade as native streams.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(shazam.includes("asDiscoveryTracks"));
 assert.ok(shazam.includes('track.artworkUrl, "", "shazam_chart"'),
@@ -160,9 +169,9 @@ assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-se
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
-assert.ok(main.includes("completedSources[0] >= 4"));
-assert.ok(main.includes("if (completedSources[0] >= 4 && searchResults.isEmpty())"));
-assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
+assert.ok(main.includes("completedSources[0] >= 6"));
+assert.ok(main.includes("if (completedSources[0] >= 6 && searchResults.isEmpty())"));
+assert.ok(main.includes("Hasil musik & versi tersedia"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"DJ Remix", "DJ remix"}'));
 assert.ok(main.includes('{"DJ Set", "DJ set"}'));
@@ -184,7 +193,7 @@ assert.ok(main.includes('{"Hardstyle", "hardstyle DJ mix"}'));
 assert.ok(main.includes('{"Drum & Bass", "drum and bass DJ mix"}'));
 assert.ok(main.includes('{"Dubstep", "dubstep remix"}'));
 assert.ok(main.includes('{"DJ Mashup", "DJ mashup"}'));
-assert.ok(main.includes('serifText("Hasil yang bisa diputar di ARYANZZ", 19, TEXT, true)')
+assert.ok(main.includes('serifText("Hasil musik & versi tersedia", 19, TEXT, true)')
   && main.includes("addSearchGenreChips(view)"),
   "The search screen must keep native-playable results and genre discovery visible.");
 assert.ok(main.includes('if (searchQuery.isEmpty()) {'));
@@ -199,7 +208,7 @@ assert.ok(main.includes('Uri.encode(query)') && main.includes('&limit=40&sort_me
 assert.ok(main.includes('OpenverseSource.search(query, 20)'));
 assert.ok(main.includes('ArchiveSource.search("DJ remix", 10)'));
 assert.ok(main.includes('if (!exists && djMixes.size() < 300) djMixes.add(track)'));
-assert.ok(main.includes('completedSources.incrementAndGet() >= 5) djMixesLoadComplete = true'));
+assert.ok(main.includes('completedSources.incrementAndGet() >= 6) djMixesLoadComplete = true'));
 assert.ok(main.includes('Math.min(20, djMixes.size())')
   && main.includes('selectedCollectionTitle = "DJ & Remix · " + djMixes.size() + " track"'),
   "The home DJ & Remix shelf must show a bounded playable preview and expose the full collection.");
@@ -211,20 +220,21 @@ assert.ok(main.includes("private void publishDjMixes"));
 assert.ok(main.includes('addSection(pageView, "Liked Music", "Lihat semua"'));
 assert.ok(main.includes('addSection(pageView, "Speed dial", "Putar cepat"'));
 assert.ok(main.includes('addSection(pageView, "Trending playlists", "Playlist saya"'));
-assert.ok(main.includes('addSection(pageView, "All Time Hits", "Charts"'));
+assert.ok(main.includes('addSection(pageView, "Teratas · Indonesia", "Charts"'));
 assert.ok(main.includes('addSection(pageView, "Mood & Genre", "Jelajahi"'));
 assert.ok(main.includes('serifText("DJ & Remix", 22, TEXT, false)'));
 assert.ok(main.includes('private int accentColor = ACCENT;'),
   "The persisted Auralys accent must initialize from the default burnt-orange theme.");
 assert.ok(main.includes("private void addTrackShelf"));
-assert.ok(main.includes("if (isNativePlayableTrack(track)) cards.addView(horizontalTrackCard(track, queue)"));
+assert.ok(main.includes("if (isDisplayableTrack(track)) cards.addView(horizontalTrackCard(track, queue)"));
 
 assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"));
-assert.ok(main.includes("return isNativePlayableTrack(track)"));
-assert.ok(main.includes("completedSources.incrementAndGet() >= 3"));
-assert.ok(!main.includes("YouTubeMusicSource.trending()"));
+assert.ok(main.includes("if (isNativePlayableTrack(track)) return true;"));
+assert.ok(main.includes("completedSources.incrementAndGet() >= 4"));
+assert.ok(main.includes("YouTubeMusicSource.trending()")
+  && main.includes("AppleMusicSource.topCharts(50)"));
 assert.ok(!main.includes('serifText("Album & playlist"'));
-assert.ok(main.includes("Mencari lagu yang dapat diputar di dalam ARYANZZ"));
+assert.ok(main.includes("Mencari lagu Indonesia, remix, dan katalog musik…"));
 assert.ok(main.includes("Mencari versi yang bisa diputar langsung"));
 assert.ok(main.includes("Belum ada versi stream langsung yang cocok"));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
