@@ -53,7 +53,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cleanup-public-apk-artifacts:
+    if: >-
+      github.repository_visibility == 'public' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Delete existing public ARYANZZ Music APK artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          artifact_ids="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk") | .id')"
+          if [ -n "$artifact_ids" ]; then
+            while IFS= read -r artifact_id; do
+              [ -n "$artifact_id" ] || continue
+              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
+              echo "Deleted public APK artifact $artifact_id"
+            done <<EOF
+          $artifact_ids
+          EOF
+          fi
+
   build-and-emulator-qa:
+    needs: cleanup-public-apk-artifacts
+    if: >-
+      always() &&
+      (needs.cleanup-public-apk-artifacts.result == 'success' ||
+       needs.cleanup-public-apk-artifacts.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -210,25 +240,6 @@ jobs:
           path: build-artifacts/aryanzz-music.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Remove APK artifacts from public repository
-        if: >-
-          github.repository_visibility == 'public' &&
-          (github.event_name != 'pull_request' ||
-           github.event.pull_request.head.repo.full_name == github.repository)
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          artifact_ids="$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "aryanzz-music-release-apk" or .name == "aryanzz-music-debug-apk") | .id')"
-          if [ -n "$artifact_ids" ]; then
-            while IFS= read -r artifact_id; do
-              [ -n "$artifact_id" ] || continue
-              gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id"
-              echo "Removed public APK artifact $artifact_id"
-            done <<EOF
-          $artifact_ids
-          EOF
-          fi
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
