@@ -1789,7 +1789,18 @@ public final class MainActivity extends ComponentActivity {
                 }
                 trackIndex.put(fallback.key(), fallback);
                 currentTrack = fallback;
-                controller.setMediaItem(fallback.toMediaItem());
+                int failedIndex = controller.getCurrentMediaItemIndex();
+                List<MediaItem> replacementQueue = new ArrayList<>();
+                for (int i = 0; i < controller.getMediaItemCount(); i++) {
+                    replacementQueue.add(i == failedIndex
+                            ? fallback.toMediaItem()
+                            : controller.getMediaItemAt(i));
+                }
+                if (failedIndex >= 0 && failedIndex < replacementQueue.size()) {
+                    controller.setMediaItems(replacementQueue, failedIndex, 0L);
+                } else {
+                    controller.setMediaItem(fallback.toMediaItem());
+                }
                 controller.prepare();
                 controller.play();
                 addHistory(fallback);
