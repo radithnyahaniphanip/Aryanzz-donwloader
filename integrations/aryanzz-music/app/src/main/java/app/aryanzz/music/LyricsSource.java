@@ -11,6 +11,7 @@ import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -30,6 +31,9 @@ import java.util.regex.Pattern;
 public final class LyricsSource {
     private static final String AI_ENDPOINT =
             BuildConfig.MUSIC_API_BASE_URL + "/api/music/lyrics-ai";
+    private static final String LRCLIB_ENDPOINT = "https://lrclib.net/api/";
+    private static final int CATALOG_CONNECT_TIMEOUT_MS = 8000;
+    private static final int CATALOG_READ_TIMEOUT_MS = 10000;
     private static final int CONNECT_TIMEOUT_MS = 10000;
     private static final int READ_TIMEOUT_MS = 45000;
     private static final int MAX_RESPONSE_CHARS = 1_000_000;
@@ -60,6 +64,149 @@ public final class LyricsSource {
         } catch (Exception ignored) {
             return 10000L;
         }
+    }
+
+    /**
+     * Finds an exact metadata match before requesting audio analysis. This is the
+     * fast path used by the synchronized lyrics screen; it never guesses a remix
+     * from the original recording.
+     */
+    public static LyricsResult findByMetadata(MusicTrack track) throws Exception {
+        if (track == null || track.title.trim().isEmpty()
+                || track.artist.trim().isEmpty()) return null;
+
+        Uri.Builder exactUrl = Uri.parse(LRCLIB_ENDPOINT + "get").buildUpon()
+                .appendQueryParameter("track_name", track.title)
+                .appendQueryParameter("artist_name", track.artist);
+        if (!track.album.trim().isEmpty()) {
+            exactUrl.appendQueryParameter("album_name", track.album);
+        }
+        if (track.durationMs > 0L) {
+            exactUrl.appendQueryParameter("duration",
+                    String.valueOf(Math.round(track.durationMs / 1000.0d)));
+        }
+
+        JSONObject exact = fetchCatalogRecord(exactUrl.build().toString());
+        if (isExactCatalogMatch(track, exact)) return toCatalogLyrics(exact);
+
+        Uri.Builder searchUrl = Uri.parse(LRCLIB_ENDPOINT + "search").buildUpon()
+                .appendQueryParameter("q", track.title + " " + track.artist);
+        JSONArray results = fetchCatalogResults(searchUrl.build().toString());
+        JSONObject best = null;
+        long bestDurationDelta = Long.MAX_VALUE;
+        if (results != null) {
+            for (int i = 0; i < results.length(); i++) {
+                JSONObject candidate = results.optJSONObject(i);
+                if (!isExactCatalogMatch(track, candidate)) continue;
+                long candidateDuration = Math.max(0L, candidate.optLong("duration", 0L)) * 1000L;
+                long delta = track.durationMs > 0L && candidateDuration > 0L
+                        ? Math.abs(track.durationMs - candidateDuration) : Long.MAX_VALUE - 1L;
+                if (best == null || delta < bestDurationDelta
+                        || (delta == bestDurationDelta
+                        && !candidate.optString("syncedLyrics", "").trim().isEmpty()
+                        && best.optString("syncedLyrics", "").trim().isEmpty())) {
+                    best = candidate;
+                    bestDurationDelta = delta;
+                }
+            }
+        }
+        return best == null ? null : toCatalogLyrics(best);
+    }
+
+    private static JSONObject fetchCatalogRecord(String address) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(CATALOG_CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(CATALOG_READ_TIMEOUT_MS);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Lrclib-Client", "ARYANZZ-Music/2.2");
+        try {
+            int status = connection.getResponseCode();
+            if (status == 404) return null;
+            if (status < 200 || status >= 300) {
+                throw new IOException("Katalog LRCLIB tidak tersedia (HTTP " + status + ").");
+            }
+            return new JSONObject(readCatalogBody(connection.getInputStream()));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static JSONArray fetchCatalogResults(String address) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(CATALOG_CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(CATALOG_READ_TIMEOUT_MS);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("Lrclib-Client", "ARYANZZ-Music/2.2");
+        try {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new IOException("Pencarian lirik LRCLIB gagal (HTTP " + status + ").");
+            }
+            return new JSONArray(readCatalogBody(connection.getInputStream()));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static String readCatalogBody(InputStream stream) throws IOException {
+        StringBuilder body = new StringBuilder();
+        try (InputStream input = stream;
+             BufferedReader reader = new BufferedReader(
+                     new InputStreamReader(input, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                body.append(line);
+                if (body.length() > MAX_RESPONSE_CHARS) {
+                    throw new IOException("Respons katalog lirik terlalu besar.");
+                }
+            }
+        }
+        return body.toString();
+    }
+
+    private static boolean isExactCatalogMatch(MusicTrack track, JSONObject item) {
+        if (item == null) return false;
+        String title = normalizeMetadata(item.optString("trackName", ""));
+        String wantedTitle = normalizeMetadata(track.title);
+        String artist = normalizeMetadata(item.optString("artistName", ""));
+        String wantedArtist = normalizeMetadata(track.artist);
+        if (title.isEmpty() || !title.equals(wantedTitle)
+                || artist.isEmpty() || !artist.equals(wantedArtist)) return false;
+        if (item.optString("syncedLyrics", "").trim().isEmpty()
+                && item.optString("plainLyrics", "").trim().isEmpty()) return false;
+        long itemDurationMs = Math.max(0L, item.optLong("duration", 0L)) * 1000L;
+        return track.durationMs <= 0L || itemDurationMs <= 0L
+                || Math.abs(track.durationMs - itemDurationMs) <= 12000L;
+    }
+
+    private static String normalizeMetadata(String value) {
+        String clean = Normalizer.normalize(value == null ? "" : value,
+                Normalizer.Form.NFKD).toLowerCase(Locale.ROOT)
+                .replaceAll("\\p{M}+", "")
+                .replaceAll("\\s*\\((?:feat\\.?|ft\\.?)[^)]*\\)", " ")
+                .replaceAll("\\s*\\[(?:feat\\.?|ft\\.?)[^]]*\\]", " ")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim();
+        return clean.replaceAll("\\s+", " ");
+    }
+
+    private static LyricsResult toCatalogLyrics(JSONObject item) {
+        String synced = item.optString("syncedLyrics", "");
+        String plain = item.optString("plainLyrics", "");
+        String note = synced.trim().isEmpty()
+                ? "Lirik ditemukan, tetapi sumber belum menyediakan timestamp sinkron."
+                : "";
+        return new LyricsResult(
+                item.optString("trackName", ""),
+                item.optString("artistName", ""),
+                synced, plain,
+                Math.max(0L, item.optLong("duration", 0L)) * 1000L,
+                "LRCLIB", note, true, 0,
+                synced.trim().isEmpty() ? "plain" : "provider", 0L);
     }
 
     public static LyricsResult findWithAi(MusicTrack track, byte[] audioWav,
