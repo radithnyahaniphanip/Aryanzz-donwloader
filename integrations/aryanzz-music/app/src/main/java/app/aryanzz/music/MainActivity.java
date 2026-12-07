@@ -2078,8 +2078,8 @@ public final class MainActivity extends ComponentActivity {
         AtomicInteger completedTrendingSources = new AtomicInteger(0);
         AtomicInteger completedDjSources = new AtomicInteger(0);
 
-        // The "Populer" shelf is strictly native-playable. Metadata-only Apple/YouTube
-        // catalogue results are intentionally excluded instead of being mislabeled as playable.
+        // The home chart combines native-playable tracks with clearly labeled discovery-only
+        // Apple/YouTube catalogue metadata. Metadata entries open their official source.
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
             try { result.addAll(fetchAudius("/tracks/trending?limit=30")); }
@@ -2110,7 +2110,7 @@ public final class MainActivity extends ComponentActivity {
         });
 
         // Search multiple DJ sub-genres instead of relying on only two broad queries.
-        // Three independent batches keep the requests parallel without flooding Audius.
+        // Parallel source batches keep discovery responsive without flooding Audius.
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
             String[] queries = {"DJ remix", "DJ mix", "DJ set", "DJ mashup", "DJ Indonesia remix"};
