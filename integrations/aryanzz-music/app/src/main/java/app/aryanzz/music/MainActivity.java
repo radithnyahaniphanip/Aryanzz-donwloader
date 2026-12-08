@@ -688,6 +688,7 @@ public final class MainActivity extends ComponentActivity {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             try {
                 controller = controllerFuture.get();
+                Log.i(TAG, "Playback controller connected; pendingTrack=" + (pendingTrack != null));
                 controller.addListener(playerListener);
                 if (pendingTrack == null) {
                     restorePlaybackQueueIfEmpty();
@@ -703,6 +704,7 @@ public final class MainActivity extends ComponentActivity {
                     playTrack(track, queue);
                 }
             } catch (Exception e) {
+                Log.e(TAG, "Playback controller connection failed.", e);
                 if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
                     toast("Pemutar belum dapat disiapkan. Coba buka ulang aplikasi.");
                 }
@@ -3037,6 +3039,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        Log.i(TAG, "Track row tapped source=" + track.source + " key=" + track.key()
+                + " nativePlayable=" + isNativePlayableTrack(track)
+                + " controllerReady=" + (controller != null));
         if ("apple_catalog".equals(track.source)) {
             showAppleCatalogActions(track);
         } else if ("shazam_chart".equals(track.source)) {
@@ -3557,6 +3562,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        Log.i(TAG, "playTrack invoked source=" + track.source + " key=" + track.key()
+                + " controllerReady=" + (controller != null));
         // A deliberate user retry is a new playback attempt, not a continuation of the old failure.
         playbackFallbackAttempted.remove(track.key());
         if (!isNativePlayableTrack(track)) {
@@ -3564,6 +3571,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (controller == null) {
+            Log.w(TAG, "Playback controller is not ready; retaining selected track as pending.");
             pendingTrack = track;
             pendingQueue = queue == null ? Collections.singletonList(track) : new ArrayList<>(queue);
             toast("Menyiapkan pemutar…");
