@@ -115,7 +115,9 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsBetterLyricsEnabled = true;
     private boolean lyricsLrclibEnabled = true;
     private boolean lyricsKuGouEnabled = true;
-    private String lyricsProviderOrder = "BetterLyrics,LRCLIB,KuGou";
+    private boolean lyricsLyricsPlusEnabled = true;
+    private boolean lyricsPaxsenixEnabled = true;
+    private String lyricsProviderOrder = "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix";
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
@@ -597,7 +599,10 @@ public final class MainActivity extends ComponentActivity {
         lyricsBetterLyricsEnabled = prefs.getBoolean("lyrics_provider_betterlyrics", true);
         lyricsLrclibEnabled = prefs.getBoolean("lyrics_provider_lrclib", true);
         lyricsKuGouEnabled = prefs.getBoolean("lyrics_provider_kugou", true);
-        lyricsProviderOrder = prefs.getString("lyrics_provider_order", "BetterLyrics,LRCLIB,KuGou");
+        lyricsLyricsPlusEnabled = prefs.getBoolean("lyrics_provider_lyricsplus", true);
+        lyricsPaxsenixEnabled = prefs.getBoolean("lyrics_provider_paxsenix", true);
+        lyricsProviderOrder = prefs.getString("lyrics_provider_order",
+                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix");
         saveSearchHistory = prefs.getBoolean("save_search_history", true);
         playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
         playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
@@ -628,6 +633,8 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_provider_betterlyrics", lyricsBetterLyricsEnabled)
                 .putBoolean("lyrics_provider_lrclib", lyricsLrclibEnabled)
                 .putBoolean("lyrics_provider_kugou", lyricsKuGouEnabled)
+                .putBoolean("lyrics_provider_lyricsplus", lyricsLyricsPlusEnabled)
+                .putBoolean("lyrics_provider_paxsenix", lyricsPaxsenixEnabled)
                 .putString("lyrics_provider_order", lyricsProviderOrder)
                 .putBoolean("save_search_history", saveSearchHistory)
                 .putFloat("playback_speed", playbackSpeed)
@@ -2082,12 +2089,14 @@ public final class MainActivity extends ComponentActivity {
                 "Better Lyrics",
                 "LRCLIB",
                 "KuGou",
+                "LyricsPlus",
+                "Paxsenix",
                 "Sorot kata per kata jika timestamp tersedia"
         };
         boolean[] checked = {
                 lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
                 lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled,
-                lyricsWordHighlightEnabled
+                lyricsLyricsPlusEnabled, lyricsPaxsenixEnabled, lyricsWordHighlightEnabled
         };
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
@@ -2097,7 +2106,9 @@ public final class MainActivity extends ComponentActivity {
                     else if (which == 3) lyricsBetterLyricsEnabled = enabled;
                     else if (which == 4) lyricsLrclibEnabled = enabled;
                     else if (which == 5) lyricsKuGouEnabled = enabled;
-                    else if (which == 6) lyricsWordHighlightEnabled = enabled;
+                    else if (which == 6) lyricsLyricsPlusEnabled = enabled;
+                    else if (which == 7) lyricsPaxsenixEnabled = enabled;
+                    else if (which == 8) lyricsWordHighlightEnabled = enabled;
                     persistAppearance();
                 })
                 .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -2110,14 +2121,18 @@ public final class MainActivity extends ComponentActivity {
 
     private void showLyricsProviderOrderDialog() {
         String[] labels = {
-                "Better Lyrics → LRCLIB → KuGou",
-                "LRCLIB → Better Lyrics → KuGou",
-                "KuGou → Better Lyrics → LRCLIB"
+                "Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix",
+                "LRCLIB → Better Lyrics → LyricsPlus → KuGou → Paxsenix",
+                "LyricsPlus → Better Lyrics → LRCLIB → KuGou → Paxsenix",
+                "KuGou → Better Lyrics → LRCLIB → LyricsPlus → Paxsenix",
+                "Paxsenix → Better Lyrics → LRCLIB → LyricsPlus → KuGou"
         };
         String[] orders = {
-                "BetterLyrics,LRCLIB,KuGou",
-                "LRCLIB,BetterLyrics,KuGou",
-                "KuGou,BetterLyrics,LRCLIB"
+                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix",
+                "LRCLIB,BetterLyrics,LyricsPlus,KuGou,Paxsenix",
+                "LyricsPlus,BetterLyrics,LRCLIB,KuGou,Paxsenix",
+                "KuGou,BetterLyrics,LRCLIB,LyricsPlus,Paxsenix",
+                "Paxsenix,BetterLyrics,LRCLIB,LyricsPlus,KuGou"
         };
         int selected = 0;
         for (int i = 0; i < orders.length; i++) {
@@ -2144,10 +2159,16 @@ public final class MainActivity extends ComponentActivity {
                     && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
             else if ("KuGou".equalsIgnoreCase(value) && lyricsKuGouEnabled
                     && !enabled.contains("KuGou")) enabled.add("KuGou");
+            else if ("LyricsPlus".equalsIgnoreCase(value) && lyricsLyricsPlusEnabled
+                    && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
+            else if ("Paxsenix".equalsIgnoreCase(value) && lyricsPaxsenixEnabled
+                    && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
         }
         if (lyricsBetterLyricsEnabled && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
         if (lyricsLrclibEnabled && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
+        if (lyricsLyricsPlusEnabled && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
         if (lyricsKuGouEnabled && !enabled.contains("KuGou")) enabled.add("KuGou");
+        if (lyricsPaxsenixEnabled && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
         return enabled;
     }
 
