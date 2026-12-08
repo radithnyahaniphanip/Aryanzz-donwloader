@@ -55,9 +55,16 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Casting | Google Cast integration | Missing | Requires an authorized Cast SDK route and device testing |
 | Content controls | Explicit-content, video-song and YouTube Shorts filters; country/language preferences | Partial | ARYANZZ discovery has provider/source filters but not the full preference/filter set |
 
+## Incremental refactor progress
+
+- **Completed:** extracted app-private JSON library persistence into `MusicLibraryStore`. `MainActivity` now delegates loading and saving of library tracks, favorites, listening history, search history, manual lyrics and playlists.
+- **Compatibility:** the existing JSON keys and value shapes are preserved; this refactor does not require a user-data migration.
+- **Regression coverage:** the Android source smoke test checks the delegation boundary, preserved JSON fields and the ten-query search-history cap.
+- **Still outstanding:** catalogue/search orchestration, screen navigation/rendering, audio effects and lyrics presentation remain in `MainActivity`. The extraction is intentionally incremental; no claim of a complete architectural rewrite is made.
+
 ## Implementation order
 
-1. **Local data portability and library foundations:** backup/restore, basic CSV/M3U import/export, background play-time tracking, top lists and text recap are implemented; next are visual recap stories and deeper library metadata.
+1. **Architecture and local data foundations:** the JSON persistence boundary is now extracted into MusicLibraryStore without changing the on-device schema. Next, extract catalogue/search orchestration and audio-effects control from MainActivity; then continue with deeper library metadata and visual recap stories.
 2. **Playback parity:** persistent queue/shuffle, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
 3. **Content:** podcast subscriptions/episodes, broadened offline/cache management for authorized sources, multi-provider lyrics, translation/romanization, word timing and lyrics sharing.
 4. **Integrations and Android surfaces:** Last.fm, supported Discord OAuth/RPC, a first-party Listen Together backend, Android Auto, Google Cast, home-screen widgets, recognition tile and optional Dynamic Island-style overlay.
