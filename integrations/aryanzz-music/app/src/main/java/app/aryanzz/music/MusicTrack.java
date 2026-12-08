@@ -73,6 +73,12 @@ public final class MusicTrack {
             return hasAllowedLocalScheme(streamUrl) ? streamUrl : "";
         }
 
+        // User-added stream URLs are explicitly entered as HTTPS audio endpoints.
+        // Keep them inside Media3; failed web pages never open an external browser.
+        if ("url".equals(source)) {
+            return isHttpsUrl(streamUrl) ? streamUrl : "";
+        }
+
         // These adapters only publish direct, HTTPS audio-file URLs from their
         // provider APIs. A landing page or arbitrary website URL is not playable.
         if ("openverse".equals(source) || "internet_archive".equals(source)
