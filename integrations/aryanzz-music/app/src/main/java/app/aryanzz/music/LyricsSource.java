@@ -1032,12 +1032,12 @@ public final class LyricsSource {
 
     private static String cleanZemerApplePlain(String plain) {
         List<String> lines = new ArrayList<>();
-        for (String raw : String.valueOf(plain).replace("\\r", "").split("\\n")) {
+        for (String raw : String.valueOf(plain).replace("\r", "").split("\n")) {
             String line = raw.trim();
             if (line.isEmpty() || line.matches("^\\[[^\\]]*]$")) continue;
             lines.add(line);
         }
-        return String.join("\\n", lines);
+        return String.join("\n", lines);
     }
 
     private static LyricsResult zemerJkaraokeResult(MusicTrack track, String body,
