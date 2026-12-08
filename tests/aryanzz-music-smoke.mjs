@@ -565,7 +565,8 @@ assert.ok(main.includes("restorePlaybackQueueIfEmpty()")
   && main.includes("queuePersistenceTick")
   && main.includes("main.postDelayed(this, 10000L)")
   && main.includes("controller.pause();")
-  && main.includes("reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED"),
+  && main.includes("reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED")
+  && main.includes("!restoredKeys.add(track.key())"),
   "The app must restore the previous queue only when the Media3 service has no live queue and persist queue changes while backgrounded.");
 assert.ok(main.includes('"Putar berikutnya"')
   && main.includes('"Tambahkan ke antrean"')
