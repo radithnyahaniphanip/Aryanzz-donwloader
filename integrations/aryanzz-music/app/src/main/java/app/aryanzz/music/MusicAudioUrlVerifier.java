@@ -175,7 +175,8 @@ public final class MusicAudioUrlVerifier {
         if (looksLikeTextError(bytes, length)) return false;
         if (mime.startsWith("audio/")) {
             if (mime.contains("mpegurl")) return startsWith(bytes, length, "#EXTM3U");
-            return true;
+            if (isSupportedAudioMime(mime)) return true;
+            return looksLikeAudioBytes(bytes, length);
         }
         if ("application/vnd.apple.mpegurl".equals(mime)
                 || "application/x-mpegurl".equals(mime)) {
@@ -187,6 +188,18 @@ public final class MusicAudioUrlVerifier {
             return hasFtyp(bytes, length);
         }
         return looksLikeAudioBytes(bytes, length);
+    }
+
+    private static boolean isSupportedAudioMime(String mime) {
+        return "audio/mpeg".equals(mime) || "audio/mp3".equals(mime)
+                || "audio/mp4".equals(mime) || "audio/x-m4a".equals(mime)
+                || "audio/aac".equals(mime) || "audio/aacp".equals(mime)
+                || "audio/ogg".equals(mime) || "audio/opus".equals(mime)
+                || "audio/flac".equals(mime) || "audio/x-flac".equals(mime)
+                || "audio/wav".equals(mime) || "audio/x-wav".equals(mime)
+                || "audio/wave".equals(mime) || "audio/webm".equals(mime)
+                || "audio/amr".equals(mime) || "audio/amr-wb".equals(mime)
+                || "audio/3gpp".equals(mime);
     }
 
     private static boolean looksLikeTextError(byte[] bytes, int length) {
