@@ -95,6 +95,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<Future<?>> searchTasks = new ArrayList<>();
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
+    private final ExecutorService lyricsIo = Executors.newFixedThreadPool(2);
     private final LruCache<String, Bitmap> artworkCache = new LruCache<String, Bitmap>(12 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) {
             return value.getByteCount();
@@ -109,6 +110,9 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
+    private final Map<String, LyricsSource.LyricsResult> lyricsCache = new HashMap<>();
+    private final Set<String> lyricsLoaded = new HashSet<>();
+    private final Set<String> lyricsLoading = new HashSet<>();
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
     private LinearLayout root, pageHost, miniPlayer, bottomNav;
@@ -133,6 +137,12 @@ public final class MainActivity extends ComponentActivity {
     private Equalizer equalizer;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton;
+    private LinearLayout nowLyricsContainer;
+    private ScrollView nowLyricsScroll;
+    private final List<TextView> nowLyricViews = new ArrayList<>();
+    private final List<LyricsSource.TimedLine> nowTimedLyrics = new ArrayList<>();
+    private String nowLyricsTrackKey = "";
+    private int activeNowLyricLine = -1;
     private boolean updatingSeek = false;
     private volatile boolean activityDestroyed = false;
 
@@ -144,6 +154,7 @@ public final class MainActivity extends ComponentActivity {
                 if (match != null) {
                     currentTrack = match;
                     addHistory(match);
+                    requestLyrics(match);
                 }
             }
             updateMiniPlayer();
@@ -171,6 +182,7 @@ public final class MainActivity extends ComponentActivity {
     private final Runnable progressTick = new Runnable() {
         @Override public void run() {
             updateNowPlayingProgress();
+            updateNowLyrics();
             if ("now".equals(page)) main.postDelayed(this, 500);
         }
     };
@@ -312,6 +324,12 @@ public final class MainActivity extends ComponentActivity {
         nowTime = null;
         nowDuration = null;
         nowPlayButton = null;
+        nowLyricsContainer = null;
+        nowLyricsScroll = null;
+        nowLyricViews.clear();
+        nowTimedLyrics.clear();
+        nowLyricsTrackKey = "";
+        activeNowLyricLine = -1;
         switch (target) {
             case "search": pageHost.addView(buildSearchPage()); break;
             case "library": pageHost.addView(buildLibraryPage()); break;
@@ -537,7 +555,7 @@ public final class MainActivity extends ComponentActivity {
         heading.setLetterSpacing(0.12f);
         heading.setPadding(0, dp(17), 0, dp(6));
         target.addView(heading);
-        target.addView(text("Buka hasil pencarian resmi. Pemutaran mengikuti layanan masing-masing platform.",
+        target.addView(text("Hasil platform dibuka di dalam ARYANZZ. Pemutaran tetap mengikuti akun dan ketentuan layanan masing-masing.",
                 11, MUTED, false));
 
         String[][] providers = {
@@ -578,11 +596,7 @@ public final class MainActivity extends ComponentActivity {
             chips.addView(chip, params);
             chip.setOnClickListener(v -> {
                 String address = provider[1] + encoded + provider[2];
-                try {
-                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
-                } catch (Exception error) {
-                    toast("Browser tidak tersedia untuk membuka pencarian ini.");
-                }
+                openOfficialUrl(address, provider[0], "", "", 0L);
             });
         }
         horizontal.addView(chips);
