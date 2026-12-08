@@ -2,12 +2,6 @@ plugins {
     id "com.android.application" version "8.9.1"
 }
 
-def signingStorePath = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
-def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
-def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
-def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
-def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
-        .every { it != null && !it.isEmpty() }
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
 
@@ -25,18 +19,6 @@ android {
         versionName "2.0.${ciRunNumber}"
     }
 
-    signingConfigs {
-        if (hasReleaseSigning) {
-            release {
-                storeType "JKS"
-                storeFile file(signingStorePath)
-                storePassword signingStorePassword
-                keyAlias signingKeyAlias
-                keyPassword signingKeyPassword
-            }
-        }
-    }
-
     buildFeatures { buildConfig true }
 
     compileOptions {
@@ -49,7 +31,6 @@ android {
             minifyEnabled false
         }
         release {
-            if (hasReleaseSigning) signingConfig signingConfigs.release
             minifyEnabled false
         }
     }
