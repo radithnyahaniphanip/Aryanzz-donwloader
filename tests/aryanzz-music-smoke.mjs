@@ -156,8 +156,11 @@ assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
 assert.ok(main.includes("openOfficialPlayer(catalogueTrack)")
   && !main.includes('dialog.setPositiveButton("Buka di ARYANZZ"')
-  && main.includes("Tautan sumber: "),
- "Catalogue-only rows must use an in-app player fallback, while source-page URLs remain attribution metadata rather than navigation buttons.");
+  && main.includes("Tautan sumber: ")
+  && main.includes("boolean officialPlayerAvailable = InAppOfficialPlayerActivity.supportsTrack(")
+  && main.includes("Pemutar resmi tersedia di dalam ARYANZZ.")
+  && main.includes('"official_url".equals(track.source)'),
+ "Catalogue-only rows must use an in-app player fallback, while user-added provider links must be reported as playable through their official in-app player.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
 assert.ok(main.includes("activityDestroyed"));
