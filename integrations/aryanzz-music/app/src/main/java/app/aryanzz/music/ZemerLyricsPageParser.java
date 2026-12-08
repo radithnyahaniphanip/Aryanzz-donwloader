@@ -91,7 +91,7 @@ public final class ZemerLyricsPageParser {
                     || !HEBREW.matcher(line).find()) continue;
             body.add(line);
         }
-        return body.size() >= 6 ? String.join("\n", body) : "";
+        return body.size() >= 6 ? join(body, "\n") : "";
     }
 
     public static String parseZemirotDb(String html) {
@@ -100,14 +100,14 @@ public final class ZemerLyricsPageParser {
         if (!div.find()) return "";
         List<String> rows = nonEmptyLines(toText(BR.matcher(div.group(1)).replaceAll("\n")));
         if (rows.size() <= 2) {
-            String joined = String.join(" ", rows);
-            rows = nonEmptyLines(String.join("\n", SENTENCE_END.split(joined)));
+            String joined = join(rows, " ");
+            rows = nonEmptyLines(join(SENTENCE_END.split(joined), "\n"));
         }
         List<String> hebrew = new ArrayList<>();
         for (String line : rows) if (HEBREW.matcher(line).find()) hebrew.add(line);
-        int words = String.join(" ", hebrew).trim().isEmpty()
-                ? 0 : String.join(" ", hebrew).trim().split("\\s+").length;
-        return words >= 12 ? String.join("\n", hebrew) : "";
+        String joinedHebrew = join(hebrew, " ");
+        int words = joinedHebrew.trim().isEmpty() ? 0 : joinedHebrew.trim().split("\\s+").length;
+        return words >= 12 ? join(hebrew, "\n") : "";
     }
 
     public static String parseLyricsTranslate(String html) {
@@ -159,6 +159,24 @@ public final class ZemerLyricsPageParser {
     private static String trimBlankLines(List<String> lines) {
         while (!lines.isEmpty() && lines.get(0).isEmpty()) lines.remove(0);
         while (!lines.isEmpty() && lines.get(lines.size() - 1).isEmpty()) lines.remove(lines.size() - 1);
-        return String.join("\n", lines);
+        return join(lines, "\n");
+    }
+
+    private static String join(List<String> values, String separator) {
+        StringBuilder result = new StringBuilder();
+        for (String value : values) {
+            if (result.length() > 0) result.append(separator);
+            result.append(value);
+        }
+        return result.toString();
+    }
+
+    private static String join(String[] values, String separator) {
+        StringBuilder result = new StringBuilder();
+        for (String value : values) {
+            if (result.length() > 0) result.append(separator);
+            result.append(value);
+        }
+        return result.toString();
     }
 }
