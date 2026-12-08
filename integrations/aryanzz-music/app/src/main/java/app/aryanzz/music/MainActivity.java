@@ -5271,6 +5271,36 @@ public final class MainActivity extends ComponentActivity {
         return styled;
     }
 
+    private void applyLyricsKaraokeMode(List<TextView> lyricViews,
+                                         List<TextView> auxiliaryViews,
+                                         List<String> sourceLines, int activeLine,
+                                         boolean enabled, boolean auxiliaryEnabled,
+                                         int baseTextSize) {
+        int focus = activeLine >= 0 ? activeLine : 0;
+        for (int i = 0; i < lyricViews.size(); i++) {
+            TextView line = lyricViews.get(i);
+            boolean selected = i == focus;
+            boolean visible = !enabled || Math.abs(i - focus) <= 1;
+            line.setVisibility(visible ? View.VISIBLE : View.GONE);
+            line.setTextSize(enabled ? (selected ? Math.min(42, baseTextSize + 12)
+                    : Math.max(18, baseTextSize - 2)) : baseTextSize);
+            line.setMinHeight(dp(enabled && selected ? 104 : 58));
+            line.setPadding(dp(8), dp(enabled && selected ? 24 : 15),
+                    dp(8), dp(enabled && selected ? 24 : 15));
+            line.setAlpha(enabled ? (selected ? 1f : 0.42f) : (selected ? 1f : 0.28f));
+
+            if (i < auxiliaryViews.size()) {
+                TextView auxiliary = auxiliaryViews.get(i);
+                CharSequence value = auxiliary.getText();
+                String original = i < sourceLines.size() ? sourceLines.get(i) : "";
+                boolean hasAuxiliary = value != null && !value.toString().trim().isEmpty()
+                        && !value.toString().trim().equals(original.trim());
+                auxiliary.setVisibility(auxiliaryEnabled && hasAuxiliary
+                        && (!enabled || selected) ? View.VISIBLE : View.GONE);
+            }
+        }
+    }
+
     private void applyLyricsAuxiliary(List<TextView> views, List<String> sourceLines,
                                       List<String> values, int[] activeMode, int mode) {
         activeMode[0] = mode;
@@ -5487,7 +5517,8 @@ public final class MainActivity extends ComponentActivity {
         transformActions.setGravity(Gravity.CENTER);
         TextView translateAction = pill("TERJEMAHKAN", PANEL_ALT, TEXT);
         TextView romanizeAction = pill("ROMANISASI", PANEL_ALT, TEXT);
-        for (TextView action : new TextView[]{translateAction, romanizeAction}) {
+        TextView karaokeAction = pill("KARAOKE", PANEL_ALT, TEXT);
+        for (TextView action : new TextView[]{translateAction, romanizeAction, karaokeAction}) {
             action.setTextSize(10);
             LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(38), 1);
             actionParams.setMargins(dp(4), dp(2), dp(4), dp(8));
@@ -5707,10 +5738,27 @@ public final class MainActivity extends ComponentActivity {
                         activeTransform, romanizedLyricsCache, romanizeAction));
 
         final int[] activeLine = {timedLines.isEmpty() && !aiSnippet ? -1 : -2};
+        final boolean[] karaokeMode = {false};
+        karaokeAction.setEnabled(!timedLines.isEmpty());
+        karaokeAction.setTextSize(9);
         final int[] activeWord = {-1};
         final boolean[] aiBusy = {false};
         final long[] nextAiAnalysisAt = {Math.max(result.sampleEndMs,
                 controller == null ? 0L : controller.getCurrentPosition()) + AI_LYRICS_RETRY_MS};
+        karaokeAction.setOnClickListener(v -> {
+            if (timedLines.isEmpty()) {
+                toast("Mode karaoke memerlukan lirik bertimestamp.");
+                return;
+            }
+            karaokeMode[0] = !karaokeMode[0];
+            karaokeAction.setText(karaokeMode[0] ? "KARAOKE AKTIF" : "KARAOKE");
+            translateAction.setEnabled(!karaokeMode[0] && hasTransformableLyrics);
+            romanizeAction.setEnabled(!karaokeMode[0] && hasTransformableLyrics);
+            karaokeAction.setTextColor(karaokeMode[0] ? accentColor : TEXT);
+            applyLyricsKaraokeMode(lyricViews, auxiliaryLyricViews, sourceLyricLines,
+                    activeLine[0], karaokeMode[0], activeTransform[0] != 0, lyricsTextSize);
+        });
+
         Runnable syncLyrics = new Runnable() {
             @Override public void run() {
                 if (activityDestroyed || !dialog.isShowing()) {
@@ -5776,6 +5824,10 @@ public final class MainActivity extends ComponentActivity {
                                         + (activeView.getHeight() / 2))));
                     }
                     activeLine[0] = active;
+                    if (karaokeMode[0]) {
+                        applyLyricsKaraokeMode(lyricViews, auxiliaryLyricViews, sourceLyricLines,
+                                active, true, activeTransform[0] != 0, lyricsTextSize);
+                    }
                 } else if (wordChanged && active >= 0 && active < timedLines.size()
                         && lyricsWordHighlightEnabled && !timedLines.get(active).words.isEmpty()) {
                     lyricViews.get(active).setText(buildWordHighlightedLine(timedLines.get(active), position));
