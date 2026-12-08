@@ -234,7 +234,9 @@ assert.ok(main.includes('playbackLabel = "CARI STREAM LANGSUNG DI ARYANZZ"')
   && main.includes("playFullLengthAlternative(track)")
   && main.includes("InAppOfficialPlayerActivity.supportsTrack(catalogueTrack.source"),
   "YouTube and Apple catalogue entries must search direct in-app audio first and keep the official fallback inside ARYANZZ.");
-assert.ok(main.includes("pemutar resmi dibuka di dalam ARYANZZ"),"Catalogue-only results must explain the in-app official full-playback route");
+assert.ok(main.includes("Membuka pemutar resmi di dalam ARYANZZ")
+  || main.includes("Pemutar resmi dibuka di dalam ARYANZZ"),
+  "Catalogue-only results must explain the in-app official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/browse"));
 assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
