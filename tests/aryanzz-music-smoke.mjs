@@ -414,7 +414,7 @@ assert.ok(main.includes("dialogInterface.dismiss();")
   && main.includes("main.post(() -> continueAiLyricsAfterConsent(track));")
   && main.includes("music_recognition_consent_decided"),
   "The next consent prompt or playback session must start only after the previous consent dialog is dismissed.");
-assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);'));
+assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);'));
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("implements AudioProcessor"));
 assert.ok(audioCapture.includes("inputBuffer.slice()")
