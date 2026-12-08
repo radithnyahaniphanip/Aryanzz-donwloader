@@ -836,11 +836,15 @@ assert.ok(playbackSmoke.includes("wait_for_media_playing"));
 assert.ok(playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"));
 assert.ok(playbackSmoke.includes('"toybox", "nc", "-z", "-w", "4", "api.audius.co", "443"')
   && playbackSmoke.includes('"tcp_audius_443": tcp_ok')
-  && playbackSmoke.includes("and tcp_ok"),
-  "The emulator must prove TCP reachability to the Audius API; Android VALIDATED/INTERNET flags alone are not sufficient.");
+  && playbackSmoke.includes("and tcp_ok")
+  && playbackSmoke.includes("for attempt in range(12)")
+  && playbackSmoke.includes("GITHUB_STEP_SUMMARY"),
+  "The emulator must wait for real Audius TCP reachability and preserve detailed network diagnostics.");
 assert.ok(playbackSmoke.includes("Retry once only if the result row is still on screen")
   && playbackSmoke.includes("remaining_result is not None"),
   "The playback test must retry a dropped track-row tap once without double-tapping after navigation.");
+assert.ok(workflow.includes("Upload Android emulator diagnostics\n        if: always()"),
+  "Android emulator network and playback diagnostics must be uploaded even when the live playback test is skipped.");
 assert.ok(playbackSmoke.includes('attrs.get("class") != "android.widget.LinearLayout"')
   && playbackSmoke.includes('row_description.lower().startswith("lagu:")'),
   "The emulator must tap the accessible track row, never the EditText containing the search query.");
