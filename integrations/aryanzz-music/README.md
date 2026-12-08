@@ -46,6 +46,16 @@ All supported tracks use the ARYANZZ Now Playing interface. Playback is enabled 
 
 A public catalogue listing, artwork, chart entry, or webpage does not grant ARYANZZ the right to stream the complete copyrighted recording. Full-length native playback of commercial catalogues requires a direct license or an authorized streaming API/SDK that permits full playback inside a third-party app, including required account, territory, and subscription checks. The app must not extract streams, bypass DRM, or disguise metadata-only results as native-playable audio.
 
+## Application architecture
+
+- `MainActivity` remains the Android UI entry point while feature responsibilities are extracted incrementally.
+- `MusicLibraryStore` owns the app-private JSON snapshot for library tracks, favorites, listening history, search history, manual lyrics and playlists. `MainActivity` delegates load/save operations to this class.
+- The first extraction intentionally preserves the existing JSON keys and value shapes. It does not migrate or discard existing user data.
+- `MusicPlaybackService` owns the Media3 player session and background listening-time tracking.
+- Provider adapters such as `AudiusSource`, `OpenverseSource`, `ArchiveSource` and `WikimediaSource` remain responsible for their own provider-specific parsing and rights metadata.
+
+This is an incremental boundary, not a completed architecture rewrite. Search/catalogue orchestration, UI navigation and some device audio controls are still coordinated by `MainActivity` and are candidates for later extraction.
+
 ## Android project
 
 - Application ID: `app.aryanzz.tube` (preserved to support in-place updates from the existing ARYANZZ Tube installation).
