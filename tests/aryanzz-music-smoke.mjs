@@ -59,13 +59,14 @@ assert.ok(main.includes("YouTubeMusicSource.searchCatalog"));
 assert.ok(main.includes("OpenverseSource.search"));
 assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
-assert.ok(main.includes("addExternalProviderSearch(view)"));
-assert.ok(main.includes("private void addExternalProviderSearch"));
-assert.ok(main.includes("Spotify"));
-assert.ok(main.includes("SoundCloud"));
-assert.ok(main.includes("TikTok"));
-assert.ok(main.includes("JOOX"));
-assert.ok(main.includes("Free Music Archive"));
+assert.ok(main.includes("addInAppStreamingInfo(view)"));
+assert.ok(main.includes("private void addInAppStreamingInfo"));
+assert.ok(!main.includes("addExternalProviderSearch"));
+assert.ok(!main.includes("open.spotify.com/search/")
+  && !main.includes("soundcloud.com/search/")
+  && !main.includes("tiktok.com/search?")
+  && !main.includes("music.amazon.com/search/"),
+  "Search results must not offer non-playable external website shortcuts.");
 assert.ok(main.includes("Wikimedia Commons"));
 assert.ok(main.includes("Wikimedia · Openverse"));
 assert.ok(main.includes("LyricsSource.find"));
@@ -97,8 +98,7 @@ assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
-assert.ok(main.includes("PEMUTAR RESMI DI ARYANZZ")
-  && main.includes("CARI STREAM PENUH · PEMUTAR RESMI")
+assert.ok(main.includes("CARI STREAM LANGSUNG DI ARYANZZ")
   && !main.includes("PREVIEW 30 DETIK"),
   "Catalogue-only commercial tracks must search for a full-length stream and never present Apple's short preview as the primary player.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
@@ -110,7 +110,7 @@ assert.ok(main.includes("ArchiveSource.search(\n                            fail
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes("WindowInsetsCompat.Type.systemBars()"));
-assert.ok(main.includes("Lagu ini ditemukan di chart, tetapi pemutar resminya belum tersedia."));
+assert.ok(main.includes("Lagu chart ditemukan, tetapi sumber audio yang dapat diputar belum tersedia. Tidak dialihkan ke website."));
 assert.ok(main.includes('"internet_archive"'));
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("https://archive.org/metadata/"));
@@ -120,8 +120,14 @@ assert.ok(archive.includes('!normalized.contains("/by-nc")'));
 assert.ok(archive.includes("archive.org/download/"));
 assert.ok(archive.includes("choosePlayableFile"));
 assert.ok(main.includes("AppleMusicSource.search"));
-assert.ok(main.includes("playFullLengthAlternative(track)") && main.includes("durationCompatible(original, candidate)"),
- "Apple/YouTube catalogue rows must search for an exact full-length stream before offering an official-provider handoff.");
+assert.ok(main.includes("playFullLengthAlternative(track)")
+  && main.includes("findDirectStreamAlternative")
+  && main.includes("durationCompatible(original, candidate)")
+  && main.includes("Direct Audius match search failed")
+  && main.includes("Direct Openverse match search failed")
+  && main.includes("Direct Internet Archive match search failed")
+  && main.includes("Direct Wikimedia Commons match search failed"),
+ "Apple and YouTube catalogue rows must search exact direct streams across every supported in-app audio source before an official-player fallback.");
 assert.ok(track.includes('if ("apple_catalog".equals(source)) return "";'),
  "Legacy Apple preview URLs stored by earlier app versions must not be playable.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')
@@ -130,10 +136,10 @@ assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')
  "Apple catalogue duration metadata must remain full-length while short preview URLs are excluded from in-app playback.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
-assert.ok(main.includes('dialog.setPositiveButton("Buka di ARYANZZ"')
-  && main.includes("openOfficialUrl(track.sourceUrl,")
-  && main.includes("openOfficialPlayer(catalogueTrack)"),
- "Catalogue-only songs must use an in-app official provider handoff when no direct stream exists.");
+assert.ok(main.includes("openOfficialPlayer(catalogueTrack)")
+  && !main.includes('dialog.setPositiveButton("Buka di ARYANZZ"')
+  && main.includes("Tautan sumber: "),
+ "Catalogue-only rows must use an in-app player fallback, while source-page URLs remain attribution metadata rather than navigation buttons.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(main.includes("resolveShazamChartTrack"));
 assert.ok(main.includes("activityDestroyed"));
@@ -219,15 +225,15 @@ assert.ok(main.includes("Katalog saja — audio tidak tersedia untuk diputar."),
 assert.ok(main.includes("showTrackSourceInfo"));
 assert.ok(main.includes("ⓘ Info"));
 assert.ok(!main.includes("Intent.ACTION_VIEW")
-  && main.includes("openOfficialUrl(address, provider[0]")
+  && main.includes("addInAppStreamingInfo(view)")
   && main.includes("InAppOfficialPlayerActivity.EXTRA_URL"),
-  "Provider searches and catalogue handoffs must stay inside ARYANZZ rather than launch an external browser.");
+  "Music playback and official provider fallbacks must stay inside ARYANZZ rather than launch an external browser.");
 assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes('playbackLabel = "PEMUTAR RESMI DI ARYANZZ"')
-  && main.includes("openOfficialPlayer(track)")
-  && main.includes("openOfficialUrl(track.sourceUrl"),
-  "YouTube Music catalogue entries must open the official player inside ARYANZZ.");
+assert.ok(main.includes('playbackLabel = "CARI STREAM LANGSUNG DI ARYANZZ"')
+  && main.includes("playFullLengthAlternative(track)")
+  && main.includes("InAppOfficialPlayerActivity.supportsTrack(catalogueTrack.source"),
+  "YouTube and Apple catalogue entries must search direct in-app audio first and keep the official fallback inside ARYANZZ.");
 assert.ok(main.includes("pemutar resmi dibuka di dalam ARYANZZ"),"Catalogue-only results must explain the in-app official full-playback route");
 assert.ok(youtube.includes("/youtubei/v1/search"));
 assert.ok(youtube.includes("/youtubei/v1/browse"));
@@ -291,11 +297,24 @@ assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
-assert.ok(main.includes('"Spotify", "https://open.spotify.com/search/"'));
+assert.ok(!main.includes('"Spotify", "https://open.spotify.com/search/"'));
 assert.ok(!main.includes("open.spotify.com/embed/"));
 assert.ok(main.includes("openOfficialUrl") && main.includes("openOfficialPlayer"),
   "The music app must use its internal provider player for all external handoffs.");
 assert.ok(main.includes("Uri.parse(address)"));
+assert.ok(track.includes("private String inferredMimeType(String address)")
+  && track.includes('return "audio/mpeg";')
+  && track.includes('return "audio/mp4";')
+  && track.includes("builder.setMimeType(mimeType)"),
+  "Native Media3 playback must infer common audio MIME types so direct streams from each source can play in-app.");
+assert.ok(track.includes('"openverse".equals(source)')
+  && track.includes('"internet_archive".equals(source)')
+  && track.includes('"wikimedia_commons".equals(source)')
+  && track.includes("isHttpsUrl(streamUrl)"),
+  "Only provider-validated HTTPS audio URLs may enter the online native player.");
+assert.ok(service.includes("setAllowCrossProtocolRedirects(true)")
+  && service.includes('"Accept", "audio/*,application/octet-stream;q=0.9,*/*;q=0.8"'),
+  "The in-app player must support provider CDN redirects and audio response headers.");
 assert.ok(workflow.includes("internet-archive-live-smoke.mjs"));
 assert.ok(workflow.includes("wikimedia-live-smoke.mjs"));
 assert.ok(workflow.includes("lyrics-live-smoke.mjs"));
