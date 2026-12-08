@@ -112,6 +112,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsAutoScroll = true;
     private boolean lyricsTapToSeek = true;
     private boolean lyricsAutoOpen = true;
+    private int lyricsLookupGeneration = 0;
+    private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
     private int gridCellSize = 1;
     private float displayScale = 1.0f;
@@ -4344,31 +4346,89 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         MusicTrack track = currentTrack;
-        boolean hasManual = manualLyrics.containsKey(track.key())
-                && !manualLyrics.get(track.key()).trim().isEmpty();
-        String[] actions = hasManual
-                ? new String[]{"Lihat / edit lirik manual", "AI Lyrics · sinkronisasi audio"}
-                : new String[]{"Tulis lirik manual", "AI Lyrics · sinkronisasi audio"};
-        new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
-                .setItems(actions, (dialog, which) -> {
-                    if (which == 0) {
-                        showManualLyricsDialog(track);
-                    } else {
-                        if (!isNativePlayableTrack(track)) {
-                            toast("AI Lyrics hanya dapat membaca audio yang sedang diputar di pemutar ARYANZZ.");
-                            return;
-                        }
-                        if (controller == null || !controller.isPlaying()) {
-                            toast("Putar lagu terlebih dahulu untuk memulai AI Lyrics.");
-                            return;
-                        }
-                        if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
-                            toast("AI sedang menganalisis lagu yang sedang diputar.");
-                            return;
-                        }
-                        requestAiLyricsFallback(track);
+        String saved = manualLyrics.getOrDefault(track.key(), "");
+        if (!saved.trim().isEmpty()) {
+            LyricsSource.LyricsResult local = new LyricsSource.LyricsResult(
+                    track.title, track.artist, "", saved, track.durationMs,
+                    "Lirik manual di perangkat", "Lirik ini disimpan secara lokal dan tidak memiliki timestamp otomatis.",
+                    false, 0, "plain", 0L);
+            showLyricsDialog(track, local);
+            return;
+        }
+        lookupCatalogLyrics(track, false);
+    }
+
+    private void lookupCatalogLyrics(MusicTrack track, boolean automatic) {
+        if (track == null) return;
+        final int requestId = ++lyricsLookupGeneration;
+        final String trackKey = track.key();
+        if (lyricsLookupDialog != null && lyricsLookupDialog.isShowing()) {
+            AlertDialog previous = lyricsLookupDialog;
+            lyricsLookupDialog = null;
+            previous.dismiss();
+        }
+
+        AlertDialog progress = new AlertDialog.Builder(this)
+                .setTitle("Mencari lirik · " + track.title)
+                .setMessage("Memeriksa katalog LRCLIB berdasarkan judul, artis, dan durasi. Lirik yang tidak cocok tidak akan ditampilkan.")
+                .setNegativeButton("Batal", null)
+                .create();
+        lyricsLookupDialog = progress;
+        progress.setOnDismissListener(ignored -> {
+            if (lyricsLookupDialog == progress && requestId == lyricsLookupGeneration) {
+                lyricsLookupDialog = null;
+                lyricsLookupGeneration++;
+            }
+        });
+        progress.show();
+
+        try {
+            io.execute(() -> {
+                LyricsSource.LyricsResult result = null;
+                Exception failure = null;
+                try {
+                    result = LyricsSource.findCatalogLyrics(track);
+                } catch (Exception error) {
+                    failure = error;
+                    Log.w(TAG, "LRCLIB lookup failed for " + track.title, error);
+                }
+                LyricsSource.LyricsResult finalResult = result;
+                Exception finalFailure = failure;
+                main.post(() -> {
+                    if (requestId != lyricsLookupGeneration) return;
+                    if (lyricsLookupDialog == progress) lyricsLookupDialog = null;
+                    if (progress.isShowing()) progress.dismiss();
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || currentTrack == null || !trackKey.equals(currentTrack.key())) return;
+
+                    if (finalResult != null && finalResult.hasLyrics()) {
+                        showLyricsDialog(track, finalResult);
+                        return;
                     }
-                }).show();
+                    if (automatic) {
+                        requestAiLyricsFallback(track);
+                        return;
+                    }
+
+                    String detail = finalFailure == null || finalFailure.getMessage() == null
+                            ? "LRCLIB belum menyediakan lirik yang cocok untuk rekaman ini."
+                            : finalFailure.getMessage();
+                    new AlertDialog.Builder(this)
+                            .setTitle("Lirik belum ditemukan")
+                            .setMessage(detail + "\n\nARYANZZ tidak akan menampilkan lirik dari lagu lain yang hanya mirip judulnya.")
+                            .setPositiveButton("Coba AI Lyrics", (dialog, which) ->
+                                    requestAiLyricsFallback(track))
+                            .setNegativeButton("Tulis manual", (dialog, which) ->
+                                    showManualLyricsDialog(track))
+                            .setNeutralButton("Tutup", null)
+                            .show();
+                });
+            });
+        } catch (RejectedExecutionException rejected) {
+            if (lyricsLookupDialog == progress) lyricsLookupDialog = null;
+            if (progress.isShowing()) progress.dismiss();
+            toast("Pencarian lirik tidak dapat dimulai karena aplikasi sedang ditutup.");
+        }
     }
 
     private void showManualLyricsDialog(MusicTrack track) {
@@ -4463,13 +4523,11 @@ public final class MainActivity extends ComponentActivity {
         if (!lyricsAutoOpen || track == null || !isNativePlayableTrack(track)
                 || controller == null || !controller.isPlaying()
                 || aiListeningDialog != null
+                || lyricsLookupDialog != null
                 || MusicAudioCaptureProcessor.isCaptureSessionActive()) return;
-        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
-            showAiLyricsConsentDialog(track, true);
-            return;
-        }
-        continueAiLyricsAfterConsent(track);
+        // Try the non-audio LRCLIB catalogue first. AI/audio analysis is only a fallback
+        // after the user has enabled the separate audio-processing consent.
+        lookupCatalogLyrics(track, true);
     }
 
     private void continueAiLyricsAfterConsent(MusicTrack track) {
