@@ -95,6 +95,11 @@ assert.ok(main.includes("private void setArtworkBitmap(ImageView target, Bitmap 
 assert.ok(main.includes("lineView.animate()")
   && main.includes("selected ? 240L : 170L"),
   "Synchronized lyrics must animate the active line as playback progresses.");
+assert.ok(main.includes("showMusicRecognitionConsentDialog")
+  && main.includes("music_recognition_audio_consent")
+  && main.includes("Cabut izin AudD")
+  && main.includes("Cabut semua izin audio"),
+  "AudD audio processing must require a separate revocable consent.");
 assert.ok(main.includes("if (activityDestroyed || !dialog.isShowing())")
   && main.includes("catch (RejectedExecutionException rejected)"),
   "Lyrics background work must stop cleanly when the Activity is destroyed.");
@@ -277,7 +282,8 @@ assert.ok(recognition.includes("/api/music/recognize")
   "Native playback recognition must send a bounded 12-second fingerprint sample to the server-side AudD route.");
 assert.ok(privacyPolicy.includes("AudD")
   && privacyPolicy.includes("cuplikan 15 detik")
-  && privacyPolicy.includes("tanpa persetujuan")
+  && privacyPolicy.includes("persetujuan terpisah")
+  && privacyPolicy.includes("Pengaturan → Privasi")
   && privacyPolicy.includes("tidak merekam suara melalui mikrofon"),
   "The Music privacy policy must disclose third-party fingerprint/AI audio processing and consent.");
 assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
