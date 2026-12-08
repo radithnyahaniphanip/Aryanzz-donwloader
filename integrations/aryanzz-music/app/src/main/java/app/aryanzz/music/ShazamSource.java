@@ -88,16 +88,11 @@ public final class ShazamSource {
     }
 
     public static List<MusicTrack> topIndonesia(int limit) throws Exception {
-        try {
-            List<MusicTrack> local = fetchChart(
-                    "https://www.shazam.com/services/charts/csv/top-200/indonesia/",
-                    "Shazam Charts Indonesia", limit);
-            if (!local.isEmpty()) return local;
-        } catch (Exception ignored) {
-            // The country slug is an undocumented upstream detail; use the world chart as fallback.
-        }
-        return fetchChart("https://www.shazam.com/services/charts/csv/top-200/world/",
-                "Shazam Global Top 200", limit);
+        // Never label a global chart as an Indonesian chart. discoverCharts() falls back
+        // to Apple's Indonesia Top 50 metadata when this country-specific feed is unavailable.
+        return fetchChart(
+                "https://www.shazam.com/services/charts/csv/top-200/indonesia/",
+                "Shazam Charts Indonesia", limit);
     }
 
     private static List<MusicTrack> fetchChart(String address, String provider, int limit)
