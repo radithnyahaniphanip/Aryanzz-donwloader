@@ -525,6 +525,7 @@ public final class MainActivity extends ComponentActivity {
 
         addOpenverseSourceFilters(view);
         addInAppStreamingInfo(view);
+        addOfficialProviderSearch(view);
 
         view.addView(serifText("Koleksi di perangkat", 21, TEXT, false));
         List<MusicTrack> localMatches = filterLocal(searchQuery);
@@ -559,6 +560,57 @@ public final class MainActivity extends ComponentActivity {
         target.addView(text(
                 "Audius, Openverse, Internet Archive, dan Wikimedia Commons diputar dengan audio native ARYANZZ. YouTube Music dan Apple Music mencari stream langsung yang cocok terlebih dahulu. Tautan Spotify, SoundCloud, Deezer, Tidal, Mixcloud, Audiomack, Bandcamp, Amazon Music, JOOX, TikTok, dan layanan lain yang didukung dapat ditambahkan melalui URL lalu dibuka pada pemutar resminya di dalam ARYANZZ.",
                 11, MUTED, false));
+    }
+
+    private void addOfficialProviderSearch(LinearLayout target) {
+        String query = searchQuery == null ? "" : searchQuery.trim();
+        if (query.isEmpty()) return;
+
+        TextView heading = text("CARI & PUTAR DI LAYANAN RESMI", 10, MUTED, true);
+        heading.setLetterSpacing(0.12f);
+        heading.setPadding(0, dp(16), 0, dp(6));
+        target.addView(heading);
+        target.addView(text(
+                "Pilih layanan untuk mencari lagu di pemutar resminya yang berjalan di dalam ARYANZZ.",
+                11, MUTED, false));
+
+        String[][] providers = {
+                {"YouTube", "https://www.youtube.com/results?search_query="},
+                {"YouTube Music", "https://music.youtube.com/search?q="},
+                {"Spotify", "https://open.spotify.com/search/"},
+                {"Apple Music", "https://music.apple.com/us/search?term="},
+                {"SoundCloud", "https://soundcloud.com/search/sounds?q="},
+                {"Deezer", "https://www.deezer.com/search/"},
+                {"TIDAL", "https://listen.tidal.com/search?q="},
+                {"Amazon Music", "https://music.amazon.com/search/"},
+                {"JOOX", "https://www.joox.com/id/search?query="},
+                {"Bandcamp", "https://bandcamp.com/search?q="},
+                {"Audiomack", "https://audiomack.com/search?q="},
+                {"Mixcloud", "https://www.mixcloud.com/search/?q="},
+                {"TikTok", "https://www.tiktok.com/search?q="},
+                {"Shazam", "https://www.shazam.com/search/"}
+        };
+
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        String encoded = Uri.encode(query);
+        for (String[] provider : providers) {
+            TextView chip = pill(provider[0], PANEL, TEXT);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
+            params.setMargins(0, 0, dp(7), 0);
+            chips.addView(chip, params);
+            chip.setOnClickListener(v -> {
+                String address = provider[1] + encoded;
+                openOfficialUrl(address, provider[0] + " · " + query,
+                        "", "", 0L);
+            });
+        }
+        horizontal.addView(chips);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(8), 0, dp(5));
+        target.addView(horizontal, params);
     }
 
     private void addOpenverseSourceFilters(LinearLayout target) {
