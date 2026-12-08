@@ -129,7 +129,8 @@ assert.ok(main.includes("searchHistory")
 assert.ok(main.includes("private void showManualLyricsDialog(MusicTrack track)")
   && main.includes("manualLyrics.put(key, value)")
   && main.includes('lyricsAction.setText("LIRIK MANUAL")')
-  && main.includes("Timestamp tidak dibuat otomatis."),
+  && main.includes("Impor LRC mempertahankan timestamp")
+  && main.includes("Lirik TXT diimpor tanpa timestamp."),
   "Manual lyrics must be editable per track and must not claim synchronization without timestamps.");
 assert.ok(main.includes("MusicLibraryStore.load(")
   && main.includes("MusicLibraryStore.save("),
@@ -501,7 +502,12 @@ assert.ok(main.includes("dialogInterface.dismiss();")
   && main.includes("music_recognition_consent_decided"),
   "The next consent prompt or playback session must start only after the previous consent dialog is dismissed.");
 assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);'));
-assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
+assert.ok(main.includes("lyricsImportLauncher")
+  && main.includes("importLyricsFromUri")
+  && main.includes('new String[]{"text/plain", "application/x-subrip"}')
+  && main.includes("manualLyrics.put(trackKey, imported)")
+  && main.includes("imported.indexOf(0) >= 0"),
+  "Manual lyrics must import bounded UTF-8 LRC/TXT files, preserve real LRC timestamps and keep TXT unsynchronized.");
 assert.ok(audioCapture.includes("implements AudioProcessor"));
 assert.ok(audioCapture.includes("inputBuffer.slice()")
   && audioCapture.includes("inputBuffer.position(inputBuffer.limit())")
@@ -525,7 +531,19 @@ assert.ok(lyrics.includes('BuildConfig.MUSIC_API_BASE_URL + "/api/music/lyrics-a
 assert.ok(lyrics.includes('setRequestProperty("Content-Type", "audio/wav")')
   && lyrics.includes("findWithAi"));
 assert.ok(lyrics.includes("sampleEndMs"));
-assert.doesNotMatch(lyrics, /fromImported|Impor LRC\/TXT/);
+assert.ok(lyrics.includes("findWithProviders")
+  && lyrics.includes("findBetterLyrics")
+  && lyrics.includes("findKuGouLyrics")
+  && lyrics.includes("https://lyrics-api.boidu.dev/getLyrics")
+  && lyrics.includes("https://lyrics.kugou.com/search")
+  && lyrics.includes("https://lyrics.kugou.com/download"),
+  "The lyrics engine must support ordered Better Lyrics, LRCLIB and KuGou providers.");
+assert.ok(lyrics.includes("parseTtmlLyrics")
+  && lyrics.includes("new TimedWord")
+  && lyrics.includes("final List<TimedLine> timedLines")
+  && lyrics.includes("OFFSET")
+  && lyrics.includes("offsetMs"),
+  "Better Lyrics TTML must retain available word timing, and imported LRC offsets must be applied.");
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
 assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
