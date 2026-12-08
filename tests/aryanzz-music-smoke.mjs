@@ -63,7 +63,7 @@ assert.ok(gradle.includes('project.findProperty("musicApiBaseUrl")')
   && gradle.includes('buildConfigField "String", "JAMENDO_CLIENT_ID"')
   && gradle.includes('System.getenv("JAMENDO_CLIENT_ID")'),
   "The Music APK must support a build-time HTTPS API origin for isolated QA.");
-assert.ok(gradle.includes("media3-exoplayer") && gradle.includes("media3-session"));
+assert.ok(gradle.includes("media3-exoplayer") && gradle.includes("media3-exoplayer-hls") && gradle.includes("media3-session"));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes(".MusicPlaybackService"));
 assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES") && manifest.includes("FileProvider"));
