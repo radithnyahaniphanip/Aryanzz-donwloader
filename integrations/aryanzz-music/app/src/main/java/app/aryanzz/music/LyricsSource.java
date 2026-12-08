@@ -628,7 +628,7 @@ public final class LyricsSource {
                     String entryId = source.optString("entryId", "");
                     if (!entryId.trim().isEmpty()) {
                         LyricsResult result = zemerSimpMusicResult(track, catalogVideoId,
-                                entryId, source.optBoolean("synced", false));
+                                entryId, source.optBoolean("synced", false), lineTimes);
                         if (result != null) return result;
                     }
                 } else if ("zingmusic".equals(type)) {
@@ -855,7 +855,8 @@ public final class LyricsSource {
     }
 
     private static LyricsResult zemerSimpMusicResult(MusicTrack track, String videoId,
-                                                       String entryId, boolean synced) throws Exception {
+                                                       String entryId, boolean synced,
+                                                       JSONObject lineTimes) throws Exception {
         if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) return null;
         Uri address = Uri.parse("https://api-lyrics.simpmusic.org/v1/")
                 .buildUpon().appendPath(videoId).build();
@@ -883,9 +884,7 @@ public final class LyricsSource {
         }
         String plain = entry.optString("plainLyric", "");
         if (countNonEmptyLines(plain) < 4) return null;
-        return new LyricsResult(track.title, track.artist, "", plain, track.durationMs,
-                "Zemer · simpmusic", "Teks lirik berasal dari entri yang ditautkan oleh resolver Zemer.",
-                false, 0, "plain", 0L);
+        return zemerResult(track, plain, "simpmusic", lineTimes);
     }
 
     private static LyricsResult zemerKugouResult(MusicTrack track, String hash, long krcId)
