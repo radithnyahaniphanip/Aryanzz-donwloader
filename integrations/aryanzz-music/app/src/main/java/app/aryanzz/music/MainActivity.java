@@ -557,7 +557,7 @@ public final class MainActivity extends ComponentActivity {
         heading.setPadding(0, dp(17), 0, dp(6));
         target.addView(heading);
         target.addView(text(
-                "Audius, Openverse, Internet Archive, dan Wikimedia Commons diputar langsung dengan pemutar audio ARYANZZ. Katalog YouTube Music dan Apple Music akan mencari versi stream yang cocok; jika tidak tersedia, pemutar resmi tetap berada di dalam aplikasi.",
+                "Audius, Openverse, Internet Archive, dan Wikimedia Commons diputar dengan audio native ARYANZZ. YouTube Music dan Apple Music mencari stream langsung yang cocok terlebih dahulu. Tautan Spotify, SoundCloud, Deezer, Tidal, Mixcloud, Audiomack, Bandcamp, Amazon Music, JOOX, TikTok, dan layanan lain yang didukung dapat ditambahkan melalui URL lalu dibuka pada pemutar resminya di dalam ARYANZZ.",
                 11, MUTED, false));
     }
 
