@@ -53,7 +53,7 @@ public final class LyricsSource {
         }
 
         public boolean shouldRetry() {
-            return statusCode == 422 || statusCode == 429 || statusCode >= 500;
+            return statusCode == 429 || statusCode >= 500;
         }
     }
 
@@ -65,6 +65,23 @@ public final class LyricsSource {
         }
     }
 
+    private static String fetchCatalogBodyWithRetry(String address) throws Exception {
+        for (int attempt = 0; attempt < 3; attempt++) {
+            try {
+                return fetchCatalogBody(address);
+            } catch (LyricsException error) {
+                if (!error.shouldRetry() || attempt == 2) throw error;
+                long delayMs = Math.min(5000L, Math.max(1000L, error.retryAfterMs));
+                try {
+                    Thread.sleep(delayMs);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw interrupted;
+                }
+            }
+        }
+        return null;
+    }
 
     /**
      * Fast, metadata-matched catalogue lookup used before the optional AI audio path.
@@ -86,14 +103,14 @@ public final class LyricsSource {
         }
 
         JSONObject record = null;
-        String exactBody = fetchCatalogBody(exact.build().toString());
+        String exactBody = fetchCatalogBodyWithRetry(exact.build().toString());
         if (exactBody != null) {
             try { record = new JSONObject(exactBody); } catch (Exception ignored) {}
         }
         if (!isCatalogMatch(track, record)) {
             Uri search = Uri.parse(LRCLIB_ENDPOINT + "search").buildUpon()
                     .appendQueryParameter("q", track.title + " " + track.artist).build();
-            String searchBody = fetchCatalogBody(search.toString());
+            String searchBody = fetchCatalogBodyWithRetry(search.toString());
             if (searchBody == null) return null;
             JSONArray candidates;
             try { candidates = new JSONArray(searchBody); }
