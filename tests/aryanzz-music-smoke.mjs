@@ -165,9 +165,13 @@ assert.ok(apple.includes('item.optJSONObject("artwork")')
 assert.ok(shazam.includes("mergeAppleArtwork") && shazam.includes("findAppleMatch"),
   "Shazam chart entries should be enriched with exact Apple chart artwork matches.");
 assert.ok(officialPlayer.includes("youtube-nocookie.com/embed/")
+  && officialPlayer.includes("?autoplay=1&playsinline=1&controls=1&rel=0")
+  && officialPlayer.includes("embed.music.apple.com")
+  && officialPlayer.includes("setMediaPlaybackRequiresUserGesture(false)")
+  && officialPlayer.includes("setAcceptThirdPartyCookies(webView, true)")
   && officialPlayer.includes("isAllowedUrl")
   && officialPlayer.includes("CookieManager"),
-  "The in-app provider player must use official embeds and allowlisted HTTPS hosts.");
+  "Official YouTube and Apple embeds must be able to start inside ARYANZZ after a track tap.");
 assert.ok(main.includes("addOpenverseSourceFilters"));
 assert.ok(main.includes("Jamendo"));
 assert.ok(main.includes("Freesound"));
