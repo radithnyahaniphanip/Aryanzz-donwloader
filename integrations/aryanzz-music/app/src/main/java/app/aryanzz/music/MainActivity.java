@@ -2997,7 +2997,8 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return false;
         String source = track.source == null ? "" : track.source;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
-                || "url".equals(source) || "audius".equals(source) || "openverse".equals(source)
+                || "url".equals(source) || "audius".equals(source) || "funkwhale".equals(source)
+                || "jamendo".equals(source) || "openverse".equals(source)
                 || "internet_archive".equals(source) || "wikimedia_commons".equals(source)
                 || "podcast".equals(source);
         if (!supportedSource) return false;
@@ -3341,9 +3342,8 @@ public final class MainActivity extends ComponentActivity {
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try {
-                tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery));
-            } catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
+            try { tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery)); }
+            catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
@@ -3362,6 +3362,18 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(MusicCatalogRepository.searchFunkwhale(normalizedQuery)); }
+            catch (Exception error) { Log.w(TAG, "Funkwhale audio search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(MusicCatalogRepository.searchJamendo(normalizedQuery)); }
+            catch (Exception error) { Log.w(TAG, "Jamendo audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
@@ -3413,7 +3425,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 5) {
+            if (completedSources[0] >= 7) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -3432,7 +3444,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 5 && searchResults.isEmpty()) {
+            if (completedSources[0] >= 7 && searchResults.isEmpty()) {
                 toast("Belum ada lagu yang cocok. Coba judul, artis, atau genre lain.");
             }
         });
@@ -3442,10 +3454,12 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return 9;
         if ("local".equals(track.source)) return 0;
         if ("audius".equals(track.source)) return 1;
-        if ("openverse".equals(track.source)) return 2;
-        if ("internet_archive".equals(track.source)) return 3;
-        if ("wikimedia_commons".equals(track.source)) return 4;
-        return track.playableUrl().isEmpty() ? 9 : 5;
+        if ("funkwhale".equals(track.source)) return 2;
+        if ("jamendo".equals(track.source)) return 3;
+        if ("openverse".equals(track.source)) return 4;
+        if ("internet_archive".equals(track.source)) return 5;
+        if ("wikimedia_commons".equals(track.source)) return 6;
+        return track.playableUrl().isEmpty() ? 9 : 7;
     }
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
