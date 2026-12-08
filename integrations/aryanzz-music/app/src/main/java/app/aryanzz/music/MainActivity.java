@@ -119,6 +119,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsPaxsenixEnabled = true;
     private boolean lyricsYouTubeMusicEnabled = true;
     private boolean lyricsYouTubeSubtitleEnabled = true;
+    private String lyricsTranslationLanguage = "id";
     private String lyricsProviderOrder = "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle";
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
@@ -605,6 +606,7 @@ public final class MainActivity extends ComponentActivity {
         lyricsPaxsenixEnabled = prefs.getBoolean("lyrics_provider_paxsenix", true);
         lyricsYouTubeMusicEnabled = prefs.getBoolean("lyrics_provider_youtube_music", true);
         lyricsYouTubeSubtitleEnabled = prefs.getBoolean("lyrics_provider_youtube_subtitle", true);
+        lyricsTranslationLanguage = prefs.getString("lyrics_translation_language", "id");
         lyricsProviderOrder = prefs.getString("lyrics_provider_order",
                 "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle");
         saveSearchHistory = prefs.getBoolean("save_search_history", true);
@@ -641,6 +643,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_provider_paxsenix", lyricsPaxsenixEnabled)
                 .putBoolean("lyrics_provider_youtube_music", lyricsYouTubeMusicEnabled)
                 .putBoolean("lyrics_provider_youtube_subtitle", lyricsYouTubeSubtitleEnabled)
+                .putString("lyrics_translation_language", lyricsTranslationLanguage)
                 .putString("lyrics_provider_order", lyricsProviderOrder)
                 .putBoolean("save_search_history", saveSearchHistory)
                 .putFloat("playback_speed", playbackSpeed)
@@ -5260,6 +5263,112 @@ public final class MainActivity extends ComponentActivity {
         return styled;
     }
 
+    private void applyLyricsAuxiliary(List<TextView> views, List<String> sourceLines,
+                                      List<String> values, int[] activeMode, int mode) {
+        activeMode[0] = mode;
+        for (int i = 0; i < views.size(); i++) {
+            TextView view = views.get(i);
+            String value = values != null && i < values.size() ? values.get(i) : "";
+            String original = i < sourceLines.size() ? sourceLines.get(i) : "";
+            view.setText(value);
+            view.setVisibility(mode != 0 && !value.trim().isEmpty()
+                    && !value.trim().equals(original.trim()) ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void requestLyricsRomanization(Dialog parent, List<String> sourceLines,
+                                           List<TextView> auxiliaryViews, int[] activeMode,
+                                           List<String> cache, TextView action) {
+        if (sourceLines.isEmpty()) return;
+        if (activeMode[0] == 2) {
+            applyLyricsAuxiliary(auxiliaryViews, sourceLines, cache, activeMode, 0);
+            action.setText("ROMANISASI");
+            return;
+        }
+        if (!cache.isEmpty()) {
+            applyLyricsAuxiliary(auxiliaryViews, sourceLines, cache, activeMode, 2);
+            action.setText("SEMBUNYIKAN ROMANISASI");
+            return;
+        }
+        action.setEnabled(false);
+        action.setText("MEMPROSES…");
+        io.execute(() -> {
+            try {
+                List<String> result = LyricsTransformSource.romanize(sourceLines);
+                runOnUiThread(() -> {
+                    if (!parent.isShowing()) return;
+                    cache.clear();
+                    cache.addAll(result);
+                    applyLyricsAuxiliary(auxiliaryViews, sourceLines, cache, activeMode, 2);
+                    action.setEnabled(true);
+                    action.setText("SEMBUNYIKAN ROMANISASI");
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!parent.isShowing()) return;
+                    action.setEnabled(true);
+                    action.setText("ROMANISASI");
+                    toast("Romanisasi gagal: " + error.getMessage());
+                });
+            }
+        });
+    }
+
+    private void showLyricsTranslationLanguageDialog(Dialog parent, List<String> sourceLines,
+                                                      List<TextView> auxiliaryViews,
+                                                      Map<String, List<String>> cache,
+                                                      int[] activeMode, TextView action) {
+        String[] labels = {
+                "Bahasa Indonesia", "English", "Bahasa Melayu", "日本語", "한국어",
+                "中文（简体）", "中文（繁體）", "Español", "Français", "Deutsch",
+                "العربية", "हिन्दी", "Tiếng Việt", "ไทย"
+        };
+        String[] codes = {
+                "id", "en", "ms", "ja", "ko", "zh-cn", "zh-tw",
+                "es", "fr", "de", "ar", "hi", "vi", "th"
+        };
+        int selected = 0;
+        for (int i = 0; i < codes.length; i++) {
+            if (codes[i].equalsIgnoreCase(lyricsTranslationLanguage)) selected = i;
+        }
+        new AlertDialog.Builder(this).setTitle("Terjemahkan lirik ke")
+                .setSingleChoiceItems(labels, selected, (choiceDialog, which) -> {
+                    choiceDialog.dismiss();
+                    lyricsTranslationLanguage = codes[which];
+                    persistAppearance();
+                    List<String> cached = cache.get(lyricsTranslationLanguage);
+                    if (cached != null) {
+                        applyLyricsAuxiliary(auxiliaryViews, sourceLines, cached, activeMode, 1);
+                        action.setText("SEMBUNYIKAN TERJEMAHAN");
+                        return;
+                    }
+                    action.setEnabled(false);
+                    action.setText("MENERJEMAHKAN…");
+                    final String language = lyricsTranslationLanguage;
+                    io.execute(() -> {
+                        try {
+                            List<String> translated = LyricsTransformSource.translate(sourceLines, language);
+                            runOnUiThread(() -> {
+                                if (!parent.isShowing()) return;
+                                cache.put(language, translated);
+                                applyLyricsAuxiliary(auxiliaryViews, sourceLines, translated, activeMode, 1);
+                                action.setEnabled(true);
+                                action.setText("SEMBUNYIKAN TERJEMAHAN");
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                if (!parent.isShowing()) return;
+                                action.setEnabled(true);
+                                action.setText("TERJEMAHKAN");
+                                toast("Terjemahan gagal: " + error.getMessage());
+                            });
+                        }
+                    });
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
@@ -5314,6 +5423,18 @@ public final class MainActivity extends ComponentActivity {
         artist.setPadding(0, 0, 0, dp(8));
         screen.addView(artist);
 
+        LinearLayout transformActions = row();
+        transformActions.setGravity(Gravity.CENTER);
+        TextView translateAction = pill("TERJEMAHKAN", PANEL_ALT, TEXT);
+        TextView romanizeAction = pill("ROMANISASI", PANEL_ALT, TEXT);
+        for (TextView action : new TextView[]{translateAction, romanizeAction}) {
+            action.setTextSize(10);
+            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(38), 1);
+            actionParams.setMargins(dp(4), dp(2), dp(4), dp(8));
+            transformActions.addView(action, actionParams);
+        }
+        screen.addView(transformActions);
+
         LinearLayout lyricColumn = column();
         lyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
         lyricColumn.setPadding(0, dp(90), 0, dp(90));
@@ -5327,6 +5448,8 @@ public final class MainActivity extends ComponentActivity {
         }
 
         List<TextView> lyricViews = new ArrayList<>();
+        List<TextView> auxiliaryLyricViews = new ArrayList<>();
+        List<String> sourceLyricLines = new ArrayList<>();
         if (timedLines.isEmpty() && !aiSnippet) {
             String plain = result.plainLyrics.isEmpty()
                     ? result.syncedLyrics : result.plainLyrics;
@@ -5339,6 +5462,13 @@ public final class MainActivity extends ComponentActivity {
                 lyric.setPadding(dp(8), dp(16), dp(8), dp(16));
                 lyricColumn.addView(lyric, new LinearLayout.LayoutParams(-1, -2));
                 lyricViews.add(lyric);
+                sourceLyricLines.add(line);
+                TextView auxiliary = text("", 12, accentColor, false);
+                auxiliary.setGravity(Gravity.CENTER);
+                auxiliary.setPadding(dp(12), 0, dp(12), dp(12));
+                auxiliary.setVisibility(View.GONE);
+                lyricColumn.addView(auxiliary, new LinearLayout.LayoutParams(-1, -2));
+                auxiliaryLyricViews.add(auxiliary);
             }
             if (lyricViews.isEmpty()) {
                 TextView unavailable = serifText("Lirik belum tersedia", lyricsTextSize, MUTED, false);
@@ -5354,6 +5484,13 @@ public final class MainActivity extends ComponentActivity {
                 lyric.setMinHeight(dp(58));
                 lyricColumn.addView(lyric, new LinearLayout.LayoutParams(-1, -2));
                 lyricViews.add(lyric);
+                sourceLyricLines.add(line.text);
+                TextView auxiliary = text("", 12, accentColor, false);
+                auxiliary.setGravity(Gravity.CENTER);
+                auxiliary.setPadding(dp(12), 0, dp(12), dp(12));
+                auxiliary.setVisibility(View.GONE);
+                lyricColumn.addView(auxiliary, new LinearLayout.LayoutParams(-1, -2));
+                auxiliaryLyricViews.add(auxiliary);
                 if (lyricsTapToSeek) {
                     lyric.setOnClickListener(v -> {
                         if (line.timeMs != Long.MAX_VALUE && controller != null) {
@@ -5493,6 +5630,26 @@ public final class MainActivity extends ComponentActivity {
         dialog.setContentView(screen);
         dialog.setCancelable(true);
         dialog.setCanceledOnTouchOutside(true);
+
+        Map<String, List<String>> translatedLyricsCache = new HashMap<>();
+        List<String> romanizedLyricsCache = new ArrayList<>();
+        final int[] activeTransform = {0};
+        boolean hasTransformableLyrics = !sourceLyricLines.isEmpty();
+        translateAction.setEnabled(hasTransformableLyrics);
+        romanizeAction.setEnabled(hasTransformableLyrics);
+        translateAction.setOnClickListener(v -> {
+            if (activeTransform[0] == 1) {
+                applyLyricsAuxiliary(auxiliaryLyricViews, sourceLyricLines,
+                        translatedLyricsCache.get(lyricsTranslationLanguage), activeTransform, 0);
+                translateAction.setText("TERJEMAHKAN");
+            } else {
+                showLyricsTranslationLanguageDialog(dialog, sourceLyricLines,
+                        auxiliaryLyricViews, translatedLyricsCache, activeTransform, translateAction);
+            }
+        });
+        romanizeAction.setOnClickListener(v ->
+                requestLyricsRomanization(dialog, sourceLyricLines, auxiliaryLyricViews,
+                        activeTransform, romanizedLyricsCache, romanizeAction));
 
         final int[] activeLine = {timedLines.isEmpty() && !aiSnippet ? -1 : -2};
         final int[] activeWord = {-1};
