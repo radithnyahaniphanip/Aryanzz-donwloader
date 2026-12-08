@@ -1135,16 +1135,30 @@ public final class MainActivity extends ComponentActivity {
         horizontal.setHorizontalScrollBarEnabled(false);
         LinearLayout chips = row();
         String[][] genres = {
+                {"Pop Indonesia", "pop Indonesia"},
+                {"Lagu Indonesia", "lagu Indonesia"},
+                {"Lagu Viral Indonesia", "lagu Indonesia viral"},
+                {"Lagu TikTok", "lagu TikTok Indonesia"},
+                {"Dangdut", "dangdut Indonesia"},
+                {"Dangdut Koplo", "dangdut koplo"},
+                {"Campursari", "campursari Indonesia"},
+                {"Sholawat", "sholawat Indonesia"},
+                {"Pop Jawa", "pop Jawa"},
+                {"Pop Melayu", "pop Melayu"},
+                {"Minang", "lagu Minang"},
+                {"Batak", "lagu Batak"},
+                {"Sunda", "lagu Sunda"},
                 {"DJ Remix", "DJ remix"},
-                {"DJ Set", "DJ set"},
-                {"DJ Mashup", "DJ mashup"},
-                {"DJ Viral", "DJ viral remix"},
+                {"DJ Viral", "DJ viral remix Indonesia"},
                 {"DJ TikTok Indonesia", "DJ TikTok viral Indonesia"},
                 {"DJ Indonesia", "DJ Indonesia remix"},
+                {"DJ Jawa", "DJ Jawa remix"},
+                {"DJ Minang", "DJ Minang remix"},
+                {"DJ Koplo", "DJ koplo remix"},
+                {"DJ Set", "DJ set"},
+                {"DJ Mashup", "DJ mashup"},
                 {"DJ Slow", "DJ slow Indonesia"},
                 {"Jedag Jedug", "jedag jedug remix"},
-                {"Dangdut Remix", "dangdut remix"},
-                {"Koplo", "dangdut koplo remix"},
                 {"Funkot", "funkot remix"},
                 {"Breakbeat", "breakbeat DJ mix"},
                 {"Bass Boosted", "bass boosted DJ remix"},
@@ -2803,6 +2817,16 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Internet Archive popular music unavailable.", error); }
             try { result.addAll(WikimediaSource.search("electronic music", 8)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia popular music unavailable.", error); }
+            String[] indonesiaQueries = {"lagu Indonesia viral", "pop Indonesia", "dangdut koplo",
+                    "sholawat Indonesia", "campursari", "lagu TikTok Indonesia"};
+            for (String query : indonesiaQueries) {
+                try {
+                    result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
+                            + "&limit=24&sort_method=relevant"));
+                } catch (Exception error) {
+                    Log.w(TAG, "Audius Indonesia discovery unavailable: " + query, error);
+                }
+            }
             publishTrending(result, completedTrendingSources);
         });
 
@@ -2810,7 +2834,8 @@ public final class MainActivity extends ComponentActivity {
         // Three independent batches keep the requests parallel without flooding Audius.
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            String[] queries = {"DJ remix", "DJ mix", "DJ set", "DJ mashup", "DJ Indonesia remix"};
+            String[] queries = {"DJ remix", "DJ mix", "DJ set", "DJ mashup",
+                    "DJ Indonesia remix", "DJ TikTok viral Indonesia", "DJ jedag jedug"};
             for (String query : queries) {
                 try {
                     result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
@@ -2824,7 +2849,9 @@ public final class MainActivity extends ComponentActivity {
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
             String[] queries = {"dangdut remix", "dangdut koplo remix", "funkot remix",
-                    "breakbeat DJ mix", "bass boosted DJ remix"};
+                    "breakbeat DJ mix", "bass boosted DJ remix", "DJ Jawa remix",
+                    "DJ Minang remix", "DJ Batak remix", "DJ Sunda remix",
+                    "sholawat viral remix", "campursari remix"};
             for (String query : queries) {
                 try {
                     result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
@@ -2838,7 +2865,8 @@ public final class MainActivity extends ComponentActivity {
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
             String[] queries = {"nightcore remix", "slowed reverb remix", "sped up remix",
-                    "phonk remix", "EDM house techno trance DJ mix"};
+                    "phonk remix", "EDM house techno trance DJ mix",
+                    "pop Indonesia remix", "lagu TikTok viral remix"};
             for (String query : queries) {
                 try {
                     result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
@@ -2851,7 +2879,8 @@ public final class MainActivity extends ComponentActivity {
         });
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            String[] queries = {"DJ remix", "electronic dance music", "funkot remix", "nightcore"};
+            String[] queries = {"DJ remix", "electronic dance music", "funkot remix", "nightcore",
+                    "dangdut koplo", "sholawat remix", "campursari"};
             for (String query : queries) {
                 try { result.addAll(OpenverseSource.search(query, 20)); }
                 catch (Exception error) {
@@ -2866,6 +2895,8 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Internet Archive DJ remix unavailable.", error); }
             try { result.addAll(ArchiveSource.search("electronic dance music", 10)); }
             catch (Exception error) { Log.w(TAG, "Internet Archive EDM unavailable.", error); }
+            try { result.addAll(ArchiveSource.search("dangdut koplo", 10)); }
+            catch (Exception error) { Log.w(TAG, "Internet Archive dangdut koplo unavailable.", error); }
             try { result.addAll(WikimediaSource.search("DJ mix electronic music", 20)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia DJ mix unavailable.", error); }
             try { result.addAll(WikimediaSource.search("funkot remix", 20)); }
@@ -3001,17 +3032,19 @@ public final class MainActivity extends ComponentActivity {
         String clean = query == null ? "" : query.trim();
         if (clean.length() < 3) return results;
         String normalized = clean.toLowerCase(Locale.ROOT);
-        if (normalized.matches(".*\\b(dj|remix|mashup|mix|set|funkot|koplo|breakbeat|slowed|reverb|sped|viral|jedag|nightcore|phonk)\\b.*")) {
+        if (normalized.matches(".*\\b(dj|remix|mashup|mix|set|funkot|koplo|breakbeat|slowed|reverb|sped|nightcore|phonk)\\b.*")) {
             return results;
         }
 
         String[] variants = {
-                "DJ remix",
-                "DJ viral remix",
-                "DJ slow",
-                "funkot remix",
+                "DJ remix Indonesia",
+                "DJ viral remix Indonesia",
+                "DJ TikTok viral",
                 "dangdut koplo remix",
-                "breakbeat jedag jedug"
+                "funkot remix",
+                "breakbeat jedag jedug",
+                "sholawat remix",
+                "campursari remix"
         };
         Set<String> seen = new HashSet<>();
         for (String variant : variants) {
