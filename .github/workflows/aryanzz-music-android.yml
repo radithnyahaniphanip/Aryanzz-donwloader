@@ -208,7 +208,7 @@ jobs:
       - name: Publish installable APK artifact before emulator QA
         uses: actions/upload-artifact@v4
         with:
-          name: aryanzz-music-internal-qa-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
+          name: aryanzz-music-qa-${{ env.ARYANZZ_BUILD_VARIANT }}-apk
           path: build-artifacts/aryanzz-music.apk
           if-no-files-found: error
           retention-days: 14
@@ -290,7 +290,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-      # Public Music publication is disabled by the owner. Keep QA APKs as internal build artifacts only.
+      # Public Music publication is disabled by the owner. Keep this as a CI QA artifact, not a GitHub Release or Play Store publication.
       - name: Publish verified ARYANZZ Music release
         if: false
         env:
