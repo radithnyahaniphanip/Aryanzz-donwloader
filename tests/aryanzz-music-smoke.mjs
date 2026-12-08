@@ -510,6 +510,9 @@ assert.ok(workflow.includes("if [ -s build-artifacts/aryanzz-music-playing.png ]
   && workflow.includes("Public release remains blocked."),
   "CI must keep the emulator result gate on one shell line and require live playback before main-branch release.");
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
+assert.ok(workflow.includes("Publish verified ARYANZZ Music release\n        if: false")
+  && workflow.includes("aryanzz-music-internal-qa-"),
+  "The Music workflow must never publish a public release and must label APK artifacts as internal QA builds.");
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
 assert.ok(wrangler.includes("[previews.ai]") && wrangler.includes('binding = "AI"')
@@ -518,4 +521,4 @@ assert.ok(wrangler.includes("[previews.ai]") && wrangler.includes('binding = "AI
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PROVIDER_AUTH_ENABLED = "false"'));
 assert.ok(worker.includes('import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";'));
 assert.ok(worker.includes('if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);'));
-console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, Shazam charts, DJ/remix discovery, artwork, lyrics, queue and privacy checks.");
+console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");
