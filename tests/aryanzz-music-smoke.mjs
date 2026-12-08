@@ -131,7 +131,7 @@ assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')&&!apple.includes("previewUrl.isEmpty() ? item.optLong"),
  "Lyrics matching must use the full Apple track duration, not the 30-second preview length.");
 assert.ok(main.includes('dialog.setPositiveButton("Buka di ARYANZZ"')
-  && main.includes("openOfficialUrl(track.sourceUrl)")
+  && main.includes("openOfficialUrl(track.sourceUrl,")
   && main.includes("openOfficialPlayer(catalogueTrack)"),
  "Catalogue-only songs must use an in-app official provider handoff when no direct stream exists.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
