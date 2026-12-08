@@ -51,7 +51,7 @@ assert.ok(manifest.includes(".InAppOfficialPlayerActivity") && officialPlayer.in
 assert.ok(service.includes("extends MediaSessionService"));
 assert.ok(service.includes("new MediaSession.Builder"));
 assert.ok(service.includes("DefaultHttpDataSource.Factory"));
-assert.ok(service.includes('setUserAgent("ARYANZZMusic/1.0 (Android music player)")'));
+assert.ok(service.includes('setUserAgent("ARYANZZMusic/2.1 (Android in-app audio player)")'));
 assert.ok(main.includes("ACTION_OPEN_DOCUMENT"));
 assert.ok(main.includes("takePersistableUriPermission"));
 assert.ok(main.includes("https://api.audius.co/v1"));
