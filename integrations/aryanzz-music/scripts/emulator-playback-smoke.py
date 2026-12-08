@@ -99,12 +99,12 @@ def media_session_text():
 recover_launcher_anr()
 stream_button = wait_for_node(text_fragment="Streaming URL", timeout=30)
 tap_node(stream_button)
-wait_for_node(text_fragment="Tambahkan streaming URL", timeout=15)
+wait_for_node(text_fragment="Tambah audio langsung", timeout=15)
 
 fields = [
     ("Judul lagu", "ARYANZZ_QA_SAMPLE"),
     ("Nama artis", "Audius_Playback_Test"),
-    ("URL audio / tautan layanan musik HTTPS", STREAM_URL),
+    ("URL file audio langsung (MP3, M4A, OGG, FLAC, WAV)", STREAM_URL),
 ]
 for hint, value in fields:
     root = dump_ui()
