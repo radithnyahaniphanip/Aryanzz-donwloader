@@ -71,6 +71,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
@@ -129,6 +130,9 @@ public final class MainActivity extends ComponentActivity {
     private static final int AI_LYRICS_SAMPLE_SECONDS = 15;
     private static final long AI_LYRICS_SESSION_MS = 5L * 60L * 1000L;
     private static final long AI_LYRICS_RETRY_MS = 10000L;
+    private static final int MAX_ARTWORK_BYTES = 6 * 1024 * 1024;
+    private static final int MAX_ARTWORK_DIMENSION = 12000;
+    private static final int TARGET_ARTWORK_DIMENSION = 768;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newFixedThreadPool(3);
@@ -5573,8 +5577,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void loadArtwork(ImageView target, MusicTrack track) {
         if (target == null || track == null) return;
-        final String requestToken = track.key();
-        final String generatedKey = "generated:" + requestToken;
+        final String requestToken = track.key() + "|" + track.artworkUrl;
+        final String generatedKey = "generated:" + track.key();
         target.setTag(requestToken);
         target.setBackground(gradient(Color.rgb(78, 55, 42), Color.rgb(25, 22, 19), 16));
 
@@ -5603,7 +5607,7 @@ public final class MainActivity extends ComponentActivity {
             }
         }
         if (!track.artworkUrl.isEmpty()) {
-            loadArtwork(target, track.artworkUrl, generated, requestToken);
+            loadArtwork(target, track.artworkUrl, generated, requestToken, track);
         } else {
             resolveMissingArtwork(target, track, generated, requestToken);
         }
@@ -5614,7 +5618,9 @@ public final class MainActivity extends ComponentActivity {
         if (target == null || track == null || activityDestroyed || artworkIo.isShutdown()) return;
         String cached = artworkLookupCache.get(track.key());
         if (cached != null) {
-            if (!cached.isEmpty()) loadArtwork(target, cached, fallback, requestToken);
+            if (!cached.isEmpty() && !cached.equals(track.artworkUrl)) {
+                loadArtwork(target, cached, fallback, requestToken, track);
+            }
             return;
         }
         try {
@@ -5626,11 +5632,12 @@ public final class MainActivity extends ComponentActivity {
                 }
                 final String resolvedAddress = resolved == null ? "" : resolved;
                 artworkLookupCache.put(track.key(), resolvedAddress);
-                if (resolvedAddress.isEmpty() || activityDestroyed) return;
+                if (resolvedAddress.isEmpty() || resolvedAddress.equals(track.artworkUrl)
+                        || activityDestroyed) return;
                 main.post(() -> {
                     if (!activityDestroyed && !isFinishing()
                             && requestToken.equals(target.getTag())) {
-                        loadArtwork(target, resolvedAddress, fallback, requestToken);
+                        loadArtwork(target, resolvedAddress, fallback, requestToken, track);
                     }
                 });
             });
@@ -5640,10 +5647,15 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadArtwork(ImageView target, String address) {
-        loadArtwork(target, address, null, "url:" + address);
+        loadArtwork(target, address, null, "url:" + address, null);
     }
 
     private void loadArtwork(ImageView target, String address, Bitmap fallback, String requestToken) {
+        loadArtwork(target, address, fallback, requestToken, null);
+    }
+
+    private void loadArtwork(ImageView target, String address, Bitmap fallback,
+                             String requestToken, MusicTrack sourceTrack) {
         if (target == null) return;
         target.setTag(requestToken);
         target.setBackground(gradient(Color.rgb(78, 55, 42), Color.rgb(25, 22, 19), 16));
@@ -5664,28 +5676,36 @@ public final class MainActivity extends ComponentActivity {
                 HttpURLConnection connection = null;
                 try {
                     Uri uri = Uri.parse(address);
-                    if ("file".equalsIgnoreCase(uri.getScheme())) {
-                        bitmap = BitmapFactory.decodeFile(uri.getPath());
-                    } else if ("content".equalsIgnoreCase(uri.getScheme())) {
+                    String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+                    if ("file".equals(scheme)) {
+                        bitmap = decodeArtworkFile(uri.getPath());
+                    } else if ("content".equals(scheme)) {
                         try (InputStream in = getContentResolver().openInputStream(uri)) {
-                            if (in != null) bitmap = BitmapFactory.decodeStream(in);
+                            if (in != null) bitmap = decodeArtwork(in);
                         }
-                    } else {
+                    } else if ("https".equals(scheme) && uri.getHost() != null) {
                         connection = (HttpURLConnection) new URL(address).openConnection();
-                        connection.setConnectTimeout(8000);
-                        connection.setReadTimeout(10000);
+                        connection.setConnectTimeout(9000);
+                        connection.setReadTimeout(12000);
                         connection.setInstanceFollowRedirects(true);
                         connection.setRequestProperty("User-Agent",
-                                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 ARYANZZMusic/2.0");
-                        connection.setRequestProperty("Accept",
-                                "image/webp,image/png,image/jpeg,image/*,*/*;q=0.8");
+                                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 ARYANZZMusic/2.2");
+                        connection.setRequestProperty("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.8");
                         int status = connection.getResponseCode();
-                        if (status >= 200 && status < 300) {
+                        String contentType = connection.getContentType();
+                        long contentLength = connection.getContentLengthLong();
+                        boolean finalHttps = connection.getURL() != null
+                                && "https".equalsIgnoreCase(connection.getURL().getProtocol());
+                        boolean imageResponse = contentType != null
+                                && contentType.toLowerCase(Locale.ROOT).startsWith("image/");
+                        if (status >= 200 && status < 300 && finalHttps && imageResponse
+                                && (contentLength < 0L || contentLength <= MAX_ARTWORK_BYTES)) {
                             try (InputStream in = connection.getInputStream()) {
-                                bitmap = BitmapFactory.decodeStream(in);
+                                bitmap = decodeArtwork(in);
                             }
                         } else {
-                            Log.w(TAG, "Artwork request returned HTTP " + status + " for " + safeArtworkHost(address));
+                            Log.w(TAG, "Artwork response rejected: HTTP " + status
+                                    + ", type=" + contentType + ", host=" + safeArtworkHost(address));
                         }
                     }
                 } catch (Exception error) {
@@ -5703,11 +5723,70 @@ public final class MainActivity extends ComponentActivity {
                             setArtworkBitmap(target, result);
                         }
                     });
+                } else if (sourceTrack != null && !sourceTrack.artworkUrl.isEmpty()
+                        && address.equals(sourceTrack.artworkUrl) && !activityDestroyed) {
+                    main.post(() -> {
+                        if (!activityDestroyed && !isFinishing()
+                                && requestToken.equals(target.getTag())) {
+                            resolveMissingArtwork(target, sourceTrack, fallback, requestToken);
+                        }
+                    });
                 }
             });
         } catch (java.util.concurrent.RejectedExecutionException ignored) {
             // The Activity may be shutting down while an old render callback arrives.
         }
+    }
+
+    private Bitmap decodeArtwork(InputStream input) throws java.io.IOException {
+        if (input == null) return null;
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int total = 0;
+        int count;
+        while ((count = input.read(buffer)) != -1) {
+            total += count;
+            if (total > MAX_ARTWORK_BYTES) {
+                throw new java.io.IOException("Artwork exceeds the 6 MB image limit.");
+            }
+            output.write(buffer, 0, count);
+        }
+        byte[] bytes = output.toByteArray();
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0
+                || bounds.outWidth > MAX_ARTWORK_DIMENSION
+                || bounds.outHeight > MAX_ARTWORK_DIMENSION) return null;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = artworkSampleSize(bounds.outWidth, bounds.outHeight);
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, options);
+    }
+
+    private Bitmap decodeArtworkFile(String path) {
+        if (path == null || path.isEmpty()) return null;
+        File file = new File(path);
+        if (!file.isFile() || file.length() <= 0L || file.length() > MAX_ARTWORK_BYTES) return null;
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0
+                || bounds.outWidth > MAX_ARTWORK_DIMENSION
+                || bounds.outHeight > MAX_ARTWORK_DIMENSION) return null;
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inSampleSize = artworkSampleSize(bounds.outWidth, bounds.outHeight);
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return BitmapFactory.decodeFile(path, options);
+    }
+
+    private int artworkSampleSize(int width, int height) {
+        int sample = 1;
+        while ((width / sample > TARGET_ARTWORK_DIMENSION
+                || height / sample > TARGET_ARTWORK_DIMENSION) && sample < 64) {
+            sample *= 2;
+        }
+        return sample;
     }
 
     private void setArtworkBitmap(ImageView target, Bitmap bitmap) {
