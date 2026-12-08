@@ -107,6 +107,8 @@ assert.ok(track.includes('if ("apple_catalog".equals(source) || "youtube_music".
 assert.ok(track.includes('"shazam_chart".equals(source) || "official_url".equals(source)'));
 assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
 assert.ok(track.includes("mp3|m4a|aac|ogg|oga|opus|flac|wav"));
+assert.ok(track.includes('"api.audius.co".equals(host)'));
+assert.ok(main.includes('"api.audius.co".equals(host)'));
 assert.ok(!track.includes("aryanzz-ytmusic://"));
 
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
@@ -177,6 +179,8 @@ assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-stream-url.t
 assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.json"'));
 assert.ok(playbackSmoke.includes("uiautomator"));
 assert.ok(playbackSmoke.includes("Streaming URL"));
+assert.ok(playbackSmoke.includes("Tambah audio langsung"));
+assert.ok(playbackSmoke.includes("URL file audio langsung (MP3, M4A, OGG, FLAC, WAV)"));
 assert.ok(playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
 assert.ok(playbackSmoke.includes("PLAYING") && playbackSmoke.includes("position="));
 
