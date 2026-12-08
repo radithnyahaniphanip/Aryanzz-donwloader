@@ -233,10 +233,13 @@ public final class LyricsSource {
     public static LyricsResult findWithProviders(MusicTrack track, List<String> providerOrder)
             throws Exception {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
-        List<String> order = providerOrder == null || providerOrder.isEmpty()
+        if (providerOrder != null && providerOrder.isEmpty()) return null;
+        List<String> order = providerOrder == null
                 ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "KuGou")
                 : providerOrder;
         Exception lastFailure = null;
+        LyricsResult bestResult = null;
+        int bestQuality = 0;
         for (String provider : order) {
             if (provider == null) continue;
             String normalized = provider.trim().replace(" ", "").toLowerCase(Locale.ROOT);
@@ -251,11 +254,26 @@ public final class LyricsSource {
                 } else {
                     continue;
                 }
-                if (result != null && result.hasLyrics()) return result;
+                if (result != null && result.hasLyrics()) {
+                    int quality = 1;
+                    if (!result.syncedLyrics.trim().isEmpty()) quality = 2;
+                    for (TimedLine line : result.timedLines) {
+                        if (!line.words.isEmpty()) {
+                            quality = 3;
+                            break;
+                        }
+                    }
+                    if (quality > bestQuality) {
+                        bestQuality = quality;
+                        bestResult = result;
+                    }
+                    if (quality >= 3) return result;
+                }
             } catch (Exception error) {
                 lastFailure = error;
             }
         }
+        if (bestResult != null) return bestResult;
         if (lastFailure != null) throw lastFailure;
         return null;
     }
