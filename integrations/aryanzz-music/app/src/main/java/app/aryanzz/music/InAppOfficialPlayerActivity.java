@@ -43,6 +43,7 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
     public static final String EXTRA_SUBTITLE = "app.aryanzz.music.extra.SUBTITLE";
     public static final String EXTRA_ALBUM = "app.aryanzz.music.extra.ALBUM";
     public static final String EXTRA_DURATION_MS = "app.aryanzz.music.extra.DURATION_MS";
+    public static final String EXTRA_SHOW_LYRICS = "app.aryanzz.music.extra.SHOW_LYRICS";
 
     private static final int BG = Color.rgb(20, 19, 18);
     private static final int PANEL = Color.rgb(35, 31, 29);
@@ -275,6 +276,10 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
     }
 
     private void loadLyrics() {
+        if (!getIntent().getBooleanExtra(EXTRA_SHOW_LYRICS, false)) {
+            lyricsStatus.setText("Pilih lagu untuk menampilkan lirik yang cocok.");
+            return;
+        }
         String title = getIntent().getStringExtra(EXTRA_TITLE);
         String artist = getIntent().getStringExtra(EXTRA_SUBTITLE);
         String album = getIntent().getStringExtra(EXTRA_ALBUM);
