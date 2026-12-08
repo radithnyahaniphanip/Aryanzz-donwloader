@@ -37,7 +37,9 @@ public final class FunkwhaleSource {
         int safeLimit = Math.max(1, Math.min(limit, 25));
         Exception lastError = null;
 
-        for (String version : new String[]{"v2", "v1"}) {
+        // v1 remains the stable route on deployed instances; v2 is the fallback
+        // for instances that have migrated their public catalogue API.
+        for (String version : new String[]{"v1", "v2"}) {
             try {
                 String address = PUBLIC_INSTANCE + "/api/" + version + "/tracks/?q="
                         + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
@@ -129,7 +131,8 @@ public final class FunkwhaleSource {
             for (int i = 0; i < credits.length(); i++) {
                 JSONObject credit = credits.optJSONObject(i);
                 if (credit == null) continue;
-                String name = credit.optString("credit", "");
+                String name = firstNonEmpty(credit.optString("credit", ""),
+                        credit.optString("name", ""));
                 JSONObject creditedArtist = credit.optJSONObject("artist");
                 if (name.isEmpty() && creditedArtist != null) {
                     name = creditedArtist.optString("name", "");
