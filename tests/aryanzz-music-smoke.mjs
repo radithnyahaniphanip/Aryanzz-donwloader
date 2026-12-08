@@ -502,6 +502,11 @@ assert.ok(playbackSmoke.includes("expected_title=TRACK_TITLE")
 assert.ok(playbackSmoke.includes('STATUS_FILE = ARTIFACTS / "emulator-playback-status.txt"')
   && playbackSmoke.includes("STATUS_FILE.write_text"),
   "The playback smoke test must leave an explicit pass/skip result for CI.");
+assert.ok(playbackSmoke.includes('"--compressed"')
+  && playbackSmoke.includes('"/sdcard/window.xml"')
+  && playbackSmoke.includes("for attempt in range(3)")
+  && playbackSmoke.includes("UIAutomator did not create a readable hierarchy"),
+  "The emulator must retry accessibility-tree capture and fall back to Android's default hierarchy path.");
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA"));
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("aryanzz-music-playing.png"));
@@ -512,7 +517,7 @@ assert.ok(workflow.includes("if [ -s build-artifacts/aryanzz-music-playing.png ]
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
 assert.ok(workflow.includes("Publish verified ARYANZZ Music release\n        if: false")
   && workflow.includes("aryanzz-music-qa-"),
-  "The Music workflow must never publish a public release and must label APK artifacts as internal QA builds.");
+  "The Music workflow must never publish a public release and must label APK artifacts as QA builds.");
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
 assert.ok(wrangler.includes("[previews.ai]") && wrangler.includes('binding = "AI"')
