@@ -1,6 +1,8 @@
 package app.aryanzz.music;
 
 import android.net.Uri;
+import android.util.Base64;
+import android.util.Xml;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -9,6 +11,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -20,6 +23,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import org.xmlpull.v1.XmlPullParser;
 
 /**
  * AI-verified lyrics lookup for the track currently playing in Media3.
@@ -37,8 +42,12 @@ public final class LyricsSource {
     private static final int READ_TIMEOUT_MS = 45000;
     private static final int MAX_RESPONSE_CHARS = 1_000_000;
     private static final Pattern TIMESTAMP = Pattern.compile(
-            "\\[(\\d{1,2}):(\\d{2})(?:\\.(\\d{1,3}))?\\]"
+            "\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]"
     );
+    private static final Pattern OFFSET = Pattern.compile(
+            "\\[offset:([+-]?\\d+)\\]", Pattern.CASE_INSENSITIVE
+    );
+    private static final int MAX_EXTERNAL_LYRICS_BYTES = 1024 * 1024;
 
     private LyricsSource() {}
 
@@ -216,6 +225,292 @@ public final class LyricsSource {
         }
     }
 
+    /**
+     * Tries enabled public lyrics providers in the caller's saved priority order.
+     * Each provider is isolated: an outage or malformed response does not block
+     * the remaining providers. No provider is allowed to invent timestamps.
+     */
+    public static LyricsResult findWithProviders(MusicTrack track, List<String> providerOrder)
+            throws Exception {
+        if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
+        List<String> order = providerOrder == null || providerOrder.isEmpty()
+                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "KuGou")
+                : providerOrder;
+        Exception lastFailure = null;
+        for (String provider : order) {
+            if (provider == null) continue;
+            String normalized = provider.trim().replace(" ", "").toLowerCase(Locale.ROOT);
+            try {
+                LyricsResult result;
+                if ("betterlyrics".equals(normalized)) {
+                    result = findBetterLyrics(track);
+                } else if ("lrclib".equals(normalized)) {
+                    result = findCatalogLyrics(track);
+                } else if ("kugou".equals(normalized)) {
+                    result = findKuGouLyrics(track);
+                } else {
+                    continue;
+                }
+                if (result != null && result.hasLyrics()) return result;
+            } catch (Exception error) {
+                lastFailure = error;
+            }
+        }
+        if (lastFailure != null) throw lastFailure;
+        return null;
+    }
+
+    private static LyricsResult findBetterLyrics(MusicTrack track) throws Exception {
+        Uri.Builder address = Uri.parse("https://lyrics-api.boidu.dev/getLyrics").buildUpon()
+                .appendQueryParameter("s", track.title)
+                .appendQueryParameter("a", track.artist);
+        if (track.durationMs > 0L) {
+            address.appendQueryParameter("d", String.valueOf(Math.round(track.durationMs / 1000.0)));
+        }
+        if (!track.album.trim().isEmpty()) {
+            address.appendQueryParameter("al", track.album);
+        }
+        String body = fetchExternalLyricsBody(address.build().toString());
+        if (body == null) return null;
+        JSONObject response = new JSONObject(body);
+        String ttml = response.optString("ttml", "");
+        if (ttml.trim().isEmpty()) return null;
+
+        List<TimedLine> lines = parseTtmlLyrics(ttml);
+        if (lines.isEmpty()) return null;
+        if (track.durationMs > 0L) {
+            for (TimedLine line : lines) {
+                if (line.timeMs != Long.MAX_VALUE && line.timeMs > track.durationMs + 45000L) return null;
+            }
+        }
+        StringBuilder plain = new StringBuilder();
+        for (TimedLine line : lines) {
+            if (plain.length() > 0) plain.append('\n');
+            plain.append(line.text);
+        }
+        String synced = toLrc(lines);
+        return new LyricsResult(track.title, track.artist, synced,
+                synced.isEmpty() ? plain.toString() : "", track.durationMs,
+                "Better Lyrics", "Sumber Better Lyrics. Sinkronisasi dan timestamp kata hanya ditampilkan jika disediakan oleh TTML.",
+                false, 0, synced.isEmpty() ? "plain" : "provider", 0L, lines);
+    }
+
+    private static LyricsResult findKuGouLyrics(MusicTrack track) throws Exception {
+        StringBuilder keyword = new StringBuilder(track.title).append(" - ").append(track.artist);
+        if (!track.album.trim().isEmpty()) keyword.append(' ').append(track.album);
+        Uri.Builder searchAddress = Uri.parse("https://lyrics.kugou.com/search").buildUpon()
+                .appendQueryParameter("ver", "1")
+                .appendQueryParameter("man", "yes")
+                .appendQueryParameter("client", "pc")
+                .appendQueryParameter("keyword", keyword.toString());
+        if (track.durationMs > 0L) {
+            searchAddress.appendQueryParameter("duration", String.valueOf(track.durationMs));
+        }
+        String searchBody = fetchExternalLyricsBody(searchAddress.build().toString());
+        if (searchBody == null) return null;
+        JSONArray candidates = new JSONObject(searchBody).optJSONArray("candidates");
+        if (candidates == null || candidates.length() == 0) return null;
+
+        long bestId = -1L;
+        String bestAccessKey = "";
+        long bestDifference = Long.MAX_VALUE;
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject candidate = candidates.optJSONObject(i);
+            if (candidate == null) continue;
+            long id = candidate.optLong("id", -1L);
+            String accessKey = candidate.optString("accesskey", "");
+            long duration = candidate.optLong("duration", 0L);
+            if (id <= 0L || accessKey.trim().isEmpty()) continue;
+            long candidateMs = duration > 0L && duration < 10000L ? duration * 1000L : duration;
+            long difference = track.durationMs > 0L && candidateMs > 0L
+                    ? Math.abs(track.durationMs - candidateMs) : 0L;
+            if (difference < bestDifference) {
+                bestDifference = difference;
+                bestId = id;
+                bestAccessKey = accessKey;
+            }
+        }
+        if (bestId <= 0L || (track.durationMs > 0L && bestDifference > 12000L)) return null;
+
+        Uri downloadAddress = Uri.parse("https://lyrics.kugou.com/download").buildUpon()
+                .appendQueryParameter("fmt", "lrc")
+                .appendQueryParameter("charset", "utf8")
+                .appendQueryParameter("client", "pc")
+                .appendQueryParameter("ver", "1")
+                .appendQueryParameter("id", String.valueOf(bestId))
+                .appendQueryParameter("accesskey", bestAccessKey)
+                .build();
+        String downloadBody = fetchExternalLyricsBody(downloadAddress.toString());
+        if (downloadBody == null) return null;
+        String encoded = new JSONObject(downloadBody).optString("content", "");
+        if (encoded.trim().isEmpty()) return null;
+        byte[] decoded = Base64.decode(encoded, Base64.DEFAULT);
+        String lrc = new String(decoded, StandardCharsets.UTF_8);
+        List<TimedLine> lines = parseSyncedLyrics(lrc);
+        if (lines.isEmpty()) return null;
+        return new LyricsResult(track.title, track.artist, lrc, "", track.durationMs,
+                "KuGou", "Lirik tersinkronisasi dari KuGou; pemilihan kandidat dibatasi oleh durasi rekaman.",
+                false, 0, "provider", 0L, lines);
+    }
+
+    private static String fetchExternalLyricsBody(String address) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(15000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.0 (lyrics lookup)");
+        try {
+            int status = connection.getResponseCode();
+            if (status == 404 || status == 204) return null;
+            if (status == 429 || status >= 500) {
+                throw new LyricsException(status,
+                        status == 429 ? "Provider lirik sedang membatasi permintaan."
+                                : "Provider lirik sementara tidak tersedia.",
+                        retryAfterMillis(connection.getHeaderField("Retry-After")));
+            }
+            if (status < 200 || status >= 300) {
+                throw new IOException("Provider lirik menolak permintaan (HTTP " + status + ").");
+            }
+            InputStream stream = connection.getInputStream();
+            if (stream == null) return null;
+            StringBuilder body = new StringBuilder();
+            try (InputStream input = stream;
+                 BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    body.append(line);
+                    if (body.length() > MAX_EXTERNAL_LYRICS_BYTES) {
+                        throw new IOException("Respons provider lirik terlalu besar.");
+                    }
+                }
+            }
+            return body.toString();
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    /** Parses Better Lyrics TTML while retaining optional word timestamps. */
+    public static List<TimedLine> parseTtmlLyrics(String ttml) throws Exception {
+        List<TimedLine> lines = new ArrayList<>();
+        if (ttml == null || ttml.trim().isEmpty() || ttml.length() > MAX_EXTERNAL_LYRICS_BYTES) return lines;
+        XmlPullParser parser = Xml.newPullParser();
+        try { parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false); }
+        catch (Exception ignored) {}
+        parser.setInput(new StringReader(ttml));
+        TtmlLineBuilder currentLine = null;
+        TtmlWordBuilder currentWord = null;
+        int event;
+        while ((event = parser.next()) != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG) {
+                String name = parser.getName();
+                if ("p".equalsIgnoreCase(name) && currentLine == null) {
+                    currentLine = new TtmlLineBuilder(
+                            parseTtmlTimeMs(attribute(parser, "begin")),
+                            parseTtmlTimeMs(attribute(parser, "end")));
+                } else if ("span".equalsIgnoreCase(name) && currentLine != null) {
+                    currentWord = new TtmlWordBuilder(
+                            parseTtmlTimeMs(attribute(parser, "begin")),
+                            parseTtmlTimeMs(attribute(parser, "end")));
+                }
+            } else if (event == XmlPullParser.TEXT && currentLine != null) {
+                String value = parser.getText();
+                if (value != null) {
+                    currentLine.text.append(value);
+                    if (currentWord != null) currentWord.text.append(value);
+                }
+            } else if (event == XmlPullParser.END_TAG) {
+                String name = parser.getName();
+                if ("span".equalsIgnoreCase(name) && currentLine != null && currentWord != null) {
+                    String word = currentWord.text.toString().trim();
+                    if (!word.isEmpty() && currentWord.startMs >= 0L) {
+                        currentLine.words.add(new TimedWord(currentWord.startMs,
+                                currentWord.endMs, word));
+                    }
+                    currentWord = null;
+                } else if ("p".equalsIgnoreCase(name) && currentLine != null) {
+                    String text = currentLine.text.toString().replaceAll("\\s+", " ").trim();
+                    if (!text.isEmpty()) {
+                        long start = currentLine.startMs >= 0L ? currentLine.startMs : Long.MAX_VALUE;
+                        lines.add(new TimedLine(start, currentLine.endMs, text, currentLine.words));
+                    }
+                    currentLine = null;
+                    currentWord = null;
+                }
+            }
+        }
+        Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
+        return lines;
+    }
+
+    private static String attribute(XmlPullParser parser, String name) {
+        for (int i = 0; i < parser.getAttributeCount(); i++) {
+            if (name.equalsIgnoreCase(parser.getAttributeName(i))) {
+                return parser.getAttributeValue(i);
+            }
+        }
+        return "";
+    }
+
+    private static long parseTtmlTimeMs(String value) {
+        if (value == null || value.trim().isEmpty()) return -1L;
+        String raw = value.trim().toLowerCase(Locale.ROOT);
+        try {
+            if (raw.endsWith("ms")) return Math.max(0L, Math.round(Double.parseDouble(raw.substring(0, raw.length() - 2))));
+            if (raw.endsWith("s")) return Math.max(0L, Math.round(Double.parseDouble(raw.substring(0, raw.length() - 1)) * 1000.0));
+            if (raw.contains(":")) {
+                String[] parts = raw.split(":");
+                double seconds = Double.parseDouble(parts[parts.length - 1]);
+                if (parts.length == 2) seconds += Long.parseLong(parts[0]) * 60.0;
+                else if (parts.length == 3) seconds += Long.parseLong(parts[0]) * 3600.0
+                        + Long.parseLong(parts[1]) * 60.0;
+                else return -1L;
+                return Math.max(0L, Math.round(seconds * 1000.0));
+            }
+            return Math.max(0L, Math.round(Double.parseDouble(raw) * 1000.0));
+        } catch (Exception ignored) {
+            return -1L;
+        }
+    }
+
+    private static String toLrc(List<TimedLine> lines) {
+        StringBuilder output = new StringBuilder();
+        for (TimedLine line : lines) {
+            if (line.timeMs == Long.MAX_VALUE) continue;
+            long centiseconds = Math.max(0L, line.timeMs) / 10L;
+            long minutes = centiseconds / 6000L;
+            long seconds = (centiseconds / 100L) % 60L;
+            long fraction = centiseconds % 100L;
+            output.append(String.format(Locale.ROOT, "[%02d:%02d.%02d]%s%n",
+                    minutes, seconds, fraction, line.text));
+        }
+        return output.toString().trim();
+    }
+
+    private static final class TtmlLineBuilder {
+        final long startMs;
+        final long endMs;
+        final StringBuilder text = new StringBuilder();
+        final List<TimedWord> words = new ArrayList<>();
+        TtmlLineBuilder(long startMs, long endMs) {
+            this.startMs = startMs;
+            this.endMs = endMs;
+        }
+    }
+
+    private static final class TtmlWordBuilder {
+        final long startMs;
+        final long endMs;
+        final StringBuilder text = new StringBuilder();
+        TtmlWordBuilder(long startMs, long endMs) {
+            this.startMs = startMs;
+            this.endMs = endMs;
+        }
+    }
+
     public static LyricsResult findWithAi(MusicTrack track, byte[] audioWav,
                                           long sampleStartMs) throws Exception {
         return findWithAi(track, audioWav, sampleStartMs, false);
@@ -327,7 +622,13 @@ public final class LyricsSource {
         if (source == null || source.trim().isEmpty()) return lines;
 
         String[] rawLines = source.replace("\r", "").split("\n");
+        long offsetMs = 0L;
         for (String raw : rawLines) {
+            Matcher offsetMatcher = OFFSET.matcher(raw);
+            if (offsetMatcher.find()) {
+                try { offsetMs = Long.parseLong(offsetMatcher.group(1)); } catch (Exception ignored) {}
+                continue;
+            }
             Matcher matcher = TIMESTAMP.matcher(raw);
             List<Long> timestamps = new ArrayList<>();
             while (matcher.find()) {
@@ -340,7 +641,7 @@ public final class LyricsSource {
                     else if (fraction.length() == 2) millis = parseLong(fraction) * 10L;
                     else millis = parseLong(fraction);
                 }
-                timestamps.add((minutes * 60L + seconds) * 1000L + millis);
+                timestamps.add(Math.max(0L, (minutes * 60L + seconds) * 1000L + millis + offsetMs));
             }
             String text = TIMESTAMP.matcher(raw).replaceAll("").trim();
             if (text.isEmpty()) continue;
@@ -368,9 +669,19 @@ public final class LyricsSource {
         public final String syncMode;
         public final long sampleEndMs;
 
+        final List<TimedLine> timedLines;
+
         LyricsResult(String title, String artist, String syncedLyrics,
                      String plainLyrics, long durationMs, String source, String note,
                      boolean verified, int matchScore, String syncMode, long sampleEndMs) {
+            this(title, artist, syncedLyrics, plainLyrics, durationMs, source, note,
+                    verified, matchScore, syncMode, sampleEndMs, Collections.emptyList());
+        }
+
+        LyricsResult(String title, String artist, String syncedLyrics,
+                     String plainLyrics, long durationMs, String source, String note,
+                     boolean verified, int matchScore, String syncMode, long sampleEndMs,
+                     List<TimedLine> timedLines) {
             this.title = title == null ? "" : title;
             this.artist = artist == null ? "" : artist;
             this.syncedLyrics = syncedLyrics == null ? "" : syncedLyrics;
@@ -382,6 +693,8 @@ public final class LyricsSource {
             this.matchScore = Math.max(0, Math.min(100, matchScore));
             this.syncMode = syncMode == null ? "plain" : syncMode;
             this.sampleEndMs = Math.max(0L, sampleEndMs);
+            this.timedLines = timedLines == null ? Collections.emptyList()
+                    : Collections.unmodifiableList(new ArrayList<>(timedLines));
         }
 
         public boolean hasLyrics() {
@@ -391,10 +704,31 @@ public final class LyricsSource {
 
     public static final class TimedLine {
         public final long timeMs;
+        public final long endTimeMs;
         public final String text;
+        public final List<TimedWord> words;
 
         TimedLine(long timeMs, String text) {
-            this.timeMs = Math.max(0L, timeMs);
+            this(timeMs, -1L, text, Collections.emptyList());
+        }
+
+        TimedLine(long timeMs, long endTimeMs, String text, List<TimedWord> words) {
+            this.timeMs = timeMs == Long.MAX_VALUE ? Long.MAX_VALUE : Math.max(0L, timeMs);
+            this.endTimeMs = endTimeMs;
+            this.text = text == null ? "" : text;
+            this.words = words == null ? Collections.emptyList()
+                    : Collections.unmodifiableList(new ArrayList<>(words));
+        }
+    }
+
+    public static final class TimedWord {
+        public final long startMs;
+        public final long endMs;
+        public final String text;
+
+        TimedWord(long startMs, long endMs, String text) {
+            this.startMs = Math.max(0L, startMs);
+            this.endMs = endMs;
             this.text = text == null ? "" : text;
         }
     }
