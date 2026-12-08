@@ -279,8 +279,13 @@ assert.ok(audius.includes("https://api.audius.co/v1")
   && audius.includes("app_name=ARYANZZMusic")
   && audius.includes("MAX_RESPONSE_CHARS = 2_000_000")
   && audius.includes("is_streamable")
-  && audius.includes("is_downloadable"),
-  "The Audius adapter must preserve host fallback, bounded responses and stream/download metadata checks.");
+  && audius.includes("is_downloadable")
+  && audius.includes('item.optString("title", "Untitled")')
+  && audius.includes('item.optLong("duration", 0L) * 1000L')
+  && audius.includes('"https://audius.co" + permalink'),
+  "The Audius adapter must preserve host fallback, bounded responses, track metadata and download eligibility.");
+assert.ok(!main.includes("private String httpGet("),
+  "Provider HTTP transport must not remain embedded in MainActivity.");
 assert.ok(main.includes("completedSources[0] >= 6"));
 assert.ok(main.includes("completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()"));
 assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
