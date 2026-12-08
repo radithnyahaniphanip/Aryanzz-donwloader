@@ -155,6 +155,7 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
+    private final Set<String> offlineDownloadsInProgress = new HashSet<>();
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
     private LinearLayout root, pageHost, miniPlayer, bottomNav, shellHeader, miniWaveformView;
@@ -1162,15 +1163,21 @@ public final class MainActivity extends ComponentActivity {
                 "all".equals(libraryFilter) ? Color.rgb(25, 21, 18) : TEXT);
         TextView liked = pill("♡ Favorit", "favorites".equals(libraryFilter) ? accentColor : PANEL,
                 "favorites".equals(libraryFilter) ? Color.rgb(25, 21, 18) : TEXT);
+        TextView downloads = pill("↓ Unduhan", "downloads".equals(libraryFilter) ? accentColor : PANEL,
+                "downloads".equals(libraryFilter) ? Color.rgb(25, 21, 18) : TEXT);
         filters.addView(all, new LinearLayout.LayoutParams(0, dp(41), 1));
         LinearLayout.LayoutParams likedParams = new LinearLayout.LayoutParams(0, dp(41), 1);
-        likedParams.setMargins(dp(8), 0, 0, 0);
+        likedParams.setMargins(dp(6), 0, 0, 0);
         filters.addView(liked, likedParams);
+        LinearLayout.LayoutParams downloadsParams = new LinearLayout.LayoutParams(0, dp(41), 1);
+        downloadsParams.setMargins(dp(6), 0, 0, 0);
+        filters.addView(downloads, downloadsParams);
         LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
         filterParams.setMargins(0, 0, 0, dp(14));
         view.addView(filters, filterParams);
         all.setOnClickListener(v -> { libraryFilter = "all"; showPage("library"); });
         liked.setOnClickListener(v -> { libraryFilter = "favorites"; showPage("library"); });
+        downloads.setOnClickListener(v -> { libraryFilter = "downloads"; showPage("library"); });
 
         TextView playlistButton = text("♫  Playlist saya   ›", 13, accentColor, true);
         playlistButton.setPadding(dp(2), dp(8), dp(2), dp(12));
@@ -1180,10 +1187,15 @@ public final class MainActivity extends ComponentActivity {
         List<MusicTrack> list = new ArrayList<>();
         for (MusicTrack t : library) {
             if (isDisplayableTrack(t)
-                    && ("all".equals(libraryFilter) || favorites.contains(t.key()))) list.add(t);
+                    && ("all".equals(libraryFilter)
+                    || ("favorites".equals(libraryFilter) && favorites.contains(t.key()))
+                    || ("downloads".equals(libraryFilter) && "offline".equals(t.source)))) list.add(t);
         }
         if (list.isEmpty()) {
-            view.addView(emptyCard("Pustaka masih kosong."));
+            String empty = "downloads".equals(libraryFilter) ? "Belum ada unduhan offline."
+                    : "favorites".equals(libraryFilter) ? "Belum ada lagu favorit."
+                    : "Pustaka masih kosong.";
+            view.addView(emptyCard(empty));
         } else {
             addTrackRows(view, list, list.size());
         }
@@ -2221,8 +2233,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean isNativePlayableTrack(MusicTrack track) {
         if (track == null) return false;
         String source = track.source == null ? "" : track.source;
-        boolean supportedSource = "local".equals(source) || "url".equals(source)
-                || "audius".equals(source) || "openverse".equals(source)
+        boolean supportedSource = "local".equals(source) || "offline".equals(source)
+                || "url".equals(source) || "audius".equals(source) || "openverse".equals(source)
                 || "internet_archive".equals(source) || "wikimedia_commons".equals(source);
         if (!supportedSource) return false;
         String address = track.playableUrl();
@@ -2230,7 +2242,9 @@ public final class MainActivity extends ComponentActivity {
         try {
             Uri uri = Uri.parse(address.trim());
             String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
-            if ("local".equals(source)) return "content".equals(scheme) || "file".equals(scheme);
+            if ("local".equals(source) || "offline".equals(source)) {
+                return "content".equals(scheme) || "file".equals(scheme);
+            }
             return "https".equals(scheme) && uri.getHost() != null;
         } catch (Exception ignored) {
             return false;
@@ -3116,6 +3130,103 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private boolean canDownloadOffline(MusicTrack track) {
+        if (track == null || !track.downloadable || !isNativePlayableTrack(track)) return false;
+        if ("audius".equals(track.source)) return true;
+        if (!"openverse".equals(track.source) && !"internet_archive".equals(track.source)
+                && !"wikimedia_commons".equals(track.source)) return false;
+        String licenseUrl = track.licenseUrl == null
+                ? "" : track.licenseUrl.trim().toLowerCase(Locale.ROOT);
+        if (licenseUrl.contains("/by-nc") || licenseUrl.contains("/by-nd")
+                || licenseUrl.contains("noncommercial") || licenseUrl.contains("non-commercial")
+                || licenseUrl.contains("all-rights-reserved")) return false;
+        return licenseUrl.startsWith("https://creativecommons.org/licenses/by/")
+                || licenseUrl.startsWith("https://creativecommons.org/licenses/by-sa/")
+                || licenseUrl.startsWith("https://creativecommons.org/publicdomain/");
+    }
+
+    private void downloadTrackOffline(MusicTrack track) {
+        if (!canDownloadOffline(track)) {
+            toast("Sumber atau lisensi lagu ini tidak mengizinkan unduhan offline.");
+            return;
+        }
+        for (MusicTrack saved : library) {
+            if ("offline".equals(saved.source) && saved.sourceUrl.equals(track.sourceUrl)
+                    && saved.title.equalsIgnoreCase(track.title)
+                    && saved.artist.equalsIgnoreCase(track.artist)) {
+                toast("Lagu ini sudah tersedia secara offline.");
+                return;
+            }
+        }
+        final String key = track.key();
+        if (!offlineDownloadsInProgress.add(key)) {
+            toast("Unduhan lagu ini sedang berlangsung.");
+            return;
+        }
+        toast("Mengunduh audio untuk didengarkan offline…");
+        try {
+            io.execute(() -> {
+                File downloaded = null;
+                Exception failure = null;
+                try {
+                    downloaded = MusicOfflineDownloadManager.download(
+                            getApplicationContext(), track.playableUrl());
+                } catch (Exception error) {
+                    failure = error;
+                    Log.w(TAG, "Offline audio download failed for " + track.key(), error);
+                }
+                File finalFile = downloaded;
+                Exception finalFailure = failure;
+                main.post(() -> {
+                    offlineDownloadsInProgress.remove(key);
+                    if (activityDestroyed || isFinishing() || isDestroyed()) {
+                        if (finalFile != null) finalFile.delete();
+                        return;
+                    }
+                    if (finalFile == null) {
+                        toast(finalFailure == null ? "Unduhan offline gagal." :
+                                "Unduhan gagal: " + (finalFailure.getMessage() == null
+                                        ? "sumber tidak tersedia." : finalFailure.getMessage()));
+                        return;
+                    }
+                    String id = "offline-" + Long.toHexString(System.currentTimeMillis())
+                            + "-" + Integer.toHexString(key.hashCode());
+                    MusicTrack offline = new MusicTrack(id, track.title, track.artist,
+                            track.album, track.artworkUrl, Uri.fromFile(finalFile).toString(),
+                            "offline", track.sourceUrl, track.durationMs, false,
+                            track.provider, track.license, track.licenseUrl, track.attribution);
+                    saveTrack(offline);
+                    toast("Tersimpan untuk offline: " + track.title);
+                    if ("library".equals(page)) showPage("library");
+                });
+            });
+        } catch (java.util.concurrent.RejectedExecutionException error) {
+            offlineDownloadsInProgress.remove(key);
+            toast("Unduhan belum dapat dimulai. Coba lagi.");
+        }
+    }
+
+    private void removeOfflineTrack(MusicTrack track) {
+        if (track == null || !"offline".equals(track.source)) return;
+        String key = track.key();
+        if (controller != null && currentTrack != null && key.equals(currentTrack.key())) {
+            controller.stop();
+            controller.clearMediaItems();
+            currentTrack = null;
+            updateMiniPlayer();
+        }
+        boolean deleted = MusicOfflineDownloadManager.deleteIfOwned(this, track.streamUrl);
+        library.removeIf(item -> key.equals(item.key()));
+        history.removeIf(item -> key.equals(item.key()));
+        favorites.remove(key);
+        trackIndex.remove(key);
+        for (ArrayList<String> ids : playlists.values()) ids.removeIf(key::equals);
+        persistStore();
+        loadRecommendations();
+        toast(deleted ? "Unduhan offline dihapus." : "Lagu dihapus dari pustaka; file tidak ditemukan.");
+        showPage("library");
+    }
+
     private void addLocalAudio(Uri uri) {
         if (uri == null || activityDestroyed) return;
         try {
@@ -3214,8 +3325,22 @@ public final class MainActivity extends ComponentActivity {
         options.add("Tambah ke playlist");
         boolean hasSource = track.sourceUrl != null && track.sourceUrl.startsWith("https://");
         boolean hasLicense = track.license != null && !track.license.isEmpty();
+        boolean offline = "offline".equals(track.source);
+        boolean canDownload = canDownloadOffline(track);
         if (hasSource) options.add("Info sumber katalog");
         if (hasLicense) options.add("Info lisensi & atribusi");
+        int downloadIndex = -1;
+        int removeIndex = -1;
+        if (canDownload) {
+            downloadIndex = options.size();
+            options.add("Unduh offline");
+        }
+        if (offline) {
+            removeIndex = options.size();
+            options.add("Hapus unduhan offline");
+        }
+        final int selectedDownloadIndex = downloadIndex;
+        final int selectedRemoveIndex = removeIndex;
 
         new AlertDialog.Builder(this).setTitle(track.title)
                 .setItems(options.toArray(new String[0]), (dialog, which) -> {
@@ -3232,6 +3357,10 @@ public final class MainActivity extends ComponentActivity {
                         showTrackSourceInfo(track);
                     } else if (hasLicense && which == (hasSource ? 4 : 3)) {
                         showLicenseInfo(track);
+                    } else if (which == selectedDownloadIndex && selectedDownloadIndex >= 0) {
+                        downloadTrackOffline(track);
+                    } else if (which == selectedRemoveIndex && selectedRemoveIndex >= 0) {
+                        removeOfflineTrack(track);
                     }
                 }).show();
     }
@@ -5094,6 +5223,7 @@ public final class MainActivity extends ComponentActivity {
         if ("apple_catalog".equals(source)) return "Apple Music";
         if ("shazam_chart".equals(source)) return "Shazam Charts";
         if ("local".equals(source)) return "Perangkat";
+        if ("offline".equals(source)) return "Unduhan offline";
         return "URL";
     }
 
