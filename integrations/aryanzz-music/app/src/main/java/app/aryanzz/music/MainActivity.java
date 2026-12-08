@@ -946,12 +946,10 @@ public final class MainActivity extends ComponentActivity {
                     || "internet_archive".equals(track.source)
                     || "wikimedia_commons".equals(track.source)) {
                 playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
-            } else if ("youtube_music".equals(track.source)) {
-                playbackLabel = "PEMUTAR RESMI DI ARYANZZ";
-            } else if ("apple_catalog".equals(track.source)) {
-                playbackLabel = "CARI STREAM PENUH · PEMUTAR RESMI";
-            } else if ("shazam_chart".equals(track.source)) {
-                playbackLabel = "CARI PEMUTAR RESMI";
+            } else if ("youtube_music".equals(track.source)
+                    || "apple_catalog".equals(track.source)
+                    || "shazam_chart".equals(track.source)) {
+                playbackLabel = "CARI STREAM LANGSUNG DI ARYANZZ";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -2016,11 +2014,13 @@ public final class MainActivity extends ComponentActivity {
                         : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
         details.append("\n\nPemutaran langsung di ARYANZZ hanya tersedia jika sumber menyediakan stream yang dapat diputar.");
         if ("apple_catalog".equals(track.source)) {
-            details.append("\n\nPreview Apple Music berdurasi sekitar 30 detik sengaja tidak diputar sebagai pengganti lagu penuh. ARYANZZ mencari versi penuh yang cocok dari sumber stream lain; jika tidak tersedia, gunakan layanan resmi.");
+            details.append("\n\nPreview Apple Music berdurasi sekitar 30 detik sengaja tidak diputar sebagai pengganti lagu penuh. ARYANZZ mencari rekaman yang cocok dari sumber stream langsung terlebih dahulu.");
         }
-        details.append(" Jika katalog tidak menyediakan stream langsung, pemutar resmi dibuka di dalam ARYANZZ. Akses lagu penuh tetap mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
         if ("youtube_music".equals(track.source)) {
-            details.append(" Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi. Untuk pemutaran langsung di ARYANZZ, pilih versi yang tersedia dari Audius atau katalog berlisensi terbuka.");
+            details.append("\n\nARYANZZ mencari versi stream langsung yang cocok terlebih dahulu. Jika tidak tersedia, pemutar YouTube Music resmi ditampilkan di dalam aplikasi; akses penuh tetap mengikuti akun, wilayah, dan ketentuan YouTube.");
+        }
+        if ("apple_catalog".equals(track.source)) {
+            details.append("\n\nJika stream langsung yang cocok tidak tersedia, halaman pemutar resmi Apple Music ditampilkan di dalam aplikasi; akses penuh tetap mengikuti akun, langganan, wilayah, dan ketentuan Apple.");
         }
         details.append(" ARYANZZ mempertahankan informasi lisensi dan atribusi yang disediakan sumber. Metadata katalog tidak berarti ARYANZZ memiliki hak cipta atas rekaman tersebut.");
         AlertDialog.Builder dialog = new AlertDialog.Builder(this)
