@@ -181,7 +181,8 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             }
 
             if (isDomain(host, "audiomack.com")) {
-                if (parts.size() >= 3 && "song".equals(parts.get(1))) {
+                if (parts.size() >= 3 && !"embed".equals(parts.get(0))
+                        && "song".equals(parts.get(1))) {
                     return "https://audiomack.com/embed/song/" + parts.get(0) + "/"
                             + parts.get(2) + "?autoplay=1";
                 }
