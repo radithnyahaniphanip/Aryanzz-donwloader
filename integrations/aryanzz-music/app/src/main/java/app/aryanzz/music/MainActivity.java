@@ -1875,7 +1875,7 @@ public final class MainActivity extends ComponentActivity {
             String path = Uri.parse(address.trim()).getPath();
             if (path == null) return false;
             String lower = path.toLowerCase(Locale.ROOT);
-            return lower.matches(".*\\\\.(mp3|m4a|mp4|aac|ogg|oga|opus|flac|wav|webm|m3u8|mpd)$")
+            return lower.matches(".*\\.(mp3|m4a|mp4|aac|ogg|oga|opus|flac|wav|webm|m3u8|mpd)$")
                     || lower.endsWith("/stream") || lower.endsWith("/audio");
         } catch (Exception ignored) {
             return false;
