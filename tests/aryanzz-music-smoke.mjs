@@ -534,16 +534,32 @@ assert.ok(lyrics.includes("sampleEndMs"));
 assert.ok(lyrics.includes("findWithProviders")
   && lyrics.includes("findBetterLyrics")
   && lyrics.includes("findKuGouLyrics")
+  && lyrics.includes("findLyricsPlus")
+  && lyrics.includes("findPaxsenixLyrics")
   && lyrics.includes("https://lyrics-api.boidu.dev/getLyrics")
   && lyrics.includes("https://lyrics.kugou.com/search")
-  && lyrics.includes("https://lyrics.kugou.com/download"),
-  "The lyrics engine must support ordered Better Lyrics, LRCLIB and KuGou providers.");
+  && lyrics.includes("https://lyrics.kugou.com/download")
+  && lyrics.includes("https://lyricsplus.prjktla.my.id")
+  && lyrics.includes("https://lyricsplus.binimum.org")
+  && lyrics.includes("https://lyrics.paxsenix.org/apple-music/lyrics"),
+  "The lyrics engine must support ordered Better Lyrics, LRCLIB, LyricsPlus, KuGou and Paxsenix providers.");
 assert.ok(lyrics.includes("parseTtmlLyrics")
   && lyrics.includes("new TimedWord")
   && lyrics.includes("final List<TimedLine> timedLines")
   && lyrics.includes("OFFSET")
   && lyrics.includes("offsetMs"),
   "Better Lyrics TTML must retain available word timing, and imported LRC offsets must be applied.");
+assert.ok(lyrics.includes("WORD_TIMESTAMP")
+  && lyrics.includes("parseTimedWords")
+  && lyrics.includes("ttmlContent")
+  && lyrics.includes("elrcMultiPerson")
+  && lyrics.includes("parsePaxsenixContent"),
+  "Enhanced LRC, LyricsPlus syllables and Paxsenix word timing must map to the same synchronized line/word model.");
+assert.ok(main.includes("lyricsLyricsPlusEnabled")
+  && main.includes("lyricsPaxsenixEnabled")
+  && main.includes('"LyricsPlus"')
+  && main.includes('"Paxsenix"'),
+  "LyricsPlus and Paxsenix must be independently enabled and included in saved provider priority.");
 assert.ok(main.includes("lyricsWordHighlightEnabled")
   && main.includes("findActiveLyricsWord")
   && main.includes("buildWordHighlightedLine")
