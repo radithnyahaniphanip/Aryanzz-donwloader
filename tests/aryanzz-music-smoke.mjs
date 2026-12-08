@@ -7,6 +7,7 @@ const gradle = read("app/build.gradle");
 const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
+const offlineDownloadManager = read("app/src/main/java/app/aryanzz/music/MusicOfflineDownloadManager.java");
 const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
 const openverse = read("app/src/main/java/app/aryanzz/music/OpenverseSource.java");
@@ -77,6 +78,24 @@ assert.ok(main.includes("speed.setMax(35)")
   && main.includes("Slowed + Reverb")
   && main.includes("Nightcore"),
   "Playback speed must support 0.25x–2x, pitch lock and quick effects.");
+assert.ok(main.includes('TextView downloads = pill("↓ Unduhan"')
+  && main.includes('private boolean canDownloadOffline(MusicTrack track)')
+  && main.includes("track.downloadable")
+  && main.includes("downloadTrackOffline(track)")
+  && main.includes("removeOfflineTrack(track)")
+  && main.includes('"offline".equals(source)'),
+  "The library must expose a separate offline-download filter and only offer eligible download actions.");
+assert.ok(openverse.includes('"openverse", landingUrl, durationMs, true')
+  && archive.includes('durationMs,\n                        true,\n                        "Internet Archive"')
+  && wikimedia.includes('0L,\n                    true,\n                    "Wikimedia Commons"'),
+  "Open-license Openverse, Internet Archive and Wikimedia tracks must retain offline-download eligibility.");
+assert.ok(offlineDownloadManager.includes("MAX_DOWNLOAD_BYTES")
+  && offlineDownloadManager.includes("150L * 1024L * 1024L")
+  && offlineDownloadManager.includes("setInstanceFollowRedirects(false)")
+  && offlineDownloadManager.includes("requireHttps")
+  && offlineDownloadManager.includes("getFilesDir()")
+  && offlineDownloadManager.includes("deleteIfOwned"),
+  "Offline downloads must use app-private storage, HTTPS-only redirects, a size limit and owned-file deletion.");
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
