@@ -232,7 +232,8 @@ assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(catalogRepository.includes("AppleMusicSource.search(query.trim(), 40)")
   && main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
-  && main.includes("Metadata Apple Music · bukan stream")
+  && main.includes("Katalog metadata · bukan audio")
+  && main.includes("Lihat metadata katalog")
   && main.includes("showAppleCatalogActions")
   && main.includes("resolveShazamChartTrack(track);"),
   "Apple catalogue metadata must appear separately from full-track playable results.");
@@ -749,7 +750,7 @@ assert.ok(openverse.includes('String artwork = secureUrl(item.optString("thumbna
   && openverse.includes("private static String secureUrl(String value)")
   && openverse.includes('"https".equalsIgnoreCase(parsed.getProtocol())'),
   "Openverse cover URLs must be normalized and HTTPS-only before they reach the artwork loader.");
-assert.ok(main.includes("katalog saja — mencari stream langsung di ARYANZZ")
+assert.ok(main.includes("metadata saja · ketuk untuk mencari stream")
   && main.includes("resolveShazamChartTrack(track)")
   && !main.includes("Intent.ACTION_VIEW"),
   "Metadata-only chart rows must be labeled as discovery and resolve streams inside ARYANZZ without opening a provider app or website.");
