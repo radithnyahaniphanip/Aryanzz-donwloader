@@ -124,7 +124,7 @@ public final class AppleMusicSource {
                         artwork, "", "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
                         "Apple Music catalogue", "",
-                        "", "Open the full track in Apple Music"));
+                        "", "Katalog metadata Apple Music; tidak tersedia sebagai stream penuh di ARYANZZ"));
             }
             return tracks;
         } finally {
