@@ -5198,8 +5198,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private CharSequence buildWordHighlightedLine(LyricsSource.TimedLine line, long positionMs) {
+        if (line == null) return "";
         SpannableString styled = new SpannableString(line.text);
-        if (line == null || line.words.isEmpty()) return styled;
+        if (line.words.isEmpty()) return styled;
         int cursor = 0;
         for (int i = 0; i < line.words.size(); i++) {
             LyricsSource.TimedWord word = line.words.get(i);
@@ -5490,7 +5491,9 @@ public final class MainActivity extends ComponentActivity {
                 int currentWord = active >= 0 && active < timedLines.size()
                         && lyricsWordHighlightEnabled
                         ? findActiveLyricsWord(timedLines.get(active), position) : -1;
-                if (active != activeLine[0] || currentWord != activeWord[0]) {
+                boolean lineChanged = active != activeLine[0];
+                boolean wordChanged = currentWord != activeWord[0];
+                if (lineChanged) {
                     for (int i = 0; i < lyricViews.size(); i++) {
                         boolean selected = i == active;
                         TextView lineView = lyricViews.get(i);
@@ -5515,7 +5518,7 @@ public final class MainActivity extends ComponentActivity {
                                 .setInterpolator(new DecelerateInterpolator())
                                 .start();
                     }
-                    if (active >= 0 && active != activeLine[0] && lyricsAutoScroll) {
+                    if (active >= 0 && lyricsAutoScroll) {
                         TextView activeView = lyricViews.get(active);
                         scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
                                 0, Math.max(0, activeView.getTop()
@@ -5523,8 +5526,11 @@ public final class MainActivity extends ComponentActivity {
                                         + (activeView.getHeight() / 2))));
                     }
                     activeLine[0] = active;
-                    activeWord[0] = currentWord;
+                } else if (wordChanged && active >= 0 && active < timedLines.size()
+                        && lyricsWordHighlightEnabled && !timedLines.get(active).words.isEmpty()) {
+                    lyricViews.get(active).setText(buildWordHighlightedLine(timedLines.get(active), position));
                 }
+                activeWord[0] = currentWord;
 
                 if (aiSnippet && !MusicAudioCaptureProcessor.isCaptureSessionActive()) {
                     toast("Sesi AI Lyrics 5 menit selesai. Tekan AI Lyrics lagi untuk melanjutkan.");
