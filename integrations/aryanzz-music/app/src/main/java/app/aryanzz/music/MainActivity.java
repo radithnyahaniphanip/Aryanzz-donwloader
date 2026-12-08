@@ -3887,6 +3887,10 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
 
+        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+            toast("Pemutar tidak mengizinkan perubahan antrean.");
+            return;
+        }
         int count = controller.getMediaItemCount();
         if (count <= 0) {
             playTrack(track, Collections.singletonList(track));
@@ -4200,6 +4204,10 @@ public final class MainActivity extends ComponentActivity {
                 .setView(scrollQueue)
                 .setNeutralButton("Kosongkan", (d, which) -> {
                     if (controller != null) {
+                        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+                            toast("Pemutar tidak mengizinkan perubahan antrean.");
+                            return;
+                        }
                         controller.clearMediaItems();
                         currentTrack = null;
                         updateMiniPlayer();
@@ -4267,6 +4275,10 @@ public final class MainActivity extends ComponentActivity {
             moveDown.setOnClickListener(v -> moveQueueItem(index, index + 1, dialog));
             remove.setOnClickListener(v -> {
                 if (controller == null) return;
+                if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+                    toast("Pemutar tidak mengizinkan perubahan antrean.");
+                    return;
+                }
                 controller.removeMediaItem(index);
                 persistPlaybackQueue();
                 dialog.dismiss();
@@ -4281,6 +4293,10 @@ public final class MainActivity extends ComponentActivity {
 
     private void moveQueueItem(int fromIndex, int toIndex, AlertDialog dialog) {
         if (controller == null) return;
+        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+            toast("Pemutar tidak mengizinkan perubahan antrean.");
+            return;
+        }
         int count = controller.getMediaItemCount();
         if (fromIndex < 0 || toIndex < 0 || fromIndex >= count
                 || toIndex >= count || fromIndex == toIndex) return;
