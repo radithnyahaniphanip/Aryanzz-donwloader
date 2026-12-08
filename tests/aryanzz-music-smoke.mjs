@@ -305,8 +305,8 @@ assert.ok(microphoneCapture.includes("new AudioRecord(")
   && microphoneCapture.includes("SAMPLE_RATE = 16000")
   && microphoneCapture.includes("SAMPLE_SECONDS = 12")
   && microphoneCapture.includes("MIN_SAMPLE_SECONDS = 6")
-  && microphoneCapture.includes("RIFF")
-  && microphoneCapture.includes("WAVE")
+  && microphoneCapture.includes("new byte[]{'R', 'I', 'F', 'F'}")
+  && microphoneCapture.includes("new byte[]{'W', 'A', 'V', 'E'}")
   && microphoneCapture.includes("cancelled.get()"),
   "Microphone capture must be a bounded 16 kHz mono WAV sample with cancellation and no persistent file.");
 assert.ok(!main.includes("Intent.ACTION_VIEW")
