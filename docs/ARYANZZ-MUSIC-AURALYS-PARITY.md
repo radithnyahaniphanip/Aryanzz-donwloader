@@ -30,7 +30,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb and speed exist; crossfade, skip-silence, AutoEQ and album gapless behavior remain |
 | Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Basic minute presets only |
 | Library | Songs, albums, artists, playlists, downloaded/cached collections, podcasts | Partial | Local library/favorites/playlists exist; album/artist taxonomy and downloaded collections remain |
-| Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | Private playlists exist; interchange, sync and artwork editor remain |
+| Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | CSV/M3U import/export now works for direct streams and metadata matches; sharing, sync and artwork editor remain |
 | Playlist migration | Spotify and Apple Music playlist import/matching | Missing | Requires provider access and reliable track matching; metadata import must not imply playback rights |
 | Offline | Downloads, download queue, auto-download on like, cache size/cleanup | Missing | Implement only for local files and streams whose provider/license permits offline copies |
 | Podcasts | Subscribe/unsubscribe, episode library, downloads, playback | Missing | RSS/Atom feed support can be implemented without a proprietary catalog |
@@ -50,7 +50,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 
 ## Implementation order
 
-1. **Local data portability and library foundations:** backup/restore is implemented; next are CSV/M3U import/export, durable play events, listening stats and recap.
+1. **Local data portability and library foundations:** backup/restore and basic CSV/M3U import/export are implemented; next are durable play events, listening stats and recap.
 2. **Playback parity:** persistent queue/shuffle, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
 3. **Content:** RSS podcasts, offline downloads for authorized sources, multi-provider lyrics, translation/romanization and lyrics sharing.
 4. **Integrations and Android surfaces:** Last.fm, a first-party Listen Together backend, Android Auto, home-screen widgets and optional Dynamic Island-style overlay.
