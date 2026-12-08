@@ -1539,8 +1539,11 @@ public final class MainActivity extends ComponentActivity {
         try {
             Uri uri = Uri.parse(address.trim());
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null) return false;
+            String host = uri.getHost().toLowerCase(Locale.ROOT);
             String path = uri.getPath();
             if (path == null) return false;
+            if ("api.audius.co".equals(host)
+                    && path.matches("^/v1/tracks/[A-Za-z0-9_-]+/stream$")) return true;
             String lower = path.toLowerCase(Locale.ROOT);
             return lower.matches(".*\\\\.(mp3|m4a|aac|ogg|oga|opus|flac|wav|aiff|aif|amr|mka)$");
         } catch (Exception ignored) {
