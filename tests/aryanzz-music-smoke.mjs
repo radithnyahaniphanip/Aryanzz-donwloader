@@ -404,11 +404,13 @@ assert.ok(updateManager.includes("Exception manifestFailure = null")
   "A stale release manifest must not hide a newer valid Music update.");
 assert.ok(openverse.includes("https://api.openverse.org/v1/audio/"));
 assert.ok(openverse.includes("license_url") && openverse.includes("foreign_landing_url"));
-assert.ok(openverse.includes("isCommerciallyUsableLicense")
+assert.ok(openverse.includes("isCommerciallyUsableLicense(licenseCode, licenseUrl)")
   && openverse.includes('"cc0".equals(normalized)')
   && openverse.includes('"by-sa".equals(normalized)')
-  && !openverse.includes('"by-nc".equals(normalized)'),
-  "Openverse discovery must exclude non-commercial and no-derivatives licenses from the playable catalogue.");
+  && openverse.includes('normalizedUrl.contains("/by-nc")')
+  && openverse.includes('normalizedUrl.contains("/by-nd")')
+  && openverse.includes('isCreativeCommonsLicenseUrl(normalizedUrl)'),
+  "Openverse discovery must match each allowed license code to its HTTPS Creative Commons URL and reject NC/ND terms.");
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("licenseurl:http*") && archive.includes("archive.org/download/"));
 assert.ok(archive.includes("isSpokenWordItem") && archive.includes("collection:librivox*")
