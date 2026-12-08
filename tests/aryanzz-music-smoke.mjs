@@ -8,6 +8,7 @@ const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
+const audioEffects = read("app/src/main/java/app/aryanzz/music/MusicAudioEffectsController.java");
 const libraryStore = read("app/src/main/java/app/aryanzz/music/MusicLibraryStore.java");
 const offlineDownloadManager = read("app/src/main/java/app/aryanzz/music/MusicOfflineDownloadManager.java");
 const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
@@ -67,11 +68,19 @@ assert.ok(main.includes('serifText("Beranda", 26, TEXT, false)'));
 assert.ok(main.includes('private LinearLayout buildHistoryPage()'));
 assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActionBar)'));
 assert.ok(main.includes('Auralys · Burnt Orange'));
-assert.ok(main.includes("new BassBoost(0, sessionId)")
-  && main.includes("new EnvironmentalReverb(0, sessionId)")
+assert.ok(main.includes("audioEffects.attach(sessionId, bassBoostLevel, reverbLevel)")
   && main.includes("applyBassBoostLevel()")
-  && main.includes("applyReverbLevel()"),
-  "The native audio screen must expose bass boost and reverb when the device supports them.");
+  && main.includes("applyReverbLevel()")
+  && main.includes("audioEffects.release()"),
+  "MainActivity must delegate device audio-effect lifecycle and controls to the audio-effects controller.");
+assert.ok(audioEffects.includes("new Equalizer(0, audioSessionId)")
+  && audioEffects.includes("new BassBoost(0, audioSessionId)")
+  && audioEffects.includes("new EnvironmentalReverb(0, audioSessionId)")
+  && audioEffects.includes("setBandLevel")
+  && audioEffects.includes("saveCustomLevels")
+  && audioEffects.includes("restoreCustomLevels")
+  && audioEffects.includes("audio_eq_custom_levels"),
+  "The audio-effects controller must preserve equalizer bands, bass/reverb and custom preset persistence.");
 assert.ok(main.includes('String[] presets = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop"')
   && main.includes("applyEqualizerPreset")
   && main.includes("persistCustomEqualizerLevels")
