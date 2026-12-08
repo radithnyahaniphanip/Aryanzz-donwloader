@@ -48,6 +48,10 @@ public final class LyricsSource {
             "\\[offset:([+-]?\\d+)\\]", Pattern.CASE_INSENSITIVE
     );
     private static final int MAX_EXTERNAL_LYRICS_BYTES = 1024 * 1024;
+    private static final String[] LYRICS_PLUS_MIRRORS = {
+            "https://lyricsplus.prjktla.my.id",
+            "https://lyricsplus.binimum.org"
+    };
 
     private LyricsSource() {}
 
@@ -235,7 +239,7 @@ public final class LyricsSource {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
         if (providerOrder != null && providerOrder.isEmpty()) return null;
         List<String> order = providerOrder == null
-                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "KuGou")
+                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix")
                 : providerOrder;
         Exception lastFailure = null;
         LyricsResult bestResult = null;
@@ -251,6 +255,10 @@ public final class LyricsSource {
                     result = findCatalogLyrics(track);
                 } else if ("kugou".equals(normalized)) {
                     result = findKuGouLyrics(track);
+                } else if ("lyricsplus".equals(normalized)) {
+                    result = findLyricsPlus(track);
+                } else if ("paxsenix".equals(normalized)) {
+                    result = findPaxsenixLyrics(track);
                 } else {
                     continue;
                 }
@@ -369,6 +377,219 @@ public final class LyricsSource {
         return new LyricsResult(track.title, track.artist, lrc, "", track.durationMs,
                 "KuGou", "Lirik tersinkronisasi dari KuGou; pemilihan kandidat dibatasi oleh durasi rekaman.",
                 false, 0, "provider", 0L, lines);
+    }
+
+    private static LyricsResult findLyricsPlus(MusicTrack track) throws Exception {
+        Exception lastFailure = null;
+        for (String host : LYRICS_PLUS_MIRRORS) {
+            try {
+                Uri.Builder address = Uri.parse(host + "/v2/lyrics/get").buildUpon()
+                        .appendQueryParameter("title", track.title)
+                        .appendQueryParameter("artist", track.artist);
+                if (track.durationMs > 0L) {
+                    address.appendQueryParameter("duration", String.valueOf(track.durationMs / 1000L));
+                }
+                if (!track.album.trim().isEmpty()) address.appendQueryParameter("album", track.album);
+                String body = fetchExternalLyricsBody(address.build().toString());
+                if (body == null) continue;
+                JSONObject root = new JSONObject(body);
+                JSONObject metadata = root.optJSONObject("metadata");
+                if (metadata != null) {
+                    String returnedTitle = metadata.optString("title", "");
+                    String returnedArtist = metadata.optString("artist", "");
+                    if ((!returnedTitle.isEmpty()
+                            && !normalizeLyricsMetadata(returnedTitle).equals(normalizeLyricsMetadata(track.title)))
+                            || (!returnedArtist.isEmpty()
+                            && !normalizeLyricsMetadata(returnedArtist).equals(normalizeLyricsMetadata(track.artist)))) {
+                        continue;
+                    }
+                }
+                JSONArray lyrics = root.optJSONArray("lyrics");
+                if (lyrics == null && root.optJSONObject("data") != null) {
+                    lyrics = root.optJSONObject("data").optJSONArray("lyrics");
+                }
+                List<TimedLine> lines = new ArrayList<>();
+                if (lyrics != null) {
+                    for (int i = 0; i < lyrics.length(); i++) {
+                        JSONObject item = lyrics.optJSONObject(i);
+                        if (item == null) continue;
+                        long start = item.optLong("time", -1L);
+                        if (start < 0L) continue;
+                        long duration = Math.max(0L, item.optLong("duration", 0L));
+                        JSONArray syllabus = item.optJSONArray("syllabus");
+                        List<TimedWord> words = new ArrayList<>();
+                        if (syllabus != null) {
+                            for (int j = 0; j < syllabus.length(); j++) {
+                                JSONObject word = syllabus.optJSONObject(j);
+                                if (word == null) continue;
+                                String wordText = word.optString("text", "");
+                                long wordStart = word.optLong("time", -1L);
+                                long wordDuration = Math.max(0L, word.optLong("duration", 0L));
+                                if (!wordText.trim().isEmpty() && wordStart >= 0L) {
+                                    words.add(new TimedWord(wordStart,
+                                            wordDuration > 0L ? wordStart + wordDuration : -1L,
+                                            wordText));
+                                }
+                            }
+                        }
+                        String text = item.optString("text", "");
+                        if (text.trim().isEmpty() && !words.isEmpty()) {
+                            StringBuilder joined = new StringBuilder();
+                            for (TimedWord word : words) joined.append(word.text);
+                            text = joined.toString().trim();
+                        }
+                        if (!text.trim().isEmpty()) {
+                            lines.add(new TimedLine(start,
+                                    duration > 0L ? start + duration : -1L,
+                                    text, words));
+                        }
+                    }
+                }
+                if (!lines.isEmpty()) {
+                    Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
+                    String synced = toLrc(lines);
+                    return new LyricsResult(track.title, track.artist, synced, "",
+                            track.durationMs, "LyricsPlus",
+                            "Lirik dari LyricsPlus; timestamp kata dipakai hanya jika disediakan oleh provider.",
+                            false, 0, "provider", 0L, lines);
+                }
+                String plain = root.optString("plain", "");
+                if (plain.trim().isEmpty()) plain = root.optString("text", "");
+                if (!plain.trim().isEmpty()) {
+                    return new LyricsResult(track.title, track.artist, "", plain,
+                            track.durationMs, "LyricsPlus",
+                            "LyricsPlus menyediakan teks tanpa timestamp untuk rekaman ini.",
+                            false, 0, "plain", 0L);
+                }
+            } catch (Exception error) {
+                lastFailure = error;
+            }
+        }
+        if (lastFailure != null) throw lastFailure;
+        return null;
+    }
+
+    private static LyricsResult findPaxsenixLyrics(MusicTrack track) throws Exception {
+        String query = (track.title + " " + track.artist).trim();
+        List<MusicTrack> candidates = AppleMusicSource.search(query, 20);
+        MusicTrack best = null;
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || candidate.id.trim().isEmpty()) continue;
+            if (!normalizeLyricsMetadata(candidate.title).equals(normalizeLyricsMetadata(track.title))) continue;
+            if (!normalizeLyricsMetadata(candidate.artist).equals(normalizeLyricsMetadata(track.artist))) continue;
+            if (track.durationMs > 0L && candidate.durationMs > 0L
+                    && Math.abs(track.durationMs - candidate.durationMs) > 12000L) continue;
+            best = candidate;
+            break;
+        }
+        if (best == null) return null;
+
+        Uri address = Uri.parse("https://lyrics.paxsenix.org/apple-music/lyrics").buildUpon()
+                .appendQueryParameter("id", best.id)
+                .build();
+        String body = fetchExternalLyricsBody(address.toString());
+        if (body == null) return null;
+        JSONObject response = new JSONObject(body);
+        String ttml = response.optString("ttmlContent", "");
+        if (!ttml.trim().isEmpty()) {
+            List<TimedLine> lines = parseTtmlLyrics(ttml);
+            if (!lines.isEmpty()) {
+                String synced = toLrc(lines);
+                String plain = "";
+                if (synced.isEmpty()) {
+                    StringBuilder joined = new StringBuilder();
+                    for (TimedLine line : lines) {
+                        if (joined.length() > 0) joined.append('\n');
+                        joined.append(line.text);
+                    }
+                    plain = joined.toString();
+                }
+                return new LyricsResult(track.title, track.artist, synced, plain,
+                        track.durationMs, "Paxsenix",
+                        "Lirik Apple Music dari Paxsenix; metadata katalog dicocokkan sebelum mengambil lirik.",
+                        false, 0, synced.isEmpty() ? "plain" : "provider", 0L, lines);
+            }
+        }
+
+        String enhanced = response.optString("elrcMultiPerson", "");
+        if (enhanced.trim().isEmpty()) enhanced = response.optString("elrc", "");
+        if (!enhanced.trim().isEmpty()) {
+            enhanced = enhanced.replaceAll("(?m)(\\[\\d{1,3}:\\d{2}(?:[.:]\\d{1,3})?\\])v\\d+:\\s*", "$1");
+            List<TimedLine> lines = parseSyncedLyrics(enhanced);
+            if (!lines.isEmpty()) {
+                return new LyricsResult(track.title, track.artist, enhanced, "",
+                        track.durationMs, "Paxsenix",
+                        "Lirik tersinkronisasi dari Paxsenix.",
+                        false, 0, "provider", 0L, lines);
+            }
+        }
+
+        JSONArray content = response.optJSONArray("content");
+        List<TimedLine> contentLines = parsePaxsenixContent(content);
+        if (!contentLines.isEmpty()) {
+            String synced = toLrc(contentLines);
+            return new LyricsResult(track.title, track.artist, synced, "",
+                    track.durationMs, "Paxsenix",
+                    "Lirik Paxsenix dengan timestamp baris dan kata jika tersedia.",
+                    false, 0, "provider", 0L, contentLines);
+        }
+
+        String plain = response.optString("plain", "");
+        if (!plain.trim().isEmpty()) {
+            return new LyricsResult(track.title, track.artist, "", plain,
+                    track.durationMs, "Paxsenix",
+                    "Lirik Paxsenix berupa teks tanpa timestamp.",
+                    false, 0, "plain", 0L);
+        }
+        return null;
+    }
+
+    private static List<TimedLine> parsePaxsenixContent(JSONArray content) {
+        List<TimedLine> lines = new ArrayList<>();
+        if (content == null) return lines;
+        for (int i = 0; i < content.length(); i++) {
+            JSONObject item = content.optJSONObject(i);
+            if (item == null || item.optBoolean("background", false)) continue;
+            long start = item.optLong("timestamp", -1L);
+            if (start < 0L) continue;
+            long end = item.optLong("endtime", -1L);
+            if (end <= start) {
+                long duration = item.optLong("duration", 0L);
+                end = duration > 0L ? start + duration : -1L;
+            }
+            JSONArray wordsJson = item.optJSONArray("text");
+            List<TimedWord> words = new ArrayList<>();
+            StringBuilder text = new StringBuilder();
+            if (wordsJson != null) {
+                for (int j = 0; j < wordsJson.length(); j++) {
+                    JSONObject word = wordsJson.optJSONObject(j);
+                    if (word == null) continue;
+                    String value = word.optString("text", "");
+                    long wordStart = word.optLong("timestamp", -1L);
+                    long wordEnd = word.optLong("endtime", -1L);
+                    if (value.trim().isEmpty()) continue;
+                    if (text.length() > 0 && !Character.isWhitespace(text.charAt(text.length() - 1))
+                            && !Character.isWhitespace(value.charAt(0))) text.append(' ');
+                    text.append(value);
+                    if (wordStart >= 0L) words.add(new TimedWord(wordStart, wordEnd, value));
+                }
+            }
+            if (text.length() == 0) text.append(item.optString("text", ""));
+            if (!text.toString().trim().isEmpty()) {
+                lines.add(new TimedLine(start, end, text.toString().trim(), words));
+            }
+        }
+        Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
+        return lines;
+    }
+
+    private static String normalizeLyricsMetadata(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("\\\\s*\\\\((feat\\\\.?|ft\\\\.?)[^)]*\\\\)", "")
+                .replaceAll("\\\\s*\\\\[(feat\\\\.?|ft\\\\.?)[^]]*\\\\]", "")
+                .replaceAll("[^\\\\p{L}\\\\p{N}]+", " ")
+                .trim().replaceAll("\\\\s+", " ");
     }
 
     private static String fetchExternalLyricsBody(String address) throws Exception {
