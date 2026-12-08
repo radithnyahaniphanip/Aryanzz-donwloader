@@ -3536,6 +3536,20 @@ public final class MainActivity extends ComponentActivity {
                     if (finalFailure instanceof LyricsSource.LyricsException) {
                         LyricsSource.LyricsException typed = (LyricsSource.LyricsException) finalFailure;
                         retry = typed.shouldRetry();
+                        if (typed.statusCode == 422
+                                && !isMultiTrackAiLyricsTrack(finalLyricsTrack)) {
+                            // A rejected vocal match may be an instrumental/intro sample.
+                            // Keep listening and verify the next segment instead of stopping
+                            // after the first non-matching 15-second window.
+                            retry = true;
+                            if (!aiSongFingerprintMatched && aiSongRecognitionAttempts < 3) {
+                                message = "Cuplikan vokal belum cocok. AudD akan mencoba cuplikan berikutnya untuk mengenali lagu. "
+                                        + message;
+                            } else {
+                                message = "Cuplikan vokal ini belum cocok kuat. AI akan mencoba bagian lagu berikutnya. "
+                                        + message;
+                            }
+                        }
                         if (typed.statusCode == 404 && !aiSongFingerprintMatched
                                 && aiSongRecognitionAttempts < 3
                                 && !isMultiTrackAiLyricsTrack(finalLyricsTrack)) {
