@@ -544,6 +544,12 @@ assert.ok(lyrics.includes("parseTtmlLyrics")
   && lyrics.includes("OFFSET")
   && lyrics.includes("offsetMs"),
   "Better Lyrics TTML must retain available word timing, and imported LRC offsets must be applied.");
+assert.ok(main.includes("lyricsWordHighlightEnabled")
+  && main.includes("findActiveLyricsWord")
+  && main.includes("buildWordHighlightedLine")
+  && main.includes("new ForegroundColorSpan(color)")
+  && main.includes("Sorot kata per kata jika timestamp tersedia"),
+  "Word-synchronized TTML lyrics must highlight the active word only when provider timestamps exist.");
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
 assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
