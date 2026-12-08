@@ -5420,10 +5420,20 @@ public final class MainActivity extends ComponentActivity {
                             }
                         }
                     } else {
-                        String plain = result.plainLyrics == null || result.plainLyrics.trim().isEmpty()
-                                ? result.syncedLyrics : result.plainLyrics;
-                        for (String raw : String.valueOf(plain).replace("\r", "").split("\n")) {
-                            if (!raw.trim().isEmpty()) lines.add(raw.trim());
+                        List<LyricsSource.TimedLine> parsedShareLines =
+                                LyricsSource.parseSyncedLyrics(result.syncedLyrics);
+                        if (!parsedShareLines.isEmpty()) {
+                            for (LyricsSource.TimedLine line : parsedShareLines) {
+                                if (line.text != null && !line.text.trim().isEmpty()) {
+                                    lines.add(line.text.trim());
+                                }
+                            }
+                        } else {
+                            String plain = result.plainLyrics == null || result.plainLyrics.trim().isEmpty()
+                                    ? result.syncedLyrics : result.plainLyrics;
+                            for (String raw : String.valueOf(plain).replace("\r", "").split("\n")) {
+                                if (!raw.trim().isEmpty()) lines.add(raw.trim());
+                            }
                         }
                     }
                     if (lines.isEmpty()) {
