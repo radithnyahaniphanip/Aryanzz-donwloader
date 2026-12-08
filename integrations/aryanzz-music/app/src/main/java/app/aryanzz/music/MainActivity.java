@@ -406,6 +406,12 @@ public final class MainActivity extends ComponentActivity {
         stopAmbientAnimations();
         stopPlaybackAnimations();
         if (microphoneCaptureRunning) cancelMicrophoneCapture();
+        if (lyricsLookupDialog != null && lyricsLookupDialog.isShowing()) {
+            AlertDialog pendingLyricsLookup = lyricsLookupDialog;
+            lyricsLookupDialog = null;
+            lyricsLookupGeneration++;
+            pendingLyricsLookup.dismiss();
+        }
         if (MusicAudioCaptureProcessor.isCaptureSessionActive()) {
             stopAiLyricsSession(aiLyricsSessionId);
         }
