@@ -587,6 +587,7 @@ assert.ok(main.includes("MusicBackupManager.importBackup"));
 assert.ok(main.includes("Cadangan & Pemulihan"));
 assert.ok(main.includes("Pulihkan cadangan?"));
 assert.ok(main.includes("restoreBackup(selectedBackup)"));
+assert.ok(main.includes("searchHistory.clear()") && main.includes("manualLyrics.clear()"));
 assert.ok(main.includes("Intent.ACTION_CREATE_DOCUMENT"));
 assert.ok(main.includes("Intent.ACTION_OPEN_DOCUMENT"));
 assert.ok(playlistInterchange.includes("#EXTM3U"));
