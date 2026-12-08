@@ -274,7 +274,11 @@ assert.ok(service.includes("DefaultDataSource.Factory")&&!service.includes("Reso
   &&!service.includes("resolveStream"), "The Media3 service must play only explicit, authorized stream URLs.");
 assert.ok(!service.includes("aryanzz-ytmusic")&&!track.includes("aryanzz-ytmusic://"),
   "No custom YouTube extraction scheme may enter the playback pipeline.");
-assert.ok(gradle.includes("media3-exoplayer")&&gradle.includes("media3-session"));
+assert.ok(gradle.includes("media3-exoplayer")
+  && gradle.includes("media3-exoplayer-hls")
+  && gradle.includes("media3-exoplayer-dash")
+  && gradle.includes("media3-session"),
+  "The native Media3 player must include file, HLS and DASH streaming support.");
 assert.ok(workflow.includes('if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then')&&workflow.includes("adb uninstall app.aryanzz.tube"),
   "Debug preview builds must clean-install rather than attempt an upgrade across a different signing certificate.");
 assert.ok(main.includes("/tracks/trending?limit="));
