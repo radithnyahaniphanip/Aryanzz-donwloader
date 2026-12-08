@@ -1613,13 +1613,13 @@ public final class MainActivity extends ComponentActivity {
     private void showLicenseInfo(MusicTrack track) {
         StringBuilder details = new StringBuilder();
         details.append("Pencipta: ").append(track.artist);
-        if (!track.provider.isEmpty()) details.append("\\nSumber: ").append(track.provider);
-        details.append("\\nLisensi: ").append(track.license);
+        if (!track.provider.isEmpty()) details.append("\nSumber: ").append(track.provider);
+        details.append("\nLisensi: ").append(track.license);
         if (!track.attribution.isEmpty()) {
-            details.append("\\n\\nAtribusi:\\n").append(track.attribution);
+            details.append("\n\nAtribusi:\n").append(track.attribution);
         }
         if (track.licenseUrl != null && !track.licenseUrl.isEmpty()) {
-            details.append("\\n\\nURL lisensi: ").append(track.licenseUrl);
+            details.append("\n\nURL lisensi: ").append(track.licenseUrl);
         }
         new AlertDialog.Builder(this)
                 .setTitle("Lisensi & atribusi")
@@ -1632,11 +1632,11 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return;
         StringBuilder details = new StringBuilder();
         details.append("Sumber: ").append(sourceLabel(track.source));
-        details.append("\\nArtis: ").append(track.artist);
-        if (track.durationMs > 0) details.append("\\nDurasi: ").append(formatDuration(track.durationMs));
-        if (!track.license.isEmpty()) details.append("\\nLisensi: ").append(track.license);
-        if (!track.attribution.isEmpty()) details.append("\\nAtribusi: ").append(track.attribution);
-        details.append("\\n\\nStatus: ").append(isPlayableTrack(track)
+        details.append("\nArtis: ").append(track.artist);
+        if (track.durationMs > 0) details.append("\nDurasi: ").append(formatDuration(track.durationMs));
+        if (!track.license.isEmpty()) details.append("\nLisensi: ").append(track.license);
+        if (!track.attribution.isEmpty()) details.append("\nAtribusi: ").append(track.attribution);
+        details.append("\n\nStatus: ").append(isPlayableTrack(track)
                 ? "Stream langsung tersedia." : "Stream langsung tidak tersedia.");
         new AlertDialog.Builder(this)
                 .setTitle("Info audio")
