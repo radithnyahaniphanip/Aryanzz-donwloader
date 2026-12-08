@@ -219,7 +219,7 @@ def emulator_network_validated():
                     tcp_ok = True
                     break
                 # Fall back to the shell's nc alias only when toybox lacks its applet.
-                if "unknown applet" not in tcp_detail.lower() and "not found" not in tcp_detail.lower():
+                if not any(marker in tcp_detail.lower() for marker in ("unknown applet", "unknown command", "not found", "no such file")):
                     break
             except (OSError, subprocess.TimeoutExpired) as error:
                 tcp_detail = str(error)[:500]
@@ -238,7 +238,7 @@ def emulator_network_validated():
             summary = os.environ.get("GITHUB_STEP_SUMMARY")
             if summary:
                 with open(summary, "a", encoding="utf-8") as output:
-                    output.write("- Emulator network: validated; TCP api.audius.co:443 reachable.\\n")
+                    output.write("- Emulator network: validated; TCP api.audius.co:443 reachable.\n")
             return True
         time.sleep(2)
     status = {"available": False, "samples": samples}
@@ -251,7 +251,7 @@ def emulator_network_validated():
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as output:
-            output.write("- Emulator network: not validated after 12 attempts; TCP api.audius.co:443 failed (" + reason.replace("\\n", " ") + ").\\n")
+            output.write("- Emulator network: not validated after 12 attempts; TCP api.audius.co:443 failed (" + reason.replace("\n", " ") + ").\n")
     return False
 
 # Live catalogue search and direct-stream playback require a validated Android emulator network.
