@@ -13,8 +13,8 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 ## Discovery and playback
 
 - The Home **Populer · Bisa diputar langsung** and **DJ & Remix** shelves contain only tracks with a direct HTTPS audio stream that ARYANZZ can load in its native Media3 player.
-- Native direct-stream sources currently include Audius, Openverse results with permitted licenses, Internet Archive audio with source/license metadata, and Wikimedia Commons audio with source/license metadata.
-- General song search shows only tracks that have a supported direct audio URL for native Media3 playback. Selecting one starts it immediately and queues the other playable results from that search; Apple Music metadata is not mixed into the audio results. Apple Music and Shazam metadata remain limited to artwork/chart discovery and are never treated as full-length audio. YouTube and YouTube Music are not full-track playback sources in ARYANZZ Music. SoundCloud, TIDAL, and Deezer catalogue-only metadata is likewise never mislabeled as a full-length native stream.
+- Native direct-stream sources include Audius, the public Funkwhale instance open.audio, Jamendo full-track downloads when a client ID is configured and the API marks the track downloadable under a supported CC license, Openverse results with permitted licenses, Internet Archive audio with source/license metadata, and Wikimedia Commons audio with source/license metadata.
+- General song search fans out across Audius, Funkwhale, optional Jamendo, Openverse, Internet Archive, Wikimedia Commons and targeted Audius DJ/remix query variants. Generic terms such as “DJ”, “remix”, “viral” and “TikTok” are stripped for a second title-focused search, so “DJ Tabola Bale” also searches “Tabola Bale”. Results are deduplicated and only tracks with a supported direct HTTPS stream enter the playable list. Selecting one starts it immediately and queues the other playable results from that search; Apple Music metadata is not mixed into the audio results. Apple Music and Shazam metadata remain limited to artwork/chart discovery and are never treated as full-length audio. YouTube and YouTube Music are not full-track playback sources in ARYANZZ Music. SoundCloud, TIDAL, and Deezer catalogue-only metadata is likewise never mislabeled as a full-length native stream.
 - Podcast RSS/Atom subscriptions are available from Home and Library. Feed URLs and redirects must use HTTPS; each feed is capped at 2 MB and up to 100 supported episodes. HTTPS audio enclosures play and queue through the same native Media3 session. Subscription URLs and up to 500 recent episode metadata records are stored in app-private preferences and included in JSON backup/restore. Episodes are streamed, not automatically downloaded; feed publishers receive the usual request metadata such as IP address.
 - Shazam chart entries are discovery metadata. Selecting one searches for an exact title/artist match in supported direct-stream sources; if no match exists, ARYANZZ reports that no direct stream is available and does not redirect to another app or website.
 - Openverse results are limited to CC0, Public Domain, CC-BY and CC-BY-SA. Internet Archive and Wikimedia results retain source and license attribution.
@@ -33,6 +33,8 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 | Provider | Playback route | Current status |
 |---|---|---|
 | Audius | Native Media3 direct stream | Active |
+| Funkwhale | Native Media3 direct listen URL from open.audio | Active when the public instance returns a playable track |
+| Jamendo | Native Media3 direct full-track download URL | Requires Jamendo client ID and API download permission |
 | Openverse | Native Media3 direct stream | Active for permitted licenses |
 | Internet Archive | Native Media3 direct stream | Active when rights and file access allow |
 | Wikimedia Commons | Native Media3 direct stream | Active for files whose license permits use |
@@ -55,7 +57,8 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - The first extraction intentionally preserves the existing JSON keys and value shapes. It does not migrate or discard existing user data.
 - `MusicPlaybackService` owns the Media3 player session and background listening-time tracking.
 - `MusicAudioEffectsController` owns device-bound Equalizer, Bass Boost and Environmental Reverb instances, custom band persistence and device-capability fallbacks.
-- `MusicCatalogRepository` coordinates Audius, Openverse, Internet Archive, Wikimedia Commons, Apple Music catalogue metadata and related Audius remix searches without owning UI state.
+- `MusicCatalogRepository` coordinates Audius, Funkwhale, Jamendo, Openverse, Internet Archive, Wikimedia Commons, Apple Music catalogue metadata and expanded Audius remix searches without owning UI state.
+- Jamendo requires an application client ID. Configure it as the `JAMENDO_CLIENT_ID` GitHub Actions secret/variable or pass `-PjamendoClientId=...` to Gradle. Without it, Jamendo is skipped; the app never falls back to its short preview field.
 - `MusicQueueStore` saves a bounded, versioned snapshot of playable queue entries, current index/position, and shuffle/repeat modes. The app validates entries before restoring a queue when the Media3 service has no active queue; restored playback is paused until the user resumes. Track menus also support **Putar berikutnya** and **Tambahkan ke antrean**, with native-stream validation and duplicate prevention. The queue dialog supports moving items up/down and removing them without replacing the currently selected track.
 - Provider adapters such as `AudiusSource`, `OpenverseSource`, `ArchiveSource` and `WikimediaSource` remain responsible for their own provider-specific parsing and rights metadata.
 
@@ -66,6 +69,7 @@ This is an incremental boundary, not a completed architecture rewrite. Search re
 - Application ID: `app.aryanzz.tube` (preserved to support in-place updates from the existing ARYANZZ Tube installation).
 - Namespace: `app.aryanzz.music`.
 - Native playback engine: AndroidX Media3 ExoPlayer and MediaSessionService.
+- Search providers are adapters, not embedded catalogues. A provider enters playable results only when its API supplies a real HTTPS audio/listen URL supported by Media3.
 - Optional app lock uses a salted PBKDF2 PIN hash and re-locks when the app returns from the background. PIN material is excluded from JSON backups. This is an access lock, not encryption of local music files or library data.
 - Provider catalogue metadata is discovery-only unless a provider grants an authorized full-playback integration.
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
