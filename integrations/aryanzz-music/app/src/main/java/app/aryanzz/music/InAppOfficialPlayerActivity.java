@@ -90,6 +90,10 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         return isAllowedUrl(cleanUrl) ? cleanUrl : "";
     }
 
+    public static boolean supportsTrack(String source, String sourceUrl, String trackId) {
+        return !resolveTrackUrl(source, sourceUrl, trackId).isEmpty();
+    }
+
     public static boolean isAllowedUrl(String address) {
         if (address == null || address.trim().isEmpty()) return false;
         try {
