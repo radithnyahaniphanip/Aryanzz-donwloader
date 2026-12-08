@@ -17,7 +17,7 @@ The goal is equivalent user-visible functionality inside ARYANZZ Music, while re
 - Apple/Shazam discovery metadata with in-app matching rules.
 - LRCLIB lyrics plus opt-in AI audio recognition/verification; optional ambient microphone recognition.
 - Equalizer presets, saved band levels, bass boost, environmental reverb, playback speed, and pitch lock.
-- Basic sleep timer, theme/accent selection, font selection, display settings, and mini-player.
+- Basic sleep timer, theme/accent selection, font selection, display settings, mini-player, and JSON backup/restore for app-private preferences.
 - GitHub Actions Android build/emulator QA; Cloudflare Worker handles the existing music recognition/lyrics APIs.
 
 ## Auralys 4.3.1 feature inventory
@@ -45,12 +45,12 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Widgets | Player, playlist, quick picks, turntable and recognition widgets | Missing | Requires Android AppWidget providers and update handling |
 | Dynamic Island | Overlay, artwork/equalizer layouts, gestures, progress and controls | Partial | Current capsule is an in-app mini-player; system overlay requires explicit special permission |
 | Appearance | Dynamic themes, color palette, fonts, player/mini-player styles and album-art presentation | Partial | Basic accent/font controls exist; full customization remains |
-| Data portability | Full app backup and restore | Missing | First local-data parity feature being added in this branch |
+| Data portability | Full app backup and restore | Present (basic) | JSON backup/restore includes app-private preferences, library, favorites, playlists and history; sensitive credentials and consent flags are excluded |
 | Search/discovery | Songs, albums, artists, playlists, podcasts, videos, charts, mood/genre and radio | Partial | Current sources cover several catalogues; broader content types and radio remain |
 
 ## Implementation order
 
-1. **Local data portability and library foundations:** backup/restore, CSV/M3U import/export, durable play events, listening stats and recap.
+1. **Local data portability and library foundations:** backup/restore is implemented; next are CSV/M3U import/export, durable play events, listening stats and recap.
 2. **Playback parity:** persistent queue/shuffle, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
 3. **Content:** RSS podcasts, offline downloads for authorized sources, multi-provider lyrics, translation/romanization and lyrics sharing.
 4. **Integrations and Android surfaces:** Last.fm, a first-party Listen Together backend, Android Auto, home-screen widgets and optional Dynamic Island-style overlay.
