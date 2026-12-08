@@ -62,7 +62,12 @@ public final class AppleMusicSource {
                 String artist = item.optString("artistName", "").trim();
                 String storeUrl = secureUrl(item.optString("url", ""));
                 if (id.isEmpty() || title.isEmpty() || storeUrl.isEmpty()) continue;
-                String artwork = secureUrl(item.optString("artworkUrl", ""));
+                JSONObject artworkObject = item.optJSONObject("artwork");
+                String artwork = artworkObject == null ? "" : secureUrl(artworkObject.optString("url", ""));
+                if (!artwork.isEmpty()) {
+                    artwork = artwork.replace("{w}", "600").replace("{h}", "600").replace("{f}", "jpg");
+                }
+                if (artwork.isEmpty()) artwork = secureUrl(item.optString("artworkUrl", ""));
                 // Apple catalogue preview URLs are short promotional excerpts, not full tracks.
                 // Keep chart metadata only; never route a 30-second preview into the main player.
                 tracks.add(new MusicTrack(id, title, artist, "", artwork, "",
