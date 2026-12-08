@@ -28,6 +28,11 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".PodcastActivity"
+            android:exported="false"
+            android:label="Podcast" />
+
         <service
             android:name=".MusicPlaybackService"
             android:exported="true"

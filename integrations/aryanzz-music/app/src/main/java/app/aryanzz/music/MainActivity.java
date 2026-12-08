@@ -255,6 +255,10 @@ public final class MainActivity extends ComponentActivity {
             MusicAudioCaptureProcessor.resetCaptureWindow();
             if (item != null) {
                 MusicTrack match = trackIndex.get(item.mediaId);
+                if (match == null) {
+                    match = PodcastStore.findTrack(this, item.mediaId);
+                    if (match != null) trackIndex.put(match.key(), match);
+                }
                 if (match != null) {
                     currentTrack = match;
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
@@ -787,6 +791,16 @@ public final class MainActivity extends ComponentActivity {
         recognizeParams.setMargins(0, 0, 0, dp(12));
         pageView.addView(recognize, recognizeParams);
         installPressFeedback(recognize);
+
+        TextView podcasts = pill("♫  Podcast RSS", PANEL, TEXT);
+        podcasts.setGravity(Gravity.CENTER);
+        podcasts.setBackground(outlined(PANEL, LINE, 16));
+        podcasts.setContentDescription("Kelola langganan podcast RSS dan Atom");
+        LinearLayout.LayoutParams podcastParams = new LinearLayout.LayoutParams(-1, dp(46));
+        podcastParams.setMargins(0, 0, 0, dp(12));
+        pageView.addView(podcasts, podcastParams);
+        podcasts.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
+        installPressFeedback(podcasts);
 
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
@@ -1372,6 +1386,11 @@ public final class MainActivity extends ComponentActivity {
         playlistButton.setPadding(dp(2), dp(8), dp(2), dp(12));
         view.addView(playlistButton);
         playlistButton.setOnClickListener(v -> showPage("playlists"));
+
+        TextView podcastsButton = text("♫  Podcast RSS   ›", 13, accentColor, true);
+        podcastsButton.setPadding(dp(2), dp(8), dp(2), dp(12));
+        view.addView(podcastsButton);
+        podcastsButton.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
 
         List<MusicTrack> list = new ArrayList<>();
         for (MusicTrack t : library) {
@@ -2849,7 +2868,8 @@ public final class MainActivity extends ComponentActivity {
         String source = track.source == null ? "" : track.source;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
                 || "url".equals(source) || "audius".equals(source) || "openverse".equals(source)
-                || "internet_archive".equals(source) || "wikimedia_commons".equals(source);
+                || "internet_archive".equals(source) || "wikimedia_commons".equals(source)
+                || "podcast".equals(source);
         if (!supportedSource) return false;
         String address = track.playableUrl();
         if (address == null || address.trim().isEmpty()) return false;
@@ -4883,8 +4903,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
-        if (!lyricsAutoOpen || track == null || !isNativePlayableTrack(track)
-                || controller == null || !controller.isPlaying()
+        if (!lyricsAutoOpen || track == null || "podcast".equals(track.source)
+                || !isNativePlayableTrack(track) || controller == null || !controller.isPlaying()
                 || aiListeningDialog != null
                 || lyricsLookupDialog != null
                 || MusicAudioCaptureProcessor.isCaptureSessionActive()) return;
@@ -6090,6 +6110,9 @@ public final class MainActivity extends ComponentActivity {
                 manualLyrics,
                 playlists,
                 trackIndex);
+        for (MusicTrack track : PodcastStore.loadTracks(this)) {
+            if (isNativePlayableTrack(track)) trackIndex.put(track.key(), track);
+        }
     }
 
     private void persistStore() {
