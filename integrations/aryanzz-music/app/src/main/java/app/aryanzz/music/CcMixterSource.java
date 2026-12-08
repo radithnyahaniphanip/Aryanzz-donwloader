@@ -8,16 +8,16 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * ccMixter public API adapter for full-length community remixes and music.
- * Only CC-BY, CC-BY-SA, CC0 and Public Domain uploads are included.
- * The player adds the provider's documented Referer requirement per request.
+ * ccMixter public API adapter for full-length Creative Commons audio.
+ * Only explicit CC-BY, CC-BY-SA, CC0 and Public Domain uploads are included.
+ * The API's f=js response avoids duplicating large JSON payloads in X-JSON headers.
+ * The media host requires a ccMixter Referer, added by MusicPlaybackService.
  */
 public final class CcMixterSource {
     private static final String ENDPOINT = "https://ccmixter.org/api/query";
@@ -33,12 +33,13 @@ public final class CcMixterSource {
         if (clean.length() < 2) return tracks;
         int safeLimit = Math.max(1, Math.min(limit, 40));
         String address = ENDPOINT
-                + "?f=json"
-                + "&req=search"
+                + "?f=js"
                 + "&search_type=all"
-                + "&search=" + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
+                + "&search=" + java.net.URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
+                + "&lic=open"
                 + "&limit=" + safeLimit
-                + "&sort=rank";
+                + "&sort=rank"
+                + "&ord=desc";
 
         JSONArray results = new JSONArray(get(address));
         for (int i = 0; i < results.length() && tracks.size() < safeLimit; i++) {
@@ -54,24 +55,24 @@ public final class CcMixterSource {
         String title = item.optString("upload_name", "").trim();
         if (id.isEmpty() || title.isEmpty()) return null;
 
+        String licenseUrl = secureCreativeCommonsUrl(item.optString("license_url", ""));
+        if (!isSupportedLicenseUrl(licenseUrl)) return null;
         String licenseName = item.optString("license_name", "").trim();
-        if (!isSupportedLicense(licenseName)) return null;
+        if (licenseName.isEmpty()) licenseName = licenseLabelFromUrl(licenseUrl);
 
-        JSONArray files = item.optJSONArray("files");
-        JSONObject file = chooseAudioFile(files);
+        JSONObject file = chooseAudioFile(item.optJSONArray("files"));
         if (file == null) return null;
-        String streamUrl = httpsUrl(file.optString("download_url", ""));
+        String streamUrl = secureCcMixterUrl(file.optString("download_url", ""));
         if (streamUrl.isEmpty()) return null;
 
         String artist = item.optString("user_real_name", "").trim();
         if (artist.isEmpty()) artist = item.optString("user_name", "ccMixter artist").trim();
-        String sourceUrl = httpsUrl(item.optString("file_page_url", ""));
+        String sourceUrl = secureCcMixterUrl(item.optString("file_page_url", ""));
         if (sourceUrl.isEmpty()) sourceUrl = "https://ccmixter.org/";
         JSONObject formatInfo = file.optJSONObject("file_format_info");
         long durationMs = parseDurationMs(formatInfo == null ? "" : formatInfo.optString("ps", ""));
-        String licenseUrl = httpsUrl(item.optString("license_url", ""));
-        String attribution = title + " by " + artist + " · ccMixter · " + licenseName;
-        if (!licenseUrl.isEmpty()) attribution += " · " + licenseUrl;
+        String attribution = title + " by " + artist + " · ccMixter · " + licenseName
+                + " · " + licenseUrl;
 
         return new MusicTrack(
                 id, title, artist, "", "", streamUrl, "ccmixter", sourceUrl,
@@ -85,25 +86,79 @@ public final class CcMixterSource {
         for (String extension : preferred) {
             for (int i = 0; i < files.length(); i++) {
                 JSONObject file = files.optJSONObject(i);
-                if (file == null) continue;
+                if (file == null || secureCcMixterUrl(file.optString("download_url", "")).isEmpty()) {
+                    continue;
+                }
                 JSONObject info = file.optJSONObject("file_format_info");
                 if (info == null) continue;
-                String mediaType = info.optString("media-type", "").toLowerCase(Locale.ROOT);
-                String ext = info.optString("default-ext", "").toLowerCase(Locale.ROOT);
-                if ("audio".equals(mediaType) && extension.equals(ext)) return file;
+                String mediaType = info.optString("media-type", "").trim().toLowerCase(Locale.ROOT);
+                String mime = info.optString("mime_type", "").trim().toLowerCase(Locale.ROOT);
+                String ext = info.optString("default-ext", "").trim().toLowerCase(Locale.ROOT);
+                if (ext.isEmpty()) ext = fileExtension(file.optString("file_name", ""));
+                if (ext.isEmpty()) ext = fileExtension(file.optString("download_url", ""));
+                if (!mediaType.isEmpty() && !"audio".equals(mediaType)) continue;
+                if (!mime.isEmpty() && !mime.startsWith("audio/")) continue;
+                boolean confirmedAudio = "audio".equals(mediaType) || mime.startsWith("audio/");
+                if ((confirmedAudio || mediaType.isEmpty() && mime.isEmpty())
+                        && extension.equals(ext)) return file;
             }
         }
         return null;
     }
 
-    private static boolean isSupportedLicense(String value) {
-        String normalized = value == null ? "" : value.toLowerCase(Locale.ROOT)
-                .replace('-', ' ').replace('_', ' ');
-        if (normalized.contains("noncommercial") || normalized.contains("non commercial")
-                || normalized.contains("no derivative") || normalized.contains("no derivatives")
-                || normalized.contains("all rights reserved")) return false;
-        return normalized.contains("attribution") || normalized.contains("public domain")
-                || normalized.contains("cc0");
+    private static String fileExtension(String value) {
+        if (value == null) return "";
+        String clean = value.trim().toLowerCase(Locale.ROOT);
+        int query = clean.indexOf('?');
+        if (query >= 0) clean = clean.substring(0, query);
+        int slash = clean.lastIndexOf('/');
+        int dot = clean.lastIndexOf('.');
+        return dot > slash ? clean.substring(dot + 1) : "";
+    }
+
+    private static boolean isSupportedLicenseUrl(String value) {
+        if (value == null || value.isEmpty()) return false;
+        try {
+            String path = new URL(value).getPath().toLowerCase(Locale.ROOT);
+            return path.startsWith("/licenses/by/")
+                    || path.startsWith("/licenses/by-sa/")
+                    || path.startsWith("/publicdomain/zero/")
+                    || path.startsWith("/publicdomain/mark/");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    private static String licenseLabelFromUrl(String value) {
+        String lower = value.toLowerCase(Locale.ROOT);
+        if (lower.contains("/publicdomain/zero/")) return "CC0";
+        if (lower.contains("/publicdomain/mark/")) return "Public Domain Mark";
+        if (lower.contains("/licenses/by-sa/")) return "CC BY-SA";
+        return "CC BY";
+    }
+
+    private static String secureCcMixterUrl(String value) {
+        return secureHostUrl(value, "ccmixter.org", "www.ccmixter.org");
+    }
+
+    private static String secureCreativeCommonsUrl(String value) {
+        return secureHostUrl(value, "creativecommons.org", "www.creativecommons.org");
+    }
+
+    private static String secureHostUrl(String value, String host, String wwwHost) {
+        if (value == null || value.trim().isEmpty()) return "";
+        try {
+            URL parsed = new URL(value.trim());
+            String actualHost = parsed.getHost() == null
+                    ? "" : parsed.getHost().toLowerCase(Locale.ROOT);
+            if (!("http".equalsIgnoreCase(parsed.getProtocol())
+                    || "https".equalsIgnoreCase(parsed.getProtocol()))) return "";
+            if (!(host.equals(actualHost) || wwwHost.equals(actualHost))) return "";
+            if (parsed.getUserInfo() != null) return "";
+            return new URL("https", actualHost, -1, parsed.getFile()).toString();
+        } catch (Exception ignored) {
+            return "";
+        }
     }
 
     private static long parseDurationMs(String value) {
@@ -115,18 +170,6 @@ public final class CcMixterSource {
             return Math.max(0L, seconds * 1000L);
         } catch (Exception ignored) {
             return 0L;
-        }
-    }
-
-    private static String httpsUrl(String value) {
-        if (value == null || value.trim().isEmpty()) return "";
-        try {
-            URL parsed = new URL(value.trim());
-            if (!"https".equalsIgnoreCase(parsed.getProtocol())
-                    || parsed.getHost() == null || parsed.getHost().isEmpty()) return "";
-            return parsed.toString();
-        } catch (Exception ignored) {
-            return "";
         }
     }
 
