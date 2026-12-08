@@ -111,7 +111,7 @@ public final class OpenverseSource {
                 String creator = item.optString("creator", "Unknown creator");
                 String provider = item.optString("provider",
                         item.optString("source", "Openverse"));
-                String artwork = item.optString("thumbnail", "");
+                String artwork = secureUrl(item.optString("thumbnail", ""));
                 long durationMs = Math.max(0L,
                         (long) (item.optDouble("duration", 0.0) * 1000.0));
 
@@ -125,6 +125,20 @@ public final class OpenverseSource {
             return tracks;
         } finally {
             connection.disconnect();
+        }
+    }
+
+    private static String secureUrl(String value) {
+        if (value == null) return "";
+        String clean = value.trim();
+        if (clean.startsWith("http://")) clean = "https://" + clean.substring(7);
+        try {
+            URL parsed = new URL(clean);
+            return "https".equalsIgnoreCase(parsed.getProtocol())
+                    && parsed.getHost() != null && !parsed.getHost().isEmpty()
+                    ? clean : "";
+        } catch (Exception ignored) {
+            return "";
         }
     }
 
