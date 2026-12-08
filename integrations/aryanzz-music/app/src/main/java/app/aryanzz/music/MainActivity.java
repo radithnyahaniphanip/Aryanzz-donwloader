@@ -2605,6 +2605,9 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+            if ("apple_catalog".equals(track.source) || "shazam_chart".equals(track.source)) {
+                details += " · katalog saja — mencari stream langsung di ARYANZZ";
+            }
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
             meta.addView(title);
