@@ -335,13 +335,13 @@ assert.ok(audius.includes("https://api.audius.co/v1")
   && audius.includes('"https://audius.co" + permalink'),
   "The Audius adapter must preserve host fallback, bounded responses, track metadata and download eligibility.");
 assert.ok(funkwhale.includes("https://open.audio")
-  && funkwhale.includes("/api/v2/tracks/?q=")
-  && funkwhale.includes("/api/v1/tracks/?q=")
+  && funkwhale.includes('"/api/" + version + "/tracks/?q="')
+  && funkwhale.includes('new String[]{"v1", "v2"}')
   && funkwhale.includes("listen_url")
   && funkwhale.includes("is_playable")
   && funkwhale.includes('"funkwhale"')
   && funkwhale.includes('"https".equalsIgnoreCase(resolved.getProtocol())'),
-  "Funkwhale must use its documented public track APIs and a real HTTPS listen_url.");
+  "Funkwhale must use its documented v1/v2 track APIs and a real HTTPS listen_url.");
 assert.ok(jamendo.includes("BuildConfig.JAMENDO_CLIENT_ID")
   && jamendo.includes("audiodownload_allowed")
   && jamendo.includes('optString("audiodownload", "")')
