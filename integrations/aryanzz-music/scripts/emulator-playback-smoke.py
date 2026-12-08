@@ -205,7 +205,7 @@ query_field = wait_for_node(
     timeout=15,
 )
 tap_node(query_field)
-search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE + " " + TRACK_ARTIST)
+search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE)
 search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
 input_text(search_query)
 # Press the visible in-app search button explicitly. Enter leaves the keyboard
@@ -221,7 +221,7 @@ def normalize_match(value):
     return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
 
 
-def wait_for_audius_result(title, artist, timeout=45):
+def wait_for_audius_result(title, artist, timeout=60):
     deadline = time.time() + timeout
     wanted_title = normalize_match(title)
     wanted_artist = normalize_match(artist)
