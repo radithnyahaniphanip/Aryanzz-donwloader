@@ -117,10 +117,11 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsKuGouEnabled = true;
     private boolean lyricsLyricsPlusEnabled = true;
     private boolean lyricsPaxsenixEnabled = true;
+    private boolean lyricsZemerEnabled = true;
     private boolean lyricsYouTubeMusicEnabled = true;
     private boolean lyricsYouTubeSubtitleEnabled = true;
     private String lyricsTranslationLanguage = "id";
-    private String lyricsProviderOrder = "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle";
+    private String lyricsProviderOrder = "Zemer,BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle";
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
@@ -604,11 +605,12 @@ public final class MainActivity extends ComponentActivity {
         lyricsKuGouEnabled = prefs.getBoolean("lyrics_provider_kugou", true);
         lyricsLyricsPlusEnabled = prefs.getBoolean("lyrics_provider_lyricsplus", true);
         lyricsPaxsenixEnabled = prefs.getBoolean("lyrics_provider_paxsenix", true);
+        lyricsZemerEnabled = prefs.getBoolean("lyrics_provider_zemer", true);
         lyricsYouTubeMusicEnabled = prefs.getBoolean("lyrics_provider_youtube_music", true);
         lyricsYouTubeSubtitleEnabled = prefs.getBoolean("lyrics_provider_youtube_subtitle", true);
         lyricsTranslationLanguage = prefs.getString("lyrics_translation_language", "id");
         lyricsProviderOrder = prefs.getString("lyrics_provider_order",
-                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle");
+                "Zemer,BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle");
         saveSearchHistory = prefs.getBoolean("save_search_history", true);
         playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
         playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
@@ -641,6 +643,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_provider_kugou", lyricsKuGouEnabled)
                 .putBoolean("lyrics_provider_lyricsplus", lyricsLyricsPlusEnabled)
                 .putBoolean("lyrics_provider_paxsenix", lyricsPaxsenixEnabled)
+                .putBoolean("lyrics_provider_zemer", lyricsZemerEnabled)
                 .putBoolean("lyrics_provider_youtube_music", lyricsYouTubeMusicEnabled)
                 .putBoolean("lyrics_provider_youtube_subtitle", lyricsYouTubeSubtitleEnabled)
                 .putString("lyrics_translation_language", lyricsTranslationLanguage)
@@ -2100,6 +2103,7 @@ public final class MainActivity extends ComponentActivity {
                 "KuGou",
                 "LyricsPlus",
                 "Paxsenix",
+                "Zemer",
                 "YouTube Music Lyrics",
                 "YouTube Subtitle",
                 "Sorot kata per kata jika timestamp tersedia"
@@ -2107,7 +2111,7 @@ public final class MainActivity extends ComponentActivity {
         boolean[] checked = {
                 lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
                 lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled,
-                lyricsLyricsPlusEnabled, lyricsPaxsenixEnabled,
+                lyricsLyricsPlusEnabled, lyricsPaxsenixEnabled, lyricsZemerEnabled,
                 lyricsYouTubeMusicEnabled, lyricsYouTubeSubtitleEnabled, lyricsWordHighlightEnabled
         };
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
@@ -2120,9 +2124,10 @@ public final class MainActivity extends ComponentActivity {
                     else if (which == 5) lyricsKuGouEnabled = enabled;
                     else if (which == 6) lyricsLyricsPlusEnabled = enabled;
                     else if (which == 7) lyricsPaxsenixEnabled = enabled;
-                    else if (which == 8) lyricsYouTubeMusicEnabled = enabled;
-                    else if (which == 9) lyricsYouTubeSubtitleEnabled = enabled;
-                    else if (which == 10) lyricsWordHighlightEnabled = enabled;
+                    else if (which == 8) lyricsZemerEnabled = enabled;
+                    else if (which == 9) lyricsYouTubeMusicEnabled = enabled;
+                    else if (which == 10) lyricsYouTubeSubtitleEnabled = enabled;
+                    else if (which == 11) lyricsWordHighlightEnabled = enabled;
                     persistAppearance();
                 })
                 .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -2135,18 +2140,18 @@ public final class MainActivity extends ComponentActivity {
 
     private void showLyricsProviderOrderDialog() {
         String[] labels = {
-                "Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → YouTube Music → YouTube",
-                "LRCLIB → Better Lyrics → LyricsPlus → KuGou → Paxsenix → YouTube Music → YouTube",
-                "LyricsPlus → Better Lyrics → LRCLIB → KuGou → Paxsenix → YouTube Music → YouTube",
-                "KuGou → Better Lyrics → LRCLIB → LyricsPlus → Paxsenix → YouTube Music → YouTube",
-                "Paxsenix → Better Lyrics → LRCLIB → LyricsPlus → KuGou → YouTube Music → YouTube"
+                "Zemer → Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → YouTube Music → Subtitle",
+                "Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → YouTube Music → Subtitle → Zemer",
+                "LRCLIB → Better Lyrics → LyricsPlus → KuGou → Paxsenix → YouTube Music → Subtitle → Zemer",
+                "LyricsPlus → Better Lyrics → LRCLIB → KuGou → Paxsenix → YouTube Music → Subtitle → Zemer",
+                "YouTube Music → Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → Subtitle → Zemer"
         };
         String[] orders = {
-                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
-                "LRCLIB,BetterLyrics,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
-                "LyricsPlus,BetterLyrics,LRCLIB,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
-                "KuGou,BetterLyrics,LRCLIB,LyricsPlus,Paxsenix,YouTubeMusic,YouTubeSubtitle",
-                "Paxsenix,BetterLyrics,LRCLIB,LyricsPlus,KuGou,YouTubeMusic,YouTubeSubtitle"
+                "Zemer,BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
+                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle,Zemer",
+                "LRCLIB,BetterLyrics,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle,Zemer",
+                "LyricsPlus,BetterLyrics,LRCLIB,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle,Zemer",
+                "YouTubeMusic,BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeSubtitle,Zemer"
         };
         int selected = 0;
         for (int i = 0; i < orders.length; i++) {
@@ -2177,6 +2182,8 @@ public final class MainActivity extends ComponentActivity {
                     && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
             else if ("Paxsenix".equalsIgnoreCase(value) && lyricsPaxsenixEnabled
                     && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
+            else if ("Zemer".equalsIgnoreCase(value) && lyricsZemerEnabled
+                    && !enabled.contains("Zemer")) enabled.add("Zemer");
             else if ("YouTubeMusic".equalsIgnoreCase(value) && lyricsYouTubeMusicEnabled
                     && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
             else if ("YouTubeSubtitle".equalsIgnoreCase(value) && lyricsYouTubeSubtitleEnabled
@@ -2187,6 +2194,7 @@ public final class MainActivity extends ComponentActivity {
         if (lyricsLyricsPlusEnabled && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
         if (lyricsKuGouEnabled && !enabled.contains("KuGou")) enabled.add("KuGou");
         if (lyricsPaxsenixEnabled && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
+        if (lyricsZemerEnabled && !enabled.contains("Zemer")) enabled.add("Zemer");
         if (lyricsYouTubeMusicEnabled && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
         if (lyricsYouTubeSubtitleEnabled && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
         return enabled;
