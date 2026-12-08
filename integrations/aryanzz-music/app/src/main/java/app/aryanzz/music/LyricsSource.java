@@ -242,7 +242,7 @@ public final class LyricsSource {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
         if (providerOrder != null && providerOrder.isEmpty()) return null;
         List<String> order = providerOrder == null
-                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix", "YouTubeSubtitle")
+                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix", "YouTubeMusic", "YouTubeSubtitle")
                 : providerOrder;
         Exception lastFailure = null;
         LyricsResult bestResult = null;
@@ -262,6 +262,8 @@ public final class LyricsSource {
                     result = findLyricsPlus(track);
                 } else if ("paxsenix".equals(normalized)) {
                     result = findPaxsenixLyrics(track);
+                } else if ("youtubemusic".equals(normalized) || "youtube".equals(normalized)) {
+                    result = findYouTubeMusicLyrics(track);
                 } else if ("youtubesubtitle".equals(normalized)) {
                     result = findYouTubeSubtitleLyrics(track);
                 } else {
@@ -549,25 +551,132 @@ public final class LyricsSource {
         return null;
     }
 
-    private static LyricsResult findYouTubeSubtitleLyrics(MusicTrack track) throws Exception {
-        String videoId = "";
+    private static String findMatchingYouTubeVideoId(MusicTrack track) throws Exception {
         if ("youtube_music".equals(track.source)
-                && track.id != null && track.id.matches("[A-Za-z0-9_-]{11}")) {
-            videoId = track.id;
-        } else {
-            List<MusicTrack> candidates = YouTubeMusicSource.searchSongs(
-                    (track.title + " " + track.artist).trim(), 16);
-            for (MusicTrack candidate : candidates) {
-                if (candidate == null || candidate.id == null
-                        || !candidate.id.matches("[A-Za-z0-9_-]{11}")) continue;
-                if (!normalizeLyricsMetadata(candidate.title).equals(normalizeLyricsMetadata(track.title))
-                        || !normalizeLyricsMetadata(candidate.artist).equals(normalizeLyricsMetadata(track.artist))) continue;
-                if (track.durationMs > 0L && candidate.durationMs > 0L
-                        && Math.abs(track.durationMs - candidate.durationMs) > 12000L) continue;
-                videoId = candidate.id;
-                break;
+                && track.id != null && track.id.matches("[A-Za-z0-9_-]{11}")) return track.id;
+        List<MusicTrack> candidates = YouTubeMusicSource.searchSongs(
+                (track.title + " " + track.artist).trim(), 16);
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || candidate.id == null
+                    || !candidate.id.matches("[A-Za-z0-9_-]{11}")) continue;
+            if (!normalizeLyricsMetadata(candidate.title).equals(normalizeLyricsMetadata(track.title))
+                    || !normalizeLyricsMetadata(candidate.artist).equals(normalizeLyricsMetadata(track.artist))) continue;
+            if (track.durationMs > 0L && candidate.durationMs > 0L
+                    && Math.abs(track.durationMs - candidate.durationMs) > 12000L) continue;
+            return candidate.id;
+        }
+        return "";
+    }
+
+    private static LyricsResult findYouTubeMusicLyrics(MusicTrack track) throws Exception {
+        String videoId = findMatchingYouTubeVideoId(track);
+        if (videoId.isEmpty()) return null;
+        JSONObject next = YouTubeMusicSource.getNextResponse(videoId);
+        String browseId = findLyricsBrowseId(next);
+        if (browseId.isEmpty()) return null;
+        JSONObject browse = YouTubeMusicSource.getLyricsBrowseResponse(browseId);
+        JSONArray timedData = findTimedLyricsArray(browse);
+        List<TimedLine> lines = new ArrayList<>();
+        if (timedData != null) {
+            for (int i = 0; i < timedData.length(); i++) {
+                JSONObject item = timedData.optJSONObject(i);
+                if (item == null) continue;
+                String text = item.optString("lyricLine", "").trim();
+                if (text.isEmpty()) continue;
+                JSONObject cue = item.optJSONObject("cueRange");
+                long start = cue == null ? -1L : cue.optLong("startTimeMilliseconds", -1L);
+                long end = cue == null ? -1L : cue.optLong("endTimeMilliseconds", -1L);
+                if (start >= 0L) lines.add(new TimedLine(start, end, text, Collections.emptyList()));
             }
         }
+        if (!lines.isEmpty()) {
+            Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
+            return new LyricsResult(track.title, track.artist, toLrc(lines), "",
+                    track.durationMs, "YouTube Music",
+                    "Lirik tersinkronisasi dari tab Lyrics video YouTube Music yang cocok.",
+                    false, 0, "provider", 0L, lines);
+        }
+        String plain = findYouTubeLyricsDescription(browse);
+        if (plain.trim().isEmpty()) return null;
+        return new LyricsResult(track.title, track.artist, "", plain,
+                track.durationMs, "YouTube Music",
+                "Lirik teks dari tab Lyrics YouTube Music; tidak tersedia timestamp baris.",
+                false, 0, "plain", 0L);
+    }
+
+    private static String findLyricsBrowseId(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            String id = object.optString("browseId", "");
+            if (id.startsWith("MPLYt")) return id;
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String found = findLyricsBrowseId(object.opt(keys.next()));
+                if (!found.isEmpty()) return found;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                String found = findLyricsBrowseId(array.opt(i));
+                if (!found.isEmpty()) return found;
+            }
+        }
+        return "";
+    }
+
+    private static JSONArray findTimedLyricsArray(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONArray data = object.optJSONArray("timedLyricsData");
+            if (data != null) return data;
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                JSONArray found = findTimedLyricsArray(object.opt(keys.next()));
+                if (found != null) return found;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                JSONArray found = findTimedLyricsArray(array.opt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
+    }
+
+    private static String findYouTubeLyricsDescription(Object node) {
+        if (node instanceof JSONObject) {
+            JSONObject object = (JSONObject) node;
+            JSONObject shelf = object.optJSONObject("musicDescriptionShelfRenderer");
+            if (shelf != null) {
+                JSONObject description = shelf.optJSONObject("description");
+                JSONArray runs = description == null ? null : description.optJSONArray("runs");
+                if (runs != null) {
+                    StringBuilder text = new StringBuilder();
+                    for (int i = 0; i < runs.length(); i++) {
+                        JSONObject run = runs.optJSONObject(i);
+                        if (run != null) text.append(run.optString("text", ""));
+                    }
+                    if (text.length() > 0) return text.toString().trim();
+                }
+            }
+            java.util.Iterator<String> keys = object.keys();
+            while (keys.hasNext()) {
+                String found = findYouTubeLyricsDescription(object.opt(keys.next()));
+                if (!found.isEmpty()) return found;
+            }
+        } else if (node instanceof JSONArray) {
+            JSONArray array = (JSONArray) node;
+            for (int i = 0; i < array.length(); i++) {
+                String found = findYouTubeLyricsDescription(array.opt(i));
+                if (!found.isEmpty()) return found;
+            }
+        }
+        return "";
+    }
+
+    private static LyricsResult findYouTubeSubtitleLyrics(MusicTrack track) throws Exception {
+        String videoId = findMatchingYouTubeVideoId(track);
         if (videoId.isEmpty()) return null;
 
         JSONObject player = YouTubeMusicSource.getPlayerResponse(videoId);
