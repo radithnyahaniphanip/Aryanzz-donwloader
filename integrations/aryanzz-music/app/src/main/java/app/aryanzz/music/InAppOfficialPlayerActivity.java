@@ -65,12 +65,33 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
     public static String resolveTrackUrl(String source, String sourceUrl, String trackId) {
         String kind = source == null ? "" : source.trim().toLowerCase(Locale.ROOT);
         String cleanUrl = sourceUrl == null ? "" : sourceUrl.trim();
+        if (!isAllowedUrl(cleanUrl)) return "";
 
-        if ("youtube_music".equals(kind)) {
+        Uri uri;
+        try {
+            uri = Uri.parse(cleanUrl);
+        } catch (Exception ignored) {
+            return "";
+        }
+        String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+
+        if ("youtube_music".equals(kind) || "official_url".equals(kind)
+                && isDomain(host, "youtube.com", "youtu.be")) {
             String id = "";
             try {
-                id = Uri.parse(cleanUrl).getQueryParameter("v");
+                id = uri.getQueryParameter("v");
             } catch (Exception ignored) {}
+            if (id == null || !VIDEO_ID.matcher(id).matches()) {
+                List<String> parts = uri.getPathSegments();
+                if ("youtu.be".equals(host) && !parts.isEmpty()) id = parts.get(0);
+                for (String marker : new String[]{"embed", "shorts", "live"}) {
+                    int index = parts.indexOf(marker);
+                    if (index >= 0 && index + 1 < parts.size()) {
+                        id = parts.get(index + 1);
+                        break;
+                    }
+                }
+            }
             if (id == null || !VIDEO_ID.matcher(id).matches()) {
                 id = trackId == null ? "" : trackId.trim();
             }
@@ -78,16 +99,96 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             return "https://www.youtube-nocookie.com/embed/" + id
                     + "?autoplay=1&playsinline=1&controls=1&rel=0";
         }
-        if ("apple_catalog".equals(kind) && isAllowedUrl(cleanUrl)) {
-            try {
-                Uri uri = Uri.parse(cleanUrl);
-                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
-                if ("music.apple.com".equals(host)) {
-                    return uri.buildUpon().authority("embed.music.apple.com").build().toString();
-                }
-            } catch (Exception ignored) {}
+
+        if (("apple_catalog".equals(kind) || "official_url".equals(kind))
+                && isDomain(host, "music.apple.com")) {
+            return uri.buildUpon().authority("embed.music.apple.com").build().toString();
         }
+
+        if ("official_url".equals(kind)) {
+            List<String> parts = uri.getPathSegments();
+            if (isDomain(host, "open.spotify.com") || isDomain(host, "spotify.com")) {
+                if (parts.size() >= 2) {
+                    int index = parts.size() > 2 && parts.get(0).matches("intl-[a-z]{2}") ? 1 : 0;
+                    if (index + 1 < parts.size()) {
+                        String type = parts.get(index);
+                        String id = parts.get(index + 1);
+                        if (("track".equals(type) || "album".equals(type)
+                                || "playlist".equals(type) || "episode".equals(type))
+                                && id.matches("[A-Za-z0-9]+")) {
+                            return "https://open.spotify.com/embed/" + type + "/" + id
+                                    + "?utm_source=generator&theme=0&autoplay=1";
+                        }
+                    }
+                }
+                return cleanUrl;
+            }
+
+            if (isDomain(host, "soundcloud.com")) {
+                if (host.startsWith("w.")) return cleanUrl;
+                return "https://w.soundcloud.com/player/?url=" + Uri.encode(cleanUrl)
+                        + "&auto_play=true&hide_related=true&show_comments=false&visual=true";
+            }
+
+            if (isDomain(host, "deezer.com")) {
+                for (String type : new String[]{"track", "album", "playlist", "episode"}) {
+                    int index = parts.indexOf(type);
+                    if (index >= 0 && index + 1 < parts.size()
+                            && parts.get(index + 1).matches("[0-9]+")) {
+                        return "https://widget.deezer.com/widget/dark/" + type + "/"
+                                + parts.get(index + 1) + "?autoplay=true";
+                    }
+                }
+                return cleanUrl;
+            }
+
+            if (isDomain(host, "tidal.com")) {
+                for (String type : new String[]{"track", "tracks", "album", "albums", "playlist", "playlists"}) {
+                    int index = parts.indexOf(type);
+                    if (index >= 0 && index + 1 < parts.size()
+                            && parts.get(index + 1).matches("[0-9]+")) {
+                        String plural = type.endsWith("s") ? type : type + "s";
+                        return "https://embed.tidal.com/" + plural + "/"
+                                + parts.get(index + 1) + "?autoplay=true";
+                    }
+                }
+                return cleanUrl;
+            }
+
+            if (isDomain(host, "mixcloud.com")) {
+                if (host.startsWith("www.") && parts.size() >= 2
+                        && !"widget".equals(parts.get(0))) {
+                    String feed = "/" + String.join("/", parts) + "/";
+                    return "https://www.mixcloud.com/widget/iframe/?hide_cover=1&mini=1&feed="
+                            + Uri.encode(feed) + "&autoplay=1";
+                }
+                return cleanUrl;
+            }
+
+            if (isDomain(host, "audiomack.com")) {
+                if (parts.size() >= 3 && "song".equals(parts.get(1))) {
+                    return "https://audiomack.com/embed/song/" + parts.get(0) + "/"
+                            + parts.get(2) + "?autoplay=1";
+                }
+                return cleanUrl;
+            }
+
+            // Other supported providers stay in their own HTTPS player page
+            // inside ARYANZZ; the app never opens an external browser.
+            if (isDomain(host, "amazon.com", "joox.com", "bandcamp.com",
+                    "audius.co", "tiktok.com", "shazam.com")) return cleanUrl;
+        }
+
+        if ("apple_catalog".equals(kind) || "youtube_music".equals(kind)) return "";
         return isAllowedUrl(cleanUrl) ? cleanUrl : "";
+    }
+
+    private static boolean isDomain(String host, String... roots) {
+        if (host == null || host.isEmpty()) return false;
+        for (String root : roots) {
+            if (host.equals(root) || host.endsWith("." + root)) return true;
+        }
+        return false;
     }
 
     public static boolean supportsTrack(String source, String sourceUrl, String trackId) {
