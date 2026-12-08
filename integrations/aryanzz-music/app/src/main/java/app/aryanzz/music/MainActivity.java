@@ -3005,97 +3005,40 @@ public final class MainActivity extends ComponentActivity {
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try {
-                String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                tracks.addAll(fetchAudius("/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant"));
+                tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery));
             } catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(OpenverseSource.search(query.trim(), 25, sourceFilter)); }
+            try { tracks.addAll(MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)); }
             catch (Exception error) { Log.w(TAG, "Openverse audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(ArchiveSource.search(query.trim(), 12)); }
+            try { tracks.addAll(MusicCatalogRepository.searchInternetArchive(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(WikimediaSource.search(query.trim(), 20)); }
+            try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(AppleMusicSource.search(query.trim(), 40)); }
+            try { tracks.addAll(MusicCatalogRepository.searchAppleCatalog(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Apple Music catalogue search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(searchAudiusRemixVariants(query.trim())); }
+            try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
-    }
-
-    private List<MusicTrack> searchAudiusRemixVariants(String query) {
-        List<MusicTrack> results = new ArrayList<>();
-        String clean = query == null ? "" : query.trim();
-        if (clean.length() < 3) return results;
-        String normalized = clean.toLowerCase(Locale.ROOT);
-        if (normalized.matches(".*\\b(dj|remix|mashup|mix|set|funkot|koplo|breakbeat|slowed|reverb|sped|nightcore|phonk)\\b.*")) {
-            return results;
-        }
-
-        String[] variants = {
-                "DJ remix Indonesia",
-                "DJ viral remix Indonesia",
-                "DJ TikTok viral",
-                "dangdut koplo remix",
-                "funkot remix",
-                "breakbeat jedag jedug",
-                "sholawat remix",
-                "campursari remix",
-                "DJ tarling remix",
-                "DJ Melayu remix"
-        };
-        Set<String> seen = new HashSet<>();
-        for (String variant : variants) {
-            try {
-                String search = URLEncoder.encode(clean + " " + variant, StandardCharsets.UTF_8.name());
-                List<MusicTrack> candidates = fetchAudius(
-                        "/tracks/search?query=" + search + "&limit=18&sort_method=relevant");
-                for (MusicTrack candidate : candidates) {
-                    if (!matchesRemixSearch(clean, candidate) || !seen.add(candidate.key())) continue;
-                    results.add(candidate);
-                    if (results.size() >= 90) return results;
-                }
-            } catch (Exception error) {
-                Log.w(TAG, "Audius remix variant unavailable: " + variant, error);
-            }
-        }
-        return results;
-    }
-
-    private boolean matchesRemixSearch(String query, MusicTrack candidate) {
-        if (candidate == null) return false;
-        String haystack = (candidate.title + " " + candidate.artist)
-                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ");
-        String normalized = query.toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
-        String[] words = normalized.split("\\s+");
-        int useful = 0;
-        int matched = 0;
-        for (String word : words) {
-            if (word.length() < 3) continue;
-            useful++;
-            if (haystack.contains(word)) matched++;
-        }
-        return useful > 0 && matched >= Math.min(2, useful);
     }
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
