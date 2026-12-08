@@ -10,6 +10,8 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
+import java.util.Collections;
+
 @UnstableApi
 public final class MusicPlaybackService extends MediaSessionService {
     private ExoPlayer player;
@@ -23,9 +25,12 @@ public final class MusicPlaybackService extends MediaSessionService {
         super.onCreate();
 
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-                .setUserAgent("ARYANZZMusic/1.0 (Android music player)")
-                .setConnectTimeoutMs(12000)
-                .setReadTimeoutMs(20000);
+                .setUserAgent("ARYANZZMusic/2.1 (Android in-app audio player)")
+                .setConnectTimeoutMs(15000)
+                .setReadTimeoutMs(30000)
+                .setAllowCrossProtocolRedirects(true)
+                .setDefaultRequestProperties(Collections.singletonMap(
+                        "Accept", "audio/*,application/octet-stream;q=0.9,*/*;q=0.8"));
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
         player = new ExoPlayer.Builder(this)
                 .setMediaSourceFactory(new DefaultMediaSourceFactory(upstream))
