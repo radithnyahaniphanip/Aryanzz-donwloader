@@ -1252,8 +1252,8 @@ public final class MainActivity extends ComponentActivity {
         boolean aiAllowed = privacy.getBoolean("ai_lyrics_audio_consent", false);
         boolean recognitionAllowed = privacy.getBoolean("music_recognition_audio_consent", false);
         String message = "AI Lyrics / Workers AI: " + (aiAllowed ? "diizinkan" : "belum diizinkan")
-                + "\\nPengenalan lagu AudD: " + (recognitionAllowed ? "diizinkan" : "tidak diizinkan")
-                + "\\n\\nAudio hanya diambil dari pemutar ARYANZZ, bukan mikrofon. Izin AudD terpisah dari izin AI Lyrics.";
+                + "\nPengenalan lagu AudD: " + (recognitionAllowed ? "diizinkan" : "tidak diizinkan")
+                + "\n\nAudio hanya diambil dari pemutar ARYANZZ, bukan mikrofon. Izin AudD terpisah dari izin AI Lyrics.";
         new AlertDialog.Builder(this).setTitle("Privasi & persetujuan audio")
                 .setMessage(message)
                 .setNeutralButton(recognitionAllowed ? "Cabut izin AudD" : "Izinkan AudD",
@@ -1549,11 +1549,11 @@ public final class MainActivity extends ComponentActivity {
 
     private void showProviderIntegrationInfo() {
         StringBuilder details = new StringBuilder();
-        details.append("Status koneksi sumber musik ARYANZZ\\n\\n");
+        details.append("Status koneksi sumber musik ARYANZZ\n\n");
         for (ProviderPlaybackRegistry.ProviderInfo provider : ProviderPlaybackRegistry.all()) {
-            details.append(provider.name).append("\\n")
-                    .append("Status: ").append(provider.readinessLabel()).append("\\n")
-                    .append(provider.requirement).append("\\n\\n");
+            details.append(provider.name).append("\n")
+                    .append("Status: ").append(provider.readinessLabel()).append("\n")
+                    .append(provider.requirement).append("\n\n");
         }
         details.append("Semua sumber aktif diputar melalui satu pemutar native ARYANZZ. ")
                 .append("Layanan yang belum menyediakan jalur playback penuh yang diizinkan tidak ditampilkan sebagai lagu yang bisa diputar. ")
@@ -3383,7 +3383,7 @@ public final class MainActivity extends ComponentActivity {
                 .setPositiveButton("Setuju & aktifkan AI Lyrics", (ignored, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("ai_lyrics_audio_consent", true).apply();
-                    continueAiLyricsAfterConsent(track);
+                    main.post(() -> continueAiLyricsAfterConsent(track));
                 })
                 .setNegativeButton("Nanti", (ignored, which) -> {
                     if (automatic) {
@@ -3409,14 +3409,14 @@ public final class MainActivity extends ComponentActivity {
                             .putBoolean("music_recognition_audio_consent", true)
                             .putBoolean("music_recognition_consent_decided", true)
                             .apply();
-                    continueAiLyricsAfterConsent(track);
+                    main.post(() -> continueAiLyricsAfterConsent(track));
                 })
                 .setNegativeButton("Lanjut tanpa AudD", (ignored, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("music_recognition_audio_consent", false)
                             .putBoolean("music_recognition_consent_decided", true)
                             .apply();
-                    continueAiLyricsAfterConsent(track);
+                    main.post(() -> continueAiLyricsAfterConsent(track));
                 })
                 .create();
         aiConsentDialog = dialog;
@@ -3662,7 +3662,7 @@ public final class MainActivity extends ComponentActivity {
             String plainLyrics, List<LyricsSource.TimedLine> alignedLines) {
         List<LyricsSource.TimedLine> allLines = new ArrayList<>();
         String[] rawLines = String.valueOf(plainLyrics == null ? "" : plainLyrics)
-                .replace("\r", "").split("\\n");
+                .replace("\r", "").split("\n");
         for (String raw : rawLines) {
             String line = raw.trim();
             if (!line.isEmpty()) allLines.add(new LyricsSource.TimedLine(Long.MAX_VALUE, line));
