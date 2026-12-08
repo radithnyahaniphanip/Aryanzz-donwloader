@@ -48,10 +48,14 @@ public final class ProviderPlaybackRegistry {
         }
 
         public boolean isReady() {
+            if ("jamendo".equals(id) && !JamendoSource.isConfigured()) return false;
             return readiness == Readiness.ACTIVE;
         }
 
         public String readinessLabel() {
+            if ("jamendo".equals(id) && !JamendoSource.isConfigured()) {
+                return "Client ID belum dikonfigurasi";
+            }
             switch (readiness) {
                 case ACTIVE: return "Aktif";
                 case PLAYER_INTEGRATION_REQUIRED: return "Pemutar resmi perlu diintegrasikan";
@@ -92,6 +96,14 @@ public final class ProviderPlaybackRegistry {
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,
                 "Stream langsung didukung oleh Media3 untuk track yang tersedia."));
+        items.add(new ProviderInfo("funkwhale", "Funkwhale",
+                PlaybackMode.NATIVE_MEDIA3,
+                Readiness.ACTIVE,
+                "Menggunakan listen_url dari instance publik open.audio dan hanya menampilkan track yang dapat diputar."));
+        items.add(new ProviderInfo("jamendo", "Jamendo",
+                PlaybackMode.NATIVE_MEDIA3,
+                Readiness.ACTIVE,
+                "Memerlukan client_id. Hanya URL audiodownload full-track yang diizinkan API dan lisensinya didukung; preview pendek tidak dipakai."));
         items.add(new ProviderInfo("openverse", "Openverse",
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,
