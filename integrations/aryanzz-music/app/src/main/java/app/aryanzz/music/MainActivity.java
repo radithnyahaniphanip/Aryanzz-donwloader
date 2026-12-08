@@ -92,6 +92,8 @@ public final class MainActivity extends ComponentActivity {
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     // Interactive searches must not wait behind the startup/trending catalogue queue.
     private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
+    // Playback lookups must not queue behind catalogue searches or trending requests.
+    private final ExecutorService playbackLookupIo = Executors.newFixedThreadPool(3);
     private final List<Future<?>> searchTasks = new ArrayList<>();
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
@@ -1088,7 +1090,7 @@ public final class MainActivity extends ComponentActivity {
         if (catalogueTrack == null) return;
         toast("Mencari stream langsung yang cocok…");
         try {
-            searchIo.execute(() -> {
+            playbackLookupIo.execute(() -> {
                 MusicTrack fullLengthMatch = findDirectStreamAlternative(catalogueTrack);
                 main.post(() -> {
                     if (activityDestroyed || isFinishing() || isDestroyed()) return;
@@ -1143,7 +1145,7 @@ public final class MainActivity extends ComponentActivity {
         if (chartTrack == null) return;
         toast("Mencari stream langsung untuk lagu chart…");
         try {
-            searchIo.execute(() -> {
+            playbackLookupIo.execute(() -> {
                 MusicTrack directMatch = findDirectStreamAlternative(chartTrack);
                 MusicTrack officialMatch = null;
                 String query = chartTrack.title + " " + chartTrack.artist;
@@ -1569,7 +1571,7 @@ public final class MainActivity extends ComponentActivity {
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
         toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
         try {
-            io.execute(() -> {
+            playbackLookupIo.execute(() -> {
             MusicTrack match = null;
             if (!"audius".equals(failedTrack.source)) {
                 try {
@@ -2645,6 +2647,7 @@ public final class MainActivity extends ComponentActivity {
         }
         io.shutdownNow();
         searchIo.shutdownNow();
+        playbackLookupIo.shutdownNow();
         artworkIo.shutdownNow();
         lyricsIo.shutdownNow();
         super.onDestroy();
