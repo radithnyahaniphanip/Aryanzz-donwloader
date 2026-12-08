@@ -339,10 +339,13 @@ assert.ok(workflow.includes("emulator-playback-smoke.py") && workflow.includes("
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES","READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO","READ_CONTACTS","ACCESS_FINE_LOCATION"]) {
   assert.ok(!manifest.includes(forbidden), "Unexpected permission: " + forbidden);
 }
-assert.ok(!main.includes('"Spotify", "https://open.spotify.com/search/"'));
-assert.ok(!main.includes("open.spotify.com/embed/"));
-assert.ok(main.includes("openOfficialUrl") && main.includes("openOfficialPlayer"),
-  "The music app must use its internal provider player for all external handoffs.");
+assert.ok(main.includes('"Spotify", "https://open.spotify.com/search/"')
+  && main.includes("addOfficialProviderSearch(view)"));
+assert.ok(officialPlayer.includes("https://open.spotify.com/embed/")
+  && officialPlayer.includes("embeddedPlayerForNavigation"));
+assert.ok(main.includes("openOfficialUrl") && main.includes("openOfficialPlayer")
+  && !main.includes("Intent.ACTION_VIEW"),
+  "Provider search and playback handoffs must stay inside ARYANZZ, never an external browser.");
 assert.ok(main.includes("Uri.parse(address)"));
 assert.ok(track.includes("private String inferredMimeType(String address)")
   && track.includes('return "audio/mpeg";')
