@@ -633,6 +633,12 @@ assert.ok(main.includes("showLyricsShareStudioDialog")
   && lyricsShare.includes("THEME_PAPER")
   && lyricsShare.includes("Bitmap.CompressFormat.PNG"),
   "The lyrics screen must render and securely share themed PNG lyric cards through FileProvider.");
+assert.ok(main.includes("applyLyricsKaraokeMode")
+  && main.includes("KARAOKE AKTIF")
+  && main.includes("karaokeMode[0]")
+  && main.includes("Math.abs(i - focus) <= 1")
+  && main.includes("Mode karaoke memerlukan lirik bertimestamp"),
+  "Karaoke mode must focus the active timestamped line and its adjacent lines without inventing timing.");
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
 assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
