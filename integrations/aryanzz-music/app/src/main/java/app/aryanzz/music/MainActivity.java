@@ -1556,7 +1556,7 @@ public final class MainActivity extends ComponentActivity {
         form.setPadding(dp(6), dp(8), dp(6), dp(2));
         EditText title = field("Judul lagu");
         EditText artist = field("Nama artis");
-        EditText url = field("URL file audio langsung (MP3, M4A, OGG, FLAC, WAV)");
+        EditText url = field("URL audio langsung HTTPS");
         url.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         form.addView(title);
         form.addView(artist);
