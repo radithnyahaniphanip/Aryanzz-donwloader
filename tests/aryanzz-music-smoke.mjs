@@ -128,8 +128,11 @@ assert.ok(main.includes("playFullLengthAlternative(track)")
   && main.includes("Direct Internet Archive match search failed")
   && main.includes("Direct Wikimedia Commons match search failed"),
  "Apple and YouTube catalogue rows must search exact direct streams across every supported in-app audio source before an official-player fallback.");
-assert.ok(track.includes('if ("apple_catalog".equals(source)) return "";'),
- "Legacy Apple preview URLs stored by earlier app versions must not be playable.");
+assert.ok(track.includes('"apple_catalog".equals(source) || "youtube_music".equals(source)')
+  && track.includes('"shazam_chart".equals(source)')
+  && track.includes("if (\"audius\".equals(source))")
+  && track.includes("isHttpsUrl(streamUrl)"),
+ "Commercial catalogue metadata and legacy preview URLs must never be passed to the native audio player.");
 assert.ok(apple.includes('item.optLong("trackTimeMillis", 0L)')
   && !apple.includes('optString("previewUrl", "")')
   && !apple.includes("preview 30 detik"),
