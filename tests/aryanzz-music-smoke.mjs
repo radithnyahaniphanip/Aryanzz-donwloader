@@ -23,6 +23,7 @@ const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCapture
 const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
 const microphoneCapture = read("app/src/main/java/app/aryanzz/music/MusicMicrophoneCapture.java");
 const updateManager = read("app/src/main/java/app/aryanzz/music/MusicUpdateManager.java");
+const backup = read("app/src/main/java/app/aryanzz/music/MusicBackupManager.java");
 const privacyPolicy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
@@ -545,4 +546,17 @@ assert.ok(wrangler.includes("[previews.ai]") && wrangler.includes('binding = "AI
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PROVIDER_AUTH_ENABLED = "false"'));
 assert.ok(worker.includes('import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";'));
 assert.ok(worker.includes('if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);'));
+assert.ok(backup.includes('"aryanzz-music-backup"'));
+assert.ok(backup.includes("MAX_BACKUP_BYTES"));
+assert.ok(backup.includes("schemaVersion"));
+assert.ok(backup.includes("string_set"));
+assert.ok(backup.includes("isSensitiveKey"));
+assert.ok(backup.includes("editor.commit()"));
+assert.ok(main.includes("backupExportLauncher"));
+assert.ok(main.includes("backupImportLauncher"));
+assert.ok(main.includes("MusicBackupManager.exportBackup"));
+assert.ok(main.includes("MusicBackupManager.importBackup"));
+assert.ok(main.includes("Cadangan & Pemulihan"));
+assert.ok(main.includes("Intent.ACTION_CREATE_DOCUMENT"));
+assert.ok(main.includes("Intent.ACTION_OPEN_DOCUMENT"));
 console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");
