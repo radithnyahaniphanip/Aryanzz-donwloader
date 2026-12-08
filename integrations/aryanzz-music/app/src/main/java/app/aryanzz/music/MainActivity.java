@@ -202,7 +202,7 @@ public final class MainActivity extends ComponentActivity {
     private final AtomicBoolean microphoneCaptureCancelled = new AtomicBoolean(false);
     private boolean microphoneRecognitionPending = false;
     private boolean microphoneCaptureRunning = false;
-    private boolean pinUnlocked = true;
+    private boolean pinUnlocked = false;
     private AlertDialog pinUnlockDialog;
     private AlertDialog microphoneRecognitionDialog;
     private Equalizer equalizer;
@@ -377,6 +377,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (isPinEnabled() && !pinUnlocked) showPinUnlockIfRequired();
         if (pendingMusicUpdateApk != null && MusicUpdateManager.canInstallPackages(this)) {
             File readyApk = pendingMusicUpdateApk;
             pendingMusicUpdateApk = null;
@@ -395,6 +396,7 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     protected void onStop() {
+        if (isPinEnabled()) pinUnlocked = false;
         stopAmbientAnimations();
         stopPlaybackAnimations();
         if (microphoneCaptureRunning) cancelMicrophoneCapture();
