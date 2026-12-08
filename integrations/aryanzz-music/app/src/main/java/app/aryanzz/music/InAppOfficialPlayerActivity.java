@@ -76,7 +76,16 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             }
             if (!VIDEO_ID.matcher(id).matches()) return "";
             return "https://www.youtube-nocookie.com/embed/" + id
-                    + "?playsinline=1&controls=1&rel=0";
+                    + "?autoplay=1&playsinline=1&controls=1&rel=0";
+        }
+        if ("apple_catalog".equals(kind) && isAllowedUrl(cleanUrl)) {
+            try {
+                Uri uri = Uri.parse(cleanUrl);
+                String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
+                if ("music.apple.com".equals(host)) {
+                    return uri.buildUpon().authority("embed.music.apple.com").build().toString();
+                }
+            } catch (Exception ignored) {}
         }
         return isAllowedUrl(cleanUrl) ? cleanUrl : "";
     }
@@ -183,7 +192,9 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setMediaPlaybackRequiresUserGesture(true);
+        // A track tap is the user's playback action. Permit the official embed
+        // to start inside this Activity instead of requiring a second tap.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -194,7 +205,7 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.setSafeBrowsingEnabled(true);
         CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView view, int newProgress) {
