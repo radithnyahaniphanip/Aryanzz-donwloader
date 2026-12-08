@@ -258,7 +258,7 @@ assert.ok(lyrics.includes("findWithAi")
   "AI lyrics must verify the sung audio against a matching catalogue recording.");
 assert.ok(main.includes("lookupCatalogLyrics(track, false)")
   && main.includes("lookupCatalogLyrics(track, true)")
-  && main.includes("LyricsSource.findCatalogLyrics(track)")
+  && main.includes("LyricsSource.findWithProviders(track, getEnabledLyricsProviders())")
   && main.includes("maybeStartAutomaticAiLyrics(match)")
   && main.includes("if (isPlaying) maybeStartAutomaticAiLyrics(currentTrack)")
   && main.includes("AI_LYRICS_SAMPLE_SECONDS = 15")
@@ -269,7 +269,7 @@ assert.ok(main.includes("lookupCatalogLyrics(track, false)")
   && lyrics.includes("retryAfterMillis(connection.getHeaderField(\"Retry-After\"))")
   && !main.includes("apple_preview")
   && !main.includes("preview 30 detik"),
-  "Lyrics must try a title/artist-matched LRCLIB entry first, then use opt-in audio verification only as a fallback.");
+  "Lyrics must try enabled metadata-matched providers in priority order, then use opt-in audio verification only as a fallback.");
 assert.ok(lyrics.includes('replaceAll("\\\\s*\\\\((official\\\\s+(music\\\\s+)?video|official\\\\s+audio|lyrics?|audio|visualizer|mv|remaster(?:ed)?|radio\\\\s+edit)\\\\)", "")')
   && lyrics.includes("retryAfterMillis(connection.getHeaderField(\"Retry-After\"))")
   && lyrics.includes("status == 429 || status >= 500")
