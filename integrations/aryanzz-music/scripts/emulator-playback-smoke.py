@@ -196,12 +196,29 @@ def capture_failure_diagnostics(label):
 
 def emulator_network_validated():
     samples = []
-    for attempt in range(12):
+    for attempt in range(6):
         connectivity = adb("shell", "dumpsys", "connectivity", timeout=20, check=False)
         dns1 = adb("shell", "getprop", "net.dns1", check=False).strip()
         dns2 = adb("shell", "getprop", "net.dns2", check=False).strip()
-        validated = "VALIDATED" in connectivity and "INTERNET" in connectivity
-        samples.append({"attempt": attempt + 1, "validated": validated, "dns1": dns1, "dns2": dns2, "connectivity": connectivity[-5000:]})
+        # Android's VALIDATED capability alone was a false positive on the
+        # GitHub emulator: app HTTP requests still timed out. Require a real
+        # TCP handshake to the exact Audius API host used by the playback test.
+        try:
+            tcp = subprocess.run(
+                ["adb", "shell", "toybox", "nc", "-z", "-w", "4", "api.audius.co", "443"],
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=8,
+            )
+            tcp_ok = tcp.returncode == 0
+            tcp_detail = ((tcp.stdout or "") + " " + (tcp.stderr or "")).strip()[-500:]
+        except (OSError, subprocess.TimeoutExpired) as error:
+            tcp_ok = False
+            tcp_detail = str(error)[:500]
+        validated = "VALIDATED" in connectivity and "INTERNET" in connectivity and tcp_ok
+        samples.append({
+            "attempt": attempt + 1, "validated": validated, "tcp_audius_443": tcp_ok,
+            "tcp_detail": tcp_detail, "dns1": dns1, "dns2": dns2,
+            "connectivity": connectivity[-5000:]
+        })
         if validated:
             (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": True, "samples": samples}, indent=2), encoding="utf-8")
             return True
@@ -337,6 +354,23 @@ with open(ARTIFACTS / "catalogue-search-result.png", "wb") as image_file:
 # fresh result-row bounds returned above; KEYCODE_BACK here would leave Search
 # when the keyboard is already hidden.
 tap_node(catalogue_result)
+time.sleep(2)
+# Retry once only if the result row is still on screen. This guards against a
+# dropped first tap during emulator input startup without double-tapping a
+# track after navigation to the player page.
+post_tap_root = dump_ui()
+remaining_result = None
+for node in post_tap_root.iter("node"):
+    attrs = node.attrib
+    if (attrs.get("clickable") == "true"
+            and attrs.get("class") == "android.widget.LinearLayout"
+            and attrs.get("content-desc", "").lower().startswith("lagu:")
+            and normalize_match(TRACK_TITLE) in normalize_match(attrs.get("content-desc", ""))
+            and normalize_match(TRACK_ARTIST) in normalize_match(attrs.get("content-desc", ""))):
+        remaining_result = node
+        break
+if remaining_result is not None:
+    tap_node(remaining_result)
 search_playing, search_session = wait_for_media_playing(
     timeout=40, expected_title=TRACK_TITLE
 )
