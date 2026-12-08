@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,follow">
 <meta name="theme-color" content="#070A12">
-<meta name="description" content="Kebijakan privasi ARYANZZ Music: katalog pihak ketiga, pemutaran audio, pengenalan lagu AudD, AI Lyrics, dan file lokal.">
+<meta name="description" content="Kebijakan privasi ARYANZZ Music: katalog pihak ketiga, pemutaran audio di aplikasi, pengenalan lagu melalui mikrofon, AI Lyrics, dan file lokal.">
 <link rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-music-privacy.html">
 <title>Kebijakan Privasi · ARYANZZ Music</title>
 <style>
@@ -23,7 +23,7 @@
 
 <h2>1. Informasi yang diproses</h2>
 <p>Ketika pengguna mencari musik, aplikasi Android atau browser mengirim kata kunci ke layanan katalog yang digunakan, seperti Audius, Openverse, Internet Archive, Wikimedia Commons, LRCLIB, Apple iTunes Search, Shazam Charts, Deezer, dan MusicBrainz. Tidak semua layanan tersedia di setiap versi produk. Permintaan langsung ke penyedia dapat mengungkap alamat IP, informasi koneksi, jenis permintaan, dan kata kunci sesuai kebijakan masing-masing penyedia.</p>
-<p>ARYANZZ Music tidak meminta nama lengkap, alamat email, nomor telepon, kata sandi, atau profil akun untuk fitur musik dasarnya. ARYANZZ tidak mengunggah file audio lokal secara utuh ke server. Namun, fitur AI Lyrics dapat mengirim cuplikan pendek dari audio yang sedang diputar setelah pengguna menyetujui pemberitahuan analisis audio; rinciannya dijelaskan pada bagian 4.</p>
+<p>ARYANZZ Music tidak meminta nama lengkap, alamat email, nomor telepon, kata sandi, atau profil akun untuk fitur musik dasarnya. ARYANZZ tidak mengunggah file audio lokal secara utuh ke server. AI Lyrics dapat mengirim cuplikan pendek dari audio yang sedang diputar setelah persetujuan pengguna. Pengenalan lagu dari suara sekitar menggunakan mikrofon hanya berjalan setelah tindakan dan persetujuan terpisah serta izin Android diberikan; rinciannya dijelaskan pada bagian 4.</p>
 
 <h2>2. Katalog dan layanan pihak ketiga</h2>
 <ul>
@@ -40,15 +40,19 @@
 <p>Di Android, pengguna dapat memilih file audio melalui pemilih dokumen sistem. Aplikasi menggunakan URI yang dipilih pengguna dan tidak meminta izin penyimpanan umum. Daftar lagu, URI file, favorit, playlist, dan riwayat pemutaran disimpan di penyimpanan privat aplikasi. Di web preview, daftar favorit disimpan di localStorage browser pada perangkat pengguna. Data lokal dapat hilang jika data aplikasi atau data situs dihapus.</p>
 
 <h2>4. Pemutaran latar belakang dan audio</h2>
-<p>Aplikasi Android menggunakan MediaSession dan layanan foreground untuk pemutaran latar belakang serta kontrol media sistem pada file lokal dan stream audio langsung yang didukung. Web preview menggunakan pemutar audio HTML5 untuk sumber audio langsung yang didukung; pemutaran latar belakang serta kontrol tab mengikuti kemampuan browser. Preferensi equalizer Android menggunakan kemampuan perangkat jika tersedia. ARYANZZ tidak merekam suara pengguna.</p>
+<p>Aplikasi Android menggunakan MediaSession dan layanan foreground untuk pemutaran latar belakang serta kontrol media sistem pada file lokal dan stream audio langsung yang didukung. Web preview menggunakan pemutar audio HTML5 untuk sumber audio langsung yang didukung; pemutaran latar belakang serta kontrol tab mengikuti kemampuan browser. Preferensi equalizer Android menggunakan kemampuan perangkat jika tersedia. Aplikasi tidak merekam suara secara otomatis; mikrofon hanya digunakan untuk fitur pengenalan lagu setelah pengguna menekan tombolnya, menyetujui pemberitahuan, dan memberikan izin Android.</p>
 
 <h2>4.1. Pengenalan lagu dan AI Lyrics</h2>
-<p>Ketika pengguna menyetujui pemberitahuan AI Lyrics, aplikasi Android mengambil audio dari jalur pemutar Media3 yang sedang berjalan, menyimpannya sementara dalam buffer memori, lalu mengirim cuplikan 15 detik ke Worker ARYANZZ untuk verifikasi lirik melalui Cloudflare Workers AI. Pengiriman ke AudD membutuhkan persetujuan kedua yang terpisah; jika disetujui dan AUDD_API_TOKEN aktif, Worker mengirim segmen 12 detik ke AudD untuk pengenalan lagu. Jika izin AudD ditolak, AI Lyrics tetap dapat mencari lirik memakai metadata pemutar. Fitur ini tidak merekam suara melalui mikrofon dan tidak membuat file audio permanen di perangkat.</p>
+<p>Ketika pengguna menyetujui pemberitahuan AI Lyrics, aplikasi Android mengambil audio dari jalur pemutar Media3 yang sedang berjalan, menyimpannya sementara dalam buffer memori, lalu mengirim cuplikan 15 detik ke Worker ARYANZZ untuk verifikasi lirik melalui Cloudflare Workers AI. Pengiriman ke AudD membutuhkan persetujuan kedua yang terpisah; jika disetujui dan AUDD_API_TOKEN aktif, Worker mengirim segmen 12 detik ke AudD untuk pengenalan lagu. Jika izin AudD ditolak, AI Lyrics tetap dapat mencari lirik memakai metadata pemutar. Fitur AI Lyrics ini tidak menggunakan mikrofon dan tidak membuat file audio permanen di perangkat.</p>
+
+<h2>4.2. Pengenalan lagu melalui mikrofon</h2>
+<p>Fitur Kenali lagu sekitar hanya aktif setelah pengguna menekan tombolnya, menyetujui persetujuan pengenalan mikrofon di dalam aplikasi, dan memberikan izin Android <code>RECORD_AUDIO</code>. Aplikasi merekam suara sekitar selama maksimum 12 detik dalam memori perangkat. Sampel WAV pendek dikirim melalui HTTPS ke Worker ARYANZZ untuk pengenalan melalui AudD atau layanan cadangan yang dikonfigurasi. Audio tidak disimpan sebagai file permanen, tidak direkam terus-menerus, dan sesi perekaman berhenti setelah 12 detik, saat pengguna membatalkan, atau ketika aplikasi masuk ke latar belakang. Jika sampel sudah dikirim, pemrosesan oleh penyedia dapat tetap selesai. Pengguna dapat mencabut persetujuan di Pengaturan ARYANZZ Music → Pengenalan lagu sekitar dan mencabut izin sistem melalui Pengaturan Android → Aplikasi → ARYANZZ Music → Izin.</p>
+<p>Hasil pengenalan hanya mengembalikan metadata judul/artis. Setelah itu, pengguna dapat mencari versi yang tersedia dari sumber audio yang dapat diputar di dalam ARYANZZ. Jika tidak ada stream yang diizinkan, aplikasi menyatakan bahwa lagu belum tersedia dan tidak mengalihkan pengguna ke aplikasi atau website lain.</p>
 <p>Audio cuplikan diproses oleh AudD dan Cloudflare Workers AI sesuai ketentuan privasi serta retensi masing-masing penyedia. ARYANZZ tidak mengendalikan kebijakan penyimpanan pihak ketiga. Pengguna dapat menolak persetujuan AI Lyrics atau AudD secara terpisah. Izin AudD dapat dicabut dari Pengaturan → Privasi; tombol Cabut semua izin audio menghentikan kedua jenis pemrosesan. Tanpa izin AI Lyrics, aplikasi tidak mengirim cuplikan untuk verifikasi lirik.</p>
 <p>AI Lyrics mencocokkan transkripsi dengan katalog LRCLIB. Lirik yang tidak terverifikasi tidak ditampilkan sebagai lirik yang cocok. Pengenalan fingerprint dan transkripsi dapat gagal pada bagian instrumental, audio bising, remix, atau lagu yang tidak tersedia di katalog.</p>
 
 <h2>5. Izin perangkat</h2>
-<p>Aplikasi Android menggunakan koneksi internet, layanan foreground untuk pemutaran media, wakelock, dan kontrol pengaturan audio. Web preview menggunakan koneksi internet, elemen audio browser, dan penyimpanan lokal browser untuk favorit. Aplikasi tidak meminta izin kamera, mikrofon, kontak, lokasi, atau akses penyimpanan/media secara luas.</p>
+<p>Aplikasi Android menggunakan koneksi internet, layanan foreground untuk pemutaran media, wakelock, kontrol pengaturan audio, dan izin mikrofon <code>RECORD_AUDIO</code> yang baru diminta ketika pengguna menjalankan fitur pengenalan lagu sekitar. Aplikasi tidak meminta izin kamera, kontak, lokasi, atau akses penyimpanan/media secara luas. Izin mikrofon tidak digunakan untuk perekaman latar belakang.</p>
 
 <h2>6. Penyimpanan dan pembagian data</h2>
 <p>ARYANZZ Music tidak mengoperasikan akun pengguna atau server pustaka musik. Pencarian katalog dilakukan ke penyedia yang relevan; favorit web disimpan di browser, sedangkan pustaka, playlist, riwayat, dan pilihan file audio Android disimpan lokal. ARYANZZ tidak menjual data pribadi. Data yang diterima penyedia eksternal tunduk pada kebijakan masing-masing penyedia.</p>
@@ -57,7 +61,7 @@
 <p>Pengguna dapat menghapus item favorit dari web preview dengan menekan tombol favorit pada lagu terkait atau menghapus data situs ARYANZZ melalui pengaturan browser. Di Android, pengguna dapat menghapus lagu, favorit, playlist, dan riwayat dari dalam aplikasi, menghapus data aplikasi, atau menghapus aplikasi. File audio asli yang dipilih pengguna tidak dihapus ketika item pustaka dihapus.</p>
 
 <h2>8. Hak cipta dan ketersediaan musik</h2>
-<p>ARYANZZ Music tidak menyatakan bahwa semua musik di internet tersedia untuk diputar. Ketersediaan bergantung pada penyedia, negara, hak cipta, lisensi, dan akses yang diizinkan. Katalog komersial dapat tampil sebagai metadata saja. Aplikasi tidak melewati DRM, langganan, pembatasan akses, atau kontrol wilayah.</p>
+<p>ARYANZZ Music tidak menyatakan bahwa semua musik di internet tersedia untuk diputar. Ketersediaan bergantung pada penyedia, negara, hak cipta, lisensi, dan akses yang diizinkan. Katalog komersial dapat tampil sebagai metadata saja; saat tidak ada stream yang diizinkan, aplikasi tidak membuka aplikasi atau website lain untuk melanjutkan pemutaran. Aplikasi tidak melewati DRM, langganan, pembatasan akses, atau kontrol wilayah.</p>
 
 <h2>9. Perubahan kebijakan dan kontak</h2>
 <p>Kebijakan ini dapat diperbarui ketika fitur atau sumber layanan berubah. Untuk informasi mengenai ARYANZZ Music, kunjungi <a href="/">situs ARYANZZ</a>.</p>

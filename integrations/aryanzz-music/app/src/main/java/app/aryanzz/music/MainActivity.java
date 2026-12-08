@@ -1,5 +1,6 @@
 package app.aryanzz.music;
 
+import android.Manifest;
 import android.animation.ObjectAnimator;
 import android.app.AlertDialog;
 import android.app.Dialog;
@@ -7,6 +8,7 @@ import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -88,6 +90,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
@@ -180,6 +183,12 @@ public final class MainActivity extends ComponentActivity {
     private MusicTrack pendingTrack;
     private List<MusicTrack> pendingQueue;
     private ActivityResultLauncher<Intent> audioPicker;
+    private ActivityResultLauncher<String> microphonePermission;
+    private final ExecutorService microphoneIo = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean microphoneCaptureCancelled = new AtomicBoolean(false);
+    private boolean microphoneRecognitionPending = false;
+    private boolean microphoneCaptureRunning = false;
+    private AlertDialog microphoneRecognitionDialog;
     private Equalizer equalizer;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
@@ -270,6 +279,16 @@ public final class MainActivity extends ComponentActivity {
                         handleAudioPickerResult(result.getData());
                     }
                 });
+        microphonePermission = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (granted) {
+                        beginMicrophoneCapture();
+                    } else {
+                        microphoneRecognitionPending = false;
+                        toast("Izin mikrofon belum diberikan. Aktifkan dari Pengaturan Android jika ingin memakai pengenalan lagu.");
+                    }
+                });
         buildShell();
         connectPlaybackService();
         loadTrending();
@@ -312,6 +331,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onStop() {
         stopAmbientAnimations();
         stopPlaybackAnimations();
+        if (microphoneCaptureRunning) cancelMicrophoneCapture();
         if (MusicAudioCaptureProcessor.isCaptureSessionActive()) {
             stopAiLyricsSession(aiLyricsSessionId);
         }
@@ -591,6 +611,16 @@ public final class MainActivity extends ComponentActivity {
         TextView subtitle = text("Musik pilihan untuk menemani harimu", 12, MUTED, false);
         subtitle.setPadding(0, 0, 0, dp(12));
         pageView.addView(subtitle);
+
+        TextView recognize = pill("◉  Kenali lagu sekitar", PANEL_ALT, TEXT);
+        recognize.setGravity(Gravity.CENTER);
+        recognize.setContentDescription("Kenali lagu dari suara sekitar menggunakan mikrofon");
+        recognize.setBackground(outlined(PANEL_ALT, LINE, 16));
+        recognize.setOnClickListener(v -> requestAmbientSongRecognition());
+        LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(46));
+        recognizeParams.setMargins(0, 0, 0, dp(12));
+        pageView.addView(recognize, recognizeParams);
+        installPressFeedback(recognize);
 
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
@@ -900,6 +930,15 @@ public final class MainActivity extends ComponentActivity {
         srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
 
+        TextView recognize = pill("◉ Kenali lagu dari suara sekitar", PANEL, accentColor);
+        recognize.setGravity(Gravity.CENTER);
+        recognize.setContentDescription("Kenali lagu menggunakan mikrofon");
+        recognize.setBackground(outlined(PANEL, LINE, 15));
+        LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(43));
+        recognizeParams.setMargins(0, 0, 0, dp(10));
+        view.addView(recognize, recognizeParams);
+        recognize.setOnClickListener(v -> requestAmbientSongRecognition());
+
         Runnable runSearch = () -> {
             searchQuery = query.getText().toString().trim();
             if (!searchQuery.isEmpty()) searchAllSources(searchQuery);
@@ -964,15 +1003,15 @@ public final class MainActivity extends ComponentActivity {
                     ? "Mencari audio, versi DJ/remix, dan katalog resmi…"
                     : catalogResults.isEmpty()
                     ? "Belum ditemukan audio yang dapat diputar untuk pencarian ini."
-                    : "Audio penuh belum tersedia dari sumber langsung. Katalog resmi dan preview tersedia di bawah.";
+                    : "Audio penuh belum tersedia dari sumber langsung. Metadata katalog ditampilkan terpisah dan tidak dialihkan ke aplikasi atau website lain.";
             view.addView(emptyCard(message));
         } else {
             addTrackRows(view, displayResults, displayResults.size());
         }
 
         if (!catalogResults.isEmpty()) {
-            view.addView(serifText("Katalog resmi · Apple Music", 19, TEXT, true));
-            view.addView(text("Ketuk untuk membuka lagu penuh di Apple Music. ARYANZZ tidak memutar cuplikan katalog.", 10, MUTED, false));
+            view.addView(serifText("Metadata Apple Music · bukan stream", 19, TEXT, true));
+            view.addView(text("Katalog ini belum menyediakan playback penuh di ARYANZZ. Ketuk hasil untuk mencari versi audio yang bisa diputar di dalam aplikasi; tidak ada pengalihan ke aplikasi atau website lain.", 10, MUTED, false));
             addTrackRows(view, catalogResults, catalogResults.size());
         }
 
@@ -1237,6 +1276,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
+        addProfileAction(view, "◉", "Pengenalan lagu sekitar", "Mikrofon · maksimum 12 detik · persetujuan dapat dicabut", this::showMicrophonePrivacyDialog);
         addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);
         addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
                 checkForMusicUpdate(false));
@@ -1251,9 +1291,14 @@ public final class MainActivity extends ComponentActivity {
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         boolean aiAllowed = privacy.getBoolean("ai_lyrics_audio_consent", false);
         boolean recognitionAllowed = privacy.getBoolean("music_recognition_audio_consent", false);
+        boolean microphoneAllowed = privacy.getBoolean("music_microphone_recognition_consent", false);
+        boolean microphoneGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
         String message = "AI Lyrics / Workers AI: " + (aiAllowed ? "diizinkan" : "belum diizinkan")
-                + "\nPengenalan lagu AudD: " + (recognitionAllowed ? "diizinkan" : "tidak diizinkan")
-                + "\n\nAudio hanya diambil dari pemutar ARYANZZ, bukan mikrofon. Izin AudD terpisah dari izin AI Lyrics.";
+                + "\nPengenalan lagu AudD dari pemutar: " + (recognitionAllowed ? "diizinkan" : "tidak diizinkan")
+                + "\nPengenalan mikrofon: " + (microphoneAllowed ? "disetujui" : "belum disetujui")
+                + "\nIzin mikrofon Android: " + (microphoneGranted ? "diizinkan" : "belum diberikan")
+                + "\n\nAI Lyrics dan AudD dari pemutar hanya mengambil audio yang sedang diputar ARYANZZ. Pengenalan mikrofon adalah fitur terpisah dan hanya aktif setelah tombol Kenali lagu ditekan, persetujuan diberikan, serta izin Android disetujui.";
         new AlertDialog.Builder(this).setTitle("Privasi & persetujuan audio")
                 .setMessage(message)
                 .setNeutralButton(recognitionAllowed ? "Cabut izin AudD" : "Izinkan AudD",
@@ -1272,11 +1317,190 @@ public final class MainActivity extends ComponentActivity {
                             .putBoolean("ai_lyrics_audio_consent", false)
                             .putBoolean("music_recognition_audio_consent", false)
                             .putBoolean("music_recognition_consent_decided", false)
+                            .putBoolean("music_microphone_recognition_consent", false)
                             .apply();
                     stopAiLyricsSession(aiLyricsSessionId);
+                    cancelMicrophoneCapture();
                     toast("Semua izin pemrosesan audio dicabut.");
                 })
                 .setPositiveButton("Tutup", null)
+                .show();
+    }
+
+    private void showMicrophonePrivacyDialog() {
+        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
+        boolean consent = privacy.getBoolean("music_microphone_recognition_consent", false);
+        boolean systemPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED;
+        String message = "Persetujuan ARYANZZ: " + (consent ? "diizinkan" : "belum diizinkan")
+                + "\nIzin mikrofon Android: " + (systemPermission ? "diizinkan" : "belum diberikan")
+                + "\n\nPengenalan lagu merekam suara sekitar maksimal 12 detik hanya setelah kamu menekan tombol Kenali lagu. Cuplikan dikirim melalui HTTPS ke server ARYANZZ dan layanan pengenal lagu. Audio tidak disimpan sebagai file dan perekaman berhenti saat selesai, dibatalkan, atau aplikasi masuk ke latar belakang."
+                + "\n\nIzin sistem Android juga dapat dicabut melalui Pengaturan Android → Aplikasi → ARYANZZ Music → Izin.";
+        new AlertDialog.Builder(this)
+                .setTitle("Pengenalan lagu dari mikrofon")
+                .setMessage(message)
+                .setPositiveButton(consent ? "Cabut persetujuan" : "Izinkan pengenalan",
+                        (dialog, which) -> {
+                            privacy.edit().putBoolean("music_microphone_recognition_consent", !consent).apply();
+                            if (consent) {
+                                cancelMicrophoneCapture();
+                                toast("Persetujuan pengenalan mikrofon dicabut.");
+                            } else {
+                                toast("Persetujuan disimpan. Izin Android akan diminta saat fitur digunakan.");
+                            }
+                        })
+                .setNegativeButton("Tutup", null)
+                .show();
+    }
+
+    private void requestAmbientSongRecognition() {
+        if (microphoneRecognitionPending || microphoneCaptureRunning) {
+            toast("Pengenalan lagu sedang berjalan.");
+            return;
+        }
+        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!privacy.getBoolean("music_microphone_recognition_consent", false)) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Kenali lagu dari suara sekitar")
+                    .setMessage("ARYANZZ akan menggunakan mikrofon untuk merekam suara sekitar maksimal 12 detik setelah kamu menekan Setuju. Cuplikan dikirim melalui HTTPS ke server ARYANZZ dan AudD atau layanan pengenal cadangan untuk mencari judul dan artis. Audio tidak disimpan sebagai file, tidak direkam di latar belakang, dan sesi perekaman dapat dibatalkan. Setelah cuplikan dikirim, pemrosesan oleh penyedia mungkin tetap selesai.")
+                    .setPositiveButton("Setuju & lanjut", (dialogInterface, which) -> {
+                        privacy.edit().putBoolean("music_microphone_recognition_consent", true).apply();
+                        requestMicrophonePermission();
+                    })
+                    .setNegativeButton("Batal", null)
+                    .show();
+            return;
+        }
+        requestMicrophonePermission();
+    }
+
+    private void requestMicrophonePermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            beginMicrophoneCapture();
+            return;
+        }
+        if (microphonePermission == null) {
+            toast("Permintaan izin mikrofon belum siap. Buka ulang aplikasi dan coba lagi.");
+            return;
+        }
+        microphoneRecognitionPending = true;
+        microphonePermission.launch(Manifest.permission.RECORD_AUDIO);
+    }
+
+    private void beginMicrophoneCapture() {
+        if (activityDestroyed || isFinishing() || isDestroyed() || microphoneCaptureRunning) return;
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            microphoneRecognitionPending = false;
+            toast("Izin mikrofon Android belum diberikan.");
+            return;
+        }
+        microphoneRecognitionPending = true;
+        microphoneCaptureRunning = true;
+        microphoneCaptureCancelled.set(false);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Mengenali lagu")
+                .setMessage("Mendengarkan suara sekitar… 0/12 detik.")
+                .setNegativeButton("Batal", (dialogInterface, which) -> cancelMicrophoneCapture())
+                .create();
+        microphoneRecognitionDialog = dialog;
+        dialog.setOnCancelListener(ignored -> cancelMicrophoneCapture());
+        dialog.show();
+
+        try {
+            microphoneIo.execute(() -> {
+                try {
+                    byte[] sampleWav = MusicMicrophoneCapture.capture(microphoneCaptureCancelled,
+                            seconds -> main.post(() -> {
+                                AlertDialog active = microphoneRecognitionDialog;
+                                if (active != null && active.isShowing() && !microphoneCaptureCancelled.get()) {
+                                    active.setMessage("Mendengarkan suara sekitar… " + seconds + "/12 detik.");
+                                }
+                            }));
+                    if (microphoneCaptureCancelled.get()) {
+                        throw new IllegalStateException("Perekaman dibatalkan.");
+                    }
+                    main.post(() -> {
+                        AlertDialog active = microphoneRecognitionDialog;
+                        if (active != null && active.isShowing()) {
+                            active.setMessage("Mengidentifikasi lagu… mengirim cuplikan audio secara aman.");
+                        }
+                    });
+                    MusicRecognitionSource.RecognitionResult result = MusicRecognitionSource.recognize(sampleWav);
+                    main.post(() -> {
+                        boolean cancelled = microphoneCaptureCancelled.get();
+                        finishMicrophoneRecognition();
+                        if (cancelled || activityDestroyed || isFinishing() || isDestroyed()) return;
+                        if (result != null && result.matched) {
+                            showRecognizedSongDialog(result);
+                        } else {
+                            new AlertDialog.Builder(this)
+                                    .setTitle("Lagu belum dikenali")
+                                    .setMessage(result == null || result.message.isEmpty()
+                                            ? "Pengenal lagu belum menemukan kecocokan. Coba dekatkan perangkat ke sumber suara dan ulangi."
+                                            : result.message)
+                                    .setPositiveButton("Coba lagi", (dialogInterface, which) ->
+                                            requestAmbientSongRecognition())
+                                    .setNegativeButton("Tutup", null)
+                                    .show();
+                        }
+                    });
+                } catch (Exception error) {
+                    main.post(() -> {
+                        boolean cancelled = microphoneCaptureCancelled.get();
+                        finishMicrophoneRecognition();
+                        if (cancelled || activityDestroyed || isFinishing() || isDestroyed()) return;
+                        String message = error.getMessage() == null
+                                ? "Pengenalan lagu gagal. Periksa koneksi dan konfigurasi layanan."
+                                : error.getMessage();
+                        new AlertDialog.Builder(this)
+                                .setTitle("Pengenalan lagu gagal")
+                                .setMessage(message)
+                                .setPositiveButton("Coba lagi", (dialogInterface, which) ->
+                                        requestAmbientSongRecognition())
+                                .setNegativeButton("Tutup", null)
+                                .show();
+                    });
+                }
+            });
+        } catch (RejectedExecutionException rejected) {
+            finishMicrophoneRecognition();
+            toast("Layanan pengenalan lagu sedang tidak tersedia.");
+        }
+    }
+
+    private void cancelMicrophoneCapture() {
+        if (!microphoneCaptureRunning) return;
+        microphoneCaptureCancelled.set(true);
+        AlertDialog dialog = microphoneRecognitionDialog;
+        if (dialog != null && dialog.isShowing()) {
+            dialog.setMessage("Membatalkan sesi pengenalan lagu…");
+        }
+    }
+
+    private void finishMicrophoneRecognition() {
+        microphoneCaptureRunning = false;
+        microphoneRecognitionPending = false;
+        microphoneCaptureCancelled.set(false);
+        AlertDialog dialog = microphoneRecognitionDialog;
+        microphoneRecognitionDialog = null;
+        if (dialog != null && dialog.isShowing()) dialog.dismiss();
+    }
+
+    private void showRecognizedSongDialog(MusicRecognitionSource.RecognitionResult result) {
+        String query = (result.title + " " + result.artist).trim();
+        new AlertDialog.Builder(this)
+                .setTitle("Lagu dikenali")
+                .setMessage(result.title + "\n" + result.artist
+                        + "\n\nCari versi audio yang tersedia untuk diputar di dalam ARYANZZ. Tidak ada aplikasi atau website lain yang akan dibuka.")
+                .setPositiveButton("Cari di ARYANZZ", (dialog, which) -> {
+                    if (query.isEmpty()) return;
+                    searchQuery = query;
+                    showPage("search");
+                    searchAllSources(query);
+                })
+                .setNegativeButton("Tutup", null)
                 .show();
     }
 
@@ -2013,15 +2237,19 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showAppleCatalogActions(MusicTrack track) {
-        if (track == null || track.sourceUrl == null || track.sourceUrl.trim().isEmpty()) {
-            toast("Tautan lagu Apple Music tidak tersedia.");
-            return;
-        }
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(track.sourceUrl)));
-        } catch (Exception error) {
-            toast("Apple Music tidak dapat dibuka di perangkat ini.");
-        }
+        if (track == null) return;
+        String query = (track.title + " " + track.artist).trim();
+        new AlertDialog.Builder(this)
+                .setTitle("Cari versi yang bisa diputar")
+                .setMessage("Hasil Apple Music ini hanya berisi metadata katalog, bukan stream audio penuh. ARYANZZ tidak akan membuka aplikasi atau website lain. Cari versi yang tersedia dari sumber audio yang mendukung pemutaran di dalam ARYANZZ.")
+                .setPositiveButton("Cari di ARYANZZ", (dialog, which) -> {
+                    if (query.isEmpty()) return;
+                    searchQuery = query;
+                    showPage("search");
+                    searchAllSources(query);
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
     }
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
@@ -2067,15 +2295,8 @@ public final class MainActivity extends ComponentActivity {
                 if (playable != null && isNativePlayableTrack(playable)) {
                     trackIndex.put(playable.key(), playable);
                     playTrack(playable, Collections.singletonList(playable));
-                } else if (chartTrack != null && !chartTrack.sourceUrl.isEmpty()) {
-                    toast("Stream langsung belum tersedia. Membuka lagu di Apple Music.");
-                    try {
-                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(chartTrack.sourceUrl)));
-                    } catch (Exception error) {
-                        toast("Apple Music tidak dapat dibuka di perangkat ini.");
-                    }
                 } else {
-                    toast("Belum ada versi stream langsung yang cocok di sumber audio yang didukung ARYANZZ.");
+                    toast("Stream langsung untuk lagu ini belum tersedia di ARYANZZ. Tidak ada pengalihan ke aplikasi atau website lain.");
                 }
             });
         });
@@ -3014,24 +3235,10 @@ public final class MainActivity extends ComponentActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Lisensi & atribusi")
                 .setMessage(details.toString())
-                .setPositiveButton("Buka lisensi", (dialog, which) -> {
-                    if (track.licenseUrl != null && track.licenseUrl.startsWith("https://")) {
-                        openExternalUrl(track.licenseUrl);
-                    } else {
-                        toast("Tautan lisensi tidak tersedia.");
-                    }
-                })
+                .setPositiveButton("Tutup", null)
                 .setNegativeButton("Info sumber", (dialog, which) -> showTrackSourceInfo(track))
                 .setNeutralButton("Tutup", null)
                 .show();
-    }
-
-    private void openExternalUrl(String address) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
-        } catch (Exception error) {
-            toast("Tautan tidak dapat dibuka di perangkat ini.");
-        }
     }
 
     private void showTrackSourceInfo(MusicTrack track) {
@@ -3052,6 +3259,9 @@ public final class MainActivity extends ComponentActivity {
         }
         if (track.license != null && !track.license.isEmpty()) {
             details.append("\nLisensi: ").append(track.license);
+        }
+        if (track.licenseUrl != null && !track.licenseUrl.isEmpty()) {
+            details.append("\nURL lisensi: ").append(track.licenseUrl);
         }
         if (track.attribution != null && !track.attribution.isEmpty()) {
             details.append("\nAtribusi: ").append(track.attribution);
@@ -4560,6 +4770,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        cancelMicrophoneCapture();
         stopAiLyricsSession(aiLyricsSessionId);
         MusicAudioCaptureProcessor.stopCaptureSession();
         stopPlaybackAnimations();
@@ -4580,6 +4791,7 @@ public final class MainActivity extends ComponentActivity {
             try { equalizer.release(); } catch (Exception ignored) {}
             equalizer = null;
         }
+        microphoneIo.shutdownNow();
         io.shutdownNow();
         searchIo.shutdownNow();
         artworkIo.shutdownNow();

@@ -20,6 +20,7 @@ const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.jav
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
 const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
+const microphoneCapture = read("app/src/main/java/app/aryanzz/music/MusicMicrophoneCapture.java");
 const updateManager = read("app/src/main/java/app/aryanzz/music/MusicUpdateManager.java");
 const privacyPolicy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
@@ -42,6 +43,9 @@ assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes(".MusicPlaybackService"));
 assert.ok(manifest.includes("REQUEST_INSTALL_PACKAGES") && manifest.includes("FileProvider"));
 assert.ok(!manifest.includes("READ_MEDIA_AUDIO") && !manifest.includes("READ_EXTERNAL_STORAGE"));
+assert.ok(manifest.includes('android:name="android.permission.RECORD_AUDIO"')
+  && manifest.includes('android:name="android.hardware.microphone" android:required="false"'),
+  "Ambient song recognition must request microphone permission only as an optional device feature.");
 assert.ok(service.includes("extends MediaSessionService"));
 assert.ok(service.includes("new MediaSession.Builder"));
 assert.ok(service.includes("DefaultHttpDataSource.Factory"));
@@ -143,7 +147,7 @@ assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"))
 assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(main.includes("AppleMusicSource.search(query.trim(), 40)")
-  && main.includes("Katalog resmi · Apple Music")
+  && main.includes("Metadata Apple Music · bukan stream")
   && main.includes("showAppleCatalogActions"),
   "Apple catalogue metadata must appear separately from full-track playable results.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
@@ -284,8 +288,30 @@ assert.ok(privacyPolicy.includes("AudD")
   && privacyPolicy.includes("cuplikan 15 detik")
   && privacyPolicy.includes("persetujuan terpisah")
   && privacyPolicy.includes("Pengaturan → Privasi")
-  && privacyPolicy.includes("tidak merekam suara melalui mikrofon"),
-  "The Music privacy policy must disclose third-party fingerprint/AI audio processing and consent.");
+  && privacyPolicy.includes("maksimum 12 detik")
+  && privacyPolicy.includes("RECORD_AUDIO")
+  && privacyPolicy.includes("tidak direkam terus-menerus"),
+  "The Music privacy policy must disclose playback fingerprinting and bounded, opt-in microphone recognition.");
+assert.ok(main.includes("ActivityResultContracts.RequestPermission()")
+  && main.includes("Manifest.permission.RECORD_AUDIO")
+  && main.includes("music_microphone_recognition_consent")
+  && main.includes("MusicMicrophoneCapture.capture")
+  && main.includes("MusicRecognitionSource.recognize(sampleWav)")
+  && main.includes("cancelMicrophoneCapture()")
+  && main.includes("showMicrophonePrivacyDialog"),
+  "Ambient recognition must use explicit consent, Android runtime permission, bounded capture, cancellation and revocation.");
+assert.ok(microphoneCapture.includes("new AudioRecord(MediaRecorder.AudioSource.MIC")
+  && microphoneCapture.includes("SAMPLE_RATE = 16000")
+  && microphoneCapture.includes("SAMPLE_SECONDS = 12")
+  && microphoneCapture.includes("MIN_SAMPLE_SECONDS = 6")
+  && microphoneCapture.includes("RIFF")
+  && microphoneCapture.includes("WAVE")
+  && microphoneCapture.includes("cancelled.get()"),
+  "Microphone capture must be a bounded 16 kHz mono WAV sample with cancellation and no persistent file.");
+assert.ok(!main.includes("Intent.ACTION_VIEW")
+  && !main.includes("openExternalUrl")
+  && main.includes("Tidak ada pengalihan ke aplikasi atau website lain"),
+  "Song playback and metadata selection must never hand off to another app or website.");
 assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
   && main.includes("aiSongRecognitionAttempts < 3")
   && main.includes("applyRecognizedSong")
