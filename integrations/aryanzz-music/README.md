@@ -56,6 +56,11 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
 - Android QA workflow: `.github/workflows/aryanzz-music-android.yml`.
 
+## Listening statistics
+
+- Background playback records track starts and listened time locally, including while the app is not visible.
+- The Recap screen shows all-time and 30-day totals plus top songs, artists and albums, and can share a text summary. Raw audio is never recorded for statistics.
+
 ## Local data portability
 
 - Settings → **Cadangan & Pemulihan** exports or restores the app-private library, favorites, playlists, listening history, and supported preferences as a JSON file.
