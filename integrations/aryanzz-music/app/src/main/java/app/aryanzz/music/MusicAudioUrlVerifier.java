@@ -141,6 +141,10 @@ public final class MusicAudioUrlVerifier {
             if (finalUrl == null || !"https".equalsIgnoreCase(finalUrl.getProtocol())) return false;
 
             String contentType = connection.getContentType();
+            String finalPath = finalUrl.getPath() == null
+                    ? "" : finalUrl.getPath().toLowerCase(Locale.ROOT);
+            if (contentType != null && contentType.toLowerCase(Locale.ROOT).contains("mpegurl")
+                    && !finalPath.endsWith(".m3u8")) return false;
             byte[] prefix = new byte[PREFIX_BYTES];
             int length;
             try (InputStream input = connection.getInputStream()) {
