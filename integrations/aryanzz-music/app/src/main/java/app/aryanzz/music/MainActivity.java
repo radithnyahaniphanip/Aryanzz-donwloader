@@ -1040,6 +1040,8 @@ public final class MainActivity extends ComponentActivity {
         playbackLookupGeneration++;
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
+        } else if ("official_url".equals(track.source)) {
+            openOfficialPlayer(track);
         } else if ("youtube_music".equals(track.source)
                 || "apple_catalog".equals(track.source)) {
             // Prefer a true, exact full-length stream when one exists. Otherwise
