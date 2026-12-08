@@ -82,8 +82,12 @@ public final class MusicTrack {
     private static boolean isDirectAudioUrl(String value) {
         if (!isHttpsUrl(value)) return false;
         try {
-            String path = Uri.parse(value.trim()).getPath();
+            Uri uri = Uri.parse(value.trim());
+            String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(java.util.Locale.ROOT);
+            String path = uri.getPath();
             if (path == null) return false;
+            if ("api.audius.co".equals(host)
+                    && path.matches("^/v1/tracks/[A-Za-z0-9_-]+/stream$")) return true;
             String lower = path.toLowerCase(java.util.Locale.ROOT);
             return lower.matches(".*\\\\.(mp3|m4a|aac|ogg|oga|opus|flac|wav|aiff|aif|amr|mka)$");
         } catch (Exception ignored) {
