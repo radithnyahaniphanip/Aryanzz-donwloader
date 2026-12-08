@@ -5,7 +5,7 @@ on:
   # event below; running both push and pull_request jobs caused one to cancel
   # the other under the shared concurrency group.
   push:
-    branches: [main, feat/aryanzz-auralys-visual-refresh-20261208]
+    branches: [main, feat/aryanzz-auralys-visual-refresh-20261208, feat/aryanzz-auralys-podcast-rss-20261209]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
@@ -22,7 +22,7 @@ on:
       - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   pull_request:
-    branches: [main]
+    branches: [main, feat/aryanzz-auralys-visual-refresh-20261208]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
@@ -74,6 +74,13 @@ jobs:
           "$SDKMANAGER" --sdk_root="$ANDROID_HOME" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
       - name: Source and privacy regression
         run: node tests/aryanzz-music-smoke.mjs
+      - name: Podcast RSS and Atom parser contract tests
+        run: |
+          mkdir -p "$RUNNER_TEMP/podcast-parser-tests"
+          javac -d "$RUNNER_TEMP/podcast-parser-tests" \
+            integrations/aryanzz-music/app/src/main/java/app/aryanzz/music/PodcastFeedParser.java \
+            integrations/aryanzz-music/scripts/PodcastFeedParserTest.java
+          java -cp "$RUNNER_TEMP/podcast-parser-tests" app.aryanzz.music.PodcastFeedParserTest
       - name: Verify published Music update channel and APK checksum
         env:
           GITHUB_TOKEN: ${{ github.token }}

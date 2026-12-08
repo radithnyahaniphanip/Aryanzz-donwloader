@@ -34,6 +34,11 @@ const backup = read("app/src/main/java/app/aryanzz/music/MusicBackupManager.java
 const pinManager = read("app/src/main/java/app/aryanzz/music/MusicPinManager.java");
 const playlistInterchange = read("app/src/main/java/app/aryanzz/music/PlaylistInterchange.java");
 const statsStore = read("app/src/main/java/app/aryanzz/music/MusicStatsStore.java");
+const podcastParser = read("app/src/main/java/app/aryanzz/music/PodcastFeedParser.java");
+const podcastSource = read("app/src/main/java/app/aryanzz/music/PodcastSource.java");
+const podcastStore = read("app/src/main/java/app/aryanzz/music/PodcastStore.java");
+const podcastActivity = read("app/src/main/java/app/aryanzz/music/PodcastActivity.java");
+const podcastParserTest = read("scripts/PodcastFeedParserTest.java");
 const privacyPolicy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
@@ -838,4 +843,35 @@ assert.ok(service.includes("postDelayed(statsTick, 5000L)"));
 assert.ok(main.includes("buildStatsPage"));
 assert.ok(main.includes("shareMusicRecap"));
 assert.ok(main.includes("Statistik & Recap"));
+assert.ok(manifest.includes('.PodcastActivity') && main.includes('new Intent(this, PodcastActivity.class)'));
+assert.ok(podcastParser.includes("MAX_EPISODES = 100")
+  && podcastParser.includes("disallow-doctype-decl")
+  && podcastParser.includes("isAudioUrl")
+  && podcastParser.includes("parseDurationMs"),
+  "Podcast parsing must be bounded, reject XML entities and accept audio enclosures only.");
+assert.ok(podcastSource.includes("MAX_FEED_BYTES = 2 * 1024 * 1024")
+  && podcastSource.includes("MAX_REDIRECTS = 5")
+  && podcastSource.includes("requireHttps(current.resolve(location).toString())")
+  && podcastSource.includes("new MusicTrack("),
+  "Podcast feed retrieval must cap payloads, validate HTTPS redirects and create native Media3 tracks.");
+assert.ok(podcastStore.includes('"podcast_feeds_v1"')
+  && podcastStore.includes('"aryanzz_music_local_v1"')
+  && podcastStore.includes("MAX_FEEDS = 100"),
+  "Podcast subscriptions must be bounded and stored in the app-private preferences included in backups.");
+assert.ok(podcastActivity.includes("new MediaController.Builder")
+  && podcastActivity.includes("controller.setMediaItem(track.toMediaItem())")
+  && podcastActivity.includes("controller.addMediaItem")
+  && podcastActivity.includes("PodcastStore.remove"),
+  "Podcast episodes must play and queue through the existing Media3 session, with subscription removal.");
+assert.ok(podcastParserTest.includes("RSS, Atom")
+  && podcastParserTest.includes("file:///etc/passwd")
+  && podcastParserTest.includes("video/mp4"),
+  "Podcast parser contract tests must cover RSS, Atom, unsafe XML and non-audio enclosures.");
+assert.ok(privacyPolicy.includes("Better Lyrics")
+  && privacyPolicy.includes("YouTube Subtitle")
+  && privacyPolicy.includes("Podcast RSS/Atom"),
+  "Privacy policy must disclose lyrics provider metadata requests and podcast feed access.");
+assert.ok(workflow.includes("Podcast RSS and Atom parser contract tests")
+  && workflow.includes("PodcastFeedParserTest.java"),
+  "Android QA must run the RSS/Atom parser contract tests.");
 console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");

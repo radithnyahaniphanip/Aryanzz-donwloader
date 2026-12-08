@@ -788,6 +788,16 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(recognize, recognizeParams);
         installPressFeedback(recognize);
 
+        TextView podcasts = pill("♫  Podcast RSS", PANEL, TEXT);
+        podcasts.setGravity(Gravity.CENTER);
+        podcasts.setBackground(outlined(PANEL, LINE, 16));
+        podcasts.setContentDescription("Kelola langganan podcast RSS dan Atom");
+        LinearLayout.LayoutParams podcastParams = new LinearLayout.LayoutParams(-1, dp(46));
+        podcastParams.setMargins(0, 0, 0, dp(12));
+        pageView.addView(podcasts, podcastParams);
+        podcasts.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
+        installPressFeedback(podcasts);
+
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
             if (favorites.contains(track.key()) && isDisplayableTrack(track)) likedTracks.add(track);
@@ -1372,6 +1382,11 @@ public final class MainActivity extends ComponentActivity {
         playlistButton.setPadding(dp(2), dp(8), dp(2), dp(12));
         view.addView(playlistButton);
         playlistButton.setOnClickListener(v -> showPage("playlists"));
+
+        TextView podcastsButton = text("♫  Podcast RSS   ›", 13, accentColor, true);
+        podcastsButton.setPadding(dp(2), dp(8), dp(2), dp(12));
+        view.addView(podcastsButton);
+        podcastsButton.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
 
         List<MusicTrack> list = new ArrayList<>();
         for (MusicTrack t : library) {
