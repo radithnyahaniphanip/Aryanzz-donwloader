@@ -3291,7 +3291,7 @@ public final class MainActivity extends ComponentActivity {
         for (ArrayList<String> ids : playlists.values()) ids.removeIf(key::equals);
         persistStore();
         loadRecommendations();
-        toast(deleted ? "Unduhan offline dihapus." : "Lagu dihapus dari pustaka; file tidak ditemukan.");
+        toast(deleted ? "Unduhan offline dihapus." : "Lagu dihapus dari pustaka; file tidak dapat dihapus.");
         showPage("library");
     }
 
