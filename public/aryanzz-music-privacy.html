@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,follow">
 <meta name="theme-color" content="#070A12">
-<meta name="description" content="Kebijakan privasi ARYANZZ Music: katalog musik pihak ketiga, pemutaran audio, file lokal, playlist, favorit, dan lirik.">
+<meta name="description" content="Kebijakan privasi ARYANZZ Music: katalog pihak ketiga, pemutaran audio, pengenalan lagu AudD, AI Lyrics, dan file lokal.">
 <link rel="canonical" href="https://aryanzz-donwloader.aryanz.workers.dev/aryanzz-music-privacy.html">
 <title>Kebijakan Privasi · ARYANZZ Music</title>
 <style>
@@ -17,20 +17,22 @@
 <body><main class="wrap">
 <div class="brand">ARYANZZ · MUSIC</div>
 <h1>Kebijakan Privasi</h1>
-<p><small>Berlaku untuk aplikasi ARYANZZ Music Android dan web preview · Versi 2.x · Diperbarui 7 Desember 2026</small></p>
+<p><small>Berlaku untuk aplikasi ARYANZZ Music Android dan web preview · Versi 2.x · Diperbarui 8 Desember 2026</small></p>
 <div class="card">
 <p>ARYANZZ Music adalah pemutar dan penjelajah musik independen untuk Android dan web. Fitur dasarnya tidak memerlukan akun ARYANZZ atau login Google. ARYANZZ bukan produk resmi Apple, Audius, Shazam, Openverse, Internet Archive, Wikimedia Commons, LRCLIB, Deezer, atau MusicBrainz.</p>
 
 <h2>1. Informasi yang diproses</h2>
 <p>Ketika pengguna mencari musik, aplikasi Android atau browser mengirim kata kunci ke layanan katalog yang digunakan, seperti Audius, Openverse, Internet Archive, Wikimedia Commons, LRCLIB, Apple iTunes Search, Shazam Charts, Deezer, dan MusicBrainz. Tidak semua layanan tersedia di setiap versi produk. Permintaan langsung ke penyedia dapat mengungkap alamat IP, informasi koneksi, jenis permintaan, dan kata kunci sesuai kebijakan masing-masing penyedia.</p>
-<p>ARYANZZ Music tidak meminta nama lengkap, alamat email, nomor telepon, kata sandi, atau profil akun untuk fitur musik dasarnya. ARYANZZ tidak mengunggah file audio lokal dari perangkat pengguna ke server ARYANZZ.</p>
+<p>ARYANZZ Music tidak meminta nama lengkap, alamat email, nomor telepon, kata sandi, atau profil akun untuk fitur musik dasarnya. File audio lokal tidak diunggah secara utuh. Namun, fitur AI Lyrics dapat mengirim cuplikan pendek dari audio yang sedang diputar setelah pengguna menyetujui pemberitahuan analisis audio; rinciannya dijelaskan pada bagian 4.</p>
 
 <h2>2. Katalog dan layanan pihak ketiga</h2>
 <ul>
 <li><strong>Audius:</strong> metadata dan stream publik diambil dari API Audius. Ketersediaan dan hak tiap rekaman tetap ditentukan kreator dan Audius.</li>
 <li><strong>Openverse, Internet Archive, dan Wikimedia Commons:</strong> hasil audio dapat menyediakan URL media langsung beserta kreator, halaman sumber, dan informasi lisensi. Aplikasi memfilter lisensi tertentu, tetapi pengguna tetap perlu memeriksa ketentuan pada halaman asli karena metadata lisensi berasal dari penyedia atau pengunggah.</li>
 <li><strong>Apple iTunes, Shazam, Deezer, dan MusicBrainz:</strong> dapat digunakan untuk penemuan katalog, chart, artwork, dan metadata. Metadata atau URL preview tidak otomatis menjadi stream full-length. Pemutaran native hanya dilakukan jika sumber menyediakan URL audio yang memang boleh diakses pengguna. ARYANZZ tidak mengubah preview menjadi lagu penuh.</li>
-<li><strong>LRCLIB:</strong> judul, artis, album, dan durasi dapat dikirim untuk mencari lirik yang cocok. Lirik ditampilkan hanya jika kecocokan metadata cukup kuat; cakupan lirik tidak dijamin.</li>
+<li><strong>LRCLIB:</strong> judul, artis, album, dan durasi dapat dikirim untuk mencari lirik yang cocok. Lirik ditampilkan hanya jika kecocokan metadata dan audio cukup kuat; cakupan lirik tidak dijamin.</li>
+<li><strong>AudD:</strong> jika token pengenal lagu pada Worker aktif, cuplikan audio 12 detik dikirim oleh Worker ARYANZZ ke AudD untuk pengenalan fingerprint lagu. AudD dapat mengembalikan judul, artis, album, dan artwork; pengenalan tidak dijamin selalu berhasil.</li>
+<li><strong>Cloudflare Workers AI:</strong> untuk AI Lyrics, cuplikan audio 15 detik dari pemutaran dikirim ke Worker ARYANZZ untuk transkripsi vokal dan verifikasi kecocokan lirik. Jika AudD tidak tersedia, judul dan artis yang sudah diketahui pemutar digunakan sebagai dasar pencarian lirik.</li>
 </ul>
 <p>Pencarian katalog dapat dikirim ke Worker ARYANZZ atau langsung ke penyedia terkait, bergantung pada sumbernya. Penyedia dapat memproses informasi perangkat, alamat IP, dan aktivitas sesuai kebijakan privasinya sendiri. ARYANZZ tidak mengendalikan praktik privasi layanan pihak ketiga.</p>
 
@@ -39,6 +41,11 @@
 
 <h2>4. Pemutaran latar belakang dan audio</h2>
 <p>Aplikasi Android menggunakan MediaSession dan layanan foreground untuk pemutaran latar belakang serta kontrol media sistem pada file lokal dan stream audio langsung yang didukung. Web preview menggunakan pemutar audio HTML5 untuk sumber audio langsung untuk sumber audio langsung yang didukung; pemutaran latar belakang serta kontrol tab mengikuti kemampuan browser. Preferensi equalizer Android menggunakan kemampuan perangkat jika tersedia. ARYANZZ tidak merekam suara pengguna.</p>
+
+<h2>4.1. Pengenalan lagu dan AI Lyrics</h2>
+<p>Ketika pengguna menyetujui pemberitahuan AI Lyrics, aplikasi Android mengambil audio dari jalur pemutar Media3 yang sedang berjalan, menyimpannya sementara dalam buffer memori, lalu mengirim cuplikan 15 detik ke Worker ARYANZZ untuk verifikasi lirik. Jika AUDD_API_TOKEN aktif, Worker juga mengirim segmen 12 detik ke AudD untuk pengenalan lagu. Fitur ini tidak merekam suara melalui mikrofon dan tidak membuat file audio permanen di perangkat.</p>
+<p>Audio cuplikan diproses oleh AudD dan Cloudflare Workers AI sesuai ketentuan privasi serta retensi masing-masing penyedia. ARYANZZ tidak mengendalikan kebijakan penyimpanan pihak ketiga. Pengguna dapat menolak persetujuan atau menonaktifkan pembukaan lirik otomatis; tanpa persetujuan, aplikasi tidak mengirim cuplikan audio untuk fitur ini.</p>
+<p>AI Lyrics mencocokkan transkripsi dengan katalog LRCLIB. Lirik yang tidak terverifikasi tidak ditampilkan sebagai lirik yang cocok. Pengenalan fingerprint dan transkripsi dapat gagal pada bagian instrumental, audio bising, remix, atau lagu yang tidak tersedia di katalog.</p>
 
 <h2>5. Izin perangkat</h2>
 <p>Aplikasi Android menggunakan koneksi internet, layanan foreground untuk pemutaran media, wakelock, dan kontrol pengaturan audio. Web preview menggunakan koneksi internet, elemen audio browser, dan penyimpanan lokal browser untuk favorit. Aplikasi tidak meminta izin kamera, mikrofon, kontak, lokasi, atau akses penyimpanan/media secara luas.</p>
