@@ -15,6 +15,7 @@ import java.util.Map;
 
 /** Import/export helpers for user-owned CSV and extended M3U playlists. */
 public final class PlaylistInterchange {
+    private static final int MAX_INPUT_CHARS = 2_000_000;
     public static final class Entry {
         public final String title;
         public final String artist;
@@ -39,12 +40,17 @@ public final class PlaylistInterchange {
     public static List<Entry> parse(InputStream input) throws IOException {
         if (input == null) throw new IOException("File playlist tidak dapat dibaca.");
         ArrayList<String> lines = new ArrayList<>();
+        int totalChars = 0;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(input, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (lines.size() >= 10000) {
                     throw new IOException("Playlist terlalu besar (maksimum 10.000 baris).");
+                }
+                totalChars += line.length() + 1;
+                if (totalChars > MAX_INPUT_CHARS) {
+                    throw new IOException("File playlist terlalu besar (maksimum 2 MB teks).");
                 }
                 lines.add(line);
             }
@@ -107,11 +113,15 @@ public final class PlaylistInterchange {
         List<String> first = parseCsvLine(lines.get(0));
         Map<String, Integer> columns = new LinkedHashMap<>();
         for (int i = 0; i < first.size(); i++) {
-            columns.put(first.get(i).trim().toLowerCase(Locale.ROOT), i);
+            String header = first.get(i).trim().toLowerCase(Locale.ROOT)
+                    .replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+            if ("track_name".equals(header) || "name".equals(header)) header = "title";
+            else if ("artist_name".equals(header)) header = "artist";
+            else if ("album_name".equals(header)) header = "album";
+            else if ("duration".equals(header) || "duration_ms".equals(header)) header = "duration_ms";
+            columns.put(header, i);
         }
-        boolean hasHeader = columns.containsKey("title")
-                && (columns.containsKey("stream_url") || columns.containsKey("url")
-                || columns.containsKey("source_url"));
+        boolean hasHeader = columns.containsKey("title") && columns.containsKey("artist");
         int start = hasHeader ? 1 : 0;
         for (int lineIndex = start; lineIndex < lines.size(); lineIndex++) {
             String raw = lines.get(lineIndex);
