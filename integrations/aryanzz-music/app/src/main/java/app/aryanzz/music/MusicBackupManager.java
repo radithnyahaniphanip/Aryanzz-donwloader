@@ -189,6 +189,7 @@ public final class MusicBackupManager {
         return value.contains("token")
                 || value.contains("secret")
                 || value.contains("password")
+                || value.contains("pin")
                 || value.contains("credential")
                 || value.contains("auth")
                 || value.contains("consent")
