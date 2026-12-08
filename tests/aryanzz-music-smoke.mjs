@@ -462,7 +462,7 @@ assert.ok(microphoneCapture.includes("new AudioRecord(")
   "Microphone capture must be a bounded 16 kHz mono WAV sample with cancellation and no persistent file.");
 assert.ok(!main.includes("Intent.ACTION_VIEW")
   && !main.includes("openExternalUrl")
-  && main.includes("Tidak ada pengalihan ke aplikasi atau website lain"),
+  && main.includes("tidak ada pengalihan ke aplikasi atau website lain"),
   "Song playback and metadata selection must never hand off to another app or website.");
 assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
   && main.includes("aiSongRecognitionAttempts < 3")
