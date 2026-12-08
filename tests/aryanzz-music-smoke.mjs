@@ -872,8 +872,14 @@ assert.ok(main.includes("if (isPlaying) {")
   "History should be recorded only after Media3 confirms playback, not when a stream merely gets queued.");
 assert.ok(!main.includes("Intent.ACTION_VIEW")
   && !main.includes("Intent.parseUri(")
-  && !main.includes("new WebView"),
-  "Music playback and lyrics must stay inside ARYANZZ Music instead of redirecting to a website or another app.");
+  && !main.includes("new WebView")
+  && main.includes('TextView lyrics = pill("LIRIK", PANEL, accentColor)')
+  && main.includes("miniLyrics.setOnClickListener(v -> showLyrics())")
+  && main.includes("private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result)"),
+  "Full-track playback and synchronized lyrics must be accessible inside ARYANZZ Music without website or external-app handoff.");
+assert.ok(main.includes('details += " · " + formatListeningTime(playedStat.listenedMs) + " didengar"')
+  && main.includes("MusicStatsStore.getRecentlyPlayed(this, 500)"),
+  "Played rows must show both play counts and accumulated listening time.");
 assert.ok(statsStore.includes("recordListeningTime"));
 assert.ok(statsStore.includes("last30DaysMs"));
 assert.ok(statsStore.includes("topArtists"));

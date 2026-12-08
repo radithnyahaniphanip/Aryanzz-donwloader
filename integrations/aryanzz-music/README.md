@@ -5,8 +5,9 @@ ARYANZZ Music is an Android-first music player with one native Media3 playback e
 ## Visual direction
 
 - The Android interface follows an Auralys-inspired charcoal-black visual direction: warm burnt-orange controls, muted cream typography, elegant serif headings and centered synchronized lyrics. It keeps the ARYANZZ Music name and identity and does not use Auralys source code, logos or protected artwork.
-- Home uses Liked Music, Speed dial, trending shelves and colorful mood/genre tiles. The shell has a page-specific serif header, quick actions, a persistent capsule mini-player and a floating three-destination bottom bar.
-- The full-screen lyrics view highlights the current line in cream, dims surrounding lines, follows playback with smooth scrolling, and supports tapping timestamped lines to seek. Plain lyrics remain readable without pretending they are synchronized.
+- Home uses Liked Music, Recently Played, Speed dial, trending shelves and colorful mood/genre tiles. The shell has a page-specific serif header, quick actions, a persistent capsule mini-player and a four-destination bottom bar for Home, Search, Music and Played.
+- The dedicated Played screen lists up to 500 unique tracks, filters local/online history, shows per-track play counts and accumulated listening time, and links to all-time/30-day listening statistics. Home also has a Recently Played shelf. Entries are recorded only after Media3 confirms a track transition or active playback.
+- The Now Playing screen and persistent mini-player both open lyrics inside ARYANZZ Music. The full-screen lyrics view highlights the current line in cream, dims surrounding lines, follows playback with smooth scrolling, and supports tapping timestamped lines to seek. Plain lyrics remain readable without pretending they are synchronized.
 - Users can also write or paste plain manual lyrics per track. Manual lyrics are stored locally and included in JSON backups; they are never given invented timestamps. Search history is optional, stored locally, capped at ten queries, and can be cleared.
 
 ## Discovery and playback

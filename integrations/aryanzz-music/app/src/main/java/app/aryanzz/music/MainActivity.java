@@ -2915,6 +2915,9 @@ public final class MainActivity extends ComponentActivity {
                     ? null : playedStats.get(track.key());
             if (playedStat != null && playedStat.plays > 0) {
                 details += " · " + playedStat.plays + "× Played";
+                if (playedStat.listenedMs > 0L) {
+                    details += " · " + formatListeningTime(playedStat.listenedMs) + " didengar";
+                }
             }
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
