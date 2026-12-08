@@ -61,6 +61,14 @@ assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
 assert.ok(main.includes("addInAppStreamingInfo(view)"));
 assert.ok(main.includes("private void addInAppStreamingInfo"));
+assert.ok(main.includes('boolean providerPage = InAppOfficialPlayerActivity.supportsTrack(')
+  && main.includes('else if ("official_url".equals(track.source))')
+  && main.includes("URL audio / tautan layanan musik HTTPS")
+  && main.includes('return "Pemutar resmi";'),
+  "User-added music-service links must be routed to an official player inside ARYANZZ.");
+assert.ok(track.includes('"official_url".equals(source)')
+  && track.includes('"apple_catalog".equals(source)'),
+  "Official provider web pages must never be passed to the native Media3 audio queue.");
 assert.ok(!main.includes("addExternalProviderSearch"));
 assert.ok(!main.includes("open.spotify.com/search/")
   && !main.includes("soundcloud.com/search/")
@@ -173,11 +181,18 @@ assert.ok(shazam.includes("mergeAppleArtwork") && shazam.includes("findAppleMatc
 assert.ok(officialPlayer.includes("youtube-nocookie.com/embed/")
   && officialPlayer.includes("?autoplay=1&playsinline=1&controls=1&rel=0")
   && officialPlayer.includes("embed.music.apple.com")
+  && officialPlayer.includes("https://open.spotify.com/embed/")
+  && officialPlayer.includes("w.soundcloud.com/player/")
+  && officialPlayer.includes("widget.deezer.com/widget/")
+  && officialPlayer.includes("https://embed.tidal.com/")
+  && officialPlayer.includes("mixcloud.com/widget/iframe/")
+  && officialPlayer.includes("audiomack.com/embed/song/")
+  && officialPlayer.includes("isOfficialMusicHost")
   && officialPlayer.includes("setMediaPlaybackRequiresUserGesture(false)")
   && officialPlayer.includes("setAcceptThirdPartyCookies(webView, true)")
   && officialPlayer.includes("isAllowedUrl")
   && officialPlayer.includes("CookieManager"),
-  "Official YouTube and Apple embeds must be able to start inside ARYANZZ after a track tap.");
+  "Official YouTube, Apple, Spotify, SoundCloud, Deezer, Tidal, Mixcloud and Audiomack players must be routed inside ARYANZZ.");
 assert.ok(main.includes("addOpenverseSourceFilters"));
 assert.ok(main.includes("Jamendo"));
 assert.ok(main.includes("Freesound"));
