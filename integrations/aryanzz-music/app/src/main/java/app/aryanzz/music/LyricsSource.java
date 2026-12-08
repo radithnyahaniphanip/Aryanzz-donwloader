@@ -737,7 +737,7 @@ public final class LyricsSource {
     }
 
     private static LyricsResult zemerResult(MusicTrack track, String body, String type,
-                                              JSONObject lineTimes) {
+                                              JSONObject lineTimes) throws Exception {
         if (body == null || body.trim().isEmpty()) return null;
         List<TimedLine> lines = parseSyncedLyrics(body);
         String syncedBody = body;
@@ -968,7 +968,7 @@ public final class LyricsSource {
     }
 
     private static LyricsResult zemerYouTubeResult(MusicTrack track, JSONObject browse,
-                                                        JSONObject lineTimes) {
+                                                        JSONObject lineTimes) throws Exception {
         JSONArray timedData = findTimedLyricsArray(browse);
         List<TimedLine> lines = new ArrayList<>();
         if (timedData != null) {
