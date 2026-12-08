@@ -53,6 +53,11 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
 - Android QA workflow: `.github/workflows/aryanzz-music-android.yml`.
 
+## Release policy
+
+- Public ARYANZZ Music release publication is disabled. The Android workflow builds and tests an installable QA APK but does not create or update a public GitHub Release or publish to Play Store.
+- Existing historical public releases are not deleted by this change; no new public Music release is produced.
+
 ## Private QA backend
 
 - The APK defaults to the production ARYANZZ Worker origin for normal release builds.
