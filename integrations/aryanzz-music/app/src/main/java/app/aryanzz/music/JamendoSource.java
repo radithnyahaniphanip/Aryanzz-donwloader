@@ -71,7 +71,7 @@ public final class JamendoSource {
             String title = item.optString("name", "").trim();
             String artist = item.optString("artist_name", "Jamendo artist").trim();
             String streamUrl = httpsUrl(item.optString("audiodownload", ""));
-            String licenseUrl = httpsUrl(item.optString("license_ccurl", ""));
+            String licenseUrl = secureLicenseUrl(item.optString("license_ccurl", ""));
             if (id.isEmpty() || title.isEmpty() || streamUrl.isEmpty()
                     || !isSupportedLicense(licenseUrl)) continue;
 
@@ -92,6 +92,15 @@ public final class JamendoSource {
         }
         Log.i(TAG, "Jamendo returned " + tracks.size() + " full-length, permitted tracks.");
         return tracks;
+    }
+
+    private static String secureLicenseUrl(String value) {
+        if (value == null) return "";
+        String clean = value.trim();
+        if (clean.startsWith("http://creativecommons.org/")) {
+            clean = "https://creativecommons.org/" + clean.substring("http://creativecommons.org/".length());
+        }
+        return httpsUrl(clean);
     }
 
     private static boolean isSupportedLicense(String value) {
