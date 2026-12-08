@@ -24,6 +24,7 @@ const apple = read("app/src/main/java/app/aryanzz/music/AppleMusicSource.java");
 const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
+const lyricsTransform = read("app/src/main/java/app/aryanzz/music/LyricsTransformSource.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
 const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
 const microphoneCapture = read("app/src/main/java/app/aryanzz/music/MusicMicrophoneCapture.java");
@@ -579,6 +580,19 @@ assert.ok(main.includes("lyricsWordHighlightEnabled")
   && main.includes("new ForegroundColorSpan(color)")
   && main.includes("Sorot kata per kata jika timestamp tersedia"),
   "Word-synchronized TTML lyrics must highlight the active word only when provider timestamps exist.");
+assert.ok(lyricsTransform.includes('Transliterator.getInstance("Any-Latin")')
+  && lyricsTransform.includes('"/api/i18n/translate"')
+  && lyricsTransform.includes("MAX_BATCH_LINES = 24")
+  && lyricsTransform.includes("MAX_LINE_CHARS = 400")
+  && lyricsTransform.includes("translateBatch")
+  && lyricsTransform.includes("isSupportedLanguage"),
+  "Romanization must run locally and translation must use bounded, line-preserving requests.");
+assert.ok(main.includes("showLyricsTranslationLanguageDialog")
+  && main.includes("requestLyricsRomanization")
+  && main.includes("TERJEMAHKAN")
+  && main.includes("ROMANISASI")
+  && main.includes("lyrics_translation_language"),
+  "The lyrics player must expose translation-language selection and romanization actions.");
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
 assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
