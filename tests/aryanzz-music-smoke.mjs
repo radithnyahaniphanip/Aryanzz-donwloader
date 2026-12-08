@@ -8,6 +8,8 @@ const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
+const funkwhale = read("app/src/main/java/app/aryanzz/music/FunkwhaleSource.java");
+const jamendo = read("app/src/main/java/app/aryanzz/music/JamendoSource.java");
 const audioEffects = read("app/src/main/java/app/aryanzz/music/MusicAudioEffectsController.java");
 const queueStore = read("app/src/main/java/app/aryanzz/music/MusicQueueStore.java");
 const catalogRepository = read("app/src/main/java/app/aryanzz/music/MusicCatalogRepository.java");
@@ -55,7 +57,9 @@ const playbackSmoke = read("scripts/emulator-playback-smoke.py");
 assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
 assert.ok(gradle.includes('applicationId "app.aryanzz.tube"'));
 assert.ok(gradle.includes('project.findProperty("musicApiBaseUrl")')
-  && gradle.includes('buildConfigField "String", "MUSIC_API_BASE_URL"'),
+  && gradle.includes('buildConfigField "String", "MUSIC_API_BASE_URL"')
+  && gradle.includes('buildConfigField "String", "JAMENDO_CLIENT_ID"')
+  && gradle.includes('System.getenv("JAMENDO_CLIENT_ID")'),
   "The Music APK must support a build-time HTTPS API origin for isolated QA.");
 assert.ok(gradle.includes("media3-exoplayer") && gradle.includes("media3-session"));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
@@ -299,16 +303,21 @@ assert.ok(main.includes("fetchAudius(")
   && main.includes("MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)")
   && main.includes("MusicCatalogRepository.searchInternetArchive(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchWikimedia(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchFunkwhale(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchJamendo(normalizedQuery)")
   && !main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)"));
 assert.ok(catalogRepository.includes("AudiusSource.fetch")
   && catalogRepository.includes("OpenverseSource.search")
   && catalogRepository.includes("ArchiveSource.search")
   && catalogRepository.includes("WikimediaSource.search")
-  && catalogRepository.includes("AppleMusicSource.search")
-  && catalogRepository.includes("matchesRemixSearch")
-  && catalogRepository.includes("DJ viral remix Indonesia"),
-  "The catalogue repository must coordinate all six existing search paths and retain related Indonesian remix discovery.");
+  && catalogRepository.includes("FunkwhaleSource.search")
+  && catalogRepository.includes("JamendoSource.search")
+  && catalogRepository.includes("queryVariants(query, 2)")
+  && catalogRepository.includes("coreQuery(clean)")
+  && catalogRepository.includes("jedag jedug remix")
+  && catalogRepository.includes("dangdut koplo remix"),
+  "The catalogue repository must fan out across expanded providers and retry Indonesian searches without generic DJ/remix words.");
 assert.ok(main.includes("return AudiusSource.fetch(path)"),
   "MainActivity must delegate Audius discovery to the provider adapter.");
 assert.ok(audius.includes("https://api.audius.co/v1")
@@ -321,10 +330,26 @@ assert.ok(audius.includes("https://api.audius.co/v1")
   && audius.includes('item.optLong("duration", 0L) * 1000L')
   && audius.includes('"https://audius.co" + permalink'),
   "The Audius adapter must preserve host fallback, bounded responses, track metadata and download eligibility.");
+assert.ok(funkwhale.includes("https://open.audio")
+  && funkwhale.includes("/api/v2/tracks/?q=")
+  && funkwhale.includes("/api/v1/tracks/?q=")
+  && funkwhale.includes("listen_url")
+  && funkwhale.includes("is_playable")
+  && funkwhale.includes('"funkwhale"')
+  && funkwhale.includes('"https".equalsIgnoreCase(resolved.getProtocol())'),
+  "Funkwhale must use its documented public track APIs and a real HTTPS listen_url.");
+assert.ok(jamendo.includes("BuildConfig.JAMENDO_CLIENT_ID")
+  && jamendo.includes("audiodownload_allowed")
+  && jamendo.includes('optString("audiodownload", "")')
+  && jamendo.includes("isSupportedLicense")
+  && jamendo.includes("secureLicenseUrl")
+  && !jamendo.includes('optString("audio", "")')
+  && jamendo.includes('"jamendo"'),
+  "Jamendo must require a configured client ID and full-track download permission; preview URLs are never used.");
 assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
-assert.ok(main.includes("completedSources[0] >= 5"));
-assert.ok(main.includes("completedSources[0] >= 5 && searchResults.isEmpty()"));
+assert.ok(main.includes("completedSources[0] >= 7"));
+assert.ok(main.includes("completedSources[0] >= 7 && searchResults.isEmpty()"));
 assert.ok(main.includes("Audio yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
@@ -939,6 +964,11 @@ const nativePlaybackGate = main.slice(
   main.indexOf("private boolean isNativePlayableTrack("),
   main.indexOf("private boolean isDisplayableTrack(")
 );
+assert.ok(nativePlaybackGate.includes('"funkwhale"')
+  && nativePlaybackGate.includes('"jamendo"')
+  && providerRegistry.includes('"Funkwhale"')
+  && providerRegistry.includes('"Jamendo"'),
+  "Funkwhale and Jamendo must be registered and accepted by the native Media3 playback gate.");
 const nativePlayFlow = main.slice(
   main.indexOf("private void playTrack("),
   main.indexOf("private void handlePlaybackFallback(")
