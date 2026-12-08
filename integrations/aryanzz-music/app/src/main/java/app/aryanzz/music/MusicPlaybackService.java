@@ -13,9 +13,11 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.DefaultHttpDataSource;
 import androidx.media3.datasource.HttpDataSource;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.audio.AudioSink;
@@ -122,7 +124,20 @@ public final class MusicPlaybackService extends MediaSessionService {
                 .setConnectTimeoutMs(12000)
                 .setReadTimeoutMs(20000);
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
-        DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(upstream)
+        ResolvingDataSource.Factory resolving = new ResolvingDataSource.Factory(upstream,
+                dataSpec -> {
+                    String host = dataSpec.uri.getHost();
+                    String path = dataSpec.uri.getPath();
+                    if ("ccmixter.org".equalsIgnoreCase(host)
+                            && path != null && path.startsWith("/content/")) {
+                        java.util.Map<String, String> headers =
+                                new java.util.HashMap<>(dataSpec.httpRequestHeaders);
+                        headers.put("Referer", "https://ccmixter.org/");
+                        return dataSpec.buildUpon().setHttpRequestHeaders(headers).build();
+                    }
+                    return dataSpec;
+                });
+        DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(resolving)
                 .setLoadErrorHandlingPolicy(new RetryRateLimitedLoadErrorPolicy());
         MusicAudioCaptureProcessor lyricsCapture = new MusicAudioCaptureProcessor();
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
