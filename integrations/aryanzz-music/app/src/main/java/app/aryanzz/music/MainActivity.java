@@ -2998,7 +2998,8 @@ public final class MainActivity extends ComponentActivity {
         String source = track.source == null ? "" : track.source;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
                 || "url".equals(source) || "audius".equals(source) || "funkwhale".equals(source)
-                || "jamendo".equals(source) || "openverse".equals(source)
+                || "jamendo".equals(source) || "ccmixter".equals(source)
+                || "openverse".equals(source)
                 || "internet_archive".equals(source) || "wikimedia_commons".equals(source)
                 || "podcast".equals(source);
         if (!supportedSource) return false;
@@ -3372,6 +3373,12 @@ public final class MainActivity extends ComponentActivity {
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(MusicCatalogRepository.searchCcMixter(normalizedQuery)); }
+            catch (Exception error) { Log.w(TAG, "ccMixter audio search failed.", error); }
+            publishSearchResults(requestId, tracks, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchJamendo(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Jamendo audio search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
@@ -3425,7 +3432,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 7) {
+            if (completedSources[0] >= 8) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -3444,7 +3451,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 7 && searchResults.isEmpty()) {
+            if (completedSources[0] >= 8 && searchResults.isEmpty()) {
                 toast("Belum ada lagu yang cocok. Coba judul, artis, atau genre lain.");
             }
         });
@@ -3455,11 +3462,12 @@ public final class MainActivity extends ComponentActivity {
         if ("local".equals(track.source)) return 0;
         if ("audius".equals(track.source)) return 1;
         if ("funkwhale".equals(track.source)) return 2;
-        if ("jamendo".equals(track.source)) return 3;
-        if ("openverse".equals(track.source)) return 4;
-        if ("internet_archive".equals(track.source)) return 5;
-        if ("wikimedia_commons".equals(track.source)) return 6;
-        return track.playableUrl().isEmpty() ? 9 : 7;
+        if ("ccmixter".equals(track.source)) return 3;
+        if ("jamendo".equals(track.source)) return 4;
+        if ("openverse".equals(track.source)) return 5;
+        if ("internet_archive".equals(track.source)) return 6;
+        if ("wikimedia_commons".equals(track.source)) return 7;
+        return track.playableUrl().isEmpty() ? 9 : 8;
     }
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
