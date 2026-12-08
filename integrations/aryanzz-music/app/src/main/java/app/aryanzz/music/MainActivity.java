@@ -5561,78 +5561,26 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadStore() {
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
-        try {
-            JSONObject root = new JSONObject(prefs.getString("store", "{}"));
-            JSONArray tracks = root.optJSONArray("library");
-            if (tracks != null) for (int i = 0; i < tracks.length(); i++) {
-                MusicTrack t = MusicTrack.fromJson(tracks.optJSONObject(i));
-                if (t != null) { library.add(t); trackIndex.put(t.key(), t); }
-            }
-            JSONArray liked = root.optJSONArray("favorites");
-            if (liked != null) for (int i = 0; i < liked.length(); i++) favorites.add(liked.optString(i));
-            JSONArray recent = root.optJSONArray("history");
-            if (recent != null) for (int i = 0; i < recent.length(); i++) {
-                MusicTrack t = MusicTrack.fromJson(recent.optJSONObject(i));
-                if (t != null) { history.add(t); trackIndex.put(t.key(), t); }
-            }
-            JSONArray searches = root.optJSONArray("searchHistory");
-            if (searches != null) for (int i = 0; i < searches.length() && searchHistory.size() < 10; i++) {
-                String query = searches.optString(i, "").trim();
-                if (!query.isEmpty() && !searchHistory.contains(query)) searchHistory.add(query);
-            }
-            JSONObject savedLyrics = root.optJSONObject("manualLyrics");
-            if (savedLyrics != null) {
-                JSONArray lyricKeys = savedLyrics.names();
-                if (lyricKeys != null) for (int i = 0; i < lyricKeys.length(); i++) {
-                    String key = lyricKeys.optString(i);
-                    String value = savedLyrics.optString(key, "").trim();
-                    if (!key.isEmpty() && !value.isEmpty()) manualLyrics.put(key, value);
-                }
-            }
-            JSONObject lists = root.optJSONObject("playlists");
-            if (lists != null) {
-                JSONArray names = lists.names();
-                if (names != null) for (int i = 0; i < names.length(); i++) {
-                    String name = names.optString(i);
-                    JSONArray ids = lists.optJSONArray(name);
-                    ArrayList<String> values = new ArrayList<>();
-                    if (ids != null) for (int j = 0; j < ids.length(); j++) values.add(ids.optString(j));
-                    playlists.put(name, values);
-                }
-            }
-        } catch (Exception ignored) {}
+        MusicLibraryStore.load(
+                getSharedPreferences(PREFS, MODE_PRIVATE),
+                library,
+                favorites,
+                history,
+                searchHistory,
+                manualLyrics,
+                playlists,
+                trackIndex);
     }
 
     private void persistStore() {
-        try {
-            JSONObject root = new JSONObject();
-            JSONArray tracks = new JSONArray();
-            for (MusicTrack t : library) tracks.put(t.toJson());
-            JSONArray liked = new JSONArray();
-            for (String id : favorites) liked.put(id);
-            JSONArray recent = new JSONArray();
-            for (MusicTrack t : history) recent.put(t.toJson());
-            JSONArray searches = new JSONArray();
-            for (String query : searchHistory) searches.put(query);
-            JSONObject savedLyrics = new JSONObject();
-            for (Map.Entry<String, String> entry : manualLyrics.entrySet()) {
-                savedLyrics.put(entry.getKey(), entry.getValue());
-            }
-            JSONObject lists = new JSONObject();
-            for (Map.Entry<String, ArrayList<String>> entry : playlists.entrySet()) {
-                JSONArray ids = new JSONArray();
-                for (String id : entry.getValue()) ids.put(id);
-                lists.put(entry.getKey(), ids);
-            }
-            root.put("library", tracks);
-            root.put("favorites", liked);
-            root.put("history", recent);
-            root.put("searchHistory", searches);
-            root.put("manualLyrics", savedLyrics);
-            root.put("playlists", lists);
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("store", root.toString()).apply();
-        } catch (Exception ignored) {}
+        MusicLibraryStore.save(
+                getSharedPreferences(PREFS, MODE_PRIVATE),
+                library,
+                favorites,
+                history,
+                searchHistory,
+                manualLyrics,
+                playlists);
     }
 
     private void loadArtwork(ImageView target, MusicTrack track) {
