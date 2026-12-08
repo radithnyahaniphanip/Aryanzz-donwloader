@@ -61,11 +61,12 @@ assert.ok(main.includes("ArchiveSource.search"));
 assert.ok(main.includes("WikimediaSource.search"));
 assert.ok(main.includes("addInAppStreamingInfo(view)"));
 assert.ok(main.includes("private void addInAppStreamingInfo"));
-assert.ok(main.includes('boolean providerPage = InAppOfficialPlayerActivity.supportsTrack(')
+assert.ok(main.includes('boolean providerPage = !isLikelyDirectAudioUrl(address)')
+  && main.includes("private boolean isLikelyDirectAudioUrl")
   && main.includes('else if ("official_url".equals(track.source))')
   && main.includes("URL audio / tautan layanan musik HTTPS")
   && main.includes('return "Pemutar resmi";'),
-  "User-added music-service links must be routed to an official player inside ARYANZZ.");
+  "User-added direct audio must use Media3 while music-service pages must use an official player inside ARYANZZ.");
 assert.ok(track.includes('"official_url".equals(source)')
   && track.includes('"apple_catalog".equals(source)'),
   "Official provider web pages must never be passed to the native Media3 audio queue.");
@@ -187,6 +188,8 @@ assert.ok(officialPlayer.includes("youtube-nocookie.com/embed/")
   && officialPlayer.includes("https://embed.tidal.com/")
   && officialPlayer.includes("mixcloud.com/widget/iframe/")
   && officialPlayer.includes("audiomack.com/embed/song/")
+  && officialPlayer.includes('"youtu.be"')
+  && officialPlayer.includes('"spotify.link"')
   && officialPlayer.includes("isOfficialMusicHost")
   && officialPlayer.includes("setMediaPlaybackRequiresUserGesture(false)")
   && officialPlayer.includes("setAcceptThirdPartyCookies(webView, true)")
