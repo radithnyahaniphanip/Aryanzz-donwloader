@@ -224,7 +224,7 @@ assert.ok(!main.includes("Intent.ACTION_VIEW")
   "Provider searches and catalogue handoffs must stay inside ARYANZZ rather than launch an external browser.");
 assert.ok(!main.includes("openTrackSource("),"Provider handoff must remain explicit in the source-info dialog, not silently launch an app on tap");
 assert.ok(main.includes("source.setOnClickListener(v -> showTrackSourceInfo(currentTrack))"));
-assert.ok(main.includes('playbackLabel = "BUKA YOUTUBE MUSIC RESMI"')
+assert.ok(main.includes('playbackLabel = "PEMUTAR RESMI DI ARYANZZ"')
   && main.includes("openOfficialPlayer(track)")
   && main.includes("openOfficialUrl(track.sourceUrl"),
   "YouTube Music catalogue entries must open the official player inside ARYANZZ.");
