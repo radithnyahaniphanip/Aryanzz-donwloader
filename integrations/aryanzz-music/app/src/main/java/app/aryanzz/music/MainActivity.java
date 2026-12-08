@@ -2812,8 +2812,6 @@ public final class MainActivity extends ComponentActivity {
         controller.prepare();
         controller.play();
         addHistory(track);
-        applyPlaybackParameters();
-        applyPlaybackParameters();
         showPage("now");
     }
 
@@ -4394,6 +4392,8 @@ public final class MainActivity extends ComponentActivity {
             String[] presets = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop",
                     "Rock", "Jazz", "Dangdut", "Akustik", "Elektronik"};
             short[] range = equalizer.getBandLevelRange();
+            if ("Custom".equals(equalizerPreset)) restoreCustomEqualizerLevels();
+            else applyEqualizerPreset(equalizerPreset, range);
             for (String preset : presets) {
                 TextView chip = pill(preset, preset.equals(equalizerPreset) ? accentColor : PANEL,
                         preset.equals(equalizerPreset) ? Color.rgb(25, 21, 18) : TEXT);
@@ -4450,6 +4450,7 @@ public final class MainActivity extends ComponentActivity {
                                 equalizer.setBandLevel(selectedBand, level);
                                 value.setText(String.format(Locale.US, "%+.1f dB", level / 100f));
                                 equalizerPreset = "Custom";
+                                persistCustomEqualizerLevels();
                                 persistAppearance();
                             } catch (Exception ignored) {}
                         }
@@ -4556,10 +4557,45 @@ public final class MainActivity extends ComponentActivity {
                 equalizer.setBandLevel(band, level);
             }
             equalizerPreset = name;
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .remove("audio_eq_custom_levels").apply();
             persistAppearance();
         } catch (Exception error) {
             Log.w(TAG, "Could not apply equalizer preset " + name, error);
             toast("Preset equalizer tidak dapat diterapkan pada perangkat ini.");
+        }
+    }
+
+    private void persistCustomEqualizerLevels() {
+        if (equalizer == null) return;
+        JSONObject levels = new JSONObject();
+        try {
+            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
+                levels.put(String.valueOf(equalizer.getCenterFreq(band)),
+                        equalizer.getBandLevel(band));
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString("audio_eq_custom_levels", levels.toString()).apply();
+        } catch (Exception error) {
+            Log.w(TAG, "Could not save custom equalizer levels.", error);
+        }
+    }
+
+    private void restoreCustomEqualizerLevels() {
+        if (equalizer == null) return;
+        try {
+            JSONObject levels = new JSONObject(getSharedPreferences(PREFS, MODE_PRIVATE)
+                    .getString("audio_eq_custom_levels", "{}"));
+            short[] range = equalizer.getBandLevelRange();
+            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
+                String frequency = String.valueOf(equalizer.getCenterFreq(band));
+                if (!levels.has(frequency)) continue;
+                int saved = levels.optInt(frequency, 0);
+                short level = (short) Math.max(range[0], Math.min(range[1], saved));
+                equalizer.setBandLevel(band, level);
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "Could not restore custom equalizer levels.", error);
         }
     }
 
