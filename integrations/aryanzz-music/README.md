@@ -56,6 +56,7 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 ## Release policy
 
 - Public ARYANZZ Music release publication is disabled. The Android workflow builds and tests an installable QA APK but does not create or update a public GitHub Release or publish to Play Store.
+- The repository is currently public, so a QA artifact uploaded to GitHub Actions follows the repository's visibility; it is a test build, not a private download channel.
 - Existing historical public releases are not deleted by this change; no new public Music release is produced.
 
 ## Private QA backend
