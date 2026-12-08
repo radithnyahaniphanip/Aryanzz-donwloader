@@ -1,9 +1,8 @@
 name: ARYANZZ Music Android QA
 
 on:
-  # Production builds run on main. Feature branches are validated once by the PR
-  # event below; running both push and pull_request jobs caused one to cancel
-  # the other under the shared concurrency group.
+  # Every run creates an installable debug APK using Android Gradle's
+  # automatically managed debug signing. No user-provided keystore or secrets.
   push:
     branches: [main, 'feature/aryanzz-music-*', 'aryanzz-music-3-playback-first']
     paths:
@@ -22,7 +21,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: aryanzz-music-${{ github.ref_name }}-${{ github.event_name }}
@@ -75,49 +74,12 @@ jobs:
         run: node tests/ytmusic-live-smoke.mjs
       - name: Verify YouTube Music official playback handoff
         run: node tests/ytmusic-playback-live-smoke.mjs
-      - name: Prepare stable release or fallback debug signing
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ARYANZZ_ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ARYANZZ_ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ] && [ -n "$KEY_PASSWORD" ]; then
-            KEYSTORE_PATH="$RUNNER_TEMP/aryanzz-release.jks"
-            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
-            test -s "$KEYSTORE_PATH"
-            {
-              echo "ARYANZZ_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
-              echo "ARYANZZ_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
-              echo "ARYANZZ_ANDROID_KEY_ALIAS=$KEY_ALIAS"
-              echo "ARYANZZ_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
-              echo "ARYANZZ_BUILD_VARIANT=release"
-            } >> "$GITHUB_ENV"
-          else
-            mkdir -p "$HOME/.android"
-            if [ ! -f "$HOME/.android/debug.keystore" ]; then
-              keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" \\
-                -storepass android -keypass android -alias androiddebugkey -keyalg RSA \\
-                -keysize 2048 -validity 10000 -dname "CN=ARYANZZ Music Debug,O=ARYANZZ,C=ID"
-            fi
-            echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
-          fi
-      - name: Require stable signing for main branch
-        if: github.ref == 'refs/heads/main'
-        run: |
-          if [ "$ARYANZZ_BUILD_VARIANT" != "release" ]; then
-            echo "::error::Main branch production builds require the stable Android signing key."
-            exit 1
-          fi
+      - name: Select automatic Android debug signing
+        run: echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
       - name: Build installable APK
         run: |
-          if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
-            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleRelease
-            APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/release/app-release.apk"
-          else
-            gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleDebug
-            APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk"
-          fi
+          gradle -p integrations/aryanzz-music --no-daemon --console=plain :app:assembleDebug
+          APK_PATH="integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk"
           test -s "$APK_PATH"
           echo "APK_PATH=$APK_PATH" >> "$GITHUB_ENV"
           mkdir -p build-artifacts
@@ -138,22 +100,16 @@ jobs:
           test -n "$VERSION_CODE"
           test "$VERSION_CODE" -gt 1109
           echo "- Android version code: $VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
-          if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
-            keytool -list -v -keystore "$ARYANZZ_ANDROID_KEYSTORE_PATH" -storepass "$ARYANZZ_ANDROID_KEYSTORE_PASSWORD" -alias "$ARYANZZ_ANDROID_KEY_ALIAS" > "$RUNNER_TEMP/music-signing.txt"
-          else
-            keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > "$RUNNER_TEMP/music-signing.txt"
-          fi
-          SHA1="$(grep -m1 "SHA1:" "$RUNNER_TEMP/music-signing.txt" | sed 's/.*SHA1: //')"
+          SIGNING_REPORT="$("$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK")"
+          printf '%s\n' "$SIGNING_REPORT" | tee "$RUNNER_TEMP/music-signing.txt"
+          CERT_SHA256="$(printf '%s\n' "$SIGNING_REPORT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -1)"
+          test -n "$CERT_SHA256"
           echo "## ARYANZZ Music APK" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Build variant: $ARYANZZ_BUILD_VARIANT" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Package: app.aryanzz.tube (matches the existing Tube app ID)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Build variant: automatic debug signing" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Package: app.aryanzz.tube" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK size: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Signing certificate SHA-1: $SHA1" >> "$GITHUB_STEP_SUMMARY"
-          if [ "$ARYANZZ_BUILD_VARIANT" = "debug" ]; then
-            echo "- Release status: preview only; stable signing secrets are not configured in this run." >> "$GITHUB_STEP_SUMMARY"
-          fi
-          cat "$RUNNER_TEMP/music-signing.txt" | grep -E "SHA1:|SHA256:"
+          echo "- Signing: Android Gradle default debug certificate (no custom keystore required)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Signing certificate SHA-256: $CERT_SHA256" >> "$GITHUB_STEP_SUMMARY"
       - name: Enable KVM
         run: |
           if [ ! -e /dev/kvm ]; then
@@ -228,42 +184,3 @@ jobs:
           path: build-artifacts/*
           if-no-files-found: ignore
           retention-days: 14
-      - name: Publish verified ARYANZZ Music release
-        if: github.ref == 'refs/heads/main' && env.ARYANZZ_BUILD_VARIANT == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -eu
-          APK="build-artifacts/aryanzz-music.apk"
-          test -s "$APK"
-          BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
-          VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\\([0-9][0-9]*\\)'.*/\\1/p")"
-          VERSION_NAME="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionName='\\([^']*\\)'.*/\\1/p")"
-          test -n "$VERSION_CODE"
-          test "$VERSION_CODE" -ge 200000
-          test -n "$VERSION_NAME"
-          TAG="aryanzz-music-$VERSION_CODE"
-          SHA256="$(sha256sum "$APK" | awk '{print $1}')"
-          NOTES="$(cat <<EOF
-          ARYANZZ Music — $VERSION_NAME
-
-          This verified Android build passed:
-          - Release APK signature verification with the stable signing key.
-          - Upgrade installation over the existing ARYANZZ Tube package.
-          - Android emulator launch and real Audius stream playback.
-          - Android 13 compatibility and MediaSession checks.
-          - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
-
-          Music sources include YouTube Music catalogue discovery with official-player handoff, Audius streaming, openly licensed Openverse/Jamendo, Internet Archive and Wikimedia audio. Apple Music provides official 30-second previews when available and official full-track handoff. Stream availability depends on the source, region, account and individual track rights. ARYANZZ does not extract YouTube audio, bypass DRM, or claim every internet recording is available.
-
-          APK SHA-256: $SHA256
-          EOF
-          )"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK" --clobber
-            gh release edit "$TAG" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
-          else
-            gh release create "$TAG" "$APK" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
-          fi
-          gh release view "$TAG" --json tagName,name,isDraft,isPrerelease,assets --jq '. as $r | {tag:$r.tagName,name:$r.name,draft:$r.isDraft,prerelease:$r.isPrerelease,apk:([$r.assets[] | select(.name=="aryanzz-music.apk") | {name,size,state}][0])}'
-          echo "Published verified ARYANZZ Music release: $TAG ($VERSION_NAME)"
