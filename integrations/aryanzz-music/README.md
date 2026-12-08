@@ -53,6 +53,7 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - The first extraction intentionally preserves the existing JSON keys and value shapes. It does not migrate or discard existing user data.
 - `MusicPlaybackService` owns the Media3 player session and background listening-time tracking.
 - `MusicAudioEffectsController` owns device-bound Equalizer, Bass Boost and Environmental Reverb instances, custom band persistence and device-capability fallbacks.
+- `MusicCatalogRepository` coordinates Audius, Openverse, Internet Archive, Wikimedia Commons, Apple Music catalogue metadata and related Audius remix searches without owning UI state.
 - Provider adapters such as `AudiusSource`, `OpenverseSource`, `ArchiveSource` and `WikimediaSource` remain responsible for their own provider-specific parsing and rights metadata.
 
 This is an incremental boundary, not a completed architecture rewrite. Search/catalogue orchestration, UI navigation and some device audio controls are still coordinated by `MainActivity` and are candidates for later extraction.
