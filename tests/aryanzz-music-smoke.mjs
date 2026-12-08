@@ -301,9 +301,12 @@ assert.ok(main.includes('Pilih genre di atas atau cari judul lagu, artis, DJ, at
 assert.ok(main.includes('searchGeneration++;'));
 assert.ok(main.includes("private void loadTrending()"));
 assert.ok(main.includes("/tracks/trending?limit=30"));
-assert.ok(main.includes('String[] queries = {"DJ remix", "DJ mix", "DJ set", "DJ mashup", "DJ Indonesia remix"}'));
-assert.ok(main.includes('String[] queries = {"dangdut remix", "dangdut koplo remix", "funkot remix"'));
-assert.ok(main.includes('String[] queries = {"nightcore remix", "slowed reverb remix", "sped up remix"'));
+assert.ok(main.includes('"DJ TikTok viral Indonesia"') && main.includes('"DJ jedag jedug"'));
+assert.ok(main.includes('"DJ Jawa remix"') && main.includes('"DJ Minang remix"')
+  && main.includes('"DJ Batak remix"') && main.includes('"DJ Sunda remix"'));
+assert.ok(main.includes('"sholawat Indonesia"') && main.includes('"campursari"')
+  && main.includes('"lagu TikTok Indonesia"'));
+assert.ok(main.includes('"pop Indonesia remix"') && main.includes('"lagu TikTok viral remix"'));
 assert.ok(main.includes('Uri.encode(query)') && main.includes('&limit=40&sort_method=relevant'));
 assert.ok(main.includes('OpenverseSource.search(query, 20)'));
 assert.ok(main.includes('ArchiveSource.search("DJ remix", 10)'));
