@@ -158,9 +158,14 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             if (isDomain(host, "mixcloud.com")) {
                 if (host.startsWith("www.") && parts.size() >= 2
                         && !"widget".equals(parts.get(0))) {
-                    String feed = "/" + String.join("/", parts) + "/";
+                    StringBuilder feedBuilder = new StringBuilder("/");
+                    for (int i = 0; i < parts.size(); i++) {
+                        if (i > 0) feedBuilder.append('/');
+                        feedBuilder.append(parts.get(i));
+                    }
+                    feedBuilder.append('/');
                     return "https://www.mixcloud.com/widget/iframe/?hide_cover=1&mini=1&feed="
-                            + Uri.encode(feed) + "&autoplay=1";
+                            + Uri.encode(feedBuilder.toString()) + "&autoplay=1";
                 }
                 return cleanUrl;
             }
