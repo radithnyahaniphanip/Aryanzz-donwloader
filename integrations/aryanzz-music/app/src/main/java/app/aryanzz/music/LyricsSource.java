@@ -11,6 +11,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.io.StringReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -593,7 +594,7 @@ public final class LyricsSource {
             if (source != null) ordered.add(source);
         }
         Collections.sort(ordered, Comparator
-                .comparingInt((JSONObject source) -> zemerIsSynced(source) ? 0 : 1)
+                .comparingInt((JSONObject source) -> zemerIsSynced(source, lineTimes) ? 0 : 1)
                 .thenComparingInt(source -> zemerIsInline(source) ? 0 : 1)
                 .thenComparingInt(LyricsSource::zemerSourceRank));
 
@@ -709,10 +710,12 @@ public final class LyricsSource {
         }
     }
 
-    private static boolean zemerIsSynced(JSONObject source) {
+    private static boolean zemerIsSynced(JSONObject source, JSONObject lineTimes) {
         return source.optBoolean("synced", false)
                 || !source.optString("richSync", "").trim().isEmpty()
-                || !source.optString("syncedLrc", "").trim().isEmpty();
+                || !source.optString("syncedLrc", "").trim().isEmpty()
+                || (lineTimes != null && source.optString("type", "")
+                .equalsIgnoreCase(lineTimes.optString("type", "")));
     }
 
     private static boolean zemerIsInline(JSONObject source) {
@@ -725,7 +728,7 @@ public final class LyricsSource {
         switch (source.optString("type", "").toLowerCase(Locale.ROOT)) {
             case "zemer": return 0;
             case "jkaraoke": case "apple": return 1;
-            case "lrclib": case "kugou": case "youtube": return 2;
+            case "lrclib": case "kugou": case "simpmusic": case "youtube": return 2;
             case "jyrics": case "shironet": case "zingmusic": case "tab4u":
             case "zemirotdb": case "lyricstranslate": return 3;
             case "booklet": case "manual": case "canonical": case "community": return 4;
@@ -997,8 +1000,9 @@ public final class LyricsSource {
         String replyType = response.optString("type", "");
         String plain = response.optString("plain", "");
         if ("None".equalsIgnoreCase(replyType)) {
-            return countNonEmptyLines(plain) >= 4
-                    ? new LyricsResult(track.title, track.artist, "", plain, track.durationMs,
+            String cleanPlain = cleanZemerApplePlain(plain);
+            return countNonEmptyLines(cleanPlain) >= 4
+                    ? new LyricsResult(track.title, track.artist, "", cleanPlain, track.durationMs,
                     "Zemer · Apple Music", "Apple Music menandai teks ini tanpa sinkronisasi; timestamp tidak dibuat.",
                     false, 0, "plain", 0L) : null;
         }
@@ -1019,16 +1023,28 @@ public final class LyricsSource {
                 }
             }
         }
-        return countNonEmptyLines(plain) >= 4
-                ? new LyricsResult(track.title, track.artist, "", plain, track.durationMs,
+        String cleanPlain = cleanZemerApplePlain(plain);
+        return countNonEmptyLines(cleanPlain) >= 4
+                ? new LyricsResult(track.title, track.artist, "", cleanPlain, track.durationMs,
                 "Zemer · Apple Music", "Apple Music menyediakan teks tanpa timestamp.",
                 false, 0, "plain", 0L) : null;
+    }
+
+    private static String cleanZemerApplePlain(String plain) {
+        List<String> lines = new ArrayList<>();
+        for (String raw : String.valueOf(plain).replace("\\r", "").split("\\n")) {
+            String line = raw.trim();
+            if (line.isEmpty() || line.matches("^\\[[^\\]]*]$")) continue;
+            lines.add(line);
+        }
+        return String.join("\\n", lines);
     }
 
     private static LyricsResult zemerJkaraokeResult(MusicTrack track, String body,
                                                      long songId, double offsetSeconds)
             throws Exception {
-        if (body == null || body.trim().isEmpty()) return null;
+        if (body == null || body.trim().isEmpty() || !Double.isFinite(offsetSeconds)
+                || Math.abs(offsetSeconds) > 10.0) return null;
         JSONArray songs = new JSONObject(body).optJSONArray("data");
         if (songs == null) return null;
         JSONObject song = null;
