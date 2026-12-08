@@ -872,6 +872,15 @@ public final class MainActivity extends ComponentActivity {
         cp.setMargins(0, dp(8), 0, dp(7));
         view.addView(controls, cp);
 
+        nowLyricsContainer = column();
+        nowLyricsContainer.setPadding(dp(13), dp(12), dp(13), dp(12));
+        nowLyricsContainer.setBackground(outlined(PANEL, LINE, 16));
+        LinearLayout.LayoutParams lyricsPanelParams = new LinearLayout.LayoutParams(-1, -2);
+        lyricsPanelParams.setMargins(0, dp(10), 0, dp(12));
+        view.addView(nowLyricsContainer, lyricsPanelParams);
+        renderNowLyrics(currentTrack, lyricsCache.get(currentTrack.key()), "");
+        requestLyrics(currentTrack);
+
         LinearLayout more = row();
         TextView lyrics = pill("♫  Lirik", PANEL, TEXT);
         TextView favorite = pill(favorites.contains(currentTrack.key()) ? "♥ Disukai" : "♡ Favorit", PANEL, TEXT);
@@ -2086,29 +2095,157 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyrics() {
-        if (currentTrack == null) { toast("Putar lagu terlebih dahulu."); return; }
-        MusicTrack track = currentTrack;
-        toast("Mencari lirik yang cocok…");
-        io.execute(() -> {
-            LyricsSource.LyricsResult result = null;
-            try {
-                result = LyricsSource.find(track);
-            } catch (Exception error) {
-                Log.w(TAG, "LRCLIB exact lyrics lookup failed for " + track.title, error);
-            }
-            LyricsSource.LyricsResult finalResult = result;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (currentTrack == null || !track.key().equals(currentTrack.key())) return;
-                if (finalResult == null || !finalResult.hasLyrics()) {
-                    new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
-                            .setMessage("Lirik yang cocok dan terverifikasi belum tersedia untuk rekaman ini. Musik tetap dapat diputar; lirik tidak wajib tersedia. Coba lagi nanti atau gunakan file LRC milikmu.")
-                            .setPositiveButton("Tutup", null).show();
-                    return;
+        if (currentTrack == null) {
+            toast("Putar lagu terlebih dahulu.");
+            return;
+        }
+        if (!"now".equals(page)) showPage("now");
+        requestLyrics(currentTrack);
+    }
+
+    private void requestLyrics(MusicTrack track) {
+        if (track == null || activityDestroyed) return;
+        final String key = track.key();
+        LyricsSource.LyricsResult cached = lyricsCache.get(key);
+        if (cached != null) {
+            if (nowLyricsContainer != null && currentTrack != null
+                    && key.equals(currentTrack.key())) renderNowLyrics(track, cached, "");
+            return;
+        }
+        if (lyricsLoaded.contains(key)) {
+            if (nowLyricsContainer != null && currentTrack != null
+                    && key.equals(currentTrack.key())) renderNowLyrics(track, null, "");
+            return;
+        }
+        if (!lyricsLoading.add(key)) {
+            if (nowLyricsContainer != null && currentTrack != null
+                    && key.equals(currentTrack.key())) renderNowLyrics(track, null, "loading");
+            return;
+        }
+        if (nowLyricsContainer != null && currentTrack != null
+                && key.equals(currentTrack.key())) renderNowLyrics(track, null, "loading");
+
+        try {
+            lyricsIo.execute(() -> {
+                LyricsSource.LyricsResult result = null;
+                String errorMessage = "";
+                try {
+                    result = LyricsSource.find(track);
+                } catch (Exception error) {
+                    errorMessage = error.getMessage() == null ? "network" : error.getMessage();
+                    Log.w(TAG, "Lyrics lookup failed for " + track.title, error);
                 }
-                showLyricsDialog(track, finalResult);
+                LyricsSource.LyricsResult finalResult = result;
+                String finalError = errorMessage;
+                main.post(() -> {
+                    lyricsLoading.remove(key);
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    lyricsLoaded.add(key);
+                    if (finalResult != null && finalResult.hasLyrics()) {
+                        lyricsCache.put(key, finalResult);
+                    }
+                    if (currentTrack != null && key.equals(currentTrack.key())
+                            && "now".equals(page)) {
+                        renderNowLyrics(track, finalResult, finalError);
+                    }
+                });
             });
-        });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            lyricsLoading.remove(key);
+            if (nowLyricsContainer != null && currentTrack != null
+                    && key.equals(currentTrack.key())) {
+                renderNowLyrics(track, null, "network");
+            }
+        }
+    }
+
+    private void renderNowLyrics(MusicTrack track, LyricsSource.LyricsResult result, String error) {
+        if (nowLyricsContainer == null || track == null || currentTrack == null
+                || !track.key().equals(currentTrack.key())) return;
+        nowLyricsContainer.removeAllViews();
+        nowLyricViews.clear();
+        nowTimedLyrics.clear();
+        nowLyricsScroll = null;
+        activeNowLyricLine = -1;
+        nowLyricsTrackKey = track.key();
+
+        TextView heading = serifText("Lirik", 21, TEXT, false);
+        nowLyricsContainer.addView(heading);
+
+        if (result == null || !result.hasLyrics()) {
+            boolean loading = "loading".equals(error);
+            String message = loading ? "Mencari lirik yang cocok…"
+                    : (error == null || error.isEmpty()
+                    ? "Lirik belum tersedia untuk rekaman ini."
+                    : "Lirik gagal dimuat. Periksa koneksi lalu coba lagi.");
+            nowLyricsContainer.addView(text(message, 11, MUTED, false));
+            if (!loading) {
+                TextView retry = pill("↻  Coba lagi", PANEL_ALT, TEXT);
+                retry.setBackground(outlined(PANEL_ALT, LINE, 13));
+                LinearLayout.LayoutParams retryParams = new LinearLayout.LayoutParams(-1, dp(39));
+                retryParams.setMargins(0, dp(8), 0, 0);
+                nowLyricsContainer.addView(retry, retryParams);
+                retry.setOnClickListener(v -> {
+                    lyricsLoaded.remove(track.key());
+                    lyricsCache.remove(track.key());
+                    requestLyrics(track);
+                });
+            }
+            return;
+        }
+
+        List<LyricsSource.TimedLine> timed = LyricsSource.parseSyncedLyrics(result.syncedLyrics);
+        if (timed.isEmpty()) {
+            nowLyricsContainer.addView(text("Lirik teks · tidak tersinkronisasi", 10, MUTED, false));
+            String plain = result.plainLyrics.isEmpty() ? result.syncedLyrics : result.plainLyrics;
+            TextView body = text(plain, 13, TEXT, false);
+            body.setPadding(0, dp(7), 0, dp(4));
+            nowLyricsContainer.addView(body);
+            return;
+        }
+
+        nowLyricsContainer.addView(text("Lirik tersinkronisasi · mengikuti posisi lagu", 10, MUTED, false));
+        nowTimedLyrics.addAll(timed);
+        LinearLayout lyricColumn = column();
+        for (LyricsSource.TimedLine line : timed) {
+            TextView lyric = text(line.text, 14, MUTED, false);
+            lyric.setPadding(dp(10), dp(10), dp(10), dp(10));
+            lyricColumn.addView(lyric, new LinearLayout.LayoutParams(-1, -2));
+            nowLyricViews.add(lyric);
+        }
+        nowLyricsScroll = new ScrollView(this);
+        nowLyricsScroll.setFillViewport(true);
+        nowLyricsScroll.addView(lyricColumn);
+        LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(-1, dp(255));
+        scrollParams.setMargins(0, dp(5), 0, 0);
+        nowLyricsContainer.addView(nowLyricsScroll, scrollParams);
+        updateNowLyrics();
+    }
+
+    private void updateNowLyrics() {
+        if (!"now".equals(page) || nowLyricsScroll == null || nowTimedLyrics.isEmpty()
+                || nowLyricViews.isEmpty() || currentTrack == null
+                || !nowLyricsTrackKey.equals(currentTrack.key())) return;
+        long position = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
+        int active = -1;
+        for (int i = 0; i < nowTimedLyrics.size(); i++) {
+            if (nowTimedLyrics.get(i).timeMs <= position) active = i;
+            else break;
+        }
+        if (active == activeNowLyricLine) return;
+        for (int i = 0; i < nowLyricViews.size(); i++) {
+            boolean selected = i == active;
+            TextView line = nowLyricViews.get(i);
+            line.setTextColor(selected ? ACCENT : MUTED);
+            line.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
+            line.setBackground(selected ? rounded(PANEL_ALT, 12) : null);
+        }
+        activeNowLyricLine = active;
+        if (active >= 0) {
+            TextView activeView = nowLyricViews.get(active);
+            nowLyricsScroll.post(() -> nowLyricsScroll.smoothScrollTo(
+                    0, Math.max(0, activeView.getTop() - dp(95))));
+        }
     }
 
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
@@ -2492,6 +2629,7 @@ public final class MainActivity extends ComponentActivity {
         io.shutdownNow();
         searchIo.shutdownNow();
         artworkIo.shutdownNow();
+        lyricsIo.shutdownNow();
         super.onDestroy();
     }
 }
