@@ -577,6 +577,7 @@ assert.ok(main.includes('"Putar berikutnya"')
   "Playable track actions must support play-next and enqueue while rejecting catalogue-only metadata and duplicate queue entries.");
 assert.ok(main.includes("private void moveQueueItem(int fromIndex, int toIndex, AlertDialog dialog)")
   && main.includes("controller.moveMediaItem(fromIndex, toIndex)")
+  && main.includes("controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)")
   && main.includes("Pindahkan ")
   && main.includes("currentMarker + (index + 1)")
   && main.includes("persistPlaybackQueue();"),
