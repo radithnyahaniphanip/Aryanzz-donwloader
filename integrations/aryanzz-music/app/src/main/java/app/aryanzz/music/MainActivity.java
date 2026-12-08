@@ -4222,7 +4222,8 @@ public final class MainActivity extends ComponentActivity {
                     Color.argb(218, 47, 42, 37), Color.argb(210, 25, 22, 20),
                     Color.argb(75, 194, 112, 76), 14));
             LinearLayout meta = column();
-            TextView title = text((index + 1) + ". " + track.title, 12, TEXT, true);
+            String currentMarker = index == controller.getCurrentMediaItemIndex() ? "▶ " : "";
+            TextView title = text(currentMarker + (index + 1) + ". " + track.title, 12, TEXT, true);
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
@@ -4234,19 +4235,40 @@ public final class MainActivity extends ComponentActivity {
             meta.addView(title);
             meta.addView(artist);
             queueRow.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+
+            LinearLayout actions = row();
+            actions.setGravity(Gravity.CENTER_VERTICAL);
+            TextView moveUp = text("↑", 16, index > 0 ? TEXT : MUTED, true);
+            moveUp.setGravity(Gravity.CENTER);
+            moveUp.setEnabled(index > 0);
+            moveUp.setAlpha(index > 0 ? 1.0f : 0.35f);
+            moveUp.setContentDescription("Pindahkan " + track.title + " ke atas");
+            TextView moveDown = text("↓", 16,
+                    index < controller.getMediaItemCount() - 1 ? TEXT : MUTED, true);
+            moveDown.setGravity(Gravity.CENTER);
+            moveDown.setEnabled(index < controller.getMediaItemCount() - 1);
+            moveDown.setAlpha(index < controller.getMediaItemCount() - 1 ? 1.0f : 0.35f);
+            moveDown.setContentDescription("Pindahkan " + track.title + " ke bawah");
             TextView remove = text("×", 21, MUTED, true);
             remove.setGravity(Gravity.CENTER);
             remove.setContentDescription("Hapus " + track.title + " dari antrean");
-            queueRow.addView(remove, new LinearLayout.LayoutParams(dp(38), dp(38)));
+            actions.addView(moveUp, new LinearLayout.LayoutParams(dp(30), dp(38)));
+            actions.addView(moveDown, new LinearLayout.LayoutParams(dp(30), dp(38)));
+            actions.addView(remove, new LinearLayout.LayoutParams(dp(30), dp(38)));
+            queueRow.addView(actions, new LinearLayout.LayoutParams(-2, dp(38)));
+
             queueRow.setOnClickListener(v -> {
                 if (controller == null) return;
                 controller.seekTo(index, 0L);
                 controller.play();
                 dialog.dismiss();
             });
+            moveUp.setOnClickListener(v -> moveQueueItem(index, index - 1, dialog));
+            moveDown.setOnClickListener(v -> moveQueueItem(index, index + 1, dialog));
             remove.setOnClickListener(v -> {
                 if (controller == null) return;
                 controller.removeMediaItem(index);
+                persistPlaybackQueue();
                 dialog.dismiss();
                 showQueueDialog();
             });
@@ -4255,6 +4277,17 @@ public final class MainActivity extends ComponentActivity {
             list.addView(queueRow, params);
         }
         dialog.show();
+    }
+
+    private void moveQueueItem(int fromIndex, int toIndex, AlertDialog dialog) {
+        if (controller == null) return;
+        int count = controller.getMediaItemCount();
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= count
+                || toIndex >= count || fromIndex == toIndex) return;
+        controller.moveMediaItem(fromIndex, toIndex);
+        persistPlaybackQueue();
+        dialog.dismiss();
+        showQueueDialog();
     }
 
     private String playbackSpeedLabel(float speed) {
