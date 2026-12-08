@@ -121,15 +121,15 @@ public final class MusicTrack {
             if (path == null) return "";
             String lower = path.toLowerCase(java.util.Locale.ROOT);
             if (lower.endsWith(".mp3")) return "audio/mpeg";
-            if (lower.endsWith(".m4a") || lower.endsWith(".mp4")) return "audio/mp4";
+            if (lower.endsWith(".m4a")) return "audio/mp4";
             if (lower.endsWith(".aac")) return "audio/aac";
             if (lower.endsWith(".ogg") || lower.endsWith(".oga")
                     || lower.endsWith(".opus")) return "audio/ogg";
             if (lower.endsWith(".flac")) return "audio/flac";
             if (lower.endsWith(".wav")) return "audio/wav";
-            if (lower.endsWith(".webm")) return "audio/webm";
-            if (lower.endsWith(".m3u8")) return "application/x-mpegURL";
-            if (lower.endsWith(".mpd")) return "application/dash+xml";
+            if (lower.endsWith(".aiff") || lower.endsWith(".aif")) return "audio/aiff";
+            if (lower.endsWith(".amr")) return "audio/amr";
+            if (lower.endsWith(".mka")) return "audio/x-matroska";
         } catch (Exception ignored) {}
         return "";
     }
