@@ -23,6 +23,9 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.Log;
 import android.util.LruCache;
 import android.view.Gravity;
@@ -108,6 +111,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsAutoScroll = true;
     private boolean lyricsTapToSeek = true;
     private boolean lyricsAutoOpen = true;
+    private boolean lyricsWordHighlightEnabled = true;
     private boolean lyricsBetterLyricsEnabled = true;
     private boolean lyricsLrclibEnabled = true;
     private boolean lyricsKuGouEnabled = true;
@@ -589,6 +593,7 @@ public final class MainActivity extends ComponentActivity {
         lyricsAutoScroll = prefs.getBoolean("lyrics_auto_scroll", true);
         lyricsTapToSeek = prefs.getBoolean("lyrics_tap_to_seek", true);
         lyricsAutoOpen = prefs.getBoolean("lyrics_auto_open", true);
+        lyricsWordHighlightEnabled = prefs.getBoolean("lyrics_word_highlight", true);
         lyricsBetterLyricsEnabled = prefs.getBoolean("lyrics_provider_betterlyrics", true);
         lyricsLrclibEnabled = prefs.getBoolean("lyrics_provider_lrclib", true);
         lyricsKuGouEnabled = prefs.getBoolean("lyrics_provider_kugou", true);
@@ -619,6 +624,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_auto_scroll", lyricsAutoScroll)
                 .putBoolean("lyrics_tap_to_seek", lyricsTapToSeek)
                 .putBoolean("lyrics_auto_open", lyricsAutoOpen)
+                .putBoolean("lyrics_word_highlight", lyricsWordHighlightEnabled)
                 .putBoolean("lyrics_provider_betterlyrics", lyricsBetterLyricsEnabled)
                 .putBoolean("lyrics_provider_lrclib", lyricsLrclibEnabled)
                 .putBoolean("lyrics_provider_kugou", lyricsKuGouEnabled)
@@ -2075,11 +2081,13 @@ public final class MainActivity extends ComponentActivity {
                 "Buka lirik otomatis saat lagu diputar",
                 "Better Lyrics",
                 "LRCLIB",
-                "KuGou"
+                "KuGou",
+                "Sorot kata per kata jika timestamp tersedia"
         };
         boolean[] checked = {
                 lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
-                lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled
+                lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled,
+                lyricsWordHighlightEnabled
         };
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
@@ -2089,6 +2097,7 @@ public final class MainActivity extends ComponentActivity {
                     else if (which == 3) lyricsBetterLyricsEnabled = enabled;
                     else if (which == 4) lyricsLrclibEnabled = enabled;
                     else if (which == 5) lyricsKuGouEnabled = enabled;
+                    else if (which == 6) lyricsWordHighlightEnabled = enabled;
                     persistAppearance();
                 })
                 .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -5173,6 +5182,45 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private int findActiveLyricsWord(LyricsSource.TimedLine line, long positionMs) {
+        if (line == null || line.words.isEmpty()) return -1;
+        for (int i = 0; i < line.words.size(); i++) {
+            LyricsSource.TimedWord word = line.words.get(i);
+            long endMs = word.endMs;
+            if (endMs <= word.startMs) {
+                if (i + 1 < line.words.size()) endMs = line.words.get(i + 1).startMs;
+                else if (line.endTimeMs > word.startMs) endMs = line.endTimeMs;
+                else endMs = word.startMs + 900L;
+            }
+            if (positionMs >= word.startMs && positionMs < endMs) return i;
+        }
+        return -1;
+    }
+
+    private CharSequence buildWordHighlightedLine(LyricsSource.TimedLine line, long positionMs) {
+        SpannableString styled = new SpannableString(line.text);
+        if (line == null || line.words.isEmpty()) return styled;
+        int cursor = 0;
+        for (int i = 0; i < line.words.size(); i++) {
+            LyricsSource.TimedWord word = line.words.get(i);
+            if (word.text.isEmpty()) continue;
+            int start = line.text.indexOf(word.text, cursor);
+            if (start < 0) continue;
+            int end = start + word.text.length();
+            long endMs = word.endMs;
+            if (endMs <= word.startMs) {
+                if (i + 1 < line.words.size()) endMs = line.words.get(i + 1).startMs;
+                else if (line.endTimeMs > word.startMs) endMs = line.endTimeMs;
+                else endMs = word.startMs + 900L;
+            }
+            int color = positionMs >= word.startMs && positionMs < endMs ? accentColor : TEXT;
+            styled.setSpan(new ForegroundColorSpan(color), start, end,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            cursor = end;
+        }
+        return styled;
+    }
+
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
@@ -5408,6 +5456,7 @@ public final class MainActivity extends ComponentActivity {
         dialog.setCanceledOnTouchOutside(true);
 
         final int[] activeLine = {timedLines.isEmpty() && !aiSnippet ? -1 : -2};
+        final int[] activeWord = {-1};
         final boolean[] aiBusy = {false};
         final long[] nextAiAnalysisAt = {Math.max(result.sampleEndMs,
                 controller == null ? 0L : controller.getCurrentPosition()) + AI_LYRICS_RETRY_MS};
@@ -5438,10 +5487,19 @@ public final class MainActivity extends ComponentActivity {
                         latestTime = lineTime;
                     }
                 }
-                if (active != activeLine[0]) {
+                int currentWord = active >= 0 && active < timedLines.size()
+                        && lyricsWordHighlightEnabled
+                        ? findActiveLyricsWord(timedLines.get(active), position) : -1;
+                if (active != activeLine[0] || currentWord != activeWord[0]) {
                     for (int i = 0; i < lyricViews.size(); i++) {
                         boolean selected = i == active;
                         TextView lineView = lyricViews.get(i);
+                        if (selected && lyricsWordHighlightEnabled && i < timedLines.size()
+                                && !timedLines.get(i).words.isEmpty()) {
+                            lineView.setText(buildWordHighlightedLine(timedLines.get(i), position));
+                        } else if (i < timedLines.size()) {
+                            lineView.setText(timedLines.get(i).text);
+                        }
                         lineView.setTextColor(selected ? TEXT : MUTED);
                         lineView.setTypeface(Typeface.create(lyricsFont,
                                 selected ? Typeface.BOLD : Typeface.NORMAL));
@@ -5457,7 +5515,7 @@ public final class MainActivity extends ComponentActivity {
                                 .setInterpolator(new DecelerateInterpolator())
                                 .start();
                     }
-                    if (active >= 0 && lyricsAutoScroll) {
+                    if (active >= 0 && active != activeLine[0] && lyricsAutoScroll) {
                         TextView activeView = lyricViews.get(active);
                         scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
                                 0, Math.max(0, activeView.getTop()
@@ -5465,6 +5523,7 @@ public final class MainActivity extends ComponentActivity {
                                         + (activeView.getHeight() / 2))));
                     }
                     activeLine[0] = active;
+                    activeWord[0] = currentWord;
                 }
 
                 if (aiSnippet && !MusicAudioCaptureProcessor.isCaptureSessionActive()) {
