@@ -39,9 +39,11 @@ assert.ok(!main.includes('case "profile"'));
 assert.ok(gradle.includes('namespace "app.aryanzz.music"'));
 assert.ok(gradle.includes('applicationId "app.aryanzz.tube"'));
 assert.ok(gradle.includes("media3-session"));
-assert.ok(gradle.includes("ARYANZZ_ANDROID_KEYSTORE_PATH"));
-assert.ok(gradle.includes("200000 + ciRunNumber"));
-assert.ok(gradle.includes('signingConfig signingConfigs.release'));
+assert.ok(!gradle.includes("ARYANZZ_ANDROID_KEYSTORE")
+  && !gradle.includes("signingConfig signingConfigs.release"),
+  "ARYANZZ Music builds must use automatic Android debug signing without a custom keystore.");
+assert.ok(gradle.includes("200000 + ciRunNumber")
+  && gradle.includes("versionName \"2.0.${ciRunNumber}\""));
 assert.ok(manifest.includes("FOREGROUND_SERVICE_MEDIA_PLAYBACK"));
 assert.ok(manifest.includes("MODIFY_AUDIO_SETTINGS"));
 assert.ok(!manifest.includes("POST_NOTIFICATIONS"));
@@ -306,8 +308,12 @@ assert.ok(gradle.includes("media3-exoplayer")
   && gradle.includes("media3-exoplayer-dash")
   && gradle.includes("media3-session"),
   "The native Media3 player must include file, HLS and DASH streaming support.");
-assert.ok(workflow.includes('if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then')&&workflow.includes("adb uninstall app.aryanzz.tube"),
-  "Debug preview builds must clean-install rather than attempt an upgrade across a different signing certificate.");
+assert.ok(workflow.includes("Select automatic Android debug signing")
+  && workflow.includes("assembleDebug")
+  && workflow.includes("adb uninstall app.aryanzz.tube")
+  && !workflow.includes("ARYANZZ_ANDROID_KEYSTORE")
+  && !workflow.includes("assembleRelease"),
+  "CI must build with automatic debug signing and clean-install when the previous app uses another signing certificate.");
 assert.ok(main.includes("/tracks/trending?limit="));
 assert.ok(main.includes("/tracks/search?query="));
 assert.ok(lyrics.includes('BASE_URL + "search?q="'));
@@ -322,7 +328,8 @@ assert.ok(workflow.includes("aryanzz-music-live-smoke.mjs"));
 assert.ok(workflow.includes("apple-music-live-smoke.mjs"));
 assert.ok(workflow.includes("shazam-chart-live-smoke.mjs"));
 assert.ok(workflow.includes('test "$VERSION_CODE" -gt 1109'));
-assert.ok(workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64"));
+assert.ok(!workflow.includes("ARYANZZ_ANDROID_KEYSTORE_BASE64")
+  && workflow.includes('echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"'));
 assert.ok(workflow.includes("ARYANZZ_BUILD_VARIANT"));
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("build-artifacts/logcat.txt"));
