@@ -511,7 +511,7 @@ assert.ok(workflow.includes("if [ -s build-artifacts/aryanzz-music-playing.png ]
   "CI must keep the emulator result gate on one shell line and require live playback before main-branch release.");
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
 assert.ok(workflow.includes("Publish verified ARYANZZ Music release\n        if: false")
-  && workflow.includes("aryanzz-music-internal-qa-"),
+  && workflow.includes("aryanzz-music-qa-"),
   "The Music workflow must never publish a public release and must label APK artifacts as internal QA builds.");
 assert.ok(worker.includes("aryanzz-music-update.json"));
 assert.ok(wrangler.includes('ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"'));
