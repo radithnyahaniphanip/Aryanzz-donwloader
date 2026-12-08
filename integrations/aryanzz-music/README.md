@@ -54,7 +54,7 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - `MusicPlaybackService` owns the Media3 player session and background listening-time tracking.
 - `MusicAudioEffectsController` owns device-bound Equalizer, Bass Boost and Environmental Reverb instances, custom band persistence and device-capability fallbacks.
 - `MusicCatalogRepository` coordinates Audius, Openverse, Internet Archive, Wikimedia Commons, Apple Music catalogue metadata and related Audius remix searches without owning UI state.
-- `MusicQueueStore` saves a bounded, versioned snapshot of playable queue entries, current index/position, and shuffle/repeat modes. The app validates entries before restoring a queue when the Media3 service has no active queue; restored playback is paused until the user resumes.
+- `MusicQueueStore` saves a bounded, versioned snapshot of playable queue entries, current index/position, and shuffle/repeat modes. The app validates entries before restoring a queue when the Media3 service has no active queue; restored playback is paused until the user resumes. Track menus also support **Putar berikutnya** and **Tambahkan ke antrean**, with native-stream validation and duplicate prevention.
 - Provider adapters such as `AudiusSource`, `OpenverseSource`, `ArchiveSource` and `WikimediaSource` remain responsible for their own provider-specific parsing and rights metadata.
 
 This is an incremental boundary, not a completed architecture rewrite. Search result merging, queue UI/actions, screen navigation and lyrics presentation are still coordinated by `MainActivity` and are candidates for later extraction. The saved shuffle flag restores the mode, not Media3's exact randomized permutation.
