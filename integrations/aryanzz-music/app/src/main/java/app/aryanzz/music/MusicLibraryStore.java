@@ -55,7 +55,7 @@ public final class MusicLibraryStore {
 
             JSONArray recent = stored.optJSONArray("history");
             if (recent != null) {
-                for (int i = 0; i < recent.length(); i++) {
+                for (int i = 0; i < recent.length() && history.size() < 500; i++) {
                     MusicTrack track = MusicTrack.fromJson(recent.optJSONObject(i));
                     if (track != null) {
                         history.add(track);

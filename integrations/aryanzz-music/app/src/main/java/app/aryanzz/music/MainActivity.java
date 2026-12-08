@@ -549,6 +549,11 @@ public final class MainActivity extends ComponentActivity {
             miniVisualizerAnimations.add(pulse);
         }
         miniPlayer.addView(miniWaveformView, new LinearLayout.LayoutParams(dp(28), dp(34)));
+        TextView miniLyrics = text("♫", 19, accentColor, true);
+        miniLyrics.setGravity(Gravity.CENTER);
+        miniLyrics.setContentDescription("Buka lirik lagu yang sedang diputar");
+        miniLyrics.setOnClickListener(v -> showLyrics());
+        miniPlayer.addView(miniLyrics, new LinearLayout.LayoutParams(dp(38), dp(42)));
         miniPlay = text("▶", 21, accentColor, true);
         miniPlay.setGravity(Gravity.CENTER);
         miniPlay.setOnClickListener(v -> togglePlayback());
@@ -685,7 +690,10 @@ public final class MainActivity extends ComponentActivity {
             try {
                 controller = controllerFuture.get();
                 controller.addListener(playerListener);
-                if (pendingTrack == null) restorePlaybackQueueIfEmpty();
+                if (pendingTrack == null) {
+                    restorePlaybackQueueIfEmpty();
+                    syncCurrentTrackFromController();
+                }
                 applyPlaybackParameters();
                 updateMiniPlayer();
                 if (pendingTrack != null) {
@@ -701,6 +709,39 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void syncCurrentTrackFromController() {
+        if (controller == null) return;
+        MediaItem item = controller.getCurrentMediaItem();
+        if (item == null || item.mediaId == null || item.mediaId.trim().isEmpty()) return;
+
+        MusicTrack match = trackIndex.get(item.mediaId);
+        if (match == null) {
+            match = PodcastStore.findTrack(this, item.mediaId);
+        }
+        if (match == null) {
+            MusicQueueStore.Snapshot snapshot = MusicQueueStore.load(
+                    getSharedPreferences(PREFS, MODE_PRIVATE));
+            if (snapshot != null) {
+                for (MusicTrack candidate : snapshot.tracks) {
+                    if (candidate != null && item.mediaId.equals(candidate.key())
+                            && isNativePlayableTrack(candidate)) {
+                        match = candidate;
+                        break;
+                    }
+                }
+            }
+        }
+        if (match == null) return;
+        currentTrack = match;
+        trackIndex.put(match.key(), match);
+        if (controller.isPlaying()) {
+            if (history.isEmpty() || !history.get(0).key().equals(match.key())) {
+                addHistory(match);
+            }
+            maybeStartAutomaticAiLyrics(match);
+        }
     }
 
     private void showPage(String target) {
