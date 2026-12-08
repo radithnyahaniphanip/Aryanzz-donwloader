@@ -150,6 +150,9 @@ public final class LyricsSource {
         return value.toLowerCase(Locale.ROOT)
                 .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
                 .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("\\s*\\((official\\s+(music\\s+)?video|official\\s+audio|lyrics?|audio|visualizer|mv|remaster(?:ed)?|radio\\s+edit)\\)", "")
+                .replaceAll("\\s*\\[(official\\s+(music\\s+)?video|official\\s+audio|lyrics?|audio|visualizer|mv|remaster(?:ed)?|radio\\s+edit)\\]", "")
+                .replaceAll("\\s+(feat\\.?|ft\\.?)\\s+.*$", "")
                 .replaceAll("[^\\p{L}\\p{N}]+", " ")
                 .trim().replaceAll("\\s+", " ");
     }
@@ -166,8 +169,17 @@ public final class LyricsSource {
         try {
             int status = connection.getResponseCode();
             if (status == 404) return null;
-            InputStream stream = status >= 200 && status < 300
-                    ? connection.getInputStream() : connection.getErrorStream();
+            if (status == 429 || status >= 500) {
+                throw new LyricsException(status,
+                        status == 429
+                                ? "Katalog LRCLIB sedang membatasi permintaan. Coba lagi sebentar."
+                                : "Layanan katalog lirik sedang tidak tersedia.",
+                        retryAfterMillis(connection.getHeaderField("Retry-After")));
+            }
+            if (status < 200 || status >= 300) {
+                throw new IOException("Katalog LRCLIB menolak permintaan (HTTP " + status + ").");
+            }
+            InputStream stream = connection.getInputStream();
             if (stream == null) throw new IOException("Katalog LRCLIB tidak memberikan respons.");
             StringBuilder body = new StringBuilder();
             try (InputStream input = stream;
@@ -180,9 +192,6 @@ public final class LyricsSource {
                         throw new IOException("Respons LRCLIB terlalu besar.");
                     }
                 }
-            }
-            if (status < 200 || status >= 300) {
-                throw new IOException("Katalog LRCLIB tidak tersedia (HTTP " + status + ").");
             }
             return body.toString();
         } finally {
