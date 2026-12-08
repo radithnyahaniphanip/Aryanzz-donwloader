@@ -117,8 +117,9 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsKuGouEnabled = true;
     private boolean lyricsLyricsPlusEnabled = true;
     private boolean lyricsPaxsenixEnabled = true;
+    private boolean lyricsYouTubeMusicEnabled = true;
     private boolean lyricsYouTubeSubtitleEnabled = true;
-    private String lyricsProviderOrder = "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeSubtitle";
+    private String lyricsProviderOrder = "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle";
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
@@ -602,9 +603,10 @@ public final class MainActivity extends ComponentActivity {
         lyricsKuGouEnabled = prefs.getBoolean("lyrics_provider_kugou", true);
         lyricsLyricsPlusEnabled = prefs.getBoolean("lyrics_provider_lyricsplus", true);
         lyricsPaxsenixEnabled = prefs.getBoolean("lyrics_provider_paxsenix", true);
+        lyricsYouTubeMusicEnabled = prefs.getBoolean("lyrics_provider_youtube_music", true);
         lyricsYouTubeSubtitleEnabled = prefs.getBoolean("lyrics_provider_youtube_subtitle", true);
         lyricsProviderOrder = prefs.getString("lyrics_provider_order",
-                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeSubtitle");
+                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle");
         saveSearchHistory = prefs.getBoolean("save_search_history", true);
         playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
         playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
@@ -637,6 +639,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_provider_kugou", lyricsKuGouEnabled)
                 .putBoolean("lyrics_provider_lyricsplus", lyricsLyricsPlusEnabled)
                 .putBoolean("lyrics_provider_paxsenix", lyricsPaxsenixEnabled)
+                .putBoolean("lyrics_provider_youtube_music", lyricsYouTubeMusicEnabled)
                 .putBoolean("lyrics_provider_youtube_subtitle", lyricsYouTubeSubtitleEnabled)
                 .putString("lyrics_provider_order", lyricsProviderOrder)
                 .putBoolean("save_search_history", saveSearchHistory)
@@ -2094,6 +2097,7 @@ public final class MainActivity extends ComponentActivity {
                 "KuGou",
                 "LyricsPlus",
                 "Paxsenix",
+                "YouTube Music Lyrics",
                 "YouTube Subtitle",
                 "Sorot kata per kata jika timestamp tersedia"
         };
@@ -2101,7 +2105,7 @@ public final class MainActivity extends ComponentActivity {
                 lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
                 lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled,
                 lyricsLyricsPlusEnabled, lyricsPaxsenixEnabled,
-                lyricsYouTubeSubtitleEnabled, lyricsWordHighlightEnabled
+                lyricsYouTubeMusicEnabled, lyricsYouTubeSubtitleEnabled, lyricsWordHighlightEnabled
         };
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
@@ -2113,8 +2117,9 @@ public final class MainActivity extends ComponentActivity {
                     else if (which == 5) lyricsKuGouEnabled = enabled;
                     else if (which == 6) lyricsLyricsPlusEnabled = enabled;
                     else if (which == 7) lyricsPaxsenixEnabled = enabled;
-                    else if (which == 8) lyricsYouTubeSubtitleEnabled = enabled;
-                    else if (which == 9) lyricsWordHighlightEnabled = enabled;
+                    else if (which == 8) lyricsYouTubeMusicEnabled = enabled;
+                    else if (which == 9) lyricsYouTubeSubtitleEnabled = enabled;
+                    else if (which == 10) lyricsWordHighlightEnabled = enabled;
                     persistAppearance();
                 })
                 .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -2127,18 +2132,18 @@ public final class MainActivity extends ComponentActivity {
 
     private void showLyricsProviderOrderDialog() {
         String[] labels = {
-                "Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → YouTube",
-                "LRCLIB → Better Lyrics → LyricsPlus → KuGou → Paxsenix → YouTube",
-                "LyricsPlus → Better Lyrics → LRCLIB → KuGou → Paxsenix → YouTube",
-                "KuGou → Better Lyrics → LRCLIB → LyricsPlus → Paxsenix → YouTube",
-                "Paxsenix → Better Lyrics → LRCLIB → LyricsPlus → KuGou → YouTube"
+                "Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → YouTube Music → YouTube",
+                "LRCLIB → Better Lyrics → LyricsPlus → KuGou → Paxsenix → YouTube Music → YouTube",
+                "LyricsPlus → Better Lyrics → LRCLIB → KuGou → Paxsenix → YouTube Music → YouTube",
+                "KuGou → Better Lyrics → LRCLIB → LyricsPlus → Paxsenix → YouTube Music → YouTube",
+                "Paxsenix → Better Lyrics → LRCLIB → LyricsPlus → KuGou → YouTube Music → YouTube"
         };
         String[] orders = {
-                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeSubtitle",
-                "LRCLIB,BetterLyrics,LyricsPlus,KuGou,Paxsenix,YouTubeSubtitle",
-                "LyricsPlus,BetterLyrics,LRCLIB,KuGou,Paxsenix,YouTubeSubtitle",
-                "KuGou,BetterLyrics,LRCLIB,LyricsPlus,Paxsenix,YouTubeSubtitle",
-                "Paxsenix,BetterLyrics,LRCLIB,LyricsPlus,KuGou,YouTubeSubtitle"
+                "BetterLyrics,LRCLIB,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
+                "LRCLIB,BetterLyrics,LyricsPlus,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
+                "LyricsPlus,BetterLyrics,LRCLIB,KuGou,Paxsenix,YouTubeMusic,YouTubeSubtitle",
+                "KuGou,BetterLyrics,LRCLIB,LyricsPlus,Paxsenix,YouTubeMusic,YouTubeSubtitle",
+                "Paxsenix,BetterLyrics,LRCLIB,LyricsPlus,KuGou,YouTubeMusic,YouTubeSubtitle"
         };
         int selected = 0;
         for (int i = 0; i < orders.length; i++) {
@@ -2169,6 +2174,8 @@ public final class MainActivity extends ComponentActivity {
                     && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
             else if ("Paxsenix".equalsIgnoreCase(value) && lyricsPaxsenixEnabled
                     && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
+            else if ("YouTubeMusic".equalsIgnoreCase(value) && lyricsYouTubeMusicEnabled
+                    && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
             else if ("YouTubeSubtitle".equalsIgnoreCase(value) && lyricsYouTubeSubtitleEnabled
                     && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
         }
@@ -2177,6 +2184,7 @@ public final class MainActivity extends ComponentActivity {
         if (lyricsLyricsPlusEnabled && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
         if (lyricsKuGouEnabled && !enabled.contains("KuGou")) enabled.add("KuGou");
         if (lyricsPaxsenixEnabled && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
+        if (lyricsYouTubeMusicEnabled && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
         if (lyricsYouTubeSubtitleEnabled && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
         return enabled;
     }
