@@ -27,12 +27,12 @@ import java.util.regex.Pattern;
 import org.xmlpull.v1.XmlPullParser;
 
 /**
- * AI-verified lyrics lookup for the track currently playing in Media3.
+ * Lyrics catalogue and AI-verification adapters for the track currently playing in Media3.
  *
- * The app sends only a short, in-memory WAV sample captured from the playback
- * pipeline. The Worker transcribes that sample, checks it against the matching
- * lyrics catalogue entry, and returns lyrics only when the audio match is strong.
- * There is no manual lyrics-file import path.
+ * Public providers return only metadata-matched plain or synchronized lyrics.
+ * The optional AI path sends a short, in-memory WAV sample to the ARYANZZ Worker,
+ * which verifies the vocal transcript against a matching catalogue entry.
+ * Manual LRC/TXT import and display transforms are handled by their own app classes.
  */
 public final class LyricsSource {
     private static final String AI_ENDPOINT =
