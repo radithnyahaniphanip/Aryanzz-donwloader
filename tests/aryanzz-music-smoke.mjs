@@ -247,7 +247,14 @@ assert.ok(main.includes("lookupCatalogLyrics(track, false)")
   && !main.includes("apple_preview")
   && !main.includes("preview 30 detik"),
   "Lyrics must try a title/artist-matched LRCLIB entry first, then use opt-in audio verification only as a fallback.");
+assert.ok(lyrics.includes('replaceAll("\\\\s*\\\\((official\\\\s+(music\\\\s+)?video|official\\\\s+audio|lyrics?|audio|visualizer|mv|remaster(?:ed)?|radio\\\\s+edit)\\\\)", "")')
+  && lyrics.includes("retryAfterMillis(connection.getHeaderField(\"Retry-After\"))")
+  && lyrics.includes("status == 429 || status >= 500"),
+  "LRCLIB matching must normalize common release labels and surface rate-limit/server failures instead of silently returning broken lyrics.");
 assert.ok(shazam.includes("topIndonesia"));
+assert.ok(shazam.includes("Never label a global chart as an Indonesian chart")
+  && !shazam.includes("Shazam Global Top 200"),
+  "The Indonesia chart shelf must not silently substitute a global chart under an Indonesia label.");
 assert.ok(collection.includes("youtube_music_"));
 assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-search chips must not appear in the music player flow.");
 assert.ok(main.includes("private void searchAllSources(String query)"));
@@ -526,6 +533,14 @@ assert.ok(main.includes("private final ExecutorService artworkIo = Executors.new
 assert.ok(main.includes("cancelSearchTasks()"));
 assert.ok(main.includes("searchResultsAutoScrolled"));
 assert.ok(main.includes("safeArtworkHost(address)"));
+assert.ok(openverse.includes('String artwork = secureUrl(item.optString("thumbnail", ""))')
+  && openverse.includes("private static String secureUrl(String value)")
+  && openverse.includes('"https".equalsIgnoreCase(parsed.getProtocol())'),
+  "Openverse cover URLs must be normalized and HTTPS-only before they reach the artwork loader.");
+assert.ok(main.includes("katalog saja — mencari stream langsung di ARYANZZ")
+  && main.includes("resolveShazamChartTrack(track)")
+  && !main.includes("Intent.ACTION_VIEW"),
+  "Metadata-only chart rows must be labeled as discovery and resolve streams inside ARYANZZ without opening a provider app or website.");
 assert.ok(main.includes("getResponseCode()"));
 assert.ok(main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"));
