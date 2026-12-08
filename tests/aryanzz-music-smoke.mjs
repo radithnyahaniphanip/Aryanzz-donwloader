@@ -249,7 +249,9 @@ assert.ok(main.includes("lookupCatalogLyrics(track, false)")
   "Lyrics must try a title/artist-matched LRCLIB entry first, then use opt-in audio verification only as a fallback.");
 assert.ok(lyrics.includes('replaceAll("\\\\s*\\\\((official\\\\s+(music\\\\s+)?video|official\\\\s+audio|lyrics?|audio|visualizer|mv|remaster(?:ed)?|radio\\\\s+edit)\\\\)", "")')
   && lyrics.includes("retryAfterMillis(connection.getHeaderField(\"Retry-After\"))")
-  && lyrics.includes("status == 429 || status >= 500"),
+  && lyrics.includes("status == 429 || status >= 500")
+  && lyrics.includes("fetchCatalogBodyWithRetry")
+  && lyrics.includes("Thread.sleep(delayMs)"),
   "LRCLIB matching must normalize common release labels and surface rate-limit/server failures instead of silently returning broken lyrics.");
 assert.ok(shazam.includes("topIndonesia"));
 assert.ok(shazam.includes("Never label a global chart as an Indonesian chart")
