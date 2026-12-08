@@ -24,10 +24,10 @@ import java.util.concurrent.TimeUnit;
  */
 public final class MusicAudioUrlVerifier {
     private static final String TAG = "ARYANZZMusic";
-    private static final int CONNECT_TIMEOUT_MS = 4000;
-    private static final int READ_TIMEOUT_MS = 4000;
+    private static final int CONNECT_TIMEOUT_MS = 3000;
+    private static final int READ_TIMEOUT_MS = 3000;
     private static final int PREFIX_BYTES = 64;
-    private static final int MAX_CANDIDATES_PER_SOURCE = 8;
+    private static final int MAX_CANDIDATES_PER_SOURCE = 12;
     private static final long BATCH_TIMEOUT_MS = 10000L;
     private static final ExecutorService PROBE_EXECUTOR = Executors.newFixedThreadPool(24);
 
