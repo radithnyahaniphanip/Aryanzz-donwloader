@@ -325,7 +325,7 @@ assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
 assert.ok(main.includes("completedSources[0] >= 6"));
 assert.ok(main.includes("completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()"));
-assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
+assert.ok(main.includes("Audio yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
   && main.includes('{"Lagu Viral Indonesia", "lagu Indonesia viral"}')
