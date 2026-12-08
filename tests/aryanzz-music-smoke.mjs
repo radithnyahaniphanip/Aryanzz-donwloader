@@ -277,8 +277,11 @@ assert.ok(recognition.includes("/api/music/recognize")
 assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
   && main.includes("aiSongRecognitionAttempts < 3")
   && main.includes("applyRecognizedSong")
-  && main.includes("isMultiTrackAiLyricsTrack"),
-  "AI Lyrics must identify a single song from audio before matching lyrics, without assigning one song to a full DJ set.");
+  && main.includes("isMultiTrackAiLyricsTrack")
+  && main.includes("typed.statusCode == 404"),
+  "AI Lyrics must retry fingerprint recognition after a catalogue miss, without assigning one song to a full DJ set.");
+assert.ok(recognition.includes("READ_TIMEOUT_MS = 35000"),
+  "The AudD client timeout must exceed the Worker's 30-second provider timeout.");
 assert.ok(main.includes("AI sedang mengumpulkan audio yang sedang diputar"));
 assert.ok(main.includes("AI_LYRICS_SESSION_MS = 5L * 60L * 1000L"));
 assert.ok(main.includes("startCaptureSession(AI_LYRICS_SESSION_MS)"));
