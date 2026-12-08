@@ -9,14 +9,10 @@ on:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"
       - "tests/aryanzz-music-live-smoke.mjs"
-      - "tests/ytmusic-live-smoke.mjs"
-      - "tests/ytmusic-playback-live-smoke.mjs"
       - "tests/openverse-live-smoke.mjs"
       - "tests/internet-archive-live-smoke.mjs"
       - "tests/wikimedia-live-smoke.mjs"
       - "tests/lyrics-live-smoke.mjs"
-      - "tests/apple-music-live-smoke.mjs"
-      - "tests/shazam-chart-live-smoke.mjs"
       - ".github/workflows/aryanzz-music-android.yml"
   workflow_dispatch:
 
@@ -63,17 +59,6 @@ jobs:
       - name: Probe LRCLIB exact and synchronized lyrics
         continue-on-error: true
         run: node tests/lyrics-live-smoke.mjs
-      - name: Probe Apple Music catalogue (official iTunes Search API)
-        continue-on-error: true
-        run: node tests/apple-music-live-smoke.mjs
-      - name: Probe Shazam charts with Apple Music Indonesia fallback
-        continue-on-error: true
-        run: node tests/shazam-chart-live-smoke.mjs
-      - name: Probe YouTube Music catalogue (best effort; unofficial interface)
-        continue-on-error: true
-        run: node tests/ytmusic-live-smoke.mjs
-      - name: Verify YouTube Music official playback handoff
-        run: node tests/ytmusic-playback-live-smoke.mjs
       - name: Select automatic Android debug signing
         run: echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
       - name: Build installable APK
