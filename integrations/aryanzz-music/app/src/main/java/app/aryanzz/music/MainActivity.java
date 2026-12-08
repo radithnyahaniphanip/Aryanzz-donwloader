@@ -18,9 +18,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.media.MediaMetadataRetriever;
-import android.media.audiofx.BassBoost;
-import android.media.audiofx.EnvironmentalReverb;
-import android.media.audiofx.Equalizer;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -209,9 +206,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean pinUnlocked = false;
     private AlertDialog pinUnlockDialog;
     private AlertDialog microphoneRecognitionDialog;
-    private Equalizer equalizer;
-    private BassBoost bassBoost;
-    private EnvironmentalReverb environmentalReverb;
+    private MusicAudioEffectsController audioEffects;
     private int bassBoostLevel = 0;
     private int reverbLevel = 0;
     private String equalizerPreset = "Flat";
@@ -296,6 +291,7 @@ public final class MainActivity extends ComponentActivity {
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
+        audioEffects = new MusicAudioEffectsController(getApplicationContext());
         loadStore();
         loadAppearancePreferences();
         clearLegacyImportedLyrics();
@@ -5210,10 +5206,11 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         try {
-            if (equalizer != null) equalizer.release();
-            equalizer = new Equalizer(0, sessionId);
-            equalizer.setEnabled(true);
-            attachOptionalAudioEffects(sessionId);
+            if (audioEffects == null
+                    || !audioEffects.attach(sessionId, bassBoostLevel, reverbLevel)) {
+                toast("Equalizer tidak didukung oleh perangkat ini.");
+                return;
+            }
 
             LinearLayout controls = column();
             controls.setPadding(dp(12), dp(10), dp(12), dp(10));
@@ -5226,7 +5223,7 @@ public final class MainActivity extends ComponentActivity {
             List<TextView> bandValues = new ArrayList<>();
             String[] presets = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop",
                     "Rock", "Jazz", "Dangdut", "Akustik", "Elektronik"};
-            short[] range = equalizer.getBandLevelRange();
+            short[] range = audioEffects.getBandLevelRange();
             if ("Custom".equals(equalizerPreset)) restoreCustomEqualizerLevels();
             else applyEqualizerPreset(equalizerPreset, range);
             for (String preset : presets) {
@@ -5241,7 +5238,7 @@ public final class MainActivity extends ComponentActivity {
                 chip.setOnClickListener(v -> {
                     applyEqualizerPreset(preset, range);
                     for (int i = 0; i < bandSliders.size(); i++) {
-                        short level = equalizer.getBandLevel((short) i);
+                        short level = audioEffects.getBandLevel((short) i);
                         bandSliders.get(i).setProgress(level - range[0]);
                         bandValues.get(i).setText(String.format(Locale.US, "%+.1f dB", level / 100f));
                     }
@@ -5260,34 +5257,33 @@ public final class MainActivity extends ComponentActivity {
             presetParams.setMargins(0, dp(5), 0, dp(9));
             controls.addView(presetScroll, presetParams);
 
-            short bands = equalizer.getNumberOfBands();
+            short bands = audioEffects.getNumberOfBands();
             for (short band = 0; band < bands; band++) {
-                int center = equalizer.getCenterFreq(band);
+                int center = audioEffects.getCenterFrequency(band);
                 LinearLayout bandHeading = row();
                 bandHeading.setGravity(Gravity.CENTER_VERTICAL);
                 TextView name = text(String.format(Locale.US, "%.1f kHz", center / 1000000f), 11, TEXT, true);
                 TextView value = text(String.format(Locale.US, "%+.1f dB",
-                        equalizer.getBandLevel(band) / 100f), 10, MUTED, false);
+                        audioEffects.getBandLevel(band) / 100f), 10, MUTED, false);
                 bandHeading.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
                 bandHeading.addView(value);
                 controls.addView(bandHeading);
                 SeekBar slider = new SeekBar(this);
                 slider.setMax(range[1] - range[0]);
-                slider.setProgress(equalizer.getBandLevel(band) - range[0]);
+                slider.setProgress(audioEffects.getBandLevel(band) - range[0]);
                 slider.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
                 slider.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
                 final short selectedBand = band;
                 slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                     @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                        if (fromUser && equalizer != null) {
-                            try {
-                                short level = (short) (range[0] + progress);
-                                equalizer.setBandLevel(selectedBand, level);
+                        if (fromUser && audioEffects != null) {
+                            short level = (short) (range[0] + progress);
+                            if (audioEffects.setBandLevel(selectedBand, level)) {
                                 value.setText(String.format(Locale.US, "%+.1f dB", level / 100f));
                                 equalizerPreset = "Custom";
                                 persistCustomEqualizerLevels();
                                 persistAppearance();
-                            } catch (Exception ignored) {}
+                            }
                         }
                     }
                     @Override public void onStartTrackingTouch(SeekBar seekBar) {}
@@ -5354,135 +5350,28 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void applyEqualizerPreset(String name, short[] range) {
-        if (equalizer == null) return;
-        final double[] frequencies = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
-        final double[][] values = {
-                {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
-                {7, 6, 5, 3, 1, 0, 0, 0, 0, 0},
-                {0, 0, 0, 0, 0, 1, 3, 5, 6, 7},
-                {-2, -2, -1, 1, 3, 4, 3, 1, 0, -1},
-                {-1, 1, 3, 4, 3, 0, -1, -1, 1, 2},
-                {5, 4, 2, -1, -2, -1, 2, 4, 5, 5},
-                {3, 2, 1, 2, -2, -2, 0, 1, 2, 3},
-                {6, 5, 3, 1, 2, 3, 2, 1, 2, 2},
-                {3, 3, 2, 1, 1, 1, 2, 2, 3, 2},
-                {5, 4, 1, 0, -2, 2, 1, 2, 4, 5}
-        };
-        String[] names = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop",
-                "Rock", "Jazz", "Dangdut", "Akustik", "Elektronik"};
-        int selected = 0;
-        for (int i = 0; i < names.length; i++) if (names[i].equals(name)) selected = i;
-        double[] gains = values[selected];
-        try {
-            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
-                double hz = Math.max(frequencies[0], equalizer.getCenterFreq(band) / 1000.0);
-                int upper = 0;
-                while (upper < frequencies.length && frequencies[upper] < hz) upper++;
-                double gain;
-                if (upper == 0) gain = gains[0];
-                else if (upper >= frequencies.length) gain = gains[gains.length - 1];
-                else {
-                    int lower = upper - 1;
-                    double fraction = (Math.log(hz) - Math.log(frequencies[lower]))
-                            / (Math.log(frequencies[upper]) - Math.log(frequencies[lower]));
-                    gain = gains[lower] + (gains[upper] - gains[lower]) * fraction;
-                }
-                short level = (short) Math.max(range[0],
-                        Math.min(range[1], Math.round(gain * 100.0)));
-                equalizer.setBandLevel(band, level);
-            }
-            equalizerPreset = name;
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .remove("audio_eq_custom_levels").apply();
-            persistAppearance();
-        } catch (Exception error) {
-            Log.w(TAG, "Could not apply equalizer preset " + name, error);
+        if (audioEffects == null || !audioEffects.applyPreset(name)) {
             toast("Preset equalizer tidak dapat diterapkan pada perangkat ini.");
+            return;
         }
+        equalizerPreset = name;
+        persistAppearance();
     }
 
     private void persistCustomEqualizerLevels() {
-        if (equalizer == null) return;
-        JSONObject levels = new JSONObject();
-        try {
-            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
-                levels.put(String.valueOf(equalizer.getCenterFreq(band)),
-                        equalizer.getBandLevel(band));
-            }
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                    .putString("audio_eq_custom_levels", levels.toString()).apply();
-        } catch (Exception error) {
-            Log.w(TAG, "Could not save custom equalizer levels.", error);
-        }
+        if (audioEffects != null) audioEffects.saveCustomLevels();
     }
 
     private void restoreCustomEqualizerLevels() {
-        if (equalizer == null) return;
-        try {
-            JSONObject levels = new JSONObject(getSharedPreferences(PREFS, MODE_PRIVATE)
-                    .getString("audio_eq_custom_levels", "{}"));
-            short[] range = equalizer.getBandLevelRange();
-            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
-                String frequency = String.valueOf(equalizer.getCenterFreq(band));
-                if (!levels.has(frequency)) continue;
-                int saved = levels.optInt(frequency, 0);
-                short level = (short) Math.max(range[0], Math.min(range[1], saved));
-                equalizer.setBandLevel(band, level);
-            }
-        } catch (Exception error) {
-            Log.w(TAG, "Could not restore custom equalizer levels.", error);
-        }
-    }
-
-    private void attachOptionalAudioEffects(int sessionId) {
-        if (bassBoost != null) {
-            try { bassBoost.release(); } catch (Exception ignored) {}
-            bassBoost = null;
-        }
-        if (environmentalReverb != null) {
-            try { environmentalReverb.release(); } catch (Exception ignored) {}
-            environmentalReverb = null;
-        }
-        try {
-            bassBoost = new BassBoost(0, sessionId);
-            applyBassBoostLevel();
-        } catch (Exception error) {
-            bassBoost = null;
-            Log.i(TAG, "Bass boost is unavailable on this device.", error);
-        }
-        try {
-            environmentalReverb = new EnvironmentalReverb(0, sessionId);
-            environmentalReverb.setDecayTime(1800);
-            environmentalReverb.setDecayHFRatio((short) 500);
-            environmentalReverb.setDiffusion((short) 1000);
-            environmentalReverb.setDensity((short) 1000);
-            applyReverbLevel();
-        } catch (Exception error) {
-            environmentalReverb = null;
-            Log.i(TAG, "Environmental reverb is unavailable on this device.", error);
-        }
+        if (audioEffects != null) audioEffects.restoreCustomLevels();
     }
 
     private void applyBassBoostLevel() {
-        if (bassBoost == null) return;
-        try {
-            bassBoost.setStrength((short) Math.max(0, Math.min(1000, bassBoostLevel * 10)));
-            bassBoost.setEnabled(bassBoostLevel > 0);
-        } catch (Exception error) {
-            Log.w(TAG, "Could not update bass boost.", error);
-        }
+        if (audioEffects != null) audioEffects.setBassBoostLevel(bassBoostLevel);
     }
 
     private void applyReverbLevel() {
-        if (environmentalReverb == null) return;
-        try {
-            short level = (short) (-9000 + Math.max(0, Math.min(100, reverbLevel)) * 90);
-            environmentalReverb.setRoomLevel(level);
-            environmentalReverb.setReverbLevel(level);
-            environmentalReverb.setEnabled(reverbLevel > 0);
-        } catch (Exception error) {
-            Log.w(TAG, "Could not update reverb.", error);
-        }
+        if (audioEffects != null) audioEffects.setReverbLevel(reverbLevel);
     }
 
     private void loadStore() {
@@ -6027,18 +5916,7 @@ public final class MainActivity extends ComponentActivity {
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         if (recommendationTask != null) recommendationTask.cancel(true);
         recommendationsLoading = false;
-        if (equalizer != null) {
-            try { equalizer.release(); } catch (Exception ignored) {}
-            equalizer = null;
-        }
-        if (bassBoost != null) {
-            try { bassBoost.release(); } catch (Exception ignored) {}
-            bassBoost = null;
-        }
-        if (environmentalReverb != null) {
-            try { environmentalReverb.release(); } catch (Exception ignored) {}
-            environmentalReverb = null;
-        }
+        if (audioEffects != null) audioEffects.release();
         microphoneIo.shutdownNow();
         io.shutdownNow();
         searchIo.shutdownNow();
