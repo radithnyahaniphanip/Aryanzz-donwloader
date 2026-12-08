@@ -11,13 +11,14 @@ The goal is equivalent user-visible functionality inside ARYANZZ Music, while re
 ## Existing ARYANZZ foundation (current parity branch)
 
 - Native Media3 playback and Android MediaSession background controls.
+- Offline downloads for explicitly eligible Audius/Openverse/Internet Archive/Wikimedia tracks, stored in app-private files with HTTPS redirect checks and a 150 MB per-track cap.
 - Local audio import through Android's document picker.
 - Home, catalogue search, library, favorites, playlists, history, queue, and Now Playing.
 - Audius, Openverse, Internet Archive, and Wikimedia direct-stream sources with source/license attribution.
 - Apple/Shazam discovery metadata with in-app matching rules.
-- LRCLIB lyrics plus opt-in AI audio recognition/verification; optional ambient microphone recognition.
+- LRCLIB lyrics, per-track manual lyrics, opt-in AI audio recognition/verification, and optional ambient microphone recognition.
 - Equalizer presets, saved band levels, bass boost, environmental reverb, playback speed, and pitch lock.
-- Basic sleep timer, theme/accent selection, font selection, display settings, mini-player, and JSON backup/restore for app-private preferences.
+- Basic sleep timer, theme/accent selection, font selection, display settings, mini-player, optional salted-PBKDF2 app PIN, optional search history, and JSON backup/restore for app-private preferences.
 - GitHub Actions Android build/emulator QA; Cloudflare Worker handles the existing music recognition/lyrics APIs.
 
 ## Auralys 4.3.1 feature inventory
@@ -30,13 +31,13 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb and speed exist; crossfade, skip-silence, AutoEQ and album gapless behavior remain |
 | Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Basic minute presets only |
 | Library | Songs, albums, artists, playlists, downloaded/cached collections, podcasts | Partial | Local library/favorites/playlists exist; album/artist taxonomy and downloaded collections remain |
-| Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | CSV/M3U import/export now works for direct streams and metadata matches; sharing, sync and artwork editor remain |
+| Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | CSV/M3U import/export works for direct streams and exact metadata matches; playlist sharing, sync and artwork editor remain |
 | Playlist migration | Spotify and Apple Music playlist import/matching | Missing | Requires provider access and reliable track matching; metadata import must not imply playback rights |
 | Offline | Downloads, download queue, auto-download on like, cache size/cleanup | Missing | Implement only for local files and streams whose provider/license permits offline copies |
 | Podcasts | Subscribe/unsubscribe, episode library, downloads, playback | Missing | RSS/Atom feed support can be implemented without a proprietary catalog |
-| Lyrics | Multiple providers (LRCLIB, Better Lyrics, LyricsPlus, KuGou, YouTube Music), synced/plain lyrics | Partial | LRCLIB and AI verification exist; provider adapters remain |
+| Lyrics | Multiple providers (LRCLIB, Better Lyrics, LyricsPlus, KuGou, YouTube Music), synced/plain lyrics | Partial | LRCLIB, AI verification and per-track manual plain lyrics exist; provider adapters remain |
 | Lyrics tools | Translation, romanization, karaoke/studio layout, share lyrics as image | Partial | Synchronized display exists; translation/romanization/studio/export remain |
-| Recognition | Ambient music recognition, recognition history, quick-settings tile and widget | Partial | Ambient recognition exists; recognition history/tile/widget remain |
+| Recognition | Ambient music recognition, recognition history, quick-settings tile and widget | Partial | Opt-in ambient recognition and playback fingerprinting exist; dedicated recognition history/tile/widget remain |
 | Listening analytics | Play counts, listening time, top songs/artists/albums, Recap stories and share cards | Partial | Background play events, all-time/30-day totals, top-five lists and text sharing are implemented; visual story cards remain |
 | Social listening | Listen Together rooms, join requests, suggestions, block list, synchronized volume | Missing | Current settings item is informational only; a dedicated backend is required |
 | Discord | Rich Presence, OAuth connection and activity configuration | Missing / Restricted | Do not copy user-token Gateway behavior; only implement a supported authorization route if Discord permits it |
@@ -45,7 +46,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Widgets | Player, playlist, quick picks, turntable and recognition widgets | Missing | Requires Android AppWidget providers and update handling |
 | Dynamic Island | Overlay, artwork/equalizer layouts, gestures, progress and controls | Partial | Current capsule is an in-app mini-player; system overlay requires explicit special permission |
 | Appearance | Dynamic themes, color palette, fonts, player/mini-player styles and album-art presentation | Partial | Basic accent/font controls exist; full customization remains |
-| Data portability | Full app backup and restore | Present (basic) | JSON backup/restore includes app-private preferences, library, favorites, playlists and history; sensitive credentials and consent flags are excluded |
+| Data portability | Full app backup and restore | Present (basic) | JSON backup/restore includes app-private preferences, library, favorites, playlists, history, manual lyrics, search history and stats; credentials, PIN hashes and consent flags are excluded |
 | Search/discovery | Songs, albums, artists, playlists, podcasts, videos, charts, mood/genre and radio | Partial | Current sources cover several catalogues; broader content types and radio remain |
 
 ## Implementation order
