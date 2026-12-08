@@ -321,6 +321,9 @@ assert.ok(main.includes("music_recognition_consent_decided")
 assert.ok(main.includes("final boolean identifySong = recognitionAllowed && !alreadyFingerprintMatched")
   && main.includes("if (typed.statusCode == 404 && recognitionAllowed"),
   "Audio must never be sent to AudD without the separate recognition consent, and AudD retries must stop when declined.");
+assert.ok(main.includes("main.post(() -> continueAiLyricsAfterConsent(track));")
+  && main.includes("music_recognition_consent_decided"),
+  "The next consent prompt or playback session must start only after the previous consent dialog is dismissed.");
 assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);'));
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("implements AudioProcessor"));
