@@ -1,0 +1,70 @@
+# ARYANZZ Music — Auralys 4.3.1 feature parity
+
+## Reference and method
+
+Reference artifact: `Auralys-4.3.1.apk` supplied for this task.
+
+The APK is a compiled binary, not the original editable project or its backend. The inventory below is derived from its DEX/resource strings and the existing ARYANZZ source. A resource key proves that a UI string or code path exists in the APK; it does not, by itself, prove that every feature works in every region or that its external service is available.
+
+The goal is equivalent user-visible functionality inside ARYANZZ Music, while retaining the ARYANZZ identity. Do not copy Auralys logos, artwork, name, source code, or other protected assets.
+
+## Existing ARYANZZ foundation (current parity branch)
+
+- Native Media3 playback and Android MediaSession background controls.
+- Local audio import through Android's document picker.
+- Home, catalogue search, library, favorites, playlists, history, queue, and Now Playing.
+- Audius, Openverse, Internet Archive, and Wikimedia direct-stream sources with source/license attribution.
+- Apple/Shazam discovery metadata with in-app matching rules.
+- LRCLIB lyrics plus opt-in AI audio recognition/verification; optional ambient microphone recognition.
+- Equalizer presets, saved band levels, bass boost, environmental reverb, playback speed, and pitch lock.
+- Basic sleep timer, theme/accent selection, font selection, display settings, and mini-player.
+- GitHub Actions Android build/emulator QA; Cloudflare Worker handles the existing music recognition/lyrics APIs.
+
+## Auralys 4.3.1 feature inventory
+
+Status meanings: **Present** = implemented in the current ARYANZZ branch; **Partial** = a simpler or narrower equivalent exists; **Missing** = not implemented yet; **Restricted** = only an approved/authorized equivalent may be implemented.
+
+| Feature group | Auralys capability detected in APK | ARYANZZ status | Notes |
+|---|---|---|---|
+| Core player | Background playback, queue, shuffle/repeat, seek, volume, playback speed | Partial | Native playback and queue exist; persistent queue and advanced queue rules remain |
+| Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb and speed exist; crossfade, skip-silence, AutoEQ and album gapless behavior remain |
+| Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Basic minute presets only |
+| Library | Songs, albums, artists, playlists, downloaded/cached collections, podcasts | Partial | Local library/favorites/playlists exist; album/artist taxonomy and downloaded collections remain |
+| Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | Private playlists exist; interchange, sync and artwork editor remain |
+| Playlist migration | Spotify and Apple Music playlist import/matching | Missing | Requires provider access and reliable track matching; metadata import must not imply playback rights |
+| Offline | Downloads, download queue, auto-download on like, cache size/cleanup | Missing | Implement only for local files and streams whose provider/license permits offline copies |
+| Podcasts | Subscribe/unsubscribe, episode library, downloads, playback | Missing | RSS/Atom feed support can be implemented without a proprietary catalog |
+| Lyrics | Multiple providers (LRCLIB, Better Lyrics, LyricsPlus, KuGou, YouTube Music), synced/plain lyrics | Partial | LRCLIB and AI verification exist; provider adapters remain |
+| Lyrics tools | Translation, romanization, karaoke/studio layout, share lyrics as image | Partial | Synchronized display exists; translation/romanization/studio/export remain |
+| Recognition | Ambient music recognition, recognition history, quick-settings tile and widget | Partial | Ambient recognition exists; recognition history/tile/widget remain |
+| Listening analytics | Play counts, listening time, top songs/artists/albums, Recap stories and share cards | Missing | Current history is a short recent list, not an analytics ledger |
+| Social listening | Listen Together rooms, join requests, suggestions, block list, synchronized volume | Missing | Current settings item is informational only; a dedicated backend is required |
+| Discord | Rich Presence, OAuth connection and activity configuration | Missing / Restricted | Do not copy user-token Gateway behavior; only implement a supported authorization route if Discord permits it |
+| Last.fm | Scrobbling, delay and minimum-duration settings | Missing | Requires Last.fm API credentials and user authorization |
+| Android Auto | Search, playlists, queue and media browsing | Missing | Requires a MediaLibraryService and automotive QA |
+| Widgets | Player, playlist, quick picks, turntable and recognition widgets | Missing | Requires Android AppWidget providers and update handling |
+| Dynamic Island | Overlay, artwork/equalizer layouts, gestures, progress and controls | Partial | Current capsule is an in-app mini-player; system overlay requires explicit special permission |
+| Appearance | Dynamic themes, color palette, fonts, player/mini-player styles and album-art presentation | Partial | Basic accent/font controls exist; full customization remains |
+| Data portability | Full app backup and restore | Missing | First local-data parity feature being added in this branch |
+| Search/discovery | Songs, albums, artists, playlists, podcasts, videos, charts, mood/genre and radio | Partial | Current sources cover several catalogues; broader content types and radio remain |
+
+## Implementation order
+
+1. **Local data portability and library foundations:** backup/restore, CSV/M3U import/export, durable play events, listening stats and recap.
+2. **Playback parity:** persistent queue/shuffle, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
+3. **Content:** RSS podcasts, offline downloads for authorized sources, multi-provider lyrics, translation/romanization and lyrics sharing.
+4. **Integrations and Android surfaces:** Last.fm, a first-party Listen Together backend, Android Auto, home-screen widgets and optional Dynamic Island-style overlay.
+5. **Provider imports:** Spotify/Apple playlist import and YouTube Music playlist sync only through supported access and without implying commercial playback or offline rights.
+
+## Non-negotiable provider and privacy boundaries
+
+- No DRM bypass, paywall circumvention, or extraction of YouTube/YouTube Music full-track audio.
+- Offline downloads are limited to local files and streams whose terms/license permit copying.
+- Discord user-token automation is not reproduced. A supported OAuth flow is required; otherwise the feature stays unavailable.
+- Listen Together needs ARYANZZ-owned room/session infrastructure; the APK does not provide Auralys's private server implementation.
+- Microphone recognition and playback analysis remain opt-in, bounded, and disclosed. Do not persist raw recordings.
+- Provider keys, signing keys, and user tokens must not be committed to GitHub or included as plaintext in the APK.
+
+## Current release gate
+
+The parity branch remains a draft until each feature has implementation-specific tests, Android build/signing checks, emulator validation, and privacy/permission review. A successful build of the existing player is not evidence that the missing Auralys features are complete.
