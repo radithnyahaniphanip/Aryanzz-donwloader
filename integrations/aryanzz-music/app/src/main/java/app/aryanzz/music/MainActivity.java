@@ -311,21 +311,13 @@ public final class MainActivity extends ComponentActivity {
                 result -> {
                     if (result.getResultCode() != RESULT_OK || result.getData() == null
                             || result.getData().getData() == null) return;
-                    try (InputStream input = getContentResolver().openInputStream(result.getData().getData())) {
-                        if (input == null) throw new java.io.IOException("File cadangan tidak dapat dibuka.");
-                        MusicBackupManager.importBackup(getSharedPreferences(PREFS, MODE_PRIVATE), input);
-                        library.clear();
-                        trackIndex.clear();
-                        favorites.clear();
-                        history.clear();
-                        playlists.clear();
-                        loadStore();
-                        loadAppearancePreferences();
-                        showPage("settings");
-                        toast("Cadangan berhasil dipulihkan. Pengaturan dan pustaka telah dimuat ulang.");
-                    } catch (Exception error) {
-                        toast("Pemulihan cadangan gagal: " + error.getMessage());
-                    }
+                    Uri selectedBackup = result.getData().getData();
+                    new AlertDialog.Builder(this)
+                            .setTitle("Pulihkan cadangan?")
+                            .setMessage("Data pustaka dan pengaturan ARYANZZ Music saat ini akan diganti dengan isi file cadangan. Kredensial dan izin privasi tidak ikut dipulihkan.")
+                            .setPositiveButton("Pulihkan", (dialog, which) -> restoreBackup(selectedBackup))
+                            .setNegativeButton("Batal", null)
+                            .show();
                 });
         microphonePermission = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
@@ -1386,6 +1378,24 @@ public final class MainActivity extends ComponentActivity {
         intent.setType("application/json");
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         backupImportLauncher.launch(intent);
+    }
+
+    private void restoreBackup(Uri uri) {
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new java.io.IOException("File cadangan tidak dapat dibuka.");
+            MusicBackupManager.importBackup(getSharedPreferences(PREFS, MODE_PRIVATE), input);
+            library.clear();
+            trackIndex.clear();
+            favorites.clear();
+            history.clear();
+            playlists.clear();
+            loadStore();
+            loadAppearancePreferences();
+            showPage("settings");
+            toast("Cadangan berhasil dipulihkan. Pengaturan dan pustaka telah dimuat ulang.");
+        } catch (Exception error) {
+            toast("Pemulihan cadangan gagal: " + error.getMessage());
+        }
     }
 
     private void showPrivacySettingsDialog() {
