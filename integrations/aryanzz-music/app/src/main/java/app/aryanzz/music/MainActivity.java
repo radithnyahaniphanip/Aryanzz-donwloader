@@ -620,6 +620,7 @@ public final class MainActivity extends ComponentActivity {
                     : "library".equals(target) ? "Pustaka"
                     : "playlists".equals(target) ? "Pustaka"
                     : "history".equals(target) ? "Riwayat"
+                    : "stats".equals(target) ? "Statistik"
                     : "settings".equals(target) ? "Pengaturan"
                     : "now".equals(target) ? "Sedang diputar" : "Beranda";
             headerTitle.setText(title);
@@ -645,6 +646,7 @@ public final class MainActivity extends ComponentActivity {
             case "library": pageHost.addView(buildLibraryPage()); break;
             case "playlists": pageHost.addView(buildPlaylistsPage()); break;
             case "history": pageHost.addView(buildHistoryPage()); break;
+            case "stats": pageHost.addView(buildStatsPage()); break;
             case "settings": pageHost.addView(buildSettingsPage()); break;
             case "now": pageHost.addView(buildNowPlayingPage()); main.post(progressTick); break;
             default: page = "home"; pageHost.addView(buildHomePage()); break;
@@ -1394,6 +1396,118 @@ public final class MainActivity extends ComponentActivity {
         return view;
     }
 
+    private LinearLayout buildStatsPage() {
+        LinearLayout view = column();
+        TextView back = text("‹  Kembali ke pengaturan", 12, accentColor, true);
+        view.addView(back);
+        back.setOnClickListener(v -> showPage("settings"));
+        view.addView(serifText("Recap & Statistik", 28, TEXT, false));
+
+        MusicStatsStore.Summary summary = MusicStatsStore.getSummary(this);
+        TextView lifetime = text(summary.totalPlays + " pemutaran  ·  "
+                + formatListeningTime(summary.totalMs) + " didengarkan", 13, MUTED, false);
+        lifetime.setPadding(0, dp(4), 0, dp(14));
+        view.addView(lifetime);
+
+        LinearLayout recentCard = column();
+        recentCard.setPadding(dp(15), dp(14), dp(15), dp(14));
+        recentCard.setBackground(glassCard(
+                Color.argb(226, 64, 49, 40), Color.argb(218, 30, 26, 23),
+                Color.argb(105, 207, 107, 68), 18));
+        recentCard.addView(text("30 HARI TERAKHIR", 10, accentColor, true));
+        recentCard.addView(serifText(formatListeningTime(summary.last30DaysMs), 25, TEXT, true));
+        recentCard.addView(text(summary.last30DaysPlays + " pemutaran tercatat", 11, MUTED, false));
+        LinearLayout.LayoutParams recentParams = new LinearLayout.LayoutParams(-1, -2);
+        recentParams.setMargins(0, 0, 0, dp(16));
+        view.addView(recentCard, recentParams);
+
+        view.addView(serifText("Lagu teratas", 21, TEXT, false));
+        if (summary.topSongs.isEmpty()) {
+            view.addView(emptyCard("Statistik akan muncul setelah musik diputar melalui ARYANZZ Music."));
+        } else {
+            for (MusicStatsStore.TrackStat stat : summary.topSongs) {
+                addStatsRow(view, stat.title, stat.artist, stat.listenedMs,
+                        stat.plays + " pemutaran");
+            }
+        }
+
+        view.addView(serifText("Artis teratas", 21, TEXT, false));
+        if (summary.topArtists.isEmpty()) {
+            view.addView(text("Belum ada data artis.", 11, MUTED, false));
+        } else {
+            for (MusicStatsStore.NamedStat stat : summary.topArtists) {
+                addStatsRow(view, stat.name, "Artis", stat.listenedMs,
+                        stat.plays + " pemutaran");
+            }
+        }
+
+        view.addView(serifText("Album teratas", 21, TEXT, false));
+        if (summary.topAlbums.isEmpty()) {
+            view.addView(text("Belum ada data album.", 11, MUTED, false));
+        } else {
+            for (MusicStatsStore.NamedStat stat : summary.topAlbums) {
+                addStatsRow(view, stat.name, "Album", stat.listenedMs,
+                        stat.plays + " pemutaran");
+            }
+        }
+
+        TextView share = pill("Bagikan Recap", accentColor, Color.rgb(25, 21, 18));
+        LinearLayout.LayoutParams shareParams = new LinearLayout.LayoutParams(-1, dp(48));
+        shareParams.setMargins(0, dp(18), 0, dp(10));
+        view.addView(share, shareParams);
+        share.setOnClickListener(v -> shareMusicRecap(summary));
+        return view;
+    }
+
+    private void addStatsRow(LinearLayout target, String title, String subtitle,
+                             long listenedMs, String playsLabel) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(11), dp(10), dp(10), dp(10));
+        item.setBackground(outlined(PANEL, LINE, 14));
+        LinearLayout meta = column();
+        TextView name = text(title, 12, TEXT, true);
+        name.setMaxLines(2);
+        TextView details = text(subtitle + " · " + playsLabel, 10, MUTED, false);
+        details.setMaxLines(1);
+        meta.addView(name);
+        meta.addView(details);
+        item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+        item.addView(text(formatListeningTime(listenedMs), 10, accentColor, true));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(6), 0, 0);
+        target.addView(item, params);
+    }
+
+    private void shareMusicRecap(MusicStatsStore.Summary summary) {
+        StringBuilder recap = new StringBuilder();
+        recap.append("ARYANZZ Music Recap\n")
+                .append("Total: ").append(summary.totalPlays).append(" pemutaran · ")
+                .append(formatListeningTime(summary.totalMs)).append("\n")
+                .append("30 hari: ").append(summary.last30DaysPlays).append(" pemutaran · ")
+                .append(formatListeningTime(summary.last30DaysMs)).append("\n");
+        if (!summary.topSongs.isEmpty()) {
+            recap.append("\nLagu teratas:\n");
+            for (int i = 0; i < summary.topSongs.size(); i++) {
+                MusicStatsStore.TrackStat stat = summary.topSongs.get(i);
+                recap.append(i + 1).append(". ").append(stat.title).append(" — ")
+                        .append(stat.artist).append("\n");
+            }
+        }
+        if (!summary.topArtists.isEmpty()) {
+            recap.append("\nArtis teratas: ");
+            for (int i = 0; i < summary.topArtists.size(); i++) {
+                if (i > 0) recap.append(", ");
+                recap.append(summary.topArtists.get(i).name);
+            }
+            recap.append("\n");
+        }
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("text/plain");
+        shareIntent.putExtra(Intent.EXTRA_TEXT, recap.toString());
+        startActivity(Intent.createChooser(shareIntent, "Bagikan Recap"));
+    }
+
     private LinearLayout buildSettingsPage() {
         LinearLayout view = column();
         view.addView(serifText("Pengaturan", 28, TEXT, false));
@@ -1413,6 +1527,8 @@ public final class MainActivity extends ComponentActivity {
                 this::showPinSettingsDialog);
         addProfileAction(view, "⌕", "Riwayat pencarian", saveSearchHistory ? "Simpan maksimal 10 pencarian terakhir" : "Penyimpanan riwayat nonaktif", this::showSearchHistorySettingsDialog);
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
+        addProfileAction(view, "▥", "Statistik & Recap",
+                "Waktu dengar · lagu, artis, dan album teratas", () -> showPage("stats"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
         addProfileAction(view, "◉", "Pengenalan lagu sekitar", "Mikrofon · maksimum 12 detik · persetujuan dapat dicabut", this::showMicrophonePrivacyDialog);
@@ -5786,6 +5902,16 @@ public final class MainActivity extends ComponentActivity {
         if ("local".equals(source)) return "Perangkat";
         if ("offline".equals(source)) return "Unduhan offline";
         return "URL";
+    }
+
+    private String formatListeningTime(long ms) {
+        long minutes = Math.max(0L, ms) / 60000L;
+        long days = minutes / (24L * 60L);
+        long hours = (minutes / 60L) % 24L;
+        long remainingMinutes = minutes % 60L;
+        if (days > 0L) return days + " hari " + hours + " jam";
+        if (minutes >= 60L) return hours + " jam " + remainingMinutes + " menit";
+        return minutes + " menit";
     }
 
     private String formatDuration(long ms) {
