@@ -1036,9 +1036,8 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return;
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
-        } else if ("youtube_music".equals(track.source)) {
-            openOfficialPlayer(track);
-        } else if ("apple_catalog".equals(track.source)) {
+        } else if ("youtube_music".equals(track.source)
+                || "apple_catalog".equals(track.source)) {
             // Prefer a true, exact full-length stream when one exists. Otherwise
             // use Apple's official page inside ARYANZZ, never an external browser.
             playFullLengthAlternative(track);
@@ -1049,63 +1048,73 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private MusicTrack findDirectStreamAlternative(MusicTrack original) {
+        if (original == null) return null;
+        String query = (original.title + " " + original.artist).trim();
+        if (query.isEmpty()) return null;
+
+        try {
+            String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name());
+            List<MusicTrack> candidates = fetchAudius(
+                    "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
+            MusicTrack match = findSameTitleAudiusTrack(original, candidates);
+            if (match != null && !match.playableUrl().isEmpty()) return match;
+        } catch (Exception error) {
+            Log.w(TAG, "Direct Audius match search failed for " + original.title, error);
+        }
+        try {
+            MusicTrack match = findSameTitleOpenverseTrack(original,
+                    OpenverseSource.search(query, 20));
+            if (match != null && !match.playableUrl().isEmpty()) return match;
+        } catch (Exception error) {
+            Log.w(TAG, "Direct Openverse match search failed for " + original.title, error);
+        }
+        try {
+            MusicTrack match = findSameTitleArchiveTrack(original,
+                    ArchiveSource.search(query, 10));
+            if (match != null && !match.playableUrl().isEmpty()) return match;
+        } catch (Exception error) {
+            Log.w(TAG, "Direct Internet Archive match search failed for " + original.title, error);
+        }
+        try {
+            MusicTrack match = findSameTitleCommonsTrack(original,
+                    WikimediaSource.search(query, 10));
+            if (match != null && !match.playableUrl().isEmpty()) return match;
+        } catch (Exception error) {
+            Log.w(TAG, "Direct Wikimedia Commons match search failed for " + original.title, error);
+        }
+        return null;
+    }
+
     private void playFullLengthAlternative(MusicTrack catalogueTrack) {
         if (catalogueTrack == null) return;
-        toast("Mencari versi lagu penuh yang cocok…");
-        final String query = (catalogueTrack.title + " " + catalogueTrack.artist).trim();
+        toast("Mencari stream langsung yang cocok…");
         try {
             searchIo.execute(() -> {
-                MusicTrack match = null;
-                try {
-                    String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name());
-                    List<MusicTrack> candidates = fetchAudius(
-                            "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
-                    match = findSameTitleAudiusTrack(catalogueTrack, candidates);
-                } catch (Exception error) {
-                    Log.w(TAG, "Full-length Audius match search failed for " + catalogueTrack.title, error);
-                }
-                if (match == null) {
-                    try {
-                        match = findSameTitleOpenverseTrack(catalogueTrack,
-                                OpenverseSource.search(query, 20));
-                    } catch (Exception error) {
-                        Log.w(TAG, "Full-length Openverse match search failed for " + catalogueTrack.title, error);
-                    }
-                }
-                if (match == null) {
-                    try {
-                        match = findSameTitleArchiveTrack(catalogueTrack,
-                                ArchiveSource.search(query, 10));
-                    } catch (Exception error) {
-                        Log.w(TAG, "Full-length Internet Archive match search failed for " + catalogueTrack.title, error);
-                    }
-                }
-                if (match == null) {
-                    try {
-                        match = findSameTitleCommonsTrack(catalogueTrack,
-                                WikimediaSource.search(query, 10));
-                    } catch (Exception error) {
-                        Log.w(TAG, "Full-length Wikimedia match search failed for " + catalogueTrack.title, error);
-                    }
-                }
-
-                MusicTrack fullLengthMatch = match;
+                MusicTrack fullLengthMatch = findDirectStreamAlternative(catalogueTrack);
                 main.post(() -> {
                     if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                    if (fullLengthMatch == null || fullLengthMatch.playableUrl().isEmpty()) {
-                        openOfficialPlayer(catalogueTrack);
-                        toast("Stream langsung yang cocok belum tersedia. Membuka pemutar resmi di ARYANZZ.");
+                    if (fullLengthMatch != null && !fullLengthMatch.playableUrl().isEmpty()) {
+                        trackIndex.put(fullLengthMatch.key(), fullLengthMatch);
+                        playTrack(fullLengthMatch, Collections.singletonList(fullLengthMatch));
+                        toast("Memutar langsung di ARYANZZ dari " + sourceLabel(fullLengthMatch.source) + ".");
                         return;
                     }
-                    trackIndex.put(fullLengthMatch.key(), fullLengthMatch);
-                    currentTrack = fullLengthMatch;
-                    playTrack(fullLengthMatch, Collections.singletonList(fullLengthMatch));
-                    toast("Memutar stream penuh dari " + sourceLabel(fullLengthMatch.source) + ".");
+                    if (InAppOfficialPlayerActivity.supportsTrack(catalogueTrack.source,
+                            catalogueTrack.sourceUrl, catalogueTrack.id)) {
+                        openOfficialPlayer(catalogueTrack);
+                        toast("Stream langsung tidak tersedia. Membuka pemutar resmi di dalam ARYANZZ.");
+                    } else {
+                        toast("Stream langsung yang cocok belum tersedia. Tidak dialihkan ke website.");
+                        showTrackSourceInfo(catalogueTrack);
+                    }
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
-            Log.w(TAG, "Full-length lookup skipped because the activity is shutting down.", rejected);
-            openOfficialPlayer(catalogueTrack);
+            Log.w(TAG, "Direct-stream lookup skipped because the activity is shutting down.", rejected);
+            if (InAppOfficialPlayerActivity.supportsTrack(catalogueTrack.source,
+                    catalogueTrack.sourceUrl, catalogueTrack.id)) openOfficialPlayer(catalogueTrack);
+            else toast("Stream belum tersedia. ARYANZZ tetap di aplikasi.");
         }
     }
 
@@ -1134,38 +1143,50 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari pemutar resmi yang cocok…");
-        io.execute(() -> {
-            List<MusicTrack> matches = new ArrayList<>();
-            MusicTrack selected = null;
-            String query = chartTrack.title + " " + chartTrack.artist;
-            try {
-                matches.addAll(YouTubeMusicSource.searchSongs(query, 12));
-                selected = findSameTitleYouTubeTrack(chartTrack, matches);
-            } catch (Exception error) {
-                Log.w(TAG, "YouTube Music chart match unavailable.", error);
-            }
-            if (selected == null) {
-                try {
-                    selected = findSameTitleAppleTrack(chartTrack, AppleMusicSource.search(query, 10));
-                } catch (Exception error) {
-                    Log.w(TAG, "Apple Music chart match unavailable.", error);
+        toast("Mencari stream langsung untuk lagu chart…");
+        try {
+            searchIo.execute(() -> {
+                MusicTrack directMatch = findDirectStreamAlternative(chartTrack);
+                MusicTrack officialMatch = null;
+                String query = chartTrack.title + " " + chartTrack.artist;
+                if (directMatch == null) {
+                    try {
+                        officialMatch = findSameTitleYouTubeTrack(chartTrack,
+                                YouTubeMusicSource.searchSongs(query, 12));
+                    } catch (Exception error) {
+                        Log.w(TAG, "YouTube Music chart match unavailable.", error);
+                    }
                 }
-            }
-            MusicTrack officialMatch = selected;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (officialMatch != null) {
-                    openOfficialPlayer(officialMatch);
-                    toast("Membuka pemutar resmi di dalam ARYANZZ.");
-                } else if (chartTrack.sourceUrl != null && !chartTrack.sourceUrl.isEmpty()) {
-                    openOfficialUrl(chartTrack.sourceUrl, chartTrack.title, chartTrack.artist,
-                            chartTrack.album, chartTrack.durationMs);
-                } else {
-                    toast("Lagu ini ditemukan di chart, tetapi pemutar resminya belum tersedia.");
+                if (directMatch == null && officialMatch == null) {
+                    try {
+                        officialMatch = findSameTitleAppleTrack(chartTrack,
+                                AppleMusicSource.search(query, 10));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Apple Music chart match unavailable.", error);
+                    }
                 }
+
+                MusicTrack finalDirectMatch = directMatch;
+                MusicTrack finalOfficialMatch = officialMatch;
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (finalDirectMatch != null && !finalDirectMatch.playableUrl().isEmpty()) {
+                        trackIndex.put(finalDirectMatch.key(), finalDirectMatch);
+                        playTrack(finalDirectMatch, Collections.singletonList(finalDirectMatch));
+                        toast("Lagu chart diputar langsung di ARYANZZ.");
+                    } else if (finalOfficialMatch != null) {
+                        openOfficialPlayer(finalOfficialMatch);
+                        toast("Stream langsung belum ditemukan. Pemutar resmi dibuka di dalam ARYANZZ.");
+                    } else {
+                        toast("Lagu chart ditemukan, tetapi sumber audio yang dapat diputar belum tersedia. Tidak dialihkan ke website.");
+                        showTrackSourceInfo(chartTrack);
+                    }
+                });
             });
-        });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            Log.w(TAG, "Chart playback lookup skipped because the activity is shutting down.", rejected);
+            toast("Stream belum tersedia. ARYANZZ tetap di aplikasi.");
+        }
     }
 
     private MusicTrack findSameTitleYouTubeTrack(MusicTrack original, List<MusicTrack> candidates) {
@@ -1946,8 +1967,9 @@ public final class MainActivity extends ComponentActivity {
         if (address.isEmpty() && InAppOfficialPlayerActivity.isAllowedUrl(track.sourceUrl)) {
             address = track.sourceUrl;
         }
-        if (address.isEmpty()) {
-            showTrackSourceInfo(track);
+        if (address.isEmpty() || !InAppOfficialPlayerActivity.supportsTrack(
+                track.source, track.sourceUrl, track.id)) {
+            toast("Pemutar resmi untuk sumber ini tidak tersedia di dalam ARYANZZ.");
             return;
         }
         Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
@@ -2005,11 +2027,6 @@ public final class MainActivity extends ComponentActivity {
                 .setTitle("Info sumber")
                 .setMessage(details.toString())
                 .setNegativeButton("Tutup", null);
-        if (track.sourceUrl != null && track.sourceUrl.startsWith("https://")) {
-            dialog.setPositiveButton("Buka di ARYANZZ", (ignored, which) ->
-                    openOfficialUrl(track.sourceUrl, track.title, track.artist,
-                            track.album, track.durationMs));
-        }
         dialog.show();
     }
 
