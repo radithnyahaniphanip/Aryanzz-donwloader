@@ -3459,7 +3459,7 @@ public final class MainActivity extends ComponentActivity {
                 });
             }
             if (completedSources[0] >= 8 && searchResults.isEmpty()) {
-                toast("Belum ada lagu yang cocok. Coba judul, artis, atau genre lain.");
+                toast("Belum ada audio yang dapat diakses dari sumber saat ini. Coba variasi judul, artis, atau genre lain.");
             }
         });
     }
