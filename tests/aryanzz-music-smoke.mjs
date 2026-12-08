@@ -400,7 +400,7 @@ assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(main.includes("completedSources.incrementAndGet() >= 3"));
 assert.ok(!main.includes("YouTubeMusicSource.trending()"));
 assert.ok(!main.includes('serifText("Album & playlist"'));
-assert.ok(main.includes("Mencari lagu, versi DJ/remix, dan katalog resmi"));
+assert.ok(main.includes("Mencari audio yang bisa diputar dan versi DJ/remix…"));
 assert.ok(main.includes("Mencari stream audio yang cocok di dalam ARYANZZ"));
 assert.ok(main.includes("Stream audio yang sah untuk lagu ini belum ditemukan di sumber ARYANZZ."));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
