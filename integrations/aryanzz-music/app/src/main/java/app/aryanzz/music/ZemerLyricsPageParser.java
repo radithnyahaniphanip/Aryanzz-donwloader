@@ -101,7 +101,7 @@ public final class ZemerLyricsPageParser {
         List<String> rows = nonEmptyLines(toText(BR.matcher(div.group(1)).replaceAll("\n")));
         if (rows.size() <= 2) {
             String joined = String.join(" ", rows);
-            rows = nonEmptyLines(SENTENCE_END.split(joined));
+            rows = nonEmptyLines(String.join("\n", SENTENCE_END.split(joined)));
         }
         List<String> hebrew = new ArrayList<>();
         for (String line : rows) if (HEBREW.matcher(line).find()) hebrew.add(line);
