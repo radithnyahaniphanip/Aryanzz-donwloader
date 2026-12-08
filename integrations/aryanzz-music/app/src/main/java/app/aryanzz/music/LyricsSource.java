@@ -16,6 +16,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -242,7 +244,7 @@ public final class LyricsSource {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
         if (providerOrder != null && providerOrder.isEmpty()) return null;
         List<String> order = providerOrder == null
-                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix", "YouTubeMusic", "YouTubeSubtitle")
+                ? java.util.Arrays.asList("Zemer", "BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix", "YouTubeMusic", "YouTubeSubtitle")
                 : providerOrder;
         Exception lastFailure = null;
         LyricsResult bestResult = null;
@@ -571,17 +573,19 @@ public final class LyricsSource {
     }
 
     private static LyricsResult findZemerLyrics(MusicTrack track) throws Exception {
-        // Zemer's resolver is keyed by an exact YouTube video ID, not by a title search.
-        if (!"youtube_music".equals(track.source) || track.id == null
-                || !track.id.matches("[A-Za-z0-9_-]{11}")) return null;
+        // Zemer is videoId-keyed. For other catalogues, resolve only an exact title/artist
+        // match and reject a different cut when duration is known.
+        String videoId = findMatchingYouTubeVideoId(track);
+        if (videoId.isEmpty()) return null;
 
         Uri resolveUrl = Uri.parse("https://search.zemer.io/lyrics/resolve").buildUpon()
-                .appendQueryParameter("videoId", track.id).build();
+                .appendQueryParameter("videoId", videoId).build();
         String body = fetchZemerResolveBody(resolveUrl.toString());
         if (body == null) return null;
         JSONObject resolved = new JSONObject(body);
         JSONArray sources = resolved.optJSONArray("sources");
         if (sources == null || sources.length() == 0) return null;
+        JSONObject lineTimes = resolved.optJSONObject("lineTimes");
 
         List<JSONObject> ordered = new ArrayList<>();
         for (int i = 0; i < sources.length(); i++) {
@@ -600,7 +604,7 @@ public final class LyricsSource {
                 if (inline.trim().isEmpty()) inline = source.optString("syncedLrc", "");
                 if (inline.trim().isEmpty()) inline = source.optString("plain", "");
                 if (!inline.trim().isEmpty()) {
-                    LyricsResult result = zemerResult(track, inline, type);
+                    LyricsResult result = zemerResult(track, inline, type, lineTimes);
                     if (result != null) return result;
                 }
 
@@ -608,14 +612,36 @@ public final class LyricsSource {
                     long id = source.optLong("trackId", -1L);
                     if (id > 0L) {
                         String lrclib = fetchExternalLyricsBody("https://lrclib.net/api/get/" + id);
-                        LyricsResult result = zemerLrclibResult(track, lrclib);
+                        LyricsResult result = zemerLrclibResult(track, lrclib, lineTimes);
+                        if (result != null) return result;
+                    }
+                } else if ("kugou".equals(type)) {
+                    String hash = source.optString("hash", "");
+                    long krcId = source.optLong("krcId", -1L);
+                    if (!hash.trim().isEmpty() && krcId > 0L) {
+                        LyricsResult result = zemerKugouResult(track, hash, krcId);
+                        if (result != null) return result;
+                    }
+                } else if ("simpmusic".equals(type)) {
+                    String catalogVideoId = source.optString("videoId", videoId);
+                    String entryId = source.optString("entryId", "");
+                    if (!entryId.trim().isEmpty()) {
+                        LyricsResult result = zemerSimpMusicResult(track, catalogVideoId,
+                                entryId, source.optBoolean("synced", false));
+                        if (result != null) return result;
+                    }
+                } else if ("zingmusic".equals(type)) {
+                    long trackId = source.optLong("trackId", -1L);
+                    if (trackId > 0L) {
+                        String zing = fetchZemerZingLyrics(trackId);
+                        LyricsResult result = zemerResult(track, zing, type, lineTimes);
                         if (result != null) return result;
                     }
                 } else if ("youtube".equals(type)) {
                     String browseId = source.optString("browseId", "");
                     if (browseId.startsWith("MPLYt")) {
                         JSONObject browse = YouTubeMusicSource.getLyricsBrowseResponse(browseId);
-                        LyricsResult result = zemerYouTubeResult(track, browse);
+                        LyricsResult result = zemerYouTubeResult(track, browse, lineTimes);
                         if (result != null) return result;
                     }
                 } else if ("apple".equals(type)) {
@@ -707,12 +733,22 @@ public final class LyricsSource {
         }
     }
 
-    private static LyricsResult zemerResult(MusicTrack track, String body, String type) {
+    private static LyricsResult zemerResult(MusicTrack track, String body, String type,
+                                              JSONObject lineTimes) {
         if (body == null || body.trim().isEmpty()) return null;
         List<TimedLine> lines = parseSyncedLyrics(body);
-        String label = "Zemer".equalsIgnoreCase(type) ? "Zemer" : "Zemer · " + type;
+        String syncedBody = body;
+        if (lines.isEmpty() && lineTimes != null
+                && type.equalsIgnoreCase(lineTimes.optString("type", ""))) {
+            String measured = applyZemerLineTimes(body, lineTimes);
+            if (measured != null) {
+                lines = parseSyncedLyrics(measured);
+                if (!lines.isEmpty()) syncedBody = measured;
+            }
+        }
+        String label = "zemer".equalsIgnoreCase(type) ? "Zemer" : "Zemer · " + type;
         if (!lines.isEmpty()) {
-            return new LyricsResult(track.title, track.artist, body, "", track.durationMs,
+            return new LyricsResult(track.title, track.artist, syncedBody, "", track.durationMs,
                     label, "Lirik disediakan melalui resolver Zemer untuk video YouTube yang cocok.",
                     false, 0, "provider", 0L, lines);
         }
@@ -724,6 +760,185 @@ public final class LyricsSource {
         return null;
     }
 
+    /** Port of Zemer's text-free SHA-1 line-key alignment; only server-measured line times are applied. */
+    private static String applyZemerLineTimes(String plain, JSONObject lineTimes) throws Exception {
+        JSONArray keys = lineTimes.optJSONArray("keys");
+        JSONArray times = lineTimes.optJSONArray("times");
+        if (keys == null || times == null) return null;
+        int timed = Math.min(keys.length(), times.length());
+        if (timed < 4) return null;
+        List<String> lines = new ArrayList<>();
+        for (String raw : String.valueOf(plain).replace("\r", "").split("\n")) {
+            String line = raw.trim();
+            if (!line.isEmpty()) lines.add(line);
+        }
+        if (lines.isEmpty()) return null;
+
+        Double[] assigned = new Double[lines.size()];
+        int next = 0;
+        int matched = 0;
+        for (int i = 0; i < lines.size(); i++) {
+            String key = zemerLineKey(lines.get(i));
+            for (int j = next; j < timed; j++) {
+                if (!key.equals(keys.optString(j, ""))) continue;
+                double seconds = times.optDouble(j, Double.NaN);
+                if (!Double.isFinite(seconds) || seconds < 0.0) break;
+                assigned[i] = seconds;
+                matched++;
+                next = j + 1;
+                break;
+            }
+        }
+        if (matched < Math.ceil(0.85 * lines.size())) return null;
+        Double first = null;
+        for (Double value : assigned) if (value != null) { first = value; break; }
+        if (first == null) return null;
+
+        double current = first;
+        StringBuilder lrc = new StringBuilder();
+        for (int i = 0; i < lines.size(); i++) {
+            if (assigned[i] != null) current = assigned[i];
+            long centiseconds = Math.max(0L, Math.round(current * 100.0));
+            long minutes = centiseconds / 6000L;
+            long seconds = (centiseconds / 100L) % 60L;
+            long fraction = centiseconds % 100L;
+            lrc.append(String.format(Locale.ROOT, "[%02d:%02d.%02d] %s%n",
+                    minutes, seconds, fraction, lines.get(i)));
+        }
+        return lrc.toString().trim();
+    }
+
+    private static String zemerLineKey(String line) throws Exception {
+        String normalized = Normalizer.normalize(line, Normalizer.Form.NFC)
+                .replaceAll("[\\u0591-\\u05C7]", "").toLowerCase(Locale.ROOT);
+        StringBuilder kept = new StringBuilder(normalized.length());
+        for (int offset = 0; offset < normalized.length();) {
+            int codePoint = normalized.codePointAt(offset);
+            int type = Character.getType(codePoint);
+            if (type == Character.UPPERCASE_LETTER || type == Character.LOWERCASE_LETTER
+                    || type == Character.TITLECASE_LETTER || type == Character.MODIFIER_LETTER
+                    || type == Character.OTHER_LETTER || type == Character.DECIMAL_DIGIT_NUMBER
+                    || type == Character.LETTER_NUMBER || type == Character.OTHER_NUMBER) {
+                kept.appendCodePoint(codePoint);
+            }
+            offset += Character.charCount(codePoint);
+        }
+        byte[] digest = MessageDigest.getInstance("SHA-1")
+                .digest(kept.toString().getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder(40);
+        for (byte value : digest) hex.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        return hex.substring(0, 8);
+    }
+
+    private static LyricsResult zemerSimpMusicResult(MusicTrack track, String videoId,
+                                                       String entryId, boolean synced) throws Exception {
+        if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) return null;
+        Uri address = Uri.parse("https://api-lyrics.simpmusic.org/v1/")
+                .buildUpon().appendPath(videoId).build();
+        String body = fetchExternalLyricsBody(address.toString());
+        if (body == null) return null;
+        JSONArray data = new JSONObject(body).optJSONArray("data");
+        if (data == null) return null;
+        JSONObject entry = null;
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject candidate = data.optJSONObject(i);
+            if (candidate != null && entryId.equals(candidate.optString("id", ""))) {
+                entry = candidate;
+                break;
+            }
+        }
+        if (entry == null) return null;
+        if (synced) {
+            String rich = entry.optString("richSyncLyrics", "");
+            String lrc = rich.trim().isEmpty() ? entry.optString("syncedLyrics", "") : rich;
+            List<TimedLine> lines = parseSyncedLyrics(lrc);
+            if (lines.isEmpty()) return null;
+            return new LyricsResult(track.title, track.artist, lrc, "", track.durationMs,
+                    "Zemer · simpmusic", "Lirik sinkronisasi berasal dari entri audio-terverifikasi Zemer.",
+                    false, 0, "provider", 0L, lines);
+        }
+        String plain = entry.optString("plainLyric", "");
+        if (countNonEmptyLines(plain) < 4) return null;
+        return new LyricsResult(track.title, track.artist, "", plain, track.durationMs,
+                "Zemer · simpmusic", "Teks lirik berasal dari entri yang ditautkan oleh resolver Zemer.",
+                false, 0, "plain", 0L);
+    }
+
+    private static LyricsResult zemerKugouResult(MusicTrack track, String hash, long krcId)
+            throws Exception {
+        Uri search = Uri.parse("https://krcs.kugou.com/search").buildUpon()
+                .appendQueryParameter("ver", "1").appendQueryParameter("man", "yes")
+                .appendQueryParameter("client", "mobi").appendQueryParameter("keyword", "")
+                .appendQueryParameter("hash", hash).build();
+        String searchBody = fetchExternalLyricsBody(search.toString());
+        if (searchBody == null) return null;
+        JSONArray candidates = new JSONObject(searchBody).optJSONArray("candidates");
+        if (candidates == null) return null;
+        String accessKey = "";
+        for (int i = 0; i < candidates.length(); i++) {
+            JSONObject candidate = candidates.optJSONObject(i);
+            if (candidate != null && candidate.optLong("id", -1L) == krcId) {
+                accessKey = candidate.optString("accesskey", "");
+                break;
+            }
+        }
+        if (accessKey.trim().isEmpty()) return null;
+        Uri download = Uri.parse("https://lyrics.kugou.com/download").buildUpon()
+                .appendQueryParameter("ver", "1").appendQueryParameter("client", "pc")
+                .appendQueryParameter("id", String.valueOf(krcId))
+                .appendQueryParameter("accesskey", accessKey)
+                .appendQueryParameter("fmt", "lrc").appendQueryParameter("charset", "utf8").build();
+        String downloadBody = fetchExternalLyricsBody(download.toString());
+        if (downloadBody == null) return null;
+        String encoded = new JSONObject(downloadBody).optString("content", "");
+        if (encoded.trim().isEmpty()) return null;
+        String lrc = new String(Base64.decode(encoded, Base64.DEFAULT), StandardCharsets.UTF_8);
+        List<TimedLine> lines = parseSyncedLyrics(lrc);
+        if (lines.size() < 4) return null;
+        return new LyricsResult(track.title, track.artist, lrc, "", track.durationMs,
+                "Zemer · kugou", "Lirik KuGou dipilih berdasarkan hash dan ID KRC yang diverifikasi resolver.",
+                false, 0, "provider", 0L, lines);
+    }
+
+    private static String fetchZemerZingLyrics(long trackId) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL("https://jewishmusic.fm:8443/graphql").openConnection();
+        connection.setRequestMethod("POST");
+        connection.setConnectTimeout(8000);
+        connection.setReadTimeout(15000);
+        connection.setDoOutput(true);
+        connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+        connection.setRequestProperty("Accept", "application/json");
+        String payload = "{\"query\":\"{ track(where:{id:" + trackId + "}){ heLyrics enLyrics } }\"}";
+        byte[] bytes = payload.getBytes(StandardCharsets.UTF_8);
+        connection.setFixedLengthStreamingMode(bytes.length);
+        try {
+            try (OutputStream output = connection.getOutputStream()) { output.write(bytes); }
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) return null;
+            InputStream stream = connection.getInputStream();
+            if (stream == null) return null;
+            StringBuilder responseBody = new StringBuilder();
+            try (InputStream input = stream;
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    responseBody.append(line);
+                    if (responseBody.length() > MAX_EXTERNAL_LYRICS_BYTES) return null;
+                }
+            }
+            JSONObject trackData = new JSONObject(responseBody.toString())
+                    .optJSONObject("data");
+            JSONObject record = trackData == null ? null : trackData.optJSONObject("track");
+            if (record == null) return null;
+            String html = record.optString("heLyrics", "");
+            if (html.trim().isEmpty()) html = record.optString("enLyrics", "");
+            return html.trim().isEmpty() ? null : android.text.Html
+                    .fromHtml(html, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim();
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     private static int countNonEmptyLines(String text) {
         int count = 0;
         for (String line : String.valueOf(text).replace("\r", "").split("\n")) {
@@ -732,7 +947,8 @@ public final class LyricsSource {
         return count;
     }
 
-    private static LyricsResult zemerLrclibResult(MusicTrack track, String body) throws Exception {
+    private static LyricsResult zemerLrclibResult(MusicTrack track, String body,
+                                                       JSONObject lineTimes) throws Exception {
         if (body == null || body.trim().isEmpty()) return null;
         JSONObject record = new JSONObject(body);
         if (record.optBoolean("instrumental", false)) return null;
@@ -745,10 +961,11 @@ public final class LyricsSource {
                         false, 0, "provider", 0L, lines);
             }
         }
-        return zemerResult(track, record.optString("plainLyrics", ""), "lrclib");
+        return zemerResult(track, record.optString("plainLyrics", ""), "lrclib", lineTimes);
     }
 
-    private static LyricsResult zemerYouTubeResult(MusicTrack track, JSONObject browse) {
+    private static LyricsResult zemerYouTubeResult(MusicTrack track, JSONObject browse,
+                                                        JSONObject lineTimes) {
         JSONArray timedData = findTimedLyricsArray(browse);
         List<TimedLine> lines = new ArrayList<>();
         if (timedData != null) {
@@ -771,30 +988,41 @@ public final class LyricsSource {
                     "Zemer · YouTube Music", "Tab lirik YouTube Music ditautkan oleh resolver Zemer.",
                     false, 0, "provider", 0L, lines);
         }
-        return zemerResult(track, findYouTubeLyricsDescription(browse), "youtube");
+        return zemerResult(track, findYouTubeLyricsDescription(browse), "youtube", lineTimes);
     }
 
     private static LyricsResult zemerAppleResult(MusicTrack track, String body) throws Exception {
         if (body == null || body.trim().isEmpty()) return null;
         JSONObject response = new JSONObject(body);
+        String replyType = response.optString("type", "");
+        String plain = response.optString("plain", "");
+        if ("None".equalsIgnoreCase(replyType)) {
+            return countNonEmptyLines(plain) >= 4
+                    ? new LyricsResult(track.title, track.artist, "", plain, track.durationMs,
+                    "Zemer · Apple Music", "Apple Music menandai teks ini tanpa sinkronisasi; timestamp tidak dibuat.",
+                    false, 0, "plain", 0L) : null;
+        }
         String lrc = response.optString("lrc", "");
-        if (!lrc.trim().isEmpty()) {
-            LyricsResult result = zemerResult(track, lrc, "apple");
+        if ("Line".equalsIgnoreCase(replyType) && !lrc.trim().isEmpty()) {
+            LyricsResult result = zemerResult(track, lrc, "apple", null);
             if (result != null) return result;
         }
         String ttml = response.optString("ttmlContent", "");
-        if (!ttml.trim().isEmpty()) {
+        if ("Line".equalsIgnoreCase(replyType) && !ttml.trim().isEmpty()) {
             List<TimedLine> lines = parseTtmlLyrics(ttml);
-            if (!lines.isEmpty()) {
+            if (lines.size() >= 4) {
                 String synced = toLrc(lines);
                 if (!synced.isEmpty()) {
                     return new LyricsResult(track.title, track.artist, synced, "", track.durationMs,
-                            "Zemer · Apple Music", "TTML Apple Music ditautkan oleh resolver Zemer.",
+                            "Zemer · Apple Music", "Timestamp baris berasal dari TTML Apple Music.",
                             false, 0, "provider", 0L, lines);
                 }
             }
         }
-        return zemerResult(track, response.optString("plain", ""), "apple");
+        return countNonEmptyLines(plain) >= 4
+                ? new LyricsResult(track.title, track.artist, "", plain, track.durationMs,
+                "Zemer · Apple Music", "Apple Music menyediakan teks tanpa timestamp.",
+                false, 0, "plain", 0L) : null;
     }
 
     private static LyricsResult zemerJkaraokeResult(MusicTrack track, String body,
