@@ -77,6 +77,21 @@ public final class MusicCatalogRepository {
         return results;
     }
 
+    public static List<MusicTrack> searchCcMixter(String query) throws Exception {
+        List<MusicTrack> results = new ArrayList<>();
+        Exception lastError = null;
+        for (String variant : queryVariants(query, 2)) {
+            try {
+                addUnique(results, CcMixterSource.search(variant, 30), 50);
+            } catch (Exception error) {
+                lastError = error;
+                Log.w(TAG, "ccMixter query variant failed.", error);
+            }
+        }
+        if (results.isEmpty() && lastError != null) throw lastError;
+        return results;
+    }
+
     public static List<MusicTrack> searchJamendo(String query) throws Exception {
         List<MusicTrack> results = new ArrayList<>();
         if (!JamendoSource.isConfigured()) return results;
