@@ -77,7 +77,7 @@ public final class LyricsSource {
         List<TimedLine> lines = new ArrayList<>();
         if (source == null || source.trim().isEmpty()) return lines;
 
-        String[] rawLines = source.replace("\\r", "").split("\\n");
+        String[] rawLines = source.replace("\r", "").split("\n");
         for (String raw : rawLines) {
             Matcher matcher = TIMESTAMP.matcher(raw);
             List<Long> timestamps = new ArrayList<>();
