@@ -1965,11 +1965,44 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void openExternalUrl(String address) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(address)));
-        } catch (Exception error) {
-            toast("Tautan tidak dapat dibuka di perangkat ini.");
+        openOfficialUrl(address, "Sumber ARYANZZ Music", "", "", 0L);
+    }
+
+    private void openOfficialUrl(String address, String title, String artist,
+                                 String album, long durationMs) {
+        if (!InAppOfficialPlayerActivity.isAllowedUrl(address)) {
+            toast("Tautan ini tidak didukung oleh pemutar internal ARYANZZ.");
+            return;
         }
+        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, title == null ? "" : title);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, artist == null ? "" : artist);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_ALBUM, album == null ? "" : album);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_DURATION_MS, Math.max(0L, durationMs));
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SHOW_LYRICS, false);
+        startActivity(intent);
+    }
+
+    private void openOfficialPlayer(MusicTrack track) {
+        if (track == null) return;
+        String address = InAppOfficialPlayerActivity.resolveTrackUrl(
+                track.source, track.sourceUrl, track.id);
+        if (address.isEmpty() && InAppOfficialPlayerActivity.isAllowedUrl(track.sourceUrl)) {
+            address = track.sourceUrl;
+        }
+        if (address.isEmpty()) {
+            showTrackSourceInfo(track);
+            return;
+        }
+        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, track.title);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, track.artist);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_ALBUM, track.album);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_DURATION_MS, track.durationMs);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SHOW_LYRICS, true);
+        startActivity(intent);
     }
 
     private void showTrackSourceInfo(MusicTrack track) {
@@ -2008,7 +2041,7 @@ public final class MainActivity extends ComponentActivity {
         if ("apple_catalog".equals(track.source)) {
             details.append("\n\nPreview Apple Music berdurasi sekitar 30 detik sengaja tidak diputar sebagai pengganti lagu penuh. ARYANZZ mencari versi penuh yang cocok dari sumber stream lain; jika tidak tersedia, gunakan layanan resmi.");
         }
-        details.append(" Jika katalog tidak menyediakan stream, gunakan tombol Buka layanan resmi. Akses lagu penuh mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
+        details.append(" Jika katalog tidak menyediakan stream langsung, pemutar resmi dibuka di dalam ARYANZZ. Akses lagu penuh tetap mengikuti akun, langganan, wilayah, dan ketentuan penyedia.");
         if ("youtube_music".equals(track.source)) {
             details.append(" Untuk pemutaran penuh, gunakan pemutar YouTube Music resmi. Untuk pemutaran langsung di ARYANZZ, pilih versi yang tersedia dari Audius atau katalog berlisensi terbuka.");
         }
@@ -2018,7 +2051,9 @@ public final class MainActivity extends ComponentActivity {
                 .setMessage(details.toString())
                 .setNegativeButton("Tutup", null);
         if (track.sourceUrl != null && track.sourceUrl.startsWith("https://")) {
-            dialog.setPositiveButton("Buka layanan resmi", (ignored, which) -> openExternalUrl(track.sourceUrl));
+            dialog.setPositiveButton("Buka di ARYANZZ", (ignored, which) ->
+                    openOfficialUrl(track.sourceUrl, track.title, track.artist,
+                            track.album, track.durationMs));
         }
         dialog.show();
     }
