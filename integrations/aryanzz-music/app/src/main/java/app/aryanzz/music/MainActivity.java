@@ -128,6 +128,7 @@ public final class MainActivity extends ComponentActivity {
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
     private int searchGeneration = 0;
+    private int playbackLookupGeneration = 0;
     private boolean trendingLoadComplete = false;
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
@@ -319,6 +320,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showPage(String target) {
         if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
+        if (!"now".equals(target)) playbackLookupGeneration++;
         page = target;
         pageHost.removeAllViews();
         main.removeCallbacks(progressTick);
@@ -1034,6 +1036,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        playbackLookupGeneration++;
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
         } else if ("youtube_music".equals(track.source)
@@ -1088,12 +1091,14 @@ public final class MainActivity extends ComponentActivity {
 
     private void playFullLengthAlternative(MusicTrack catalogueTrack) {
         if (catalogueTrack == null) return;
+        final int lookupId = ++playbackLookupGeneration;
         toast("Mencari stream langsung yang cocok…");
         try {
             playbackLookupIo.execute(() -> {
                 MusicTrack fullLengthMatch = findDirectStreamAlternative(catalogueTrack);
                 main.post(() -> {
-                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || lookupId != playbackLookupGeneration) return;
                     if (fullLengthMatch != null && !fullLengthMatch.playableUrl().isEmpty()) {
                         trackIndex.put(fullLengthMatch.key(), fullLengthMatch);
                         playTrack(fullLengthMatch, Collections.singletonList(fullLengthMatch));
@@ -1143,6 +1148,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
+        final int lookupId = ++playbackLookupGeneration;
         toast("Mencari stream langsung untuk lagu chart…");
         try {
             playbackLookupIo.execute(() -> {
@@ -1169,7 +1175,8 @@ public final class MainActivity extends ComponentActivity {
                 MusicTrack finalDirectMatch = directMatch;
                 MusicTrack finalOfficialMatch = officialMatch;
                 main.post(() -> {
-                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || lookupId != playbackLookupGeneration) return;
                     if (finalDirectMatch != null && !finalDirectMatch.playableUrl().isEmpty()) {
                         trackIndex.put(finalDirectMatch.key(), finalDirectMatch);
                         playTrack(finalDirectMatch, Collections.singletonList(finalDirectMatch));
@@ -2637,6 +2644,7 @@ public final class MainActivity extends ComponentActivity {
     protected void onDestroy() {
         activityDestroyed = true;
         searchGeneration++;
+        playbackLookupGeneration++;
         cancelSearchTasks();
         main.removeCallbacks(progressTick);
         if (controller != null) controller.removeListener(playerListener);
