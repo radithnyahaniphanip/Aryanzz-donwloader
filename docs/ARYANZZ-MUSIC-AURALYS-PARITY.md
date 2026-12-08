@@ -37,7 +37,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Lyrics | Multiple providers (LRCLIB, Better Lyrics, LyricsPlus, KuGou, YouTube Music), synced/plain lyrics | Partial | LRCLIB and AI verification exist; provider adapters remain |
 | Lyrics tools | Translation, romanization, karaoke/studio layout, share lyrics as image | Partial | Synchronized display exists; translation/romanization/studio/export remain |
 | Recognition | Ambient music recognition, recognition history, quick-settings tile and widget | Partial | Ambient recognition exists; recognition history/tile/widget remain |
-| Listening analytics | Play counts, listening time, top songs/artists/albums, Recap stories and share cards | Missing | Current history is a short recent list, not an analytics ledger |
+| Listening analytics | Play counts, listening time, top songs/artists/albums, Recap stories and share cards | Partial | Background play events, all-time/30-day totals, top-five lists and text sharing are implemented; visual story cards remain |
 | Social listening | Listen Together rooms, join requests, suggestions, block list, synchronized volume | Missing | Current settings item is informational only; a dedicated backend is required |
 | Discord | Rich Presence, OAuth connection and activity configuration | Missing / Restricted | Do not copy user-token Gateway behavior; only implement a supported authorization route if Discord permits it |
 | Last.fm | Scrobbling, delay and minimum-duration settings | Missing | Requires Last.fm API credentials and user authorization |
@@ -50,7 +50,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 
 ## Implementation order
 
-1. **Local data portability and library foundations:** backup/restore and basic CSV/M3U import/export are implemented; next are durable play events, listening stats and recap.
+1. **Local data portability and library foundations:** backup/restore, basic CSV/M3U import/export, background play-time tracking, top lists and text recap are implemented; next are visual recap stories and deeper library metadata.
 2. **Playback parity:** persistent queue/shuffle, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
 3. **Content:** RSS podcasts, offline downloads for authorized sources, multi-provider lyrics, translation/romanization and lyrics sharing.
 4. **Integrations and Android surfaces:** Last.fm, a first-party Listen Together backend, Android Auto, home-screen widgets and optional Dynamic Island-style overlay.
