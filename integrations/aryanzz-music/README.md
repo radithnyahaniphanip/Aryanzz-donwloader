@@ -60,9 +60,11 @@ Feature-branch workflows upload a preview/QA artifact only. A verified main-bran
 
 ### Playback availability
 
-YouTube Music catalogue search and collection browsing are separate from playback. Direct audio extraction is intentionally disabled. YouTube Music and Apple Music catalogue-only results open their official provider player inside ARYANZZ; the app does not extract, proxy, or download provider audio. Provider pages and the cross-platform search shortcuts use an HTTPS host allowlist and remain inside the app instead of launching the external browser. Full playback is still controlled by the provider's account, subscription, DRM, region, and WebView support.
+Every playable online track in the search results is routed through ARYANZZ's in-app player. Audius, Openverse, Internet Archive and Wikimedia Commons direct audio URLs use the native Media3 player; common audio MIME types are inferred and provider CDN redirects are supported. The app does not turn catalogue pages or arbitrary web pages into fake audio streams.
 
-For native in-app playback, listeners can select a matching Audius, Openverse, Internet Archive or Wikimedia Commons stream. Internet Archive entries must have a declared compatible Creative Commons or Public Domain license and a public audio file. Local audio and supported Audius/open-license streams remain playable in ARYANZZ.
+YouTube Music, Apple Music and Shazam are discovery/catalogue sources, not direct audio-file APIs. When a user selects one of these results, ARYANZZ first searches Audius, Openverse, Internet Archive and Wikimedia Commons for an exact title/artist match and plays a valid match natively. If no direct match is available, YouTube Music or Apple Music uses its official player inside ARYANZZ. The app does not extract, proxy, or download DRM-protected provider audio. Full playback remains subject to provider account, subscription, region, DRM and embedded-player support. No generic Spotify/SoundCloud/TikTok website-search shortcuts are presented as playable tracks.
+
+Internet Archive entries must have a declared compatible Creative Commons or Public Domain license and a public audio file. Openverse and Wikimedia Commons retain the supplied license and attribution metadata. Local audio uses Android's document picker and the native player.
 
 ### Artwork and lyrics
 
