@@ -3073,7 +3073,8 @@ public final class MainActivity extends ComponentActivity {
                     List<MusicTrack> candidates = fetchAudius(
                             "/tracks/search?query=" + Uri.encode(query)
                                     + "&limit=30&sort_method=relevant");
-                    selected = findSameTitleAudiusTrack(chartTrack, candidates);
+                    MusicTrack match = findSameTitleAudiusTrack(chartTrack, candidates);
+                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
                 } catch (Exception error) {
                     Log.w(TAG, "Audius chart match unavailable.", error);
                 }
@@ -3081,8 +3082,9 @@ public final class MainActivity extends ComponentActivity {
             for (String query : queries) {
                 if (selected != null) break;
                 try {
-                    selected = findSameTitleOpenverseTrack(
+                    MusicTrack match = findSameTitleOpenverseTrack(
                             chartTrack, OpenverseSource.search(query, 20));
+                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
                 } catch (Exception error) {
                     Log.w(TAG, "Openverse chart match unavailable.", error);
                 }
@@ -3090,8 +3092,9 @@ public final class MainActivity extends ComponentActivity {
             for (String query : queries) {
                 if (selected != null) break;
                 try {
-                    selected = findSameTitleArchiveTrack(
+                    MusicTrack match = findSameTitleArchiveTrack(
                             chartTrack, ArchiveSource.search(query, 12));
+                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
                 } catch (Exception error) {
                     Log.w(TAG, "Internet Archive chart match unavailable.", error);
                 }
@@ -3099,8 +3102,9 @@ public final class MainActivity extends ComponentActivity {
             for (String query : queries) {
                 if (selected != null) break;
                 try {
-                    selected = findSameTitleCommonsTrack(
+                    MusicTrack match = findSameTitleCommonsTrack(
                             chartTrack, WikimediaSource.search(query, 12));
+                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
                 } catch (Exception error) {
                     Log.w(TAG, "Wikimedia chart match unavailable.", error);
                 }
@@ -3268,9 +3272,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void publishTrending(List<MusicTrack> incoming, AtomicInteger completedSources) {
+        List<MusicTrack> verifiedIncoming = MusicAudioUrlVerifier.filterVerified(incoming);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
-            if (incoming != null) for (MusicTrack track : incoming) {
+            if (verifiedIncoming != null) for (MusicTrack track : verifiedIncoming) {
                 if (!isNativePlayableTrack(track)) continue;
                 boolean exists = false;
                 for (MusicTrack current : trending) if (current.key().equals(track.key())) { exists = true; break; }
@@ -3303,9 +3308,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void publishDjMixes(List<MusicTrack> incoming, AtomicInteger completedSources) {
+        List<MusicTrack> verifiedIncoming = MusicAudioUrlVerifier.filterVerified(incoming);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
-            if (incoming != null) for (MusicTrack track : incoming) {
+            if (verifiedIncoming != null) for (MusicTrack track : verifiedIncoming) {
                 if (!isNativePlayableTrack(track)) continue;
                 boolean exists = false;
                 for (MusicTrack current : djMixes) if (current.key().equals(track.key())) { exists = true; break; }
@@ -3398,17 +3404,18 @@ public final class MainActivity extends ComponentActivity {
 
     private void publishSearchResults(int requestId, List<MusicTrack> tracks,
                                        List<MusicCollection> collections, int[] completedSources) {
+        List<MusicTrack> verifiedTracks = MusicAudioUrlVerifier.filterVerified(tracks);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
             int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
-            boolean hasIncomingResults = (tracks != null && !tracks.isEmpty())
+            boolean hasIncomingResults = (verifiedTracks != null && !verifiedTracks.isEmpty())
                     || (collections != null && !collections.isEmpty());
             boolean autoScrollToResults = "search".equals(page)
                     && hasIncomingResults && !searchResultsAutoScrolled;
             if (autoScrollToResults) searchResultsAutoScrolled = true;
-            if (tracks != null) {
-                for (MusicTrack track : tracks) {
+            if (verifiedTracks != null) {
+                for (MusicTrack track : verifiedTracks) {
                     if (track == null) continue;
                     if (!isDisplayableTrack(track)) continue;
                     boolean exists = false;
