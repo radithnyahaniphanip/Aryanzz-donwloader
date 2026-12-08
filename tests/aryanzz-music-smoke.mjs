@@ -963,7 +963,7 @@ assert.ok(nativePlayFlow.includes("controller.setMediaItems(mediaItems, selected
   && nativePlayFlow.includes('showPage("now")'),
   "Tapping a playable song must start Media3 and open Now Playing inside ARYANZZ.");
 assert.ok(chartResolveFlow.includes("playTrack(playable, Collections.singletonList(playable))")
-  && chartResolveFlow.includes("Tidak ada pengalihan ke aplikasi atau website lain.")
+  && chartResolveFlow.includes("tidak ada pengalihan ke aplikasi atau website lain")
   && !chartResolveFlow.includes("startActivity("),
   "Metadata-only chart results may only resolve to native streams and must never launch an external player.");
 assert.ok(lyricsLookupFlow.includes("LyricsSource.findWithProviders(track, getEnabledLyricsProviders())")
