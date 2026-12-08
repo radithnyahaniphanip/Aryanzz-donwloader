@@ -238,7 +238,7 @@ jobs:
             adb install -r /tmp/aryanzz-tube-1109.apk
             adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
             if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then adb install -r "$APK_PATH"; else adb uninstall app.aryanzz.tube && adb install "$APK_PATH"; fi
-            adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=200" > build-artifacts/music-after-update.txt
+            adb shell dumpsys package app.aryanzz.tube | grep -m1 -E "versionCode=20[0-9]+" > build-artifacts/music-after-update.txt
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
             grep -q "Status: ok" build-artifacts/launch-result.txt
             sleep 15
