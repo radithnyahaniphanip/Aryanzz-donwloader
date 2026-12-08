@@ -242,7 +242,7 @@ public final class LyricsSource {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
         if (providerOrder != null && providerOrder.isEmpty()) return null;
         List<String> order = providerOrder == null
-                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix")
+                ? java.util.Arrays.asList("BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix", "YouTubeSubtitle")
                 : providerOrder;
         Exception lastFailure = null;
         LyricsResult bestResult = null;
@@ -262,6 +262,8 @@ public final class LyricsSource {
                     result = findLyricsPlus(track);
                 } else if ("paxsenix".equals(normalized)) {
                     result = findPaxsenixLyrics(track);
+                } else if ("youtubesubtitle".equals(normalized)) {
+                    result = findYouTubeSubtitleLyrics(track);
                 } else {
                     continue;
                 }
@@ -545,6 +547,119 @@ public final class LyricsSource {
                     false, 0, "plain", 0L);
         }
         return null;
+    }
+
+    private static LyricsResult findYouTubeSubtitleLyrics(MusicTrack track) throws Exception {
+        String videoId = "";
+        if ("youtube_music".equals(track.source)
+                && track.id != null && track.id.matches("[A-Za-z0-9_-]{11}")) {
+            videoId = track.id;
+        } else {
+            List<MusicTrack> candidates = YouTubeMusicSource.searchSongs(
+                    (track.title + " " + track.artist).trim(), 16);
+            for (MusicTrack candidate : candidates) {
+                if (candidate == null || candidate.id == null
+                        || !candidate.id.matches("[A-Za-z0-9_-]{11}")) continue;
+                if (!normalizeLyricsMetadata(candidate.title).equals(normalizeLyricsMetadata(track.title))
+                        || !normalizeLyricsMetadata(candidate.artist).equals(normalizeLyricsMetadata(track.artist))) continue;
+                if (track.durationMs > 0L && candidate.durationMs > 0L
+                        && Math.abs(track.durationMs - candidate.durationMs) > 12000L) continue;
+                videoId = candidate.id;
+                break;
+            }
+        }
+        if (videoId.isEmpty()) return null;
+
+        JSONObject player = YouTubeMusicSource.getPlayerResponse(videoId);
+        JSONObject captions = player.optJSONObject("captions");
+        JSONObject trackList = captions == null ? null
+                : captions.optJSONObject("playerCaptionsTracklistRenderer");
+        JSONArray advertised = trackList == null ? null : trackList.optJSONArray("captionTracks");
+        if (advertised == null || advertised.length() == 0) return null;
+
+        JSONObject selected = null;
+        for (int i = 0; i < advertised.length(); i++) {
+            JSONObject candidate = advertised.optJSONObject(i);
+            if (candidate == null) continue;
+            String language = candidate.optString("languageCode", "").toLowerCase(Locale.ROOT);
+            String kind = candidate.optString("kind", "");
+            if (!"asr".equalsIgnoreCase(kind) && language.startsWith("id")) {
+                selected = candidate;
+                break;
+            }
+            if (selected == null && !"asr".equalsIgnoreCase(kind)) selected = candidate;
+        }
+        if (selected == null) selected = advertised.optJSONObject(0);
+        if (selected == null) return null;
+        String baseUrl = selected.optString("baseUrl", "");
+        if (baseUrl.trim().isEmpty() || !baseUrl.startsWith("https://")) return null;
+        Uri captionsUrl = Uri.parse(baseUrl).buildUpon()
+                .appendQueryParameter("fmt", "json3").build();
+        String body = fetchExternalLyricsBody(captionsUrl.toString());
+        if (body == null) return null;
+
+        JSONArray events = new JSONObject(body).optJSONArray("events");
+        if (events == null) return null;
+        List<TimedLine> lines = new ArrayList<>();
+        for (int i = 0; i < events.length(); i++) {
+            JSONObject event = events.optJSONObject(i);
+            if (event == null) continue;
+            long start = event.optLong("tStartMs", -1L);
+            if (start < 0L) continue;
+            long duration = Math.max(0L, event.optLong("dDurationMs", 0L));
+            JSONArray segments = event.optJSONArray("segs");
+            if (segments == null || segments.length() == 0 || segments.length() > 256) continue;
+
+            boolean hasWordOffsets = false;
+            for (int j = 0; j < segments.length(); j++) {
+                JSONObject segment = segments.optJSONObject(j);
+                if (segment != null && segment.optLong("tOffsetMs", 0L) > 0L) {
+                    hasWordOffsets = true;
+                    break;
+                }
+            }
+            StringBuilder lineText = new StringBuilder();
+            List<TimedWord> words = new ArrayList<>();
+            for (int j = 0; j < segments.length(); j++) {
+                JSONObject segment = segments.optJSONObject(j);
+                if (segment == null) continue;
+                String value = segment.optString("utf8", "");
+                if (lineText.length() + value.length() > 4096) break;
+                lineText.append(value);
+                if (hasWordOffsets && !value.trim().isEmpty()) {
+                    long offset = Math.max(0L, segment.optLong("tOffsetMs", 0L));
+                    long nextOffset = -1L;
+                    for (int k = j + 1; k < segments.length(); k++) {
+                        JSONObject next = segments.optJSONObject(k);
+                        if (next != null && next.optLong("tOffsetMs", 0L) > offset) {
+                            nextOffset = next.optLong("tOffsetMs", 0L);
+                            break;
+                        }
+                    }
+                    long wordStart = start + offset;
+                    long wordEnd = nextOffset > offset ? start + nextOffset
+                            : duration > 0L ? start + duration : -1L;
+                    String wordText = value.replace('\n', ' ').trim();
+                    if (!wordText.isEmpty() && !wordText.equals("♪") && !wordText.equals("♫")) {
+                        words.add(new TimedWord(wordStart, wordEnd, wordText));
+                    }
+                }
+            }
+            String clean = lineText.toString().replace('\n', ' ')
+                    .replace("♪", "").replace("♫", "")
+                    .replaceAll("\\s+", " ").trim();
+            if (!clean.isEmpty()) {
+                lines.add(new TimedLine(start, duration > 0L ? start + duration : -1L,
+                        clean, words));
+            }
+        }
+        if (lines.isEmpty()) return null;
+        Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
+        String synced = toLrc(lines);
+        return new LyricsResult(track.title, track.artist, synced, "", track.durationMs,
+                "YouTube Subtitle",
+                "Subtitle diambil dari video YouTube Music yang judul, artis, dan durasinya cocok.",
+                false, 0, "provider", 0L, lines);
     }
 
     private static List<TimedLine> parsePaxsenixContent(JSONArray content) {
