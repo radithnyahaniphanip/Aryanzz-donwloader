@@ -51,6 +51,7 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - Application ID: `app.aryanzz.tube` (preserved to support in-place updates from the existing ARYANZZ Tube installation).
 - Namespace: `app.aryanzz.music`.
 - Native playback engine: AndroidX Media3 ExoPlayer and MediaSessionService.
+- Optional app lock uses a salted PBKDF2 PIN hash and re-locks when the app returns from the background. PIN material is excluded from JSON backups. This is an access lock, not encryption of local music files or library data.
 - Provider catalogue metadata is discovery-only unless a provider grants an authorized full-playback integration.
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
 - Android QA workflow: `.github/workflows/aryanzz-music-android.yml`.
