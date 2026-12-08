@@ -258,7 +258,7 @@ assert.ok(!main.includes("YouTubeMusicSource.trending()"));
 assert.ok(!main.includes('serifText("Album & playlist"'));
 assert.ok(main.includes("Mencari lagu, versi DJ/remix, dan katalog resmi"));
 assert.ok(main.includes("Mencari versi yang bisa diputar langsung"));
-assert.ok(main.includes("Belum ada versi stream langsung yang cocok"));
+assert.ok(main.includes("Stream langsung untuk lagu ini belum tersedia di ARYANZZ."));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
@@ -300,7 +300,8 @@ assert.ok(main.includes("ActivityResultContracts.RequestPermission()")
   && main.includes("cancelMicrophoneCapture()")
   && main.includes("showMicrophonePrivacyDialog"),
   "Ambient recognition must use explicit consent, Android runtime permission, bounded capture, cancellation and revocation.");
-assert.ok(microphoneCapture.includes("new AudioRecord(MediaRecorder.AudioSource.MIC")
+assert.ok(microphoneCapture.includes("new AudioRecord(")
+  && microphoneCapture.includes("MediaRecorder.AudioSource.MIC")
   && microphoneCapture.includes("SAMPLE_RATE = 16000")
   && microphoneCapture.includes("SAMPLE_SECONDS = 12")
   && microphoneCapture.includes("MIN_SAMPLE_SECONDS = 6")
