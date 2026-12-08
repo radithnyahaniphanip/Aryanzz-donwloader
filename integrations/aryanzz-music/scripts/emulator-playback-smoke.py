@@ -104,7 +104,7 @@ wait_for_node(text_fragment="Tambah audio langsung", timeout=15)
 fields = [
     ("Judul lagu", "ARYANZZ_QA_SAMPLE"),
     ("Nama artis", "Audius_Playback_Test"),
-    ("URL file audio langsung (MP3, M4A, OGG, FLAC, WAV)", STREAM_URL),
+    ("URL audio langsung HTTPS", STREAM_URL),
 ]
 for hint, value in fields:
     root = dump_ui()
