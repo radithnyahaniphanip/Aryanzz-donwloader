@@ -153,6 +153,8 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
+    private final List<String> searchHistory = new ArrayList<>();
+    private final Map<String, String> manualLyrics = new HashMap<>();
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
@@ -167,6 +169,7 @@ public final class MainActivity extends ComponentActivity {
     private String miniArtworkKey = "";
     private String page = "home";
     private String searchQuery = "";
+    private boolean saveSearchHistory = true;
     private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
@@ -512,6 +515,7 @@ public final class MainActivity extends ComponentActivity {
         lyricsAutoScroll = prefs.getBoolean("lyrics_auto_scroll", true);
         lyricsTapToSeek = prefs.getBoolean("lyrics_tap_to_seek", true);
         lyricsAutoOpen = prefs.getBoolean("lyrics_auto_open", true);
+        saveSearchHistory = prefs.getBoolean("save_search_history", true);
         playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
         playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
         bassBoostLevel = Math.max(0, Math.min(100, prefs.getInt("audio_bass_boost", 0)));
@@ -537,6 +541,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_auto_scroll", lyricsAutoScroll)
                 .putBoolean("lyrics_tap_to_seek", lyricsTapToSeek)
                 .putBoolean("lyrics_auto_open", lyricsAutoOpen)
+                .putBoolean("save_search_history", saveSearchHistory)
                 .putFloat("playback_speed", playbackSpeed)
                 .putBoolean("playback_pitch_lock", playbackPitchLock)
                 .putInt("audio_bass_boost", bassBoostLevel)
@@ -1032,6 +1037,26 @@ public final class MainActivity extends ComponentActivity {
 
         addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
+            if (!searchHistory.isEmpty()) {
+                addSection(view, "Pencarian terakhir", "Hapus", this::clearSearchHistory);
+                HorizontalScrollView recentSearchScroll = new HorizontalScrollView(this);
+                recentSearchScroll.setHorizontalScrollBarEnabled(false);
+                LinearLayout recentSearchRow = row();
+                for (String recentQuery : searchHistory) {
+                    TextView chip = pill(recentQuery, PANEL, TEXT);
+                    chip.setTextSize(10);
+                    chip.setMaxWidth(dp(220));
+                    chip.setBackground(outlined(PANEL, LINE, 14));
+                    LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(40));
+                    chipParams.setMargins(0, 0, dp(7), 0);
+                    recentSearchRow.addView(chip, chipParams);
+                    chip.setOnClickListener(v -> searchPreset(recentQuery));
+                }
+                recentSearchScroll.addView(recentSearchRow);
+                LinearLayout.LayoutParams recentParams = new LinearLayout.LayoutParams(-1, dp(44));
+                recentParams.setMargins(0, 0, 0, dp(8));
+                view.addView(recentSearchScroll, recentParams);
+            }
             view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
@@ -1337,11 +1362,12 @@ public final class MainActivity extends ComponentActivity {
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "⇧", "Cadangan & Pemulihan",
                 "Ekspor atau pulihkan pustaka dan pengaturan", this::showBackupRestoreDialog);
+        addProfileAction(view, "⌕", "Riwayat pencarian", saveSearchHistory ? "Simpan maksimal 10 pencarian terakhir" : "Penyimpanan riwayat nonaktif", this::showSearchHistorySettingsDialog);
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
         addProfileAction(view, "◉", "Pengenalan lagu sekitar", "Mikrofon · maksimum 12 detik · persetujuan dapat dicabut", this::showMicrophonePrivacyDialog);
-        addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);
+        addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);
         addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
                 checkForMusicUpdate(false));
         addProfileAction(view, "◈", "Tentang", "ARYANZZ Music", () ->
@@ -2144,7 +2170,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showPlayerMoreDialog() {
         String[] actions = {"Favorit", "Tambah ke playlist", "Info sumber", "Kecepatan",
-                "Volume", "Equalizer"};
+                "Volume", "Equalizer", "Lirik manual"};
         new AlertDialog.Builder(this)
                 .setTitle("Kontrol pemutar")
                 .setItems(actions, (dialog, which) -> {
@@ -2156,6 +2182,7 @@ public final class MainActivity extends ComponentActivity {
                         case 3: showPlaybackSpeedDialog(); break;
                         case 4: showVolumeDialog(); break;
                         case 5: showEqualizer(); break;
+                        case 6: showManualLyricsDialog(currentTrack); break;
                         default: break;
                     }
                 })
@@ -2598,6 +2625,13 @@ public final class MainActivity extends ComponentActivity {
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
+        String normalizedQuery = query.trim();
+        if (saveSearchHistory) {
+            searchHistory.removeIf(item -> item.equalsIgnoreCase(normalizedQuery));
+            searchHistory.add(0, normalizedQuery);
+            while (searchHistory.size() > 10) searchHistory.remove(searchHistory.size() - 1);
+            persistStore();
+        }
         final int requestId = ++searchGeneration;
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
@@ -3847,23 +3881,109 @@ public final class MainActivity extends ComponentActivity {
 
     private void showLyrics() {
         if (currentTrack == null) {
-            toast("Putar lagu terlebih dahulu.");
+            toast("Pilih lagu terlebih dahulu.");
             return;
         }
         MusicTrack track = currentTrack;
-        if (!isNativePlayableTrack(track)) {
-            toast("AI Lyrics hanya dapat membaca audio yang sedang diputar di pemutar ARYANZZ.");
+        boolean hasManual = manualLyrics.containsKey(track.key())
+                && !manualLyrics.get(track.key()).trim().isEmpty();
+        String[] actions = hasManual
+                ? new String[]{"Lihat / edit lirik manual", "AI Lyrics · sinkronisasi audio"}
+                : new String[]{"Tulis lirik manual", "AI Lyrics · sinkronisasi audio"};
+        new AlertDialog.Builder(this).setTitle("Lirik · " + track.title)
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) {
+                        showManualLyricsDialog(track);
+                    } else {
+                        if (!isNativePlayableTrack(track)) {
+                            toast("AI Lyrics hanya dapat membaca audio yang sedang diputar di pemutar ARYANZZ.");
+                            return;
+                        }
+                        if (controller == null || !controller.isPlaying()) {
+                            toast("Putar lagu terlebih dahulu untuk memulai AI Lyrics.");
+                            return;
+                        }
+                        if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
+                            toast("AI sedang menganalisis lagu yang sedang diputar.");
+                            return;
+                        }
+                        requestAiLyricsFallback(track);
+                    }
+                }).show();
+    }
+
+    private void showManualLyricsDialog(MusicTrack track) {
+        if (track == null) {
+            toast("Pilih lagu terlebih dahulu.");
             return;
         }
-        if (controller == null || !controller.isPlaying()) {
-            toast("Putar lagu terlebih dahulu untuk memulai AI Lyrics.");
-            return;
-        }
-        if (aiListeningDialog != null && aiListeningDialog.isShowing()) {
-            toast("AI sedang menganalisis lagu yang sedang diputar.");
-            return;
-        }
-        requestAiLyricsFallback(track);
+        String key = track.key();
+        String existing = manualLyrics.getOrDefault(key, "");
+        EditText editor = field("Tulis atau tempel lirik di sini…");
+        editor.setSingleLine(false);
+        editor.setMinLines(8);
+        editor.setGravity(Gravity.TOP | Gravity.START);
+        editor.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        editor.setText(existing);
+        ScrollView editorScroll = new ScrollView(this);
+        editorScroll.setFillViewport(true);
+        editorScroll.addView(editor);
+        LinearLayout content = column();
+        content.setPadding(dp(8), dp(6), dp(8), dp(4));
+        content.addView(text("Lirik manual disimpan di perangkat. Timestamp tidak dibuat otomatis.", 10, MUTED, false));
+        content.addView(editorScroll, new LinearLayout.LayoutParams(-1, dp(250)));
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("Lirik manual · " + track.title)
+                .setView(content)
+                .setPositiveButton("Simpan", null)
+                .setNegativeButton("Tutup", null);
+        if (!existing.isEmpty()) builder.setNeutralButton("Hapus", null);
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+                String value = editor.getText().toString().trim();
+                if (value.isEmpty()) {
+                    toast("Lirik kosong. Gunakan Hapus untuk menghapus lirik tersimpan.");
+                    return;
+                }
+                manualLyrics.put(key, value);
+                persistStore();
+                dialog.dismiss();
+                toast("Lirik manual disimpan.");
+            });
+            if (!existing.isEmpty()) {
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
+                    manualLyrics.remove(key);
+                    persistStore();
+                    dialog.dismiss();
+                    toast("Lirik manual dihapus.");
+                });
+            }
+        });
+        dialog.show();
+    }
+
+    private void showSearchHistorySettingsDialog() {
+        boolean[] checked = {saveSearchHistory};
+        new AlertDialog.Builder(this).setTitle("Riwayat pencarian")
+                .setMessage("ARYANZZ menyimpan maksimal 10 pencarian terakhir secara lokal.")
+                .setMultiChoiceItems(new String[]{"Simpan riwayat pencarian"}, checked,
+                        (dialog, which, enabled) -> {
+                            saveSearchHistory = enabled;
+                            persistAppearance();
+                        })
+                .setNeutralButton("Hapus riwayat", (dialog, which) -> clearSearchHistory())
+                .setPositiveButton("Selesai", (dialog, which) -> showPage("settings"))
+                .show();
+    }
+
+    private void clearSearchHistory() {
+        searchHistory.clear();
+        persistStore();
+        if ("search".equals(page)) showPage("search");
+        toast("Riwayat pencarian dihapus.");
     }
 
     private void requestAiLyricsFallback(MusicTrack track) {
@@ -4438,7 +4558,8 @@ public final class MainActivity extends ComponentActivity {
             actionParams.setMargins(dp(3), 0, dp(3), 0);
             actions.addView(action, actionParams);
         }
-        lyricsAction.setOnClickListener(v -> toast("Lirik sedang ditampilkan."));
+        lyricsAction.setText("LIRIK MANUAL");
+        lyricsAction.setOnClickListener(v -> showManualLyricsDialog(track));
         queueAction.setOnClickListener(v -> showQueueDialog());
         shareAction.setOnClickListener(v -> {
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
@@ -4874,6 +4995,20 @@ public final class MainActivity extends ComponentActivity {
                 MusicTrack t = MusicTrack.fromJson(recent.optJSONObject(i));
                 if (t != null) { history.add(t); trackIndex.put(t.key(), t); }
             }
+            JSONArray searches = root.optJSONArray("searchHistory");
+            if (searches != null) for (int i = 0; i < searches.length() && searchHistory.size() < 10; i++) {
+                String query = searches.optString(i, "").trim();
+                if (!query.isEmpty() && !searchHistory.contains(query)) searchHistory.add(query);
+            }
+            JSONObject savedLyrics = root.optJSONObject("manualLyrics");
+            if (savedLyrics != null) {
+                JSONArray lyricKeys = savedLyrics.names();
+                if (lyricKeys != null) for (int i = 0; i < lyricKeys.length(); i++) {
+                    String key = lyricKeys.optString(i);
+                    String value = savedLyrics.optString(key, "").trim();
+                    if (!key.isEmpty() && !value.isEmpty()) manualLyrics.put(key, value);
+                }
+            }
             JSONObject lists = root.optJSONObject("playlists");
             if (lists != null) {
                 JSONArray names = lists.names();
@@ -4897,6 +5032,12 @@ public final class MainActivity extends ComponentActivity {
             for (String id : favorites) liked.put(id);
             JSONArray recent = new JSONArray();
             for (MusicTrack t : history) recent.put(t.toJson());
+            JSONArray searches = new JSONArray();
+            for (String query : searchHistory) searches.put(query);
+            JSONObject savedLyrics = new JSONObject();
+            for (Map.Entry<String, String> entry : manualLyrics.entrySet()) {
+                savedLyrics.put(entry.getKey(), entry.getValue());
+            }
             JSONObject lists = new JSONObject();
             for (Map.Entry<String, ArrayList<String>> entry : playlists.entrySet()) {
                 JSONArray ids = new JSONArray();
@@ -4906,6 +5047,8 @@ public final class MainActivity extends ComponentActivity {
             root.put("library", tracks);
             root.put("favorites", liked);
             root.put("history", recent);
+            root.put("searchHistory", searches);
+            root.put("manualLyrics", savedLyrics);
             root.put("playlists", lists);
             getSharedPreferences(PREFS, MODE_PRIVATE).edit().putString("store", root.toString()).apply();
         } catch (Exception ignored) {}
