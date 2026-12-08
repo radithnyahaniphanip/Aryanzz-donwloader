@@ -1154,12 +1154,23 @@ public final class MainActivity extends ComponentActivity {
                 {"Minang", "lagu Minang"},
                 {"Batak", "lagu Batak"},
                 {"Sunda", "lagu Sunda"},
+                {"Pop Sunda", "pop Sunda"},
+                {"Tarling", "tarling Cirebon"},
+                {"Jaipongan", "jaipongan"},
+                {"Keroncong", "keroncong Indonesia"},
+                {"Gamelan Jawa", "gamelan Jawa"},
+                {"Lagu Bali", "lagu Bali"},
+                {"Lagu Bugis", "lagu Bugis"},
+                {"Lagu Aceh", "lagu Aceh"},
                 {"DJ Remix", "DJ remix"},
                 {"DJ Viral", "DJ viral remix Indonesia"},
                 {"DJ TikTok Indonesia", "DJ TikTok viral Indonesia"},
                 {"DJ Indonesia", "DJ Indonesia remix"},
                 {"DJ Jawa", "DJ Jawa remix"},
                 {"DJ Minang", "DJ Minang remix"},
+                {"DJ Sholawat", "DJ sholawat remix"},
+                {"DJ Tarling", "DJ tarling remix"},
+                {"DJ Melayu", "DJ Melayu remix"},
                 {"DJ Koplo", "DJ koplo remix"},
                 {"DJ Set", "DJ set"},
                 {"DJ Mashup", "DJ mashup"},
@@ -2827,7 +2838,8 @@ public final class MainActivity extends ComponentActivity {
             try { result.addAll(WikimediaSource.search("electronic music", 8)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia popular music unavailable.", error); }
             String[] indonesiaQueries = {"lagu Indonesia viral", "pop Indonesia", "dangdut koplo",
-                    "sholawat Indonesia", "campursari", "lagu TikTok Indonesia"};
+                    "sholawat Indonesia", "campursari", "lagu TikTok Indonesia",
+                    "pop Sunda", "tarling Cirebon", "keroncong Indonesia", "gamelan Jawa"};
             for (String query : indonesiaQueries) {
                 try {
                     result.addAll(fetchAudius("/tracks/search?query=" + Uri.encode(query)
@@ -3053,7 +3065,9 @@ public final class MainActivity extends ComponentActivity {
                 "funkot remix",
                 "breakbeat jedag jedug",
                 "sholawat remix",
-                "campursari remix"
+                "campursari remix",
+                "DJ tarling remix",
+                "DJ Melayu remix"
         };
         Set<String> seen = new HashSet<>();
         for (String variant : variants) {
