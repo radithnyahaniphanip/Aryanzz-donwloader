@@ -102,7 +102,14 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
 
         if (("apple_catalog".equals(kind) || "official_url".equals(kind))
                 && isDomain(host, "music.apple.com")) {
-            return uri.buildUpon().authority("embed.music.apple.com").build().toString();
+            List<String> appleParts = uri.getPathSegments();
+            boolean isTrackOrCollection = appleParts.contains("album")
+                    || appleParts.contains("song") || appleParts.contains("playlist")
+                    || appleParts.contains("station");
+            if ("apple_catalog".equals(kind) || isTrackOrCollection) {
+                return uri.buildUpon().authority("embed.music.apple.com").build().toString();
+            }
+            return cleanUrl;
         }
 
         if ("official_url".equals(kind)) {
@@ -125,7 +132,10 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             }
 
             if (isDomain(host, "soundcloud.com")) {
-                if (host.startsWith("w.")) return cleanUrl;
+                if (host.startsWith("w.") || parts.size() < 2
+                        || "search".equals(parts.get(0)) || "discover".equals(parts.get(0))) {
+                    return cleanUrl;
+                }
                 return "https://w.soundcloud.com/player/?url=" + Uri.encode(cleanUrl)
                         + "&auto_play=true&hide_related=true&show_comments=false&visual=true";
             }
@@ -248,7 +258,15 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         String id = uri.getQueryParameter("v");
         if (id == null || !VIDEO_ID.matcher(id).matches()) return "";
         return "https://www.youtube-nocookie.com/embed/" + id
-                + "?playsinline=1&controls=1&rel=0";
+                + "?autoplay=1&playsinline=1&controls=1&rel=0";
+    }
+
+    private static String embeddedPlayerForNavigation(Uri uri) {
+        if (uri == null) return "";
+        if (isYouTubeWatch(uri)) return embedFromWatch(uri);
+        String original = uri.toString();
+        String resolved = resolveTrackUrl("official_url", original, "");
+        return !resolved.isEmpty() && !resolved.equals(original) ? resolved : "";
     }
 
     @Override
@@ -337,10 +355,12 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri uri = request.getUrl();
-                if (request.isForMainFrame() && isYouTubeWatch(uri)) {
-                    String embed = embedFromWatch(uri);
-                    if (!embed.isEmpty()) view.loadUrl(embed);
-                    return true;
+                if (request.isForMainFrame()) {
+                    String embed = embeddedPlayerForNavigation(uri);
+                    if (!embed.isEmpty()) {
+                        view.loadUrl(embed);
+                        return true;
+                    }
                 }
                 return !isAllowedUrl(uri == null ? "" : uri.toString());
             }
@@ -348,9 +368,9 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
                 Uri uri = Uri.parse(url);
-                if (isYouTubeWatch(uri)) {
-                    String embed = embedFromWatch(uri);
-                    if (!embed.isEmpty()) view.loadUrl(embed);
+                String embed = embeddedPlayerForNavigation(uri);
+                if (!embed.isEmpty()) {
+                    view.loadUrl(embed);
                     return true;
                 }
                 return !isAllowedUrl(url);
