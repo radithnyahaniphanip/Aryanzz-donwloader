@@ -17,11 +17,13 @@ assert.ok(!track.includes("aryanzz-ytmusic://")&&track.includes("return streamUr
   "Only an explicit playable stream URL may enter the native audio player.");
 assert.ok(!service.includes("ResolvingDataSource")&&!service.includes("resolveStream"),
   "The native playback service must not resolve unofficial YouTube stream URLs.");
-assert.ok(main.includes("openOfficialPlayer(track)")
+assert.ok(main.includes("playFullLengthAlternative(track)")
+  && main.includes("findDirectStreamAlternative")
+  && main.includes("openOfficialPlayer(catalogueTrack)")
   && main.includes("InAppOfficialPlayerActivity.resolveTrackUrl")
   && !main.includes("openExternalUrl(track.sourceUrl)")
   && player.includes("youtube-nocookie.com/embed/")
   && player.includes("playsinline=1&controls=1&rel=0"),
-  "Catalogue-only YouTube Music tracks must use the official embedded player inside ARYANZZ, not an external app or browser.");
+  "YouTube Music selections must try direct native streams first, then use the official embedded player inside ARYANZZ.");
 
 console.log("PASS YouTube Music catalogue discovery and official playback handoff; direct stream extraction is disabled.");
