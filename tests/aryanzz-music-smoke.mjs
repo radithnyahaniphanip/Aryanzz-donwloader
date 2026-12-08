@@ -312,6 +312,15 @@ assert.ok(main.includes('TextView lyrics = pill("LIRIK", PANEL, accentColor);')
   "Now Playing must expose the synchronized lyrics action.");
 assert.ok(main.includes("clearLegacyImportedLyrics"));
 assert.ok(main.includes("ai_lyrics_audio_consent"));
+assert.ok(main.includes("music_recognition_consent_decided")
+  && main.includes("music_recognition_audio_consent")
+  && main.includes("Lanjut tanpa AudD")
+  && main.includes("Izinkan AudD")
+  && main.includes("Cabut izin AudD"),
+  "AudD song recognition must require a separate, revocable opt-in from the existing AI Lyrics audio consent.");
+assert.ok(main.includes("final boolean identifySong = recognitionAllowed && !alreadyFingerprintMatched")
+  && main.includes("if (typed.statusCode == 404 && recognitionAllowed"),
+  "Audio must never be sent to AudD without the separate recognition consent, and AudD retries must stop when declined.");
 assert.ok(main.includes('addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);'));
 assert.doesNotMatch(main, /lyricsPicker|openLyricsPicker|importLyricsFromUri|Impor LRC\/TXT/);
 assert.ok(audioCapture.includes("implements AudioProcessor"));
