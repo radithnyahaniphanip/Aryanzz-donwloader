@@ -865,7 +865,7 @@ assert.ok(manifest.includes(".PodcastActivity")
   && main.includes("new Intent(this, PodcastActivity.class)"),
   "Podcast RSS must be reachable from Home and Library.");
 assert.ok(main.includes("PodcastStore.loadTracks(this)")
-  && main.includes("PodcastStore.findTrack(this, item.mediaId)")
+  && main.includes("PodcastStore.findTrack(MainActivity.this, item.mediaId)")
   && main.includes('"podcast".equals(source)')
   && main.includes('"podcast".equals(track.source)'),
   "Podcast tracks must be recognized by the shared Media3 queue and excluded from automatic music lyrics.");

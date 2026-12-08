@@ -256,7 +256,7 @@ public final class MainActivity extends ComponentActivity {
             if (item != null) {
                 MusicTrack match = trackIndex.get(item.mediaId);
                 if (match == null) {
-                    match = PodcastStore.findTrack(this, item.mediaId);
+                    match = PodcastStore.findTrack(MainActivity.this, item.mediaId);
                     if (match != null) trackIndex.put(match.key(), match);
                 }
                 if (match != null) {
