@@ -955,6 +955,8 @@ public final class MainActivity extends ComponentActivity {
                     || "apple_catalog".equals(track.source)
                     || "shazam_chart".equals(track.source)) {
                 playbackLabel = "CARI STREAM LANGSUNG DI ARYANZZ";
+            } else if ("official_url".equals(track.source)) {
+                playbackLabel = "PEMUTAR RESMI DI DALAM ARYANZZ";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
