@@ -851,6 +851,28 @@ assert.ok(main.includes("PlaylistInterchange.exportM3u"));
 assert.ok(main.includes("PlaylistInterchange.exportCsv"));
 assert.ok(main.includes("Impor playlist CSV / M3U"));
 assert.ok(statsStore.includes("recordPlayStarted"));
+assert.ok(statsStore.includes("getRecentlyPlayed")
+  && statsStore.includes("lastPlayedAt")
+  && statsStore.includes("mediaId"),
+  "Played must expose a stable media key, play count and recency for a full in-app played list.");
+assert.ok(main.includes('{"◷", "Played", "history"}')
+  && main.includes('"Recently Played"')
+  && main.includes('private LinearLayout buildHistoryPage()')
+  && main.includes("MusicStatsStore.getRecentlyPlayed(this, 500)")
+  && main.includes("500) history.remove"),
+  "Music navigation must include Played, Home must show recently played, and playback history must retain up to 500 unique tracks.");
+assert.ok(main.includes('"× Played"')
+  && main.includes('addTrackRows(view, visible, visible.size(), playedStats)')
+  && main.includes("MusicStatsStore.TrackStat playedStat"),
+  "Played must display per-track play counts alongside the native playable history list.");
+assert.ok(main.includes("if (isPlaying) {")
+  && main.includes("addHistory(currentTrack)")
+  && !main.includes("controller.play();\n        addHistory(track);"),
+  "History should be recorded only after Media3 confirms playback, not when a stream merely gets queued.");
+assert.ok(!main.includes("Intent.ACTION_VIEW")
+  && !main.includes("Intent.parseUri(")
+  && !main.includes("new WebView"),
+  "Music playback and lyrics must stay inside ARYANZZ Music instead of redirecting to a website or another app.");
 assert.ok(statsStore.includes("recordListeningTime"));
 assert.ok(statsStore.includes("last30DaysMs"));
 assert.ok(statsStore.includes("topArtists"));

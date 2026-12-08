@@ -133,7 +133,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean showPlaylistsShelf = true;
     private boolean showChartsShelf = true;
     private boolean showDjShelf = true;
-    private String historyFilter = "local";
+    private String historyFilter = "all";
     private static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "ARYANZZMusic";
     private static final int AI_LYRICS_SAMPLE_SECONDS = 15;
@@ -292,7 +292,13 @@ public final class MainActivity extends ComponentActivity {
             updateMiniPlayer();
             updateNowPlayButton();
             updatePlaybackAnimations();
-            if (isPlaying) maybeStartAutomaticAiLyrics(currentTrack);
+            if (isPlaying) {
+                if (currentTrack != null && (history.isEmpty()
+                        || !history.get(0).key().equals(currentTrack.key()))) {
+                    addHistory(currentTrack);
+                }
+                maybeStartAutomaticAiLyrics(currentTrack);
+            }
         }
 
         @Override
@@ -492,7 +498,7 @@ public final class MainActivity extends ComponentActivity {
         headerTitle.setIncludeFontPadding(false);
         header.addView(headerTitle, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout headerActions = row();
-        addHeaderAction(headerActions, "◷", "Riwayat", () -> showPage("history"));
+        addHeaderAction(headerActions, "◷", "Played", () -> showPage("history"));
         addHeaderAction(headerActions, "▥", "Equalizer", this::showEqualizer);
         addHeaderAction(headerActions, "♧", "Playlist", () -> showPage("playlists"));
         addHeaderAction(headerActions, "⚙", "Pengaturan", () -> showPage("settings"));
@@ -562,7 +568,8 @@ public final class MainActivity extends ComponentActivity {
         String[][] nav = {
                 {"⌂", "Beranda", "home"},
                 {"⌕", "Cari", "search"},
-                {"▤", "Pustaka", "library"}
+                {"♫", "Music", "library"},
+                {"◷", "Played", "history"}
         };
         for (String[] item : nav) {
             LinearLayout cell = column();
@@ -704,9 +711,9 @@ public final class MainActivity extends ComponentActivity {
         }
         if (headerTitle != null) {
             String title = "search".equals(target) ? "Cari"
-                    : "library".equals(target) ? "Pustaka"
-                    : "playlists".equals(target) ? "Pustaka"
-                    : "history".equals(target) ? "Riwayat"
+                    : "library".equals(target) ? "Music"
+                    : "playlists".equals(target) ? "Music"
+                    : "history".equals(target) ? "Played"
                     : "stats".equals(target) ? "Statistik"
                     : "settings".equals(target) ? "Pengaturan"
                     : "now".equals(target) ? "Sedang diputar" : "Beranda";
@@ -801,6 +808,17 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(podcasts, podcastParams);
         podcasts.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
         installPressFeedback(podcasts);
+
+        List<MusicTrack> recentlyPlayed = new ArrayList<>();
+        for (MusicTrack track : history) {
+            if (isNativePlayableTrack(track) && recentlyPlayed.size() < 12) {
+                recentlyPlayed.add(track);
+            }
+        }
+        if (!recentlyPlayed.isEmpty()) {
+            addSection(pageView, "Recently Played", "Played", () -> showPage("history"));
+            addTrackShelf(pageView, recentlyPlayed);
+        }
 
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
@@ -1343,7 +1361,7 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildLibraryPage() {
         LinearLayout view = column();
-        view.addView(serifText("Pustaka", 28, TEXT, true));
+        view.addView(serifText("Music", 28, TEXT, true));
 
         LinearLayout actions = row();
         TextView addMp3 = pill("＋ Tambah musik", accentColor, Color.rgb(25, 21, 18));
@@ -1412,36 +1430,83 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildHistoryPage() {
         LinearLayout view = column();
-        view.addView(serifText("Riwayat", 28, TEXT, false));
-        TextView subtitle = text("Lagu yang terakhir kamu dengarkan", 12, MUTED, false);
+        view.addView(serifText("Played", 28, TEXT, false));
+        MusicStatsStore.Summary summary = MusicStatsStore.getSummary(this);
+        TextView subtitle = text(summary.totalPlays + " pemutaran · "
+                + formatListeningTime(summary.totalMs) + " waktu dengar", 12, MUTED, false);
         subtitle.setPadding(0, dp(3), 0, dp(12));
         view.addView(subtitle);
 
+        TextView recap = text("Statistik & Recap  →", 11, accentColor, true);
+        recap.setPadding(0, 0, 0, dp(12));
+        recap.setOnClickListener(v -> showPage("stats"));
+        view.addView(recap);
+
         LinearLayout tabs = row();
+        TextView all = pill("Semua", "all".equals(historyFilter) ? accentColor : PANEL,
+                "all".equals(historyFilter) ? Color.rgb(25, 21, 18) : TEXT);
         TextView local = pill("Lokal", "local".equals(historyFilter) ? accentColor : PANEL,
                 "local".equals(historyFilter) ? Color.rgb(25, 21, 18) : TEXT);
         TextView online = pill("Online", "online".equals(historyFilter) ? accentColor : PANEL,
                 "online".equals(historyFilter) ? Color.rgb(25, 21, 18) : TEXT);
-        tabs.addView(local, new LinearLayout.LayoutParams(0, dp(42), 1));
+        tabs.addView(all, new LinearLayout.LayoutParams(0, dp(42), 1));
+        LinearLayout.LayoutParams localParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+        localParams.setMargins(dp(6), 0, 0, 0);
+        tabs.addView(local, localParams);
         LinearLayout.LayoutParams onlineParams = new LinearLayout.LayoutParams(0, dp(42), 1);
-        onlineParams.setMargins(dp(8), 0, 0, 0);
+        onlineParams.setMargins(dp(6), 0, 0, 0);
         tabs.addView(online, onlineParams);
         LinearLayout.LayoutParams tabsParams = new LinearLayout.LayoutParams(-1, -2);
         tabsParams.setMargins(0, 0, 0, dp(13));
         view.addView(tabs, tabsParams);
+        all.setOnClickListener(v -> { historyFilter = "all"; showPage("history"); });
         local.setOnClickListener(v -> { historyFilter = "local"; showPage("history"); });
         online.setOnClickListener(v -> { historyFilter = "online"; showPage("history"); });
 
+        List<MusicStatsStore.TrackStat> played = MusicStatsStore.getRecentlyPlayed(this, 500);
+        Map<String, MusicStatsStore.TrackStat> playedStats = new HashMap<>();
+        List<MusicStatsStore.TrackStat> statsOnly = new ArrayList<>();
         List<MusicTrack> visible = new ArrayList<>();
-        for (MusicTrack track : history) {
-            boolean isLocal = "local".equalsIgnoreCase(track.source);
-            if (("local".equals(historyFilter) && isLocal)
-                    || ("online".equals(historyFilter) && !isLocal)) visible.add(track);
+        Set<String> included = new HashSet<>();
+        for (MusicStatsStore.TrackStat stat : played) {
+            if (stat == null || stat.mediaId == null || stat.mediaId.isEmpty()) continue;
+            playedStats.put(stat.mediaId, stat);
+            MusicTrack track = trackIndex.get(stat.mediaId);
+            boolean isLocal = stat.mediaId.startsWith("local:")
+                    || stat.mediaId.startsWith("offline:");
+            boolean matches = "all".equals(historyFilter)
+                    || ("local".equals(historyFilter) && isLocal)
+                    || ("online".equals(historyFilter) && !isLocal);
+            if (!matches) continue;
+            if (track != null && isDisplayableTrack(track) && included.add(track.key())) {
+                visible.add(track);
+            } else if (track == null) {
+                statsOnly.add(stat);
+            }
         }
-        if (visible.isEmpty()) {
-            view.addView(emptyCard("Belum ada riwayat untuk kategori ini."));
+
+        // Preserve older history snapshots that predate the listening ledger.
+        for (MusicTrack track : history) {
+            if (track == null || !included.add(track.key())) continue;
+            boolean isLocal = "local".equalsIgnoreCase(track.source)
+                    || "offline".equalsIgnoreCase(track.source);
+            boolean matches = "all".equals(historyFilter)
+                    || ("local".equals(historyFilter) && isLocal)
+                    || ("online".equals(historyFilter) && !isLocal);
+            if (matches && isDisplayableTrack(track)) visible.add(track);
+        }
+
+        if (visible.isEmpty() && statsOnly.isEmpty()) {
+            view.addView(emptyCard("Lagu yang benar-benar mulai diputar akan muncul di sini."));
         } else {
-            addTrackRows(view, visible, visible.size());
+            if (!visible.isEmpty()) addTrackRows(view, visible, visible.size(), playedStats);
+            if (!statsOnly.isEmpty()) {
+                addSection(view, "Data pemutaran tersimpan", "", null);
+                for (MusicStatsStore.TrackStat stat : statsOnly) {
+                    addStatsRow(view, stat.title, stat.artist, stat.listenedMs,
+                            stat.plays + " pemutaran");
+                }
+            }
         }
         return view;
     }
@@ -1548,6 +1613,11 @@ public final class MainActivity extends ComponentActivity {
         recentParams.setMargins(0, 0, 0, dp(16));
         view.addView(recentCard, recentParams);
 
+        TextView playedLink = text("Lihat semua Played  →", 11, accentColor, true);
+        playedLink.setPadding(0, 0, 0, dp(14));
+        playedLink.setOnClickListener(v -> showPage("history"));
+        view.addView(playedLink);
+
         view.addView(serifText("Lagu teratas", 21, TEXT, false));
         if (summary.topSongs.isEmpty()) {
             view.addView(emptyCard("Statistik akan muncul setelah musik diputar melalui ARYANZZ Music."));
@@ -1653,7 +1723,7 @@ public final class MainActivity extends ComponentActivity {
                 isPinEnabled() ? "Aktif · PIN saat aplikasi dibuka" : "Nonaktif · PIN 4–8 digit",
                 this::showPinSettingsDialog);
         addProfileAction(view, "⌕", "Riwayat pencarian", saveSearchHistory ? "Simpan maksimal 10 pencarian terakhir" : "Penyimpanan riwayat nonaktif", this::showSearchHistorySettingsDialog);
-        addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
+        addProfileAction(view, "◷", "Played", "Semua pemutaran, riwayat lokal dan online", () -> showPage("history"));
         addProfileAction(view, "▥", "Statistik & Recap",
                 "Waktu dengar · lagu, artis, dan album teratas", () -> showPage("stats"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
@@ -2772,6 +2842,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit) {
+        addTrackRows(target, tracks, limit, null);
+    }
+
+    private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit,
+                              Map<String, MusicStatsStore.TrackStat> playedStats) {
         List<MusicTrack> queue = new ArrayList<>();
         for (MusicTrack track : tracks) {
             if (isDisplayableTrack(track)) queue.add(track);
@@ -2794,6 +2869,11 @@ public final class MainActivity extends ComponentActivity {
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
             if ("apple_catalog".equals(track.source) || "shazam_chart".equals(track.source)) {
                 details += " · katalog saja — mencari stream langsung di ARYANZZ";
+            }
+            MusicStatsStore.TrackStat playedStat = playedStats == null
+                    ? null : playedStats.get(track.key());
+            if (playedStat != null && playedStat.plays > 0) {
+                details += " · " + playedStat.plays + "× Played";
             }
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(1);
@@ -3433,7 +3513,6 @@ public final class MainActivity extends ComponentActivity {
         controller.prepare();
         applyPlaybackParameters();
         controller.play();
-        addHistory(track);
         showPage("now");
     }
 
@@ -3654,9 +3733,9 @@ public final class MainActivity extends ComponentActivity {
     private void updateNavigation() {
         if (bottomNav == null) return;
         String active = "now".equals(page) ? "home"
-                : ("playlists".equals(page) || "history".equals(page) || "settings".equals(page)
-                ? "library" : page);
-        String[] pages = {"home", "search", "library"};
+                : ("playlists".equals(page) || "settings".equals(page) ? "library"
+                : "stats".equals(page) ? "history" : page);
+        String[] pages = {"home", "search", "library", "history"};
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
@@ -4150,7 +4229,7 @@ public final class MainActivity extends ComponentActivity {
         trackIndex.put(track.key(), track);
         history.removeIf(item -> item.key().equals(track.key()));
         history.add(0, track);
-        while (history.size() > 30) history.remove(history.size() - 1);
+        while (history.size() > 500) history.remove(history.size() - 1);
         persistStore();
         if (!recommendationSeedArtist().equals(recommendationArtistSeed)) loadRecommendations();
     }

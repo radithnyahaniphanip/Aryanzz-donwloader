@@ -28,6 +28,7 @@ public final class MusicStatsStore {
     private static final Object LOCK = new Object();
 
     public static final class TrackStat {
+        public final String mediaId;
         public final String title;
         public final String artist;
         public final String album;
@@ -35,8 +36,9 @@ public final class MusicStatsStore {
         public final long listenedMs;
         public final long lastPlayedAt;
 
-        TrackStat(String title, String artist, String album, int plays,
+        TrackStat(String mediaId, String title, String artist, String album, int plays,
                   long listenedMs, long lastPlayedAt) {
+            this.mediaId = mediaId == null ? "" : mediaId;
             this.title = title;
             this.artist = artist;
             this.album = album;
@@ -166,7 +168,7 @@ public final class MusicStatsStore {
                 int plays = Math.max(0, item.optInt("plays", 0));
                 long listenedMs = Math.max(0L, item.optLong("listenedMs", 0L));
                 long lastPlayedAt = Math.max(0L, item.optLong("lastPlayedAt", 0L));
-                tracks.add(new TrackStat(title, artist, album, plays, listenedMs, lastPlayedAt));
+                tracks.add(new TrackStat(key, title, artist, album, plays, listenedMs, lastPlayedAt));
                 totalPlays += plays;
                 totalMs += listenedMs;
                 merge(artists, artist, plays, listenedMs);
@@ -198,6 +200,34 @@ public final class MusicStatsStore {
 
         return new Summary(totalPlays, totalMs, recentPlays, recentMs,
                 limitTracks(tracks, 5), limitNamed(topArtists, 5), limitNamed(topAlbums, 5));
+    }
+
+    public static List<TrackStat> getRecentlyPlayed(Context context, int limit) {
+        ArrayList<TrackStat> tracks = new ArrayList<>();
+        if (context == null || limit <= 0) return tracks;
+        JSONObject songs = object(load(context), "songs");
+        JSONArray keys = songs.names();
+        if (keys != null) {
+            for (int i = 0; i < keys.length(); i++) {
+                String key = keys.optString(i, "");
+                JSONObject item = songs.optJSONObject(key);
+                if (item == null) continue;
+                int plays = Math.max(0, item.optInt("plays", 0));
+                if (plays <= 0) continue;
+                tracks.add(new TrackStat(key,
+                        item.optString("title", "Unknown title"),
+                        item.optString("artist", "Unknown artist"),
+                        item.optString("album", ""),
+                        plays,
+                        Math.max(0L, item.optLong("listenedMs", 0L)),
+                        Math.max(0L, item.optLong("lastPlayedAt", 0L))));
+            }
+        }
+        Collections.sort(tracks, Comparator
+                .comparingLong((TrackStat stat) -> stat.lastPlayedAt).reversed()
+                .thenComparing(Comparator.comparingInt((TrackStat stat) -> stat.plays).reversed()));
+        int count = Math.min(1000, limit);
+        return new ArrayList<>(tracks.subList(0, Math.min(count, tracks.size())));
     }
 
     private static JSONObject load(Context context) {
