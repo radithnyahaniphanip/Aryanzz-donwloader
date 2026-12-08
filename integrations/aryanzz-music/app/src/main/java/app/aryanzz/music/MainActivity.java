@@ -2238,18 +2238,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void showAppleCatalogActions(MusicTrack track) {
         if (track == null) return;
-        String query = (track.title + " " + track.artist).trim();
-        new AlertDialog.Builder(this)
-                .setTitle("Cari versi yang bisa diputar")
-                .setMessage("Hasil Apple Music ini hanya berisi metadata katalog, bukan stream audio penuh. ARYANZZ tidak akan membuka aplikasi atau website lain. Cari versi yang tersedia dari sumber audio yang mendukung pemutaran di dalam ARYANZZ.")
-                .setPositiveButton("Cari di ARYANZZ", (dialog, which) -> {
-                    if (query.isEmpty()) return;
-                    searchQuery = query;
-                    showPage("search");
-                    searchAllSources(query);
-                })
-                .setNegativeButton("Tutup", null)
-                .show();
+        // Resolve the metadata entry against authorized native streams; never launch the Apple Music app or site.
+        resolveShazamChartTrack(track);
     }
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {

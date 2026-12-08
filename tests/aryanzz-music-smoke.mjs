@@ -148,7 +148,8 @@ assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(main.includes("AppleMusicSource.search(query.trim(), 40)")
   && main.includes("Metadata Apple Music · bukan stream")
-  && main.includes("showAppleCatalogActions"),
+  && main.includes("showAppleCatalogActions")
+  && main.includes("resolveShazamChartTrack(track);"),
   "Apple catalogue metadata must appear separately from full-track playable results.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(shazam.includes("asDiscoveryTracks"));
