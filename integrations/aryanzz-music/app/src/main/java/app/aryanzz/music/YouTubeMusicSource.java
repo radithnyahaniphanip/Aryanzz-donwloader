@@ -85,6 +85,19 @@ public final class YouTubeMusicSource {
         return tracks;
     }
 
+    /** Fetch caption metadata for an exact YouTube Music video ID; this never requests audio. */
+    public static JSONObject getPlayerResponse(String videoId) throws Exception {
+        if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
+            throw new IOException("Invalid YouTube video ID");
+        }
+        String visitor = getVisitorData();
+        JSONObject body = new JSONObject();
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", visitor));
+        body.put("videoId", videoId);
+        return postJson(ORIGIN + "/youtubei/v1/player?alt=json", body,
+                WEB_AGENT, "67", WEB_VERSION, visitor);
+    }
+
     public static List<MusicTrack> searchSongs(String query, int limit) throws Exception {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new ArrayList<>();
