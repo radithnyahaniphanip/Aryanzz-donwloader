@@ -4452,7 +4452,7 @@ public final class MainActivity extends ComponentActivity {
                         return;
                     }
                     if (automatic) {
-                        requestAiLyricsFallback(track);
+                        requestAiLyricsFallback(track, true);
                         return;
                     }
 
@@ -4552,6 +4552,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void requestAiLyricsFallback(MusicTrack track) {
+        requestAiLyricsFallback(track, false);
+    }
+
+    private void requestAiLyricsFallback(MusicTrack track, boolean automatic) {
         if (track == null || !isNativePlayableTrack(track)
                 || controller == null || !controller.isPlaying()) {
             toast("Putar lagu penuh di pemutar ARYANZZ untuk menggunakan AI Lyrics.");
@@ -4559,7 +4563,7 @@ public final class MainActivity extends ComponentActivity {
         }
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         if (!privacy.getBoolean("ai_lyrics_audio_consent", false)) {
-            showAiLyricsConsentDialog(track, false);
+            showAiLyricsConsentDialog(track, automatic);
             return;
         }
         continueAiLyricsAfterConsent(track);
