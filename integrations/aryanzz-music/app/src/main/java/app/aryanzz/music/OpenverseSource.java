@@ -117,7 +117,7 @@ public final class OpenverseSource {
 
                 tracks.add(new MusicTrack(
                         id, title, creator, "", artwork, mediaUrl,
-                        "openverse", landingUrl, durationMs, false,
+                        "openverse", landingUrl, durationMs, true,
                         provider, license, licenseUrl,
                         item.optString("attribution", "")
                 ));
