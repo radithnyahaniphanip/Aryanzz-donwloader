@@ -3531,7 +3531,15 @@ public final class MainActivity extends ComponentActivity {
         long positionMs = controller == null ? 0L : Math.max(0L, controller.getCurrentPosition());
         long sampleDurationMs = MusicAudioCaptureProcessor.snapshotDurationMs(AI_LYRICS_SAMPLE_SECONDS);
         long sampleStartMs = Math.max(0L, positionMs - sampleDurationMs);
-        aiListeningDialog.setMessage("Memeriksa cuplikan 15 detik: mengenali lagu jika layanan tersedia, lalu mencocokkan vokal dengan lirik…");
+        String recognitionStep;
+        if (identifySong) {
+            recognitionStep = "mengenali lagu melalui AudD, lalu mencocokkan vokal dengan lirik…";
+        } else if (alreadyFingerprintMatched) {
+            recognitionStep = "memverifikasi vokal terhadap lagu yang sudah dikenali…";
+        } else {
+            recognitionStep = "mencocokkan vokal dengan lirik berdasarkan metadata pemutar…";
+        }
+        aiListeningDialog.setMessage("Memeriksa cuplikan 15 detik: " + recognitionStep);
         try {
             io.execute(() -> {
                 MusicTrack lyricsTrack = startingTrack;
@@ -3612,7 +3620,8 @@ public final class MainActivity extends ComponentActivity {
                             // Keep listening and verify the next segment instead of stopping
                             // after the first non-matching 15-second window.
                             retry = true;
-                            if (!aiSongFingerprintMatched && aiSongRecognitionAttempts < 3) {
+                            if (recognitionAllowed && !aiSongFingerprintMatched
+                                    && aiSongRecognitionAttempts < 3) {
                                 message = "Cuplikan vokal belum cocok. AudD akan mencoba cuplikan berikutnya untuk mengenali lagu. "
                                         + message;
                             } else {
