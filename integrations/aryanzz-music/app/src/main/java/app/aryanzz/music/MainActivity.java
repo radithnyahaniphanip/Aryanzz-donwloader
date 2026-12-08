@@ -1210,8 +1210,14 @@ public final class MainActivity extends ComponentActivity {
                 showPage("search");
             });
             view.addView(serifText(selectedCollectionTitle, 24, TEXT, false));
-            if (collectionTracks.isEmpty()) view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
-            else addTrackRows(view, collectionTracks, Math.min(120, collectionTracks.size()));
+            if (collectionTracks.isEmpty()) {
+                view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
+            } else {
+                if (hasDiscoveryMetadataTracks(collectionTracks)) {
+                    view.addView(emptyCard("Chart ini berisi metadata lagu, bukan audio. Ketuk lagu untuk mencari stream yang memang tersedia dan boleh diputar di ARYANZZ. Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
+                }
+                addTrackRows(view, collectionTracks, Math.min(120, collectionTracks.size()), null, true);
+            }
             if (collectionTracks.size() > 120) {
                 view.addView(text("Menampilkan 120 hasil pertama. Gunakan pencarian genre untuk menemukan versi lain.", 11, MUTED, false));
             }
@@ -1253,25 +1259,47 @@ public final class MainActivity extends ComponentActivity {
             if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
         }
 
-        TextView onlineHeading = serifText("Hasil yang bisa diputar di ARYANZZ", 19, TEXT, true);
+        TextView onlineHeading = serifText("Audio yang bisa diputar di ARYANZZ", 19, TEXT, true);
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
         if (displayResults.isEmpty()) {
             String message = searchLoading
-                    ? "Mencari audio, versi DJ/remix, dan katalog resmi…"
+                    ? "Mencari stream audio yang tersedia untuk pemutaran di ARYANZZ…"
                     : catalogResults.isEmpty()
-                    ? "Belum ditemukan audio yang dapat diputar untuk pencarian ini."
-                    : "Audio penuh belum tersedia dari sumber langsung. Metadata katalog ditampilkan terpisah dan tidak dialihkan ke aplikasi atau website lain.";
+                    ? "Belum ditemukan stream audio yang dapat diputar untuk pencarian ini."
+                    : "Belum ada stream audio langsung yang cocok. Hasil katalog metadata tersedia terpisah di bawah dan tidak akan dimasukkan ke antrean.";
             view.addView(emptyCard(message));
         } else {
             addTrackRows(view, displayResults, displayResults.size());
         }
 
         if (!catalogResults.isEmpty()) {
-            view.addView(serifText("Metadata Apple Music · bukan stream", 19, TEXT, true));
-            view.addView(text("Katalog ini belum menyediakan playback penuh di ARYANZZ. Ketuk hasil untuk mencari versi audio yang bisa diputar di dalam aplikasi; tidak ada pengalihan ke aplikasi atau website lain.", 10, MUTED, false));
-            addTrackRows(view, catalogResults, catalogResults.size());
+            TextView catalogToggle = pill(
+                    "Lihat metadata katalog (" + catalogResults.size() + ")", PANEL, TEXT);
+            catalogToggle.setBackground(outlined(PANEL, LINE, 15));
+            catalogToggle.setGravity(Gravity.CENTER_VERTICAL);
+            catalogToggle.setPadding(dp(14), 0, dp(14), 0);
+            LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(-1, dp(44));
+            toggleParams.setMargins(0, dp(12), 0, dp(4));
+            view.addView(catalogToggle, toggleParams);
+
+            LinearLayout catalogPanel = column();
+            catalogPanel.setVisibility(View.GONE);
+            catalogPanel.addView(serifText("Katalog metadata · bukan audio", 17, TEXT, true));
+            catalogPanel.addView(text(
+                    "Daftar ini hanya berisi judul, artis, atau posisi chart. ARYANZZ akan mencoba mencari sumber audio yang diizinkan saat kamu mengetuk lagu. Metadata tidak bisa diputar, tidak masuk antrean, dan tidak membuka aplikasi atau website lain.",
+                    11, MUTED, false));
+            addTrackRows(catalogPanel, catalogResults, catalogResults.size(), null, true);
+            LinearLayout.LayoutParams catalogParams = new LinearLayout.LayoutParams(-1, -2);
+            catalogParams.setMargins(0, dp(4), 0, dp(8));
+            view.addView(catalogPanel, catalogParams);
+            catalogToggle.setOnClickListener(v -> {
+                boolean expand = catalogPanel.getVisibility() != View.VISIBLE;
+                catalogPanel.setVisibility(expand ? View.VISIBLE : View.GONE);
+                catalogToggle.setText((expand ? "Sembunyikan" : "Lihat")
+                        + " metadata katalog (" + catalogResults.size() + ")");
+            });
         }
 
         return view;
@@ -2883,14 +2911,23 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit) {
-        addTrackRows(target, tracks, limit, null);
+        addTrackRows(target, tracks, limit, null, false);
     }
 
     private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit,
                               Map<String, MusicStatsStore.TrackStat> playedStats) {
+        addTrackRows(target, tracks, limit, playedStats, false);
+    }
+
+    private void addTrackRows(LinearLayout target, List<MusicTrack> tracks, int limit,
+                              Map<String, MusicStatsStore.TrackStat> playedStats,
+                              boolean includeDiscoveryMetadata) {
         List<MusicTrack> queue = new ArrayList<>();
         for (MusicTrack track : tracks) {
-            if (isDisplayableTrack(track)) queue.add(track);
+            if (isDisplayableTrack(track)
+                    || (includeDiscoveryMetadata && isDiscoveryMetadataTrack(track))) {
+                queue.add(track);
+            }
         }
         for (int i = 0; i < Math.min(limit, queue.size()); i++) {
             MusicTrack track = queue.get(i);
@@ -2908,8 +2945,8 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
-            if ("apple_catalog".equals(track.source) || "shazam_chart".equals(track.source)) {
-                details += " · katalog saja — mencari stream langsung di ARYANZZ";
+            if (isDiscoveryMetadataTrack(track)) {
+                details += " · metadata saja · ketuk untuk mencari stream";
             }
             MusicStatsStore.TrackStat playedStat = playedStats == null
                     ? null : playedStats.get(track.key());
@@ -2920,7 +2957,7 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
             TextView artist = text(details, 10, MUTED, false);
-            artist.setMaxLines(1);
+            artist.setMaxLines(isDiscoveryMetadataTrack(track) ? 2 : 1);
             meta.addView(title);
             meta.addView(artist);
             // Track rows stay minimal: artwork, title and artist. Source details live in the Info action.
@@ -2931,7 +2968,8 @@ public final class MainActivity extends ComponentActivity {
             more.setOnClickListener(v -> showTrackActionsDialog(track));
             item.setOnClickListener(v -> handleTrackTap(track, queue));
             item.setContentDescription("Lagu: " + track.title + " · Artis: "
-                    + track.artist);
+                    + track.artist + (isDiscoveryMetadataTrack(track)
+                    ? " · metadata katalog, belum tentu dapat diputar" : ""));
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
@@ -3009,11 +3047,22 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private boolean isDiscoveryMetadataTrack(MusicTrack track) {
+        if (track == null) return false;
+        return "apple_catalog".equals(track.source) || "shazam_chart".equals(track.source);
+    }
+
+    private boolean hasDiscoveryMetadataTracks(List<MusicTrack> tracks) {
+        if (tracks == null) return false;
+        for (MusicTrack track : tracks) {
+            if (isDiscoveryMetadataTrack(track)) return true;
+        }
+        return false;
+    }
+
     private boolean isDisplayableTrack(MusicTrack track) {
-        // Metadata-only Apple entries appear separately and are never presented as full streams.
-        return isNativePlayableTrack(track)
-                || (track != null && ("shazam_chart".equals(track.source)
-                || "apple_catalog".equals(track.source)));
+        // The main results list is strictly playable; catalogue-only metadata has its own section.
+        return isNativePlayableTrack(track);
     }
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
@@ -3037,18 +3086,30 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari versi yang bisa diputar langsung…");
+        toast("Mencari stream audio yang cocok di dalam ARYANZZ…");
         io.execute(() -> {
             MusicTrack selected = null;
-            String query = chartTrack.title + " " + chartTrack.artist;
-            try {
-                List<MusicTrack> candidates = fetchAudius(
-                        "/tracks/search?query=" + Uri.encode(query.trim()) + "&limit=30&sort_method=relevant");
-                selected = findSameTitleAudiusTrack(chartTrack, candidates);
-            } catch (Exception error) {
-                Log.w(TAG, "Audius chart match unavailable.", error);
+            List<String> queries = new ArrayList<>();
+            String exactQuery = (chartTrack.title + " " + chartTrack.artist).trim();
+            if (!exactQuery.isEmpty()) queries.add(exactQuery);
+            String titleOnly = chartTrack.title == null ? "" : chartTrack.title.trim();
+            if (!titleOnly.isEmpty() && !titleOnly.equalsIgnoreCase(exactQuery)) {
+                queries.add(titleOnly);
             }
-            if (selected == null) {
+
+            for (String query : queries) {
+                if (selected != null) break;
+                try {
+                    List<MusicTrack> candidates = fetchAudius(
+                            "/tracks/search?query=" + Uri.encode(query)
+                                    + "&limit=30&sort_method=relevant");
+                    selected = findSameTitleAudiusTrack(chartTrack, candidates);
+                } catch (Exception error) {
+                    Log.w(TAG, "Audius chart match unavailable.", error);
+                }
+            }
+            for (String query : queries) {
+                if (selected != null) break;
                 try {
                     selected = findSameTitleOpenverseTrack(
                             chartTrack, OpenverseSource.search(query, 20));
@@ -3056,7 +3117,8 @@ public final class MainActivity extends ComponentActivity {
                     Log.w(TAG, "Openverse chart match unavailable.", error);
                 }
             }
-            if (selected == null) {
+            for (String query : queries) {
+                if (selected != null) break;
                 try {
                     selected = findSameTitleArchiveTrack(
                             chartTrack, ArchiveSource.search(query, 12));
@@ -3064,7 +3126,8 @@ public final class MainActivity extends ComponentActivity {
                     Log.w(TAG, "Internet Archive chart match unavailable.", error);
                 }
             }
-            if (selected == null) {
+            for (String query : queries) {
+                if (selected != null) break;
                 try {
                     selected = findSameTitleCommonsTrack(
                             chartTrack, WikimediaSource.search(query, 12));
@@ -3079,7 +3142,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(playable.key(), playable);
                     playTrack(playable, Collections.singletonList(playable));
                 } else {
-                    toast("Stream langsung untuk lagu ini belum tersedia di ARYANZZ. Tidak ada pengalihan ke aplikasi atau website lain.");
+                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber ARYANZZ. Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
                 }
             });
         });
@@ -3101,7 +3164,7 @@ public final class MainActivity extends ComponentActivity {
                 for (MusicTrack track : result) trackIndex.put(track.key(), track);
                 selectedCollectionTitle = result.isEmpty()
                         ? "Chart Indonesia"
-                        : "Chart Indonesia · pilih lagu untuk mencari stream langsung";
+                        : "Chart Indonesia · katalog metadata";
                 showPage("search");
                 if (result.isEmpty()) toast("Shazam Charts belum dapat dimuat. Coba lagi nanti.");
             });
@@ -3367,7 +3430,7 @@ public final class MainActivity extends ComponentActivity {
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
                     if (track == null) continue;
-                    if ("apple_catalog".equals(track.source)) {
+                    if (isDiscoveryMetadataTrack(track)) {
                         boolean exists = false;
                         for (MusicTrack current : catalogResults) {
                             if (current.key().equals(track.key())) { exists = true; break; }
@@ -3750,13 +3813,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void updateMiniPlayer() {
-        if (controller != null && controller.getCurrentMediaItem() != null) {
-            String key = controller.getCurrentMediaItem().mediaId;
-            MusicTrack track = trackIndex.get(key);
+        MediaItem activeItem = controller == null ? null : controller.getCurrentMediaItem();
+        if (activeItem != null) {
+            MusicTrack track = trackIndex.get(activeItem.mediaId);
             if (track != null) currentTrack = track;
+        } else if (controller != null && controller.getMediaItemCount() == 0) {
+            currentTrack = null;
         }
         if (miniPlayer == null) return;
-        boolean show = currentTrack != null && !"now".equals(page);
+        // A discovery-only row or stale previous selection must never masquerade as active playback.
+        boolean show = activeItem != null && currentTrack != null && !"now".equals(page);
         boolean wasVisible = miniPlayer.getVisibility() == View.VISIBLE;
         miniPlayer.setVisibility(show ? LinearLayout.VISIBLE : LinearLayout.GONE);
         if (show && !wasVisible) animateShellEntrance(miniPlayer, 0L);

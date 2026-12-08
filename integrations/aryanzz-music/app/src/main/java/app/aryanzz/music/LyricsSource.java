@@ -212,8 +212,13 @@ public final class LyricsSource {
                                 : "Layanan katalog lirik sedang tidak tersedia.",
                         retryAfterMillis(connection.getHeaderField("Retry-After")));
             }
+            if (status >= 400 && status < 500) {
+                // Authentication/region/endpoint restrictions disable this provider only.
+                // They must not prevent the remaining lyrics providers from being tried.
+                return null;
+            }
             if (status < 200 || status >= 300) {
-                throw new IOException("Katalog LRCLIB menolak permintaan (HTTP " + status + ").");
+                throw new IOException("Katalog LRCLIB sementara tidak dapat diakses.");
             }
             InputStream stream = connection.getInputStream();
             if (stream == null) throw new IOException("Katalog LRCLIB tidak memberikan respons.");
@@ -290,7 +295,11 @@ public final class LyricsSource {
                     if (quality >= 3) return result;
                 }
             } catch (Exception error) {
-                lastFailure = error;
+                if (!(error instanceof LyricsException)
+                        || ((LyricsException) error).shouldRetry()) {
+                    lastFailure = error;
+                }
+                // Non-retryable provider authorization failures are treated as a miss.
             }
         }
         if (bestResult != null) return bestResult;
@@ -1362,8 +1371,9 @@ public final class LyricsSource {
         connection.setConnectTimeout(8000);
         connection.setReadTimeout(15000);
         connection.setInstanceFollowRedirects(true);
-        connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.0 (lyrics lookup)");
+        connection.setRequestProperty("Accept",
+                "application/json, application/ttml+xml, text/plain, text/html;q=0.9, */*;q=0.8");
+        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.2 (lyrics lookup)");
         try {
             int status = connection.getResponseCode();
             if (status == 404 || status == 204) return null;
@@ -1373,8 +1383,13 @@ public final class LyricsSource {
                                 : "Provider lirik sementara tidak tersedia.",
                         retryAfterMillis(connection.getHeaderField("Retry-After")));
             }
+            if (status >= 400 && status < 500) {
+                // 401/403 and other non-retryable 4xx responses mean this provider is
+                // unavailable for this request; continue to the next configured provider.
+                return null;
+            }
             if (status < 200 || status >= 300) {
-                throw new IOException("Provider lirik menolak permintaan (HTTP " + status + ").");
+                throw new IOException("Provider lirik sementara tidak dapat diakses.");
             }
             InputStream stream = connection.getInputStream();
             if (stream == null) return null;

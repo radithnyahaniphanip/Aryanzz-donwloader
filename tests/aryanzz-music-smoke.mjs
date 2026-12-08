@@ -969,6 +969,50 @@ assert.ok(lyricsLookupFlow.includes("LyricsSource.findWithProviders(track, getEn
   && lyricsLookupFlow.includes("showLyricsDialog(track, finalResult)")
   && lyricsLookupFlow.includes("requestAiLyricsFallback(track, true)"),
   "Playing a track must offer in-app synchronized catalogue lyrics with opt-in AI fallback.");
+
+const discoveryGate = main.slice(
+  main.indexOf("private boolean isDiscoveryMetadataTrack("),
+  main.indexOf("private void handleTrackTap(")
+);
+const searchResultsUi = main.slice(
+  main.indexOf('TextView onlineHeading = serifText("Audio yang bisa diputar di ARYANZZ"'),
+  main.indexOf("return view;", main.indexOf('TextView onlineHeading = serifText("Audio yang bisa diputar di ARYANZZ"'))
+);
+const metadataRouting = main.slice(
+  main.indexOf("private void publishSearchResults("),
+  main.indexOf("private int playbackPriority(")
+);
+const miniPlayerFlow = main.slice(
+  main.indexOf("private void updateMiniPlayer("),
+  main.indexOf("private void updateNavigation(")
+);
+assert.ok(discoveryGate.includes('"apple_catalog"')
+  && discoveryGate.includes('"shazam_chart"')
+  && discoveryGate.includes("return isNativePlayableTrack(track);"),
+  "Apple/Shazam metadata must never be considered playable search results.");
+assert.ok(metadataRouting.includes("if (isDiscoveryMetadataTrack(track))")
+  && metadataRouting.includes("catalogResults.add(track)")
+  && metadataRouting.includes("if (!isDisplayableTrack(track)) continue;"),
+  "Apple/Shazam discovery metadata must be routed to the separate catalogue list.");
+assert.ok(searchResultsUi.includes("Lihat metadata katalog")
+  && searchResultsUi.includes("View.GONE")
+  && searchResultsUi.includes("addTrackRows(catalogPanel, catalogResults, catalogResults.size(), null, true)"),
+  "Discovery metadata must be collapsed by default and not mixed with playable search results.");
+assert.ok(main.includes("artist.setMaxLines(isDiscoveryMetadataTrack(track) ? 2 : 1)"),
+  "Discovery metadata rows must not truncate their source state on narrow screens.");
+assert.ok(miniPlayerFlow.includes("activeItem != null && currentTrack != null")
+  && miniPlayerFlow.includes("controller.getMediaItemCount() == 0"),
+  "The mini-player must represent the active Media3 item and hide stale selections.");
+assert.ok(chartResolveFlow.includes("queries.add(titleOnly)")
+  && chartResolveFlow.includes("findSameTitleAudiusTrack(chartTrack, candidates)")
+  && chartResolveFlow.includes("Stream audio yang sah")
+  && !chartResolveFlow.includes("startActivity("),
+  "Chart resolution must retry a title-only search while retaining exact title/artist matching and native-only playback.");
+assert.ok(lyrics.includes("if (status >= 400 && status < 500) {")
+  && lyrics.includes("Non-retryable provider authorization failures are treated as a miss.")
+  && lyrics.includes("application/ttml+xml")
+  && lyrics.includes("Provider lirik sementara tidak dapat diakses."),
+  "Lyrics provider 401/403 and other non-retryable 4xx responses must not abort the provider chain or leak a raw HTTP error.");
 assert.ok(statsStore.includes("PERSIST_EXECUTOR")
   && statsStore.includes("PERSIST_SCHEDULED")
   && statsStore.includes("MAX_TRACKS = 2000")

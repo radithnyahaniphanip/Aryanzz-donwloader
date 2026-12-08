@@ -101,6 +101,16 @@ This is a non-negotiable product boundary for ARYANZZ Music:
 
 The statistics ledger keeps lifetime aggregate counters while bounding detailed per-track records to 2,000 and daily buckets to 400. Statistics writes are coalesced and committed on a dedicated worker so the playback/main thread does not serialize and write the JSON ledger every five seconds.
 
+## Device QA feedback — 2026-12-09
+
+The first owner-device screenshots exposed three regressions that were not caught by the previous emulator run:
+
+- **Lyrics HTTP 401/403:** non-retryable provider authorization/region responses are now treated as a miss for that provider, not as a fatal lookup error. The ordered provider chain continues; only transient 429/5xx failures are retained as retryable errors. The HTTP Accept header also advertises JSON, TTML, plain text and HTML for the adapters that consume those formats.
+- **Catalogue results shown as playable:** only local/offline/direct-stream providers now qualify for the main playable-results list. Apple Music and Shazam chart rows are routed into a collapsed **Katalog metadata** section; the Indonesia chart collection is explicitly labelled metadata-only. Tapping a metadata row searches the exact title/artist first and title-only second across the supported direct-stream sources, while preserving exact candidate matching.
+- **Stale mini-player state:** the mini-player is now visible only when Media3 has an active media item. A failed metadata-only discovery attempt cannot leave a previous selection looking like the newly selected song.
+
+The device report also reinforces a provider boundary: a commercial track absent from the authorized direct-stream sources cannot be made playable by changing the UI or retrying catalogue metadata. ARYANZZ must keep that track unavailable until an authorized playback route is integrated.
+
 ## Current release gate
 
-The parity branch remains a draft until each feature has implementation-specific tests, Android build/signing checks, emulator validation, and privacy/permission review. A successful build of the existing player is not evidence that the missing Auralys features are complete.
+The parity branch remains a draft until each feature has implementation-specific tests, Android build/signing checks, emulator validation, and privacy/permission review. The owner-device fixes above must pass a new QA APK and be retested on the user's Android device. A successful build of the existing player is not evidence that the remaining Auralys features are complete.
