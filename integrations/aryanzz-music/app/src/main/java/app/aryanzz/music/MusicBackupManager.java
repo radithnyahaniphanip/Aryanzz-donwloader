@@ -194,6 +194,7 @@ public final class MusicBackupManager {
                 || value.contains("auth")
                 || value.contains("consent")
                 || value.contains("api_key")
-                || value.contains("apikey");
+                || value.contains("apikey")
+                || value.contains("pin");
     }
 }
