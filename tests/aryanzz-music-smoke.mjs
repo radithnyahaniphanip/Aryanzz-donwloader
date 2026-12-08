@@ -24,6 +24,7 @@ const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSo
 const microphoneCapture = read("app/src/main/java/app/aryanzz/music/MusicMicrophoneCapture.java");
 const updateManager = read("app/src/main/java/app/aryanzz/music/MusicUpdateManager.java");
 const backup = read("app/src/main/java/app/aryanzz/music/MusicBackupManager.java");
+const pinManager = read("app/src/main/java/app/aryanzz/music/MusicPinManager.java");
 const playlistInterchange = read("app/src/main/java/app/aryanzz/music/PlaylistInterchange.java");
 const privacyPolicy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
@@ -565,6 +566,18 @@ assert.ok(backup.includes("MAX_BACKUP_BYTES"));
 assert.ok(backup.includes("schemaVersion"));
 assert.ok(backup.includes("string_set"));
 assert.ok(backup.includes("isSensitiveKey"));
+assert.ok(backup.includes('value.contains("pin")')
+  && pinManager.includes("PBKDF2WithHmacSHA256")
+  && pinManager.includes("PBKDF2WithHmacSHA1")
+  && pinManager.includes("MessageDigest.isEqual")
+  && pinManager.includes("SecureRandom"),
+  "PIN hashes must be salted, iterated, constant-time verified and excluded from backups.");
+assert.ok(main.includes("private void showPinUnlockIfRequired()")
+  && main.includes("private void showPinSettingsDialog()")
+  && main.includes("app_pin_hash")
+  && main.includes("if (isPinEnabled()) pinUnlocked = false")
+  && main.includes("isPinEnabled() && !pinUnlocked"),
+  "The optional app PIN must lock on launch and when the app returns from background.");
 assert.ok(backup.includes("editor.commit()"));
 assert.ok(main.includes("backupExportLauncher"));
 assert.ok(main.includes("backupImportLauncher"));
