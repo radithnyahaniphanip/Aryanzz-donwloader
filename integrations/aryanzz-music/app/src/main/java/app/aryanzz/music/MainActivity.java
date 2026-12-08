@@ -3165,10 +3165,11 @@ public final class MainActivity extends ComponentActivity {
         if (snapshot == null || snapshot.tracks.isEmpty()) return;
 
         List<MusicTrack> restoredTracks = new ArrayList<>();
+        Set<String> restoredKeys = new HashSet<>();
         int selectedIndex = -1;
         for (int i = 0; i < snapshot.tracks.size(); i++) {
             MusicTrack track = snapshot.tracks.get(i);
-            if (!isNativePlayableTrack(track)) continue;
+            if (!isNativePlayableTrack(track) || !restoredKeys.add(track.key())) continue;
             trackIndex.put(track.key(), track);
             if (i == snapshot.currentIndex) selectedIndex = restoredTracks.size();
             restoredTracks.add(track);
