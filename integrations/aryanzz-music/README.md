@@ -60,7 +60,15 @@ Feature-branch workflows upload a preview/QA artifact only. A verified main-bran
 
 ### Playback availability
 
-YouTube Music catalogue search and collection browsing are separate from playback. Direct audio extraction is intentionally disabled; selecting a catalogue-only result shows its source information and an explicit button to open the official YouTube Music player. For in-app playback, listeners can select a matching Audius, Openverse, Internet Archive or Wikimedia Commons result from the other source results. Internet Archive entries must have a declared compatible Creative Commons or Public Domain license and a public audio file. Local audio and supported Audius/open-license streams remain playable in ARYANZZ.
+YouTube Music catalogue search and collection browsing are separate from playback. Direct audio extraction is intentionally disabled. YouTube Music and Apple Music catalogue-only results open their official provider player inside ARYANZZ; the app does not extract, proxy, or download provider audio. Provider pages and the cross-platform search shortcuts use an HTTPS host allowlist and remain inside the app instead of launching the external browser. Full playback is still controlled by the provider's account, subscription, DRM, region, and WebView support.
+
+For native in-app playback, listeners can select a matching Audius, Openverse, Internet Archive or Wikimedia Commons stream. Internet Archive entries must have a declared compatible Creative Commons or Public Domain license and a public audio file. Local audio and supported Audius/open-license streams remain playable in ARYANZZ.
+
+### Artwork and lyrics
+
+Apple Music RSS chart artwork is read from its nested `artwork.url` template. Shazam CSV chart rows are enriched only when an exact title-and-artist match exists in the Apple Music chart feed; unmatched rows may still use the app's branded fallback cover because Shazam's CSV does not include artwork.
+
+The Now Playing screen looks up lyrics automatically through LRCLIB. LRC timestamps are highlighted against ARYANZZ's native Media3 playback position. When a song plays through an official provider WebView, ARYANZZ can show matching lyrics but cannot read the provider's playback clock, so those lyrics are displayed without automatic time synchronization. Lyrics availability depends on exact title, artist, duration, and provider coverage.
 
 
 ### Production signing
