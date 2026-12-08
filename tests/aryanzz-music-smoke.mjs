@@ -233,16 +233,20 @@ assert.ok(lyrics.includes("findWithAi")
   && lyrics.includes('appendQueryParameter("fingerprintVerified", "true")')
   && lyrics.includes("Math.abs(track.durationMs - candidateMs) > 12000L"),
   "AI lyrics must verify the sung audio against a matching catalogue recording.");
-assert.ok(!main.includes("lookupCatalogLyrics")
-  && !main.includes("catalogLyricsCache")
+assert.ok(main.includes("lookupCatalogLyrics(track, false)")
+  && main.includes("lookupCatalogLyrics(track, true)")
+  && main.includes("LyricsSource.findCatalogLyrics(track)")
   && main.includes("maybeStartAutomaticAiLyrics(match)")
   && main.includes("if (isPlaying) maybeStartAutomaticAiLyrics(currentTrack)")
   && main.includes("AI_LYRICS_SAMPLE_SECONDS = 15")
-  && main.includes("showAiLyricsConsentDialog(track, true)")
+  && main.includes("requestAiLyricsFallback(track)")
+  && main.includes("Lirik belum ditemukan")
+  && main.includes("searchAudiusRemixVariants(query.trim())")
+  && lyrics.includes("official\\\\s+audio")
+  && lyrics.includes("retryAfterMillis(connection.getHeaderField(\"Retry-After\"))")
   && !main.includes("apple_preview")
-  && !main.includes("preview 30 detik")
-  && main.includes("searchAudiusRemixVariants(query.trim())"),
-  "Lyrics must start automatically after consent, verify the audio, and never show metadata-only or preview audio.");
+  && !main.includes("preview 30 detik"),
+  "Lyrics must try a title/artist-matched LRCLIB entry first, then use opt-in audio verification only as a fallback.");
 assert.ok(shazam.includes("topIndonesia"));
 assert.ok(collection.includes("youtube_music_"));
 assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-search chips must not appear in the music player flow.");
@@ -253,6 +257,14 @@ assert.ok(main.includes("completedSources[0] >= 6"));
 assert.ok(main.includes("completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()"));
 assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
+assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
+  && main.includes('{"Lagu Viral Indonesia", "lagu Indonesia viral"}')
+  && main.includes('{"Dangdut Koplo", "dangdut koplo"}')
+  && main.includes('{"Campursari", "campursari Indonesia"}')
+  && main.includes('{"DJ Minang", "DJ Minang remix"}')
+  && main.includes('"sholawat viral remix"')
+  && main.includes('"DJ TikTok viral Indonesia"'),
+  "Search presets and trending discovery must include Indonesian pop, regional genres, viral songs and local DJ/remix variants.");
 assert.ok(main.includes('{"DJ Remix", "DJ remix"}'));
 assert.ok(main.includes('{"DJ Set", "DJ set"}'));
 assert.ok(main.includes('{"DJ Mashup", "DJ mashup"}'));
@@ -317,7 +329,14 @@ assert.ok(!main.includes("InAppOfficialPlayerActivity"));
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
 assert.ok(main.includes('final String generatedKey = "generated:" + requestToken'));
-assert.ok(main.includes("loadArtwork(target, track.artworkUrl, generated, requestToken)"));
+assert.ok(main.includes("loadArtwork(target, track.artworkUrl, generated, requestToken, track)"));
+assert.ok(main.includes("private Bitmap decodeArtwork(InputStream input)"));
+assert.ok(main.includes("MAX_ARTWORK_BYTES = 6 * 1024 * 1024"));
+assert.ok(main.includes("MAX_ARTWORK_DIMENSION = 12000"));
+assert.ok(main.includes("contentType.toLowerCase(Locale.ROOT).startsWith(\"image/\")"));
+assert.ok(main.includes("resolveMissingArtwork(target, sourceTrack, fallback, requestToken)"));
+assert.ok(main.includes("artworkSampleSize(bounds.outWidth, bounds.outHeight)"));
+assert.ok(openverse.includes("secureUrl(item.optString(\"thumbnail\", \"\"))"));
 assert.ok(main.includes("artworkIo.execute(() -> {"));
 assert.ok(main.includes("requestToken.equals(target.getTag())"));
 assert.ok(main.includes("target.getDrawable() == null"));
