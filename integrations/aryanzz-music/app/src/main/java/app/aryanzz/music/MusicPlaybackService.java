@@ -4,10 +4,13 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.common.util.UnstableApi;
 import androidx.media3.datasource.DefaultDataSource;
@@ -54,8 +57,52 @@ public final class MusicPlaybackService extends MediaSessionService {
     }
 
     private final Handler timerHandler = new Handler(Looper.getMainLooper());
+    private final Handler statsHandler = new Handler(Looper.getMainLooper());
     private Runnable sleepTimerRunnable;
     private ExoPlayer player;
+    private String statsMediaId = "";
+    private MediaItem statsCurrentItem;
+    private long statsLastTickElapsedMs = 0L;
+    private final Runnable statsTick = new Runnable() {
+        @Override public void run() {
+            if (player == null || !player.isPlaying()) {
+                flushStatsTime();
+                return;
+            }
+            long now = SystemClock.elapsedRealtime();
+            long delta = statsLastTickElapsedMs > 0L ? now - statsLastTickElapsedMs : 0L;
+            statsLastTickElapsedMs = now;
+            if (delta > 0L && statsCurrentItem != null) {
+                MusicStatsStore.recordListeningTime(MusicPlaybackService.this, statsCurrentItem, delta);
+            }
+            statsHandler.postDelayed(this, 5000L);
+        }
+    };
+    private final Player.Listener statsListener = new Player.Listener() {
+        @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+            if (player != null && player.isPlaying()) beginStatsFor(mediaItem);
+            else if (mediaItem == null) clearStatsTrack();
+        }
+
+        @Override public void onIsPlayingChanged(boolean isPlaying) {
+            if (isPlaying) {
+                beginStatsFor(player == null ? null : player.getCurrentMediaItem());
+                if (statsLastTickElapsedMs == 0L) statsLastTickElapsedMs = SystemClock.elapsedRealtime();
+                statsHandler.removeCallbacks(statsTick);
+                statsHandler.postDelayed(statsTick, 5000L);
+            } else {
+                flushStatsTime();
+                statsHandler.removeCallbacks(statsTick);
+            }
+        }
+
+        @Override public void onPlaybackStateChanged(int playbackState) {
+            if (playbackState == Player.STATE_ENDED) {
+                flushStatsTime();
+                statsHandler.removeCallbacks(statsTick);
+            }
+        }
+    };
     private MediaSession mediaSession;
     private static volatile int audioSessionId = 0;
 
@@ -92,6 +139,7 @@ public final class MusicPlaybackService extends MediaSessionService {
                 .setHandleAudioBecomingNoisy(true)
                 .setMediaSourceFactory(mediaSources)
                 .build();
+        player.addListener(statsListener);
         audioSessionId = player.getAudioSessionId();
         mediaSession = new MediaSession.Builder(this, player).build();
     }
@@ -106,6 +154,40 @@ public final class MusicPlaybackService extends MediaSessionService {
             cancelSleepTimer();
         }
         return result;
+    }
+
+    private void beginStatsFor(MediaItem item) {
+        if (item == null) {
+            clearStatsTrack();
+            return;
+        }
+        String id = item.mediaId == null ? "" : item.mediaId.trim();
+        if (id.isEmpty()) id = String.valueOf(item.mediaMetadata.title) + "|" + item.mediaMetadata.artist;
+        if (id.equals(statsMediaId)) {
+            if (statsLastTickElapsedMs == 0L) statsLastTickElapsedMs = SystemClock.elapsedRealtime();
+            return;
+        }
+        flushStatsTime();
+        statsMediaId = id;
+        statsCurrentItem = item;
+        MusicStatsStore.recordPlayStarted(this, item);
+        statsLastTickElapsedMs = SystemClock.elapsedRealtime();
+    }
+
+    private void flushStatsTime() {
+        if (statsCurrentItem != null && statsLastTickElapsedMs > 0L) {
+            long delta = SystemClock.elapsedRealtime() - statsLastTickElapsedMs;
+            if (delta > 0L) {
+                MusicStatsStore.recordListeningTime(this, statsCurrentItem, delta);
+            }
+        }
+        statsLastTickElapsedMs = 0L;
+    }
+
+    private void clearStatsTrack() {
+        flushStatsTime();
+        statsMediaId = "";
+        statsCurrentItem = null;
     }
 
     private void scheduleSleepTimer(long delayMs) {
@@ -132,7 +214,10 @@ public final class MusicPlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         cancelSleepTimer();
+        flushStatsTime();
+        statsHandler.removeCallbacksAndMessages(null);
         timerHandler.removeCallbacksAndMessages(null);
+        if (player != null) player.removeListener(statsListener);
         MusicAudioCaptureProcessor.resetCaptureWindow();
         audioSessionId = 0;
         if (mediaSession != null) {
