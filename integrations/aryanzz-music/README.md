@@ -58,6 +58,7 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 ## Local data portability
 
 - Settings → **Cadangan & Pemulihan** exports or restores the app-private library, favorites, playlists, listening history, and supported preferences as a JSON file.
+- Playlist pages can import CSV/M3U files and export a selected playlist to CSV or extended M3U. Direct HTTPS stream entries are added as user-provided URLs; metadata-only entries are added only when an exact local track match exists.
 - Restore validates the backup format/version and caps input at 16 MB before applying it.
 - Credentials, tokens, passwords, and microphone/AI consent flags are excluded; users must authorize sensitive features again on the restored device.
 
