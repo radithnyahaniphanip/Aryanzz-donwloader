@@ -108,6 +108,10 @@ public final class MainActivity extends ComponentActivity {
     private boolean lyricsAutoScroll = true;
     private boolean lyricsTapToSeek = true;
     private boolean lyricsAutoOpen = true;
+    private boolean lyricsBetterLyricsEnabled = true;
+    private boolean lyricsLrclibEnabled = true;
+    private boolean lyricsKuGouEnabled = true;
+    private String lyricsProviderOrder = "BetterLyrics,LRCLIB,KuGou";
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
@@ -196,6 +200,8 @@ public final class MainActivity extends ComponentActivity {
     private ActivityResultLauncher<Intent> backupImportLauncher;
     private ActivityResultLauncher<Intent> playlistImportLauncher;
     private ActivityResultLauncher<Intent> playlistExportLauncher;
+    private ActivityResultLauncher<Intent> lyricsImportLauncher;
+    private String pendingLyricsImportTrackKey = "";
     private String pendingPlaylistExportName = "";
     private String pendingPlaylistExportFormat = "m3u";
     private ActivityResultLauncher<String> microphonePermission;
@@ -368,6 +374,16 @@ public final class MainActivity extends ComponentActivity {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null
                             && result.getData().getData() != null) {
                         exportPlaylistToUri(result.getData().getData());
+                    }
+                });
+        lyricsImportLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null
+                            && result.getData().getData() != null) {
+                        importLyricsFromUri(result.getData().getData());
+                    } else {
+                        pendingLyricsImportTrackKey = "";
                     }
                 });
         microphonePermission = registerForActivityResult(
@@ -573,6 +589,10 @@ public final class MainActivity extends ComponentActivity {
         lyricsAutoScroll = prefs.getBoolean("lyrics_auto_scroll", true);
         lyricsTapToSeek = prefs.getBoolean("lyrics_tap_to_seek", true);
         lyricsAutoOpen = prefs.getBoolean("lyrics_auto_open", true);
+        lyricsBetterLyricsEnabled = prefs.getBoolean("lyrics_provider_betterlyrics", true);
+        lyricsLrclibEnabled = prefs.getBoolean("lyrics_provider_lrclib", true);
+        lyricsKuGouEnabled = prefs.getBoolean("lyrics_provider_kugou", true);
+        lyricsProviderOrder = prefs.getString("lyrics_provider_order", "BetterLyrics,LRCLIB,KuGou");
         saveSearchHistory = prefs.getBoolean("save_search_history", true);
         playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
         playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
@@ -599,6 +619,10 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_auto_scroll", lyricsAutoScroll)
                 .putBoolean("lyrics_tap_to_seek", lyricsTapToSeek)
                 .putBoolean("lyrics_auto_open", lyricsAutoOpen)
+                .putBoolean("lyrics_provider_betterlyrics", lyricsBetterLyricsEnabled)
+                .putBoolean("lyrics_provider_lrclib", lyricsLrclibEnabled)
+                .putBoolean("lyrics_provider_kugou", lyricsKuGouEnabled)
+                .putString("lyrics_provider_order", lyricsProviderOrder)
                 .putBoolean("save_search_history", saveSearchHistory)
                 .putFloat("playback_speed", playbackSpeed)
                 .putBoolean("playback_pitch_lock", playbackPitchLock)
@@ -2048,21 +2072,74 @@ public final class MainActivity extends ComponentActivity {
         String[] options = {
                 "Auto-scroll mengikuti lagu",
                 "Ketuk baris lirik untuk seek",
-                "Buka lirik otomatis saat lagu diputar"
+                "Buka lirik otomatis saat lagu diputar",
+                "Better Lyrics",
+                "LRCLIB",
+                "KuGou"
         };
-        boolean[] checked = {lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen};
-        new AlertDialog.Builder(this).setTitle("Tampilan Lirik")
+        boolean[] checked = {
+                lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
+                lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled
+        };
+        new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
                     if (which == 0) lyricsAutoScroll = enabled;
                     else if (which == 1) lyricsTapToSeek = enabled;
-                    else lyricsAutoOpen = enabled;
+                    else if (which == 2) lyricsAutoOpen = enabled;
+                    else if (which == 3) lyricsBetterLyricsEnabled = enabled;
+                    else if (which == 4) lyricsLrclibEnabled = enabled;
+                    else if (which == 5) lyricsKuGouEnabled = enabled;
                     persistAppearance();
                 })
-                .setNeutralButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
+                .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
+                .setNeutralButton("Urutan sumber", (dialog, which) -> showLyricsProviderOrderDialog())
                 .setPositiveButton("Selesai", (dialog, which) -> {
                     if (lyricsAutoOpen) maybeStartAutomaticAiLyrics(currentTrack);
                 })
                 .show();
+    }
+
+    private void showLyricsProviderOrderDialog() {
+        String[] labels = {
+                "Better Lyrics → LRCLIB → KuGou",
+                "LRCLIB → Better Lyrics → KuGou",
+                "KuGou → Better Lyrics → LRCLIB"
+        };
+        String[] orders = {
+                "BetterLyrics,LRCLIB,KuGou",
+                "LRCLIB,BetterLyrics,KuGou",
+                "KuGou,BetterLyrics,LRCLIB"
+        };
+        int selected = 0;
+        for (int i = 0; i < orders.length; i++) {
+            if (orders[i].equalsIgnoreCase(lyricsProviderOrder)) selected = i;
+        }
+        new AlertDialog.Builder(this).setTitle("Prioritas provider lirik")
+                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
+                    lyricsProviderOrder = orders[which];
+                    persistAppearance();
+                    dialog.dismiss();
+                })
+                .setNegativeButton("Tutup", null)
+                .show();
+    }
+
+    private List<String> getEnabledLyricsProviders() {
+        List<String> enabled = new ArrayList<>();
+        String[] ordered = String.valueOf(lyricsProviderOrder).split(",");
+        for (String provider : ordered) {
+            String value = provider.trim();
+            if ("BetterLyrics".equalsIgnoreCase(value) && lyricsBetterLyricsEnabled
+                    && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
+            else if ("LRCLIB".equalsIgnoreCase(value) && lyricsLrclibEnabled
+                    && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
+            else if ("KuGou".equalsIgnoreCase(value) && lyricsKuGouEnabled
+                    && !enabled.contains("KuGou")) enabled.add("KuGou");
+        }
+        if (lyricsBetterLyricsEnabled && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
+        if (lyricsLrclibEnabled && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
+        if (lyricsKuGouEnabled && !enabled.contains("KuGou")) enabled.add("KuGou");
+        return enabled;
     }
 
     private void showLyricsSizeDialog() {
@@ -4514,10 +4591,15 @@ public final class MainActivity extends ComponentActivity {
         MusicTrack track = currentTrack;
         String saved = manualLyrics.getOrDefault(track.key(), "");
         if (!saved.trim().isEmpty()) {
+            List<LyricsSource.TimedLine> importedLines = LyricsSource.parseSyncedLyrics(saved);
+            boolean synchronizedImport = !importedLines.isEmpty();
             LyricsSource.LyricsResult local = new LyricsSource.LyricsResult(
-                    track.title, track.artist, "", saved, track.durationMs,
-                    "Lirik manual di perangkat", "Lirik ini disimpan secara lokal dan tidak memiliki timestamp otomatis.",
-                    false, 0, "plain", 0L);
+                    track.title, track.artist, synchronizedImport ? saved : "",
+                    synchronizedImport ? "" : saved, track.durationMs,
+                    synchronizedImport ? "LRC manual di perangkat" : "TXT manual di perangkat",
+                    synchronizedImport ? "LRC diimpor dan mengikuti timestamp file." :
+                            "Teks lirik disimpan secara lokal tanpa timestamp buatan.",
+                    false, 0, synchronizedImport ? "provider" : "plain", 0L, importedLines);
             showLyricsDialog(track, local);
             return;
         }
@@ -4536,7 +4618,7 @@ public final class MainActivity extends ComponentActivity {
 
         AlertDialog progress = new AlertDialog.Builder(this)
                 .setTitle("Mencari lirik · " + track.title)
-                .setMessage("Memeriksa katalog LRCLIB berdasarkan judul, artis, dan durasi. Lirik yang tidak cocok tidak akan ditampilkan.")
+                .setMessage("Memeriksa provider lirik aktif berdasarkan judul, artis, album, dan durasi. Lirik yang tidak cocok tidak akan ditampilkan.")
                 .setNegativeButton("Batal", null)
                 .create();
         lyricsLookupDialog = progress;
@@ -4553,10 +4635,10 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 Exception failure = null;
                 try {
-                    result = LyricsSource.findCatalogLyrics(track);
+                    result = LyricsSource.findWithProviders(track, getEnabledLyricsProviders());
                 } catch (Exception error) {
                     failure = error;
-                    Log.w(TAG, "LRCLIB lookup failed for " + track.title, error);
+                    Log.w(TAG, "Multi-provider lyrics lookup failed for " + track.title, error);
                 }
                 LyricsSource.LyricsResult finalResult = result;
                 Exception finalFailure = failure;
@@ -4577,7 +4659,7 @@ public final class MainActivity extends ComponentActivity {
                     }
 
                     String detail = finalFailure == null || finalFailure.getMessage() == null
-                            ? "LRCLIB belum menyediakan lirik yang cocok untuk rekaman ini."
+                            ? "Provider lirik aktif belum menyediakan lirik yang cocok untuk rekaman ini."
                             : finalFailure.getMessage();
                     new AlertDialog.Builder(this)
                             .setTitle("Lirik belum ditemukan")
@@ -4594,6 +4676,53 @@ public final class MainActivity extends ComponentActivity {
             if (lyricsLookupDialog == progress) lyricsLookupDialog = null;
             if (progress.isShowing()) progress.dismiss();
             toast("Pencarian lirik tidak dapat dimulai karena aplikasi sedang ditutup.");
+        }
+    }
+
+    private void launchLyricsImport(String trackKey) {
+        if (lyricsImportLauncher == null) {
+            toast("Pemilih file lirik belum tersedia.");
+            return;
+        }
+        pendingLyricsImportTrackKey = trackKey == null ? "" : trackKey;
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/x-subrip"});
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        lyricsImportLauncher.launch(intent);
+    }
+
+    private void importLyricsFromUri(Uri uri) {
+        String trackKey = pendingLyricsImportTrackKey;
+        pendingLyricsImportTrackKey = "";
+        if (trackKey == null || trackKey.trim().isEmpty() || uri == null) return;
+        try (InputStream input = getContentResolver().openInputStream(uri);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            if (input == null) throw new java.io.IOException("File lirik tidak dapat dibuka.");
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > 1024 * 1024) throw new java.io.IOException("File lirik terlalu besar (maksimum 1 MB).");
+                output.write(buffer, 0, count);
+            }
+            String imported = new String(output.toByteArray(), StandardCharsets.UTF_8)
+                    .replace(String.valueOf((char) 0xFEFF), "").trim();
+            if (imported.isEmpty() || imported.indexOf(0) >= 0) {
+                throw new java.io.IOException("File lirik kosong atau bukan teks UTF-8 yang valid.");
+            }
+            List<LyricsSource.TimedLine> timed = LyricsSource.parseSyncedLyrics(imported);
+            manualLyrics.put(trackKey, imported);
+            persistStore();
+            if (currentTrack != null && trackKey.equals(currentTrack.key())) {
+                showLyrics();
+            } else {
+                toast(timed.isEmpty() ? "Lirik TXT diimpor tanpa timestamp." : "Lirik LRC diimpor beserta timestamp.");
+            }
+        } catch (Exception error) {
+            toast("Impor lirik gagal: " + error.getMessage());
         }
     }
 
@@ -4616,8 +4745,10 @@ public final class MainActivity extends ComponentActivity {
         editorScroll.addView(editor);
         LinearLayout content = column();
         content.setPadding(dp(8), dp(6), dp(8), dp(4));
-        content.addView(text("Lirik manual disimpan di perangkat. Timestamp tidak dibuat otomatis.", 10, MUTED, false));
-        content.addView(editorScroll, new LinearLayout.LayoutParams(-1, dp(250)));
+        content.addView(text("Lirik manual disimpan di perangkat. Impor LRC mempertahankan timestamp; TXT tetap berupa teks tanpa sinkronisasi.", 10, MUTED, false));
+        TextView importLyrics = pill("IMPOR LRC / TXT", PANEL_ALT, ACCENT);
+        content.addView(importLyrics, new LinearLayout.LayoutParams(-1, dp(42)));
+        content.addView(editorScroll, new LinearLayout.LayoutParams(-1, dp(230)));
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("Lirik manual · " + track.title)
@@ -4626,6 +4757,10 @@ public final class MainActivity extends ComponentActivity {
                 .setNegativeButton("Tutup", null);
         if (!existing.isEmpty()) builder.setNeutralButton("Hapus", null);
         AlertDialog dialog = builder.create();
+        importLyrics.setOnClickListener(v -> {
+            dialog.dismiss();
+            launchLyricsImport(key);
+        });
         dialog.setOnShowListener(ignored -> {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                 String value = editor.getText().toString().trim();
@@ -5039,8 +5174,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
-        List<LyricsSource.TimedLine> parsedLines =
-                LyricsSource.parseSyncedLyrics(result.syncedLyrics);
+        List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
+                ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
+                : new ArrayList<>(result.timedLines);
         final boolean aiSnippet = "ai-snippet".equals(result.syncMode);
         final List<LyricsSource.TimedLine> timedLines = aiSnippet
                 ? buildAiSnippetLines(result.plainLyrics, parsedLines) : parsedLines;
