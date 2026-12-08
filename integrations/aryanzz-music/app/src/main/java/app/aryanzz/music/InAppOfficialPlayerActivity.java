@@ -222,7 +222,7 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         if (value == null) return false;
         String host = value.toLowerCase(Locale.ROOT);
         String[] roots = {
-                "youtube.com", "youtube-nocookie.com", "apple.com", "itunes.apple.com",
+                "youtube.com", "youtu.be", "youtube-nocookie.com", "apple.com", "itunes.apple.com",
                 "spotify.com", "spotify.link", "soundcloud.com", "deezer.com", "tidal.com", "amazon.com",
                 "joox.com", "bandcamp.com", "audiomack.com", "mixcloud.com", "audius.co",
                 "archive.org", "wikimedia.org", "openverse.org", "tiktok.com", "genius.com",
