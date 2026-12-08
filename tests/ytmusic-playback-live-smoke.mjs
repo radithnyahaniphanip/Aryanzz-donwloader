@@ -13,8 +13,10 @@ assert.ok(source.includes("/youtubei/v1/search")&&source.includes("/youtubei/v1/
 assert.ok(!source.includes("/youtubei/v1/player")&&!source.includes("googlevideo.com")
   &&!source.includes("racyCheckOk")&&!source.includes("signatureCipher"),
   "The app must not extract YouTube audio streams or work around provider playback controls.");
-assert.ok(!track.includes("aryanzz-ytmusic://")&&track.includes("return streamUrl;"),
-  "Only an explicit playable stream URL may enter the native audio player.");
+assert.ok(!track.includes("aryanzz-ytmusic://")
+  && track.includes('return isHttpsUrl(streamUrl) ? streamUrl : "";')
+  && track.includes("hasAllowedLocalScheme(streamUrl)"),
+  "Only validated direct HTTPS audio URLs or local document URIs may enter the native audio player.");
 assert.ok(!service.includes("ResolvingDataSource")&&!service.includes("resolveStream"),
   "The native playback service must not resolve unofficial YouTube stream URLs.");
 assert.ok(main.includes("playFullLengthAlternative(track)")
