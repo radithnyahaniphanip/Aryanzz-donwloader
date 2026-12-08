@@ -126,8 +126,11 @@ assert.ok(main.includes("playFullLengthAlternative(track)")
   && main.includes("Direct Audius match search failed")
   && main.includes("Direct Openverse match search failed")
   && main.includes("Direct Internet Archive match search failed")
-  && main.includes("Direct Wikimedia Commons match search failed"),
- "Apple and YouTube catalogue rows must search exact direct streams across every supported in-app audio source before an official-player fallback.");
+  && main.includes("Direct Wikimedia Commons match search failed")
+  && main.includes("private final ExecutorService playbackLookupIo = Executors.newFixedThreadPool(3)")
+  && main.includes("playbackLookupIo.shutdownNow()")
+  && main.includes("playbackLookupGeneration"),
+ "Apple, YouTube and chart selections must search exact direct streams across all supported sources without blocking catalogue search or allowing stale lookups to override the latest tap.");
 assert.ok(track.includes('"apple_catalog".equals(source) || "youtube_music".equals(source)')
   && track.includes('"shazam_chart".equals(source)')
   && track.includes("if (\"audius\".equals(source))")
