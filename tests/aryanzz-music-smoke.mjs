@@ -244,11 +244,11 @@ assert.ok(!track.includes("aryanzz-ytmusic://")&&!service.includes("aryanzz-ytmu
   "No custom YouTube audio scheme may enter the Media3 playback service.");
 assert.ok(main.includes("showTrackSourceInfo(failedTrack)") && main.includes("Online music playback failed for ") &&
  main.includes("ARYANZZ tetap di dalam aplikasi"), "If playback fails and no alternative matches, show an in-app notice rather than opening an external music app.");
-assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
-assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"), "Artwork requests must use provider-friendly image headers and report failed hosts.");
+assert.ok(main.includes("private final ExecutorService artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(cleanAddress, result)"), "Artwork downloads must not queue behind catalogue requests and should use an in-memory cache.");
+assert.ok(main.includes("safeArtworkHost(cleanAddress)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"), "Artwork requests must use provider-friendly image headers and report failed hosts.");
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must stop with the Activity lifecycle.");
-assert.ok(main.includes("artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(address, result)"));
-assert.ok(main.includes("safeArtworkHost(address)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"));
+assert.ok(main.includes("artworkIo = Executors.newFixedThreadPool(4)") && main.includes("LruCache<String, Bitmap>") && main.includes("artworkCache.put(cleanAddress, result)"));
+assert.ok(main.includes("safeArtworkHost(cleanAddress)") && main.includes("getResponseCode()") && main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("artworkIo.shutdownNow()"), "Artwork requests must be stopped with the Activity lifecycle.");
 assert.ok(service.includes("DefaultDataSource.Factory")&&!service.includes("ResolvingDataSource")
   &&!service.includes("resolveStream"), "The Media3 service must play only explicit, authorized stream URLs.");
