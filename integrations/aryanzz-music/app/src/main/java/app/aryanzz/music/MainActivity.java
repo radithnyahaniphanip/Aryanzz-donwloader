@@ -5377,6 +5377,58 @@ public final class MainActivity extends ComponentActivity {
                 .show();
     }
 
+    private void showLyricsShareStudioDialog(MusicTrack track, LyricsSource.LyricsResult result) {
+        String[] themes = {"Midnight", "Amber", "Paper"};
+        new AlertDialog.Builder(this).setTitle("Studio Bagikan Lirik")
+                .setMessage("Pilih tema kartu lirik yang akan dibuat.")
+                .setItems(themes, (dialog, which) -> {
+                    List<String> lines = new ArrayList<>();
+                    if (!result.timedLines.isEmpty()) {
+                        for (LyricsSource.TimedLine line : result.timedLines) {
+                            if (line != null && line.text != null && !line.text.trim().isEmpty()) {
+                                lines.add(line.text.trim());
+                            }
+                        }
+                    } else {
+                        String plain = result.plainLyrics == null || result.plainLyrics.trim().isEmpty()
+                                ? result.syncedLyrics : result.plainLyrics;
+                        for (String raw : String.valueOf(plain).replace("\r", "").split("\n")) {
+                            if (!raw.trim().isEmpty()) lines.add(raw.trim());
+                        }
+                    }
+                    if (lines.isEmpty()) {
+                        toast("Tidak ada baris lirik untuk dibagikan.");
+                        return;
+                    }
+                    toast("Membuat kartu lirik…");
+                    io.execute(() -> {
+                        try {
+                            File card = LyricsShareCardRenderer.render(this, track.title, track.artist,
+                                    lines, result.source, accentColor, which);
+                            Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                                    this, getPackageName() + ".fileprovider", card);
+                            runOnUiThread(() -> {
+                                if (activityDestroyed) return;
+                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                                shareIntent.setType("image/png");
+                                shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+                                shareIntent.putExtra(Intent.EXTRA_TEXT, track.title + " — " + track.artist);
+                                shareIntent.setClipData(ClipData.newUri(
+                                        getContentResolver(), "Kartu lirik ARYANZZ", uri));
+                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                                startActivity(Intent.createChooser(shareIntent, "Bagikan kartu lirik"));
+                            });
+                        } catch (Exception error) {
+                            runOnUiThread(() -> {
+                                if (!activityDestroyed) toast("Kartu lirik gagal dibuat: " + error.getMessage());
+                            });
+                        }
+                    });
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
@@ -5612,7 +5664,7 @@ public final class MainActivity extends ComponentActivity {
         actions.setGravity(Gravity.CENTER);
         TextView lyricsAction = pill("LIRIK", PANEL, accentColor);
         TextView queueAction = pill("ANTREAN", PANEL, TEXT);
-        TextView shareAction = pill("BAGIKAN", PANEL, TEXT);
+        TextView shareAction = pill("KARTU LIRIK", PANEL, TEXT);
         TextView timerAction = pill("TIMER TIDUR", PANEL, TEXT);
         for (TextView action : new TextView[]{lyricsAction, queueAction, shareAction, timerAction}) {
             action.setTextSize(9);
@@ -5624,12 +5676,7 @@ public final class MainActivity extends ComponentActivity {
         lyricsAction.setText("LIRIK MANUAL");
         lyricsAction.setOnClickListener(v -> showManualLyricsDialog(track));
         queueAction.setOnClickListener(v -> showQueueDialog());
-        shareAction.setOnClickListener(v -> {
-            Intent shareIntent = new Intent(Intent.ACTION_SEND);
-            shareIntent.setType("text/plain");
-            shareIntent.putExtra(Intent.EXTRA_TEXT, track.title + " — " + track.artist);
-            startActivity(Intent.createChooser(shareIntent, "Bagikan lagu"));
-        });
+        shareAction.setOnClickListener(v -> showLyricsShareStudioDialog(track, result));
         timerAction.setOnClickListener(v -> showSleepTimerDialog());
         LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, -2);
         actionsParams.setMargins(0, dp(8), 0, 0);
