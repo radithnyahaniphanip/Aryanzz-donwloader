@@ -7,6 +7,7 @@ const gradle = read("app/build.gradle");
 const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
+const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const libraryStore = read("app/src/main/java/app/aryanzz/music/MusicLibraryStore.java");
 const offlineDownloadManager = read("app/src/main/java/app/aryanzz/music/MusicOfflineDownloadManager.java");
 const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
@@ -271,6 +272,15 @@ assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-se
 assert.ok(main.includes("private void searchAllSources(String query)"));
 assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
   && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
+assert.ok(main.includes("return AudiusSource.fetch(path)"),
+  "MainActivity must delegate Audius discovery to the provider adapter.");
+assert.ok(audius.includes("https://api.audius.co/v1")
+  && audius.includes("https://discoveryprovider.audius.co/v1")
+  && audius.includes("app_name=ARYANZZMusic")
+  && audius.includes("MAX_RESPONSE_CHARS = 2_000_000")
+  && audius.includes("is_streamable")
+  && audius.includes("is_downloadable"),
+  "The Audius adapter must preserve host fallback, bounded responses and stream/download metadata checks.");
 assert.ok(main.includes("completedSources[0] >= 6"));
 assert.ok(main.includes("completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()"));
 assert.ok(main.includes("Hasil yang bisa diputar di ARYANZZ"));
