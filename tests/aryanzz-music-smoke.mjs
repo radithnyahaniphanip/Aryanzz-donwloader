@@ -567,6 +567,13 @@ assert.ok(main.includes("restorePlaybackQueueIfEmpty()")
   && main.includes("controller.pause();")
   && main.includes("reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED"),
   "The app must restore the previous queue only when the Media3 service has no live queue and persist queue changes while backgrounded.");
+assert.ok(main.includes('"Putar berikutnya"')
+  && main.includes('"Tambahkan ke antrean"')
+  && main.includes("private void addTrackToQueue(MusicTrack track, boolean playNext)")
+  && main.includes("controller.addMediaItem(insertionIndex, track.toMediaItem())")
+  && main.includes("Lagu sudah ada di antrean.")
+  && main.includes("if (!isNativePlayableTrack(track))"),
+  "Playable track actions must support play-next and enqueue while rejecting catalogue-only metadata and duplicate queue entries.");
 assert.ok(main.includes("createPlaylist"));
 assert.ok(main.includes("favorites"));
 assert.ok(main.includes("showQueueDialog"));
