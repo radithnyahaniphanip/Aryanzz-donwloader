@@ -1890,10 +1890,15 @@ public final class MainActivity extends ComponentActivity {
                     if (name.isEmpty()) name = parsed.getLastPathSegment() == null ? "Streaming audio" : parsed.getLastPathSegment();
                     String performer = artist.getText().toString().trim();
                     if (performer.isEmpty()) performer = "Streaming URL";
-                    MusicTrack track = new MusicTrack("url-" + UUID.randomUUID(), name, performer,
-                            "", "", address, "url", address, 0L, false);
+                    boolean providerPage = InAppOfficialPlayerActivity.supportsTrack(
+                            "official_url", address, "");
+                    String source = providerPage ? "official_url" : "url";
+                    MusicTrack track = new MusicTrack(source + "-" + UUID.randomUUID(), name, performer,
+                            "", "", address, source, address, 0L, false);
                     saveTrack(track);
-                    toast("URL ditambahkan ke koleksi.");
+                    toast(providerPage
+                            ? "Tautan layanan musik ditambahkan. Pemutar resminya akan dibuka di dalam ARYANZZ."
+                            : "URL audio ditambahkan ke pemutar internal ARYANZZ.");
                     showPage("library");
                 }).show();
     }
