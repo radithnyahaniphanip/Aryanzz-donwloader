@@ -995,9 +995,9 @@ public final class MainActivity extends ComponentActivity {
                     || "wikimedia_commons".equals(track.source)) {
                 playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
             } else if ("youtube_music".equals(track.source)) {
-                playbackLabel = "BUKA YOUTUBE MUSIC RESMI";
+                playbackLabel = "PEMUTAR RESMI DI ARYANZZ";
             } else if ("apple_catalog".equals(track.source)) {
-                playbackLabel = "CARI VERSI LAGU PENUH";
+                playbackLabel = "CARI STREAM PENUH · PEMUTAR RESMI";
             } else if ("shazam_chart".equals(track.source)) {
                 playbackLabel = "CARI PEMUTAR RESMI";
             } else if ("local".equals(track.source)) {
