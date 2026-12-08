@@ -105,6 +105,19 @@ assert.ok(main.includes("scaleX(selected ? 1.035f : 1f)")
   "The selected bottom-navigation tab must animate when the active page changes.");
 
 assert.ok(main.includes("private boolean isNativePlayableTrack(MusicTrack track)"));
+assert.ok(main.includes("searchHistory")
+  && main.includes("save_search_history")
+  && main.includes("Pencarian terakhir")
+  && main.includes("while (searchHistory.size() > 10)"),
+  "Search history must be local, optional, capped at ten items and clearable.");
+assert.ok(main.includes("private void showManualLyricsDialog(MusicTrack track)")
+  && main.includes("manualLyrics.put(key, value)")
+  && main.includes('lyricsAction.setText("LIRIK MANUAL")')
+  && main.includes("Timestamp tidak dibuat otomatis."),
+  "Manual lyrics must be editable per track and must not claim synchronization without timestamps.");
+assert.ok(main.includes('root.put("manualLyrics", savedLyrics)')
+  && main.includes('root.put("searchHistory", searches)'),
+  "Manual lyrics and search history must be included in local backups through the app store.");
 assert.ok(main.includes("List<MediaItem> replacementQueue") && main.includes("controller.setMediaItems(replacementQueue, failedIndex, 0L)"),
   "A source fallback must preserve the rest of the user's playback queue.");
 assert.ok(main.includes("showProviderIntegrationInfo"));
