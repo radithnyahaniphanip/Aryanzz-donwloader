@@ -271,6 +271,11 @@ assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
   && main.includes('{"Dangdut Koplo", "dangdut koplo"}')
   && main.includes('{"Campursari", "campursari Indonesia"}')
   && main.includes('{"DJ Minang", "DJ Minang remix"}')
+  && main.includes('{"Pop Sunda", "pop Sunda"}')
+  && main.includes('{"Tarling", "tarling Cirebon"}')
+  && main.includes('{"Keroncong", "keroncong Indonesia"}')
+  && main.includes('{"DJ Sholawat", "DJ sholawat remix"}')
+  && main.includes('"gamelan Jawa"')
   && main.includes('"sholawat viral remix"')
   && main.includes('"DJ TikTok viral Indonesia"'),
   "Search presets and trending discovery must include Indonesian pop, regional genres, viral songs and local DJ/remix variants.");
