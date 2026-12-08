@@ -140,7 +140,11 @@ assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org
 assert.match(title(musicPrivacy), /Kebijakan Privasi · ARYANZZ Music/i);
 assert.equal((musicPrivacy.match(/<h1\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
 assert.ok(musicPrivacy.includes("LRCLIB") && musicPrivacy.includes("Audius") && musicPrivacy.includes("Openverse"));
-assert.ok(musicPrivacy.includes("tidak meminta izin kamera, mikrofon, kontak, lokasi"));
+assert.ok(musicPrivacy.includes("tidak meminta izin kamera, kontak, lokasi")
+  && musicPrivacy.includes("RECORD_AUDIO")
+  && musicPrivacy.includes("maksimum 12 detik")
+  && musicPrivacy.includes("tidak direkam terus-menerus"),
+  "Music privacy policy must disclose the narrowly scoped, opt-in microphone permission.");
 assert.ok(musicPrivacy.includes("tidak mengunggah file audio lokal"));
 assert.ok(youtubeApp.includes('href="/aryanzz-music-privacy.html"'), "Music landing page must link to its privacy policy.");
 assert.equal(manifest.lang, "id-ID");

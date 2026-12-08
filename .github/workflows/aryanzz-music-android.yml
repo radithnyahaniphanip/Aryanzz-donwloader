@@ -175,8 +175,12 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/music-permissions.txt"
           grep -q "android.permission.INTERNET" "$RUNNER_TEMP/music-permissions.txt"
-          if grep -E "android.permission.(READ_MEDIA_AUDIO|READ_MEDIA_VIDEO|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA|RECORD_AUDIO|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|POST_NOTIFICATIONS)" "$RUNNER_TEMP/music-permissions.txt"; then
+          if grep -E "android.permission.(READ_MEDIA_AUDIO|READ_MEDIA_VIDEO|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|POST_NOTIFICATIONS)" "$RUNNER_TEMP/music-permissions.txt"; then
             echo "Unexpected broad, sensitive or notification permission found in ARYANZZ Music APK."
+            exit 1
+          fi
+          if ! grep -q "android.permission.RECORD_AUDIO" "$RUNNER_TEMP/music-permissions.txt"; then
+            echo "Missing microphone permission for the explicit song-recognition feature."
             exit 1
           fi
           BADGING="$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK")"
@@ -315,7 +319,7 @@ jobs:
           - Upgrade installation over the existing ARYANZZ Tube package.
           - Android emulator launch and real Audius stream playback.
           - Android 13 compatibility and MediaSession checks.
-          - App privacy checks: no broad storage, camera, microphone, contacts, location, or notification permission.
+          - App privacy checks: no broad storage, camera, contacts, location, or notification permission; microphone is used only for opt-in, 12-second song recognition.
 
           Native playback is limited to local files and supported direct audio streams from Audius, openly licensed Openverse, Internet Archive and Wikimedia sources. Apple Music, Shazam and YouTube catalogue metadata is discovery-only and is never presented as a full-length native stream. Full-length commercial music requires an authorized provider playback SDK/API and the user's required account/subscription entitlement. ARYANZZ does not extract provider audio, bypass DRM, or claim every internet recording is available.
 
