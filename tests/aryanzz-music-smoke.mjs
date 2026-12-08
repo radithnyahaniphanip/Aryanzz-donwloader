@@ -180,7 +180,7 @@ assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.j
 assert.ok(playbackSmoke.includes("uiautomator"));
 assert.ok(playbackSmoke.includes("Streaming URL"));
 assert.ok(playbackSmoke.includes("Tambah audio langsung"));
-assert.ok(playbackSmoke.includes("URL file audio langsung (MP3, M4A, OGG, FLAC, WAV)"));
+assert.ok(playbackSmoke.includes("URL audio langsung HTTPS"));
 assert.ok(playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
 assert.ok(playbackSmoke.includes("PLAYING") && playbackSmoke.includes("position="));
 
