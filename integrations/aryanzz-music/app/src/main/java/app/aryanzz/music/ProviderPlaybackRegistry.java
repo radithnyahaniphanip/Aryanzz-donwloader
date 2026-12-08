@@ -104,6 +104,10 @@ public final class ProviderPlaybackRegistry {
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,
                 "Memerlukan client_id. Hanya URL audiodownload full-track yang diizinkan API dan lisensinya didukung; preview pendek tidak dipakai."));
+        items.add(new ProviderInfo("ccmixter", "ccMixter",
+                PlaybackMode.NATIVE_MEDIA3,
+                Readiness.ACTIVE,
+                "Menggunakan API publik untuk file audio penuh berlisensi CC-BY, CC-BY-SA, CC0 atau Public Domain; request playback menambahkan Referer provider."));
         items.add(new ProviderInfo("openverse", "Openverse",
                 PlaybackMode.NATIVE_MEDIA3,
                 Readiness.ACTIVE,
