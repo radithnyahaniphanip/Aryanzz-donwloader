@@ -118,7 +118,7 @@ public final class ArchiveSource {
                         "internet_archive",
                         sourceUrl,
                         durationMs,
-                        false,
+                        true,
                         "Internet Archive",
                         formatLicense(licenseUrl),
                         licenseUrl,
