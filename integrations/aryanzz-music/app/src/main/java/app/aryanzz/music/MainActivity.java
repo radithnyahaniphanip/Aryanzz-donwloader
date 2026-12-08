@@ -18,6 +18,8 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.media.MediaMetadataRetriever;
+import android.media.audiofx.BassBoost;
+import android.media.audiofx.EnvironmentalReverb;
 import android.media.audiofx.Equalizer;
 import android.net.Uri;
 import android.os.Bundle;
@@ -36,6 +38,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.view.inputmethod.EditorInfo;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -190,6 +193,13 @@ public final class MainActivity extends ComponentActivity {
     private boolean microphoneCaptureRunning = false;
     private AlertDialog microphoneRecognitionDialog;
     private Equalizer equalizer;
+    private BassBoost bassBoost;
+    private EnvironmentalReverb environmentalReverb;
+    private int bassBoostLevel = 0;
+    private int reverbLevel = 0;
+    private String equalizerPreset = "Flat";
+    private float playbackSpeed = 1.0f;
+    private boolean playbackPitchLock = true;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
     private ImageView nowPlayingArtwork;
@@ -472,6 +482,11 @@ public final class MainActivity extends ComponentActivity {
         lyricsAutoScroll = prefs.getBoolean("lyrics_auto_scroll", true);
         lyricsTapToSeek = prefs.getBoolean("lyrics_tap_to_seek", true);
         lyricsAutoOpen = prefs.getBoolean("lyrics_auto_open", true);
+        playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
+        playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
+        bassBoostLevel = Math.max(0, Math.min(100, prefs.getInt("audio_bass_boost", 0)));
+        reverbLevel = Math.max(0, Math.min(100, prefs.getInt("audio_reverb", 0)));
+        equalizerPreset = prefs.getString("audio_eq_preset", "Flat");
         miniWaveformEnabled = prefs.getBoolean("mini_waveform", true);
         gridCellSize = Math.max(0, Math.min(2, prefs.getInt("grid_cell_size", 1)));
         displayScale = Math.max(0.9f, Math.min(1.1f, prefs.getFloat("display_scale", 1.0f)));
@@ -492,6 +507,11 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("lyrics_auto_scroll", lyricsAutoScroll)
                 .putBoolean("lyrics_tap_to_seek", lyricsTapToSeek)
                 .putBoolean("lyrics_auto_open", lyricsAutoOpen)
+                .putFloat("playback_speed", playbackSpeed)
+                .putBoolean("playback_pitch_lock", playbackPitchLock)
+                .putInt("audio_bass_boost", bassBoostLevel)
+                .putInt("audio_reverb", reverbLevel)
+                .putString("audio_eq_preset", equalizerPreset)
                 .putBoolean("mini_waveform", miniWaveformEnabled)
                 .putInt("grid_cell_size", gridCellSize)
                 .putFloat("display_scale", displayScale)
@@ -512,6 +532,7 @@ public final class MainActivity extends ComponentActivity {
             try {
                 controller = controllerFuture.get();
                 controller.addListener(playerListener);
+                applyPlaybackParameters();
                 updateMiniPlayer();
                 if (pendingTrack != null) {
                     MusicTrack track = pendingTrack;
@@ -1268,7 +1289,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "Aa", "Font & Tipografi", "Auralys Serif · System · SF Mono", this::showFontDialog);
         addProfileAction(view, "♫", "Tampilan Lirik", "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
         addProfileAction(view, "◉", "Dynamic Island", "Kapsul mini-player · animasi equalizer", this::showMiniPlayerSettingsDialog);
-        addProfileAction(view, "♫", "Audio", "Equalizer dan suara", this::showEqualizer);
+        addProfileAction(view, "♫", "Audio", "Preset EQ · bass boost · reverb", this::showEqualizer);
         addProfileAction(view, "▦", "Tampilan", "Ukuran sel grid · skala tampilan", this::showDisplaySettingsDialog);
         addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan", this::showAutoPlaylistSettingsDialog);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
@@ -2791,6 +2812,8 @@ public final class MainActivity extends ComponentActivity {
         controller.prepare();
         controller.play();
         addHistory(track);
+        applyPlaybackParameters();
+        applyPlaybackParameters();
         showPage("now");
     }
 
@@ -3425,28 +3448,129 @@ public final class MainActivity extends ComponentActivity {
 
     private void showPlaybackSpeedDialog() {
         if (controller == null) { toast("Pemutar belum siap."); return; }
-        final float[] speeds = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f};
-        final String[] labels = {"0.5×", "0.75×", "Normal · 1.0×", "1.25×", "1.5×", "1.75×", "2.0×"};
-        float current = controller.getPlaybackParameters().speed;
-        int selected = 2;
-        for (int i = 0; i < speeds.length; i++) {
-            if (Math.abs(speeds[i] - current) < 0.03f) selected = i;
+        LinearLayout content = column();
+        content.setPadding(dp(16), dp(12), dp(16), dp(6));
+        TextView value = serifText(playbackSpeedLabel(playbackSpeed), 28, TEXT, true);
+        value.setGravity(Gravity.CENTER);
+        content.addView(value);
+        SeekBar speed = new SeekBar(this);
+        speed.setMax(35);
+        speed.setProgress(Math.max(0, Math.min(35, Math.round((playbackSpeed - 0.25f) / 0.05f))));
+        speed.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        speed.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        content.addView(speed);
+        TextView range = text("0,25×  —  2,00×", 10, MUTED, false);
+        range.setGravity(Gravity.CENTER);
+        content.addView(range);
+
+        LinearLayout speedPresets = row();
+        float[] commonSpeeds = {0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f};
+        for (float preset : commonSpeeds) {
+            TextView chip = pill(playbackSpeedLabel(preset), PANEL, TEXT);
+            chip.setTextSize(10);
+            chip.setBackground(outlined(PANEL, LINE, 14));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(40), 1);
+            params.setMargins(dp(2), dp(7), dp(2), dp(5));
+            speedPresets.addView(chip, params);
+            chip.setOnClickListener(v -> {
+                playbackSpeed = preset;
+                speed.setProgress(Math.round((preset - 0.25f) / 0.05f));
+                value.setText(playbackSpeedLabel(preset));
+                applyPlaybackParameters();
+            });
         }
-        new AlertDialog.Builder(this)
-                .setTitle("Kecepatan pemutaran")
-                .setSingleChoiceItems(labels, selected, (dialog, which) -> {
-                    if (controller != null) {
-                        controller.setPlaybackParameters(new PlaybackParameters(speeds[which]));
-                        if (nowSpeedButton != null) {
-                            nowSpeedButton.setText(playbackSpeedLabel(speeds[which]));
-                            nowSpeedButton.setContentDescription("Kecepatan pemutaran " + nowSpeedButton.getText());
-                        }
-                        toast("Kecepatan " + labels[which] + ".");
-                    }
-                    dialog.dismiss();
-                })
+        content.addView(speedPresets);
+
+        CheckBox pitch = new CheckBox(this);
+        pitch.setText("Jaga nada (pitch lock)");
+        pitch.setTextColor(TEXT);
+        pitch.setButtonTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        pitch.setChecked(playbackPitchLock);
+        content.addView(pitch);
+        TextView pitchNote = text("Aktif: nada tetap stabil. Nonaktif: nada ikut naik atau turun bersama kecepatan.", 10, MUTED, false);
+        pitchNote.setPadding(dp(3), 0, dp(3), dp(6));
+        content.addView(pitchNote);
+
+        TextView effectsLabel = text("Efek cepat", 12, MUTED, true);
+        effectsLabel.setPadding(0, dp(7), 0, dp(4));
+        content.addView(effectsLabel);
+        LinearLayout effects = row();
+        String[] effectNames = {"Slowed + Reverb", "Nightcore", "Slow-mo", "Normal"};
+        String[] effectIds = {"slowed", "nightcore", "slow", "normal"};
+        for (int i = 0; i < effectNames.length; i++) {
+            final String effectId = effectIds[i];
+            TextView chip = pill(effectNames[i], PANEL, TEXT);
+            chip.setTextSize(9);
+            chip.setBackground(outlined(PANEL, LINE, 14));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(44), 1);
+            params.setMargins(dp(2), 0, dp(2), 0);
+            effects.addView(chip, params);
+            chip.setOnClickListener(v -> {
+                if ("slowed".equals(effectId)) {
+                    playbackSpeed = 0.85f;
+                    playbackPitchLock = false;
+                    reverbLevel = 35;
+                } else if ("nightcore".equals(effectId)) {
+                    playbackSpeed = 1.25f;
+                    playbackPitchLock = false;
+                    reverbLevel = 0;
+                } else if ("slow".equals(effectId)) {
+                    playbackSpeed = 0.5f;
+                    playbackPitchLock = true;
+                    reverbLevel = 0;
+                } else {
+                    playbackSpeed = 1.0f;
+                    playbackPitchLock = true;
+                    reverbLevel = 0;
+                }
+                speed.setProgress(Math.round((playbackSpeed - 0.25f) / 0.05f));
+                value.setText(playbackSpeedLabel(playbackSpeed));
+                pitch.setChecked(playbackPitchLock);
+                applyPlaybackParameters();
+                applyReverbLevel();
+                persistAppearance();
+            });
+        }
+        content.addView(effects);
+
+        speed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                playbackSpeed = 0.25f + progress * 0.05f;
+                playbackSpeed = Math.max(0.25f, Math.min(2.0f, playbackSpeed));
+                value.setText(playbackSpeedLabel(playbackSpeed));
+                applyPlaybackParameters();
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) { persistAppearance(); }
+        });
+        pitch.setOnCheckedChangeListener((button, checked) -> {
+            playbackPitchLock = checked;
+            applyPlaybackParameters();
+            persistAppearance();
+        });
+
+        new AlertDialog.Builder(this).setTitle("Kecepatan & Slow-mo")
+                .setView(content)
+                .setPositiveButton("Selesai", (dialog, which) -> persistAppearance())
                 .setNegativeButton("Tutup", null)
                 .show();
+    }
+
+    private void applyPlaybackParameters() {
+        if (controller == null) return;
+        try {
+            float speed = Math.max(0.25f, Math.min(2.0f, playbackSpeed));
+            float pitch = playbackPitchLock ? 1.0f : speed;
+            controller.setPlaybackParameters(new PlaybackParameters(speed, pitch));
+            if (nowSpeedButton != null) {
+                nowSpeedButton.setText(playbackSpeedLabel(speed));
+                nowSpeedButton.setContentDescription("Kecepatan pemutaran " + nowSpeedButton.getText());
+            }
+        } catch (Exception error) {
+            Log.w(TAG, "Could not apply playback speed or pitch.", error);
+            toast("Pengaturan kecepatan tidak didukung oleh pemutar ini.");
+        }
     }
 
     private void showSleepTimerDialog() {
@@ -4256,14 +4380,62 @@ public final class MainActivity extends ComponentActivity {
             if (equalizer != null) equalizer.release();
             equalizer = new Equalizer(0, sessionId);
             equalizer.setEnabled(true);
+            attachOptionalAudioEffects(sessionId);
+
             LinearLayout controls = column();
             controls.setPadding(dp(12), dp(10), dp(12), dp(10));
+            TextView presetTitle = text("Preset equalizer", 12, MUTED, true);
+            controls.addView(presetTitle);
+            HorizontalScrollView presetScroll = new HorizontalScrollView(this);
+            presetScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout presetRow = row();
+            List<SeekBar> bandSliders = new ArrayList<>();
+            List<TextView> bandValues = new ArrayList<>();
+            String[] presets = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop",
+                    "Rock", "Jazz", "Dangdut", "Akustik", "Elektronik"};
             short[] range = equalizer.getBandLevelRange();
+            for (String preset : presets) {
+                TextView chip = pill(preset, preset.equals(equalizerPreset) ? accentColor : PANEL,
+                        preset.equals(equalizerPreset) ? Color.rgb(25, 21, 18) : TEXT);
+                chip.setTextSize(10);
+                chip.setMinHeight(dp(40));
+                chip.setBackground(outlined(preset.equals(equalizerPreset) ? accentColor : PANEL, LINE, 14));
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(40));
+                chipParams.setMargins(0, 0, dp(7), 0);
+                presetRow.addView(chip, chipParams);
+                chip.setOnClickListener(v -> {
+                    applyEqualizerPreset(preset, range);
+                    for (int i = 0; i < bandSliders.size(); i++) {
+                        short level = equalizer.getBandLevel((short) i);
+                        bandSliders.get(i).setProgress(level - range[0]);
+                        bandValues.get(i).setText(String.format(Locale.US, "%+.1f dB", level / 100f));
+                    }
+                    for (int i = 0; i < presetRow.getChildCount(); i++) {
+                        View child = presetRow.getChildAt(i);
+                        if (child instanceof TextView) {
+                            boolean selected = presets[i].equals(equalizerPreset);
+                            ((TextView) child).setBackground(outlined(selected ? accentColor : PANEL, LINE, 14));
+                            ((TextView) child).setTextColor(selected ? Color.rgb(25, 21, 18) : TEXT);
+                        }
+                    }
+                });
+            }
+            presetScroll.addView(presetRow);
+            LinearLayout.LayoutParams presetParams = new LinearLayout.LayoutParams(-1, dp(46));
+            presetParams.setMargins(0, dp(5), 0, dp(9));
+            controls.addView(presetScroll, presetParams);
+
             short bands = equalizer.getNumberOfBands();
             for (short band = 0; band < bands; band++) {
                 int center = equalizer.getCenterFreq(band);
+                LinearLayout bandHeading = row();
+                bandHeading.setGravity(Gravity.CENTER_VERTICAL);
                 TextView name = text(String.format(Locale.US, "%.1f kHz", center / 1000000f), 11, TEXT, true);
-                controls.addView(name);
+                TextView value = text(String.format(Locale.US, "%+.1f dB",
+                        equalizer.getBandLevel(band) / 100f), 10, MUTED, false);
+                bandHeading.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+                bandHeading.addView(value);
+                controls.addView(bandHeading);
                 SeekBar slider = new SeekBar(this);
                 slider.setMax(range[1] - range[0]);
                 slider.setProgress(equalizer.getBandLevel(band) - range[0]);
@@ -4273,21 +4445,172 @@ public final class MainActivity extends ComponentActivity {
                 slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
                     @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                         if (fromUser && equalizer != null) {
-                            try { equalizer.setBandLevel(selectedBand, (short) (range[0] + progress)); }
-                            catch (Exception ignored) {}
+                            try {
+                                short level = (short) (range[0] + progress);
+                                equalizer.setBandLevel(selectedBand, level);
+                                value.setText(String.format(Locale.US, "%+.1f dB", level / 100f));
+                                equalizerPreset = "Custom";
+                                persistAppearance();
+                            } catch (Exception ignored) {}
                         }
                     }
                     @Override public void onStartTrackingTouch(SeekBar seekBar) {}
                     @Override public void onStopTrackingTouch(SeekBar seekBar) {}
                 });
+                bandSliders.add(slider);
+                bandValues.add(value);
                 controls.addView(slider);
             }
+
+            TextView bassHeading = text("Bass boost · " + bassBoostLevel + "%", 12, TEXT, true);
+            bassHeading.setPadding(0, dp(13), 0, dp(2));
+            controls.addView(bassHeading);
+            SeekBar bassSlider = new SeekBar(this);
+            bassSlider.setMax(100);
+            bassSlider.setProgress(bassBoostLevel);
+            bassSlider.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            bassSlider.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            bassSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (!fromUser) return;
+                    bassBoostLevel = progress;
+                    bassHeading.setText("Bass boost · " + progress + "%");
+                    applyBassBoostLevel();
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+                @Override public void onStopTrackingTouch(SeekBar seekBar) { persistAppearance(); }
+            });
+            controls.addView(bassSlider);
+
+            TextView reverbHeading = text("Reverb · " + reverbLevel + "%", 12, TEXT, true);
+            reverbHeading.setPadding(0, dp(10), 0, dp(2));
+            controls.addView(reverbHeading);
+            SeekBar reverbSlider = new SeekBar(this);
+            reverbSlider.setMax(100);
+            reverbSlider.setProgress(reverbLevel);
+            reverbSlider.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            reverbSlider.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            reverbSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                    if (!fromUser) return;
+                    reverbLevel = progress;
+                    reverbHeading.setText("Reverb · " + progress + "%");
+                    applyReverbLevel();
+                }
+                @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+                @Override public void onStopTrackingTouch(SeekBar seekBar) { persistAppearance(); }
+            });
+            controls.addView(reverbSlider);
+
+            TextView note = text("Jumlah band dan dukungan efek mengikuti kemampuan audio perangkat.", 10, MUTED, false);
+            note.setPadding(0, dp(9), 0, 0);
+            controls.addView(note);
+
             ScrollView scrollEq = new ScrollView(this);
             scrollEq.addView(controls);
             new AlertDialog.Builder(this).setTitle("Audio Equalizer")
-                    .setView(scrollEq).setPositiveButton("Selesai", null).show();
+                    .setView(scrollEq).setPositiveButton("Selesai", (dialog, which) -> persistAppearance())
+                    .show();
         } catch (Exception e) {
+            Log.w(TAG, "Device equalizer could not be initialized.", e);
             toast("Equalizer tidak didukung oleh perangkat ini.");
+        }
+    }
+
+    private void applyEqualizerPreset(String name, short[] range) {
+        if (equalizer == null) return;
+        final double[] frequencies = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+        final double[][] values = {
+                {0, 0, 0, 0, 0, 0, 0, 0, 0, 0},
+                {7, 6, 5, 3, 1, 0, 0, 0, 0, 0},
+                {0, 0, 0, 0, 0, 1, 3, 5, 6, 7},
+                {-2, -2, -1, 1, 3, 4, 3, 1, 0, -1},
+                {-1, 1, 3, 4, 3, 0, -1, -1, 1, 2},
+                {5, 4, 2, -1, -2, -1, 2, 4, 5, 5},
+                {3, 2, 1, 2, -2, -2, 0, 1, 2, 3},
+                {6, 5, 3, 1, 2, 3, 2, 1, 2, 2},
+                {3, 3, 2, 1, 1, 1, 2, 2, 3, 2},
+                {5, 4, 1, 0, -2, 2, 1, 2, 4, 5}
+        };
+        String[] names = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop",
+                "Rock", "Jazz", "Dangdut", "Akustik", "Elektronik"};
+        int selected = 0;
+        for (int i = 0; i < names.length; i++) if (names[i].equals(name)) selected = i;
+        double[] gains = values[selected];
+        try {
+            for (short band = 0; band < equalizer.getNumberOfBands(); band++) {
+                double hz = Math.max(frequencies[0], equalizer.getCenterFreq(band) / 1000.0);
+                int upper = 0;
+                while (upper < frequencies.length && frequencies[upper] < hz) upper++;
+                double gain;
+                if (upper == 0) gain = gains[0];
+                else if (upper >= frequencies.length) gain = gains[gains.length - 1];
+                else {
+                    int lower = upper - 1;
+                    double fraction = (Math.log(hz) - Math.log(frequencies[lower]))
+                            / (Math.log(frequencies[upper]) - Math.log(frequencies[lower]));
+                    gain = gains[lower] + (gains[upper] - gains[lower]) * fraction;
+                }
+                short level = (short) Math.max(range[0],
+                        Math.min(range[1], Math.round(gain * 100.0)));
+                equalizer.setBandLevel(band, level);
+            }
+            equalizerPreset = name;
+            persistAppearance();
+        } catch (Exception error) {
+            Log.w(TAG, "Could not apply equalizer preset " + name, error);
+            toast("Preset equalizer tidak dapat diterapkan pada perangkat ini.");
+        }
+    }
+
+    private void attachOptionalAudioEffects(int sessionId) {
+        if (bassBoost != null) {
+            try { bassBoost.release(); } catch (Exception ignored) {}
+            bassBoost = null;
+        }
+        if (environmentalReverb != null) {
+            try { environmentalReverb.release(); } catch (Exception ignored) {}
+            environmentalReverb = null;
+        }
+        try {
+            bassBoost = new BassBoost(0, sessionId);
+            applyBassBoostLevel();
+        } catch (Exception error) {
+            bassBoost = null;
+            Log.i(TAG, "Bass boost is unavailable on this device.", error);
+        }
+        try {
+            environmentalReverb = new EnvironmentalReverb(0, sessionId);
+            environmentalReverb.setDecayTime(1800);
+            environmentalReverb.setDecayHFRatio((short) 500);
+            environmentalReverb.setDiffusion((short) 1000);
+            environmentalReverb.setDensity((short) 1000);
+            applyReverbLevel();
+        } catch (Exception error) {
+            environmentalReverb = null;
+            Log.i(TAG, "Environmental reverb is unavailable on this device.", error);
+        }
+    }
+
+    private void applyBassBoostLevel() {
+        if (bassBoost == null) return;
+        try {
+            bassBoost.setStrength((short) Math.max(0, Math.min(1000, bassBoostLevel * 10)));
+            bassBoost.setEnabled(bassBoostLevel > 0);
+        } catch (Exception error) {
+            Log.w(TAG, "Could not update bass boost.", error);
+        }
+    }
+
+    private void applyReverbLevel() {
+        if (environmentalReverb == null) return;
+        try {
+            short level = (short) (-9000 + Math.max(0, Math.min(100, reverbLevel)) * 90);
+            environmentalReverb.setRoomLevel(level);
+            environmentalReverb.setReverbLevel(level);
+            environmentalReverb.setEnabled(reverbLevel > 0);
+        } catch (Exception error) {
+            Log.w(TAG, "Could not update reverb.", error);
         }
     }
 
@@ -4780,6 +5103,14 @@ public final class MainActivity extends ComponentActivity {
         if (equalizer != null) {
             try { equalizer.release(); } catch (Exception ignored) {}
             equalizer = null;
+        }
+        if (bassBoost != null) {
+            try { bassBoost.release(); } catch (Exception ignored) {}
+            bassBoost = null;
+        }
+        if (environmentalReverb != null) {
+            try { environmentalReverb.release(); } catch (Exception ignored) {}
+            environmentalReverb = null;
         }
         microphoneIo.shutdownNow();
         io.shutdownNow();
