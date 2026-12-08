@@ -70,12 +70,10 @@ import com.google.common.util.concurrent.ListenableFuture;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -3190,80 +3188,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
-        String separator = path.contains("?") ? "&" : "?";
-        String suffix = separator + "app_name=ARYANZZMusic";
-        String[] discoveryHosts = {
-                "https://api.audius.co/v1",
-                "https://discoveryprovider.audius.co/v1"
-        };
-        Exception lastError = null;
-        for (String host : discoveryHosts) {
-            try {
-                String body = httpGet(host + path + suffix, 18000);
-                JSONArray data = new JSONObject(body).optJSONArray("data");
-                List<MusicTrack> tracks = new ArrayList<>();
-                int returned = data == null ? 0 : data.length();
-                if (data != null) {
-                    for (int i = 0; i < data.length(); i++) {
-                        JSONObject o = data.optJSONObject(i);
-                        if (o == null) continue;
-                        boolean streamable = o.optBoolean("is_streamable",
-                                o.optBoolean("isStreamable", true));
-                        String id = o.optString("id", o.optString("track_id", ""));
-                        if (id.isEmpty() || !streamable) continue;
-                        JSONObject user = o.optJSONObject("user");
-                        String artist = user == null
-                                ? o.optString("artist", "Audius artist")
-                                : user.optString("name", user.optString("handle", "Audius artist"));
-                        JSONObject art = o.optJSONObject("artwork");
-                        String artwork = "";
-                        if (art != null) artwork = art.optString("_480x480",
-                                art.optString("480x480", art.optString("_150x150", "")));
-                        String permalink = o.optString("permalink", "");
-                        String sourceUrl = permalink.startsWith("http") ? permalink
-                                : permalink.startsWith("/") ? "https://audius.co" + permalink : "";
-                        tracks.add(new MusicTrack(id, o.optString("title", "Untitled"), artist,
-                                o.optString("album", ""), artwork, "", "audius", sourceUrl,
-                                o.optLong("duration", 0L) * 1000L,
-                                o.optBoolean("downloadable", o.optBoolean("is_downloadable", false))));
-                    }
-                }
-                Log.i(TAG, "Audius catalogue " + host + " returned " + returned
-                        + " records; " + tracks.size() + " streamable tracks.");
-                if (!tracks.isEmpty()) return tracks;
-            } catch (Exception error) {
-                lastError = error;
-                Log.w(TAG, "Audius catalogue request failed for " + host, error);
-            }
-        }
-        if (lastError != null) {
-            Log.w(TAG, "Audius discovery hosts returned no playable catalogue results.", lastError);
-        } else {
-            Log.i(TAG, "Audius discovery hosts returned no playable catalogue results.");
-        }
-        return new ArrayList<>();
-    }
-
-    private String httpGet(String address, int timeoutMs) throws Exception {
-        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
-        connection.setRequestMethod("GET");
-        connection.setConnectTimeout(12000);
-        connection.setReadTimeout(timeoutMs);
-        connection.setInstanceFollowRedirects(true);
-        connection.setRequestProperty("Accept", "application/json,text/plain,*/*");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
-        try (InputStream input = connection.getInputStream();
-             BufferedReader reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
-            StringBuilder body = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                body.append(line);
-                if (body.length() > 2_000_000) throw new IllegalStateException("Response too large");
-            }
-            return body.toString();
-        } finally {
-            connection.disconnect();
-        }
+        return AudiusSource.fetch(path);
     }
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
