@@ -71,11 +71,14 @@ assert.ok(track.includes('"official_url".equals(source)')
   && track.includes('"apple_catalog".equals(source)'),
   "Official provider web pages must never be passed to the native Media3 audio queue.");
 assert.ok(!main.includes("addExternalProviderSearch"));
-assert.ok(!main.includes("open.spotify.com/search/")
-  && !main.includes("soundcloud.com/search/")
-  && !main.includes("tiktok.com/search?")
-  && !main.includes("music.amazon.com/search/"),
-  "Search results must not offer non-playable external website shortcuts.");
+assert.ok(main.includes("addOfficialProviderSearch(view)")
+  && main.includes("private void addOfficialProviderSearch")
+  && main.includes('openOfficialUrl(address, provider[0] + " · " + query')
+  && main.includes("open.spotify.com/search/")
+  && main.includes("soundcloud.com/search/sounds")
+  && main.includes("music.amazon.com/search/")
+  && main.includes("listen.tidal.com/search"),
+  "Major provider searches must open inside the ARYANZZ official player, not an external browser.");
 assert.ok(main.includes("Wikimedia Commons"));
 assert.ok(main.includes("Wikimedia · Openverse"));
 assert.ok(main.includes("LyricsSource.find"));
