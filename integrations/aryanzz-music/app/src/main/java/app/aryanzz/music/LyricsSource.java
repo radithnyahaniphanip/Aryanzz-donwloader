@@ -638,6 +638,27 @@ public final class LyricsSource {
                         LyricsResult result = zemerResult(track, zing, type, lineTimes);
                         if (result != null) return result;
                     }
+                } else if ("jyrics".equals(type) || "shironet".equals(type)
+                        || "tab4u".equals(type) || "zemirotdb".equals(type)) {
+                    String pageUrl = source.optString("url", "");
+                    if (!pageUrl.trim().isEmpty()) {
+                        String page = fetchExternalLyricsBody(pageUrl);
+                        String plain;
+                        if ("jyrics".equals(type)) plain = ZemerLyricsPageParser.parseJyrics(page);
+                        else if ("shironet".equals(type)) plain = ZemerLyricsPageParser.parseShironet(page);
+                        else if ("tab4u".equals(type)) plain = ZemerLyricsPageParser.parseTab4u(page);
+                        else plain = ZemerLyricsPageParser.parseZemirotDb(page);
+                        LyricsResult result = zemerResult(track, plain, type, lineTimes);
+                        if (result != null) return result;
+                    }
+                } else if ("lyricstranslate".equals(type)) {
+                    String pageUrl = source.optString("url", "");
+                    if (!pageUrl.trim().isEmpty()) {
+                        String page = fetchExternalLyricsBody(pageUrl);
+                        String plain = ZemerLyricsPageParser.parseLyricsTranslate(page);
+                        LyricsResult result = zemerResult(track, plain, type, lineTimes);
+                        if (result != null) return result;
+                    }
                 } else if ("youtube".equals(type)) {
                     String browseId = source.optString("browseId", "");
                     if (browseId.startsWith("MPLYt")) {
