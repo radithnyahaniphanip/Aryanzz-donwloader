@@ -664,6 +664,9 @@ assert.ok(playbackSmoke.includes('"--compressed"')
   && playbackSmoke.includes("UIAutomator did not create a readable hierarchy"),
   "The emulator must retry accessibility-tree capture and fall back to Android's default hierarchy path.");
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA"));
+assert.ok(workflow.includes('grep -m1 -E "versionCode=20[0-9]+")
+  && !workflow.includes('grep -m1 "versionCode=200"'),
+  "The emulator install check must accept all CI-generated 200000+ version codes, including run numbers above 999.");
 assert.ok(workflow.includes("android-emulator-runner"));
 assert.ok(workflow.includes("aryanzz-music-playing.png"));
 assert.ok(workflow.includes("if [ -s build-artifacts/aryanzz-music-playing.png ]; then grep -q '^PASS ' build-artifacts/emulator-playback-status.txt; elif grep -q '^SKIP live Audius playback QA:'")
