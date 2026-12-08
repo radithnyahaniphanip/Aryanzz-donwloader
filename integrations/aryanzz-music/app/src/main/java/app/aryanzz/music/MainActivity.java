@@ -997,7 +997,8 @@ public final class MainActivity extends ComponentActivity {
             String playbackLabel;
             boolean officialCatalog = "youtube_music".equals(track.source)
                     || "apple_catalog".equals(track.source)
-                    || "shazam_chart".equals(track.source);
+                    || "shazam_chart".equals(track.source)
+                    || "official_url".equals(track.source);
             if ("audius".equals(track.source) || "openverse".equals(track.source)
                     || "internet_archive".equals(track.source)
                     || "wikimedia_commons".equals(track.source)
@@ -2092,11 +2093,17 @@ public final class MainActivity extends ComponentActivity {
         if (track.sourceUrl != null && !track.sourceUrl.isEmpty()) {
             details.append("\n\nTautan sumber: ").append(track.sourceUrl);
         }
-        details.append("\n\nStatus audio: ")
-                .append(track.playableUrl().isEmpty()
-                        ? "Katalog saja — audio tidak tersedia untuk diputar."
-                        : "Tautan audio tersedia; pemutaran tetap bergantung pada izin dan ketersediaan penyedia.");
-        details.append("\n\nPemutaran langsung di ARYANZZ hanya tersedia jika sumber menyediakan stream yang dapat diputar.");
+        boolean officialPlayerAvailable = InAppOfficialPlayerActivity.supportsTrack(
+                track.source, track.sourceUrl, track.id);
+        details.append("\n\nStatus audio: ");
+        if (!track.playableUrl().isEmpty()) {
+            details.append("Stream audio tersedia untuk pemutar native ARYANZZ.");
+        } else if (officialPlayerAvailable) {
+            details.append("Pemutar resmi tersedia di dalam ARYANZZ.");
+        } else {
+            details.append("Katalog saja — audio tidak tersedia untuk diputar.");
+        }
+        details.append("\n\nARYANZZ menggunakan stream native jika tersedia, atau pemutar resmi layanan di dalam aplikasi.");
         if ("apple_catalog".equals(track.source)) {
             details.append("\n\nPreview Apple Music berdurasi sekitar 30 detik sengaja tidak diputar sebagai pengganti lagu penuh. ARYANZZ mencari rekaman yang cocok dari sumber stream langsung terlebih dahulu.");
         }
