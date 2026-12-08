@@ -60,6 +60,23 @@ assert.ok(main.includes('serifText("Beranda", 26, TEXT, false)'));
 assert.ok(main.includes('private LinearLayout buildHistoryPage()'));
 assert.ok(main.includes('new Dialog(this, android.R.style.Theme_Material_NoActionBar)'));
 assert.ok(main.includes('Auralys · Burnt Orange'));
+assert.ok(main.includes("new BassBoost(0, sessionId)")
+  && main.includes("new EnvironmentalReverb(0, sessionId)")
+  && main.includes("applyBassBoostLevel()")
+  && main.includes("applyReverbLevel()"),
+  "The native audio screen must expose bass boost and reverb when the device supports them.");
+assert.ok(main.includes('String[] presets = {"Flat", "Bass Boost", "Treble", "Vokal", "Pop"')
+  && main.includes("applyEqualizerPreset")
+  && main.includes("persistCustomEqualizerLevels")
+  && main.includes("restoreCustomEqualizerLevels"),
+  "Equalizer presets and user-adjusted band levels must persist locally.");
+assert.ok(main.includes("speed.setMax(35)")
+  && main.includes("0.25f + progress * 0.05f")
+  && main.includes("playbackPitchLock")
+  && main.includes("new PlaybackParameters(speed, pitch)")
+  && main.includes("Slowed + Reverb")
+  && main.includes("Nightcore"),
+  "Playback speed must support 0.25x–2x, pitch lock and quick effects.");
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
 assert.ok(main.includes('{"▤", "Pustaka", "library"}'));
