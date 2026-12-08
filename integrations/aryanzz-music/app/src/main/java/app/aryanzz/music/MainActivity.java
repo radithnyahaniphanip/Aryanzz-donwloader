@@ -5178,8 +5178,16 @@ public final class MainActivity extends ComponentActivity {
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
                 : new ArrayList<>(result.timedLines);
         final boolean aiSnippet = "ai-snippet".equals(result.syncMode);
+        boolean hasTimedProviderLines = false;
+        for (LyricsSource.TimedLine line : parsedLines) {
+            if (line.timeMs != Long.MAX_VALUE) {
+                hasTimedProviderLines = true;
+                break;
+            }
+        }
         final List<LyricsSource.TimedLine> timedLines = aiSnippet
-                ? buildAiSnippetLines(result.plainLyrics, parsedLines) : parsedLines;
+                ? buildAiSnippetLines(result.plainLyrics, parsedLines)
+                : hasTimedProviderLines ? parsedLines : Collections.emptyList();
         String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source
                 + (result.matchScore > 0 ? " · cocok " + result.matchScore + "%" : "");
         String lyricsArtist = result.artist.isEmpty() ? track.artist : result.artist;
