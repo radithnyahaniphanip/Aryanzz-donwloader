@@ -231,12 +231,12 @@ assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"))
 assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(catalogRepository.includes("AppleMusicSource.search(query.trim(), 40)")
-  && main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
-  && main.includes("Katalog metadata · bukan audio")
-  && main.includes("Lihat metadata katalog")
+  && !main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
+  && !main.includes("Katalog metadata · bukan audio")
+  && !main.includes("Lihat metadata katalog")
   && main.includes("showAppleCatalogActions")
   && main.includes("resolveShazamChartTrack(track);"),
-  "Apple catalogue metadata must appear separately from full-track playable results.");
+  "Apple catalogue metadata may support chart/artwork discovery but must not appear in ordinary song search.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(shazam.includes("asDiscoveryTracks"));
 assert.ok(shazam.includes('track.artworkUrl, "", "shazam_chart", track.sourceUrl')
@@ -299,7 +299,7 @@ assert.ok(main.includes("fetchAudius(")
   && main.includes("MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)")
   && main.includes("MusicCatalogRepository.searchInternetArchive(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchWikimedia(normalizedQuery)")
-  && main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
+  && !main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)"));
 assert.ok(catalogRepository.includes("AudiusSource.fetch")
   && catalogRepository.includes("OpenverseSource.search")
@@ -323,8 +323,8 @@ assert.ok(audius.includes("https://api.audius.co/v1")
   "The Audius adapter must preserve host fallback, bounded responses, track metadata and download eligibility.");
 assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
-assert.ok(main.includes("completedSources[0] >= 6"));
-assert.ok(main.includes("completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()"));
+assert.ok(main.includes("completedSources[0] >= 5"));
+assert.ok(main.includes("completedSources[0] >= 5 && searchResults.isEmpty()"));
 assert.ok(main.includes("Audio yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
@@ -753,7 +753,7 @@ assert.ok(openverse.includes('String artwork = secureUrl(item.optString("thumbna
 assert.ok(main.includes("metadata saja · ketuk untuk mencari stream")
   && main.includes("resolveShazamChartTrack(track)")
   && !main.includes("Intent.ACTION_VIEW"),
-  "Metadata-only chart rows must be labeled as discovery and resolve streams inside ARYANZZ without opening a provider app or website.");
+  "Shazam chart discovery may remain metadata-only, but selection resolves only to native audio inside ARYANZZ.");
 assert.ok(main.includes("getResponseCode()"));
 assert.ok(main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"));
@@ -991,14 +991,15 @@ assert.ok(discoveryGate.includes('"apple_catalog"')
   && discoveryGate.includes('"shazam_chart"')
   && discoveryGate.includes("return isNativePlayableTrack(track);"),
   "Apple/Shazam metadata must never be considered playable search results.");
-assert.ok(metadataRouting.includes("if (isDiscoveryMetadataTrack(track))")
-  && metadataRouting.includes("catalogResults.add(track)")
-  && metadataRouting.includes("if (!isDisplayableTrack(track)) continue;"),
-  "Apple/Shazam discovery metadata must be routed to the separate catalogue list.");
-assert.ok(searchResultsUi.includes("Lihat metadata katalog")
-  && searchResultsUi.includes("View.GONE")
-  && searchResultsUi.includes("addTrackRows(catalogPanel, catalogResults, catalogResults.size(), null, true)"),
-  "Discovery metadata must be collapsed by default and not mixed with playable search results.");
+assert.ok(metadataRouting.includes("if (!isDisplayableTrack(track)) continue;")
+  && !metadataRouting.includes("catalogResults")
+  && !metadataRouting.includes("isDiscoveryMetadataTrack(track)"),
+  "Ordinary search must publish only direct-play audio and discard metadata-only provider results.");
+assert.ok(!searchResultsUi.includes("Lihat metadata katalog")
+  && !searchResultsUi.includes("Katalog metadata · bukan audio")
+  && !searchResultsUi.includes("metadata saja")
+  && searchResultsUi.includes("addTrackRows(view, displayResults, displayResults.size())"),
+  "The search page must contain playable audio rows only, with no separate metadata catalogue.");
 assert.ok(main.includes("artist.setMaxLines(isDiscoveryMetadataTrack(track) ? 2 : 1)"),
   "Discovery metadata rows must not truncate their source state on narrow screens.");
 assert.ok(miniPlayerFlow.includes("activeItem != null && currentTrack != null")
