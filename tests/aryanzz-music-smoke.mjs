@@ -328,6 +328,7 @@ assert.ok(track.includes("private String inferredMimeType(String address)")
 assert.ok(track.includes('"openverse".equals(source)')
   && track.includes('"internet_archive".equals(source)')
   && track.includes('"wikimedia_commons".equals(source)')
+  && track.includes('"url".equals(source)')
   && track.includes("isHttpsUrl(streamUrl)"),
   "Only provider-validated HTTPS audio URLs may enter the online native player.");
 assert.ok(service.includes("setAllowCrossProtocolRedirects(true)")
