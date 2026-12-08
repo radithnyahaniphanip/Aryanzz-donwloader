@@ -26,6 +26,8 @@ const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.jav
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const lyricsTransform = read("app/src/main/java/app/aryanzz/music/LyricsTransformSource.java");
 const zemerPageParser = read("app/src/main/java/app/aryanzz/music/ZemerLyricsPageParser.java");
+const lyricsShare = read("app/src/main/java/app/aryanzz/music/LyricsShareCardRenderer.java");
+const fileProviderPaths = read("app/src/main/res/xml/music_file_paths.xml");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
 const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
 const microphoneCapture = read("app/src/main/java/app/aryanzz/music/MusicMicrophoneCapture.java");
@@ -621,6 +623,16 @@ assert.ok(main.includes("showLyricsTranslationLanguageDialog")
   && main.includes("ROMANISASI")
   && main.includes("lyrics_translation_language"),
   "The lyrics player must expose translation-language selection and romanization actions.");
+assert.ok(main.includes("showLyricsShareStudioDialog")
+  && main.includes("LyricsShareCardRenderer.render")
+  && main.includes("FileProvider.getUriForFile")
+  && main.includes("KARTU LIRIK")
+  && fileProviderPaths.includes('path="lyrics-share/"')
+  && lyricsShare.includes("THEME_MIDNIGHT")
+  && lyricsShare.includes("THEME_AMBER")
+  && lyricsShare.includes("THEME_PAPER")
+  && lyricsShare.includes("Bitmap.CompressFormat.PNG"),
+  "The lyrics screen must render and securely share themed PNG lyric cards through FileProvider.");
 assert.ok(aiLyrics.includes("@cf/openai/whisper-large-v3-turbo"));
 assert.ok(aiLyrics.includes("env.AI.run") && aiLyrics.includes("verifyTranscript"));
 assert.ok(aiLyrics.includes("alignPlainLyrics") && aiLyrics.includes("LRCLIB"));
