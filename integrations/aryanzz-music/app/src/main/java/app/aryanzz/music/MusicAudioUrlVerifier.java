@@ -93,10 +93,8 @@ public final class MusicAudioUrlVerifier {
                 Thread.currentThread().interrupt();
                 break;
             } catch (ExecutionException error) {
-                completed++;
                 Log.d(TAG, "Audio URL probe failed.", error.getCause());
             } catch (Exception error) {
-                completed++;
                 Log.d(TAG, "Audio URL probe did not complete.", error);
             }
         }
