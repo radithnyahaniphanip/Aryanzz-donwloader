@@ -95,7 +95,9 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             if (id == null || !VIDEO_ID.matcher(id).matches()) {
                 id = trackId == null ? "" : trackId.trim();
             }
-            if (!VIDEO_ID.matcher(id).matches()) return "";
+            if (!VIDEO_ID.matcher(id).matches()) {
+                return "official_url".equals(kind) ? cleanUrl : "";
+            }
             return "https://www.youtube-nocookie.com/embed/" + id
                     + "?autoplay=1&playsinline=1&controls=1&rel=0";
         }
