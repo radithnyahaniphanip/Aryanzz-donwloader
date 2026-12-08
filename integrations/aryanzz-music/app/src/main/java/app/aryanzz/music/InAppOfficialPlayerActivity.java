@@ -185,7 +185,15 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         }
 
         if ("apple_catalog".equals(kind) || "youtube_music".equals(kind)) return "";
+        if ("official_url".equals(kind) && !isOfficialMusicHost(host)) return "";
         return isAllowedUrl(cleanUrl) ? cleanUrl : "";
+    }
+
+    private static boolean isOfficialMusicHost(String host) {
+        return isDomain(host, "youtube.com", "youtu.be", "apple.com", "spotify.com",
+                "spotify.link", "soundcloud.com", "deezer.com", "tidal.com",
+                "amazon.com", "joox.com", "bandcamp.com", "audiomack.com",
+                "mixcloud.com", "audius.co", "tiktok.com", "shazam.com");
     }
 
     private static boolean isDomain(String host, String... roots) {
@@ -215,7 +223,7 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
         String host = value.toLowerCase(Locale.ROOT);
         String[] roots = {
                 "youtube.com", "youtube-nocookie.com", "apple.com", "itunes.apple.com",
-                "spotify.com", "soundcloud.com", "deezer.com", "tidal.com", "amazon.com",
+                "spotify.com", "spotify.link", "soundcloud.com", "deezer.com", "tidal.com", "amazon.com",
                 "joox.com", "bandcamp.com", "audiomack.com", "mixcloud.com", "audius.co",
                 "archive.org", "wikimedia.org", "openverse.org", "tiktok.com", "genius.com",
                 "last.fm", "shazam.com", "pixabay.com", "freemusicarchive.org",
