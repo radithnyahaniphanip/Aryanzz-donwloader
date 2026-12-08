@@ -54,6 +54,12 @@ A public catalogue listing, artwork, chart entry, or webpage does not grant ARYA
 - Main screen: `app/src/main/java/app/aryanzz/music/MainActivity.java`.
 - Android QA workflow: `.github/workflows/aryanzz-music-android.yml`.
 
+## Local data portability
+
+- Settings → **Cadangan & Pemulihan** exports or restores the app-private library, favorites, playlists, listening history, and supported preferences as a JSON file.
+- Restore validates the backup format/version and caps input at 16 MB before applying it.
+- Credentials, tokens, passwords, and microphone/AI consent flags are excluded; users must authorize sensitive features again on the restored device.
+
 ## Release policy
 
 - Public ARYANZZ Music release publication is disabled. The Android workflow builds and tests an installable QA APK but does not create or update a public GitHub Release or publish to Play Store.
