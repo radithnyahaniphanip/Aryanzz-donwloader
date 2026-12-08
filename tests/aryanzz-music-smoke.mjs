@@ -816,6 +816,11 @@ assert.ok(main.includes("metadata saja · ketuk untuk mencari stream")
   && !main.includes("Intent.ACTION_VIEW"),
   "Shazam chart discovery may remain metadata-only, but selection resolves only to native audio inside ARYANZZ.");
 assert.ok(main.includes("getResponseCode()"));
+assert.ok(main.includes("Track row tapped source=")
+  && main.includes("playTrack invoked source=")
+  && main.includes("Playback controller connected; pendingTrack=")
+  && main.includes("Playback controller is not ready; retaining selected track as pending."),
+  "Playback diagnostics must distinguish a dropped row tap from an unavailable MediaController.");
 assert.ok(main.includes("image/webp,image/png,image/jpeg"));
 assert.ok(main.includes("if (activityDestroyed || isFinishing() || isDestroyed()) return;"));
 assert.ok(main.includes("RejectedExecutionException"));
@@ -829,6 +834,13 @@ assert.ok(playbackSmoke.includes('if find_node(last_root, text_fragment="Pixel L
   "The emulator UI wait loop must recover from a launcher ANR whenever it appears.");
 assert.ok(playbackSmoke.includes("wait_for_media_playing"));
 assert.ok(playbackSmoke.includes("wait_for_audius_result(TRACK_TITLE, TRACK_ARTIST)"));
+assert.ok(playbackSmoke.includes('"toybox", "nc", "-z", "-w", "4", "api.audius.co", "443"')
+  && playbackSmoke.includes('"tcp_audius_443": tcp_ok')
+  && playbackSmoke.includes("and tcp_ok"),
+  "The emulator must prove TCP reachability to the Audius API; Android VALIDATED/INTERNET flags alone are not sufficient.");
+assert.ok(playbackSmoke.includes("Retry once only if the result row is still on screen")
+  && playbackSmoke.includes("remaining_result is not None"),
+  "The playback test must retry a dropped track-row tap once without double-tapping after navigation.");
 assert.ok(playbackSmoke.includes('attrs.get("class") != "android.widget.LinearLayout"')
   && playbackSmoke.includes('row_description.lower().startswith("lagu:")'),
   "The emulator must tap the accessible track row, never the EditText containing the search query.");
