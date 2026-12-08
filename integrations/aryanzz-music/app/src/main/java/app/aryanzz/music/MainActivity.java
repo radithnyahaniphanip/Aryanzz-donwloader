@@ -75,6 +75,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
@@ -187,6 +188,8 @@ public final class MainActivity extends ComponentActivity {
     private MusicTrack pendingTrack;
     private List<MusicTrack> pendingQueue;
     private ActivityResultLauncher<Intent> audioPicker;
+    private ActivityResultLauncher<Intent> backupExportLauncher;
+    private ActivityResultLauncher<Intent> backupImportLauncher;
     private ActivityResultLauncher<String> microphonePermission;
     private final ExecutorService microphoneIo = Executors.newSingleThreadExecutor();
     private final AtomicBoolean microphoneCaptureCancelled = new AtomicBoolean(false);
@@ -288,6 +291,40 @@ public final class MainActivity extends ComponentActivity {
                 result -> {
                     if (result.getResultCode() == RESULT_OK && result.getData() != null) {
                         handleAudioPickerResult(result.getData());
+                    }
+                });
+        backupExportLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != RESULT_OK || result.getData() == null
+                            || result.getData().getData() == null) return;
+                    try (OutputStream output = getContentResolver().openOutputStream(result.getData().getData())) {
+                        if (output == null) throw new java.io.IOException("File tujuan tidak dapat dibuka.");
+                        MusicBackupManager.exportBackup(getSharedPreferences(PREFS, MODE_PRIVATE), output);
+                        toast("Cadangan ARYANZZ Music berhasil dibuat.");
+                    } catch (Exception error) {
+                        toast("Cadangan gagal dibuat: " + error.getMessage());
+                    }
+                });
+        backupImportLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != RESULT_OK || result.getData() == null
+                            || result.getData().getData() == null) return;
+                    try (InputStream input = getContentResolver().openInputStream(result.getData().getData())) {
+                        if (input == null) throw new java.io.IOException("File cadangan tidak dapat dibuka.");
+                        MusicBackupManager.importBackup(getSharedPreferences(PREFS, MODE_PRIVATE), input);
+                        library.clear();
+                        trackIndex.clear();
+                        favorites.clear();
+                        history.clear();
+                        playlists.clear();
+                        loadStore();
+                        loadAppearancePreferences();
+                        showPage("settings");
+                        toast("Cadangan berhasil dipulihkan. Pengaturan dan pustaka telah dimuat ulang.");
+                    } catch (Exception error) {
+                        toast("Pemulihan cadangan gagal: " + error.getMessage());
                     }
                 });
         microphonePermission = registerForActivityResult(
@@ -1306,6 +1343,8 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan", this::showAutoPlaylistSettingsDialog);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
+        addProfileAction(view, "⇧", "Cadangan & Pemulihan",
+                "Ekspor atau pulihkan pustaka dan pengaturan", this::showBackupRestoreDialog);
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
@@ -1318,6 +1357,35 @@ public final class MainActivity extends ComponentActivity {
                         .setMessage("ARYANZZ Music menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
+    }
+
+    private void showBackupRestoreDialog() {
+        String[] actions = {"Buat cadangan JSON", "Pulihkan dari file JSON"};
+        new AlertDialog.Builder(this)
+                .setTitle("Cadangan & Pemulihan")
+                .setItems(actions, (dialog, which) -> {
+                    if (which == 0) createBackupFile();
+                    else restoreBackupFile();
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void createBackupFile() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.putExtra(Intent.EXTRA_TITLE,
+                "aryanzz-music-backup-" + System.currentTimeMillis() + ".json");
+        backupExportLauncher.launch(intent);
+    }
+
+    private void restoreBackupFile() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("application/json");
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        backupImportLauncher.launch(intent);
     }
 
     private void showPrivacySettingsDialog() {
