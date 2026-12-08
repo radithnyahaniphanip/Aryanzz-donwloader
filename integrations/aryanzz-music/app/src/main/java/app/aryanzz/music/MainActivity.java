@@ -1869,6 +1869,19 @@ public final class MainActivity extends ComponentActivity {
         if ("library".equals(page) || "home".equals(page)) showPage(page);
     }
 
+    private boolean isLikelyDirectAudioUrl(String address) {
+        if (address == null || address.trim().isEmpty()) return false;
+        try {
+            String path = Uri.parse(address.trim()).getPath();
+            if (path == null) return false;
+            String lower = path.toLowerCase(Locale.ROOT);
+            return lower.matches(".*\\\\.(mp3|m4a|mp4|aac|ogg|oga|opus|flac|wav|webm|m3u8|mpd)$")
+                    || lower.endsWith("/stream") || lower.endsWith("/audio");
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
     private void showAddStreamDialog() {
         LinearLayout form = column();
         form.setPadding(dp(6), dp(8), dp(6), dp(2));
@@ -1892,8 +1905,8 @@ public final class MainActivity extends ComponentActivity {
                     if (name.isEmpty()) name = parsed.getLastPathSegment() == null ? "Streaming audio" : parsed.getLastPathSegment();
                     String performer = artist.getText().toString().trim();
                     if (performer.isEmpty()) performer = "Streaming URL";
-                    boolean providerPage = InAppOfficialPlayerActivity.supportsTrack(
-                            "official_url", address, "");
+                    boolean providerPage = !isLikelyDirectAudioUrl(address)
+                            && InAppOfficialPlayerActivity.supportsTrack("official_url", address, "");
                     String source = providerPage ? "official_url" : "url";
                     MusicTrack track = new MusicTrack(source + "-" + UUID.randomUUID(), name, performer,
                             "", "", address, source, address, 0L, false);
