@@ -557,6 +557,8 @@ assert.ok(main.includes("backupImportLauncher"));
 assert.ok(main.includes("MusicBackupManager.exportBackup"));
 assert.ok(main.includes("MusicBackupManager.importBackup"));
 assert.ok(main.includes("Cadangan & Pemulihan"));
+assert.ok(main.includes("Pulihkan cadangan?"));
+assert.ok(main.includes("restoreBackup(selectedBackup)"));
 assert.ok(main.includes("Intent.ACTION_CREATE_DOCUMENT"));
 assert.ok(main.includes("Intent.ACTION_OPEN_DOCUMENT"));
 console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");
