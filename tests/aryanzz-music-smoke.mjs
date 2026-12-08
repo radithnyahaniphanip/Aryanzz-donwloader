@@ -9,6 +9,7 @@ const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const audioEffects = read("app/src/main/java/app/aryanzz/music/MusicAudioEffectsController.java");
+const catalogRepository = read("app/src/main/java/app/aryanzz/music/MusicCatalogRepository.java");
 const libraryStore = read("app/src/main/java/app/aryanzz/music/MusicLibraryStore.java");
 const offlineDownloadManager = read("app/src/main/java/app/aryanzz/music/MusicOfflineDownloadManager.java");
 const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
@@ -260,7 +261,7 @@ assert.ok(main.includes("lookupCatalogLyrics(track, false)")
   && main.includes("AI_LYRICS_SAMPLE_SECONDS = 15")
   && main.includes("requestAiLyricsFallback(track)")
   && main.includes("Lirik belum ditemukan")
-  && main.includes("searchAudiusRemixVariants(query.trim())")
+  && main.includes("MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)")
   && lyrics.includes("official\\\\s+audio")
   && lyrics.includes("retryAfterMillis(connection.getHeaderField(\"Retry-After\"))")
   && !main.includes("apple_preview")
@@ -279,8 +280,21 @@ assert.ok(shazam.includes("Never label a global chart as an Indonesian chart")
 assert.ok(collection.includes("youtube_music_"));
 assert.ok(!main.includes("addExternalProviderSearch"), "External provider web-search chips must not appear in the music player flow.");
 assert.ok(main.includes("private void searchAllSources(String query)"));
-assert.ok(main.includes("fetchAudius(") && main.includes("OpenverseSource.search")
-  && main.includes("ArchiveSource.search") && main.includes("WikimediaSource.search"));
+assert.ok(main.includes("fetchAudius(")
+  && main.includes("MusicCatalogRepository.searchAudius(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)")
+  && main.includes("MusicCatalogRepository.searchInternetArchive(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchWikimedia(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)"));
+assert.ok(catalogRepository.includes("AudiusSource.fetch")
+  && catalogRepository.includes("OpenverseSource.search")
+  && catalogRepository.includes("ArchiveSource.search")
+  && catalogRepository.includes("WikimediaSource.search")
+  && catalogRepository.includes("AppleMusicSource.search")
+  && catalogRepository.includes("matchesRemixSearch")
+  && catalogRepository.includes("DJ viral remix Indonesia"),
+  "The catalogue repository must coordinate all six existing search paths and retain related Indonesian remix discovery.");
 assert.ok(main.includes("return AudiusSource.fetch(path)"),
   "MainActivity must delegate Audius discovery to the provider adapter.");
 assert.ok(audius.includes("https://api.audius.co/v1")
