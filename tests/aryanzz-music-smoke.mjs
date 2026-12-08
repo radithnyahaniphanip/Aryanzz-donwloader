@@ -11,6 +11,7 @@ const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const funkwhale = read("app/src/main/java/app/aryanzz/music/FunkwhaleSource.java");
 const jamendo = read("app/src/main/java/app/aryanzz/music/JamendoSource.java");
 const ccmixter = read("app/src/main/java/app/aryanzz/music/CcMixterSource.java");
+const audioVerifier = read("app/src/main/java/app/aryanzz/music/MusicAudioUrlVerifier.java");
 const audioEffects = read("app/src/main/java/app/aryanzz/music/MusicAudioEffectsController.java");
 const queueStore = read("app/src/main/java/app/aryanzz/music/MusicQueueStore.java");
 const catalogRepository = read("app/src/main/java/app/aryanzz/music/MusicCatalogRepository.java");
@@ -350,17 +351,35 @@ assert.ok(jamendo.includes("BuildConfig.JAMENDO_CLIENT_ID")
   && jamendo.includes('"jamendo"'),
   "Jamendo must require a configured client ID and full-track download permission; preview URLs are never used.");
 assert.ok(ccmixter.includes("https://ccmixter.org/api/query")
+  && ccmixter.includes("?f=js")
   && ccmixter.includes("search_type=all")
+  && ccmixter.includes("&lic=open")
   && ccmixter.includes("file_format_info")
   && ccmixter.includes("media-type")
   && ccmixter.includes("download_url")
-  && ccmixter.includes("isSupportedLicense")
+  && ccmixter.includes("isSupportedLicenseUrl")
+  && ccmixter.includes("secureCcMixterUrl")
+  && ccmixter.includes("secureCreativeCommonsUrl")
   && ccmixter.includes('"ccmixter"'),
-  "ccMixter must select actual audio files from its public API and filter unsupported license classes.");
+  "ccMixter must use its public JSON API, filter explicit open licences, upgrade its HTTP file links to HTTPS and select actual audio files.");
+assert.ok(audioVerifier.includes('setRequestProperty("Range", "bytes=0-"')
+  && audioVerifier.includes("getResponseCode()")
+  && audioVerifier.includes("HTTP_PARTIAL")
+  && audioVerifier.includes("isAudioResponse")
+  && audioVerifier.includes("looksLikeAudioBytes")
+  && audioVerifier.includes("looksLikeTextError")
+  && audioVerifier.includes("BATCH_TIMEOUT_MS")
+  && audioVerifier.includes("filterVerified")
+  && audioVerifier.includes('setRequestProperty("Referer", "https://ccmixter.org/")'),
+  "Playable search rows must pass a bounded HTTP range probe that rejects HTTP errors and HTML/JSON responses before display.");
 assert.ok(service.includes("ResolvingDataSource.Factory")
   && service.includes('headers.put("Referer", "https://ccmixter.org/")')
   && service.includes('path.startsWith("/content/")'),
   "The ccMixter Referer header must be scoped only to ccMixter audio file requests.");
+assert.ok(main.includes("MusicAudioUrlVerifier.filterVerified(incoming)")
+  && main.includes("MusicAudioUrlVerifier.filterVerified(tracks)")
+  && (main.match(/MusicAudioUrlVerifier.isAccessible\(match\)/g) || []).length === 4,
+  "Search, trending, DJ/remix shelves and chart-to-track resolution must verify the actual audio endpoint before presenting or starting a result.");
 assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
 assert.ok(main.includes("completedSources[0] >= 8"));
