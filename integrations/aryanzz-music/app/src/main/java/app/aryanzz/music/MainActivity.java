@@ -2810,6 +2810,7 @@ public final class MainActivity extends ComponentActivity {
                 + " durationMs=" + track.durationMs);
         controller.setMediaItems(mediaItems, selected, 0L);
         controller.prepare();
+        applyPlaybackParameters();
         controller.play();
         addHistory(track);
         showPage("now");
