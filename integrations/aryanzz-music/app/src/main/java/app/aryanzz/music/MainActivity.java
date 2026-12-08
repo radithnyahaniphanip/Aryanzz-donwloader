@@ -193,6 +193,10 @@ public final class MainActivity extends ComponentActivity {
     private ActivityResultLauncher<Intent> audioPicker;
     private ActivityResultLauncher<Intent> backupExportLauncher;
     private ActivityResultLauncher<Intent> backupImportLauncher;
+    private ActivityResultLauncher<Intent> playlistImportLauncher;
+    private ActivityResultLauncher<Intent> playlistExportLauncher;
+    private String pendingPlaylistExportName = "";
+    private String pendingPlaylistExportFormat = "m3u";
     private ActivityResultLauncher<String> microphonePermission;
     private final ExecutorService microphoneIo = Executors.newSingleThreadExecutor();
     private final AtomicBoolean microphoneCaptureCancelled = new AtomicBoolean(false);
@@ -321,6 +325,22 @@ public final class MainActivity extends ComponentActivity {
                             .setPositiveButton("Pulihkan", (dialog, which) -> restoreBackup(selectedBackup))
                             .setNegativeButton("Batal", null)
                             .show();
+                });
+        playlistImportLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null
+                            && result.getData().getData() != null) {
+                        importPlaylist(result.getData().getData());
+                    }
+                });
+        playlistExportLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null
+                            && result.getData().getData() != null) {
+                        exportPlaylistToUri(result.getData().getData());
+                    }
                 });
         microphonePermission = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(),
@@ -1309,6 +1329,21 @@ public final class MainActivity extends ComponentActivity {
             bp.setMargins(0, dp(10), 0, dp(10));
             view.addView(all, bp);
             all.setOnClickListener(v -> { selectedPlaylist = null; showPage("playlists"); });
+            LinearLayout exportActions = row();
+            TextView exportM3u = pill("Ekspor M3U", PANEL, TEXT);
+            TextView exportCsv = pill("Ekspor CSV", PANEL, TEXT);
+            exportM3u.setBackground(outlined(PANEL, LINE, 14));
+            exportCsv.setBackground(outlined(PANEL, LINE, 14));
+            exportActions.addView(exportM3u, new LinearLayout.LayoutParams(0, dp(42), 1));
+            LinearLayout.LayoutParams csvParams = new LinearLayout.LayoutParams(0, dp(42), 1);
+            csvParams.setMargins(dp(8), 0, 0, 0);
+            exportActions.addView(exportCsv, csvParams);
+            LinearLayout.LayoutParams exportParams = new LinearLayout.LayoutParams(-1, -2);
+            exportParams.setMargins(0, 0, 0, dp(13));
+            view.addView(exportActions, exportParams);
+            exportM3u.setOnClickListener(v -> startPlaylistExport("m3u"));
+            exportCsv.setOnClickListener(v -> startPlaylistExport("csv"));
+
             ArrayList<String> ids = playlists.get(selectedPlaylist);
             List<MusicTrack> tracks = new ArrayList<>();
             if (ids != null) for (String id : ids) {
@@ -1325,6 +1360,12 @@ public final class MainActivity extends ComponentActivity {
         createParams.setMargins(0, dp(14), 0, dp(12));
         view.addView(create, createParams);
         create.setOnClickListener(v -> createPlaylist());
+        TextView importPlaylist = pill("⇧  Impor playlist CSV / M3U", PANEL, TEXT);
+        importPlaylist.setBackground(outlined(PANEL, LINE, 15));
+        LinearLayout.LayoutParams importParams = new LinearLayout.LayoutParams(-1, dp(44));
+        importParams.setMargins(0, 0, 0, dp(12));
+        view.addView(importPlaylist, importParams);
+        importPlaylist.setOnClickListener(v -> startPlaylistImport());
         if (playlists.isEmpty()) view.addView(emptyCard("Buat playlist pribadi untuk mengelompokkan lagu favoritmu."));
         for (Map.Entry<String, ArrayList<String>> entry : playlists.entrySet()) {
             LinearLayout card = row();
@@ -3563,6 +3604,153 @@ public final class MainActivity extends ComponentActivity {
         while (history.size() > 30) history.remove(history.size() - 1);
         persistStore();
         if (!recommendationSeedArtist().equals(recommendationArtistSeed)) loadRecommendations();
+    }
+
+    private void startPlaylistImport() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("*/*");
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{
+                "text/csv", "text/plain", "audio/x-mpegurl",
+                "application/vnd.apple.mpegurl", "application/x-mpegURL"
+        });
+        intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        playlistImportLauncher.launch(intent);
+    }
+
+    private void startPlaylistExport(String format) {
+        if (selectedPlaylist == null || !playlists.containsKey(selectedPlaylist)) {
+            toast("Pilih playlist yang ingin diekspor.");
+            return;
+        }
+        pendingPlaylistExportName = selectedPlaylist;
+        pendingPlaylistExportFormat = "csv".equalsIgnoreCase(format) ? "csv" : "m3u";
+        String safeName = selectedPlaylist.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim();
+        if (safeName.isEmpty()) safeName = "aryanzz-playlist";
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("csv".equals(pendingPlaylistExportFormat) ? "text/csv" : "audio/x-mpegurl");
+        intent.putExtra(Intent.EXTRA_TITLE, safeName + ("csv".equals(pendingPlaylistExportFormat) ? ".csv" : ".m3u"));
+        playlistExportLauncher.launch(intent);
+    }
+
+    private void exportPlaylistToUri(Uri uri) {
+        List<MusicTrack> tracks = getPlaylistTracks(pendingPlaylistExportName);
+        if (tracks.isEmpty()) {
+            toast("Playlist tidak memiliki lagu yang dapat diekspor.");
+            return;
+        }
+        try (OutputStream output = getContentResolver().openOutputStream(uri)) {
+            if (output == null) throw new java.io.IOException("File tujuan tidak dapat dibuka.");
+            if ("csv".equals(pendingPlaylistExportFormat)) {
+                PlaylistInterchange.exportCsv(tracks, output);
+            } else {
+                PlaylistInterchange.exportM3u(tracks, output);
+            }
+            toast("Playlist berhasil diekspor sebagai " + pendingPlaylistExportFormat.toUpperCase(Locale.ROOT) + ".");
+        } catch (Exception error) {
+            toast("Ekspor playlist gagal: " + error.getMessage());
+        }
+    }
+
+    private List<MusicTrack> getPlaylistTracks(String name) {
+        ArrayList<MusicTrack> result = new ArrayList<>();
+        ArrayList<String> ids = playlists.get(name);
+        if (ids == null) return result;
+        for (String id : ids) {
+            MusicTrack track = trackIndex.get(id);
+            if (isDisplayableTrack(track)) result.add(track);
+        }
+        return result;
+    }
+
+    private void importPlaylist(Uri uri) {
+        final List<PlaylistInterchange.Entry> entries;
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            if (input == null) throw new java.io.IOException("File playlist tidak dapat dibuka.");
+            entries = PlaylistInterchange.parse(input);
+        } catch (Exception error) {
+            toast("Impor playlist gagal: " + error.getMessage());
+            return;
+        }
+        if (entries.isEmpty()) {
+            toast("File tidak berisi entri playlist yang dapat dibaca.");
+            return;
+        }
+
+        EditText name = field("Nama playlist baru");
+        name.setText("Playlist impor " + (playlists.size() + 1));
+        new AlertDialog.Builder(this)
+                .setTitle("Simpan playlist impor")
+                .setMessage(entries.size() + " entri ditemukan. Entri tanpa stream yang cocok akan dilewati.")
+                .setView(name)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Impor", (dialog, which) -> {
+                    String playlistName = name.getText().toString().trim();
+                    if (playlistName.isEmpty()) {
+                        toast("Nama playlist belum diisi.");
+                        return;
+                    }
+                    ArrayList<String> ids = playlists.get(playlistName);
+                    if (ids == null) {
+                        ids = new ArrayList<>();
+                        playlists.put(playlistName, ids);
+                    }
+                    int added = 0;
+                    int skipped = 0;
+                    for (PlaylistInterchange.Entry entry : entries) {
+                        MusicTrack track = findImportedTrack(entry);
+                        if (track == null && isValidImportedStream(entry.url)) {
+                            String title = entry.title.isEmpty() ? "Audio impor" : entry.title;
+                            String artist = entry.artist.isEmpty() ? "Imported audio" : entry.artist;
+                            track = new MusicTrack("url-" + UUID.randomUUID(), title, artist,
+                                    entry.album, entry.artworkUrl, entry.url, "url",
+                                    entry.url, entry.durationMs, false);
+                            trackIndex.put(track.key(), track);
+                            library.add(0, track);
+                        }
+                        if (track == null) {
+                            skipped++;
+                            continue;
+                        }
+                        if (!ids.contains(track.key())) {
+                            ids.add(track.key());
+                            added++;
+                        }
+                    }
+                    persistStore();
+                    selectedPlaylist = playlistName;
+                    showPage("playlists");
+                    toast(added + " lagu dimasukkan ke playlist" +
+                            (skipped > 0 ? "; " + skipped + " entri tidak memiliki stream yang cocok." : "."));
+                })
+                .show();
+    }
+
+    private MusicTrack findImportedTrack(PlaylistInterchange.Entry entry) {
+        if (entry == null || entry.title.isEmpty()) return null;
+        String wantedTitle = normalizeTrackTitle(entry.title);
+        String wantedArtist = normalizeTrackTitle(entry.artist);
+        for (MusicTrack track : trackIndex.values()) {
+            if (!normalizeTrackTitle(track.title).equals(wantedTitle)) continue;
+            if (!wantedArtist.isEmpty()
+                    && !normalizeTrackTitle(track.artist).equals(wantedArtist)) continue;
+            if (entry.url.isEmpty() || entry.url.equals(track.playableUrl())
+                    || entry.url.equals(track.streamUrl) || entry.url.equals(track.sourceUrl)) {
+                return track;
+            }
+        }
+        return null;
+    }
+
+    private boolean isValidImportedStream(String address) {
+        if (address == null || address.trim().isEmpty()) return false;
+        try {
+            Uri uri = Uri.parse(address.trim());
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getHost() != null;
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private void createPlaylist() {
