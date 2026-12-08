@@ -57,9 +57,8 @@ public final class MusicTrack {
     public String key() { return source + ":" + id; }
 
     public String playableUrl() {
-        // Commercial catalogues and chart metadata do not expose a licensed direct
-        // stream. They must use an official in-app provider player or an exact
-        // playable alternative; never pass a web page or a short preview to Media3.
+        // Legacy commercial catalogues are metadata only. They are deliberately
+        // rejected so no web page or official-provider player can become a track.
         if ("apple_catalog".equals(source) || "youtube_music".equals(source)
                 || "shazam_chart".equals(source) || "official_url".equals(source)) return "";
 
@@ -73,19 +72,23 @@ public final class MusicTrack {
             return hasAllowedLocalScheme(streamUrl) ? streamUrl : "";
         }
 
-        // User-added stream URLs are explicitly entered as HTTPS audio endpoints.
-        // Keep them inside Media3; failed web pages never open an external browser.
-        if ("url".equals(source)) {
-            return isHttpsUrl(streamUrl) ? streamUrl : "";
-        }
-
-        // These adapters only publish direct, HTTPS audio-file URLs from their
-        // provider APIs. A landing page or arbitrary website URL is not playable.
-        if ("openverse".equals(source) || "internet_archive".equals(source)
-                || "wikimedia_commons".equals(source)) {
-            return isHttpsUrl(streamUrl) ? streamUrl : "";
+        if ("url".equals(source) || "openverse".equals(source)
+                || "internet_archive".equals(source) || "wikimedia_commons".equals(source)) {
+            return isDirectAudioUrl(streamUrl) ? streamUrl : "";
         }
         return "";
+    }
+
+    private static boolean isDirectAudioUrl(String value) {
+        if (!isHttpsUrl(value)) return false;
+        try {
+            String path = Uri.parse(value.trim()).getPath();
+            if (path == null) return false;
+            String lower = path.toLowerCase(java.util.Locale.ROOT);
+            return lower.matches(".*\\\\.(mp3|m4a|aac|ogg|oga|opus|flac|wav|aiff|aif|amr|mka)$");
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static boolean isHttpsUrl(String value) {
