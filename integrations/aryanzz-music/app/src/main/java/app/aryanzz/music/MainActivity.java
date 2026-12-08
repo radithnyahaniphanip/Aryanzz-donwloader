@@ -1072,9 +1072,11 @@ public final class MainActivity extends ComponentActivity {
         if (track == null) return;
         if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
-        } else if ("apple_catalog".equals(track.source) || "youtube_music".equals(track.source)) {
-            // Catalogue metadata is not a playable stream. Find an exact, full-length
-            // match from a provider that exposes an authorized direct audio URL first.
+        } else if ("youtube_music".equals(track.source)) {
+            openOfficialPlayer(track);
+        } else if ("apple_catalog".equals(track.source)) {
+            // Prefer a true, exact full-length stream when one exists. Otherwise
+            // use Apple's official page inside ARYANZZ, never an external browser.
             playFullLengthAlternative(track);
         } else if (track.playableUrl().isEmpty()) {
             showTrackSourceInfo(track);
@@ -1127,8 +1129,8 @@ public final class MainActivity extends ComponentActivity {
                 main.post(() -> {
                     if (activityDestroyed || isFinishing() || isDestroyed()) return;
                     if (fullLengthMatch == null || fullLengthMatch.playableUrl().isEmpty()) {
-                        showTrackSourceInfo(catalogueTrack);
-                        toast("Stream lagu penuh yang cocok belum tersedia. Preview 30 detik tidak diputar.");
+                        openOfficialPlayer(catalogueTrack);
+                        toast("Stream langsung yang cocok belum tersedia. Membuka pemutar resmi di ARYANZZ.");
                         return;
                     }
                     trackIndex.put(fullLengthMatch.key(), fullLengthMatch);
@@ -1139,7 +1141,7 @@ public final class MainActivity extends ComponentActivity {
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             Log.w(TAG, "Full-length lookup skipped because the activity is shutting down.", rejected);
-            showTrackSourceInfo(catalogueTrack);
+            openOfficialPlayer(catalogueTrack);
         }
     }
 
@@ -1168,26 +1170,35 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari versi yang bisa diputar…");
+        toast("Mencari pemutar resmi yang cocok…");
         io.execute(() -> {
             List<MusicTrack> matches = new ArrayList<>();
             MusicTrack selected = null;
+            String query = chartTrack.title + " " + chartTrack.artist;
             try {
-                String query = chartTrack.title + " " + chartTrack.artist;
                 matches.addAll(YouTubeMusicSource.searchSongs(query, 12));
                 selected = findSameTitleYouTubeTrack(chartTrack, matches);
             } catch (Exception error) {
                 Log.w(TAG, "YouTube Music chart match unavailable.", error);
             }
-            MusicTrack playable = selected;
-            List<MusicTrack> queue = matches;
+            if (selected == null) {
+                try {
+                    selected = findSameTitleAppleTrack(chartTrack, AppleMusicSource.search(query, 10));
+                } catch (Exception error) {
+                    Log.w(TAG, "Apple Music chart match unavailable.", error);
+                }
+            }
+            MusicTrack officialMatch = selected;
             main.post(() -> {
-                if (playable != null) {
-                    trackIndex.put(playable.key(), playable);
-                    playTrack(playable, queue);
-                    toast("Memutar hasil yang cocok dari YouTube Music.");
+                if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                if (officialMatch != null) {
+                    openOfficialPlayer(officialMatch);
+                    toast("Membuka pemutar resmi di dalam ARYANZZ.");
+                } else if (chartTrack.sourceUrl != null && !chartTrack.sourceUrl.isEmpty()) {
+                    openOfficialUrl(chartTrack.sourceUrl, chartTrack.title, chartTrack.artist,
+                            chartTrack.album, chartTrack.durationMs);
                 } else {
-                    toast("Versi yang cocok belum ditemukan. Coba cari judulnya di tab Cari.");
+                    toast("Lagu ini ditemukan di chart, tetapi pemutar resminya belum tersedia.");
                 }
             });
         });
@@ -1203,6 +1214,26 @@ public final class MainActivity extends ComponentActivity {
             String candidateArtist = normalizeTrackTitle(candidate.artist);
             if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
                     && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))
+                    && durationCompatible(original, candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private MusicTrack findSameTitleAppleTrack(MusicTrack original, List<MusicTrack> candidates) {
+        if (original == null || candidates == null) return null;
+        String wantedTitle = normalizeTrackTitle(original.title);
+        String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()) return null;
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !"apple_catalog".equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (!candidateArtist.isEmpty()
+                    && (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist))
                     && durationCompatible(original, candidate)) {
                 return candidate;
             }
@@ -1536,6 +1567,7 @@ public final class MainActivity extends ComponentActivity {
             if (item.key().equals(track.key())) selected = i;
         }
         currentTrack = track;
+        requestLyrics(track);
         controller.setMediaItems(mediaItems, selected, 0L);
         controller.prepare();
         controller.play();
