@@ -249,8 +249,10 @@ assert.ok(youtube.includes("/youtubei/v1/browse"));
 assert.ok(!youtube.includes("/youtubei/v1/player")&&!youtube.includes("googlevideo.com")
   &&!youtube.includes("racyCheckOk")&&!youtube.includes("signatureCipher"),
   "YouTube Music integration must not extract audio streams or bypass provider playback controls.");
-assert.ok(track.includes("return streamUrl;")&&!track.includes("aryanzz-ytmusic://"),
-  "The native player may only receive an explicit playable stream URL.");
+assert.ok(track.includes('return isHttpsUrl(streamUrl) ? streamUrl : "";')
+  && track.includes("hasAllowedLocalScheme(streamUrl)")
+  && !track.includes("aryanzz-ytmusic://"),
+  "The native player may only receive explicit provider-validated audio URLs or local document URIs.");
 assert.ok(!service.includes("ResolvingDataSource")&&!service.includes("resolveStream"));
 assert.ok(youtube.includes("?alt=json"));
 assert.ok(youtube.includes("currentWebVersion"));
