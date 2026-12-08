@@ -39,6 +39,7 @@ const podcastSource = read("app/src/main/java/app/aryanzz/music/PodcastSource.ja
 const podcastStore = read("app/src/main/java/app/aryanzz/music/PodcastStore.java");
 const podcastActivity = read("app/src/main/java/app/aryanzz/music/PodcastActivity.java");
 const podcastParserTest = read("scripts/PodcastFeedParserTest.java");
+const zemerPageParser = read("app/src/main/java/app/aryanzz/music/ZemerLyricsPageParser.java");
 const privacyPolicy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
@@ -863,6 +864,8 @@ assert.ok(podcastActivity.includes("new MediaController.Builder")
   && podcastActivity.includes("controller.addMediaItem")
   && podcastActivity.includes("PodcastStore.remove"),
   "Podcast episodes must play and queue through the existing Media3 session, with subscription removal.");
+assert.ok(zemerPageParser.includes('nonEmptyLines(String.join("\\n", SENTENCE_END.split(joined)))'),
+  "ZemirotDB sentence fallback must return the expected line-list type.");
 assert.ok(podcastParserTest.includes("RSS, Atom")
   && podcastParserTest.includes("file:///etc/passwd")
   && podcastParserTest.includes("video/mp4"),
