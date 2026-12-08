@@ -948,7 +948,8 @@ public final class MainActivity extends ComponentActivity {
                     || "shazam_chart".equals(track.source);
             if ("audius".equals(track.source) || "openverse".equals(track.source)
                     || "internet_archive".equals(track.source)
-                    || "wikimedia_commons".equals(track.source)) {
+                    || "wikimedia_commons".equals(track.source)
+                    || "url".equals(track.source)) {
                 playbackLabel = "PUTAR LANGSUNG DI ARYANZZ";
             } else if ("youtube_music".equals(track.source)
                     || "apple_catalog".equals(track.source)
