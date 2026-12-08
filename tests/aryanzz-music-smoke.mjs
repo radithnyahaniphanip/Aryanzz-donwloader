@@ -10,6 +10,7 @@ const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const funkwhale = read("app/src/main/java/app/aryanzz/music/FunkwhaleSource.java");
 const jamendo = read("app/src/main/java/app/aryanzz/music/JamendoSource.java");
+const ccmixter = read("app/src/main/java/app/aryanzz/music/CcMixterSource.java");
 const audioEffects = read("app/src/main/java/app/aryanzz/music/MusicAudioEffectsController.java");
 const queueStore = read("app/src/main/java/app/aryanzz/music/MusicQueueStore.java");
 const catalogRepository = read("app/src/main/java/app/aryanzz/music/MusicCatalogRepository.java");
@@ -305,6 +306,7 @@ assert.ok(main.includes("fetchAudius(")
   && main.includes("MusicCatalogRepository.searchWikimedia(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchFunkwhale(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchJamendo(normalizedQuery)")
+  && main.includes("MusicCatalogRepository.searchCcMixter(normalizedQuery)")
   && !main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)"));
 assert.ok(catalogRepository.includes("AudiusSource.fetch")
@@ -313,6 +315,7 @@ assert.ok(catalogRepository.includes("AudiusSource.fetch")
   && catalogRepository.includes("WikimediaSource.search")
   && catalogRepository.includes("FunkwhaleSource.search")
   && catalogRepository.includes("JamendoSource.search")
+  && catalogRepository.includes("CcMixterSource.search")
   && catalogRepository.includes("queryVariants(query, 2)")
   && catalogRepository.includes("coreQuery(clean)")
   && catalogRepository.includes("jedag jedug remix")
@@ -346,10 +349,22 @@ assert.ok(jamendo.includes("BuildConfig.JAMENDO_CLIENT_ID")
   && !jamendo.includes('optString("audio", "")')
   && jamendo.includes('"jamendo"'),
   "Jamendo must require a configured client ID and full-track download permission; preview URLs are never used.");
+assert.ok(ccmixter.includes("https://ccmixter.org/api/query")
+  && ccmixter.includes("search_type=all")
+  && ccmixter.includes("file_format_info")
+  && ccmixter.includes("media-type")
+  && ccmixter.includes("download_url")
+  && ccmixter.includes("isSupportedLicense")
+  && ccmixter.includes('"ccmixter"'),
+  "ccMixter must select actual audio files from its public API and filter unsupported license classes.");
+assert.ok(service.includes("ResolvingDataSource.Factory")
+  && service.includes('headers.put("Referer", "https://ccmixter.org/")')
+  && service.includes('path.startsWith("/content/")'),
+  "The ccMixter Referer header must be scoped only to ccMixter audio file requests.");
 assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
-assert.ok(main.includes("completedSources[0] >= 7"));
-assert.ok(main.includes("completedSources[0] >= 7 && searchResults.isEmpty()"));
+assert.ok(main.includes("completedSources[0] >= 8"));
+assert.ok(main.includes("completedSources[0] >= 8 && searchResults.isEmpty()"));
 assert.ok(main.includes("Audio yang bisa diputar di ARYANZZ"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
@@ -966,9 +981,11 @@ const nativePlaybackGate = main.slice(
 );
 assert.ok(nativePlaybackGate.includes('"funkwhale"')
   && nativePlaybackGate.includes('"jamendo"')
+  && nativePlaybackGate.includes('"ccmixter"')
   && providerRegistry.includes('"Funkwhale"')
-  && providerRegistry.includes('"Jamendo"'),
-  "Funkwhale and Jamendo must be registered and accepted by the native Media3 playback gate.");
+  && providerRegistry.includes('"Jamendo"')
+  && providerRegistry.includes('"ccmixter"'),
+  "Funkwhale, Jamendo and ccMixter must be registered and accepted by the native Media3 playback gate.");
 const nativePlayFlow = main.slice(
   main.indexOf("private void playTrack("),
   main.indexOf("private void handlePlaybackFallback(")
