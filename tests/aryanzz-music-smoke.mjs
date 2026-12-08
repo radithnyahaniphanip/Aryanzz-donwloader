@@ -9,6 +9,7 @@ const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const audioEffects = read("app/src/main/java/app/aryanzz/music/MusicAudioEffectsController.java");
+const queueStore = read("app/src/main/java/app/aryanzz/music/MusicQueueStore.java");
 const catalogRepository = read("app/src/main/java/app/aryanzz/music/MusicCatalogRepository.java");
 const libraryStore = read("app/src/main/java/app/aryanzz/music/MusicLibraryStore.java");
 const offlineDownloadManager = read("app/src/main/java/app/aryanzz/music/MusicOfflineDownloadManager.java");
@@ -543,9 +544,26 @@ assert.ok(aiLyricsSmoke.includes("nextRemixSection"));
 assert.ok(worker.includes("handleMusicAiLyrics") && worker.includes("/api/music/lyrics-ai"));
 assert.ok(aiLyricsSmoke.includes("syncMode, \"ai-snippet\""));
 assert.ok(aiLyricsSmoke.includes("no guessed lyrics"));
-assert.ok(main.includes("new Equalizer"));
+assert.ok(audioEffects.includes("new Equalizer"));
 assert.ok(main.includes("setShuffleModeEnabled"));
 assert.ok(main.includes("REPEAT_MODE_ALL"));
+assert.ok(queueStore.includes("playback_queue_snapshot_v1")
+  && queueStore.includes("schemaVersion")
+  && queueStore.includes("currentIndex")
+  && queueStore.includes("positionMs")
+  && queueStore.includes("shuffleEnabled")
+  && queueStore.includes("repeatMode")
+  && queueStore.includes("MAX_QUEUE_ITEMS"),
+  "Queue snapshots must be versioned, bounded and preserve track position plus shuffle/repeat modes.");
+assert.ok(main.includes("restorePlaybackQueueIfEmpty()")
+  && main.includes("persistPlaybackQueue()")
+  && main.includes("controller.getMediaItemCount() > 0")
+  && main.includes("onTimelineChanged")
+  && main.includes("onShuffleModeEnabledChanged")
+  && main.includes("onRepeatModeChanged")
+  && main.includes("queuePersistenceTick")
+  && main.includes("main.postDelayed(this, 10000L)"),
+  "The app must restore the previous queue only when the Media3 service has no live queue and persist queue changes while backgrounded.");
 assert.ok(main.includes("createPlaylist"));
 assert.ok(main.includes("favorites"));
 assert.ok(main.includes("showQueueDialog"));
