@@ -988,7 +988,8 @@ public final class MainActivity extends ComponentActivity {
             meta.addView(artist);
             String playbackLabel;
             boolean officialCatalog = "youtube_music".equals(track.source)
-                    || "apple_catalog".equals(track.source);
+                    || "apple_catalog".equals(track.source)
+                    || "shazam_chart".equals(track.source);
             if ("audius".equals(track.source) || "openverse".equals(track.source)
                     || "internet_archive".equals(track.source)
                     || "wikimedia_commons".equals(track.source)) {
@@ -997,6 +998,8 @@ public final class MainActivity extends ComponentActivity {
                 playbackLabel = "BUKA YOUTUBE MUSIC RESMI";
             } else if ("apple_catalog".equals(track.source)) {
                 playbackLabel = "CARI VERSI LAGU PENUH";
+            } else if ("shazam_chart".equals(track.source)) {
+                playbackLabel = "CARI PEMUTAR RESMI";
             } else if ("local".equals(track.source)) {
                 playbackLabel = "FILE DI PERANGKAT";
             } else {
@@ -2449,11 +2452,14 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadArtwork(ImageView target, String address) {
+        String cleanAddress = address == null ? "" : address.trim();
+        if (cleanAddress.equals(target.getTag())) return;
+        target.setTag(cleanAddress);
         target.setBackground(gradient(Color.rgb(133, 81, 60), Color.rgb(41, 35, 33), 16));
         target.setImageDrawable(null);
-        if (address == null || address.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
+        if (cleanAddress.isEmpty() || activityDestroyed || artworkIo.isShutdown()) return;
 
-        Bitmap cached = artworkCache.get(address);
+        Bitmap cached = artworkCache.get(cleanAddress);
         if (cached != null) {
             target.setImageBitmap(cached);
             return;
@@ -2465,7 +2471,7 @@ public final class MainActivity extends ComponentActivity {
                 Bitmap bitmap = null;
                 HttpURLConnection connection = null;
                 try {
-                    Uri uri = Uri.parse(address);
+                    Uri uri = Uri.parse(cleanAddress);
                     if ("file".equalsIgnoreCase(uri.getScheme())) {
                         bitmap = BitmapFactory.decodeFile(uri.getPath());
                     } else if ("content".equalsIgnoreCase(uri.getScheme())) {
@@ -2473,7 +2479,7 @@ public final class MainActivity extends ComponentActivity {
                             if (in != null) bitmap = BitmapFactory.decodeStream(in);
                         }
                     } else {
-                        connection = (HttpURLConnection) new URL(address).openConnection();
+                        connection = (HttpURLConnection) new URL(cleanAddress).openConnection();
                         connection.setConnectTimeout(8000);
                         connection.setReadTimeout(10000);
                         connection.setInstanceFollowRedirects(true);
@@ -2487,20 +2493,27 @@ public final class MainActivity extends ComponentActivity {
                                 bitmap = BitmapFactory.decodeStream(in);
                             }
                         } else {
-                            Log.w(TAG, "Artwork request returned HTTP " + status + " for " + safeArtworkHost(address));
+                            Log.w(TAG, "Artwork request returned HTTP " + status + " for " + safeArtworkHost(cleanAddress));
                         }
                     }
                 } catch (Exception error) {
-                    Log.w(TAG, "Artwork load failed for " + safeArtworkHost(address), error);
+                    Log.w(TAG, "Artwork load failed for " + safeArtworkHost(cleanAddress), error);
                 } finally {
                     if (connection != null) connection.disconnect();
                 }
 
                 Bitmap result = bitmap;
                 if (result != null && !activityDestroyed) {
-                    artworkCache.put(address, result);
+                    artworkCache.put(cleanAddress, result);
                     main.post(() -> {
-                        if (!activityDestroyed && !isFinishing()) target.setImageBitmap(result);
+                        if (!activityDestroyed && !isFinishing()
+                                && cleanAddress.equals(target.getTag())) {
+                            target.setImageBitmap(result);
+                        }
+                    });
+                } else if (!activityDestroyed) {
+                    main.post(() -> {
+                        if (cleanAddress.equals(target.getTag())) target.setTag(null);
                     });
                 }
             });
