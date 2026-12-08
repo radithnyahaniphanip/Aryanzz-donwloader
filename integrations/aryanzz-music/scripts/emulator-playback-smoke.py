@@ -33,10 +33,54 @@ def adb(*args, timeout=30, check=True, stdout=subprocess.PIPE):
     return result.stdout if isinstance(result.stdout, str) else ""
 
 def dump_ui():
-    adb("shell", "uiautomator", "dump", "/sdcard/aryanzz-music-window.xml", timeout=30)
     local = ARTIFACTS / "ui-hierarchy.xml"
-    adb("pull", "/sdcard/aryanzz-music-window.xml", str(local), timeout=30)
-    return ET.parse(local).getroot()
+    remote_paths = ["/sdcard/aryanzz-music-window.xml", "/sdcard/window.xml"]
+    attempts = []
+    commands = [
+        ["adb", "shell", "uiautomator", "dump", "--compressed", remote_paths[0]],
+        ["adb", "shell", "uiautomator", "dump", remote_paths[0]],
+        ["adb", "shell", "uiautomator", "dump"],
+    ]
+    for attempt in range(3):
+        for command in commands:
+            try:
+                result = subprocess.run(
+                    command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, timeout=30,
+                )
+                output = (result.stdout or "") + " " + (result.stderr or "")
+                attempts.append(" ".join(command) + " exit=" + str(result.returncode)
+                                + " output=" + output.strip()[-400:])
+            except subprocess.TimeoutExpired as error:
+                attempts.append(" ".join(command) + " timed out: " + str(error)[:300])
+                continue
+
+            for remote in remote_paths:
+                exists = subprocess.run(
+                    ["adb", "shell", "test", "-s", remote],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=15,
+                )
+                if exists.returncode != 0:
+                    continue
+                pulled = subprocess.run(
+                    ["adb", "pull", remote, str(local)],
+                    stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, timeout=30,
+                )
+                if pulled.returncode != 0 or not local.is_file() or local.stat().st_size == 0:
+                    attempts.append("adb pull " + remote + " failed: "
+                                    + str(pulled.stderr or pulled.stdout)[-400:])
+                    continue
+                try:
+                    return ET.parse(local).getroot()
+                except ET.ParseError as error:
+                    attempts.append("invalid UI XML from " + remote + ": " + str(error))
+        time.sleep(1)
+    raise RuntimeError(
+        "UIAutomator did not create a readable hierarchy after 3 retries: "
+        + " | ".join(attempts[-9:])
+    )
 
 def bounds_center(node):
     match = re.search(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.attrib.get("bounds", ""))
