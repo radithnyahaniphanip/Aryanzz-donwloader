@@ -19,7 +19,8 @@ import java.util.Locale;
  *
  * Search is restricted to items that declare a Creative Commons or Public Domain
  * license URL. The original item page and license are retained for attribution.
- * This adapter does not download or redistribute audio files.
+ * This adapter only discovers streams. The separate offline cache accepts only the
+ * open licenses verified here and preserves the original attribution metadata.
  */
 public final class ArchiveSource {
     private static final String SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php";
