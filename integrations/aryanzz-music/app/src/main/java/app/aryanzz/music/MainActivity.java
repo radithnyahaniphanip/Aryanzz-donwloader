@@ -3380,9 +3380,10 @@ public final class MainActivity extends ComponentActivity {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · persetujuan audio")
                 .setMessage("AI Lyrics mengirim cuplikan audio yang sedang diputar ke Cloudflare Workers AI untuk memeriksa kecocokan vokal dengan lirik. Aplikasi tidak memakai mikrofon dan tidak menyimpan file audio lokal. Pengenalan judul dan artis melalui AudD adalah layanan terpisah dan memerlukan izin tambahan.")
-                .setPositiveButton("Setuju & aktifkan AI Lyrics", (ignored, which) -> {
+                .setPositiveButton("Setuju & aktifkan AI Lyrics", (dialogInterface, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("ai_lyrics_audio_consent", true).apply();
+                    dialogInterface.dismiss();
                     main.post(() -> continueAiLyricsAfterConsent(track));
                 })
                 .setNegativeButton("Nanti", (ignored, which) -> {
@@ -3404,18 +3405,20 @@ public final class MainActivity extends ComponentActivity {
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Pengenalan lagu · AudD")
                 .setMessage("AudD dapat menerima cuplikan 12 detik dari audio pemutar untuk mencari judul dan artis lagu. Ini membantu saat metadata lagu salah atau tidak dikenal. AudD tidak memakai mikrofon perangkat; audio dikirim melalui server ARYANZZ dan pemrosesan mengikuti kebijakan penyedia. Jika tidak diizinkan, AI Lyrics tetap dapat mencoba memakai metadata pemutar tanpa mengirim cuplikan ke AudD.")
-                .setPositiveButton("Izinkan AudD", (ignored, which) -> {
+                .setPositiveButton("Izinkan AudD", (dialogInterface, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("music_recognition_audio_consent", true)
                             .putBoolean("music_recognition_consent_decided", true)
                             .apply();
+                    dialogInterface.dismiss();
                     main.post(() -> continueAiLyricsAfterConsent(track));
                 })
-                .setNegativeButton("Lanjut tanpa AudD", (ignored, which) -> {
+                .setNegativeButton("Lanjut tanpa AudD", (dialogInterface, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("music_recognition_audio_consent", false)
                             .putBoolean("music_recognition_consent_decided", true)
                             .apply();
+                    dialogInterface.dismiss();
                     main.post(() -> continueAiLyricsAfterConsent(track));
                 })
                 .create();
