@@ -328,7 +328,7 @@ assert.ok(main.includes("Stream langsung untuk lagu ini belum tersedia di ARYANZ
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
-assert.ok(main.includes('final String generatedKey = "generated:" + requestToken'));
+assert.ok(main.includes('final String generatedKey = "generated:" + track.key()'));
 assert.ok(main.includes("loadArtwork(target, track.artworkUrl, generated, requestToken, track)"));
 assert.ok(main.includes("private Bitmap decodeArtwork(InputStream input)"));
 assert.ok(main.includes("MAX_ARTWORK_BYTES = 6 * 1024 * 1024"));
