@@ -3770,18 +3770,37 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showTrackActionsDialog(MusicTrack track) {
+        if (track == null) return;
         List<String> options = new ArrayList<>();
         options.add("Simpan ke koleksi");
         options.add(favorites.contains(track.key()) ? "Hapus dari favorit" : "Tambah ke favorit");
         options.add("Tambah ke playlist");
+
+        int playNextIndex = -1;
+        int addQueueIndex = -1;
+        if (isNativePlayableTrack(track)) {
+            playNextIndex = options.size();
+            options.add("Putar berikutnya");
+            addQueueIndex = options.size();
+            options.add("Tambahkan ke antrean");
+        }
+
         boolean hasSource = track.sourceUrl != null && track.sourceUrl.startsWith("https://");
         boolean hasLicense = track.license != null && !track.license.isEmpty();
         boolean offline = "offline".equals(track.source);
         boolean canDownload = canDownloadOffline(track);
-        if (hasSource) options.add("Info sumber katalog");
-        if (hasLicense) options.add("Info lisensi & atribusi");
+        int sourceIndex = -1;
+        int licenseIndex = -1;
         int downloadIndex = -1;
         int removeIndex = -1;
+        if (hasSource) {
+            sourceIndex = options.size();
+            options.add("Info sumber katalog");
+        }
+        if (hasLicense) {
+            licenseIndex = options.size();
+            options.add("Info lisensi & atribusi");
+        }
         if (canDownload) {
             downloadIndex = options.size();
             options.add("Unduh offline");
@@ -3790,6 +3809,11 @@ public final class MainActivity extends ComponentActivity {
             removeIndex = options.size();
             options.add("Hapus unduhan offline");
         }
+
+        final int selectedPlayNextIndex = playNextIndex;
+        final int selectedAddQueueIndex = addQueueIndex;
+        final int selectedSourceIndex = sourceIndex;
+        final int selectedLicenseIndex = licenseIndex;
         final int selectedDownloadIndex = downloadIndex;
         final int selectedRemoveIndex = removeIndex;
 
@@ -3804,9 +3828,13 @@ public final class MainActivity extends ComponentActivity {
                         if ("library".equals(page)) showPage("library");
                     } else if (which == 2) {
                         showAddToPlaylistDialog(track);
-                    } else if (hasSource && which == 3) {
+                    } else if (which == selectedPlayNextIndex && selectedPlayNextIndex >= 0) {
+                        addTrackToQueue(track, true);
+                    } else if (which == selectedAddQueueIndex && selectedAddQueueIndex >= 0) {
+                        addTrackToQueue(track, false);
+                    } else if (which == selectedSourceIndex && selectedSourceIndex >= 0) {
                         showTrackSourceInfo(track);
-                    } else if (hasLicense && which == (hasSource ? 4 : 3)) {
+                    } else if (which == selectedLicenseIndex && selectedLicenseIndex >= 0) {
                         showLicenseInfo(track);
                     } else if (which == selectedDownloadIndex && selectedDownloadIndex >= 0) {
                         downloadTrackOffline(track);
@@ -3814,6 +3842,69 @@ public final class MainActivity extends ComponentActivity {
                         removeOfflineTrack(track);
                     }
                 }).show();
+    }
+
+    private void addTrackToQueue(MusicTrack track, boolean playNext) {
+        if (!isNativePlayableTrack(track)) {
+            toast("Lagu ini tidak memiliki stream audio langsung yang didukung ARYANZZ.");
+            return;
+        }
+        trackIndex.put(track.key(), track);
+
+        if (controller == null) {
+            if (pendingTrack == null) {
+                pendingTrack = track;
+                pendingQueue = Collections.singletonList(track);
+                toast("Lagu akan diputar setelah pemutar siap.");
+                return;
+            }
+
+            List<MusicTrack> queued = pendingQueue == null
+                    ? new ArrayList<>() : new ArrayList<>(pendingQueue);
+            int selectedIndex = -1;
+            for (int i = 0; i < queued.size(); i++) {
+                if (queued.get(i).key().equals(pendingTrack.key())) {
+                    selectedIndex = i;
+                    break;
+                }
+            }
+            if (selectedIndex < 0) {
+                queued.add(0, pendingTrack);
+                selectedIndex = 0;
+            }
+            for (MusicTrack queuedTrack : queued) {
+                if (queuedTrack.key().equals(track.key())) {
+                    toast("Lagu sudah ada di antrean.");
+                    return;
+                }
+            }
+            int insertionIndex = playNext
+                    ? Math.min(selectedIndex + 1, queued.size()) : queued.size();
+            queued.add(insertionIndex, track);
+            pendingQueue = queued;
+            toast(playNext ? "Lagu akan diputar berikutnya." : "Ditambahkan ke antrean.");
+            return;
+        }
+
+        int count = controller.getMediaItemCount();
+        if (count <= 0) {
+            playTrack(track, Collections.singletonList(track));
+            return;
+        }
+        for (int i = 0; i < count; i++) {
+            MediaItem item = controller.getMediaItemAt(i);
+            if (item != null && track.key().equals(item.mediaId)) {
+                toast("Lagu sudah ada di antrean.");
+                return;
+            }
+        }
+
+        int currentIndex = controller.getCurrentMediaItemIndex();
+        int insertionIndex = playNext && currentIndex >= 0
+                ? Math.min(currentIndex + 1, count) : count;
+        controller.addMediaItem(insertionIndex, track.toMediaItem());
+        persistPlaybackQueue();
+        toast(playNext ? "Lagu akan diputar berikutnya." : "Ditambahkan ke antrean.");
     }
 
     private void showLicenseInfo(MusicTrack track) {
