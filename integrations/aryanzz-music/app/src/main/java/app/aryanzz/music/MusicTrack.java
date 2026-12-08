@@ -61,7 +61,7 @@ public final class MusicTrack {
         // stream. They must use an official in-app provider player or an exact
         // playable alternative; never pass a web page or a short preview to Media3.
         if ("apple_catalog".equals(source) || "youtube_music".equals(source)
-                || "shazam_chart".equals(source)) return "";
+                || "shazam_chart".equals(source) || "official_url".equals(source)) return "";
 
         if ("audius".equals(source)) {
             if (id.isEmpty() || "unknown".equals(id)) return "";
