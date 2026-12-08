@@ -144,7 +144,7 @@ jobs:
       - name: Build installable APK
         env:
           MUSIC_API_BASE_URL: ${{ github.event.inputs.music_api_base_url || '' }}
-          JAMENDO_CLIENT_ID: ${{ vars.JAMENDO_CLIENT_ID || secrets.JAMENDO_CLIENT_ID || '' }}
+          JAMENDO_CLIENT_ID: ${{ vars.JAMENDO_CLIENT_ID || '' }}
         run: |
           GRADLE_API_ARGS=()
           if [ -z "$MUSIC_API_BASE_URL" ] && [ "${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}" = "feat/aryanzz-music-catalog-lyrics-20261207" ]; then
