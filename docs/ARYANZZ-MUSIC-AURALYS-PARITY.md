@@ -8,6 +8,8 @@ The APK is a compiled binary, not the original editable project or its backend. 
 
 The goal is equivalent user-visible functionality inside ARYANZZ Music, while retaining the ARYANZZ identity. Do not copy Auralys logos, artwork, name, source code, or other protected assets.
 
+See [Auralys 4.3.1 APK Static Inventory](AURALYS-4.3.1-APK-STATIC-INVENTORY.md) for the expanded package/manifest inventory, screen and menu class map, UI components, settings keys, data model, acceptance criteria and verification gaps.
+
 ## Existing ARYANZZ foundation (current parity branch)
 
 - Native Media3 playback and Android MediaSession background controls.
@@ -32,29 +34,33 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Basic minute presets only |
 | Library | Songs, albums, artists, playlists, downloaded/cached collections, podcasts | Partial | Local library/favorites/playlists exist; album/artist taxonomy and downloaded collections remain |
 | Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | CSV/M3U import/export works for direct streams and exact metadata matches; playlist sharing, sync and artwork editor remain |
-| Playlist migration | Spotify and Apple Music playlist import/matching | Missing | Requires provider access and reliable track matching; metadata import must not imply playback rights |
-| Offline | Downloads, download queue, auto-download on like, cache size/cleanup | Missing | Implement only for local files and streams whose provider/license permits offline copies |
+| Playlist migration | Spotify link parsing and YouTube Music playlist sync; Apple Music-related API strings | Missing | Spotify/YouTube Music paths are indicated; a complete Apple Music playlist-import flow is not proven by the static APK scan. Metadata import must not imply playback rights |
+| Offline | Downloads, download service, auto-download-on-like setting, song cache and cleanup controls | Partial | ARYANZZ already has MusicOfflineDownloadManager for eligible Audius/Openverse/Internet Archive/Wikimedia sources; broader queue/cache behavior remains. Keep license and provider restrictions |
 | Podcasts | Subscribe/unsubscribe, episode library, downloads, playback | Missing | RSS/Atom feed support can be implemented without a proprietary catalog |
-| Lyrics | Multiple providers (LRCLIB, Better Lyrics, LyricsPlus, KuGou, YouTube Music), synced/plain lyrics | Partial | LRCLIB exact title/artist/duration lookup is now the default before opt-in AI verification; per-track manual lyrics exist and additional authorized provider adapters remain |
-| Lyrics tools | Translation, romanization, karaoke/studio layout, share lyrics as image | Partial | Synchronized display exists; translation/romanization/studio/export remain |
+| Lyrics | LRCLIB, Better Lyrics, LyricsPlus, KuGou, Paxsenix, Zemer, YouTube Lyrics and YouTube Subtitle providers; synced/plain lyrics | Partial | ARYANZZ currently uses LRCLIB exact metadata matching and opt-in AI verification; provider registry, provider ordering and additional authorized adapters remain |
+| Lyrics tools | Translation, romanization, word-timestamp structures, Lyrics Share Studio and card renderer | Partial | ARYANZZ has line-synced lyrics only. Translation, romanization, word-level timing, Studio and image export remain. A dedicated Auralys karaoke mode was not conclusively proven by static inspection; it remains an explicit ARYANZZ target |
 | Recognition | Ambient music recognition, recognition history, quick-settings tile and widget | Partial | Opt-in ambient recognition and playback fingerprinting exist; dedicated recognition history/tile/widget remain |
 | Listening analytics | Play counts, listening time, top songs/artists/albums, Recap stories and share cards | Partial | Background play events, all-time/30-day totals, top-five lists and text sharing are implemented; visual story cards remain |
 | Social listening | Listen Together rooms, join requests, suggestions, block list, synchronized volume | Missing | Current settings item is informational only; a dedicated backend is required |
-| Discord | Rich Presence, OAuth connection and activity configuration | Missing / Restricted | Do not copy user-token Gateway behavior; only implement a supported authorization route if Discord permits it |
+| Discord | OAuth activity, Rich Presence manager and activity configuration | Missing | Auralys packages OAuth/RPC classes. ARYANZZ should use a supported OAuth flow and avoid user-token automation |
 | Last.fm | Scrobbling, delay and minimum-duration settings | Missing | Requires Last.fm API credentials and user authorization |
-| Android Auto | Search, playlists, queue and media browsing | Missing | Requires a MediaLibraryService and automotive QA |
-| Widgets | Player, playlist, quick picks, turntable and recognition widgets | Missing | Requires Android AppWidget providers and update handling |
-| Dynamic Island | Overlay, artwork/equalizer layouts, gestures, progress and controls | Partial | Current capsule is an in-app mini-player; system overlay requires explicit special permission |
-| Appearance | Dynamic themes, color palette, fonts, player/mini-player styles and album-art presentation | Partial | Basic accent/font controls and bounded HTTPS artwork loading with exact-title fallback exist; full customization remains |
+| Android Auto | MediaLibraryService and automotive application metadata | Missing | Requires ARYANZZ MediaLibraryService, browse/search/queue mapping and automotive QA |
+| Widgets | Player, playlist, turntable, glass and recognition widgets | Missing | Requires Android AppWidget providers, update handling and widget-specific navigation targets |
+| Dynamic Island | Overlay, artwork/equalizer layouts, gestures, progress, controls and configurable pill | Partial | Current capsule is an in-app mini-player; system overlay requires explicit special permission and background/foreground lifecycle handling |
+| Appearance | Dynamic themes, color palette, fonts, player/mini-player styles, animated artwork and album-art presentation | Partial | Basic accent/font controls and bounded HTTPS artwork loading with exact-title fallback exist; full customization and motion settings remain |
 | Data portability | Full app backup and restore | Present (basic) | JSON backup/restore includes app-private preferences, library, favorites, playlists, history, manual lyrics, search history and stats; credentials, PIN hashes and consent flags are excluded |
-| Search/discovery | Songs, albums, artists, playlists, podcasts, videos, charts, mood/genre and radio | Partial | Indonesia pop/viral/TikTok, dangdut/koplo, campursari, sholawat, regional DJ/remix searches and Indonesia chart metadata are included; broader content types and radio remain |
+| Search/discovery | Songs, albums, artists, playlists, podcasts, charts, mood/genre, radio and content filters | Partial | Indonesia pop/viral/TikTok, dangdut/koplo, campursari, sholawat, regional DJ/remix searches and Indonesia chart metadata are included; broader content types, radio and explicit/video/Shorts filters remain |
+
+| Alarm | Exact alarms, playlist/random-song selection and boot/time-change rescheduling | Missing | Requires AlarmManager, receiver/store, permission flow and reboot/timezone tests |
+| Casting | Google Cast integration | Missing | Requires an authorized Cast SDK route and device testing |
+| Content controls | Explicit-content, video-song and YouTube Shorts filters; country/language preferences | Partial | ARYANZZ discovery has provider/source filters but not the full preference/filter set |
 
 ## Implementation order
 
 1. **Local data portability and library foundations:** backup/restore, basic CSV/M3U import/export, background play-time tracking, top lists and text recap are implemented; next are visual recap stories and deeper library metadata.
 2. **Playback parity:** persistent queue/shuffle, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
-3. **Content:** RSS podcasts, offline downloads for authorized sources, multi-provider lyrics, translation/romanization and lyrics sharing.
-4. **Integrations and Android surfaces:** Last.fm, a first-party Listen Together backend, Android Auto, home-screen widgets and optional Dynamic Island-style overlay.
+3. **Content:** podcast subscriptions/episodes, broadened offline/cache management for authorized sources, multi-provider lyrics, translation/romanization, word timing and lyrics sharing.
+4. **Integrations and Android surfaces:** Last.fm, supported Discord OAuth/RPC, a first-party Listen Together backend, Android Auto, Google Cast, home-screen widgets, recognition tile and optional Dynamic Island-style overlay.
 5. **Provider imports:** Spotify/Apple playlist import and YouTube Music playlist sync only through supported access and without implying commercial playback or offline rights.
 
 ## Non-negotiable provider and privacy boundaries
