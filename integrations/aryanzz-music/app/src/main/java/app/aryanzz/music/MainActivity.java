@@ -1236,10 +1236,7 @@ public final class MainActivity extends ComponentActivity {
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
-        addProfileAction(view, "♧", "Privasi", "Pengaturan data", () ->
-                new AlertDialog.Builder(this).setTitle("Privasi")
-                        .setMessage("Audio lokal tetap berada di perangkat. ARYANZZ Music tidak meminta akses kontak, kamera, mikrofon, atau lokasi.")
-                        .setPositiveButton("Tutup", null).show());
+        addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
         addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan pencocokan audio", this::showLyrics);
         addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
                 checkForMusicUpdate(false));
@@ -1248,6 +1245,39 @@ public final class MainActivity extends ComponentActivity {
                         .setMessage("ARYANZZ Music menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
+    }
+
+    private void showPrivacySettingsDialog() {
+        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
+        boolean aiAllowed = privacy.getBoolean("ai_lyrics_audio_consent", false);
+        boolean recognitionAllowed = privacy.getBoolean("music_recognition_audio_consent", false);
+        String message = "AI Lyrics / Workers AI: " + (aiAllowed ? "diizinkan" : "belum diizinkan")
+                + "\\nPengenalan lagu AudD: " + (recognitionAllowed ? "diizinkan" : "tidak diizinkan")
+                + "\\n\\nAudio hanya diambil dari pemutar ARYANZZ, bukan mikrofon. Izin AudD terpisah dari izin AI Lyrics.";
+        new AlertDialog.Builder(this).setTitle("Privasi & persetujuan audio")
+                .setMessage(message)
+                .setNeutralButton(recognitionAllowed ? "Cabut izin AudD" : "Izinkan AudD",
+                        (dialog, which) -> {
+                            boolean allow = !recognitionAllowed;
+                            privacy.edit()
+                                    .putBoolean("music_recognition_audio_consent", allow)
+                                    .putBoolean("music_recognition_consent_decided", true)
+                                    .apply();
+                            if (!allow) stopAiLyricsSession(aiLyricsSessionId);
+                            toast(allow ? "Pengenalan lagu AudD diizinkan."
+                                    : "Izin pengenalan lagu AudD dicabut.");
+                        })
+                .setNegativeButton("Cabut semua izin audio", (dialog, which) -> {
+                    privacy.edit()
+                            .putBoolean("ai_lyrics_audio_consent", false)
+                            .putBoolean("music_recognition_audio_consent", false)
+                            .putBoolean("music_recognition_consent_decided", false)
+                            .apply();
+                    stopAiLyricsSession(aiLyricsSessionId);
+                    toast("Semua izin pemrosesan audio dicabut.");
+                })
+                .setPositiveButton("Tutup", null)
+                .show();
     }
 
     private void showThemeDialog() {
@@ -3317,7 +3347,7 @@ public final class MainActivity extends ComponentActivity {
             showAiLyricsConsentDialog(track, false);
             return;
         }
-        startAiLyricsListeningSession(track);
+        continueAiLyricsAfterConsent(track);
     }
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
@@ -3330,28 +3360,63 @@ public final class MainActivity extends ComponentActivity {
             showAiLyricsConsentDialog(track, true);
             return;
         }
-        startAiLyricsListeningSession(track);
+        continueAiLyricsAfterConsent(track);
+    }
+
+    private void continueAiLyricsAfterConsent(MusicTrack track) {
+        SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (!privacy.getBoolean("music_recognition_consent_decided", false)) {
+            showMusicRecognitionConsentDialog(track);
+            return;
+        }
+        if (track != null && controller != null && controller.isPlaying()
+                && isNativePlayableTrack(track)) {
+            startAiLyricsListeningSession(track);
+        }
     }
 
     private void showAiLyricsConsentDialog(MusicTrack track, boolean automatic) {
         if (aiConsentDialog != null && aiConsentDialog.isShowing()) return;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · persetujuan audio")
-                .setMessage("Setelah 15 detik pemutaran, ARYANZZ mengirim cuplikan audio ke layanan pengenal lagu AudD (jika token server aktif) untuk mencari judul dan artis, lalu ke Workers AI untuk mencocokkan vokal dengan lirik. ARYANZZ tidak memakai mikrofon dan tidak menyimpan file audio lokal. Pemrosesan serta kebijakan retensi di AudD dan Cloudflare mengikuti ketentuan masing-masing penyedia. Jika AudD belum dikonfigurasi, AI Lyrics hanya memverifikasi judul dan artis yang sudah diketahui pemutar.")
-                .setPositiveButton("Setuju & aktifkan", (ignored, which) -> {
+                .setMessage("AI Lyrics mengirim cuplikan audio yang sedang diputar ke Cloudflare Workers AI untuk memeriksa kecocokan vokal dengan lirik. Aplikasi tidak memakai mikrofon dan tidak menyimpan file audio lokal. Pengenalan judul dan artis melalui AudD adalah layanan terpisah dan memerlukan izin tambahan.")
+                .setPositiveButton("Setuju & aktifkan AI Lyrics", (ignored, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("ai_lyrics_audio_consent", true).apply();
-                    MusicTrack active = currentTrack == null ? track : currentTrack;
-                    if (active != null && controller != null && controller.isPlaying()
-                            && isNativePlayableTrack(active)) {
-                        startAiLyricsListeningSession(active);
-                    }
+                    continueAiLyricsAfterConsent(track);
                 })
                 .setNegativeButton("Nanti", (ignored, which) -> {
                     if (automatic) {
                         lyricsAutoOpen = false;
                         persistAppearance();
                     }
+                })
+                .create();
+        aiConsentDialog = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (aiConsentDialog == dialog) aiConsentDialog = null;
+        });
+        dialog.show();
+    }
+
+    private void showMusicRecognitionConsentDialog(MusicTrack track) {
+        if (aiConsentDialog != null && aiConsentDialog.isShowing()) return;
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Pengenalan lagu · AudD")
+                .setMessage("AudD dapat menerima cuplikan 12 detik dari audio pemutar untuk mencari judul dan artis lagu. Ini membantu saat metadata lagu salah atau tidak dikenal. AudD tidak memakai mikrofon perangkat; audio dikirim melalui server ARYANZZ dan pemrosesan mengikuti kebijakan penyedia. Jika tidak diizinkan, AI Lyrics tetap dapat mencoba memakai metadata pemutar tanpa mengirim cuplikan ke AudD.")
+                .setPositiveButton("Izinkan AudD", (ignored, which) -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("music_recognition_audio_consent", true)
+                            .putBoolean("music_recognition_consent_decided", true)
+                            .apply();
+                    continueAiLyricsAfterConsent(track);
+                })
+                .setNegativeButton("Lanjut tanpa AudD", (ignored, which) -> {
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putBoolean("music_recognition_audio_consent", false)
+                            .putBoolean("music_recognition_consent_decided", true)
+                            .apply();
+                    continueAiLyricsAfterConsent(track);
                 })
                 .create();
         aiConsentDialog = dialog;
@@ -3454,7 +3519,9 @@ public final class MainActivity extends ComponentActivity {
         final MusicTrack startingTrack = currentTrack != null
                 && track.key().equals(currentTrack.key()) ? currentTrack : track;
         final boolean alreadyFingerprintMatched = aiSongFingerprintMatched;
-        final boolean identifySong = !alreadyFingerprintMatched
+        final boolean recognitionAllowed = getSharedPreferences(PREFS, MODE_PRIVATE)
+                .getBoolean("music_recognition_audio_consent", false);
+        final boolean identifySong = recognitionAllowed && !alreadyFingerprintMatched
                 && aiSongRecognitionAttempts < 3
                 && !isMultiTrackAiLyricsTrack(startingTrack);
         if (identifySong) aiSongRecognitionAttempts++;
@@ -3550,11 +3617,12 @@ public final class MainActivity extends ComponentActivity {
                                         + message;
                             }
                         }
-                        if (typed.statusCode == 404 && !aiSongFingerprintMatched
+                        if (typed.statusCode == 404 && recognitionAllowed
+                                && !aiSongFingerprintMatched
                                 && aiSongRecognitionAttempts < 3
                                 && !isMultiTrackAiLyricsTrack(finalLyricsTrack)) {
                             retry = true;
-                            message = "Metadata pemutar belum menemukan lirik katalog. AudD akan mencoba dua cuplikan berikutnya untuk mengenali lagu. "
+                            message = "Metadata pemutar belum menemukan lirik katalog. AudD akan mencoba cuplikan berikutnya untuk mengenali lagu. "
                                     + message;
                         }
                         if (typed.statusCode == 429) retryMs = Math.max(AI_LYRICS_RETRY_MS, typed.retryAfterMs);
