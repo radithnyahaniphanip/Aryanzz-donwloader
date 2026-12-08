@@ -102,7 +102,7 @@ public final class OpenverseSource {
                         || !mediaUrl.startsWith("https://")
                         || !landingUrl.startsWith("https://")
                         || !licenseUrl.startsWith("https://")
-                        || !isCommerciallyUsableLicense(licenseCode)) {
+                        || !isCommerciallyUsableLicense(licenseCode, licenseUrl)) {
                     continue;
                 }
 
@@ -128,11 +128,39 @@ public final class OpenverseSource {
         }
     }
 
-    private static boolean isCommerciallyUsableLicense(String code) {
+    private static boolean isCommerciallyUsableLicense(String code, String licenseUrl) {
         String normalized = code == null ? "" : code.trim().toLowerCase(Locale.ROOT);
-        return "cc0".equals(normalized) || "publicdomain".equals(normalized)
-                || "public-domain".equals(normalized) || "by".equals(normalized)
-                || "by-sa".equals(normalized);
+        String normalizedUrl = licenseUrl == null
+                ? "" : licenseUrl.trim().toLowerCase(Locale.ROOT);
+
+        // Do not trust a permissive code when its URL points to an NC or ND license.
+        if (normalized.contains("nc") || normalized.contains("nd")
+                || normalizedUrl.contains("/by-nc")
+                || normalizedUrl.contains("/by-nd")
+                || !isCreativeCommonsLicenseUrl(normalizedUrl)) {
+            return false;
+        }
+
+        if ("cc0".equals(normalized)) {
+            return normalizedUrl.contains("/publicdomain/zero/");
+        }
+        if ("publicdomain".equals(normalized) || "public-domain".equals(normalized)) {
+            return normalizedUrl.contains("/publicdomain/mark/");
+        }
+        if ("by".equals(normalized)) {
+            return normalizedUrl.contains("/licenses/by/");
+        }
+        return "by-sa".equals(normalized) && normalizedUrl.contains("/licenses/by-sa/");
+    }
+
+    private static boolean isCreativeCommonsLicenseUrl(String value) {
+        try {
+            URL url = new URL(value);
+            return "https".equalsIgnoreCase(url.getProtocol())
+                    && "creativecommons.org".equalsIgnoreCase(url.getHost());
+        } catch (Exception ignored) {
+            return false;
+        }
     }
 
     private static String formatLicense(String code, String version) {
