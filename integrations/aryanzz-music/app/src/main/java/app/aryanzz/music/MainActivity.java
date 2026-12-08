@@ -241,7 +241,9 @@ public final class MainActivity extends ComponentActivity {
                 MusicTrack match = trackIndex.get(item.mediaId);
                 if (match != null) {
                     currentTrack = match;
-                    addHistory(match);
+                    if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
+                        addHistory(match);
+                    }
                     maybeStartAutomaticAiLyrics(match);
                 }
             }
@@ -3185,6 +3187,8 @@ public final class MainActivity extends ComponentActivity {
             positionMs = Math.min(positionMs, Math.max(0L, selectedTrack.durationMs - 1L));
         }
 
+        // Restoring a saved queue must not unexpectedly resume audio on app launch.
+        controller.pause();
         controller.setMediaItems(mediaItems, selectedIndex, positionMs);
         controller.setShuffleModeEnabled(snapshot.shuffleEnabled);
         controller.setRepeatMode(snapshot.repeatMode);
