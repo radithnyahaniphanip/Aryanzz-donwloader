@@ -202,6 +202,8 @@ public final class MainActivity extends ComponentActivity {
     private final AtomicBoolean microphoneCaptureCancelled = new AtomicBoolean(false);
     private boolean microphoneRecognitionPending = false;
     private boolean microphoneCaptureRunning = false;
+    private boolean pinUnlocked = true;
+    private AlertDialog pinUnlockDialog;
     private AlertDialog microphoneRecognitionDialog;
     private Equalizer equalizer;
     private BassBoost bassBoost;
@@ -357,6 +359,7 @@ public final class MainActivity extends ComponentActivity {
         loadTrending();
         loadRecommendations();
         showPage("home");
+        showPinUnlockIfRequired();
         if (!BuildConfig.DEBUG) main.postDelayed(() -> {
             if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
                 checkForMusicUpdate(true);
@@ -1403,6 +1406,9 @@ public final class MainActivity extends ComponentActivity {
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "⇧", "Cadangan & Pemulihan",
                 "Ekspor atau pulihkan pustaka dan pengaturan", this::showBackupRestoreDialog);
+        addProfileAction(view, "▣", "Kunci aplikasi",
+                isPinEnabled() ? "Aktif · PIN saat aplikasi dibuka" : "Nonaktif · PIN 4–8 digit",
+                this::showPinSettingsDialog);
         addProfileAction(view, "⌕", "Riwayat pencarian", saveSearchHistory ? "Simpan maksimal 10 pencarian terakhir" : "Penyimpanan riwayat nonaktif", this::showSearchHistorySettingsDialog);
         addProfileAction(view, "◷", "Riwayat", "Lokal dan online", () -> showPage("history"));
         addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
@@ -1463,6 +1469,150 @@ public final class MainActivity extends ComponentActivity {
         } catch (Exception error) {
             toast("Pemulihan cadangan gagal: " + error.getMessage());
         }
+    }
+
+    private boolean isPinEnabled() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        return !prefs.getString("app_pin_hash", "").isEmpty()
+                && !prefs.getString("app_pin_salt", "").isEmpty()
+                && !prefs.getString("app_pin_algorithm", "").isEmpty();
+    }
+
+    private void showPinSettingsDialog() {
+        if (!isPinEnabled()) {
+            showSetPinDialog();
+            return;
+        }
+        new AlertDialog.Builder(this).setTitle("Kunci aplikasi")
+                .setMessage("PIN diminta saat ARYANZZ Music dibuka. PIN tidak mengenkripsi file musik atau data aplikasi.")
+                .setItems(new String[]{"Ganti PIN", "Matikan PIN"}, (dialog, which) ->
+                        verifyCurrentPin(which == 0))
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void verifyCurrentPin(boolean changePin) {
+        EditText currentPin = field("Masukkan PIN saat ini");
+        currentPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Verifikasi PIN")
+                .setView(currentPin)
+                .setPositiveButton("Verifikasi", null)
+                .setNegativeButton("Batal", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                    boolean valid = MusicPinManager.verify(
+                            currentPin.getText().toString(),
+                            prefs.getString("app_pin_salt", ""),
+                            prefs.getString("app_pin_hash", ""),
+                            prefs.getString("app_pin_algorithm", ""));
+                    if (!valid) {
+                        currentPin.setError("PIN salah.");
+                        currentPin.setText("");
+                        return;
+                    }
+                    dialog.dismiss();
+                    if (changePin) {
+                        showSetPinDialog();
+                    } else {
+                        prefs.edit().remove("app_pin_hash").remove("app_pin_salt")
+                                .remove("app_pin_algorithm").apply();
+                        pinUnlocked = true;
+                        toast("Kunci aplikasi dimatikan.");
+                        showPage("settings");
+                    }
+                }));
+        dialog.show();
+    }
+
+    private void showSetPinDialog() {
+        EditText first = field("PIN baru · 4–8 angka");
+        first.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        EditText confirm = field("Ulangi PIN baru");
+        confirm.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        LinearLayout content = column();
+        content.setPadding(dp(10), dp(8), dp(10), dp(4));
+        content.addView(first);
+        LinearLayout.LayoutParams confirmParams = new LinearLayout.LayoutParams(-1, -2);
+        confirmParams.setMargins(0, dp(10), 0, 0);
+        content.addView(confirm, confirmParams);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Aktifkan kunci aplikasi")
+                .setMessage("PIN melindungi akses saat aplikasi dibuka, bukan mengenkripsi file musik.")
+                .setView(content)
+                .setPositiveButton("Aktifkan", null)
+                .setNegativeButton("Batal", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String pin = first.getText().toString();
+                    String repeated = confirm.getText().toString();
+                    if (!pin.matches("[0-9]{4,8}")) {
+                        first.setError("Gunakan 4–8 angka.");
+                        return;
+                    }
+                    if (!pin.equals(repeated)) {
+                        confirm.setError("PIN tidak sama.");
+                        confirm.setText("");
+                        return;
+                    }
+                    try {
+                        MusicPinManager.PinHash hash = MusicPinManager.create(pin);
+                        getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                                .putString("app_pin_salt", hash.salt)
+                                .putString("app_pin_hash", hash.hash)
+                                .putString("app_pin_algorithm", hash.algorithm)
+                                .apply();
+                        pinUnlocked = true;
+                        dialog.dismiss();
+                        toast("Kunci aplikasi diaktifkan.");
+                        showPage("settings");
+                    } catch (Exception error) {
+                        toast("PIN tidak dapat disimpan: " + error.getMessage());
+                    }
+                }));
+        dialog.show();
+    }
+
+    private void showPinUnlockIfRequired() {
+        if (!isPinEnabled()) {
+            pinUnlocked = true;
+            return;
+        }
+        if (pinUnlocked || (pinUnlockDialog != null && pinUnlockDialog.isShowing())) return;
+        pinUnlocked = false;
+        EditText input = field("Masukkan PIN");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("ARYANZZ Music terkunci")
+                .setMessage("Masukkan PIN untuk melanjutkan.")
+                .setView(input)
+                .setPositiveButton("Buka", null)
+                .setNegativeButton("Keluar", (ignored, which) -> finish())
+                .create();
+        dialog.setCancelable(false);
+        dialog.setCanceledOnTouchOutside(false);
+        pinUnlockDialog = dialog;
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+                    boolean valid = MusicPinManager.verify(
+                            input.getText().toString(),
+                            prefs.getString("app_pin_salt", ""),
+                            prefs.getString("app_pin_hash", ""),
+                            prefs.getString("app_pin_algorithm", ""));
+                    if (!valid) {
+                        input.setError("PIN salah.");
+                        input.setText("");
+                        return;
+                    }
+                    pinUnlocked = true;
+                    pinUnlockDialog = null;
+                    dialog.dismiss();
+                }));
+        dialog.show();
     }
 
     private void showPrivacySettingsDialog() {
