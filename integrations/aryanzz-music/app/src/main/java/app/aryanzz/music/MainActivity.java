@@ -164,7 +164,6 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
-    private final List<MusicTrack> catalogResults = new ArrayList<>();
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
@@ -1185,7 +1184,6 @@ public final class MainActivity extends ComponentActivity {
                 cancelSearchTasks();
                 searchLoading = false;
                 searchResults.clear();
-                catalogResults.clear();
                 collectionResults.clear();
                 selectedCollectionTitle = "";
                 collectionTracks.clear();
@@ -1265,41 +1263,11 @@ public final class MainActivity extends ComponentActivity {
         view.addView(onlineHeading);
         if (displayResults.isEmpty()) {
             String message = searchLoading
-                    ? "Mencari stream audio yang tersedia untuk pemutaran di ARYANZZ…"
-                    : catalogResults.isEmpty()
-                    ? "Belum ditemukan stream audio yang dapat diputar untuk pencarian ini."
-                    : "Belum ada stream audio langsung yang cocok. Hasil katalog metadata tersedia terpisah di bawah dan tidak akan dimasukkan ke antrean.";
+                    ? "Mencari audio yang dapat diputar langsung di ARYANZZ…"
+                    : "Belum ditemukan audio langsung yang dapat diputar. Coba judul, artis, atau kata kunci versi DJ/remix lain.";
             view.addView(emptyCard(message));
         } else {
             addTrackRows(view, displayResults, displayResults.size());
-        }
-
-        if (!catalogResults.isEmpty()) {
-            TextView catalogToggle = pill(
-                    "Lihat metadata katalog (" + catalogResults.size() + ")", PANEL, TEXT);
-            catalogToggle.setBackground(outlined(PANEL, LINE, 15));
-            catalogToggle.setGravity(Gravity.CENTER_VERTICAL);
-            catalogToggle.setPadding(dp(14), 0, dp(14), 0);
-            LinearLayout.LayoutParams toggleParams = new LinearLayout.LayoutParams(-1, dp(44));
-            toggleParams.setMargins(0, dp(12), 0, dp(4));
-            view.addView(catalogToggle, toggleParams);
-
-            LinearLayout catalogPanel = column();
-            catalogPanel.setVisibility(View.GONE);
-            catalogPanel.addView(serifText("Katalog metadata · bukan audio", 17, TEXT, true));
-            catalogPanel.addView(text(
-                    "Daftar ini hanya berisi judul, artis, atau posisi chart. ARYANZZ akan mencoba mencari sumber audio yang diizinkan saat kamu mengetuk lagu. Metadata tidak bisa diputar, tidak masuk antrean, dan tidak membuka aplikasi atau website lain.",
-                    11, MUTED, false));
-            addTrackRows(catalogPanel, catalogResults, catalogResults.size(), null, true);
-            LinearLayout.LayoutParams catalogParams = new LinearLayout.LayoutParams(-1, -2);
-            catalogParams.setMargins(0, dp(4), 0, dp(8));
-            view.addView(catalogPanel, catalogParams);
-            catalogToggle.setOnClickListener(v -> {
-                boolean expand = catalogPanel.getVisibility() != View.VISIBLE;
-                catalogPanel.setVisibility(expand ? View.VISIBLE : View.GONE);
-                catalogToggle.setText((expand ? "Sembunyikan" : "Lihat")
-                        + " metadata katalog (" + catalogResults.size() + ")");
-            });
         }
 
         return view;
@@ -3061,7 +3029,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private boolean isDisplayableTrack(MusicTrack track) {
-        // The main results list is strictly playable; catalogue-only metadata has its own section.
+        // Search results represent audio with a direct, supported in-app playback URL.
         return isNativePlayableTrack(track);
     }
 
@@ -3355,7 +3323,6 @@ public final class MainActivity extends ComponentActivity {
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
-        catalogResults.clear();
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
@@ -3370,7 +3337,7 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari lagu, versi DJ/remix, dan katalog resmi…");
+        toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -3395,12 +3362,6 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
-        }));
-        searchTasks.add(searchIo.submit(() -> {
-            List<MusicTrack> tracks = new ArrayList<>();
-            try { tracks.addAll(MusicCatalogRepository.searchAppleCatalog(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Apple Music catalogue search failed.", error); }
             publishSearchResults(requestId, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
@@ -3430,15 +3391,6 @@ public final class MainActivity extends ComponentActivity {
             if (tracks != null) {
                 for (MusicTrack track : tracks) {
                     if (track == null) continue;
-                    if (isDiscoveryMetadataTrack(track)) {
-                        boolean exists = false;
-                        for (MusicTrack current : catalogResults) {
-                            if (current.key().equals(track.key())) { exists = true; break; }
-                        }
-                        if (!exists) catalogResults.add(track);
-                        trackIndex.put(track.key(), track);
-                        continue;
-                    }
                     if (!isDisplayableTrack(track)) continue;
                     boolean exists = false;
                     for (MusicTrack current : searchResults) {
@@ -3461,7 +3413,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(searchResults, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             completedSources[0]++;
-            if (completedSources[0] >= 6) {
+            if (completedSources[0] >= 5) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -3480,7 +3432,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 6 && searchResults.isEmpty() && catalogResults.isEmpty()) {
+            if (completedSources[0] >= 5 && searchResults.isEmpty()) {
                 toast("Belum ada lagu yang cocok. Coba judul, artis, atau genre lain.");
             }
         });
