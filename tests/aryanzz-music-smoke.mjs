@@ -21,6 +21,7 @@ const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
 const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
 const updateManager = read("app/src/main/java/app/aryanzz/music/MusicUpdateManager.java");
+const privacyPolicy = readFileSync(new URL("../public/aryanzz-music-privacy.html", import.meta.url), "utf8");
 const aiLyrics = readFileSync(new URL("../src/music-ai-lyrics.js", import.meta.url), "utf8");
 const aiLyricsSmoke = readFileSync(new URL("../tests/music-ai-lyrics-smoke.mjs", import.meta.url), "utf8");
 const aiLyricsSecuritySmoke = readFileSync(new URL("../tests/music-ai-lyrics-security-smoke.mjs", import.meta.url), "utf8");
@@ -274,6 +275,11 @@ assert.ok(recognition.includes("/api/music/recognize")
   && recognition.includes("SAMPLE_SECONDS = 12")
   && recognition.includes("lastSecondsWav"),
   "Native playback recognition must send a bounded 12-second fingerprint sample to the server-side AudD route.");
+assert.ok(privacyPolicy.includes("AudD")
+  && privacyPolicy.includes("cuplikan 15 detik")
+  && privacyPolicy.includes("tanpa persetujuan")
+  && privacyPolicy.includes("tidak merekam suara melalui mikrofon"),
+  "The Music privacy policy must disclose third-party fingerprint/AI audio processing and consent.");
 assert.ok(main.includes("MusicRecognitionSource.recognize(audioWav)")
   && main.includes("aiSongRecognitionAttempts < 3")
   && main.includes("applyRecognizedSong")
