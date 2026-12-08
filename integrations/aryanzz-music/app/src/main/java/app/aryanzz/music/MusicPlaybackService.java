@@ -80,8 +80,13 @@ public final class MusicPlaybackService extends MediaSessionService {
     };
     private final Player.Listener statsListener = new Player.Listener() {
         @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
-            if (player != null && player.isPlaying()) beginStatsFor(mediaItem);
-            else if (mediaItem == null) clearStatsTrack();
+            if (player != null && player.isPlaying()) {
+                boolean repeatedPlay = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
+                        || reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO;
+                beginStatsFor(mediaItem, repeatedPlay);
+            } else if (mediaItem == null) {
+                clearStatsTrack();
+            }
         }
 
         @Override public void onIsPlayingChanged(boolean isPlaying) {
@@ -157,13 +162,17 @@ public final class MusicPlaybackService extends MediaSessionService {
     }
 
     private void beginStatsFor(MediaItem item) {
+        beginStatsFor(item, false);
+    }
+
+    private void beginStatsFor(MediaItem item, boolean forceNewPlay) {
         if (item == null) {
             clearStatsTrack();
             return;
         }
         String id = item.mediaId == null ? "" : item.mediaId.trim();
         if (id.isEmpty()) id = String.valueOf(item.mediaMetadata.title) + "|" + item.mediaMetadata.artist;
-        if (id.equals(statsMediaId)) {
+        if (id.equals(statsMediaId) && !forceNewPlay) {
             if (statsLastTickElapsedMs == 0L) statsLastTickElapsedMs = SystemClock.elapsedRealtime();
             return;
         }

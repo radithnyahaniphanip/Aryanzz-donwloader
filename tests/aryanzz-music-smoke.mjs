@@ -878,6 +878,9 @@ assert.ok(statsStore.includes("last30DaysMs"));
 assert.ok(statsStore.includes("topArtists"));
 assert.ok(statsStore.includes("topAlbums"));
 assert.ok(service.includes("MusicStatsStore.recordPlayStarted"));
+assert.ok(service.includes("MEDIA_ITEM_TRANSITION_REASON_REPEAT")
+  && service.includes("beginStatsFor(mediaItem, repeatedPlay)"),
+  "Played counts must include repeated and auto-advanced plays even when the queue repeats the same media ID.");
 assert.ok(service.includes("MusicStatsStore.recordListeningTime"));
 assert.ok(service.includes("postDelayed(statsTick, 5000L)"));
 assert.ok(main.includes("buildStatsPage"));
