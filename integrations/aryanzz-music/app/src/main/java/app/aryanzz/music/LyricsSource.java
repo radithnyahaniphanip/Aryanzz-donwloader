@@ -1058,7 +1058,12 @@ public final class LyricsSource {
             if (line.isEmpty() || line.matches("^\\[[^\\]]*]$")) continue;
             lines.add(line);
         }
-        return String.join("\n", lines);
+        StringBuilder joined = new StringBuilder();
+        for (String line : lines) {
+            if (joined.length() > 0) joined.append('\n');
+            joined.append(line);
+        }
+        return joined.toString();
     }
 
     private static LyricsResult zemerJkaraokeResult(MusicTrack track, String body,
