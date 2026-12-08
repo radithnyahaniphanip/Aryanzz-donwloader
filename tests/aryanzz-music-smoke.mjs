@@ -97,9 +97,9 @@ assert.ok(lyrics.includes("difference > 6L"));
 assert.ok(lyrics.includes("artistUnknown"), "Lyrics matching must reject ambiguous title-only matches.");
 assert.ok(main.includes("Integer.compare(playbackPriority(left), playbackPriority(right))"));
 assert.ok(main.includes("PUTAR LANGSUNG DI ARYANZZ"));
-assert.ok(main.includes("BUKA YOUTUBE MUSIC RESMI")
-  &&main.includes("CARI VERSI LAGU PENUH")
-  &&!main.includes("PREVIEW 30 DETIK"),
+assert.ok(main.includes("PEMUTAR RESMI DI ARYANZZ")
+  && main.includes("CARI STREAM PENUH · PEMUTAR RESMI")
+  && !main.includes("PREVIEW 30 DETIK"),
   "Catalogue-only commercial tracks must search for a full-length stream and never present Apple's short preview as the primary player.");
 assert.ok(main.includes("KATALOG · AUDIO TIDAK TERSEDIA"));
 assert.ok(archive.includes('!normalized.contains("/by-nd")'));
@@ -110,7 +110,7 @@ assert.ok(main.includes("ArchiveSource.search(\n                            fail
 assert.ok(main.includes("ViewCompat.setOnApplyWindowInsetsListener(root"));
 assert.ok(main.includes("WindowCompat.setDecorFitsSystemWindows(getWindow(), false)"));
 assert.ok(main.includes("WindowInsetsCompat.Type.systemBars()"));
-assert.ok(main.includes("Versi yang cocok belum ditemukan. Coba cari judulnya di tab Cari."));
+assert.ok(main.includes("Lagu ini ditemukan di chart, tetapi pemutar resminya belum tersedia."));
 assert.ok(main.includes('"internet_archive"'));
 assert.ok(archive.includes("https://archive.org/advancedsearch.php"));
 assert.ok(archive.includes("https://archive.org/metadata/"));
