@@ -3536,6 +3536,13 @@ public final class MainActivity extends ComponentActivity {
                     if (finalFailure instanceof LyricsSource.LyricsException) {
                         LyricsSource.LyricsException typed = (LyricsSource.LyricsException) finalFailure;
                         retry = typed.shouldRetry();
+                        if (typed.statusCode == 404 && !aiSongFingerprintMatched
+                                && aiSongRecognitionAttempts < 3
+                                && !isMultiTrackAiLyricsTrack(finalLyricsTrack)) {
+                            retry = true;
+                            message = "Metadata pemutar belum menemukan lirik katalog. AudD akan mencoba dua cuplikan berikutnya untuk mengenali lagu. "
+                                    + message;
+                        }
                         if (typed.statusCode == 429) retryMs = Math.max(AI_LYRICS_RETRY_MS, typed.retryAfterMs);
                         else if (typed.statusCode >= 500) retryMs = 15000L;
                     }
