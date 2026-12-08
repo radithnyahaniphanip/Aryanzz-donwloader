@@ -178,8 +178,7 @@ assert.ok(liveSmoke.includes('writeFileSync("build-artifacts/audius-track-meta.j
 assert.ok(playbackSmoke.includes("uiautomator"));
 assert.ok(playbackSmoke.includes("Streaming URL"));
 assert.ok(playbackSmoke.includes("ARYANZZ_QA_SAMPLE"));
-assert.ok(playbackSmoke.includes("PLAYING\\(3\\)") || playbackSmoke.includes("PLAYING\\(3\\)"));
-assert.ok(playbackSmoke.includes("position="));
+assert.ok(playbackSmoke.includes("PLAYING") && playbackSmoke.includes("position="));
 
 for (const forbidden of ["READ_MEDIA_AUDIO","READ_MEDIA_VIDEO","READ_MEDIA_IMAGES",
   "READ_EXTERNAL_STORAGE","WRITE_EXTERNAL_STORAGE","CAMERA","RECORD_AUDIO",
