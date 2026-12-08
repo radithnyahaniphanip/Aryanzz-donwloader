@@ -25,6 +25,7 @@ const shazam = read("app/src/main/java/app/aryanzz/music/ShazamSource.java");
 const collection = read("app/src/main/java/app/aryanzz/music/MusicCollection.java");
 const lyrics = read("app/src/main/java/app/aryanzz/music/LyricsSource.java");
 const lyricsTransform = read("app/src/main/java/app/aryanzz/music/LyricsTransformSource.java");
+const zemerPageParser = read("app/src/main/java/app/aryanzz/music/ZemerLyricsPageParser.java");
 const audioCapture = read("app/src/main/java/app/aryanzz/music/MusicAudioCaptureProcessor.java");
 const recognition = read("app/src/main/java/app/aryanzz/music/MusicRecognitionSource.java");
 const microphoneCapture = read("app/src/main/java/app/aryanzz/music/MusicMicrophoneCapture.java");
@@ -538,6 +539,11 @@ assert.ok(lyrics.includes("findWithProviders")
   && lyrics.includes("findLyricsPlus")
   && lyrics.includes("findPaxsenixLyrics")
   && lyrics.includes("findZemerLyrics")
+  && lyrics.includes("ZemerLyricsPageParser.parseJyrics")
+  && lyrics.includes("ZemerLyricsPageParser.parseShironet")
+  && lyrics.includes("ZemerLyricsPageParser.parseTab4u")
+  && lyrics.includes("ZemerLyricsPageParser.parseZemirotDb")
+  && lyrics.includes("ZemerLyricsPageParser.parseLyricsTranslate")
   && lyrics.includes("https://search.zemer.io/lyrics/resolve")
   && lyrics.includes("X-Zemer-Lyrics-Client")
   && lyrics.includes("zemerJkaraokeResult")
@@ -561,6 +567,13 @@ assert.ok(lyrics.includes("findWithProviders")
   && lyrics.includes("https://lyricsplus.binimum.org")
   && lyrics.includes("https://lyrics.paxsenix.org/apple-music/lyrics"),
   "The lyrics engine must support ordered Better Lyrics, LRCLIB, LyricsPlus, KuGou, Paxsenix, Zemer and YouTube Music/subtitle providers.");
+assert.ok(zemerPageParser.includes("parseJyrics")
+  && zemerPageParser.includes("parseShironet")
+  && zemerPageParser.includes("parseTab4u")
+  && zemerPageParser.includes("parseZemirotDb")
+  && zemerPageParser.includes("parseLyricsTranslate")
+  && zemerPageParser.includes("FROM_HTML_MODE_LEGACY"),
+  "Zemer's public HTML sources must use dedicated bounded page parsers.");
 assert.ok(lyrics.includes("parseTtmlLyrics")
   && lyrics.includes("new TimedWord")
   && lyrics.includes("final List<TimedLine> timedLines")
