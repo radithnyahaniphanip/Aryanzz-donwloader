@@ -44,6 +44,9 @@ public final class LyricsSource {
     private static final Pattern TIMESTAMP = Pattern.compile(
             "\\[(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?\\]"
     );
+    private static final Pattern WORD_TIMESTAMP = Pattern.compile(
+            "<(\\d{1,3}):(\\d{2})(?:[.:](\\d{1,3}))?>"
+    );
     private static final Pattern OFFSET = Pattern.compile(
             "\\[offset:([+-]?\\d+)\\]", Pattern.CASE_INSENSITIVE
     );
@@ -586,10 +589,10 @@ public final class LyricsSource {
     private static String normalizeLyricsMetadata(String value) {
         if (value == null) return "";
         return value.toLowerCase(Locale.ROOT)
-                .replaceAll("\\\\s*\\\\((feat\\\\.?|ft\\\\.?)[^)]*\\\\)", "")
-                .replaceAll("\\\\s*\\\\[(feat\\\\.?|ft\\\\.?)[^]]*\\\\]", "")
-                .replaceAll("[^\\\\p{L}\\\\p{N}]+", " ")
-                .trim().replaceAll("\\\\s+", " ");
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
     }
 
     private static String fetchExternalLyricsBody(String address) throws Exception {
@@ -884,10 +887,42 @@ public final class LyricsSource {
             }
             String text = TIMESTAMP.matcher(raw).replaceAll("").trim();
             if (text.isEmpty()) continue;
-            for (Long timestamp : timestamps) lines.add(new TimedLine(timestamp, text));
+            String cleanText = WORD_TIMESTAMP.matcher(text).replaceAll("")
+                    .replaceAll("\\s+", " ").trim();
+            if (cleanText.isEmpty()) continue;
+            for (Long timestamp : timestamps) {
+                List<TimedWord> words = parseTimedWords(text, timestamp, offsetMs);
+                lines.add(new TimedLine(timestamp, -1L, cleanText, words));
+            }
         }
         Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
         return lines;
+    }
+
+    private static List<TimedWord> parseTimedWords(String text, long lineTimeMs, long offsetMs) {
+        List<TimedWord> words = new ArrayList<>();
+        Matcher matcher = WORD_TIMESTAMP.matcher(text);
+        long activeTime = lineTimeMs;
+        int cursor = 0;
+        while (matcher.find()) {
+            long minutes = parseLong(matcher.group(1));
+            long seconds = parseLong(matcher.group(2));
+            String fraction = matcher.group(3);
+            long millis = fraction == null ? 0L : fraction.length() == 1
+                    ? parseLong(fraction) * 100L : fraction.length() == 2
+                    ? parseLong(fraction) * 10L : parseLong(fraction);
+            long nextTime = Math.max(0L,
+                    (minutes * 60L + seconds) * 1000L + millis + offsetMs);
+            String before = text.substring(cursor, matcher.start()).trim();
+            if (!before.isEmpty()) words.add(new TimedWord(activeTime, nextTime, before));
+            activeTime = nextTime;
+            cursor = matcher.end();
+        }
+        if (cursor > 0) {
+            String tail = text.substring(cursor).trim();
+            if (!tail.isEmpty()) words.add(new TimedWord(activeTime, -1L, tail));
+        }
+        return words;
     }
 
     private static long parseLong(String value) {
