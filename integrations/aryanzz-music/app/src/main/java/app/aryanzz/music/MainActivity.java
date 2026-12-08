@@ -1579,7 +1579,10 @@ public final class MainActivity extends ComponentActivity {
             trackIndex.clear();
             favorites.clear();
             history.clear();
+            searchHistory.clear();
+            manualLyrics.clear();
             playlists.clear();
+            selectedPlaylist = null;
             loadStore();
             loadAppearancePreferences();
             showPage("settings");
