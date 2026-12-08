@@ -245,8 +245,24 @@ public final class MainActivity extends ComponentActivity {
                     maybeStartAutomaticAiLyrics(match);
                 }
             }
+            persistPlaybackQueue();
             updateMiniPlayer();
             if ("now".equals(page)) showPage("now");
+        }
+
+        @Override
+        public void onTimelineChanged(androidx.media3.common.Timeline timeline, int reason) {
+            persistPlaybackQueue();
+        }
+
+        @Override
+        public void onShuffleModeEnabledChanged(boolean shuffleModeEnabled) {
+            persistPlaybackQueue();
+        }
+
+        @Override
+        public void onRepeatModeChanged(int repeatMode) {
+            persistPlaybackQueue();
         }
 
         @Override
@@ -275,6 +291,14 @@ public final class MainActivity extends ComponentActivity {
             Log.e(TAG, "Media3 playback failed: source=" + source + " mediaId=" + mediaId
                     + " errorCode=" + error.errorCode + " errorName=" + error.getErrorCodeName(), error);
             handlePlaybackFallback(error);
+        }
+    };
+
+    private final Runnable queuePersistenceTick = new Runnable() {
+        @Override public void run() {
+            if (activityDestroyed) return;
+            persistPlaybackQueue();
+            main.postDelayed(this, 10000L);
         }
     };
 
@@ -359,6 +383,7 @@ public final class MainActivity extends ComponentActivity {
         loadTrending();
         loadRecommendations();
         showPage("home");
+        main.postDelayed(queuePersistenceTick, 10000L);
         showPinUnlockIfRequired();
         if (!BuildConfig.DEBUG) main.postDelayed(() -> {
             if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
@@ -394,8 +419,8 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    @Override
     protected void onStop() {
+        persistPlaybackQueue();
         if (isPinEnabled()) pinUnlocked = false;
         stopAmbientAnimations();
         stopPlaybackAnimations();
@@ -598,6 +623,7 @@ public final class MainActivity extends ComponentActivity {
             try {
                 controller = controllerFuture.get();
                 controller.addListener(playerListener);
+                if (pendingTrack == null) restorePlaybackQueueIfEmpty();
                 applyPlaybackParameters();
                 updateMiniPlayer();
                 if (pendingTrack != null) {
@@ -3128,6 +3154,77 @@ public final class MainActivity extends ComponentActivity {
 
     private List<MusicTrack> fetchAudius(String path) throws Exception {
         return AudiusSource.fetch(path);
+    }
+
+    private void restorePlaybackQueueIfEmpty() {
+        if (controller == null || controller.getMediaItemCount() > 0) return;
+        MusicQueueStore.Snapshot snapshot = MusicQueueStore.load(
+                getSharedPreferences(PREFS, MODE_PRIVATE));
+        if (snapshot == null || snapshot.tracks.isEmpty()) return;
+
+        List<MusicTrack> restoredTracks = new ArrayList<>();
+        int selectedIndex = -1;
+        for (int i = 0; i < snapshot.tracks.size(); i++) {
+            MusicTrack track = snapshot.tracks.get(i);
+            if (!isNativePlayableTrack(track)) continue;
+            trackIndex.put(track.key(), track);
+            if (i == snapshot.currentIndex) selectedIndex = restoredTracks.size();
+            restoredTracks.add(track);
+        }
+        if (restoredTracks.isEmpty()) {
+            MusicQueueStore.clear(getSharedPreferences(PREFS, MODE_PRIVATE));
+            return;
+        }
+        if (selectedIndex < 0) selectedIndex = 0;
+
+        List<MediaItem> mediaItems = new ArrayList<>();
+        for (MusicTrack track : restoredTracks) mediaItems.add(track.toMediaItem());
+        MusicTrack selectedTrack = restoredTracks.get(selectedIndex);
+        long positionMs = snapshot.positionMs;
+        if (selectedTrack.durationMs > 0) {
+            positionMs = Math.min(positionMs, Math.max(0L, selectedTrack.durationMs - 1L));
+        }
+
+        controller.setMediaItems(mediaItems, selectedIndex, positionMs);
+        controller.setShuffleModeEnabled(snapshot.shuffleEnabled);
+        controller.setRepeatMode(snapshot.repeatMode);
+        controller.prepare();
+        currentTrack = selectedTrack;
+        updateMiniPlayer();
+        Log.i(TAG, "Restored playback queue items=" + restoredTracks.size()
+                + " index=" + selectedIndex + " shuffle=" + snapshot.shuffleEnabled
+                + " repeat=" + snapshot.repeatMode);
+    }
+
+    private void persistPlaybackQueue() {
+        if (controller == null) return;
+        SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int mediaItemCount = controller.getMediaItemCount();
+        if (mediaItemCount <= 0) {
+            MusicQueueStore.clear(preferences);
+            return;
+        }
+
+        List<MusicTrack> tracks = new ArrayList<>();
+        int currentMediaIndex = controller.getCurrentMediaItemIndex();
+        int persistedCurrentIndex = -1;
+        for (int i = 0; i < mediaItemCount; i++) {
+            MediaItem item = controller.getMediaItemAt(i);
+            MusicTrack track = item == null ? null : trackIndex.get(item.mediaId);
+            if (!isNativePlayableTrack(track)) continue;
+            if (i == currentMediaIndex) persistedCurrentIndex = tracks.size();
+            tracks.add(track);
+        }
+        if (tracks.isEmpty()) {
+            MusicQueueStore.clear(preferences);
+            return;
+        }
+        if (persistedCurrentIndex < 0) persistedCurrentIndex = 0;
+
+        long positionMs = controller.getCurrentPosition();
+        if (positionMs == C.TIME_UNSET || positionMs < 0L) positionMs = 0L;
+        MusicQueueStore.save(preferences, tracks, persistedCurrentIndex, positionMs,
+                controller.getShuffleModeEnabled(), controller.getRepeatMode());
     }
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
@@ -5854,7 +5951,9 @@ public final class MainActivity extends ComponentActivity {
         ambientAnimations.clear();
         searchGeneration++;
         cancelSearchTasks();
+        persistPlaybackQueue();
         main.removeCallbacks(progressTick);
+        main.removeCallbacks(queuePersistenceTick);
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         if (recommendationTask != null) recommendationTask.cancel(true);
