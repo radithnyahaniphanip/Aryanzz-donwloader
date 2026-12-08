@@ -22,7 +22,8 @@ public final class MusicRecognitionSource {
     private static final int MIN_SAMPLE_SECONDS = 6;
     private static final int MAX_RESPONSE_BYTES = 256 * 1024;
     private static final int CONNECT_TIMEOUT_MS = 10000;
-    private static final int READ_TIMEOUT_MS = 20000;
+    // The Worker allows AudD up to 30 seconds; leave room for response transit.
+    private static final int READ_TIMEOUT_MS = 35000;
 
     private MusicRecognitionSource() {}
 
