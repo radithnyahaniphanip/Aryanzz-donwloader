@@ -196,23 +196,33 @@ def capture_failure_diagnostics(label):
 
 def emulator_network_validated():
     samples = []
-    for attempt in range(6):
+    for attempt in range(12):
         connectivity = adb("shell", "dumpsys", "connectivity", timeout=20, check=False)
         dns1 = adb("shell", "getprop", "net.dns1", check=False).strip()
         dns2 = adb("shell", "getprop", "net.dns2", check=False).strip()
-        # Android's VALIDATED capability alone was a false positive on the
-        # GitHub emulator: app HTTP requests still timed out. Require a real
-        # TCP handshake to the exact Audius API host used by the playback test.
-        try:
-            tcp = subprocess.run(
-                ["adb", "shell", "toybox", "nc", "-z", "-w", "4", "api.audius.co", "443"],
-                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=8,
-            )
-            tcp_ok = tcp.returncode == 0
-            tcp_detail = ((tcp.stdout or "") + " " + (tcp.stderr or "")).strip()[-500:]
-        except (OSError, subprocess.TimeoutExpired) as error:
-            tcp_ok = False
-            tcp_detail = str(error)[:500]
+        # The emulator can report INTERNET before its route and DNS are usable.
+        # Wait for a real TCP handshake to the same Audius host the app calls.
+        tcp_ok = False
+        tcp_detail = ""
+        commands = [
+            ["adb", "shell", "toybox", "nc", "-z", "-w", "4", "api.audius.co", "443"],
+            ["adb", "shell", "nc", "-z", "-w", "4", "api.audius.co", "443"],
+        ]
+        for command in commands:
+            try:
+                tcp = subprocess.run(
+                    command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                    text=True, timeout=6,
+                )
+                tcp_detail = ((tcp.stdout or "") + " " + (tcp.stderr or "")).strip()[-500:]
+                if tcp.returncode == 0:
+                    tcp_ok = True
+                    break
+                # Fall back to the shell's nc alias only when toybox lacks its applet.
+                if "unknown applet" not in tcp_detail.lower() and "not found" not in tcp_detail.lower():
+                    break
+            except (OSError, subprocess.TimeoutExpired) as error:
+                tcp_detail = str(error)[:500]
         validated = "VALIDATED" in connectivity and "INTERNET" in connectivity and tcp_ok
         samples.append({
             "attempt": attempt + 1, "validated": validated, "tcp_audius_443": tcp_ok,
@@ -220,10 +230,28 @@ def emulator_network_validated():
             "connectivity": connectivity[-5000:]
         })
         if validated:
-            (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": True, "samples": samples}, indent=2), encoding="utf-8")
+            status = {"available": True, "samples": samples}
+            (ARTIFACTS / "emulator-network-status.json").write_text(
+                json.dumps(status, indent=2), encoding="utf-8"
+            )
+            print("PASS emulator network: Android INTERNET/VALIDATED and TCP api.audius.co:443 are reachable.")
+            summary = os.environ.get("GITHUB_STEP_SUMMARY")
+            if summary:
+                with open(summary, "a", encoding="utf-8") as output:
+                    output.write("- Emulator network: validated; TCP api.audius.co:443 reachable.\\n")
             return True
         time.sleep(2)
-    (ARTIFACTS / "emulator-network-status.json").write_text(json.dumps({"available": False, "samples": samples}, indent=2), encoding="utf-8")
+    status = {"available": False, "samples": samples}
+    (ARTIFACTS / "emulator-network-status.json").write_text(
+        json.dumps(status, indent=2), encoding="utf-8"
+    )
+    last = samples[-1] if samples else {}
+    reason = str(last.get("tcp_detail") or "no TCP response")[:300]
+    print("SKIP emulator network: api.audius.co:443 was not reachable after 12 attempts: " + reason)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as output:
+            output.write("- Emulator network: not validated after 12 attempts; TCP api.audius.co:443 failed (" + reason.replace("\\n", " ") + ").\\n")
     return False
 
 # Live catalogue search and direct-stream playback require a validated Android emulator network.
@@ -232,7 +260,7 @@ def emulator_network_validated():
 # The live catalogue result is searched in-app first. Every provider URL
 # produced by a successful live probe is then passed through the same native player.
 if not emulator_network_validated():
-    message = "SKIP live Audius playback QA: Android emulator has no validated external network. APK build, launch, crash checks and compatibility checks continue in the workflow."
+    message = "SKIP live Audius playback QA: Android emulator cannot reach api.audius.co:443. APK build, launch, crash checks and compatibility checks continue in the workflow."
     STATUS_FILE.write_text(message + "\n", encoding="utf-8")
     print(message)
     sys.exit(0)
