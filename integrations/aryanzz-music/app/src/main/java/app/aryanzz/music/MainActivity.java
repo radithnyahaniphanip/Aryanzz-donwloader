@@ -2622,6 +2622,7 @@ public final class MainActivity extends ComponentActivity {
         if ("wikimedia_commons".equals(source)) return "Wikimedia Commons";
         if ("apple_catalog".equals(source)) return "Apple Music";
         if ("shazam_chart".equals(source)) return "Shazam Charts";
+        if ("official_url".equals(source)) return "Pemutar resmi";
         if ("local".equals(source)) return "Perangkat";
         return "URL";
     }
