@@ -7,6 +7,7 @@ const gradle = read("app/build.gradle");
 const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
+const libraryStore = read("app/src/main/java/app/aryanzz/music/MusicLibraryStore.java");
 const offlineDownloadManager = read("app/src/main/java/app/aryanzz/music/MusicOfflineDownloadManager.java");
 const artwork = read("app/src/main/java/app/aryanzz/music/MusicArtwork.java");
 const service = read("app/src/main/java/app/aryanzz/music/MusicPlaybackService.java");
@@ -118,9 +119,17 @@ assert.ok(main.includes("private void showManualLyricsDialog(MusicTrack track)")
   && main.includes('lyricsAction.setText("LIRIK MANUAL")')
   && main.includes("Timestamp tidak dibuat otomatis."),
   "Manual lyrics must be editable per track and must not claim synchronization without timestamps.");
-assert.ok(main.includes('root.put("manualLyrics", savedLyrics)')
-  && main.includes('root.put("searchHistory", searches)'),
-  "Manual lyrics and search history must be included in local backups through the app store.");
+assert.ok(main.includes("MusicLibraryStore.load(")
+  && main.includes("MusicLibraryStore.save("),
+  "MainActivity must delegate local library persistence to its dedicated store.");
+assert.ok(libraryStore.includes('stored.put("manualLyrics", savedLyrics)')
+  && libraryStore.includes('stored.put("searchHistory", searches)')
+  && libraryStore.includes('stored.put("playlists", savedPlaylists)')
+  && libraryStore.includes("MAX_SEARCH_HISTORY = 10"),
+  "The extracted library store must preserve manual lyrics, search history, playlists and the ten-query load cap.");
+assert.ok(!main.includes('stored.put("manualLyrics"')
+  && !main.includes('stored.put("searchHistory"'),
+  "MainActivity must not own the JSON persistence schema.");
 assert.ok(main.includes("List<MediaItem> replacementQueue") && main.includes("controller.setMediaItems(replacementQueue, failedIndex, 0L)"),
   "A source fallback must preserve the rest of the user's playback queue.");
 assert.ok(main.includes("showProviderIntegrationInfo"));
