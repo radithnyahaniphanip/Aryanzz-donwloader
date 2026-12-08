@@ -22,10 +22,11 @@ const allowedLicense = item => {
   const code = String(item?.license || "").trim().toLowerCase();
   const url = String(item?.license_url || "").trim().toLowerCase();
   if (code.includes("nc") || code.includes("nd") || url.includes("/by-nc") || url.includes("/by-nd")) return false;
-  return ["cc0", "publicdomain", "public-domain", "by", "by-sa"].includes(code) ||
-    url.includes("creativecommons.org/publicdomain/") ||
-    url.includes("creativecommons.org/licenses/by/") ||
-    url.includes("creativecommons.org/licenses/by-sa/");
+  if (!url.startsWith("https://creativecommons.org/")) return false;
+  if (code === "cc0") return url.includes("/publicdomain/zero/");
+  if (code === "publicdomain" || code === "public-domain") return url.includes("/publicdomain/mark/");
+  if (code === "by") return url.includes("/licenses/by/");
+  return code === "by-sa" && url.includes("/licenses/by-sa/");
 };
 
 const track = payload.results.find(item =>
