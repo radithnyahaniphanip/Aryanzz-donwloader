@@ -85,6 +85,35 @@ public final class YouTubeMusicSource {
         return tracks;
     }
 
+    /** Retrieve the watch-next tabs used to discover the Lyrics browse endpoint. */
+    public static JSONObject getNextResponse(String videoId) throws Exception {
+        if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
+            throw new IOException("Invalid YouTube video ID");
+        }
+        String visitor = getVisitorData();
+        JSONObject body = new JSONObject();
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", visitor));
+        body.put("videoId", videoId);
+        return postJson(ORIGIN + "/youtubei/v1/next?alt=json", body,
+                WEB_AGENT, "67", WEB_VERSION, visitor);
+    }
+
+    /** Fetch timed lyrics as the Android YouTube Music client, without playing audio. */
+    public static JSONObject getLyricsBrowseResponse(String browseId) throws Exception {
+        if (browseId == null || !browseId.startsWith("MPLYt")) {
+            throw new IOException("Invalid YouTube Music lyrics browse ID");
+        }
+        String visitor = getVisitorData();
+        String clientVersion = "8.25.52";
+        String userAgent = "com.google.android.apps.youtube.music/8.25.52 (Linux; U; Android 14) gzip";
+        JSONObject body = new JSONObject();
+        body.put("context", context("ANDROID_MUSIC", clientVersion, "ID", visitor,
+                "Android", "14", "Google", "Pixel 8", "34"));
+        body.put("browseId", browseId);
+        return postJson(ORIGIN + "/youtubei/v1/browse?alt=json", body,
+                userAgent, "21", clientVersion, visitor);
+    }
+
     /** Fetch caption metadata for an exact YouTube Music video ID; this never requests audio. */
     public static JSONObject getPlayerResponse(String videoId) throws Exception {
         if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
