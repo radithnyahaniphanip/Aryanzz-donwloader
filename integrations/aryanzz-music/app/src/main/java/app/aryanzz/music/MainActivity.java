@@ -673,7 +673,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Lirik lagu", "Cari lirik berdasarkan judul dan artis", this::showLyrics);
         addProfileAction(view, "◈", "Tentang ARYANZZ Music", "Your Sound, Your Space", () ->
                 new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("ARYANZZ Music menggabungkan penemuan katalog YouTube Music, Audius, Openverse, Internet Archive, Wikimedia Commons, dan audio lokal. Katalog terbuka menampilkan atribusi serta tautan lisensi. Lagu YouTube Music tanpa stream resmi dibuka melalui pemutar YouTube Music; lagu komersial mengikuti akun dan ketentuan penyedia.")
+                        .setMessage("ARYANZZ Music hanya menampilkan audio dengan stream langsung untuk pemutaran native. Audio lokal juga didukung.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -1185,7 +1185,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         // Catalogue-only rows must never enter the Media3 queue. Otherwise the
-        // player can stop on a metadata-only Apple/YouTube item after the first song.
+        // Keep only direct streams in the Media3 queue so metadata cannot interrupt playback.
         List<MusicTrack> playQueue = new ArrayList<>();
         boolean selectedIncluded = false;
         if (queue != null) {
