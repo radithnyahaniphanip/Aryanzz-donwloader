@@ -51,21 +51,26 @@ public final class MusicQueueStore {
 
         try {
             JSONArray savedTracks = new JSONArray();
-            int count = Math.min(MAX_QUEUE_ITEMS, tracks.size());
-            for (int i = 0; i < count; i++) {
+            int safeCurrentIndex = Math.max(0, Math.min(tracks.size() - 1, currentIndex));
+            int startIndex = safeCurrentIndex;
+            int endIndex = Math.min(tracks.size(), startIndex + MAX_QUEUE_ITEMS);
+            int savedCurrentIndex = -1;
+            for (int i = startIndex; i < endIndex; i++) {
                 MusicTrack track = tracks.get(i);
-                if (track != null) savedTracks.put(track.toJson());
+                if (track == null) continue;
+                if (i == safeCurrentIndex) savedCurrentIndex = savedTracks.length();
+                savedTracks.put(track.toJson());
             }
             if (savedTracks.length() == 0) {
                 clear(preferences);
                 return;
             }
+            if (savedCurrentIndex < 0) savedCurrentIndex = 0;
 
             JSONObject snapshot = new JSONObject();
             snapshot.put("schemaVersion", SCHEMA_VERSION);
             snapshot.put("tracks", savedTracks);
-            snapshot.put("currentIndex", Math.max(0,
-                    Math.min(savedTracks.length() - 1, currentIndex)));
+            snapshot.put("currentIndex", savedCurrentIndex);
             snapshot.put("positionMs", Math.max(0L,
                     Math.min(MAX_POSITION_MS, positionMs)));
             snapshot.put("shuffleEnabled", shuffleEnabled);
@@ -90,17 +95,21 @@ public final class MusicQueueStore {
 
             List<MusicTrack> tracks = new ArrayList<>();
             int count = Math.min(MAX_QUEUE_ITEMS, values.length());
+            int requestedCurrentIndex = Math.max(0, Math.min(count - 1,
+                    saved.optInt("currentIndex", 0)));
+            int restoredCurrentIndex = -1;
             for (int i = 0; i < count; i++) {
                 MusicTrack track = MusicTrack.fromJson(values.optJSONObject(i));
-                if (track != null) tracks.add(track);
+                if (track != null) {
+                    if (i == requestedCurrentIndex) restoredCurrentIndex = tracks.size();
+                    tracks.add(track);
+                }
             }
             if (tracks.isEmpty()) return null;
-
-            int index = Math.max(0, Math.min(tracks.size() - 1,
-                    saved.optInt("currentIndex", 0)));
+            if (restoredCurrentIndex < 0) restoredCurrentIndex = 0;
             long position = Math.max(0L, Math.min(MAX_POSITION_MS,
                     saved.optLong("positionMs", 0L)));
-            return new Snapshot(tracks, index, position,
+            return new Snapshot(tracks, restoredCurrentIndex, position,
                     saved.optBoolean("shuffleEnabled", false),
                     normalizeRepeatMode(saved.optInt("repeatMode", 0)));
         } catch (Exception ignored) {

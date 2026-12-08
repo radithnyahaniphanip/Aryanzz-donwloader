@@ -88,6 +88,19 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 - Microphone recognition and playback analysis remain opt-in, bounded, and disclosed. Do not persist raw recordings.
 - Provider keys, signing keys, and user tokens must not be committed to GitHub or included as plaintext in the APK.
 
+## In-app playback and Played acceptance contract
+
+This is a non-negotiable product boundary for ARYANZZ Music:
+
+- Tapping a playable track must pass through the native Media3 queue in the ARYANZZ APK and open its own Now Playing screen.
+- Music playback must never launch a browser, YouTube, Spotify, Apple Music, another APK, or a third-party embedded player.
+- Apple/Shazam/YouTube catalogue metadata is discovery data only. A metadata result must first resolve to a supported, direct HTTPS stream with an allowed playback path; otherwise ARYANZZ shows an unavailable message and stays in the app.
+- Lyrics lookup runs inside ARYANZZ against enabled providers. Exact-match synced lyrics are displayed in the app and follow Media3 position when timestamps exist. Plain text is not assigned fabricated timestamps. AI audio verification is a separate opt-in fallback.
+- Played counts are recorded only after Media3 confirms playback. Listening time is accumulated by the playback service and shown with per-track history.
+- Queue snapshots resume from the actual current item and retain that item plus up to the next 499 queued tracks. Previously played items before the current item are intentionally not needed for resume.
+
+The statistics ledger keeps lifetime aggregate counters while bounding detailed per-track records to 2,000 and daily buckets to 400. Statistics writes are coalesced and committed on a dedicated worker so the playback/main thread does not serialize and write the JSON ledger every five seconds.
+
 ## Current release gate
 
 The parity branch remains a draft until each feature has implementation-specific tests, Android build/signing checks, emulator validation, and privacy/permission review. A successful build of the existing player is not evidence that the missing Auralys features are complete.

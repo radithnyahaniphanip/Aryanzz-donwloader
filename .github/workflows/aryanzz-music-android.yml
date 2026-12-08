@@ -1,11 +1,9 @@
 name: ARYANZZ Music Android QA
 
 on:
-  # Production builds run on main. Feature branches are validated once by the PR
-  # event below; running both push and pull_request jobs caused one to cancel
-  # the other under the shared concurrency group.
+  # Production builds run on main. Feature branches are validated once by the PR event.
   push:
-    branches: [main, feat/aryanzz-auralys-visual-refresh-20261208]
+    branches: [main]
     paths:
       - "integrations/aryanzz-music/**"
       - "tests/aryanzz-music-smoke.mjs"

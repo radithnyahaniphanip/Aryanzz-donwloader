@@ -933,4 +933,54 @@ assert.ok(privacyPolicy.includes("Better Lyrics")
 assert.ok(workflow.includes("Podcast RSS and Atom parser contract tests")
   && workflow.includes("PodcastFeedParserTest.java"),
   "Android QA must run the RSS/Atom parser contract tests.");
+
+const nativePlaybackGate = main.slice(
+  main.indexOf("private boolean isNativePlayableTrack("),
+  main.indexOf("private boolean isDisplayableTrack(")
+);
+const nativePlayFlow = main.slice(
+  main.indexOf("private void playTrack("),
+  main.indexOf("private void handlePlaybackFallback(")
+);
+const chartResolveFlow = main.slice(
+  main.indexOf("private void resolveShazamChartTrack("),
+  main.indexOf("private void loadShazamCharts(")
+);
+const lyricsLookupFlow = main.slice(
+  main.indexOf("private void lookupCatalogLyrics("),
+  main.indexOf("private void launchLyricsImport(")
+);
+assert.ok(nativePlaybackGate.includes('"audius"')
+  && nativePlaybackGate.includes('"openverse"')
+  && nativePlaybackGate.includes('"internet_archive"')
+  && nativePlaybackGate.includes('"wikimedia_commons"')
+  && nativePlaybackGate.includes('return "https".equals(scheme) && uri.getHost() != null;'),
+  "Online tracks must have a direct HTTPS stream and an explicitly supported native provider.");
+assert.ok(nativePlayFlow.includes("controller.setMediaItems(mediaItems, selected, 0L)")
+  && nativePlayFlow.includes("controller.prepare();")
+  && nativePlayFlow.includes("controller.play();")
+  && nativePlayFlow.includes('showPage("now")'),
+  "Tapping a playable song must start Media3 and open Now Playing inside ARYANZZ.");
+assert.ok(chartResolveFlow.includes("playTrack(playable, Collections.singletonList(playable))")
+  && chartResolveFlow.includes("Tidak ada pengalihan ke aplikasi atau website lain.")
+  && !chartResolveFlow.includes("startActivity("),
+  "Metadata-only chart results may only resolve to native streams and must never launch an external player.");
+assert.ok(lyricsLookupFlow.includes("LyricsSource.findWithProviders(track, getEnabledLyricsProviders())")
+  && lyricsLookupFlow.includes("showLyricsDialog(track, finalResult)")
+  && lyricsLookupFlow.includes("requestAiLyricsFallback(track, true)"),
+  "Playing a track must offer in-app synchronized catalogue lyrics with opt-in AI fallback.");
+assert.ok(statsStore.includes("PERSIST_EXECUTOR")
+  && statsStore.includes("PERSIST_SCHEDULED")
+  && statsStore.includes("MAX_TRACKS = 2000")
+  && statsStore.includes("MAX_DAYS = 400")
+  && statsStore.includes(".commit()"),
+  "Played statistics must be bounded and persisted off the playback/main thread.");
+assert.ok(queueStore.includes("int startIndex = safeCurrentIndex;")
+  && queueStore.includes("savedCurrentIndex")
+  && queueStore.includes("restoredCurrentIndex"),
+  "A queue longer than the snapshot cap must resume at the actual current song, not the last capped item.");
+const pushTrigger = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf("  pull_request:"));
+assert.ok(pushTrigger.includes("branches: [main]")
+  && !pushTrigger.includes("feat/aryanzz-auralys-visual-refresh-20261208"),
+  "Feature branches must be validated once by pull_request, not duplicated by push and PR events.");
 console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");
