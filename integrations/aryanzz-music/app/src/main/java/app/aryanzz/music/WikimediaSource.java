@@ -124,7 +124,7 @@ public final class WikimediaSource {
                     "wikimedia_commons",
                     sourceUrl,
                     0L,
-                    false,
+                    true,
                     "Wikimedia Commons",
                     licenseName.isEmpty() ? "Creative Commons / Public Domain" : licenseName,
                     licenseUrl,
