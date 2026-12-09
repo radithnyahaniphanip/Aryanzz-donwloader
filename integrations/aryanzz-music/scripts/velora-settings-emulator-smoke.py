@@ -1,10 +1,11 @@
 """Android UI contract for Velora's isolated grouped settings (no account/media dependency)."""
+import os
 import re
 import subprocess
 import time
 import xml.etree.ElementTree as E
 
-APP = "app.aryanzz.velora"
+APP = os.environ.get("VELORA_QA_PACKAGE", "app.aryanzz.velora")
 DUMP = "/data/local/tmp/velora-settings-smoke.xml"
 
 
