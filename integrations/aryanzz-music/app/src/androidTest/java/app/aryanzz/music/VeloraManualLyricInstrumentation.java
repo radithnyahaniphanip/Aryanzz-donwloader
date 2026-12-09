@@ -73,7 +73,7 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
                 if (row == null || !row.getTypeface().isBold() || !(row.getText() instanceof Spanned)) return null;
                 Spanned value = (Spanned) row.getText();
                 ForegroundColorSpan[] spans = value.getSpans(0, value.length(), ForegroundColorSpan.class);
-                if (spans.length != 1 || value.getSpanStart(spans[0]) != 0 || value.getSpanEnd(spans[0]) != 6) return null;
+                if (spans.length != 1 || value.getSpanStart(spans[0]) != 0 || value.getSpanEnd(spans[0]) != 5) return null;
                 long ms = controller.getCurrentPosition();
                 return controller.isPlaying() && ms >= 350 && ms < 3_350 ? ms : null;
             }), 8_000, "Only explicitly bounded first word selected at the live playhead");
