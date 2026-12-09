@@ -90,12 +90,13 @@ This is an incremental boundary, not a completed architecture rewrite. Search re
 - Restore validates the backup format/version and caps input at 16 MB before applying it.
 - Credentials, tokens, passwords, and microphone/AI consent flags are excluded; users must authorize sensitive features again on the restored device.
 
-## YouTube Music discovery and playback
+## YouTube Music metadata and native playback boundary
 
-- Velora can search YouTube Music catalogue metadata as a best-effort discovery source. The current Innertube web endpoint is not a public, stable YouTube Music API and may change, throttle, or stop working; do not describe it as an official API.
-- A selected YouTube Music result opens the visible official YouTube embedded player inside Velora. It does not enter the native Media3 audio queue, does not provide background audio-only playback, and requires the user's tap on YouTube's own controls.
-- No YouTube audio URL extraction, DRM circumvention, or YouTube/Spotify/Apple Music MP3/MP4 downloads are implemented. Offline downloads remain limited to direct media sources whose licenses explicitly permit them.
-- Spotify and Apple Music catalogue metadata must not be treated as playable audio. Playlist import is a separate feature and requires the relevant official API, OAuth/account authorization, and provider terms.
+- YouTube Music may be used by the lyrics resolver for metadata/lyrics lookup only. Its catalogue metadata is not a playable audio stream and is not inserted into the search results or Media3 queue.
+- Velora does not open YouTube, Spotify, Apple Music, a browser, or an embedded provider website to play a track. Every playable result is a local/offline file or a verified direct HTTPS audio stream that the native AndroidX Media3 player can consume.
+- The native MediaSessionService keeps supported playback inside Velora while the app is in the background and exposes Android media controls. The Android emulator QA exercises both app-private WAV playback and a public CC-licensed recording through this same native player.
+- YouTube audio extraction, DRM circumvention, and YouTube/Spotify/Apple Music MP3/MP4 downloads are not implemented. Offline downloads remain limited to sources and licenses that explicitly permit them.
+- Spotify and Apple Music catalogue metadata must not be treated as playable audio. Playlist import is separate and requires the relevant official API, OAuth/account authorization, and provider terms.
 
 ## Release policy
 
