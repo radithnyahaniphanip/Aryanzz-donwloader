@@ -32,6 +32,8 @@ jobs:
         run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
       - name: Verify Velora native Media3 playback boundary
         run: node tests/velora-native-playback-smoke.mjs
+      - name: Verify Auralys catalogue, MP3 and lyrics engine wiring
+        run: node integrations/aryanzz-music/scripts/velora-catalog-engine-smoke.mjs
       - name: Test multilingual and DJ search evidence
         run: |
           set -euo pipefail
