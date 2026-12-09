@@ -31,6 +31,18 @@ elif CASE == "baksa-kembang":
     ARTIST = "Ardzun"
     LICENSE = "CC BY-SA 4.0"
     STREAM_ID = "wikimedia_commons:commons-132304866"
+elif CASE == "lir-ilir":
+    QUERY = "Gending Lir Ilir"
+    TITLE = "Gending Lir-Ilir"
+    ARTIST = "Dewinta Sanggar Seni Laras Siwi"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-133449243"
+elif CASE == "acoustic-shuffle":
+    QUERY = "Acoustic Shuffle RiverCO"
+    TITLE = "AcousticShuffle"
+    ARTIST = "RiverCO"
+    LICENSE = "CC BY-SA 3.0"
+    STREAM_ID = "wikimedia_commons:commons-7733334"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
