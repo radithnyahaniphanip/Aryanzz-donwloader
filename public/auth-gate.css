@@ -125,3 +125,71 @@
 #aryAuthGate #aryLoginCaptchaHelp[hidden]{display:none!important}
 #aryAuthGate #aryLoginCaptchaHelp{display:inline-block;line-height:1.5;text-decoration:underline;text-underline-offset:3px;color:#9bdeff}
 #aryAuthGate #aryLoginCaptchaStatus{overflow-wrap:anywhere;word-break:normal}
+
+
+/* Account Center redesign: public registration + Cloudflare D1 server identity. */
+#aryAuthGate.ary-auth-gate{box-sizing:border-box;padding:24px!important;align-items:center!important;justify-content:center!important;overflow:auto;background:radial-gradient(900px 520px at 12% 12%,rgba(61,111,190,.24),transparent 62%),radial-gradient(800px 500px at 92% 88%,rgba(125,80,190,.2),transparent 58%),rgba(3,7,14,.96)!important;backdrop-filter:blur(18px)!important;-webkit-backdrop-filter:blur(18px)!important}
+#aryAuthGate .ary-auth-shell.ary-auth-layout{box-sizing:border-box;display:grid;grid-template-columns:minmax(290px,.92fr) minmax(0,1.08fr);width:min(100%,980px);min-height:min(680px,calc(100dvh - 48px));max-height:calc(100dvh - 48px);padding:0;overflow:hidden;border:1px solid rgba(150,181,225,.2);border-radius:28px;background:#0c1422;box-shadow:0 32px 100px rgba(0,0,0,.62),inset 0 1px rgba(255,255,255,.04)}
+#aryAuthGate .ary-auth-aside{position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;gap:28px;min-width:0;padding:clamp(24px,3.5vw,40px);overflow:hidden;border-right:1px solid rgba(164,190,226,.13);background:radial-gradient(420px 300px at 12% 92%,rgba(86,109,219,.24),transparent 68%),linear-gradient(155deg,#172c49 0%,#111c31 52%,#1b1938 100%)}
+#aryAuthGate .ary-auth-aside::before,#aryAuthGate .ary-auth-aside::after{content:"";position:absolute;z-index:-1;border:1px solid rgba(181,204,255,.1);border-radius:50%;pointer-events:none}
+#aryAuthGate .ary-auth-aside::before{width:390px;height:390px;right:-230px;top:20px}
+#aryAuthGate .ary-auth-aside::after{width:270px;height:270px;right:-160px;top:80px}
+#aryAuthGate .ary-auth-brand{position:relative;z-index:1;gap:12px}
+#aryAuthGate .ary-auth-logo{width:44px;height:44px;flex:0 0 44px;border:1px solid rgba(255,255,255,.2);border-radius:14px;background:linear-gradient(145deg,#d8e9ff,#8eafff);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+#aryAuthGate .ary-auth-logo img{width:28px;height:28px;object-fit:contain}
+#aryAuthGate .ary-auth-brand b{font-size:14px;letter-spacing:1.8px;color:#f5f8ff}
+#aryAuthGate .ary-auth-brand small{font-size:9px;letter-spacing:1.6px;color:#a9bdd9}
+#aryAuthGate .ary-auth-free{margin-left:auto;padding:7px 9px;border:1px solid rgba(169,202,255,.22);border-radius:999px;background:rgba(6,15,30,.28);color:#cfe1ff;font-size:8px;letter-spacing:1px}
+#aryAuthGate .ary-auth-close{width:38px;height:38px;flex:0 0 38px;margin-left:0;border-color:rgba(198,215,244,.18);background:rgba(5,14,28,.36);color:#e7f0ff}
+#aryAuthGate .ary-auth-aside-copy{position:relative;z-index:1;max-width:390px;margin:auto 0}
+#aryAuthGate .ary-auth-aside-kicker{display:inline-block;margin-bottom:15px;color:#9dddf5;font-size:9px;font-weight:900;letter-spacing:2px}
+#aryAuthGate .ary-auth-aside-copy h2{margin:0 0 14px;color:#f4f7ff;font-size:clamp(27px,3.3vw,38px);line-height:1.12;letter-spacing:-1.4px}
+#aryAuthGate .ary-auth-aside-copy>p{max-width:330px;margin:0;color:#b4c4dc;font-size:12px;line-height:1.75}
+#aryAuthGate .ary-auth-benefits{display:grid;gap:17px;margin-top:32px}
+#aryAuthGate .ary-auth-benefit{display:grid;grid-template-columns:34px minmax(0,1fr);gap:12px;align-items:start}
+#aryAuthGate .ary-auth-benefit>span{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(169,208,255,.2);border-radius:10px;background:rgba(9,21,41,.42);color:#a7e4f4;font-size:9px;font-weight:900}
+#aryAuthGate .ary-auth-benefit b{display:block;color:#eaf2ff;font-size:11px}
+#aryAuthGate .ary-auth-benefit small{display:block;margin-top:4px;color:#91a6c3;font-size:10px;line-height:1.5}
+#aryAuthGate .ary-auth-aside-foot{position:relative;z-index:1;display:flex;align-items:center;gap:9px;color:#9fb4d1;font-size:9px;letter-spacing:.2px}
+#aryAuthGate .ary-auth-aside-foot span{width:7px;height:7px;border-radius:50%;background:#68d6b0;box-shadow:0 0 0 4px rgba(104,214,176,.12)}
+#aryAuthGate .ary-auth-main{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:clamp(24px,4vw,48px);overflow:auto;background:linear-gradient(160deg,#0e1726 0%,#0a111d 100%)}
+#aryAuthGate .ary-auth-main-inner{width:100%;max-width:440px;margin:auto}
+#aryAuthGate .ary-auth-intro{margin:0 0 24px}
+#aryAuthGate .ary-auth-intro>span{color:#8ed9ee;font-size:9px;font-weight:900;letter-spacing:2px}
+#aryAuthGate .ary-auth-intro h1{margin:9px 0 8px;color:#f5f8ff;font-size:clamp(25px,4vw,32px);line-height:1.15;letter-spacing:-1px}
+#aryAuthGate .ary-auth-intro p{margin:0;color:#9fb1ca;font-size:12px;line-height:1.65}
+#aryAuthGate .ary-auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:0 0 20px;padding:5px;border:1px solid rgba(145,174,214,.12);border-radius:14px;background:#080f1b}
+#aryAuthGate .ary-auth-tabs button{min-height:43px;padding:10px 12px;border:0;border-radius:10px;background:transparent;color:#9bacc4;font-size:12px;font-weight:850;cursor:pointer;transition:background .18s ease,color .18s ease}
+#aryAuthGate .ary-auth-tabs button.active{background:linear-gradient(110deg,#365f9d,#467ab3);color:#fff;box-shadow:0 5px 18px rgba(41,91,153,.2)}
+#aryAuthGate .ary-auth-form{gap:14px}
+#aryAuthGate .ary-auth-form-heading{display:grid;gap:5px;margin:0 0 2px}
+#aryAuthGate .ary-auth-form-heading b{color:#eef4ff;font-size:15px}
+#aryAuthGate .ary-auth-form-heading small{color:#94a8c4;font-size:10px;line-height:1.5}
+#aryAuthGate .ary-auth-form>label{display:grid;gap:7px;min-width:0;color:#dce7f7;font-size:11px;font-weight:800}
+#aryAuthGate .ary-auth-form input,#aryAuthGate .ary-auth-form select{box-sizing:border-box;width:100%;min-width:0;min-height:47px;padding:12px 13px;border:1px solid rgba(133,164,207,.22);border-radius:12px;background:#0b1829;color:#f5f8ff;font-size:13px;outline:none}
+#aryAuthGate .ary-auth-form input::placeholder{color:#6f839e}
+#aryAuthGate .ary-auth-form input:focus,#aryAuthGate .ary-auth-form select:focus{border-color:#76cce7;box-shadow:0 0 0 3px rgba(84,184,220,.12)}
+#aryAuthGate .ary-auth-form input[readonly]{color:#c5d8f1;background:#101f33;border-color:rgba(126,175,223,.28)}
+#aryAuthGate .ary-auth-id-field{display:flex;align-items:center;gap:8px;min-width:0}
+#aryAuthGate .ary-auth-id-field input{flex:1;min-width:0}
+#aryAuthGate .ary-auth-id-field>span{flex:0 0 auto;padding:7px 8px;border:1px solid rgba(126,207,225,.2);border-radius:8px;background:rgba(40,112,133,.13);color:#9bdcec;font-size:8px;font-weight:900;letter-spacing:.7px}
+#aryAuthGate .ary-auth-form>label>small{color:#8fa5c2;font-size:9px;font-weight:500;line-height:1.5}
+#aryAuthGate .ary-auth-password{gap:8px}
+#aryAuthGate .ary-auth-password button{width:47px;min-width:47px;min-height:47px;flex:0 0 47px;border:1px solid rgba(133,164,207,.22);border-radius:12px;background:#14243a;color:#dceaff}
+#aryAuthGate .ary-auth-strength{gap:7px}
+#aryAuthGate .ary-auth-strength b{color:#9fb2cc;font-size:10px}
+#aryAuthGate .ary-auth-submit{min-height:49px;margin-top:2px;padding:13px 16px;border:1px solid rgba(167,210,255,.18);border-radius:13px;background:linear-gradient(105deg,#4279bb,#4771b0 55%,#6259b5);color:#fff;font-size:12px;font-weight:900;letter-spacing:.2px;box-shadow:0 9px 26px rgba(43,90,153,.2);cursor:pointer}
+#aryAuthGate .ary-auth-submit:disabled{opacity:.48;cursor:not-allowed}
+#aryAuthGate .ary-auth-inline-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#aryAuthGate .ary-auth-link{min-height:36px;padding:6px 0;color:#91d8ef;font-size:10px;font-weight:800}
+#aryAuthGate .ary-auth-secondary{min-height:43px;border:1px solid rgba(124,160,205,.25);border-radius:12px;background:#13243a;color:#dceaff}
+#aryAuthGate .ary-auth-form-foot{margin:0;color:#8298b5;font-size:9px;line-height:1.5;text-align:center}
+#aryAuthGate .ary-auth-message{min-height:17px;margin:15px 0 0;font-size:11px;line-height:1.55}
+#aryAuthGate .ary-auth-main-foot{margin-top:18px;padding-top:13px;border-top:1px solid rgba(151,180,219,.1);color:#7186a2;font-size:9px;line-height:1.5;text-align:center}
+#aryAuthGate .ary-auth-captcha-panel{border-color:rgba(118,190,219,.25);background:#0c1b2c}
+#aryAuthGate .ary-auth-step-note{color:#9db0c9;font-size:10px;line-height:1.6}
+#aryAuthGate .ary-auth-verify-code{min-height:54px;font-size:22px!important}
+#aryAuthGate .ary-auth-form[hidden],#aryAuthGate .ary-auth-tabs[hidden],#aryAuthGate .ary-auth-captcha-panel[hidden]{display:none!important}
+@media(max-width:760px){#aryAuthGate.ary-auth-gate{padding:8px!important;align-items:flex-start!important}#aryAuthGate .ary-auth-shell.ary-auth-layout{grid-template-columns:minmax(0,1fr);width:min(100%,520px);min-height:0;max-height:calc(100dvh - 16px);overflow:auto;border-radius:21px}#aryAuthGate .ary-auth-aside{gap:0;padding:15px 17px 13px;border-right:0;border-bottom:1px solid rgba(164,190,226,.13)}#aryAuthGate .ary-auth-aside-copy,#aryAuthGate .ary-auth-aside-foot{display:none}#aryAuthGate .ary-auth-brand .ary-auth-free{display:none}#aryAuthGate .ary-auth-main{display:block;padding:22px 18px 24px;overflow:visible}#aryAuthGate .ary-auth-main-inner{max-width:460px}#aryAuthGate .ary-auth-intro{margin-bottom:18px}#aryAuthGate .ary-auth-intro h1{font-size:26px}}
+@media(max-width:380px){#aryAuthGate .ary-auth-main{padding:19px 14px 22px}#aryAuthGate .ary-auth-brand{gap:9px}#aryAuthGate .ary-auth-logo{width:39px;height:39px;flex-basis:39px}#aryAuthGate .ary-auth-intro h1{font-size:24px}}
+@media(prefers-reduced-motion:reduce){#aryAuthGate .ary-auth-tabs button{transition:none}}

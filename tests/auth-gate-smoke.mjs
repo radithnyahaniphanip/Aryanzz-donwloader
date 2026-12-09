@@ -24,6 +24,8 @@ assert.ok(client.includes("password !== confirm"),"Registration and reset must c
 assert.ok(client.includes("identifier"),"Login must accept email or account ID");
 assert.ok(client.includes('get("/api/auth/config")'),"Auth client must detect server-backed account availability");
 assert.ok(html.includes('id="aryAuthModeHint"'),"Local-only account mode must have a concise visible disclosure");
+assert.ok(html.includes('class="ary-auth-shell ary-auth-layout"')&&html.includes('class="ary-auth-aside"')&&html.includes('class="ary-auth-main"'),"Account access must use the redesigned responsive Account Center layout");
+assert.ok(html.includes("Cloudflare D1")&&html.includes("Semua pengguna dapat mendaftar"),"Account Center must clearly describe public signup and server-side storage");
 assert.ok(client.includes("aryanzz.local.accounts.v94"),"Old local accounts must be preserved for migration");
 assert.ok(!client.includes('value = "login"; }'),"Unavailable email delivery must not silently redirect users away from the registration form");
 assert.ok(!html.includes('id="aryLoginPasswordConfirm"')&&!html.includes('id="aryLoginConfirmEye"'),"Login must not ask users to confirm the password a second time");

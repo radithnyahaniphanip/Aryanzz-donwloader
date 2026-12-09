@@ -23,6 +23,8 @@ assert.ok(backend.includes("/api/auth/admin/ban")&&backend.includes("adminModera
 assert.ok(backend.includes("WHERE email=?1 COLLATE NOCASE OR id=?2 COLLATE NOCASE"),"Online login must accept email or account ID");
 assert.ok(!backend.includes("PUBLIC_LOGIN_DISABLED")&&!backend.includes("adminAllowed=user.id"),"Regular verified accounts must be allowed to log in; admin privileges remain separately protected");
 assert.ok(backend.includes("AUTH_PUBLIC_ACCOUNTS_ENABLED")&&backend.includes("registrationAllowed"),"Public registration must have an explicit server-side kill switch");
+const wrangler=fs.readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+assert.match(wrangler,/AUTH_PUBLIC_ACCOUNTS_ENABLED\s*=\s*"true"/,"Public self-service registration must be explicitly enabled in the Worker configuration");
 
 const missingConfig=await handleAuthRequest(new Request("https://aryanzz.example/api/auth/config"),{});
 assert.equal(missingConfig.status,200);
