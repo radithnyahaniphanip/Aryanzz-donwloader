@@ -9,7 +9,7 @@ assert.match(worker,/const raceProfiles=async\(requestedRange\)=>[\s\S]*await Pr
  "CDN referer profiles must race instead of waiting through sequential provider failures");
 assert.match(worker,/fastProbe\?5500:11000/,"Provider response timeout must be bounded and parallel");
 assert.match(worker,/body\?\.fast===true\?24000:60000/,"Self-hosted provider must not block the free fallback for 90-120 seconds");
-assert.match(downloader,/check\.extension==="mp4"&&!selected\.videoOnly[\s\S]*Chrome mengunduh stream langsung/);
+assert.match(downloader,/check\.extension==="mp4"&&!selected\.videoOnly[\s\S]*canStageExactMp4\(reportedSize,exactHeight\)[\s\S]*Chrome mengunduh stream langsung/);
 const providerDownloadStart=downloader.indexOf("    async function downloadFile(");
 const providerDownloadEnd=downloader.indexOf("\n  function addAudioDiscovery(",providerDownloadStart);
 assert.ok(providerDownloadStart>=0&&providerDownloadEnd>providerDownloadStart,"Locate the provider and original-file download paths");
@@ -52,3 +52,72 @@ assert.match(notifications,/ary-notif-type/);
 assert.match(css,/\.ary-notifications-panel:after/,"Notification panel should have a restrained grain texture");
 assert.match(css,/\.ary-notif-list\{max-height:min\(48vh,430px\)/,"Keep the notification list independently scrollable");
 console.log("ARYANZZ fast Chrome download + parallel provider + MP3 quick scan + compact notification regression PASS");
+
+const cut=(start,end)=>{
+ const a=downloader.indexOf(start),b=downloader.indexOf(end,a);
+ assert.ok(a>=0&&b>a);
+ return downloader.slice(a,b);
+};
+const validate=cut("  async function readBrowserChunk(", "  let aryanzzFfmpegPromise");
+const transfer=cut("  async function downloadStreamToBlob(", "  async function downloadSocialRanges(");
+const guards=new Function(validate+";return {canStageExactMp4,inspectExactPreparedMp4};")();
+assert.equal(guards.canStageExactMp4(24*1024*1024,1080,2),true);
+assert.equal(guards.canStageExactMp4(24*1024*1024+1,1080,2),false);
+assert.equal(guards.canStageExactMp4(48*1024*1024,1080,4),true);
+assert.equal(guards.canStageExactMp4(48*1024*1024+1,1080,4),false);
+assert.equal(guards.canStageExactMp4(0,1080,4),false);
+assert.equal(guards.canStageExactMp4(5000,0,4),false);
+function mp4Box(type,...data){
+ const output=Buffer.concat([Buffer.alloc(8),...data]);
+ output.writeUInt32BE(output.length);output.write(type,4,4,"ascii");return output;
+}
+function fixture(width,height,handler="vide"){
+ const track=Buffer.alloc(84),media=Buffer.alloc(12),movie=Buffer.alloc(20);
+ track.writeUInt32BE(width*65536,76);track.writeUInt32BE(height*65536,80);
+ movie.writeUInt32BE(1000,12);movie.writeUInt32BE(2000,16);
+ media.write(handler,8,4,"ascii");
+ return Buffer.concat([mp4Box("ftyp",Buffer.from("isom")),mp4Box("moov",mp4Box("mvhd",movie),
+  mp4Box("trak",mp4Box("tkhd",track),mp4Box("mdia",mp4Box("hdlr",media)))),mp4Box("mdat",Buffer.alloc(1024,0xf7))]);
+}
+const good=fixture(1920,1080),size=good.length;
+for(const [scenario,body] of Object.entries({good,low:fixture(1280,720),inexact:fixture(1920,1078),
+ audio:fixture(1920,1080,"soun"),truncated:good.subarray(0,-8),partial:good,cancel:good})){
+ const observed=[],meta={},stage={dataset:{}}, track={hidden:false,classList:{remove(){},add(){}},setAttribute(){},removeAttribute(){}},bar={parentElement:track,style:{}};
+ const active=new AbortController();
+ const opts={
+  fetch:async()=>{
+   const split=64;
+   const stream=new ReadableStream({start(c){c.enqueue(body.subarray(0,split));c.enqueue(body.subarray(split));c.close();}});
+   return new Response(stream,{status:scenario==="partial"?206:200,headers:{
+    "content-length":String(size),"content-type":"video/mp4","x-aryanzz-media-validation":"signature-ok",
+    ...(scenario==="partial"?{"content-range":"bytes 0-"+(size-1)+"/"+(size+1)}:{})
+   }});
+  },
+  downloadTimeoutSignal:()=>undefined,browserMediaContentType:()=>{},activeDownloadController:active,
+  updateDownloadProgress:(_a,_b,_c,p)=>{observed.push(["bytes",p.received,p.total]);if(scenario==="cancel")active.abort();},
+  saveBrowserBlob:async blob=>{assert.equal(blob.size,size);assert.match(stage.textContent,/Memeriksa struktur video/);observed.push(["save"]);},
+  finishDownloadStats:()=>{},formatDownloadSize:String,
+  addReadyDownloadLink:()=>{observed.push(["native"]);},
+ };
+ const {downloadStreamToBlob,handoffDownloadToChrome}=new Function(...Object.keys(opts),validate+transfer+
+  ";return {downloadStreamToBlob,handoffDownloadToChrome};")(...Object.values(opts));
+ const execute=()=>downloadStreamToBlob("/api/social-file",size,"test.mp4","video/mp4","video",bar,stage,meta,null,
+  {exactHeight:1080,verifyExpectedSize:true,maxBytes:size,requireSignature:true});
+ if(scenario==="good"){
+  await execute();
+  assert.ok(observed[0][1]>0&&observed[0][1]<size,"First visible progress is an actual portion");
+  assert.deepEqual(observed.at(-2),["bytes",size,size],"All bytes must arrive before requesting a Chrome save");
+  assert.deepEqual(observed.at(-1),["save"]);
+  observed.length=0;
+  handoffDownloadToChrome(null,"/api/social-file","large.mp4",bar,stage,meta,{reason:"Tanda awal diperiksa."});
+  assert.deepEqual(observed,[["native"]]);
+  assert.equal(stage.dataset.downloadHandoff,"native");
+  assert.equal(track.hidden,true);
+  assert.match(stage.textContent,/Diserahkan ke Chrome/);
+  assert.match(meta.textContent,/tidak dapat melihat progres atau memastikan file tersimpan/);
+ }else{
+  await assert.rejects(execute());
+  assert.ok(observed.every(x=>x[0]==="bytes"),scenario+" must not trigger Chrome at all");
+ }
+}
+console.log("PASS exact MP4 prep: genuine byte progress, video track, exact selected quality, full size, cancellation and honest native handoff.");
