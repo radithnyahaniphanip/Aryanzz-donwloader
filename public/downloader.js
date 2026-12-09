@@ -444,6 +444,21 @@
     setTimeout(()=>URL.revokeObjectURL(objectUrl),10*60*1000);
     return objectUrl;
   }
+  async function holdSlideshowFrame(drawFrame,duration=1500){
+    drawFrame();
+    await new Promise((resolve,reject)=>{
+      const finish=()=>{
+        clearInterval(interval);
+        clearTimeout(timeout);
+      };
+      // Canvas capture sends only changed frames. Repaint a still while it
+      // is on screen so the encoded timestamps span the whole slide.
+      const interval=setInterval(()=>{
+        try{drawFrame()}catch(error){finish();reject(error);}
+      },100);
+      const timeout=setTimeout(()=>{finish();resolve();},duration);
+    });
+  }
   async function createPhotoSlideshow(imageUrls,container,button,title){
     if(!Array.isArray(imageUrls)||!imageUrls.length)throw new Error("Galeri foto kosong.");
     if(typeof MediaRecorder==="undefined")throw new Error("Browser ini belum mendukung pembuatan video langsung.");
@@ -471,12 +486,17 @@
         const blob=await response.blob();
         if(!String(blob.type||"").startsWith("image/"))throw new Error("Sumber foto ke-"+(index+1)+" bukan file gambar.");
         const bitmap=await createImageBitmap(blob);
-        context.fillStyle="#050914";context.fillRect(0,0,canvas.width,canvas.height);
-        const scale=Math.min(canvas.width/bitmap.width,canvas.height/bitmap.height);
-        const width=bitmap.width*scale,height=bitmap.height*scale;
-        context.drawImage(bitmap,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
-        bitmap.close?.();
-        await new Promise(resolve=>setTimeout(resolve,1500));
+        try{
+          const scale=Math.min(canvas.width/bitmap.width,canvas.height/bitmap.height);
+          const width=bitmap.width*scale,height=bitmap.height*scale;
+          const track=stream.getVideoTracks()[0];
+          await holdSlideshowFrame(()=>{
+            context.fillStyle="#050914";
+            context.fillRect(0,0,canvas.width,canvas.height);
+            context.drawImage(bitmap,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+            track?.requestFrame?.();
+          });
+        }finally{bitmap.close?.();}
       }
       recorder.stop();
       await stopped;

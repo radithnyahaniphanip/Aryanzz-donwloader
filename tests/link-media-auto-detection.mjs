@@ -101,4 +101,19 @@ decoded=false;
 assert.equal(await verifyDirectGalleryImage(picture),false,"An undecodable response must not appear in the gallery");
 assert.match(downloader,/if\(isDirectImage\)\{[\s\S]{0,200}await verifyDirectGalleryImage\(item\);[\s\S]{0,420}return;/,
  "Reject invalid files before rendering direct photo results");
+const frameHoldSource=downloader.slice(downloader.indexOf("  async function holdSlideshowFrame"),downloader.indexOf("  async function createPhotoSlideshow"));
+let repeat,finish,cleared=false,repeatedFrames=0;
+const holdFrame=vm.runInNewContext(frameHoldSource+";holdSlideshowFrame",{
+ setInterval:(fn,ms)=>{assert.equal(ms,100);repeat=fn;return 1},
+ setTimeout:(fn,ms)=>{assert.equal(ms,1500);finish=fn;return 2},
+ clearInterval:id=>{assert.equal(id,1);cleared=true},clearTimeout:id=>assert.equal(id,2)
+});
+const held=holdFrame(()=>repeatedFrames++);
+assert.equal(repeatedFrames,1);
+repeat();repeat();repeat();
+finish();
+await held;
+assert.ok(cleared);
+assert.equal(repeatedFrames,4,"Still slides must emit refresh frames, not just an initial frame");
+assert.match(downloader,/await holdSlideshowFrame\(\(\)=>\{[\s\S]{0,350}track\?\.requestFrame\?\.\(\);/);
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");
