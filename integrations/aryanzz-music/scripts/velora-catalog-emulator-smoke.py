@@ -56,32 +56,40 @@ def find(condition, label, timeout=28):
 def by(field, value):
     return find(lambda node: node.get(field) == value, value)
 
-def scroll_to_text(value, attempts=12):
-    """Reveal a preset inside its horizontal carousel before asserting it exists."""
+def scroll_to_text(value, section, attempts=12):
+    """Scroll only the carousel immediately below its own heading."""
     for _ in range(attempts):
         view = dump()
         entry = next((node for node in view.iter("node")
                       if node.get("package") == APP and node.get("text") == value), None)
         if entry is not None:
             return entry, view
-        scrollers = [node for node in view.iter("node")
-                     if node.get("package") == APP
-                     and node.get("class") == "android.widget.HorizontalScrollView"
-                     and node.get("scrollable") == "true"]
-        moved = False
-        for node in scrollers:
-            bounds = [int(part) for part in re.findall(r"\d+", node.get("bounds", ""))]
-            if len(bounds) != 4 or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
-                continue
-            center_y = (bounds[1] + bounds[3]) // 2
-            adb("shell", "input", "swipe", str(bounds[2] - 35), str(center_y),
-                str(bounds[0] + 35), str(center_y), "300")
-            moved = True
-        if not moved:
+        heading = next((node for node in view.iter("node")
+                        if node.get("package") == APP and node.get("text") == section), None)
+        if heading is None:
             break
+        parents = {child: parent for parent in view.iter("node") for child in parent}
+        parent = parents.get(heading)
+        if parent is None:
+            break
+        siblings = list(parent)
+        try:
+            heading_index = siblings.index(heading)
+        except ValueError:
+            break
+        scroller = next((node for node in siblings[heading_index + 1:]
+                         if node.get("class") == "android.widget.HorizontalScrollView"
+                         and node.get("scrollable") == "true"), None)
+        if scroller is None:
+            break
+        bounds = [int(part) for part in re.findall(r"\\d+", scroller.get("bounds", ""))]
+        if len(bounds) != 4 or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
+            break
+        center_y = (bounds[1] + bounds[3]) // 2
+        adb("shell", "input", "swipe", str(bounds[2] - 35), str(center_y),
+            str(bounds[0] + 35), str(center_y), "300")
         time.sleep(.25)
     return by("text", value)
-
 def tap(node):
     bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
     if len(bounds) != 4 or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
@@ -162,13 +170,13 @@ adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml
 seed()
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
-# Presets live in horizontal carousels; reveal each one before asserting
-# that the actual Android UI exposes it to the user.
-scroll_to_text("K-Pop")
-scroll_to_text("Afrobeats")
-scroll_to_text("Bollywood / Hindi")
-scroll_to_text("Global DJ Set")
-tap(by("text", "Pop Indonesia")[0])
+# Check the first Indonesian genre before scrolling any carousel.
+tap(scroll_to_text("Pop Indonesia", "Mood & Genre")[0])
+# Reveal each global preset only in its own horizontal carousel.
+scroll_to_text("K-Pop", "Musik Internasional")
+scroll_to_text("Afrobeats", "Musik Internasional")
+scroll_to_text("Bollywood / Hindi", "Musik Internasional")
+scroll_to_text("Global DJ Set", "DJ & Remix Internasional")
 tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
 _, list_view = by("text", INDO)
 assert_no_title(list_view, WRONG)
