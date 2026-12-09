@@ -83,13 +83,22 @@ public final class WikimediaSource {
     }
 
     static List<MusicTrack> findByPageId(long pageId) throws Exception {
+        return findByPageId(pageId, "");
+    }
+
+    static List<MusicTrack> findByPageId(long pageId, String expectedSha1) throws Exception {
         if (pageId <= 0) return new ArrayList<>();
         if (!awaitRequestSlot()) throw new java.io.IOException("Wikimedia Commons open-catalog request is rate-limited.");
         return parseTrackPages(get(API_ENDPOINT + "?action=query&format=json&origin=*"
-                + "&pageids=" + pageId + "&prop=imageinfo&iiprop=url%7Cextmetadata"));
+                + "&pageids=" + pageId + "&prop=imageinfo&iiprop=url%7Cextmetadata"
+                + (expectedSha1.isEmpty() ? "" : "%7Csha1")), expectedSha1);
     }
 
     private static List<MusicTrack> parseTrackPages(String body) throws Exception {
+        return parseTrackPages(body, "");
+    }
+
+    static List<MusicTrack> parseTrackPages(String body, String expectedSha1) throws Exception {
         List<MusicTrack> tracks = new ArrayList<>();
         JSONObject payload = new JSONObject(body);
         JSONObject queryObject = payload.optJSONObject("query");
@@ -102,7 +111,8 @@ public final class WikimediaSource {
             if (page == null) continue;
             JSONArray imageInfo = page.optJSONArray("imageinfo");
             JSONObject info = imageInfo == null ? null : imageInfo.optJSONObject(0);
-            if (info == null) continue;
+            if (info == null || (!expectedSha1.isEmpty()
+                    && !expectedSha1.equals(info.optString("sha1", "")))) continue;
 
             String mediaUrl = cleanMediaUrl(info.optString("url", ""));
             if (!isAudioFile(mediaUrl)) continue;
