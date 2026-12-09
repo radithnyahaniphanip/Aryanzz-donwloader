@@ -162,27 +162,7 @@ jobs:
           with apk.open('rb') as f:
               digest = hashlib.file_digest(f, 'sha256').hexdigest()
           package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
-          cert_sha, = set(re.findall(r'^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})
-          envelope="$transport/velora-gerak.cms"
-          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
-          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
-          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
-          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
-          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
-          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
-          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
-          test -s "$envelope"
-          rm -f "$dir/plain.zip"
-          sha256sum "$envelope"
-      - name: Retain only the authenticated ciphertext for one day
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: velora-gerak-owner-ciphertext
-          path: ${{ runner.temp }}/velora-owner-envelope/velora-gerak.cms
-          if-no-files-found: error
-          retention-days: 1
-          compression-level: 0
-, signer, re.M)
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
           assert package == 'app.aryanzz.velora.preview.gerak'
           name = 'Velora-Preview-Gerak.apk'
           manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
@@ -208,7 +188,7 @@ jobs:
       - name: Retain only the authenticated ciphertext for one day
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: velora-owner-ciphertext
+          name: velora-gerak-owner-ciphertext
           path: ${{ runner.temp }}/velora-owner-envelope/velora-gerak.cms
           if-no-files-found: error
           retention-days: 1
