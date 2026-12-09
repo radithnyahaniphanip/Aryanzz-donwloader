@@ -179,6 +179,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
+    private final List<MusicTrack> catalogMetadataResults = new ArrayList<>();
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
@@ -205,6 +206,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean saveSearchHistory = true;
     private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
+    private boolean collectionLoading = false;
+    private int collectionGeneration = 0;
     private String libraryFilter = "all";
     private String libraryGroupParentFilter = "albums";
     private int searchGeneration = 0;
@@ -1370,8 +1373,11 @@ public final class MainActivity extends ComponentActivity {
                 cancelSearchTasks();
                 searchLoading = false;
                 searchResults.clear();
+                catalogMetadataResults.clear();
                 collectionResults.clear();
                 selectedCollectionTitle = "";
+                collectionLoading = false;
+                collectionGeneration++;
                 collectionTracks.clear();
                 showPage("search");
             }
@@ -1389,12 +1395,16 @@ public final class MainActivity extends ComponentActivity {
             backParams.setMargins(0, dp(10), 0, dp(12));
             view.addView(back, backParams);
             back.setOnClickListener(v -> {
+                collectionGeneration++;
+                collectionLoading = false;
                 selectedCollectionTitle = "";
                 collectionTracks.clear();
                 showPage("search");
             });
             view.addView(serifText(selectedCollectionTitle, 24, TEXT, false));
-            if (collectionTracks.isEmpty()) {
+            if (collectionLoading) {
+                view.addView(emptyCard("Memuat lagu dari katalog…"));
+            } else if (collectionTracks.isEmpty()) {
                 view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
             } else {
                 if (hasDiscoveryMetadataTracks(collectionTracks)) {
@@ -1451,6 +1461,14 @@ public final class MainActivity extends ComponentActivity {
                         && displayedKeys.add(track.key())) displayResults.add(track);
             }
         }
+        List<MusicTrack> metadataResults = new ArrayList<>();
+        if (!"local".equals(searchScope) && !openCatalogOnly) {
+            for (MusicTrack track : catalogMetadataResults) {
+                if (isDiscoveryMetadataTrack(track) && displayedKeys.add(track.key())) {
+                    metadataResults.add(track);
+                }
+            }
+        }
 
         TextView onlineHeading = serifText("Audio yang bisa diputar di " + APP_BRAND, 19, TEXT, true);
         if (BuildConfig.VELORA_STANDALONE) onlineHeading.setText("Audio yang bisa diputar di Velora");
@@ -1462,17 +1480,29 @@ public final class MainActivity extends ComponentActivity {
             addSection(view, "Di perangkat", "", null);
             addTrackRows(view, localMatches, localMatches.size());
         }
+        if (!collectionResults.isEmpty() && !"local".equals(searchScope) && !openCatalogOnly) {
+            addSection(view, "Album, artis & playlist", "", null);
+            addCollectionRows(view, collectionResults, Math.min(30, collectionResults.size()));
+        }
         if (!displayResults.isEmpty()) {
             addSection(view, openCatalogOnly ? "Hasil berlisensi terbuka"
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
-        if (localMatches.isEmpty() && displayResults.isEmpty()) {
+        if (!metadataResults.isEmpty()) {
+            addSection(view, "Katalog lagu & chart", "", null);
+            view.addView(text("Metadata dari YouTube Music dan Apple Music. Ketuk lagu untuk mencari audio yang tersedia di pemutar Velora.",
+                    10, MUTED, false));
+            addTrackRows(view, metadataResults, Math.min(80, metadataResults.size()), null, true);
+        }
+        if (localMatches.isEmpty() && displayResults.isEmpty()
+                && metadataResults.isEmpty()
+                && (collectionResults.isEmpty() || "local".equals(searchScope) || openCatalogOnly)) {
             String message = "local".equals(searchScope)
                     ? "Tidak ada lagu tersimpan yang cocok."
-                    : searchLoading ? "Mencari audio yang dapat diputar langsung…"
+                    : searchLoading ? "Mencari katalog lagu dan audio yang dapat diputar…"
                     : openCatalogOnly ? "Tidak ada hasil terbuka yang cocok. Coba judul lengkap atau pilih Semua."
-                    : "Tidak ada audio yang cocok dan bisa diputar. Coba judul lengkap atau nama artis.";
+                    : "Tidak ada hasil katalog atau audio yang cocok. Coba judul lengkap atau nama artis.";
             view.addView(emptyCard(message));
         }
 
@@ -3546,6 +3576,83 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void addCollectionRows(LinearLayout target, List<MusicCollection> collections, int limit) {
+        if (target == null || collections == null) return;
+        for (int i = 0; i < Math.min(limit, collections.size()); i++) {
+            MusicCollection collection = collections.get(i);
+            if (collection == null || collection.browseId.isEmpty()) continue;
+            LinearLayout item = row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(9), dp(8), dp(7), dp(8));
+            item.setBackground(outlined(PANEL, LINE, 15));
+            ImageView art = coverView(50);
+            art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            item.addView(art);
+            loadArtwork(art, collection.artworkUrl);
+            LinearLayout meta = column();
+            meta.setPadding(dp(10), 0, dp(4), 0);
+            TextView title = text(collection.title, 12, TEXT, true);
+            title.setMaxLines(1);
+            String typeLabel = "album".equals(collection.type) ? "Album"
+                    : "artist".equals(collection.type) ? "Artis" : "Playlist";
+            String details = typeLabel;
+            if (!collection.subtitle.isEmpty()) details += " · " + collection.subtitle;
+            TextView subtitle = text(details, 10, MUTED, false);
+            subtitle.setMaxLines(2);
+            meta.addView(title);
+            meta.addView(subtitle);
+            item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+            item.addView(text("›", 22, MUTED, true));
+            item.setContentDescription(typeLabel + ": " + collection.title
+                    + (collection.subtitle.isEmpty() ? "" : " · " + collection.subtitle));
+            item.setOnClickListener(v -> openMusicCollection(collection));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(0, dp(5), 0, 0);
+            target.addView(item, params);
+        }
+    }
+
+    private void openMusicCollection(MusicCollection collection) {
+        if (collection == null || collection.browseId.isEmpty()) return;
+        final int requestId = ++collectionGeneration;
+        String typeLabel = "album".equals(collection.type) ? "Album"
+                : "artist".equals(collection.type) ? "Artis" : "Playlist";
+        selectedCollectionTitle = collection.title + " · " + typeLabel;
+        collectionTracks.clear();
+        collectionLoading = true;
+        showPage("search");
+        toast("Memuat " + typeLabel.toLowerCase(Locale.ROOT) + " dari YouTube Music…");
+        try {
+            searchIo.execute(() -> {
+                List<MusicTrack> tracks = new ArrayList<>();
+                try {
+                    tracks.addAll(YouTubeMusicSource.getCollectionTracks(collection, 100));
+                } catch (Exception error) {
+                    Log.w(TAG, "YouTube Music collection lookup failed.", error);
+                }
+                List<MusicTrack> result = tracks;
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || requestId != collectionGeneration) return;
+                    collectionTracks.clear();
+                    collectionTracks.addAll(result);
+                    for (MusicTrack track : result) {
+                        if (track != null) trackIndex.put(track.key(), track);
+                    }
+                    collectionLoading = false;
+                    refreshCurrentPagePreservingScroll();
+                    if (result.isEmpty()) {
+                        toast("Isi koleksi belum dapat dimuat dari YouTube Music.");
+                    }
+                });
+            });
+        } catch (RejectedExecutionException rejected) {
+            collectionLoading = false;
+            refreshCurrentPagePreservingScroll();
+            toast("Katalog sedang sibuk. Coba buka koleksi lagi.");
+        }
+    }
+
     private void addSection(LinearLayout target, String title, String action, Runnable click) {
         LinearLayout head = row();
         head.setGravity(Gravity.CENTER_VERTICAL);
@@ -3623,7 +3730,8 @@ public final class MainActivity extends ComponentActivity {
 
     private boolean isDiscoveryMetadataTrack(MusicTrack track) {
         if (track == null) return false;
-        return "apple_catalog".equals(track.source) || "shazam_chart".equals(track.source);
+        return "apple_catalog".equals(track.source) || "shazam_chart".equals(track.source)
+                || "youtube_music".equals(track.source);
     }
 
     private boolean hasDiscoveryMetadataTracks(List<MusicTrack> tracks) {
@@ -3646,7 +3754,7 @@ public final class MainActivity extends ComponentActivity {
                 + " controllerReady=" + (controller != null));
         if ("apple_catalog".equals(track.source)) {
             showAppleCatalogActions(track);
-        } else if ("shazam_chart".equals(track.source)) {
+        } else if (isDiscoveryMetadataTrack(track)) {
             resolveShazamChartTrack(track);
         } else if (isNativePlayableTrack(track)) {
             playTrack(track, queue);
@@ -3663,7 +3771,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari stream audio yang cocok di dalam " + APP_BRAND + "…");
+        toast("Mencari versi audio yang cocok dari katalog di " + APP_BRAND + "…");
         io.execute(() -> {
             MusicTrack selected = null;
             List<String> queries = new ArrayList<>();
@@ -3673,47 +3781,47 @@ public final class MainActivity extends ComponentActivity {
             if (!titleOnly.isEmpty() && !titleOnly.equalsIgnoreCase(exactQuery)) {
                 queries.add(titleOnly);
             }
-
+            String[] providers = {"audius", "funkwhale", "jamendo", "ccmixter",
+                    "openverse", "internet_archive", "wikimedia_commons"};
             for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    List<MusicTrack> candidates = fetchAudius(
-                            "/tracks/search?query=" + Uri.encode(query)
-                                    + "&limit=30&sort_method=relevant");
-                    MusicTrack match = findSameTitleAudiusTrack(chartTrack, candidates);
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Audius chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleOpenverseTrack(
-                            chartTrack, OpenverseSource.search(query, 20));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Openverse chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleArchiveTrack(
-                            chartTrack, ArchiveSource.search(query, 12));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Internet Archive chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleCommonsTrack(
-                            chartTrack, WikimediaSource.search(query, 12));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Wikimedia chart match unavailable.", error);
+                if (selected != null || Thread.currentThread().isInterrupted()) break;
+                for (String provider : providers) {
+                    if (selected != null || Thread.currentThread().isInterrupted()) break;
+                    try {
+                        List<MusicTrack> candidates;
+                        switch (provider) {
+                            case "audius":
+                                candidates = MusicCatalogRepository.searchAudius(query);
+                                break;
+                            case "funkwhale":
+                                candidates = MusicCatalogRepository.searchFunkwhale(query);
+                                break;
+                            case "jamendo":
+                                candidates = MusicCatalogRepository.searchJamendo(query);
+                                break;
+                            case "ccmixter":
+                                candidates = MusicCatalogRepository.searchCcMixter(query);
+                                break;
+                            case "openverse":
+                                candidates = MusicCatalogRepository.searchOpenverse(query, "");
+                                break;
+                            case "internet_archive":
+                                candidates = MusicCatalogRepository.searchInternetArchive(query);
+                                break;
+                            case "wikimedia_commons":
+                                candidates = MusicCatalogRepository.searchWikimedia(query);
+                                break;
+                            default:
+                                candidates = Collections.emptyList();
+                        }
+                        MusicTrack match = findSameTitleProviderTrack(chartTrack, candidates, provider);
+                        if (match != null && MusicAudioUrlVerifier.isAccessible(match)
+                                && isNativePlayableTrack(match)) {
+                            selected = match;
+                        }
+                    } catch (Exception error) {
+                        Log.w(TAG, "Exact catalogue match unavailable from " + provider + ".", error);
+                    }
                 }
             }
             MusicTrack playable = selected;
@@ -3723,10 +3831,29 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(playable.key(), playable);
                     playTrack(playable, Collections.singletonList(playable));
                 } else {
-                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber " + APP_BRAND + ". Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
+                    toast("Versi audio yang cocok belum ditemukan. Metadata katalog tetap tersimpan, tetapi tidak dimasukkan ke pemutar.");
                 }
             });
         });
+    }
+
+    private MusicTrack findSameTitleProviderTrack(MusicTrack original, List<MusicTrack> candidates,
+                                                   String expectedSource) {
+        if (original == null || candidates == null || expectedSource == null) return null;
+        String wantedTitle = normalizeTrackTitle(original.title);
+        String wantedArtist = normalizeTrackTitle(original.artist);
+        if (wantedTitle.isEmpty() || wantedArtist.isEmpty()
+                || "unknown artist".equals(wantedArtist)) return null;
+        for (MusicTrack candidate : candidates) {
+            if (candidate == null || !expectedSource.equals(candidate.source)) continue;
+            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
+            String candidateArtist = normalizeTrackTitle(candidate.artist);
+            if (candidateArtist.isEmpty() || "unknown artist".equals(candidateArtist)) continue;
+            if (candidateArtist.equals(wantedArtist)
+                    || candidateArtist.contains(wantedArtist)
+                    || wantedArtist.contains(candidateArtist)) return candidate;
+        }
+        return null;
     }
 
     private void loadShazamCharts() {
@@ -3740,6 +3867,8 @@ public final class MainActivity extends ComponentActivity {
             }
             List<MusicTrack> result = tracks;
             main.post(() -> {
+                collectionGeneration++;
+                collectionLoading = false;
                 collectionTracks.clear();
                 collectionTracks.addAll(result);
                 for (MusicTrack track : result) trackIndex.put(track.key(), track);
@@ -3942,8 +4071,11 @@ public final class MainActivity extends ComponentActivity {
         final boolean useDiscoveryMode = discoveryMode || MusicSearchRelevance.isGenreDiscoveryQuery(query);
         searchDiscoveryMode = useDiscoveryMode;
         selectedCollectionTitle = "";
+        collectionLoading = false;
+        collectionGeneration++;
         collectionTracks.clear();
         searchResults.clear();
+        catalogMetadataResults.clear();
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
@@ -3958,7 +4090,7 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari audio yang bisa diputar langsung di Velora dan versi DJ/remix…");
+        toast("Mencari katalog YouTube Music, Apple Music, audio online, dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -4008,6 +4140,24 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
             publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
+        searchTasks.add(searchIo.submit(() -> {
+            YouTubeMusicSource.CatalogResults catalog =
+                    new YouTubeMusicSource.CatalogResults(new ArrayList<>(), new ArrayList<>());
+            try {
+                catalog = MusicCatalogRepository.searchYouTubeMusicCatalog(normalizedQuery);
+            } catch (Exception error) {
+                Log.w(TAG, "YouTube Music catalogue search failed.", error);
+            }
+            publishCatalogSearchResults(requestId, normalizedQuery, useDiscoveryMode,
+                    catalog.tracks, catalog.collections, completedSources);
+        }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try { tracks.addAll(MusicCatalogRepository.searchAppleCatalog(normalizedQuery)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music catalogue search failed.", error); }
+            publishCatalogSearchResults(requestId, normalizedQuery, useDiscoveryMode,
+                    tracks, Collections.emptyList(), completedSources);
+        }));
     }
 
     private boolean shouldDeferVeloraSearchRender() {
@@ -4028,7 +4178,7 @@ public final class MainActivity extends ComponentActivity {
             int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
             boolean hasIncomingResults = (verifiedTracks != null && !verifiedTracks.isEmpty())
                     || (collections != null && !collections.isEmpty());
-            boolean searchVisible = "search".equals(page);
+            boolean searchVisible = "search".equals(page) && selectedCollectionTitle.isEmpty();
             boolean deferSearchRender = searchVisible && shouldDeferVeloraSearchRender();
             boolean autoScrollToResults = searchVisible && !deferSearchRender
                     && hasIncomingResults && !searchResultsAutoScrolled;
@@ -4064,7 +4214,7 @@ public final class MainActivity extends ComponentActivity {
                 return Integer.compare(playbackPriority(left), playbackPriority(right));
             });
             completedSources[0]++;
-            if (completedSources[0] >= 8) {
+            if (completedSources[0] >= 10) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -4087,8 +4237,93 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 8 && searchResults.isEmpty()) {
-                toast("Belum ada audio yang dapat diakses dari sumber saat ini. Coba variasi judul, artis, atau genre lain.");
+            if (completedSources[0] >= 10 && searchResults.isEmpty()
+                    && catalogMetadataResults.isEmpty() && collectionResults.isEmpty()) {
+                toast("Belum ada hasil dari katalog atau sumber audio yang terhubung. Coba variasi judul, artis, atau genre lain.");
+            }
+        });
+    }
+
+    private void publishCatalogSearchResults(int requestId, String query, boolean discoveryMode,
+                                             List<MusicTrack> metadataTracks,
+                                             List<MusicCollection> collections,
+                                             int[] completedSources) {
+        List<MusicTrack> acceptedTracks = new ArrayList<>();
+        if (metadataTracks != null) {
+            for (MusicTrack track : metadataTracks) {
+                if (track == null || !isDiscoveryMetadataTrack(track)) continue;
+                if (!discoveryMode && MusicSearchRelevance.score(query, track.title, track.artist) < 0) {
+                    continue;
+                }
+                acceptedTracks.add(track);
+            }
+        }
+        List<MusicCollection> acceptedCollections = new ArrayList<>();
+        if (collections != null) {
+            for (MusicCollection collection : collections) {
+                if (collection == null || collection.browseId.isEmpty()) continue;
+                if (!discoveryMode && MusicSearchRelevance.score(
+                        query, collection.title, collection.subtitle) < 0) continue;
+                acceptedCollections.add(collection);
+            }
+        }
+        main.post(() -> {
+            if (activityDestroyed || isFinishing() || isDestroyed()
+                    || requestId != searchGeneration) return;
+            int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
+            boolean searchVisible = "search".equals(page) && selectedCollectionTitle.isEmpty();
+            boolean deferSearchRender = searchVisible && shouldDeferVeloraSearchRender();
+            boolean hasIncomingResults = !acceptedTracks.isEmpty() || !acceptedCollections.isEmpty();
+            boolean autoScrollToResults = searchVisible && !deferSearchRender
+                    && hasIncomingResults && !searchResultsAutoScrolled;
+            if (autoScrollToResults) searchResultsAutoScrolled = true;
+            for (MusicTrack track : acceptedTracks) {
+                boolean exists = false;
+                for (MusicTrack current : catalogMetadataResults) {
+                    if (current.key().equals(track.key())) {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) catalogMetadataResults.add(track);
+                trackIndex.put(track.key(), track);
+            }
+            for (MusicCollection collection : acceptedCollections) {
+                boolean exists = false;
+                for (MusicCollection current : collectionResults) {
+                    if (current.key().equals(collection.key())) {
+                        exists = true;
+                        break;
+                    }
+                }
+                if (!exists) collectionResults.add(collection);
+            }
+            completedSources[0]++;
+            if (completedSources[0] >= 10) {
+                searchLoading = false;
+                searchTasks.clear();
+            }
+            if (deferSearchRender) {
+                veloraSearchRenderDeferred = true;
+            } else if (searchVisible) {
+                refreshCurrentPagePreservingScroll();
+                if (scroll != null) scroll.post(() -> {
+                    if (requestId != searchGeneration || !"search".equals(page)
+                            || !selectedCollectionTitle.isEmpty()) return;
+                    if (autoScrollToResults && searchResultsAnchor != null) {
+                        Rect targetRect = new Rect();
+                        searchResultsAnchor.getDrawingRect(targetRect);
+                        scroll.offsetDescendantRectToMyCoords(searchResultsAnchor, targetRect);
+                        int target = Math.max(0, targetRect.top - dp(8));
+                        scroll.smoothScrollTo(0, target);
+                    } else {
+                        scroll.scrollTo(0, previousScrollY);
+                    }
+                });
+            }
+            if (completedSources[0] >= 10 && searchResults.isEmpty()
+                    && catalogMetadataResults.isEmpty() && collectionResults.isEmpty()) {
+                toast("Katalog tidak mengembalikan hasil yang cocok.");
             }
         });
     }
