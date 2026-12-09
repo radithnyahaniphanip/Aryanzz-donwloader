@@ -1,0 +1,39 @@
+name: Earthrise original files — Android browser QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  android-native-downloads:
+    if: github.head_ref == 'qa/earthrise-verified-original-video' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch four bounded original NASA MP4 test fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/earthrise-fixtures"
+          mkdir -p "$dir"
+          source="https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129"
+          for height in 360 720 1080 2160; do
+            curl --fail --silent --show-error --proto '=https' --max-time 35 --max-filesize 16000000 \
+              "$source/refl_${height}p30.mp4" -o "$dir/earthrise-window-reflection-${height}p.mp4"
+          done
+          echo "ARYANZZ_EARTHRISE_TEST_FILES=$dir" >> "$GITHUB_ENV"
+      - name: Install pinned Chromium harness
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/earthrise-playwright"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Test native Chrome saves and validate each downloaded hash
+        run: node tests/curated-sintel-title-ui-smoke.mjs
