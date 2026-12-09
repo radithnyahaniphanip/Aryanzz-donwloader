@@ -26,7 +26,7 @@ for(const patch of [{height:360},{mimeType:"video/webm"},{bytes:1},{sha256:"bad"
  Object.assign(bad.results[0].formats[0],patch);
  assert.equal(normalize(bad),null);
 }
-const [earthMatches,earthNormalize]=runInNewContext(ui.slice(start,end)+"\n[exactEarthriseVideo,normalizeEarthriseManifest]",sandbox);
+const [earthMatches,earthNormalize]=runInNewContext(ui.slice(start,end)+"\n[exactEarthriseVideo,normalizeEarthriseManifest]",{...sandbox});
 const {searchCuratedVideos:lookupEarthrise}=await import("../src/curated-open-video.js");
 const earthPayload=await lookupEarthrise(new Request("https://aryanzz.test/api/open-video/search?q=klip+earthrise+nasa")).json();
 assert.equal(earthMatches("Klip Earthrise NASA","video","all"),true);
