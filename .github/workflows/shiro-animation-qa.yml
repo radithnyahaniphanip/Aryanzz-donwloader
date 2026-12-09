@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   shiro-motion-mobile:
-    if: (github.head_ref == 'qa/shiro-motion-studio-20261209' || github.head_ref == 'qa/shiro-motion-webm-20261209') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/shiro-motion-studio-20261209' || github.head_ref == 'qa/shiro-motion-webm-20261209' || github.head_ref == 'qa/shiro-motion-scene-plan-20261209') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
