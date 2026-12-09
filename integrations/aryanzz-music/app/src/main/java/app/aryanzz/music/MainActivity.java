@@ -101,13 +101,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int BG = BuildConfig.VELORA_STANDALONE ? Color.rgb(17, 19, 29) : Color.rgb(25, 24, 22);
-    private static final int PANEL = BuildConfig.VELORA_STANDALONE ? Color.rgb(27, 30, 44) : Color.rgb(36, 33, 30);
-    private static final int PANEL_ALT = BuildConfig.VELORA_STANDALONE ? Color.rgb(36, 40, 57) : Color.rgb(49, 44, 39);
+    private static final int BG = BuildConfig.VELORA_STANDALONE ? Color.rgb(23, 21, 20) : Color.rgb(25, 24, 22);
+    private static final int PANEL = BuildConfig.VELORA_STANDALONE ? Color.rgb(35, 31, 29) : Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = BuildConfig.VELORA_STANDALONE ? Color.rgb(46, 40, 37) : Color.rgb(49, 44, 39);
     private static final int TEXT = BuildConfig.VELORA_STANDALONE ? Color.rgb(249, 245, 248) : Color.rgb(244, 237, 226);
     private static final int MUTED = BuildConfig.VELORA_STANDALONE ? Color.rgb(187, 185, 204) : Color.rgb(151, 143, 132);
     private static final int ACCENT = BuildConfig.VELORA_STANDALONE ? Color.rgb(250, 166, 128) : Color.rgb(207, 107, 68);
-    private static final int LINE = BuildConfig.VELORA_STANDALONE ? Color.rgb(62, 64, 87) : Color.rgb(66, 58, 50);
+    private static final int LINE = BuildConfig.VELORA_STANDALONE ? Color.rgb(80, 68, 60) : Color.rgb(66, 58, 50);
     private int accentColor = Color.rgb(207, 107, 68);
     private String uiFont = "serif";
     private String lyricsFont = "serif";
@@ -531,9 +531,14 @@ public final class MainActivity extends ComponentActivity {
         headerTitle.setIncludeFontPadding(false);
         header.addView(headerTitle, new LinearLayout.LayoutParams(0, -2, 1));
         LinearLayout headerActions = row();
-        addHeaderAction(headerActions, "◷", "Played", () -> showPage("history"));
-        addHeaderAction(headerActions, "▥", "Equalizer", this::showEqualizer);
-        addHeaderAction(headerActions, "♧", "Playlist", () -> showPage("playlists"));
+        if (BuildConfig.VELORA_STANDALONE) {
+            addHeaderAction(headerActions, "◈", "Jelajahi", () -> showPage("browse"));
+            addHeaderAction(headerActions, "▦", "Atur Beranda", this::showVeloraHomeSettingsDialog);
+        } else {
+            addHeaderAction(headerActions, "◷", "Played", () -> showPage("history"));
+            addHeaderAction(headerActions, "▥", "Equalizer", this::showEqualizer);
+            addHeaderAction(headerActions, "♧", "Playlist", () -> showPage("playlists"));
+        }
         addHeaderAction(headerActions, "⚙", "Pengaturan", this::openAppSettings);
         header.addView(headerActions);
         root.addView(header);
@@ -554,13 +559,14 @@ public final class MainActivity extends ComponentActivity {
                 Color.argb(238, 46, 41, 36), Color.argb(232, 27, 25, 22),
                 Color.argb(100, 193, 112, 77), 23));
         if (BuildConfig.VELORA_STANDALONE) {
-            miniPlayer.setBackground(glassCard(PANEL_ALT, PANEL, LINE, 22));
+            miniPlayer.setPadding(dp(9), dp(5), dp(8), dp(5));
+            miniPlayer.setBackground(glassCard(Color.rgb(48, 42, 39), Color.rgb(34, 30, 28), LINE, 22));
             miniPlayer.setContentDescription("Buka layar sedang diputar");
             miniPlayer.setFocusable(true);
         }
         miniPlayer.setOnClickListener(v -> showPage("now"));
         installPressFeedback(miniPlayer);
-        miniArtView = coverView(48);
+        miniArtView = coverView(BuildConfig.VELORA_STANDALONE ? 42 : 48);
         miniPlayer.addView(miniArtView);
         LinearLayout miniMeta = column();
         miniMeta.setPadding(dp(10), 0, dp(5), 0);
@@ -620,7 +626,9 @@ public final class MainActivity extends ComponentActivity {
                 Color.argb(245, 36, 33, 30), Color.argb(238, 23, 22, 20),
                 Color.argb(90, 110, 82, 65), 25));
         if (BuildConfig.VELORA_STANDALONE) bottomNav.setBackground(outlined(PANEL, LINE, 22));
-        String[][] nav = {
+        String[][] nav = BuildConfig.VELORA_STANDALONE ? new String[][] {
+                {"⌂", "Beranda", "home"}, {"⌕", "Cari", "search"}, {"♫", "Pustaka", "library"}
+        } : new String[][] {
                 {"⌂", "Beranda", "home"},
                 {"◈", "Jelajahi", "browse"},
                 {"♫", "Pustaka", "library"},
@@ -656,13 +664,13 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addHeaderAction(LinearLayout target, String glyph, String label, Runnable action) {
-        TextView button = text(glyph, 21, MUTED, false);
+        TextView button = text(glyph, 21, BuildConfig.VELORA_STANDALONE ? accentColor : MUTED, false);
         button.setGravity(Gravity.CENTER);
         button.setContentDescription(label);
         button.setFocusable(true);
         button.setOnClickListener(v -> action.run());
         installPressFeedback(button);
-        target.addView(button, new LinearLayout.LayoutParams(dp(39), dp(44)));
+        target.addView(button, new LinearLayout.LayoutParams(dp(BuildConfig.VELORA_STANDALONE ? 44 : 39), dp(44)));
     }
 
     private void loadAppearancePreferences() {
@@ -904,26 +912,23 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout buildHomePage() {
         LinearLayout pageView = column();
 
-        TextView welcome = serifText("Selamat datang kembali", 27, TEXT, false);
-        welcome.setPadding(0, dp(5), 0, dp(2));
-        LinearLayout welcomeSurface = BuildConfig.VELORA_STANDALONE
-                ? veloraSurface(pageView, Color.rgb(54, 48, 72), PANEL, 24) : pageView;
-        if (BuildConfig.VELORA_STANDALONE) veloraEyebrow(welcomeSurface, "VELORA  /  MUSIK");
-        ViewCompat.setAccessibilityHeading(welcome, BuildConfig.VELORA_STANDALONE);
-        welcomeSurface.addView(welcome);
-        TextView subtitle = text("Musik pilihan untuk menemani harimu", 12, MUTED, false);
-        subtitle.setPadding(0, 0, 0, dp(12));
-        welcomeSurface.addView(subtitle);
-
+        String greeting = "Selamat datang kembali";
         if (BuildConfig.VELORA_STANDALONE) {
-            if (currentTrack != null && isNativePlayableTrack(currentTrack)) {
-                addProfileAction(pageView, "♫", "Kembali ke pemutar",
-                        currentTrack.title + " · " + currentTrack.artist, () -> showPage("now"));
-            }
-            addProfileAction(pageView, "▦", "Atur Beranda",
-                    "Tampilkan atau sembunyikan rak musik", this::showVeloraHomeSettingsDialog);
+            int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+            greeting = hour < 11 ? "Selamat pagi" : hour < 15 ? "Selamat siang"
+                    : hour < 19 ? "Selamat sore" : "Selamat malam";
+        }
+        TextView welcome = serifText(greeting, BuildConfig.VELORA_STANDALONE ? 33 : 27, TEXT, false);
+        welcome.setPadding(0, dp(5), 0, dp(BuildConfig.VELORA_STANDALONE ? 12 : 2));
+        ViewCompat.setAccessibilityHeading(welcome, BuildConfig.VELORA_STANDALONE);
+        pageView.addView(welcome);
+        if (!BuildConfig.VELORA_STANDALONE) {
+            TextView subtitle = text("Musik pilihan untuk menemani harimu", 12, MUTED, false);
+            subtitle.setPadding(0, 0, 0, dp(12));
+            pageView.addView(subtitle);
         }
 
+        if (!BuildConfig.VELORA_STANDALONE) {
         TextView recognize = pill("◉  Kenali lagu sekitar", PANEL_ALT, TEXT);
         recognize.setGravity(Gravity.CENTER);
         recognize.setContentDescription("Kenali lagu dari suara sekitar menggunakan mikrofon");
@@ -943,6 +948,7 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(podcasts, podcastParams);
         podcasts.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
         installPressFeedback(podcasts);
+        }
 
         List<MusicTrack> recentlyPlayed = new ArrayList<>();
         for (MusicTrack track : history) {
@@ -953,8 +959,10 @@ public final class MainActivity extends ComponentActivity {
         if ((!BuildConfig.VELORA_STANDALONE || veloraShowRecentShelf) && !recentlyPlayed.isEmpty()) {
             addSection(pageView, BuildConfig.VELORA_STANDALONE ? "Baru diputar" : "Recently Played",
                     BuildConfig.VELORA_STANDALONE ? "Lihat riwayat" : "Played", () -> showPage("history"));
-            addTrackShelf(pageView, recentlyPlayed);
+            if (BuildConfig.VELORA_STANDALONE) addTrackRows(pageView, recentlyPlayed, 1);
+            else addTrackShelf(pageView, recentlyPlayed);
         }
+        if (BuildConfig.VELORA_STANDALONE) addVeloraHomeMoods(pageView);
 
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
@@ -1051,6 +1059,7 @@ public final class MainActivity extends ComponentActivity {
 
         }
 
+        if (!BuildConfig.VELORA_STANDALONE) {
         addSection(pageView, "Mood & Genre", "Jelajahi", null);
         String[][] genres = {
                 {"Pop", "Pop"}, {"Dangdut", "Dangdut"}, {"Hip Hop", "Hip Hop"},
@@ -1082,6 +1091,8 @@ public final class MainActivity extends ComponentActivity {
                 genreRow.addView(tile, tileParams);
             }
             pageView.addView(genreRow);
+        }
+
         }
 
         if (showDjShelf) {
@@ -1125,6 +1136,26 @@ public final class MainActivity extends ComponentActivity {
         addUrl.setOnClickListener(v -> showAddStreamDialog());
 
         return pageView;
+    }
+
+    private void addVeloraHomeMoods(LinearLayout target) {
+        addSection(target, "Mood & Genre", "Jelajahi", () -> showPage("browse"));
+        HorizontalScrollView scroller = new HorizontalScrollView(this);
+        scroller.setHorizontalScrollBarEnabled(false);
+        LinearLayout strip = row();
+        for (String mood : new String[]{"Santai", "Semangat", "Galau", "Pop", "Dangdut", "DJ & Remix"}) {
+            TextView chip = pill(mood, PANEL_ALT, accentColor);
+            chip.setGravity(Gravity.CENTER);
+            chip.setContentDescription("Cari genre " + mood);
+            chip.setFocusable(true);
+            chip.setOnClickListener(v -> searchPreset(mood));
+            installPressFeedback(chip);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(44));
+            params.setMargins(0, 0, dp(7), 0);
+            strip.addView(chip, params);
+        }
+        scroller.addView(strip);
+        target.addView(scroller);
     }
 
     private LinearLayout buildBrowsePage() {
@@ -1356,14 +1387,51 @@ public final class MainActivity extends ComponentActivity {
         srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
 
-        TextView recognize = pill("◉ Kenali lagu dari suara sekitar", PANEL, accentColor);
+        boolean compactSearch = BuildConfig.VELORA_STANDALONE;
+        TextView recognize = pill(compactSearch ? "Kenali lagu" : "◉ Kenali lagu dari suara sekitar",
+                PANEL, accentColor);
         recognize.setGravity(Gravity.CENTER);
         recognize.setContentDescription("Kenali lagu menggunakan mikrofon");
         recognize.setBackground(outlined(PANEL, LINE, 15));
-        LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(43));
-        recognizeParams.setMargins(0, 0, 0, dp(10));
-        view.addView(recognize, recognizeParams);
         recognize.setOnClickListener(v -> requestAmbientSongRecognition());
+        if (compactSearch) {
+            LinearLayout actions = row();
+            TextView filter = pill("Filter", PANEL, TEXT);
+            filter.setBackground(outlined(PANEL, LINE, 15));
+            filter.setContentDescription("Buka filter genre dan remix");
+            LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(dp(96), dp(48));
+            filterSize.setMargins(0, 0, dp(8), 0);
+            actions.addView(filter, filterSize);
+            actions.addView(recognize, new LinearLayout.LayoutParams(dp(130), dp(48)));
+            LinearLayout.LayoutParams actionsSize = new LinearLayout.LayoutParams(-1, -2);
+            actionsSize.setMargins(0, 0, 0, dp(8));
+            view.addView(actions, actionsSize);
+            LinearLayout filterPanel = column();
+            filterPanel.setVisibility(View.GONE);
+            view.addView(filterPanel, new LinearLayout.LayoutParams(-1, -2));
+            query.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    if (filterPanel.getVisibility() != View.VISIBLE) return;
+                    filterPanel.setVisibility(View.GONE);
+                    filter.setSelected(false);
+                    filter.setContentDescription("Buka filter genre dan remix");
+                }
+                @Override public void afterTextChanged(android.text.Editable text) {}
+            });
+            filter.setOnClickListener(v -> {
+                boolean expand = filterPanel.getVisibility() != View.VISIBLE;
+                if (expand && filterPanel.getChildCount() == 0) addSearchGenreChips(filterPanel);
+                filterPanel.setVisibility(expand ? View.VISIBLE : View.GONE);
+                filter.setSelected(expand);
+                filter.setContentDescription(expand ? "Tutup filter genre dan remix"
+                        : "Buka filter genre dan remix");
+            });
+        } else {
+            LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(43));
+            recognizeParams.setMargins(0, 0, 0, dp(10));
+            view.addView(recognize, recognizeParams);
+        }
 
         Runnable runSearch = () -> {
             searchQuery = query.getText().toString().trim();
@@ -1411,7 +1479,7 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
-        addSearchGenreChips(view);
+        if (!compactSearch) addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
             if (!searchHistory.isEmpty()) {
                 addSection(view, "Pencarian terakhir", "Hapus", this::clearSearchHistory);
@@ -1436,7 +1504,8 @@ public final class MainActivity extends ComponentActivity {
                 recentParams.setMargins(0, 0, 0, dp(8));
                 view.addView(recentSearchScroll, recentParams);
             }
-            view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
+            view.addView(emptyCard(compactSearch ? "Cari lagu, artis, atau remix."
+                    : "Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
         addSearchScope(view);
@@ -1460,7 +1529,7 @@ public final class MainActivity extends ComponentActivity {
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(16), 0, dp(2));
         view.addView(onlineHeading);
-        view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
+        if (!compactSearch) view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
         if (!localMatches.isEmpty()) {
             addSection(view, "Di perangkat", "", null);
             addTrackRows(view, localMatches, localMatches.size());
@@ -4546,7 +4615,9 @@ public final class MainActivity extends ComponentActivity {
         if (bottomNav == null) return;
         String active = "now".equals(page) ? "home"
                 : ("playlists".equals(page) || "settings".equals(page) ? "library" : page);
-        String[] pages = {"home", "browse", "library", "search"};
+        String[] pages = BuildConfig.VELORA_STANDALONE ? new String[]{"home", "search", "library"}
+                : new String[]{"home", "browse", "library", "search"};
+        if (BuildConfig.VELORA_STANDALONE && "browse".equals(page)) active = "home";
         if (BuildConfig.VELORA_STANDALONE && "settings".equals(page)) {
             active = Arrays.asList(pages).contains(veloraSettingsOrigin) ? veloraSettingsOrigin : "home";
         }
