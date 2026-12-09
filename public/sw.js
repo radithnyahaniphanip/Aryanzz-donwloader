@@ -6,7 +6,7 @@ const SHELL=["/ai-chat-modern.css?v=__ARYANZZ_VERSION__","/world-chat.css?v=__AR
   "/arya-v2-refresh.css?v=__ARYANZZ_VERSION__","/arya-glass-bento.css?v=__ARYANZZ_VERSION__","/arya-glass-bento.js?v=__ARYANZZ_VERSION__",
   "/arya-mythos-legend.css?v=__ARYANZZ_VERSION__","/arya-effects-settings.js?v=__ARYANZZ_VERSION__","/arya-downloader-refresh.css?v=__ARYANZZ_VERSION__","/workspace-library.css?v=__ARYANZZ_VERSION__","/workspace-navigation.css?v=__ARYANZZ_VERSION__","/membership.css?v=__ARYANZZ_VERSION__",
   "/workspace-home.js?v=__ARYANZZ_VERSION__",
-  "/arya-v2-refresh.js?v=__ARYANZZ_VERSION__","/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__","/workspace-layout.js?v=__ARYANZZ_VERSION__","/toolbox-100.js?v=__ARYANZZ_VERSION__","/toolbox-100.css?v=__ARYANZZ_VERSION__","/workspace-library.js?v=__ARYANZZ_VERSION__","/workspace-tools.js?v=__ARYANZZ_VERSION__","/wa-quote-generator.js?v=__ARYANZZ_VERSION__","/wa-quote-generator.css?v=__ARYANZZ_VERSION__","/workspace-navigation.js?v=__ARYANZZ_VERSION__","/membership-ui.js?v=__ARYANZZ_VERSION__","/workspace-guides.js?v=__ARYANZZ_VERSION__","/workspace-guides.css?v=__ARYANZZ_VERSION__","/workspace-manifest.json?v=__ARYANZZ_VERSION__","/favicon.svg?v=__ARYANZZ_VERSION__","/theme-studio.css?v=__ARYANZZ_VERSION__","/theme-studio.js?v=__ARYANZZ_VERSION__","/privacy-controls.css?v=__ARYANZZ_VERSION__","/privacy-controls.js?v=__ARYANZZ_VERSION__","/release-notes.json","/notifications.js?v=__ARYANZZ_VERSION__","/youtube-app.html?v=__ARYANZZ_VERSION__","/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__","/speed-test.js?v=94.6","/?v=__ARYANZZ_VERSION__","/panduan","/download-video","/download-mp3","/download-gambar","/v89.css?v=__ARYANZZ_VERSION__","/v95-ui.css?v=__ARYANZZ_VERSION__","/manifest.webmanifest?v=__ARYANZZ_VERSION__","/v674.css?v=__ARYANZZ_VERSION__","/audio-result-clean.css?v=__ARYANZZ_VERSION__","/audio-direct-mp3.js?v=__ARYANZZ_VERSION__","/v674.js?v=__ARYANZZ_VERSION__","/v677.css?v=85.3","/v677.js?v=67.7","/v680.css?v=71.0","/v680.js?v=71.0","/advanced.js?v=92.5","/v15.js?v=59.5","/v15.css?v=59.5","/v25.css?v=__ARYANZZ_VERSION__","/v25.js?v=__ARYANZZ_VERSION__","/owner.css?v=__ARYANZZ_VERSION__","/brand-refresh.css?v=82.1","/owner.js?v=__ARYANZZ_VERSION__","/downloader.css?v=88.3&build=__ARYANZZ_VERSION__","/link-media-kinds.js?v=__ARYANZZ_VERSION__","/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__","/network-mode.js?v=__ARYANZZ_VERSION__","/ffmpeg-worker-bootstrap.js?v=92.2","/v59.css?v=59.5","/v59.js?v=59.5","/editor-pro.css?v=65.0","/editor.js?v=65.0","/music-recognition.css?v=__ARYANZZ_VERSION__","/music-time-utils.js?v=__ARYANZZ_VERSION__","/music-lyrics-finder.js?v=__ARYANZZ_VERSION__","/music-finder-players.js?v=__ARYANZZ_VERSION__","/v690.css?v=71.0","/audio-studio.css?v=92.0","/audio-studio.js?v=92.5","/media-studio.css?v=92.0","/media-studio.js?v=92.0","/download-queue.css?v=92.0","/download-queue.js?v=92.0","/image-studio.css?v=81.4","/image-studio.js?v=81.4","/preview-fix.css?v=1.1","/search-session-fix.css?v=94.12.2","/link-bypass.css?v=94.0","/link-bypass.js?v=94.0","/stage1-tools.css?v=__ARYANZZ_VERSION__","/stage1-tools-panel.html","/emote-studio.css?v=__ARYANZZ_VERSION__","/emote-studio.html","/emote-studio.js?v=__ARYANZZ_VERSION__","/stage1-tools-core.js?v=__ARYANZZ_VERSION__","/stage1-video-tools.js?v=__ARYANZZ_VERSION__","/stage1-image-tools.js?v=__ARYANZZ_VERSION__","/stage1-file-tools.js?v=__ARYANZZ_VERSION__","/stage1-dev-tools.js?v=__ARYANZZ_VERSION__","/youtube-app.html?v=__ARYANZZ_VERSION__"];
+  "/arya-v2-refresh.js?v=__ARYANZZ_VERSION__","/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__","/workspace-layout.js?v=__ARYANZZ_VERSION__","/toolbox-100.js?v=__ARYANZZ_VERSION__","/toolbox-100.css?v=__ARYANZZ_VERSION__","/workspace-library.js?v=__ARYANZZ_VERSION__","/workspace-tools.js?v=__ARYANZZ_VERSION__","/wa-quote-generator.js?v=__ARYANZZ_VERSION__","/wa-quote-generator.css?v=__ARYANZZ_VERSION__","/workspace-navigation.js?v=__ARYANZZ_VERSION__","/membership-ui.js?v=__ARYANZZ_VERSION__","/workspace-guides.js?v=__ARYANZZ_VERSION__","/workspace-guides.css?v=__ARYANZZ_VERSION__","/workspace-manifest.json?v=__ARYANZZ_VERSION__","/favicon.svg?v=__ARYANZZ_VERSION__","/theme-studio.css?v=__ARYANZZ_VERSION__","/theme-studio.js?v=__ARYANZZ_VERSION__","/privacy-controls.css?v=__ARYANZZ_VERSION__","/privacy-controls.js?v=__ARYANZZ_VERSION__","/release-notes.json","/notifications.js?v=__ARYANZZ_VERSION__","/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__","/speed-test.js?v=94.6","/?v=__ARYANZZ_VERSION__","/panduan","/download-video","/download-mp3","/download-gambar","/v89.css?v=__ARYANZZ_VERSION__","/v95-ui.css?v=__ARYANZZ_VERSION__","/manifest.webmanifest?v=__ARYANZZ_VERSION__","/v674.css?v=__ARYANZZ_VERSION__","/audio-result-clean.css?v=__ARYANZZ_VERSION__","/audio-direct-mp3.js?v=__ARYANZZ_VERSION__","/v674.js?v=__ARYANZZ_VERSION__","/v677.css?v=85.3","/v677.js?v=67.7","/v680.css?v=71.0","/v680.js?v=71.0","/advanced.js?v=92.5","/v15.js?v=59.5","/v15.css?v=59.5","/v25.css?v=__ARYANZZ_VERSION__","/v25.js?v=__ARYANZZ_VERSION__","/owner.css?v=__ARYANZZ_VERSION__","/brand-refresh.css?v=82.1","/owner.js?v=__ARYANZZ_VERSION__","/downloader.css?v=88.3&build=__ARYANZZ_VERSION__","/link-media-kinds.js?v=__ARYANZZ_VERSION__","/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__","/network-mode.js?v=__ARYANZZ_VERSION__","/ffmpeg-worker-bootstrap.js?v=92.2","/v59.css?v=59.5","/v59.js?v=59.5","/editor-pro.css?v=65.0","/editor.js?v=65.0","/music-recognition.css?v=__ARYANZZ_VERSION__","/music-time-utils.js?v=__ARYANZZ_VERSION__","/music-lyrics-finder.js?v=__ARYANZZ_VERSION__","/music-finder-players.js?v=__ARYANZZ_VERSION__","/v690.css?v=71.0","/audio-studio.css?v=92.0","/audio-studio.js?v=92.5","/media-studio.css?v=92.0","/media-studio.js?v=92.0","/download-queue.css?v=92.0","/download-queue.js?v=92.0","/image-studio.css?v=81.4","/image-studio.js?v=81.4","/preview-fix.css?v=1.1","/search-session-fix.css?v=94.12.2","/link-bypass.css?v=94.0","/link-bypass.js?v=94.0","/stage1-tools.css?v=__ARYANZZ_VERSION__","/stage1-tools-panel.html","/emote-studio.css?v=__ARYANZZ_VERSION__","/emote-studio.html","/emote-studio.js?v=__ARYANZZ_VERSION__","/stage1-tools-core.js?v=__ARYANZZ_VERSION__","/stage1-video-tools.js?v=__ARYANZZ_VERSION__","/stage1-image-tools.js?v=__ARYANZZ_VERSION__","/stage1-file-tools.js?v=__ARYANZZ_VERSION__","/stage1-dev-tools.js?v=__ARYANZZ_VERSION__","/youtube-app.html?v=__ARYANZZ_VERSION__"];
 const OFFLINE_DB_NAME="aryanzz-offline-v1",OFFLINE_DB_VERSION=1;
 function openOfflineDb(){
  return new Promise((resolve,reject)=>{
@@ -138,101 +138,199 @@ async function notifyUpdateProgress(payload){
   for(const client of windows)client.postMessage({type:"ARYANZZ_UPDATE_PROGRESS",buildId:BUILD_ID,...payload});
  }catch{}
 }
-async function installReleaseAssets(){
- const manifestResponse=await fetch("/release-manifest.json?build="+encodeURIComponent(BUILD_ID),{cache:"no-store"});
- if(!manifestResponse.ok)throw new Error("Release manifest HTTP "+manifestResponse.status);
- const manifest=await manifestResponse.json();
- if(String(manifest.buildId||"")!==BUILD_ID||!Array.isArray(manifest.files)||manifest.files.length!==SHELL.length)throw new Error("Release manifest does not match this service worker.");
- const totalFiles=manifest.files.length;
- let totalBytes=Math.max(0,Number(manifest.totalBytes)||manifest.files.reduce((sum,file)=>sum+(Number(file.bytes)||0),0));
- let downloadedBytes=0;
- const cache=await caches.open(CACHE);
- // Reuse unchanged assets already on the device instead of downloading all
- // ~100 release files after every small website update.
- const previousNames=(await caches.keys()).filter(name=>name.startsWith("aryanzz-build-")&&name!==CACHE);
- const oldAssetCaches=await Promise.all(previousNames.map(name=>caches.open(name)));
- const oldAssets=new Map();
- for(const prior of oldAssetCaches){
-  for(const key of await prior.keys()){
-   const url=new URL(key.url);
-   if(!oldAssets.has(url.pathname))oldAssets.set(url.pathname,{cache:prior,request:key});
-  }
+const BUILD_CACHE=/^aryanzz-build-\d+\.\d+\.\d+$/;
+const CANONICAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
+const HTML_RELEASE_PATHS=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
+const CANONICAL_SHELL_ALIASES=new Map([
+ ["/emote-studio.html","/emote-studio"],
+ ["/stage1-tools-panel.html","/stage1-tools-panel"],
+ ["/aryanzz-music-privacy.html","/aryanzz-music-privacy"]
+]);
+const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
+async function matchesReleaseFile(file,bytes){
+ if(bytes.byteLength===file.bytes&&await digest(bytes)===file.sha256)return true;
+ // The Worker substitutes the canonical origin in HTML for this exact host.
+ // Normalize only those known HTML aliases before verifying the built hash.
+ if(!HTML_RELEASE_PATHS.has(new URL(file.url,self.location.origin).pathname))return false;
+ const html=new TextDecoder().decode(bytes);
+ try{
+  const rewritten=new URL(html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1]).origin;
+  if(rewritten!==self.location.origin||rewritten===CANONICAL_ORIGIN)return false;
+  const original=new TextEncoder().encode(html.replaceAll(rewritten,CANONICAL_ORIGIN));
+  return original.byteLength===file.bytes&&await digest(original)===file.sha256;
+ }catch{return false;}
+}
+const verifyKey=build=>"/__aryanzz-local-release-verified-"+build;
+const VERIFY_KEY=verifyKey(BUILD_ID);
+let releaseProgress=null;
+async function getReleaseProof(build=BUILD_ID){
+ if(build!==BUILD_ID&&!BUILD_CACHE.test("aryanzz-build-"+build))return null;
+ const cache=await caches.open("aryanzz-build-"+build);
+ const marker=await cache.match(verifyKey(build));
+ return marker?.headers.get("x-aryanzz-verified-build")===build?{cache,marker}:null;
+}
+async function verifiedRelease(){return !!await getReleaseProof().catch(()=>null);}
+async function verifiedOfflineMatch(request){
+ const current=await getReleaseProof().catch(()=>null);
+ if(!current)return Response.error();
+ const found=await current.cache.match(request);
+ if(found)return found;
+ const previous=current.marker.headers.get("x-aryanzz-previous-build");
+ if(previous){
+  const incumbent=await getReleaseProof(previous).catch(()=>null);
+  return await incumbent?.cache.match(request)||Response.error();
  }
- await notifyUpdateProgress({phase:"start",downloadedBytes,totalBytes,totalFiles,fileIndex:0});
- // Version-scoped offline release remains atomic, but four bounded
- // downloads avoid serially waiting for every network round-trip.
- if(manifest.files.some(file=>!SHELL.includes(file.url)))throw new Error("Release manifest includes unexpected files.");
- let cursor=0,completedFiles=0,lastProgressAt=0;
+ return Response.error();
+}
+async function publishReleaseProgress(payload){
+ releaseProgress=payload;await notifyUpdateProgress(payload);
+}
+async function installReleaseAssets(){
+ // While the new build is installing, registration.active is the incumbent
+ // that previously completed installation; partial staging never becomes active.
+ const incumbent=self.registration.active;
+ const previous=incumbent?new URL(incumbent.scriptURL).searchParams.get("v"):"";
+ const previousBuild=previous!==BUILD_ID&&BUILD_CACHE.test("aryanzz-build-"+previous)?previous:"";
+ const manifestUrl=new URL("/release-manifest.json?build="+encodeURIComponent(BUILD_ID),self.location.origin);
+ const manifestResponse=await fetch(manifestUrl,{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(25000)});
+ if(!manifestResponse.ok||manifestResponse.url!==manifestUrl.href)throw new Error("Daftar file pembaruan belum tersedia.");
+ const manifest=await manifestResponse.json(),files=manifest.files;
+ if(String(manifest.buildId||"")!==BUILD_ID||!Array.isArray(files)||files.length!==SHELL.length||
+  new Set(files.map(f=>f?.url)).size!==SHELL.length||files.some(f=>!f||!SHELL.includes(f.url)||
+   !Number.isSafeInteger(f.bytes)||f.bytes<0||f.bytes>16*1024*1024||!/^[a-f0-9]{64}$/.test(f.sha256||"")))
+  throw new Error("Daftar file tidak cocok dengan versi pembaruan.");
+ const totalFiles=files.length,totalBytes=files.reduce((sum,f)=>sum+f.bytes,0);
+ if(!totalBytes||manifest.totalBytes!==totalBytes||totalBytes>96*1024*1024)throw new Error("Ukuran pembaruan tidak dapat diverifikasi.");
+ const cache=await caches.open(CACHE);
+ const priorCacheNames=(await caches.keys()).filter(name=>BUILD_CACHE.test(name)&&name!==CACHE);
+ const oldAssetCaches=await Promise.all(priorCacheNames.map(name=>caches.open(name)));
+ const oldAssets=new Map();
+ for(const prior of oldAssetCaches)for(const key of await prior.keys()){
+  const url=new URL(key.url);
+  if(url.origin===self.location.origin&&!oldAssets.has(url.pathname))oldAssets.set(url.pathname,{cache:prior,request:key});
+ }
+ let cursor=0,completedFiles=0,verifiedBytes=0,downloadedBytes=0,lastProgressAt=0;
+ const stop=new AbortController();
+ const progress=(phase,currentFile)=>publishReleaseProgress({phase,verifiedBytes,downloadedBytes,totalBytes,totalFiles,fileIndex:completedFiles,currentFile});
+ await progress("start");
  const installNext=async()=>{
-  while(true){
-   const index=cursor++;
-   if(index>=manifest.files.length)return;
-   const file=manifest.files[index];
-   const prior=oldAssets.get(new URL(file.url,self.location.origin).pathname);
-   if(prior&&/^[a-f0-9]{64}$/.test(String(file.sha256||""))){
-    const cached=await prior.cache.match(prior.request);
-    if(cached){
-     let known=String(cached.headers.get("x-aryanzz-asset-hash")||"");
-     if(!known){
-      const digest=await crypto.subtle.digest("SHA-256",await cached.clone().arrayBuffer());
-      known=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-     }
-     if(known===file.sha256){
-      const h=new Headers(cached.headers);
-      h.set("x-aryanzz-asset-hash",known);
-      await cache.put(file.url,new Response(cached.body,{status:cached.status,statusText:cached.statusText,headers:h}));
-      completedFiles++;
-      await notifyUpdateProgress({phase:"download",downloadedBytes,totalBytes,totalFiles,fileIndex:completedFiles,currentFile:"Cache lokal · "+(file.name||file.url)});
-      continue;
-     }
+  try{
+   for(;;){
+    stop.signal.throwIfAborted();
+    const file=files[cursor++];if(!file)return;
+    const pathname=new URL(file.url,self.location.origin).pathname;
+    const prior=oldAssets.get(pathname);
+    let response=await cache.match(file.url),local=!!response;
+    if(!response&&prior){response=await prior.cache.match(prior.request);local=!!response;}
+    let bytes=null;
+    const max=file.bytes+(HTML_RELEASE_PATHS.has(pathname)?16384:0);
+    if(response?.ok){
+     bytes=await response.clone().arrayBuffer();
+     if(bytes.byteLength>max||!await matchesReleaseFile(file,bytes))bytes=null;
     }
-   }
-   const response=await fetch(file.url,{cache:"reload",credentials:"same-origin"});
-   if(!response.ok)throw new Error("Asset "+file.url+" returned HTTP "+response.status);
-   const chunks=[];
-   let fileBytes=0;
-   if(response.body&&response.body.getReader){
-    const reader=response.body.getReader();
-    while(true){
-     const part=await reader.read();
-     if(part.done)break;
-     chunks.push(part.value);
-     fileBytes+=part.value.byteLength;
-     // Per-chunk progress messaging can block low-end Android rendering.
-     if(Date.now()-lastProgressAt>=350){
-      lastProgressAt=Date.now();
-      await notifyUpdateProgress({phase:"download",downloadedBytes:downloadedBytes+fileBytes,totalBytes,totalFiles,fileIndex:completedFiles,currentFile:file.name||file.url});
-     }
+    if(!bytes){
+     local=false;
+     const signal=AbortSignal.any([stop.signal,AbortSignal.timeout(180000)]);
+     const endpoint=new URL(file.url,self.location.origin);
+     // Review the finite Cloudflare Static Assets aliases directly rather
+     // than following redirects (including any intermediate origin).
+     endpoint.pathname=CANONICAL_SHELL_ALIASES.get(pathname)||pathname;
+     response=await fetch(endpoint,{cache:"reload",credentials:"same-origin",redirect:"error",signal});
+     if(!response.ok||!response.body||response.url!==endpoint.href)
+      throw new Error("Unduhan aset belum tersedia. Coba pada koneksi stabil.");
+     const reader=response.body.getReader(),chunks=[];let count=0,complete=false;
+     try{
+      for(;;){
+       signal.throwIfAborted();const part=await reader.read();if(part.done){complete=true;break;}
+       count+=part.value.byteLength;
+       if(count>max)throw new Error("Ukuran aset tidak sesuai daftar pembaruan.");
+       chunks.push(part.value);downloadedBytes+=part.value.byteLength;
+       if(Date.now()-lastProgressAt>350){lastProgressAt=Date.now();await progress("download",file.name);}
+      }
+     }finally{if(!complete)await reader.cancel().catch(()=>{});reader.releaseLock();}
+     bytes=await new Blob(chunks).arrayBuffer();
+     if(!await matchesReleaseFile(file,bytes))throw new Error("Isi aset tidak sesuai dengan versi terbaru.");
     }
-   }else{
-    const buffer=await response.arrayBuffer();
-    chunks.push(new Uint8Array(buffer));
-    fileBytes=buffer.byteLength;
+    stop.signal.throwIfAborted();
+    const headers=new Headers(response.headers);
+    headers.delete("content-length");headers.delete("content-encoding");
+    headers.set("x-aryanzz-asset-hash",file.sha256);
+    await cache.put(file.url,new Response(bytes,{status:200,headers}));
+    verifiedBytes+=file.bytes;completedFiles++;
+    await progress("download",local?"Cache lokal · "+file.name:file.name);
    }
-   const headers=new Headers(response.headers);
-   headers.delete("content-length");
-   headers.delete("content-encoding");
-   if(/^[a-f0-9]{64}$/.test(String(file.sha256||"")))headers.set("x-aryanzz-asset-hash",file.sha256);
-   await cache.put(file.url,new Response(new Blob(chunks),{status:response.status,statusText:response.statusText,headers}));
-   downloadedBytes+=fileBytes;
-   completedFiles++;
-   totalBytes=Math.max(totalBytes,downloadedBytes);
-   await notifyUpdateProgress({phase:"download",downloadedBytes,totalBytes,totalFiles,fileIndex:completedFiles,currentFile:file.name||file.url});
+  }catch(error){
+   if(!stop.signal.aborted)stop.abort(error);
+   throw error;
   }
  };
- await Promise.all(Array.from({length:Math.min(4,manifest.files.length)},()=>installNext()));
- await notifyUpdateProgress({phase:"ready",downloadedBytes,totalBytes:Math.max(totalBytes,downloadedBytes),totalFiles,fileIndex:totalFiles});
+ const results=await Promise.allSettled(Array.from({length:Math.min(4,totalFiles)},()=>installNext()));
+ if(results.some(x=>x.status==="rejected"))throw stop.signal.reason||new Error("Pembaruan belum selesai.");
+ const proof=new Headers({"x-aryanzz-verified-build":BUILD_ID});
+ if(previousBuild)proof.set("x-aryanzz-previous-build",previousBuild);
+ await cache.put(VERIFY_KEY,new Response(null,{headers:proof}));
+ await progress("staged");
 }
-self.addEventListener("install",e=>e.waitUntil(installReleaseAssets().then(()=>self.skipWaiting())));
+self.addEventListener("install",e=>{
+ const requested=new URL(self.location.href).searchParams.get("v");
+ // Chrome can spontaneously recheck an old script URL after navigation.
+ // The origin serves current bytes even for old query strings; that old
+ // registration must never stage or report an unrequested release.
+ if(requested&&requested!==BUILD_ID){e.waitUntil(Promise.reject(new Error("Use the latest release registration.")));return;}
+ e.waitUntil(installReleaseAssets().catch(async error=>{
+ const message=String(error?.message||"Pembaruan belum selesai.").slice(0,160);
+ await publishReleaseProgress({...releaseProgress,phase:"error",error:message});
+ throw error;
+ }));
+});
+let lastActivationCheck=0;
+async function requestSafeActivation(){
+ if(Date.now()-lastActivationCheck<8000||!await verifiedRelease())return;
+ lastActivationCheck=Date.now();
+ // A newer release can publish while this worker was staging or waiting.
+ // Never explicitly take over windows using a superseded/offline manifest.
+ try{
+  const latest=new URL("/release-manifest.json?activate="+BUILD_ID,self.location.origin);
+  const response=await fetch(latest,{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(8000)});
+  if(!response.ok||response.url!==latest.href||(await response.json()).buildId!==BUILD_ID)return;
+ }catch{return;}
+ const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+ const ready=await Promise.all(windows.map(client=>new Promise(resolve=>{
+  const channel=new MessageChannel();
+  const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value);};
+  const timer=setTimeout(()=>finish(false),1500);
+  channel.port1.onmessage=e=>finish(e.data?.safe===true&&e.data?.buildId===BUILD_ID);
+  try{client.postMessage({type:"ARYANZZ_CAN_ACTIVATE",buildId:BUILD_ID},[channel.port2]);}catch{finish(false);}
+ })));
+ // Legacy/unknown tabs do not answer. Native waiting and the old working
+ // shell remain until those windows close, rather than hijacking a transfer.
+ if(!ready.every(Boolean))return;
+ const after=await self.clients.matchAll({type:"window",includeUncontrolled:true});
+ const known=new Set(windows.map(client=>client.id));
+ if(after.every(client=>known.has(client.id)))await self.skipWaiting();
+}
 self.addEventListener("message",e=>{
  if(e.data?.type==="ARYANZZ_GET_VERSION"){
-  const reply={type:"ARYANZZ_SW_VERSION",buildId:BUILD_ID};
-  if(e.ports?.[0])e.ports[0].postMessage(reply);
-  else e.source?.postMessage(reply);
+  e.waitUntil(verifiedRelease().then(verified=>{
+   const reply={type:"ARYANZZ_SW_VERSION",buildId:BUILD_ID,releaseVerified:verified,progress:releaseProgress};
+   if(e.ports?.[0])e.ports[0].postMessage(reply);
+   else e.source?.postMessage(reply);
+  }));
  }
- if(e.data?.type==="ARYANZZ_SKIP_WAITING")e.waitUntil(self.skipWaiting());
+ if(e.data?.type==="ARYANZZ_SKIP_WAITING"&&e.data.buildId===BUILD_ID)e.waitUntil(requestSafeActivation());
 });
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
+self.addEventListener("activate",e=>e.waitUntil((async()=>{
+ // Retain one previous ARYANZZ shell while its tabs finish current work.
+ // CacheStorage is origin-wide; unrelated product caches must survive.
+ const proof=await getReleaseProof();
+ const incumbent=proof?.marker.headers.get("x-aryanzz-previous-build");
+ const names=await caches.keys(),keep="aryanzz-build-"+incumbent;
+ // If no prior active version was identifiable, err on keeping data.
+ if(incumbent&&names.includes(keep)){
+  await Promise.all(names.filter(k=>BUILD_CACHE.test(k)&&k!==CACHE&&k!==keep).map(k=>caches.delete(k)));
+ }
+ await self.clients.claim();
+})()));
 self.addEventListener("fetch",e=>{
  if(e.request.method!=="GET")return;
  const u=new URL(e.request.url);
@@ -248,7 +346,7 @@ self.addEventListener("fetch",e=>{
    // timeout, serve only the previously installed release (not arbitrary HTML).
    // Private /api routes are excluded above and never cached by this handler.
    e.respondWith((async()=>{
-    const installed=await caches.open(CACHE).then(c=>c.match("/?v=__ARYANZZ_VERSION__")).catch(()=>null);
+    const installed=await getReleaseProof().then(proof=>proof?.cache.match("/?v=__ARYANZZ_VERSION__")).catch(()=>null);
     const controller=new AbortController();
     const fallbackAfterMs=installed?6500:12000;
     const timeout=setTimeout(()=>controller.abort(),fallbackAfterMs);
@@ -266,7 +364,7 @@ self.addEventListener("fetch",e=>{
    })());
    return;
   }
-  e.respondWith(fetch(new Request(e.request,{cache:"no-store"})).catch(()=>caches.match(e.request).then(r=>r||Response.error())));
+  e.respondWith(fetch(new Request(e.request,{cache:"no-store"})));
   return;
  }
  // Cache-first ONLY for exact, release-versioned static assets. They
@@ -274,19 +372,16 @@ self.addEventListener("fetch",e=>{
  // network-first. Build-scoped cache names prevent stale assets after upgrades.
  const versionedAsset=SHELL.includes(u.pathname+u.search)&&/\.(?:js|css|svg|png|jpe?g|webp|gif|woff2?|ico|json)$/i.test(u.pathname);
  if(versionedAsset){
-  e.respondWith(caches.open(CACHE).then(async cache=>{
-   const cached=await cache.match(e.request);
+  e.respondWith((async()=>{
+   const proof=await getReleaseProof().catch(()=>null);
+   const cached=await proof?.cache.match(e.request);
    if(cached)return cached;
-   const response=await fetch(e.request);
-   if(response.ok&&response.headers.get("cache-control")!=="no-store"){
-    e.waitUntil(cache.put(e.request,response.clone()).catch(()=>{}));
-   }
-   return response;
-  }).catch(()=>fetch(e.request)));
+   return fetch(e.request);
+  })());
   return;
  }
  e.respondWith(fetch(e.request).then(r=>{
   if(r.ok&&r.headers.get("cache-control")!=="no-store"){const cp=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,cp)))}
   return r;
- }).catch(()=>caches.match(e.request).then(r=>r||Response.error())));
+ }).catch(()=>verifiedOfflineMatch(e.request)));
 });
