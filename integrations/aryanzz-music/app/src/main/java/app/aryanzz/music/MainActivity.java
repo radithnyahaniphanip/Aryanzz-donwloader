@@ -5957,32 +5957,33 @@ public final class MainActivity extends ComponentActivity {
         cancelVeloraLyricsLookup();
         VeloraLyricsRequest request = new VeloraLyricsRequest(track, key);
         veloraLyricsRequest = request;
-        request.timeout = () -> finishVeloraLyricsLookup(request, null, true);
+        request.timeout = () -> finishVeloraLyricsLookup(request, null, VeloraLyricsState.TEMPORARY);
         main.postDelayed(request.timeout, 24000L);
         try {
             request.task = veloraLyricsIo.submit(() -> {
                 LyricsSource.LyricsResult result = null;
-                boolean unavailable = false;
+                VeloraLyricsState state = VeloraLyricsState.NO_MATCH;
                 try {
                     result = LyricsSource.findCatalogLyrics(track, true);
                 } catch (LyricsSource.LyricsException refusalOrTemporary) {
                     // 401/403/415 and other terminal HTTP responses never surface a Retry action.
-                    unavailable = refusalOrTemporary.shouldRetry();
+                    state = refusalOrTemporary.shouldRetry()
+                            ? VeloraLyricsState.TEMPORARY : VeloraLyricsState.RESTRICTED;
                 } catch (Exception failure) {
-                    unavailable = true;
+                    state = VeloraLyricsState.TEMPORARY;
                     Log.d(TAG, "Velora lyrics provider lookup did not finish normally");
                 }
                 LyricsSource.LyricsResult completed = result;
-                boolean failed = unavailable;
-                main.post(() -> finishVeloraLyricsLookup(request, completed, failed));
+                VeloraLyricsState completedState = state;
+                main.post(() -> finishVeloraLyricsLookup(request, completed, completedState));
             });
         } catch (RejectedExecutionException busyOrClosed) {
-            finishVeloraLyricsLookup(request, null, true);
+            finishVeloraLyricsLookup(request, null, VeloraLyricsState.TEMPORARY);
         }
     }
 
     private void finishVeloraLyricsLookup(VeloraLyricsRequest request,
-                                          LyricsSource.LyricsResult result, boolean unavailable) {
+                                          LyricsSource.LyricsResult result, VeloraLyricsState state) {
         if (request != veloraLyricsRequest) return;
         cancelVeloraLyricsLookup();
         if (!isCurrentLyricsRecording(request.track)) {
@@ -6005,8 +6006,7 @@ public final class MainActivity extends ComponentActivity {
                 renderLyricsDialog(request.track, result, dialog);
             }
         } else if (showingRequest) {
-            showVeloraLyricsStatus(veloraLyricsScreen, request.track,
-                    unavailable ? VeloraLyricsState.TEMPORARY : VeloraLyricsState.NO_MATCH);
+            showVeloraLyricsStatus(veloraLyricsScreen, request.track, state);
         }
     }
 
@@ -6015,6 +6015,7 @@ public final class MainActivity extends ComponentActivity {
         DISABLED("Katalog lirik nonaktif", "Kamu tetap bisa memakai lirik dari perangkat."),
         UNTRUSTED("Lirik belum tersedia", "Artis untuk rekaman ini belum terverifikasi."),
         NO_MATCH("Lirik belum tersedia", "Belum ada lirik yang cocok dengan rekaman ini."),
+        RESTRICTED("Lirik belum tersedia", "Katalog tidak mengizinkan permintaan ini."),
         TEMPORARY("Katalog belum merespons", "Coba pencarian katalog lagi atau tambahkan lirik sendiri.");
 
         final String title;
