@@ -1,4 +1,4 @@
-name: Velora integrated unsigned QA (no files uploaded)
+name: Velora 2.1.0 unsigned identity QA (encrypted envelope only)
 
 on:
   pull_request:
@@ -12,14 +12,14 @@ permissions:
 
 jobs:
   isolated-unsigned-qa:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-integrated-unsigned-20261209' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-210-unsigned-identity-20261209' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 08ca77f220ad609cf118692b8f0cb7c5d000b735
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,12 +28,12 @@ jobs:
         with:
           gradle-version: "8.12.1"
           cache-disabled: true
-      - name: Assemble a synthetic-version unsigned candidate only
+      - name: Assemble a versioned unsigned candidate for metadata verification only
         working-directory: integrations/aryanzz-music
         run: |
           gradle --no-daemon :app:assembleRelease \
             -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
-            -PveloraCandidateVersionCode=2 -PveloraCandidateVersionName=1.0.1
+            -PveloraCandidateVersionCode=201000 -PveloraCandidateVersionName=2.1.0
       - name: Verify package, version, permissions and absence of any signer
         run: |
           set -euo pipefail
@@ -46,6 +46,82 @@ jobs:
           fi
           python3 -B integrations/aryanzz-music/scripts/velora_unsigned_candidate.py \
             --apk "$apk" --badging "$RUNNER_TEMP/qa-badging.txt" \
-            --version-code 2 --previous-version-code 1 --version-name 1.0.1 \
-            --commit "$(git rev-parse HEAD)"
-      # The synthetic unsigned APK remains on the disposable runner only. Do not upload it.
+            --version-code 201000 --previous-version-code 200023 --version-name 2.1.0 \
+            --commit "$(git rev-parse HEAD)" > "$RUNNER_TEMP/verified-unsigned.json"
+      - name: Authenticate and encrypt owner transfer envelope only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIERzCCAq+gAwIBAgIULhTsbRUi1vOmE1SfnN1Y2EX6lU8wDQYJKoZIhvcNAQEL
+          BQAwMzExMC8GA1UEAwwoT25lLXRpbWUgVmVsb3JhIHVuc2lnbmVkIGJ1aWxkIHRy
+          YW5zcG9ydDAeFw0yNjEyMDkwNzQ5NTJaFw0yNjEyMTEwNzQ5NTJaMDMxMTAvBgNV
+          BAMMKE9uZS10aW1lIFZlbG9yYSB1bnNpZ25lZCBidWlsZCB0cmFuc3BvcnQwggGi
+          MA0GCSqGSIb3DQEBAQUAA4IBjwAwggGKAoIBgQDXS2YLr7BjWSywG+GlHcNBOBu1
+          FHlT2jalVTn+X2h8SbWRHkMUfdp3aI4qSYtG4oTUzydmy/zOiRQozB0LtdYbOORf
+          UUhJiP0KIBlT/MDL2RKarJ4EsjFbnzYX8dVXcLr3ys2tBrGnRoWaaW2ijKHbUNtQ
+          BXjA0oISYyXnxbFLBak86a+Xnb+7rrK7xCfZmcPo/SJKZ4v3iO5F9axjJ+3B7IdN
+          jxyp+0JkUtn6+IebNQyIbtZnLEaYpJeHADnUvkglZ8acFhpM0yjERVF8EEO8H52Z
+          9HHoJR7zKh4G99j8So/4qVAjKILuU4Ss8M8fPhP0DKEmgkym18fbsb0G1PUNPMH6
+          CBsdX2oLIV77m6w2qZLYX/Ac/yMOnfgTUVNKg3IEzVLu0cxRzoX6NDXJ9dNvUhtm
+          C8hIOj16XFkspnCUHegyNHGJOqoZhzNuiKsJ/T+c3ZmVgjFEcPTrZKrejFcG05+B
+          IKEDDoLtvlM0YtM8wljZocTz7zJktVDz7+JgdwkCAwEAAaNTMFEwHQYDVR0OBBYE
+          FEl2nVdbOs2iJ1YqCXMMwFwBE//6MB8GA1UdIwQYMBaAFEl2nVdbOs2iJ1YqCXMM
+          wFwBE//6MA8GA1UdEwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAG2F77tU
+          jeMBTHn1dG3w7Yv+48NWUcgYSMruj+QDIDt4IiARLNym2psYeZtdYtWVKAwIrOq3
+          JUHU8lMT2PkzxmwEGJ8jVj1vBn1LPPvDbubQNK/ICGKcRUHABRxkSbe4Ovo1IYeO
+          8T79VjFx6BPlP7UNPBLD2cdY+IQY24lK8sKbr20Xahv4BCc5i1fRRJf36funzKrO
+          32cOJc1daaJ+gytsSf6X/oZKBm+qYqMm+ogq0QeHybzR5J20DaUzGDI/+7tewVLt
+          LrzeO0+EOWHHHteO2Ja913Q8EDHq42RQWdXemq5UvrtHPHZoPfcrdON8B6dO6yI3
+          pCAysj+ywAdI2kMit/soQ0xeAixILszmgrWKj/xCmWrMMiFVthImPvbCFyQYwkad
+          t0n0VU5Oo6fl4Q0S+SxCLQ17KaQ0OotpELfCQk3RBZfFFXsiekqdoRbFvOFDG/7B
+          2eW124IXu28GtHNifV1r2MCb2IZDuKe9/sVSHpuv/6+eIjvSJh5XRHSCVA==
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'CB:4A:64:F2:3B:AE:B2:E7:89:40:BF:03:00:A3:D5:FF:74:D9:A3:91:1D:01:18:FE:17:3E:B2:E2:14:08:35:D5'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          python3 - "$RUNNER_TEMP/verified-unsigned.json" "$dir/plain.zip" <<'PY'
+          import hashlib, json, pathlib, sys, zipfile
+          verified = json.loads(pathlib.Path(sys.argv[1]).read_text())
+          apk = pathlib.Path('integrations/aryanzz-music/app/build/outputs/apk/release/app-release-unsigned.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          assert digest == verified['unsignedApkSha256']
+          assert verified['applicationId'] == 'app.aryanzz.velora.music'
+          assert verified['sourceCommit'] == '08ca77f220ad609cf118692b8f0cb7c5d000b735'
+          assert (verified['versionName'], verified['versionCode']) == ('2.1.0', 201000)
+          assert all(verified[k] is False for k in ('debuggable', 'signed', 'installable', 'published'))
+          name = 'Velora-2.1.0-UNSIGNED.apk'
+          manifest = dict(schema=1, package=verified['applicationId'], version_name='2.1.0',
+                          version_code=201000, unsigned_apk=name, sha256=digest)
+          with zipfile.ZipFile(sys.argv[2], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-release-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          PY
+          envelope="$transport/velora-unsigned.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-unsigned.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
