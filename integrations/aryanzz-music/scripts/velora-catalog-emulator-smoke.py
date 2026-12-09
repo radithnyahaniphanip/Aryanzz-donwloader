@@ -82,7 +82,7 @@ def scroll_to_text(value, section, attempts=12):
                          and node.get("scrollable") == "true"), None)
         if scroller is None:
             break
-        bounds = [int(part) for part in re.findall(r"\\d+", scroller.get("bounds", ""))]
+        bounds = [int(part) for part in re.findall(r"\d+", scroller.get("bounds", ""))]
         if len(bounds) != 4 or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
             break
         center_y = (bounds[1] + bounds[3]) // 2
