@@ -80,7 +80,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -2920,40 +2919,38 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsSettingsDialog() {
-        String[] options = {
-                "Auto-scroll mengikuti lagu",
-                "Ketuk baris lirik untuk seek",
-                BuildConfig.VELORA_STANDALONE ? "Siapkan lirik saat lagu mulai" : "Buka lirik otomatis saat lagu diputar",
-                "Better Lyrics",
-                "LRCLIB",
-                "KuGou",
-                "LyricsPlus",
-                "Paxsenix",
-                "Zemer",
-                "YouTube Music Lyrics",
-                "YouTube Subtitle",
-                "Sorot kata per kata jika timestamp tersedia"
-        };
-        boolean[] checked = {
-                lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
-                lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled,
-                lyricsLyricsPlusEnabled, lyricsPaxsenixEnabled, lyricsZemerEnabled,
-                lyricsYouTubeMusicEnabled, lyricsYouTubeSubtitleEnabled, lyricsWordHighlightEnabled
-        };
+        List<LyricsProviderRegistry.Provider> providers = LyricsProviderRegistry.all();
+        String[] options = new String[4 + providers.size()];
+        options[0] = "Auto-scroll mengikuti lagu";
+        options[1] = "Ketuk baris lirik untuk seek";
+        options[2] = BuildConfig.VELORA_STANDALONE
+                ? "Siapkan lirik saat lagu mulai" : "Buka lirik otomatis saat lagu diputar";
+        for (int i = 0; i < providers.size(); i++) {
+            LyricsProviderRegistry.Provider provider = providers.get(i);
+            options[3 + i] = provider.name + " · " + provider.type;
+        }
+        options[3 + providers.size()] = "Sorot kata per kata jika timestamp tersedia";
+
+        boolean[] checked = new boolean[options.length];
+        checked[0] = lyricsAutoScroll;
+        checked[1] = lyricsTapToSeek;
+        checked[2] = lyricsAutoOpen;
+        for (int i = 0; i < providers.size(); i++) {
+            checked[3 + i] = isLyricsProviderEnabled(providers.get(i).id);
+        }
+        checked[3 + providers.size()] = lyricsWordHighlightEnabled;
+
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
+                .setMessage("Provider yang aktif menerima metadata lagu yang diperlukan untuk pencarian (judul, artis, dan bila relevan album/durasi). Nonaktifkan sumber yang tidak ingin digunakan.")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
                     if (which == 0) lyricsAutoScroll = enabled;
                     else if (which == 1) lyricsTapToSeek = enabled;
                     else if (which == 2) lyricsAutoOpen = enabled;
-                    else if (which == 3) lyricsBetterLyricsEnabled = enabled;
-                    else if (which == 4) lyricsLrclibEnabled = enabled;
-                    else if (which == 5) lyricsKuGouEnabled = enabled;
-                    else if (which == 6) lyricsLyricsPlusEnabled = enabled;
-                    else if (which == 7) lyricsPaxsenixEnabled = enabled;
-                    else if (which == 8) lyricsZemerEnabled = enabled;
-                    else if (which == 9) lyricsYouTubeMusicEnabled = enabled;
-                    else if (which == 10) lyricsYouTubeSubtitleEnabled = enabled;
-                    else if (which == 11) lyricsWordHighlightEnabled = enabled;
+                    else if (which >= 3 && which < 3 + providers.size()) {
+                        setLyricsProviderEnabled(providers.get(which - 3).id, enabled);
+                    } else if (which == 3 + providers.size()) {
+                        lyricsWordHighlightEnabled = enabled;
+                    }
                     persistAppearance();
                 })
                 .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -2962,6 +2959,34 @@ public final class MainActivity extends ComponentActivity {
                     if (lyricsAutoOpen) maybeStartAutomaticAiLyrics(currentTrack);
                 })
                 .show();
+    }
+
+    private boolean isLyricsProviderEnabled(String provider) {
+        switch (LyricsProviderRegistry.canonicalName(provider)) {
+            case "Zemer": return lyricsZemerEnabled;
+            case "BetterLyrics": return lyricsBetterLyricsEnabled;
+            case "LRCLIB": return lyricsLrclibEnabled;
+            case "LyricsPlus": return lyricsLyricsPlusEnabled;
+            case "KuGou": return lyricsKuGouEnabled;
+            case "Paxsenix": return lyricsPaxsenixEnabled;
+            case "YouTubeMusic": return lyricsYouTubeMusicEnabled;
+            case "YouTubeSubtitle": return lyricsYouTubeSubtitleEnabled;
+            default: return false;
+        }
+    }
+
+    private void setLyricsProviderEnabled(String provider, boolean enabled) {
+        switch (LyricsProviderRegistry.canonicalName(provider)) {
+            case "Zemer": lyricsZemerEnabled = enabled; break;
+            case "BetterLyrics": lyricsBetterLyricsEnabled = enabled; break;
+            case "LRCLIB": lyricsLrclibEnabled = enabled; break;
+            case "LyricsPlus": lyricsLyricsPlusEnabled = enabled; break;
+            case "KuGou": lyricsKuGouEnabled = enabled; break;
+            case "Paxsenix": lyricsPaxsenixEnabled = enabled; break;
+            case "YouTubeMusic": lyricsYouTubeMusicEnabled = enabled; break;
+            case "YouTubeSubtitle": lyricsYouTubeSubtitleEnabled = enabled; break;
+            default: break;
+        }
     }
 
     private void showLyricsProviderOrderDialog() {
@@ -2994,36 +3019,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private List<String> getEnabledLyricsProviders() {
-        List<String> enabled = new ArrayList<>();
-        String[] ordered = String.valueOf(lyricsProviderOrder).split(",");
-        for (String provider : ordered) {
-            String value = provider.trim();
-            if ("BetterLyrics".equalsIgnoreCase(value) && lyricsBetterLyricsEnabled
-                    && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
-            else if ("LRCLIB".equalsIgnoreCase(value) && lyricsLrclibEnabled
-                    && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
-            else if ("KuGou".equalsIgnoreCase(value) && lyricsKuGouEnabled
-                    && !enabled.contains("KuGou")) enabled.add("KuGou");
-            else if ("LyricsPlus".equalsIgnoreCase(value) && lyricsLyricsPlusEnabled
-                    && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
-            else if ("Paxsenix".equalsIgnoreCase(value) && lyricsPaxsenixEnabled
-                    && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
-            else if ("Zemer".equalsIgnoreCase(value) && lyricsZemerEnabled
-                    && !enabled.contains("Zemer")) enabled.add("Zemer");
-            else if ("YouTubeMusic".equalsIgnoreCase(value) && lyricsYouTubeMusicEnabled
-                    && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
-            else if ("YouTubeSubtitle".equalsIgnoreCase(value) && lyricsYouTubeSubtitleEnabled
-                    && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
+        Map<String, Boolean> enabled = new HashMap<>();
+        for (LyricsProviderRegistry.Provider provider : LyricsProviderRegistry.all()) {
+            enabled.put(provider.id, isLyricsProviderEnabled(provider.id));
         }
-        if (lyricsBetterLyricsEnabled && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
-        if (lyricsLrclibEnabled && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
-        if (lyricsLyricsPlusEnabled && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
-        if (lyricsKuGouEnabled && !enabled.contains("KuGou")) enabled.add("KuGou");
-        if (lyricsPaxsenixEnabled && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
-        if (lyricsZemerEnabled && !enabled.contains("Zemer")) enabled.add("Zemer");
-        if (lyricsYouTubeMusicEnabled && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
-        if (lyricsYouTubeSubtitleEnabled && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
-        return enabled;
+        return LyricsProviderRegistry.enabledProviders(lyricsProviderOrder, enabled);
     }
 
     private void showLyricsSizeDialog() {
@@ -3862,72 +3862,24 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari stream audio yang cocok di dalam Auralys…");
-        io.execute(() -> {
-            MusicTrack selected = null;
-            List<String> queries = new ArrayList<>();
-            String exactQuery = (chartTrack.title + " " + chartTrack.artist).trim();
-            if (!exactQuery.isEmpty()) queries.add(exactQuery);
-            String titleOnly = chartTrack.title == null ? "" : chartTrack.title.trim();
-            if (!titleOnly.isEmpty() && !titleOnly.equalsIgnoreCase(exactQuery)) {
-                queries.add(titleOnly);
-            }
-
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    List<MusicTrack> candidates = fetchAudius(
-                            "/tracks/search?query=" + Uri.encode(query)
-                                    + "&limit=30&sort_method=relevant");
-                    MusicTrack match = findSameTitleAudiusTrack(chartTrack, candidates);
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Audius chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleOpenverseTrack(
-                            chartTrack, OpenverseSource.search(query, 20));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Openverse chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleArchiveTrack(
-                            chartTrack, ArchiveSource.search(query, 12));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Internet Archive chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleCommonsTrack(
-                            chartTrack, WikimediaSource.search(query, 12));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Wikimedia chart match unavailable.", error);
-                }
-            }
-            MusicTrack playable = selected;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (playable != null && isNativePlayableTrack(playable)) {
-                    trackIndex.put(playable.key(), playable);
-                    playTrack(playable, Collections.singletonList(playable));
-                } else {
-                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber Auralys. Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
-                }
+        toast("Mencari stream audio yang cocok di dalam aplikasi…");
+        try {
+            io.execute(() -> {
+                MusicTrack playable = MusicCatalogRepository.findExactPlayableAlternative(chartTrack);
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (playable != null && isNativePlayableTrack(playable)) {
+                        trackIndex.put(playable.key(), playable);
+                        playTrack(playable, Collections.singletonList(playable));
+                    } else {
+                        toast("Stream audio yang cocok dan dapat diputar belum ditemukan. Tidak ada pengalihan ke aplikasi atau website lain.");
+                    }
+                });
             });
-        });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            Log.w(TAG, "Chart resolution skipped because the activity is shutting down.", rejected);
+        }
     }
-
     private void loadShazamCharts() {
         toast("Memuat chart musik Indonesia…");
         io.execute(() -> {
@@ -4672,174 +4624,45 @@ public final class MainActivity extends ComponentActivity {
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
-        Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
-        toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
+        Log.w(TAG, "Online music playback failed for " + failedTrack.source
+                + "; searching every active exact-match provider: " + error.getErrorCodeName(), error);
+        toast("Sumber audio bermasalah. Memeriksa penyedia lain untuk rekaman yang sama…");
         try {
             io.execute(() -> {
-            MusicTrack match = null;
-            if (!"audius".equals(failedTrack.source)) {
-                try {
-                    String query = failedTrack.title + " " + failedTrack.artist;
-                    String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                    List<MusicTrack> candidates = fetchAudius(
-                            "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
-                    match = findSameTitleAudiusTrack(failedTrack, candidates);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Audius fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-            if (match == null && !"openverse".equals(failedTrack.source)) {
-                try {
-                    List<MusicTrack> openverseMatches = OpenverseSource.search(
-                            failedTrack.title + " " + failedTrack.artist, 20);
-                    match = findSameTitleOpenverseTrack(failedTrack, openverseMatches);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Openverse fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-            if (match == null && !"internet_archive".equals(failedTrack.source)) {
-                try {
-                    List<MusicTrack> archiveMatches = ArchiveSource.search(
-                            failedTrack.title + " " + failedTrack.artist, 10);
-                    match = findSameTitleArchiveTrack(failedTrack, archiveMatches);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Internet Archive fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-            if (match == null && !"wikimedia_commons".equals(failedTrack.source)) {
-                try {
-                    List<MusicTrack> commonsMatches = WikimediaSource.search(
-                            failedTrack.title + " " + failedTrack.artist, 10);
-                    match = findSameTitleCommonsTrack(failedTrack, commonsMatches);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Wikimedia Commons fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-
-            MusicTrack fallback = match;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()
-                        || controller == null || controller.getCurrentMediaItem() == null
-                        || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
-                if (fallback == null) {
-                    toast("Versi yang bisa diputar belum tersedia. Auralys tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
-                    showTrackSourceInfo(failedTrack);
-                    return;
-                }
-                trackIndex.put(fallback.key(), fallback);
-                currentTrack = fallback;
-                int failedIndex = controller.getCurrentMediaItemIndex();
-                List<MediaItem> replacementQueue = new ArrayList<>();
-                for (int i = 0; i < controller.getMediaItemCount(); i++) {
-                    replacementQueue.add(i == failedIndex
-                            ? fallback.toMediaItem()
-                            : controller.getMediaItemAt(i));
-                }
-                if (failedIndex >= 0 && failedIndex < replacementQueue.size()) {
-                    controller.setMediaItems(replacementQueue, failedIndex, 0L);
-                } else {
-                    controller.setMediaItem(fallback.toMediaItem());
-                }
-                controller.prepare();
-                controller.play();
-                addHistory(fallback);
-                toast("Memutar versi yang cocok dari " + sourceLabel(fallback.source) + ".");
-            });
+                MusicTrack fallback = MusicCatalogRepository.findExactPlayableAlternative(failedTrack);
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || controller == null || controller.getCurrentMediaItem() == null
+                            || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
+                    if (fallback == null || !isNativePlayableTrack(fallback)) {
+                        toast("Versi rekaman yang sama belum tersedia dari sumber lain. Pemutar tetap di dalam aplikasi.");
+                        showTrackSourceInfo(failedTrack);
+                        return;
+                    }
+                    trackIndex.put(fallback.key(), fallback);
+                    currentTrack = fallback;
+                    int failedIndex = controller.getCurrentMediaItemIndex();
+                    List<MediaItem> replacementQueue = new ArrayList<>();
+                    for (int i = 0; i < controller.getMediaItemCount(); i++) {
+                        replacementQueue.add(i == failedIndex
+                                ? fallback.toMediaItem()
+                                : controller.getMediaItemAt(i));
+                    }
+                    if (failedIndex >= 0 && failedIndex < replacementQueue.size()) {
+                        controller.setMediaItems(replacementQueue, failedIndex, 0L);
+                    } else {
+                        controller.setMediaItem(fallback.toMediaItem());
+                    }
+                    controller.prepare();
+                    controller.play();
+                    addHistory(fallback);
+                    toast("Memutar rekaman yang sama dari " + sourceLabel(fallback.source) + ".");
+                });
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             Log.w(TAG, "Playback fallback skipped because the activity is shutting down.", rejected);
         }
     }
-
-    private MusicTrack findSameTitleAudiusTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wanted = normalizeTrackTitle(original.title);
-        if (wanted.isEmpty()) return null;
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"audius".equals(candidate.source)) continue;
-            if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!candidateArtist.isEmpty()
-                    && (candidateArtist.equals(wantedArtist)
-                    || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleOpenverseTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wanted = normalizeTrackTitle(original.title);
-        if (wanted.isEmpty()) return null;
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"openverse".equals(candidate.source)) continue;
-            if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!candidateArtist.isEmpty()
-                    && (candidateArtist.equals(wantedArtist)
-                    || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleCommonsTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wantedTitle = normalizeTrackTitle(original.title);
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty()) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"wikimedia_commons".equals(candidate.source)) continue;
-            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleArchiveTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wantedTitle = normalizeTrackTitle(original.title);
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty()) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"internet_archive".equals(candidate.source)) continue;
-            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private String normalizeTrackTitle(String value) {
-        if (value == null) return "";
-        return value.toLowerCase(Locale.ROOT)
-                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
-                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
-                .replaceAll("[^\\p{L}\\p{N}]+", " ")
-                .trim().replaceAll("\\s+", " ");
-    }
-
     private void togglePlayback() {
         if (controller == null) return;
         if (controller.getMediaItemCount() == 0) {
@@ -5564,6 +5387,15 @@ public final class MainActivity extends ComponentActivity {
         return null;
     }
 
+    private String normalizeTrackTitle(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
+    }
+
     private boolean isValidImportedStream(String address) {
         if (address == null || address.trim().isEmpty()) return false;
         try {
@@ -6052,10 +5884,9 @@ public final class MainActivity extends ComponentActivity {
         if (dialog != null) dialog.dismiss();
     }
 
-    // This preview uses the existing title/artist-matched catalogue, not audio matching
-    // or video captions. Keep saved provider preferences intact for other builds.
+    // Velora and the legacy player share the same saved provider switches and priority order.
     private List<String> getVeloraLyricsProviders() {
-        return lyricsLrclibEnabled ? Collections.singletonList("LRCLIB") : Collections.emptyList();
+        return getEnabledLyricsProviders();
     }
 
     private void startVeloraLyricsLookup(MusicTrack track, boolean explicit) {
@@ -6100,15 +5931,19 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 VeloraLyricsState state = VeloraLyricsState.NO_MATCH;
                 try {
-                    result = LyricsSource.findCatalogLyrics(track, true);
-                } catch (LyricsSource.LyricsException refusalOrTemporary) {
-                    // 401/403/415 and other terminal HTTP responses never surface a Retry action.
-                    state = refusalOrTemporary.shouldRetry()
-                            ? VeloraLyricsState.TEMPORARY : VeloraLyricsState.RESTRICTED;
+                    LyricsSource.LyricsLookupReport report =
+                            LyricsSource.findWithProvidersDetailed(track, providers, 20000L);
+                    result = report.lyrics;
+                    if (result == null) {
+                        if (report.interrupted || Thread.currentThread().isInterrupted()) return;
+                        if (report.hasTemporaryFailure()) state = VeloraLyricsState.TEMPORARY;
+                        else if (report.allProvidersRestricted()) state = VeloraLyricsState.RESTRICTED;
+                    }
                 } catch (Exception failure) {
                     state = VeloraLyricsState.TEMPORARY;
-                    Log.d(TAG, "Velora lyrics provider lookup did not finish normally");
+                    Log.d(TAG, "Velora multi-provider lyrics lookup did not finish normally");
                 }
+                if (Thread.currentThread().isInterrupted()) return;
                 LyricsSource.LyricsResult completed = result;
                 VeloraLyricsState completedState = state;
                 main.post(() -> finishVeloraLyricsLookup(request, completed, completedState));
@@ -6147,12 +5982,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private enum VeloraLyricsState {
-        LOADING("Mencari lirik…", "Mencari lirik yang cocok dengan rekaman ini."),
-        DISABLED("Katalog lirik nonaktif", "Kamu tetap bisa memakai lirik dari perangkat."),
+        LOADING("Mencari lirik…", "Memeriksa semua provider aktif sesuai urutan prioritas."),
+        DISABLED("Provider lirik nonaktif", "Aktifkan setidaknya satu sumber lirik di pengaturan."),
         UNTRUSTED("Lirik belum tersedia", "Artis untuk rekaman ini belum terverifikasi."),
-        NO_MATCH("Lirik belum tersedia", "Belum ada lirik yang cocok dengan rekaman ini."),
-        RESTRICTED("Lirik belum tersedia", "Katalog tidak mengizinkan permintaan ini."),
-        TEMPORARY("Katalog belum merespons", "Coba pencarian katalog lagi atau tambahkan lirik sendiri.");
+        NO_MATCH("Lirik belum tersedia", "Semua provider aktif sudah diperiksa; belum ada lirik yang cocok."),
+        RESTRICTED("Provider membatasi permintaan", "Semua provider yang diperiksa menolak permintaan ini."),
+        TEMPORARY("Sebagian provider belum merespons", "Ada sumber yang gagal atau melewati batas waktu. Coba lagi.");
 
         final String title;
         final String detail;
@@ -6209,7 +6044,7 @@ public final class MainActivity extends ComponentActivity {
             content.addView(manual, new LinearLayout.LayoutParams(-2, dp(48)));
         }
         if (state == VeloraLyricsState.TEMPORARY) {
-            TextView again = text("Coba katalog lagi", 13, accentColor, true);
+            TextView again = text("Coba semua sumber lagi", 13, accentColor, true);
             again.setGravity(Gravity.CENTER);
             again.setPadding(dp(12), 0, dp(12), 0);
             again.setOnClickListener(v -> startVeloraLyricsLookup(track, true));

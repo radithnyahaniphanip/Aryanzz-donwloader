@@ -24,6 +24,12 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -85,11 +91,16 @@ public final class LyricsSource {
     }
 
     private static String fetchCatalogBodyWithRetry(String address, boolean stopOnRefusal) throws Exception {
-        for (int attempt = 0; attempt < 3; attempt++) {
+        return fetchCatalogBodyWithRetry(address, stopOnRefusal, 3);
+    }
+
+    private static String fetchCatalogBodyWithRetry(String address, boolean stopOnRefusal,
+                                                    int maxAttempts) throws Exception {
+        for (int attempt = 0; attempt < Math.max(1, maxAttempts); attempt++) {
             try {
                 return fetchCatalogBody(address, stopOnRefusal);
             } catch (LyricsException error) {
-                if (!error.shouldRetry() || attempt == 2) throw error;
+                if (!error.shouldRetry() || attempt >= Math.max(1, maxAttempts) - 1) throw error;
                 long delayMs = Math.min(5000L, Math.max(1000L, error.retryAfterMs));
                 try {
                     Thread.sleep(delayMs);
@@ -111,6 +122,11 @@ public final class LyricsSource {
     }
 
     static LyricsResult findCatalogLyrics(MusicTrack track, boolean stopOnRefusal) throws Exception {
+        return findCatalogLyrics(track, stopOnRefusal, 3);
+    }
+
+    private static LyricsResult findCatalogLyrics(MusicTrack track, boolean stopOnRefusal,
+                                                   int maxAttempts) throws Exception {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) {
             return null;
         }
@@ -126,14 +142,14 @@ public final class LyricsSource {
         }
 
         JSONObject record = null;
-        String exactBody = fetchCatalogBodyWithRetry(exact.build().toString(), stopOnRefusal);
+        String exactBody = fetchCatalogBodyWithRetry(exact.build().toString(), stopOnRefusal, maxAttempts);
         if (exactBody != null) {
             try { record = new JSONObject(exactBody); } catch (Exception ignored) {}
         }
         if (!isCatalogMatch(track, record)) {
             Uri search = Uri.parse(LRCLIB_ENDPOINT + "search").buildUpon()
                     .appendQueryParameter("q", track.title + " " + track.artist).build();
-            String searchBody = fetchCatalogBodyWithRetry(search.toString(), stopOnRefusal);
+            String searchBody = fetchCatalogBodyWithRetry(search.toString(), stopOnRefusal, maxAttempts);
             if (searchBody == null) return null;
             JSONArray candidates;
             try { candidates = new JSONArray(searchBody); }
@@ -198,10 +214,13 @@ public final class LyricsSource {
     }
 
     private static String fetchCatalogBody(String address, boolean stopOnRefusal) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(12000);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(9000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("Lrclib-Client", "Auralys/2.2");
@@ -251,68 +270,268 @@ public final class LyricsSource {
      * Each provider is isolated: an outage or malformed response does not block
      * the remaining providers. No provider is allowed to invent timestamps.
      */
-    public static LyricsResult findWithProviders(MusicTrack track, List<String> providerOrder)
-            throws Exception {
-        if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) return null;
-        if (providerOrder != null && providerOrder.isEmpty()) return null;
-        List<String> order = providerOrder == null
-                ? java.util.Arrays.asList("Zemer", "BetterLyrics", "LRCLIB", "LyricsPlus", "KuGou", "Paxsenix", "YouTubeMusic", "YouTubeSubtitle")
-                : providerOrder;
-        Exception lastFailure = null;
-        LyricsResult bestResult = null;
-        int bestQuality = 0;
-        for (String provider : order) {
-            if (Thread.currentThread().isInterrupted()) {
-                throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
-            }
-            if (provider == null) continue;
-            String normalized = provider.trim().replace(" ", "").toLowerCase(Locale.ROOT);
+    private static final long DEFAULT_PROVIDER_LOOKUP_BUDGET_MS = 20000L;
+    private static final ExecutorService LYRICS_PROVIDER_EXECUTOR = Executors.newFixedThreadPool(
+            8, runnable -> {
+                Thread thread = new Thread(runnable, "VeloraLyricsProvider");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    private enum ProviderOutcome { MATCH, NO_MATCH, RESTRICTED, TEMPORARY, INTERRUPTED }
+
+    private static final class ProviderAttempt {
+        final int priority;
+        final String provider;
+        final LyricsResult result;
+        final ProviderOutcome outcome;
+
+        ProviderAttempt(int priority, String provider, LyricsResult result, ProviderOutcome outcome) {
+            this.priority = priority;
+            this.provider = provider;
+            this.result = result;
+            this.outcome = outcome;
+        }
+    }
+
+    /** Immutable diagnostics for one multi-provider lookup. */
+    public static final class LyricsLookupReport {
+        public final LyricsResult lyrics;
+        public final List<String> attemptedProviders;
+        public final int noMatchCount;
+        public final int restrictedCount;
+        public final int temporaryFailureCount;
+        public final int completedCount;
+        public final boolean timedOut;
+        public final boolean interrupted;
+
+        private LyricsLookupReport(LyricsResult lyrics, List<String> attemptedProviders,
+                                   int noMatchCount, int restrictedCount,
+                                   int temporaryFailureCount, int completedCount,
+                                   boolean timedOut, boolean interrupted) {
+            this.lyrics = lyrics;
+            this.attemptedProviders = Collections.unmodifiableList(
+                    new ArrayList<>(attemptedProviders));
+            this.noMatchCount = noMatchCount;
+            this.restrictedCount = restrictedCount;
+            this.temporaryFailureCount = temporaryFailureCount;
+            this.completedCount = completedCount;
+            this.timedOut = timedOut;
+            this.interrupted = interrupted;
+        }
+
+        public int checkedCount() {
+            return completedCount;
+        }
+
+        public boolean hasTemporaryFailure() {
+            return timedOut || temporaryFailureCount > 0;
+        }
+
+        public boolean allProvidersRestricted() {
+            return !attemptedProviders.isEmpty() && lyrics == null && !timedOut && !interrupted
+                    && temporaryFailureCount == 0
+                    && completedCount == attemptedProviders.size()
+                    && restrictedCount == completedCount;
+        }
+    }
+
+    /**
+     * Searches the configured lyrics providers concurrently, but resolves ties by the
+     * user's saved priority order. Word-timed results outrank line-timed results,
+     * which outrank plain text. Every provider remains independently cancellable.
+     */
+    public static LyricsLookupReport findWithProvidersDetailed(
+            MusicTrack track, List<String> providerOrder, long timeoutMs) {
+        List<String> order = LyricsProviderRegistry.canonicalOrder(providerOrder);
+        if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()
+                || order.isEmpty()) {
+            return new LyricsLookupReport(null, Collections.emptyList(), 0, 0, 0, 0, false, false);
+        }
+
+        CompletionService<ProviderAttempt> completion =
+                new ExecutorCompletionService<>(LYRICS_PROVIDER_EXECUTOR);
+        List<Future<ProviderAttempt>> futures = new ArrayList<>();
+        List<String> attempted = new ArrayList<>();
+        boolean[] active = new boolean[order.size()];
+        boolean[] completed = new boolean[order.size()];
+
+        for (int i = 0; i < order.size(); i++) {
+            if (Thread.currentThread().isInterrupted()) break;
+            final int priority = i;
+            final String provider = order.get(i);
             try {
-                LyricsResult result;
-                if ("betterlyrics".equals(normalized)) {
-                    result = findBetterLyrics(track);
-                } else if ("lrclib".equals(normalized)) {
-                    result = findCatalogLyrics(track);
-                } else if ("kugou".equals(normalized)) {
-                    result = findKuGouLyrics(track);
-                } else if ("lyricsplus".equals(normalized)) {
-                    result = findLyricsPlus(track);
-                } else if ("paxsenix".equals(normalized)) {
-                    result = findPaxsenixLyrics(track);
-                } else if ("zemer".equals(normalized)) {
-                    result = findZemerLyrics(track);
-                } else if ("youtubemusic".equals(normalized) || "youtube".equals(normalized)) {
-                    result = findYouTubeMusicLyrics(track);
-                } else if ("youtubesubtitle".equals(normalized)) {
-                    result = findYouTubeSubtitleLyrics(track);
-                } else {
-                    continue;
+                futures.add(completion.submit(() -> lookupLyricsProvider(
+                        track, provider, priority)));
+                active[i] = true;
+                attempted.add(provider);
+            } catch (java.util.concurrent.RejectedExecutionException rejected) {
+                break;
+            }
+        }
+
+        if (futures.isEmpty()) {
+            return new LyricsLookupReport(null, attempted, 0, 0, 0, 0, false,
+                    Thread.currentThread().isInterrupted());
+        }
+
+        long budget = Math.max(1000L, Math.min(25000L, timeoutMs));
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(budget);
+        int finished = 0;
+        int noMatches = 0;
+        int restricted = 0;
+        int temporaryFailures = 0;
+        int bestPriority = Integer.MAX_VALUE;
+        int bestQuality = 0;
+        LyricsResult best = null;
+        boolean interrupted = false;
+        boolean earlyStop = false;
+
+        try {
+            while (finished < futures.size()) {
+                if (Thread.currentThread().isInterrupted()) {
+                    interrupted = true;
+                    break;
                 }
-                if (result != null && result.hasLyrics()) {
-                    int quality = 1;
-                    if (!result.syncedLyrics.trim().isEmpty()) quality = 2;
-                    for (TimedLine line : result.timedLines) {
-                        if (!line.words.isEmpty()) {
-                            quality = 3;
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0L) break;
+                Future<ProviderAttempt> future = completion.poll(remaining, TimeUnit.NANOSECONDS);
+                if (future == null) break;
+                finished++;
+                try {
+                    ProviderAttempt attempt = future.get();
+                    completed[attempt.priority] = true;
+                    if (attempt.outcome == ProviderOutcome.NO_MATCH) noMatches++;
+                    else if (attempt.outcome == ProviderOutcome.RESTRICTED) restricted++;
+                    else if (attempt.outcome == ProviderOutcome.TEMPORARY) temporaryFailures++;
+                    else if (attempt.outcome == ProviderOutcome.INTERRUPTED) {
+                        if (Thread.currentThread().isInterrupted()) interrupted = true;
+                        else temporaryFailures++;
+                    }
+
+                    if (attempt.result != null && attempt.result.hasLyrics()) {
+                        int quality = lyricsQuality(attempt.result);
+                        if (quality > bestQuality
+                                || (quality == bestQuality && attempt.priority < bestPriority)) {
+                            best = attempt.result;
+                            bestQuality = quality;
+                            bestPriority = attempt.priority;
+                        }
+                    }
+
+                    if (best != null && bestQuality >= 3) {
+                        boolean higherPriorityPending = false;
+                        for (int i = 0; i < bestPriority; i++) {
+                            if (active[i] && !completed[i]) {
+                                higherPriorityPending = true;
+                                break;
+                            }
+                        }
+                        if (!higherPriorityPending) {
+                            earlyStop = true;
                             break;
                         }
                     }
-                    if (quality > bestQuality) {
-                        bestQuality = quality;
-                        bestResult = result;
-                    }
-                    if (quality >= 3) return result;
+                } catch (java.util.concurrent.ExecutionException unexpected) {
+                    temporaryFailures++;
                 }
-            } catch (Exception error) {
-                if (!(error instanceof LyricsException)
-                        || ((LyricsException) error).shouldRetry()) {
-                    lastFailure = error;
-                }
-                // Non-retryable provider authorization failures are treated as a miss.
+            }
+        } catch (InterruptedException cancelled) {
+            interrupted = true;
+            Thread.currentThread().interrupt();
+        } finally {
+            for (Future<ProviderAttempt> future : futures) {
+                if (!future.isDone()) future.cancel(true);
             }
         }
-        if (bestResult != null) return bestResult;
-        if (lastFailure != null) throw lastFailure;
+
+        boolean timedOut = !interrupted && !earlyStop && finished < futures.size()
+                && System.nanoTime() >= deadline;
+        return new LyricsLookupReport(best, attempted, noMatches, restricted,
+                temporaryFailures, finished, timedOut, interrupted);
+    }
+
+    private static ProviderAttempt lookupLyricsProvider(
+            MusicTrack track, String provider, int priority) {
+        if (Thread.currentThread().isInterrupted()) {
+            return new ProviderAttempt(priority, provider, null, ProviderOutcome.INTERRUPTED);
+        }
+        try {
+            LyricsResult result;
+            switch (provider) {
+                case "BetterLyrics":
+                    result = findBetterLyrics(track);
+                    break;
+                case "LRCLIB":
+                    // Multi-provider mode makes one bounded attempt; the standalone retry
+                    // action is a fresh lookup rather than an internal retry storm.
+                    result = findCatalogLyrics(track, true, 1);
+                    break;
+                case "KuGou":
+                    result = findKuGouLyrics(track);
+                    break;
+                case "LyricsPlus":
+                    result = findLyricsPlus(track);
+                    break;
+                case "Paxsenix":
+                    result = findPaxsenixLyrics(track);
+                    break;
+                case "Zemer":
+                    result = findZemerLyrics(track);
+                    break;
+                case "YouTubeMusic":
+                    result = findYouTubeMusicLyrics(track);
+                    break;
+                case "YouTubeSubtitle":
+                    result = findYouTubeSubtitleLyrics(track);
+                    break;
+                default:
+                    result = null;
+                    break;
+            }
+            return new ProviderAttempt(priority, provider, result,
+                    result != null && result.hasLyrics()
+                            ? ProviderOutcome.MATCH : ProviderOutcome.NO_MATCH);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return new ProviderAttempt(priority, provider, null, ProviderOutcome.INTERRUPTED);
+        } catch (LyricsException refusalOrTemporary) {
+            return new ProviderAttempt(priority, provider, null,
+                    refusalOrTemporary.shouldRetry()
+                            ? ProviderOutcome.TEMPORARY : ProviderOutcome.RESTRICTED);
+        } catch (Exception failure) {
+            if (Thread.currentThread().isInterrupted()) {
+                return new ProviderAttempt(priority, provider, null, ProviderOutcome.INTERRUPTED);
+            }
+            return new ProviderAttempt(priority, provider, null, ProviderOutcome.TEMPORARY);
+        }
+    }
+
+    private static int lyricsQuality(LyricsResult result) {
+        if (result == null || !result.hasLyrics()) return 0;
+        if (result.timedLines != null) {
+            for (TimedLine line : result.timedLines) {
+                if (line != null && line.words != null && !line.words.isEmpty()) return 3;
+            }
+        }
+        return result.syncedLyrics.trim().isEmpty() ? 1 : 2;
+    }
+
+    /** Compatibility entry point used by the legacy Auralys lyrics screen. */
+    public static LyricsResult findWithProviders(MusicTrack track, List<String> providerOrder)
+            throws Exception {
+        LyricsLookupReport report = findWithProvidersDetailed(
+                track, providerOrder, DEFAULT_PROVIDER_LOOKUP_BUDGET_MS);
+        if (report.interrupted) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
+        if (report.lyrics != null) return report.lyrics;
+        if (report.allProvidersRestricted()) {
+            throw new LyricsException(403, "Semua provider lirik menolak permintaan ini.", 1000L);
+        }
+        if (report.hasTemporaryFailure()) {
+            throw new IOException("Sebagian provider lirik tidak merespons dalam batas waktu.");
+        }
         return null;
     }
 
@@ -375,8 +594,17 @@ public final class LyricsSource {
             if (candidate == null) continue;
             long id = candidate.optLong("id", -1L);
             String accessKey = candidate.optString("accesskey", "");
+            String candidateTitle = candidate.optString("song",
+                    candidate.optString("title", ""));
+            String candidateArtist = candidate.optString("singer",
+                    candidate.optString("artist", ""));
             long duration = candidate.optLong("duration", 0L);
-            if (id <= 0L || accessKey.trim().isEmpty()) continue;
+            if (id <= 0L || accessKey.trim().isEmpty()
+                    || candidateTitle.trim().isEmpty() || candidateArtist.trim().isEmpty()
+                    || !normalizeLyricsMetadata(candidateTitle)
+                    .equals(normalizeLyricsMetadata(track.title))
+                    || !normalizeLyricsMetadata(candidateArtist)
+                    .equals(normalizeLyricsMetadata(track.artist))) continue;
             long candidateMs = duration > 0L && duration < 10000L ? duration * 1000L : duration;
             long difference = track.durationMs > 0L && candidateMs > 0L
                     ? Math.abs(track.durationMs - candidateMs) : 0L;
@@ -712,10 +940,13 @@ public final class LyricsSource {
     }
 
     private static String fetchZemerResolveBody(String address) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(15000);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(9000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("X-Zemer-Lyrics-Client", "2");
@@ -727,6 +958,10 @@ public final class LyricsSource {
                 throw new LyricsException(status,
                         "Zemer sedang tidak tersedia untuk pencarian lirik.",
                         retryAfterMillis(connection.getHeaderField("Retry-After")));
+            }
+            if (status >= 400 && status < 500) {
+                throw new LyricsException(status,
+                        "Resolver Zemer tidak mengizinkan permintaan ini.", 1000L);
             }
             if (status < 200 || status >= 300) return null;
             InputStream stream = connection.getInputStream();
@@ -942,10 +1177,13 @@ public final class LyricsSource {
     }
 
     private static String fetchZemerZingLyrics(long trackId) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL("https://jewishmusic.fm:8443/graphql").openConnection();
         connection.setRequestMethod("POST");
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(15000);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(9000);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         connection.setRequestProperty("Accept", "application/json");
@@ -1367,14 +1605,20 @@ public final class LyricsSource {
 
     private static String normalizeLyricsMetadata(String value) {
         if (value == null) return "";
-        return value.toLowerCase(Locale.ROOT)
-                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
-                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
-                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+        String normalized = Normalizer.normalize(value, Normalizer.Form.NFKD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", " ")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", " ")
+                .replaceAll("\\s+(feat\\.?|ft\\.?)\\s+.*$", " ");
+        return normalized.replaceAll("[^\\p{L}\\p{N}]+", " ")
                 .trim().replaceAll("\\s+", " ");
     }
 
     private static String fetchExternalLyricsBody(String address) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(8000);
@@ -1393,9 +1637,8 @@ public final class LyricsSource {
                         retryAfterMillis(connection.getHeaderField("Retry-After")));
             }
             if (status >= 400 && status < 500) {
-                // 401/403 and other non-retryable 4xx responses mean this provider is
-                // unavailable for this request; continue to the next configured provider.
-                return null;
+                throw new LyricsException(status,
+                        "Provider lirik tidak mengizinkan permintaan ini.", 1000L);
             }
             if (status < 200 || status >= 300) {
                 throw new IOException("Provider lirik sementara tidak dapat diakses.");
