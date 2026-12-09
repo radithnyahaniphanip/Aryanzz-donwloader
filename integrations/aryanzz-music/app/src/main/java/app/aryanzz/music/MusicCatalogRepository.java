@@ -12,7 +12,8 @@ import java.util.Set;
 
 /**
  * Coordinates provider-specific catalogue queries without owning Android UI state.
- * Every returned result is filtered by MainActivity's native playback gate.
+ * Direct-audio results are verified before native playback; Apple/YouTube catalogue
+ * results remain metadata-only and are resolved separately before entering Media3.
  */
 public final class MusicCatalogRepository {
     private static final String TAG = "ARYANZZMusic";
