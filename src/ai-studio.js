@@ -22,6 +22,7 @@ import {classifyShiroProfileContent,recordShiroProfileViolation,shiroProfileStat
 import {handleWorldChat} from "./ai-world-chat.js";
 import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js";
 import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
+import {shiroNaturalStyleHint} from "./shiro-natural-style.js";
 import {researchLookup} from "./ai-auto-web.js";
 import {tajwidContext} from "./ai-tajwid-text.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -1006,14 +1007,20 @@ export async function handleAIStudio(request,env){
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
    const tierGuide=modelCapabilityGuide(profile,effort,chatEntitlement);
-   const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT+" Tingkat aktif: "+effort.label+". Cocok untuk: "+tierGuide.use+" Batas: "+tierGuide.limit+" Jangan menolak tugas hanya karena tingkatnya rendah; kerjakan sebisanya. Rekomendasikan tingkat lebih tinggi hanya jika relevan dan jangan mengubah pilihan atau menagih otomatis. "+capabilityTaskGuidance(taskText)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
-     " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan. "+SECURITY_POLICY_PROMPT;
    const execution=resolveTierExecutionPlan(profile,effort,chatEntitlement,{quickTask,codeTask,fast:adaptive.id==="fast"});
    const thinking=execution?.thinking||"low";
    const toolUse=canUseExternal(user,membership)&&!deepReview&&!file&&(
     provider==="gemini"&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text)||
     provider==="xai"&&env.XAI_TOOLS_ENABLED==="true"&&/\b(?:cari|telusuri|riset|research|search|berita|terbaru|hari ini|saat ini|sumber|referensi|x\.com|twitter|tweet|di x|jalankan|eksekusi|execute|run code|simulasikan|simulasi kode|hitung dengan python|analisis csv)\b/i.test(text)
    );
+   // "gaya formal/santai" describes register, not the science subject "gaya".
+   // Keep the existing school classifier and all other chat routing unchanged.
+   const styleTask=taskText.replace(/\bgaya\s+(?:(?:sangat|lebih|agak)\s+)?(?:formal|resmi|santai|natural|alami|percakapan|kasual)\b/gi,"");
+   const naturalStyle=shiroNaturalStyleHint({text,taskText,
+    restricted:!!(file||codeTask||securityCommand||verifiedMath||(subject&&schoolSubject(styleTask))||requiresCarefulReview(styleTask)||
+     lookup.searched||suppliedUrl||toolUse||tools.recommendations?.length||localTajwid||dataAnalysis?.ok)});
+   const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT+" Tingkat aktif: "+effort.label+". Cocok untuk: "+tierGuide.use+" Batas: "+tierGuide.limit+" Jangan menolak tugas hanya karena tingkatnya rendah; kerjakan sebisanya. Rekomendasikan tingkat lebih tinggi hanya jika relevan dan jangan mengubah pilihan atau menagih otomatis. "+capabilityTaskGuidance(taskText)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+naturalStyle+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
+     " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan. "+SECURITY_POLICY_PROMPT;
    const boundedSystem=recover=>sharedSystem+(recover?" Jawab ulang secara ringkas dan tuntas dalam 250 kata; hindari tabel panjang dan akhiri dengan kalimat lengkap.":"");
    const bufferedModel=async(recover=false)=>{
     try{return await runFederatedChat(env,deepReview?"ensemble":provider,messages,{
