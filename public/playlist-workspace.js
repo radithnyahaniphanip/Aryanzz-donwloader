@@ -39,20 +39,17 @@ function activate(shouldActivate=true){
   $("aryWorkspaceHeadline").textContent="Jelajahi playlist dan media";
  }else if(modeOn){
   modeOn=false;window.ARYANZZPlaylistMode=false;reset();panel.hidden=true;query.value="";
-  document.body.dataset.aryanzzMediaMode="link";
-  const mediaCard=document.querySelector("#home .v674-download");
-  if(mediaCard)mediaCard.dataset.mode="link";
-  for(const b of [linkTab,titleTab,tab]){
-   b.classList.toggle("active",b===linkTab);
-   b.setAttribute("aria-selected",String(b===linkTab));
-  }
-  $("aryWorkspaceHeadline").textContent="Unduh dari tautan";
+  // Tear down only the playlist. The destination mode controls its own
+  // heading, tab selection and panels; never overwrite Cari judul with Link.
+  delete document.body.dataset.aryanzzMediaMode;
+  tab.classList.remove("active");
+  tab.setAttribute("aria-selected","false");
   $("downloadResult")?.style.removeProperty("display");
  }
 }
 panel.hidden=true;
 tab.addEventListener("click",()=>activate(true));
-for(const button of [linkTab,titleTab])button.addEventListener("click",()=>activate(false));
+for(const button of [linkTab,titleTab])button?.addEventListener("click",()=>activate(false),true);
 // One platform-change listener below handles query and pending request reset.
 async function api(url){
  controller?.abort();const ctl=new AbortController();controller=ctl;
