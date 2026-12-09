@@ -49,7 +49,9 @@ export const periodRankOf=period=>({weekly:1,monthly:2,yearly:3})[period]??0;
 export const profileOf=id=>AI_PROFILES.find(p=>p.id===(MODEL_ALIASES[id]||id))||null;
 export const effortOf=id=>AI_EFFORTS.find(e=>e.id===id)||null;
 export function canUseChatEffort(profile,effort,entitlement={}){
- return canUseProfile(profile,entitlement)&&!!effort&&effort.id!=="basic"&&entitlement.active===true;
+ const creditOnlyBase=entitlement?.creditOnly===true&&profile?.id==="topux";
+ return !!profile&&!!effort&&effort.id!=="basic"&&
+  (canUseProfile(profile,entitlement)||creditOnlyBase);
 }
 export function canUseProfile(profile,entitlement={}){
  if(!profile||entitlement?.active!==true)return false;
@@ -90,19 +92,24 @@ export function priceForAI(profile,effort,kind){
 }
 export function publicAiCatalog(entitlement={active:false,tier:null,period:null}){
  const state=typeof entitlement==="string"?{tier:null,active:false,period:null}:entitlement;
- const featured=state?.active?profileOf(featuredAiProfile(state)):null;
+ const creditOnly=!state?.active&&!state?.testOnly;
+ const featured=state?.active?profileOf(featuredAiProfile(state)):creditOnly?profileOf("topux"):null;
+ const effective=creditOnly?{...state,creditOnly:true}:state;
  const publicModel={
   id:"shiro",name:"Shiro ARYANZZ",
-  minPeriod:featured?(state.period||"weekly"):"weekly",
-  minTier:featured?(state.tier||"starter"):"starter",
-  description:"Satu asisten AI terpadu. Shiro memilih jalur penalaran dan layanan yang tersedia secara otomatis berdasarkan tugas dan hak akses.",
-  unlocked:!!featured,
-  pipeline:featured?"Pemrosesan otomatis melalui layanan yang tersedia":"Membership Shiro diperlukan"
+  minPeriod:creditOnly?"free":featured?(state.period||"weekly"):"weekly",
+  minTier:creditOnly?null:featured?(state.tier||"starter"):"starter",
+  description:creditOnly?
+   "Shiro dapat digunakan tanpa langganan selama saldo ARYANZZ Credits mencukupi.":
+   "Satu asisten AI terpadu. Shiro memilih jalur penalaran dan layanan yang tersedia secara otomatis berdasarkan tugas dan hak akses.",
+  unlocked:!!featured,creditOnly,
+  pipeline:creditOnly?"Akses berbasis Credits · tanpa membership":
+   featured?"Pemrosesan otomatis melalui layanan yang tersedia":"Membership Shiro diperlukan"
  };
- const safeGuide=effort=> {
-  const guide=modelCapabilityGuide(featured,effort,state);
+ const safeGuide=effort=>{
+  const guide=modelCapabilityGuide(featured,effort,effective);
   if(!guide)return null;
-  return {...guide,model:"shiro",minimumPlan:{period:state.period,tier:state.tier}};
+  return {...guide,model:"shiro",minimumPlan:creditOnly?null:{period:state.period,tier:state.tier}};
  };
  return {
   models:[publicModel],
@@ -114,7 +121,8 @@ export function publicAiCatalog(entitlement={active:false,tier:null,period:null}
   costs:featured?AI_EFFORTS.map(e=>({model:"shiro",effort:e.id,
    chat:priceForAI(featured,e,"chat"),image:priceForAI(featured,e,"image"),video:videoCostForEffort(e)})):[],
   access:{period:state?.active?state.period:null,tier:state?.tier||null,
-   featuredModelId:featured?"shiro":null,cumulative:true,requiresMembership:!featured,identity:"Shiro ARYANZZ"}
+   featuredModelId:featured?"shiro":null,cumulative:true,requiresMembership:!featured&&!creditOnly,
+   creditOnly,identity:"Shiro ARYANZZ"}
  };
 }
 // The branded tiers share the real provider models. These budgets are ceilings,
@@ -204,8 +212,8 @@ export function modelCapabilityGuide(profile,effort,entitlement={}){
  return {model:"shiro",effort:effort.id,allowed,use:guide.use,limit:guide.limit,
   nextEffort:guide.next,chatCredits:priceForAI(profile,effort,"chat"),
   outputBudget:requested,codeBudget:tierGenerationBudget(profile,effort,{codeTask:true}),
-  researchPages:researchPageBudget(effort),requiresMembership:true,
-  minimumPlan:{period:profile.minPeriod,tier:profile.minTier},
+  researchPages:researchPageBudget(effort),requiresMembership:entitlement?.creditOnly!==true,
+  minimumPlan:entitlement?.creditOnly===true?null:{period:profile.minPeriod,tier:profile.minTier},
   mediaSeparate:true,providerDependent:true};
 }
 export function tierUpgradeHint(profile,effort,entitlement){

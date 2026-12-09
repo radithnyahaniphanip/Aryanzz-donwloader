@@ -8,11 +8,14 @@ assert.equal(profileOf("ary22"),null,"No free ARYANZZ 2.2 profile remains.");
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false}),false);
 assert.equal(canUseChatEffort(profileOf("topux"),effortOf("medium"),{active:true,period:"weekly",tier:"starter"}),true);
 assert.deepEqual(["low","medium","high","extreme","hard-extreme","ultra-extreme","astra-max"].map(id=>effortOf(id)?.levelPercent),[80,100,150,200,250,300,400]);
-assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
+assert.ok(server.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:autoEffort.id})'));
+assert.ok(server.includes("chatEntitlementFor(membership)"));
+assert.equal(canUseChatEffort(profileOf("topux"),effortOf("low"),{active:false,creditOnly:true}),true,
+ "Shiro chat can use the internal profile when the request is explicitly credit-only.");
 assert.ok(server.includes('if(await visibleAiCredits(db,user,membership)>=cost&&cost>0)'));
 assert.ok(server.includes('reserveAiRequest(db,user,membership,cost,"chat"'));
 assert.ok(server.includes("AI_CREDITS_REQUIRED"));
 assert.ok(!server.includes("reserveFreeMessage(db,user.id)"));
 assert.ok(!client.includes("Dasar gratis")&&!client.includes("basicFree"));
-assert.ok(client.includes("const allowed=membership.active&&effort.unlocked!==false"));
-console.log("PASS Shiro membership gate, no free AI or rolling quota, and selectable 60–100% reasoning levels");
+assert.ok(client.includes("const allowed=effort.unlocked!==false;"));
+console.log("PASS Shiro credit-only chat, no unmetered AI or rolling quota, and selectable seven reasoning levels");
