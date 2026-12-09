@@ -164,3 +164,12 @@ for (const action of ["click","enter","ordinary","edited","composing"]) {
   assert.equal(fixture.calls.at(-1)[1],fixture.button);
   assert.equal(fixture.calls.length,(action === "click" || action === "enter") ? 2 : 1);
 }
+
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row\{grid-template-columns:minmax\(0,1fr\) 44px auto!important\}/,
+  "the permalink row must reserve a clear-button track before any URL is entered");
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>#url\{grid-area:1\/1\}/);
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>\[data-clear-input="url"\]\{grid-area:1\/2;/);
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>#analyze\{grid-area:1\/3\}/,
+  "Periksa must stay in column three both before and after clear is revealed");
+assert.match(downloaderRefresh, /#home #analyze:hover\{filter:brightness\(1\.1\)\}/,
+  "Periksa hover must not move its pointer target");
