@@ -26,6 +26,22 @@ for(const patch of [{height:360},{mimeType:"video/webm"},{bytes:1},{sha256:"bad"
  Object.assign(bad.results[0].formats[0],patch);
  assert.equal(normalize(bad),null);
 }
+const [earthMatches,earthNormalize]=runInNewContext(ui.slice(start,end)+"\n[exactEarthriseVideo,normalizeEarthriseManifest]",sandbox);
+const {searchCuratedVideos:lookupEarthrise}=await import("../src/curated-open-video.js");
+const earthPayload=await lookupEarthrise(new Request("https://aryanzz.test/api/open-video/search?q=klip+earthrise+nasa")).json();
+assert.equal(earthMatches("Klip Earthrise NASA","video","all"),true);
+assert.equal(earthMatches("Earthrise NASA Clip","video","all"),true);
+for(const [q,type,platform] of [["Earthrise","video","all"],["Earthrise full movie","video","all"],
+ ["Earthrise NASA Clip","audio","all"],["Earthrise NASA Clip","video","youtube"]])
+ assert.equal(earthMatches(q,type,platform),false);
+assert.deepEqual(Array.from(earthNormalize(earthPayload).keys()),[360,720,1080,2160]);
+for(const patch of [{height:180},{height:480},{height:4320},{audioCodec:"aac"},{audioChannels:2},
+ {bytes:15903699},{sha256:"1".repeat(64)},{downloadUrl:"https://svs.gsfc.nasa.gov/not-the-pinned-file"}]){
+ const bad=structuredClone(earthPayload);
+ Object.assign(bad.results[0].formats[0],patch);
+ assert.equal(earthNormalize(bad),null);
+}
+assert.ok(ui.includes("tanpa audio. Bukan film lengkap.")&&ui.includes("Tidak ada dukungan atau afiliasi NASA."));
 assert.ok(ui.includes('response.headers.get("x-aryanzz-media-verification")!=="sha256-original"'));
 assert.ok(ui.includes('if(digest!==f.sha256)'));
 assert.ok(ui.includes('Math.min(99,Math.floor(offset/f.bytes*100))'));
