@@ -6,7 +6,7 @@ const read = name => readFileSync(new URL(name, root), "utf8");
 const repository = read("MusicCatalogRepository.java");
 const capabilities = read("ProviderPlaybackRegistry.java");
 const matcher = read("MusicProviderFallbackMatcher.java");
-const tests = read("../../../test/java/app/aryanzz/music/MusicProviderFallbackMatcherTest.java");
+const tests = readFileSync(new URL("../app/src/test/java/app/aryanzz/music/MusicProviderFallbackMatcherTest.java", import.meta.url), "utf8");
 const main = read("MainActivity.java");
 
 const providerIds = [
