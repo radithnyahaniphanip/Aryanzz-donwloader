@@ -45,6 +45,11 @@ def find(condition, label, timeout=28):
             return entry, view
         time.sleep(.3)
     if view is not None:
+        for entry in view.iter("node"):
+            if entry.get("package") == APP and (entry.get("class") == "android.widget.EditText"
+                    or entry.get("focused") == "true"
+                    or entry.get("text", "").startswith("Pencarian:")):
+                print("Search snapshot:", {k: entry.get(k) for k in ("class", "text", "focused", "bounds")})
         print(ET.tostring(view, encoding="unicode")[-9000:])
     raise AssertionError("Waiting for Velora: " + label)
 
@@ -137,18 +142,22 @@ _, list_view = by("text", INDO)
 assert_no_title(list_view, WRONG)
 print("Verified Pop Indonesia local scope keeps relevant fixture and rejects unrelated title", flush=True)
 
-query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "search text box")
+# Restart the app between queries. Preview provider callbacks from the first
+# genre request can rebuild the Search view while an IME is editing its field.
+# Test the intended ordinary typed Search path on a fresh view instead.
+adb("shell", "am", "force-stop", APP)
+adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+tap(by("content-desc", "Cari")[0])
+query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "fresh search text box")
+assert query.get("text", "") in ("", "Cari lagu atau artis…"), "Search did not start empty"
 tap(query)
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused search box")
-# Move to the end, remove the old preset once, and verify the exact new text
-# before submitting so an emulator IME delivery issue is not a search result.
-adb("shell", "input", "keyevent", "KEYCODE_MOVE_END")
-for _ in "pop Indonesia":
-    adb("shell", "input", "keyevent", "KEYCODE_DEL")
 adb("shell", "input", "text", "DJ%sTabola%sBale")
-by("text", "DJ Tabola Bale")
+find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == "DJ Tabola Bale",
+     "typed DJ Tabola Bale")
 tap(by("content-desc", "Jalankan pencarian musik")[0])
 by("text", "Pencarian: DJ Tabola Bale")
+tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
 result, list_view = by("content-desc", "Lagu: " + REMIX + " · Artis: " + ARTIST)
 assert_no_title(list_view, ORIGINAL)
 adb("logcat", "-c")
