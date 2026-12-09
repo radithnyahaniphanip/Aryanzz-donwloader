@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Velora open-catalog Android acceptance using CC BY 4.0 Wikimedia Commons audio."""
+"""Velora open-catalog Android acceptance with actual authorized audio."""
 
 import os
 import re
@@ -14,6 +14,17 @@ ARTIST = "RTB45"
 LICENSE = "CC BY 4.0"
 PROVIDER = "Wikimedia Commons"
 STREAM_ID = "wikimedia_commons:commons-121870274"
+QUERY = TITLE
+CASE = os.environ.get("VELORA_OPEN_QA_CASE", "")
+if CASE == "gamelan":
+    # Alias cannot be trusted as a fallback title search; check the exact immutable ID.
+    QUERY = "Gamelan Yogyakarta"
+elif CASE == "samba":
+    TITLE = QUERY = "Samba par ici"
+    ARTIST = "Rebonnat Mostha"
+    LICENSE = "CC BY-SA 3.0"
+    PROVIDER = "jamendo"
+    STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 
 def adb(*args, payload=None, timeout=25):
@@ -76,7 +87,7 @@ def check_playing():
             break
         time.sleep(.5)
     else:
-        raise AssertionError("Exact CC BY recording was not ready in Media3:\n" + log[-3500:])
+        raise AssertionError("Exact open recording was not ready in Media3:\n" + log[-3500:])
     # Pause causes Android to publish an up-to-date position rather than the
     # last snapshot emitted at PLAYING. This is the actual Commons stream.
     time.sleep(2)
@@ -86,13 +97,13 @@ def check_playing():
     while time.monotonic() < deadline:
         state, position = media_sample()
         if state in ("PAUSED(2)", "2") and position >= 500:
-            print("Verified exact public CC BY recording played to", position, "ms in Velora", flush=True)
+            print("Verified exact open recording", STREAM_ID, "played to", position, "ms in Velora", flush=True)
             return
         if not sent_fallback and time.monotonic() > deadline - 8:
             adb("shell", "input", "keyevent", "127")
             sent_fallback = True
         time.sleep(.5)
-    raise AssertionError("Official Commons recording had no advancing app MediaSession playback")
+    raise AssertionError("Exact authorized recording had no advancing app MediaSession playback")
 
 adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
 adb("shell", "am", "force-stop", APP)
@@ -101,9 +112,9 @@ tap(by("content-desc", "Cari")[0])
 query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
 tap(query)
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
-adb("shell", "input", "text", TITLE.replace(" ", "%s"))
-find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == TITLE,
-     "exact typed Wikimedia recording title")
+adb("shell", "input", "text", QUERY.replace(" ", "%s"))
+find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
+     "exact typed recording title or curated alias")
 tap(by("content-desc", "Jalankan pencarian musik")[0])
 toggle, _ = by("content-desc", SCOPE)
 assert toggle.get("selected") != "true", "Open-license scope must default to off"
@@ -114,7 +125,7 @@ def exact_licensed_row(node):
     return description == (f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
 
 try:
-    result, view = find(exact_licensed_row, "exact Wikimedia title + artist + license + source", timeout=60)
+    result, view = find(exact_licensed_row, "exact curated title + artist + license + source", timeout=60)
 except AssertionError:
     print(adb("logcat", "-d", "-s", "Auralys:V").decode(errors="replace")[-12000:], flush=True)
     raise

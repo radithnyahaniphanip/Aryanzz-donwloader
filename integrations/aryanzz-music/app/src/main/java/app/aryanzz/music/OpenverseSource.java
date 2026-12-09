@@ -53,6 +53,18 @@ public final class OpenverseSource {
             address += "&source=" + URLEncoder.encode(cleanSource, StandardCharsets.UTF_8.name());
         }
 
+        return parseResults(fetchJson(address), safeLimit);
+    }
+
+    static List<MusicTrack> findById(String id) throws Exception {
+        if (id == null || !id.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"))
+            return new ArrayList<>();
+        JSONObject item = new JSONObject(fetchJson(SEARCH_ENDPOINT + id + "/"));
+        if (!id.equals(item.optString("id", ""))) return new ArrayList<>();
+        return parseResults(new JSONObject().put("results", new JSONArray().put(item)).toString(), 1);
+    }
+
+    private static String fetchJson(String address) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
@@ -83,7 +95,7 @@ public final class OpenverseSource {
                 throw new IllegalStateException("Openverse returned HTTP " + status);
             }
 
-            return parseResults(body.toString(), safeLimit);
+            return body.toString();
         } finally {
             connection.disconnect();
         }
