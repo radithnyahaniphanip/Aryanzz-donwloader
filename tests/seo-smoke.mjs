@@ -137,7 +137,7 @@ assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("
 assert.ok(youtubePrivacy.includes("Iklan YouTube dapat ditampilkan oleh pemutar resmi"), "ARYANZZ Tube privacy policy must be transparent that official YouTube ads may appear");
 assert.ok(youtubePrivacy.includes('href="/">'), "ARYANZZ Tube privacy policy must return to the main ARYANZZ site, not a public app page");
 assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Music page must not advertise a third-party APK");
-assert.match(title(musicPrivacy), /Kebijakan Privasi · ARYANZZ Music/i);
+assert.match(title(musicPrivacy), /Kebijakan Privasi · Auralys Music/i);
 assert.equal((musicPrivacy.match(/<h1\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
 assert.ok(musicPrivacy.includes("LRCLIB") && musicPrivacy.includes("Audius") && musicPrivacy.includes("Openverse"));
 assert.ok(musicPrivacy.includes("tidak meminta izin kamera, kontak, lokasi")

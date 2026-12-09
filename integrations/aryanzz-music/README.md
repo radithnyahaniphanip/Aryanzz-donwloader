@@ -68,7 +68,7 @@ This is an incremental boundary, not a completed architecture rewrite. Search re
 
 ## Android project
 
-- Application ID: `app.aryanzz.tube` (preserved to support in-place updates from the existing Auralys Tube installation).
+- Application ID: `app.aryanzz.tube` (preserved to support in-place updates from the existing ARYANZZ Tube installation).
 - Namespace: `app.aryanzz.music`.
 - Native playback engine: AndroidX Media3 ExoPlayer, MediaSessionService and the HLS module for compatible audio playlists.
 - Search providers are adapters, not embedded catalogues. A provider enters playable results only when its API supplies a real HTTPS audio/listen URL supported by Media3.

@@ -25,7 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * YouTube Music metadata-only discovery adapter for ARYANZZ Music.
+ * YouTube Music metadata-only discovery adapter for Auralys.
  *
  * Search and browse metadata are best-effort. This class never creates a
  * playable stream, opens a provider player, or extracts audio. YouTube Music

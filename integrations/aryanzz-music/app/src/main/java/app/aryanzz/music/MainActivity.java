@@ -1795,7 +1795,7 @@ public final class MainActivity extends ComponentActivity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/json");
         intent.putExtra(Intent.EXTRA_TITLE,
-                "aryanzz-music-backup-" + System.currentTimeMillis() + ".json");
+                "auralys-backup-" + System.currentTimeMillis() + ".json");
         backupExportLauncher.launch(intent);
     }
 
@@ -4919,7 +4919,7 @@ public final class MainActivity extends ComponentActivity {
                             : finalFailure.getMessage();
                     new AlertDialog.Builder(this)
                             .setTitle("Lirik belum ditemukan")
-                            .setMessage(detail + "\n\nARYANZZ tidak akan menampilkan lirik dari lagu lain yang hanya mirip judulnya.")
+                            .setMessage(detail + "\n\nAuralys tidak akan menampilkan lirik dari lagu lain yang hanya mirip judulnya.")
                             .setPositiveButton("Coba AI Lyrics", (dialog, which) ->
                                     requestAiLyricsFallback(track))
                             .setNegativeButton("Tulis manual", (dialog, which) ->

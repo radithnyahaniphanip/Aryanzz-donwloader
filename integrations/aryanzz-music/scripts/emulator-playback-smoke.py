@@ -146,7 +146,7 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
 
 def recover_launcher_anr():
-    # The launcher can stall independently while ARYANZZ Music remains visible.
+    # The launcher can stall independently while Auralys remains visible.
     # Dismiss only the system "Wait" dialog; do not relaunch the healthy Activity,
     # because repeatedly starting it can recreate the launcher ANR during UI QA.
     root = dump_ui()
@@ -425,7 +425,7 @@ if not search_playing:
 with open(ARTIFACTS / "aryanzz-music-playing.png", "wb") as image_file:
     subprocess.run(["adb", "exec-out", "screencap", "-p"], stdout=image_file,
                    stderr=subprocess.DEVNULL, timeout=30)
-pass_message = "PASS ARYANZZ Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position."
+pass_message = "PASS Auralys Music in-app Audius catalogue search: the exact title/artist result reached PLAYING with an advancing MediaSession position."
 STATUS_FILE.write_text(pass_message + "\n", encoding="utf-8")
 print(pass_message)
 
