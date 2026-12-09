@@ -39,30 +39,35 @@ function list(value){
   return Array.isArray(value)?value:typeof value==="string"?[value]:[];
 }
 
-async function boundedArchiveJson(url, fetcher, signal, byteLimit) {
-  if(signal.aborted)return null;
-  const response=await fetcher(url.href,{
+async function boundedArchiveJson(url, fetcher, signal, byteLimit, report=()=>{}) {
+  const abortStatus=()=>signal.reason?.name==="TimeoutError"?"timeout":"aborted";
+  if(signal.aborted){report(abortStatus());return null;}
+  let response;
+  try{response=await fetcher(url.href,{
     signal,redirect:"error",credentials:"omit",
     headers:{accept:"application/json","user-agent":"ARYANZZ open catalog / public LibriVox discovery"}
-  });
+  });}catch{report(signal.aborted?abortStatus():"network-error");return null;}
   if(!response.ok||!/^application\/(?:json|[^;]+\+json)(?:;|$)/i.test(response.headers.get("content-type")||"")||
     Number(response.headers.get("content-length"))>byteLimit||!response.body?.getReader){
     await response.body?.cancel().catch(()=>{});
+    report(response.ok?"invalid-response":"http-"+response.status);
     return null;
   }
   const reader=response.body.getReader(), decoder=new TextDecoder("utf-8",{fatal:true});
   let count=0, value="";
   try{
     for(;;){
-      if(signal.aborted){await reader.cancel().catch(()=>{});return null;}
+      if(signal.aborted){await reader.cancel().catch(()=>{});report(abortStatus());return null;}
       const {done,value:chunk}=await reader.read();
       if(done)break;
       count+=chunk.byteLength;
-      if(count>byteLimit){await reader.cancel().catch(()=>{});return null;}
+      if(count>byteLimit){await reader.cancel().catch(()=>{});report("oversize-response");return null;}
       value+=decoder.decode(chunk,{stream:true});
     }
-    return JSON.parse(value+decoder.decode());
-  }catch{await reader.cancel().catch(()=>{});return null;}
+    const json=JSON.parse(value+decoder.decode());
+    report("ok");
+    return json;
+  }catch{await reader.cancel().catch(()=>{});report(signal.aborted?abortStatus():"invalid-response");return null;}
   finally{reader.releaseLock();}
 }
 
@@ -99,12 +104,14 @@ function sourceFromItem(details,id,queryWords){
 }
 
 /** Opt-in title search; no pooling of commercial/protected results or unvetted video collections. */
-export async function searchOpenTitleMedia(query, kind, {fetcher=fetch,signal}={}){
+export async function searchOpenTitleMedia(query, kind, {fetcher=fetch,signal,dedicated=false,onProviderState=()=>{}}={}){
   const queryWords=[...new Set(words(query))];
   if(kind!=="audio"||!queryWords.length||queryWords.join("").length<3||signal?.aborted)return [];
-  const total=AbortSignal.timeout(8500);
+  // The explicit source picker has a dedicated 16-second total budget.
+  // All-platform search retains its shorter, opt-in LibriVox budget.
+  const total=AbortSignal.timeout(dedicated?16000:8500);
   const master=signal?AbortSignal.any([signal,total]):total;
-  const searchSignal=AbortSignal.any([master,AbortSignal.timeout(4800)]);
+  const searchSignal=AbortSignal.any([master,AbortSignal.timeout(dedicated?9500:4800)]);
   const url=new URL("/advancedsearch.php",archiveOrigin);
   const clauses=queryWords.map(word=>'title:"'+word+'"').join(" AND ");
   url.searchParams.set("q","collection:librivoxaudio AND mediatype:audio AND "+clauses);
@@ -113,20 +120,23 @@ export async function searchOpenTitleMedia(query, kind, {fetcher=fetch,signal}={
   url.searchParams.set("page","1");
   url.searchParams.set("output","json");
   try{
-    const response=await boundedArchiveJson(url,fetcher,searchSignal,32*1024);
-    if(master.aborted)return [];
+    const response=await boundedArchiveJson(url,fetcher,searchSignal,32*1024,state=>onProviderState("search-"+state));
+    if(master.aborted||!response)return [];
     const docs=Array.isArray(response?.response?.docs)?response.response.docs:[];
     const ids=[...new Set(docs.slice(0,browseLimit).map(doc=>doc?.identifier)
       .filter(id=>typeof id==="string"&&safeItem.test(id)))].slice(0,lookupLimit);
+    if(!ids.length){onProviderState("search-no-match");return [];}
+    const metadataStates=[];
     const results=await Promise.all(ids.map(async id=>{
       try{
-        const itemSignal=AbortSignal.any([master,AbortSignal.timeout(4500)]);
+        const itemSignal=AbortSignal.any([master,AbortSignal.timeout(dedicated?6500:4500)]);
         const info=await boundedArchiveJson(new URL("/metadata/"+encodeURIComponent(id),archiveOrigin),
-          fetcher,itemSignal,metadataLimit);
+          fetcher,itemSignal,metadataLimit,state=>metadataStates.push(state));
         return sourceFromItem(info,id,queryWords);
       }catch{return null;}
     }));
     const permitted=master.aborted?[]:results.filter(Boolean);
+    onProviderState(permitted.length?"eligible":(metadataStates.includes("ok")?"metadata-no-eligible-original":"metadata-"+(metadataStates[0]||"unavailable")));
     if(fetcher===fetch)permitted.forEach(rememberOriginal);
     return permitted;
   }catch{return [];}

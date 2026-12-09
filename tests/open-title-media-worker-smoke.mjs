@@ -74,7 +74,9 @@ const post=(path,body)=>call(path,{
 try{
   const search=await post("/api/social/search",{platform:"internetarchive",query:"Authorized Fixture LibriVox",mediaType:"audio"});
   assert.equal(search.status,200,await search.clone().text());
-  const [result]=(await search.json()).results;
+  const searchBody=await search.json();
+  assert.equal(searchBody.providerState,"eligible");
+  const [result]=searchBody.results;
   assert.equal(result.url,source);
   assert.equal(result.mediaUrl,undefined,"Unchecked media URL should not be an actionable title row value.");
   assert.equal(result.downloadAuthorized,true);

@@ -1965,13 +1965,14 @@ async function searchSocial(request,env={}){
   const archiveSelected=desiredMode==="audio"&&canonicalPlatform==="internetarchive";
   const librivoxAll=desiredMode==="audio"&&platform==="all"&&/\blibrivox\b/i.test(query);
   if(archiveSelected||librivoxAll){
-    const permitted=await searchOpenTitleMedia(query,desiredMode,{signal:request.signal});
+    let providerState="unavailable";
+    const permitted=await searchOpenTitleMedia(query,desiredMode,{signal:request.signal,dedicated:archiveSelected,onProviderState:state=>{providerState=state;}});
     if(archiveSelected||permitted.length){
       const results=permitted.map(({mediaUrl,bytes,...result})=>({...result,mediaMode:"audio",channel:"LibriVox",
         searchOnly:true,downloadAuthorized:true,verified:false,searchProvider:"Internet Archive LibriVox"}));
       return json({ok:true,platform,query,mediaType:desiredMode,results,candidateCount:results.length,
         verifiedCount:0,searchOnlyCount:results.length,unavailableCount:0,searchScope:"librivox-open-original",
-        verification:"rights-on-search-bytes-on-selection"});
+        verification:"rights-on-search-bytes-on-selection",...(archiveSelected?{providerState}:{})});
     }
   }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
@@ -2180,7 +2181,8 @@ async function searchSocial(request,env={}){
       youtubeFallbackCandidateCount=youtubeFallbackCandidates.length;
     }
     const platformScopedCandidates=platform==="all"
-      ?candidates.filter(item=>{const id=platformIdForUrl(item.url);return id!=="internetarchive"&&platformSupportsSearchMode(id,desiredMode);})
+      ?candidates.filter(item=>platformSupportsSearchMode(platformIdForUrl(item.url),desiredMode))
+        .filter(item=>platformIdForUrl(item.url)!=="internetarchive")
       :candidates.filter(item=>{
         const itemPlatform=platformIdForUrl(item.url);
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode);
