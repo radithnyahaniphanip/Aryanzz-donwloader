@@ -136,6 +136,11 @@ adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml
 seed()
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
+# The worldwide presets must be visible in the real Android search screen.
+by("text", "K-Pop")
+by("text", "Afrobeats")
+by("text", "Bollywood / Hindi")
+by("text", "Global DJ Set")
 tap(by("text", "Pop Indonesia")[0])
 tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
 _, list_view = by("text", INDO)
