@@ -126,7 +126,8 @@ const setMode=v=>{
  persistPlatformSession();
 };
 a?.addEventListener("click",()=>{setMode("link");renderPlatformPage(platformPage)});
-b?.addEventListener("click",()=>{setMode("title");updateSearchHelp();renderPlatformPage(platformPage)});
+const selectTitleMode=()=>{setMode("title");updateSearchHelp();renderPlatformPage(platformPage)};
+b?.addEventListener("click",selectTitleMode);
 
 const setPlatform=(id,options={})=>{
  const next=(id==="all"||platforms[id])?id:"youtube";
@@ -941,6 +942,15 @@ window.aryanzzFindAudioByTitle=(query,platform=selected)=>{
  updateSearchHelp();go();
 };
 $("titleSearchBtn")?.addEventListener("click",go);searchInput?.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();go()}});
+// Finish setup before consuming a single tap buffered while the deferred script loaded.
+if(b){
+ const pending=b.dataset.pendingActivation==="true";
+ b.dataset.controlReady="true";
+ delete b.dataset.pendingActivation;
+ const earlyStatus=$("aryTitleActivationStatus");
+ if(earlyStatus){earlyStatus.hidden=true;earlyStatus.textContent="";}
+ if(pending)selectTitleMode();
+}
 }
 
 initSearch();
