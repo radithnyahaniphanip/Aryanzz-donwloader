@@ -30,7 +30,7 @@ const earthrise=Object.freeze({
   license:"Public domain (NASA SVS)",licenseUrl:earthrisePolicy,attributionUrl:earthriseSource,sourceUrl:earthriseSource,
   durationSeconds:20.033333,audioCodec:null,audioChannels:0,
   aliases:new Set(["earthrise in 4k spacecraft window reflection clip","earthrise spacecraft window reflection",
-    "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa"]),
+    "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa","klip earthrise nasa","earthrise nasa clip"]),
   assets:earthriseAssets,
   outputName:height=>"earthrise-window-reflection-"+height+"p.mp4",
   source:height=>"https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/refl_"+height+"p30.mp4"
