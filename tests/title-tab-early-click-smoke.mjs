@@ -1,0 +1,86 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+
+const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
+const html=read("public/index.html"),controller=read("public/v674.js");
+const markup=html.match(/<script id="aryTitleEarlyActivation">([\s\S]*?)<\/script>/)?.[1];
+const finish=controller.match(/if\(b\)\{\s*const pending=b\.dataset\.pendingActivation[\s\S]*?\n\}/)?.[0];
+assert.ok(markup&&finish,"Early input and controller handoff must both exist");
+assert.ok(html.indexOf('id="aryTitleEarlyActivation"')<html.indexOf('<script src="/v674.js?'));
+assert.ok(controller.indexOf('b?.addEventListener("click",selectTitleMode)')<controller.indexOf(finish));
+for(const via of ["touch","mouse","keyboard"]){
+ for(const later of [null,"downloadLinkMode","downloadPlaylistMode"]){
+  const pendingListeners=new Map(),b={dataset:{},parentElement:{addEventListener:(k,fn)=>pendingListeners.set(k,fn)}};
+  const status={hidden:true,textContent:""};
+  const $=id=>id==="downloadTitleMode"?b:id==="aryTitleActivationStatus"?status:null;
+  runInNewContext(markup,{document:{getElementById:$}});
+  const click=id=>pendingListeners.get("click")({target:{closest:()=>({id})},pointerType:via});
+  click("downloadTitleMode");
+  assert.equal(b.dataset.pendingActivation,"true");
+  assert.equal(status.hidden,false);
+  // Repeating the same action before readiness still activates the mode once.
+  click("downloadTitleMode");if(later)click(later);
+  let activations=0;
+  runInNewContext(finish,{b,$,selectTitleMode:()=>{activations++}});
+  assert.equal(activations,later?0:1);
+  assert.equal(b.dataset.pendingActivation,undefined);
+  assert.equal(b.dataset.controlReady,"true");
+  assert.equal(status.hidden,true);
+  click("downloadTitleMode");
+  assert.equal(b.dataset.pendingActivation,undefined);
+ }
+}
+console.log("PASS: early title input is consumed once after readiness; later Link/Playlist cancels stale input.");
+
+if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
+ // Test-only, offline routing. Supply an existing Playwright installation and Chromium
+ // binary; the fixture holds the controller resource until after the trusted event.
+ const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT);
+ const path=await import("node:path"), fs=await import("node:fs");
+ const {fileURLToPath}=await import("node:url");
+ const assets=fileURLToPath(new URL("../public/",import.meta.url));
+ const browser=await chromium.launch({executablePath:process.env.ARYANZZ_TAP_CHROME||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{
+  for(const via of ["touch","mouse","keyboard"]){
+   const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:via==="touch",hasTouch:via==="touch",serviceWorkers:"block"});
+   try{
+    const page=await ctx.newPage(),events=[];
+    await page.exposeBinding("aryanzzFirstTapTest",(_,ev)=>events.push(ev));
+    await page.addInitScript(()=>document.addEventListener("click",e=>{
+     if(e.target?.closest("#downloadTitleMode"))window.aryanzzFirstTapTest({trusted:e.isTrusted,pointer:e.pointerType});
+    },true));
+    let release;
+    const gate=new Promise(resolve=>release=resolve);
+    await ctx.route("**/*",async route=>{
+     const url=new URL(route.request().url());
+     if(url.hostname!=="fixture.aryanzz.test")return route.abort();
+     if(url.pathname==="/v674.js")await gate;
+     const file=path.join(assets,url.pathname==="/"?"index.html":url.pathname);
+     if(fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
+     return route.fulfill({status:404,contentType:"application/json",body:"{}"});
+    });
+    try{
+     await page.goto("https://fixture.aryanzz.test/",{waitUntil:"commit"});
+     const title=page.locator("#downloadTitleMode");
+     assert.equal(await title.getAttribute("aria-selected"),"false");
+     assert.equal(await page.evaluate(()=>typeof window.aryanzzFindAudioByTitle),"undefined");
+     if(via==="touch")await title.tap({timeout:8000});
+     else if(via==="mouse")await title.click({timeout:8000});
+     else await title.press("Enter",{timeout:8000});
+     assert.equal(await title.getAttribute("data-pending-activation"),"true");
+     assert.equal(await title.getAttribute("aria-selected"),"false");
+     assert.equal(await page.locator("#aryTitleActivationStatus").textContent(),"Menyiapkan Cari judul…");
+    }finally{release();}
+    await page.waitForFunction(()=>document.querySelector("#downloadTitleMode").getAttribute("aria-selected")==="true");
+    assert.equal(await page.locator("#titleModePanel").isVisible(),true);
+    assert.equal(await page.locator("#aryWorkspaceHeadline").textContent(),"Cari media dari judul");
+    assert.equal(await page.locator("#aryTitleActivationStatus").isVisible(),false);
+    assert.equal(events.length,1,"No second or synthetic click is needed");
+    assert.equal(events[0].trusted,true);
+    if(via!=="keyboard")assert.equal(events[0].pointer,via);
+    console.log("PASS real Chromium delayed-controller "+via);
+   }finally{await ctx.close();}
+  }
+ }finally{await browser.close();}
+}
