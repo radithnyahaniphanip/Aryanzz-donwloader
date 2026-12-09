@@ -78,7 +78,7 @@ def check_playing():
     else:
         raise AssertionError("Exact CC BY recording was not ready in Media3:\n" + log[-3500:])
     # Pause causes Android to publish an up-to-date position rather than the
-    # last snapshot emitted at PLAYING. This is the actual played WAV.
+    # last snapshot emitted at PLAYING. This is the actual Commons stream.
     time.sleep(2)
     adb("shell", "cmd", "media_session", "dispatch", "pause")
     deadline = time.monotonic() + 12
@@ -113,7 +113,11 @@ def exact_licensed_row(node):
     description = node.get("content-desc", "")
     return description == (f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
 
-result, view = find(exact_licensed_row, "exact Wikimedia title + artist + license + source", timeout=60)
+try:
+    result, view = find(exact_licensed_row, "exact Wikimedia title + artist + license + source", timeout=60)
+except AssertionError:
+    print(adb("logcat", "-d", "-s", "Auralys:V").decode(errors="replace")[-12000:], flush=True)
+    raise
 assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
            and node.get("bounds", "") not in ("", "[0,0][0,0]") for node in view.iter("node")), \
        "Verified attribution must be visible, not merely in accessibility metadata"
