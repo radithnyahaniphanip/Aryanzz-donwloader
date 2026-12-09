@@ -427,8 +427,8 @@ assert.ok(main.includes("MusicAudioUrlVerifier.filterVerified(incoming)")
   "Search, trending, DJ/remix shelves and chart-to-track resolution must verify the actual audio endpoint before presenting or starting a result.");
 assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
-assert.ok(main.includes("completedSources[0] >= 8"));
-assert.ok(main.includes("completedSources[0] >= 8 && searchResults.isEmpty()"));
+assert.ok(main.includes("completedSources[0] >= 10"));
+assert.ok(main.includes("completedSources[0] >= 10 && searchResults.isEmpty()"));
 assert.ok(main.includes("Audio yang bisa diputar di Auralys"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
@@ -504,7 +504,7 @@ assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(main.includes("completedSources.incrementAndGet() >= 3"));
 assert.ok(!main.includes("YouTubeMusicSource.trending()"));
 assert.ok(!main.includes('serifText("Album & playlist"'));
-assert.ok(main.includes("Mencari audio yang bisa diputar dan versi DJ/remix…"));
+assert.ok(main.includes("Mencari audio, katalog, album, artis, dan playlist…"));
 assert.ok(main.includes("Mencari stream audio yang cocok di dalam Auralys"));
 assert.ok(main.includes("Stream audio yang sah untuk lagu ini belum ditemukan di sumber Auralys."));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
@@ -904,7 +904,7 @@ assert.ok(openverse.includes('String artwork = secureUrl(item.optString("thumbna
   && openverse.includes('"https".equalsIgnoreCase(parsed.getProtocol())'),
   "Openverse cover URLs must be normalized and HTTPS-only before they reach the artwork loader.");
 assert.ok(main.includes("metadata saja · ketuk untuk mencari stream")
-  && main.includes("resolveShazamChartTrack(track)")
+  && main.includes("resolveCatalogTrack(track)")
   && !main.includes("Intent.ACTION_VIEW"),
   "Shazam chart discovery may remain metadata-only, but selection resolves only to native audio inside Auralys.");
 assert.ok(main.includes("getResponseCode()"));
