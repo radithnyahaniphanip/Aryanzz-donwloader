@@ -1287,7 +1287,7 @@ public final class MainActivity extends ComponentActivity {
         query.setInputType(InputType.TYPE_CLASS_TEXT);
         if (BuildConfig.VELORA_STANDALONE) {
             activeVeloraSearchInput = query;
-            query.setOnFocusChangeListener((view, focused) -> {
+            query.setOnFocusChangeListener((fieldView, focused) -> {
                 if (focused || !veloraSearchRenderDeferred) return;
                 main.post(() -> {
                     if (!veloraSearchRenderDeferred || activeVeloraSearchInput != query
