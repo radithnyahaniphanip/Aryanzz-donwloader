@@ -98,7 +98,7 @@ public final class MusicCatalogRepository {
         boolean[] completed = new boolean[FALLBACK_PROVIDERS.size()];
 
         for (int i = 0; i < FALLBACK_PROVIDERS.size(); i++) {
-            if (Thread.currentThread().isInterrupted()) return null;
+            if (Thread.currentThread().isInterrupted()) break;
             FallbackProvider provider = FALLBACK_PROVIDERS.get(i);
             if (provider.id.equals(original.source)) continue;
             ProviderPlaybackRegistry.ProviderInfo capability =
@@ -107,9 +107,14 @@ public final class MusicCatalogRepository {
                     || !capability.isReady()) continue;
 
             final int priority = i;
-            active[i] = true;
-            futures.add(completion.submit(
-                    () -> searchExactInProvider(priority, provider, original, query)));
+            try {
+                futures.add(completion.submit(
+                        () -> searchExactInProvider(priority, provider, original, query)));
+                active[i] = true;
+            } catch (java.util.concurrent.RejectedExecutionException rejected) {
+                Log.w(TAG, "Provider fallback executor is shutting down.", rejected);
+                break;
+            }
         }
 
         if (futures.isEmpty()) return null;
