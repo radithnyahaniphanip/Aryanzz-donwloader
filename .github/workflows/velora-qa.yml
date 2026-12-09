@@ -228,7 +228,7 @@ jobs:
           echo "2f2dfe47ec78163ce28fadab95f2fce8c361ff98aa257963b5fcc5e397f60f9c  velora-prior/Velora-QA.apk" | sha256sum --check
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Verify compact Motion, Lyrics, Catalog, Home, Settings and data independence on Android 13
+      - name: Verify compact motion, regressions, coexistence and clean-state Commons on Android 13
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -250,7 +250,8 @@ jobs:
             -e 's/b6ea331893fb90a4753540238e60b6e1ca00635c572787a5671ed3ae3f5efd87/2f2dfe47ec78163ce28fadab95f2fce8c361ff98aa257963b5fcc5e397f60f9c/'
             integrations/aryanzz-music/scripts/velora-coexistence-smoke.py > "$RUNNER_TEMP/gerak-coexistence.py"
             && python3 "$RUNNER_TEMP/gerak-coexistence.py"
-            && adb shell pm clear "$VELORA_QA_PACKAGE" | grep -qx Success
+            && adb shell am force-stop "$VELORA_QA_PACKAGE"
+            && adb shell pm clear "$VELORA_QA_PACKAGE" | grep -x Success
             && python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
       - name: Encrypt only the exact device-tested APK and its owner manifest
         shell: bash
