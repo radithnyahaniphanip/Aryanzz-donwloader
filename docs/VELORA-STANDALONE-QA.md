@@ -34,7 +34,7 @@ Velora now uses the repository's existing eight lyrics adapters through one cano
 
 The source switches and saved priority order in **Tampilan & Sumber Lirik** apply to Velora as well as the legacy player. Older saved priority strings remain valid; providers not listed in an older string are appended in the registry's stable default order. A provider is not described as online merely because it is enabled; availability is known only after a real lookup.
 
-Selected providers are queried concurrently with a 20-second overall budget. Better synchronized results outrank line-synchronized results, which outrank plain text; the saved provider order breaks ties. The UI has a 24-second guard, and closing the lyrics screen, changing tracks, or leaving the activity cancels the lookup. LRCLIB gets one request attempt per multi-provider pass; retrying is a new lookup. Individual catalogue requests use bounded connection/read timeouts.
+Selected providers are queried concurrently with a 20-second overall budget. Better synchronized results outrank line-synchronized results, which outrank plain text; the saved provider order breaks ties. The UI has a 24-second guard, and closing the lyrics screen, changing tracks, or leaving the activity cancels the lookup. LRCLIB does not retry 429/5xx responses internally during a multi-provider pass; retrying is a new lookup. Individual catalogue requests use bounded connection/read timeouts.
 
 KuGou candidates now require returned song and artist metadata to match the requested recording, plus the existing 12-second duration tolerance when both durations are known. Provider 4xx refusals are recorded separately from temporary network failures; 404/204 remain ordinary no-match responses. No timestamps are synthesized.
 
