@@ -481,28 +481,42 @@ function mountInlinePlayer(container,source,details={}){
  const stage=document.createElement("div");stage.className="ary-inline-official-stage";stage.hidden=true;
  const message=document.createElement("small");message.className="ary-inline-official-note";message.hidden=true;
  message.setAttribute("role","status");
+ const retry=document.createElement("button");retry.type="button";
+ retry.className="ary-inline-official-play";retry.textContent="Muat ulang pemutar";retry.hidden=true;
+ const isYoutube=embed?.label==="YouTube";
+ function mountEmbed(reloaded=false){
+  const frame=document.createElement("iframe");
+  const frameUrl=new URL(embed.url);
+  if(isYoutube)frameUrl.searchParams.delete("autoplay");
+  frame.src=frameUrl.href;frame.loading="eager";
+  frame.referrerPolicy="strict-origin-when-cross-origin";
+  frame.allow=(isYoutube?"":"autoplay; ")+"encrypted-media; picture-in-picture; fullscreen";
+  frame.title="Pemutar resmi "+embed.label+" · "+String(details.title||"audio").slice(0,90);
+  frame.setAttribute("allowfullscreen","");
+  frame.style.cssText="display:block;width:100%;max-width:100%;height:"+embed.height+"px;border:0;border-radius:12px;background:#000";
+  stage.replaceChildren(frame);
+  message.textContent=isYoutube
+   ?(reloaded?"Meminta pemutar dimuat ulang. ":"")+"Tekan Play di pemutar YouTube. Jika waktu putar tetap di 0:00, coba muat ulang pemutar."
+   :embed.label==="Spotify"
+    ?"Gunakan tombol Play di pemutar resmi Spotify; akses penuh dan durasi mengikuti akun serta wilayah."
+    :"Gunakan tombol Play di pemutar resmi "+embed.label+" jika audio tidak mulai otomatis. Ketersediaan mengikuti sumber.";
+  retry.hidden=!isYoutube;
+ }
+ retry.addEventListener("click",()=>{
+  if(isYoutube&&!stage.hidden&&!retry.hidden)mountEmbed(true);
+ });
  const close=document.createElement("button");close.type="button";
  close.className="ary-inline-official-play";close.textContent="Tutup pemutar";close.hidden=true;
  close.addEventListener("click",()=>{
   stage.querySelectorAll("audio,video").forEach(media=>media.pause());
   stage.replaceChildren();
-  stage.hidden=true;close.hidden=true;message.hidden=true;button.hidden=false;
+  stage.hidden=true;close.hidden=true;retry.hidden=true;message.hidden=true;button.hidden=false;
   button.setAttribute("aria-expanded","false");button.focus();
  });
  button.addEventListener("click",()=>{
   if(button.disabled||!stage.hidden)return;
   if(embed){
-   const frame=document.createElement("iframe");
-   frame.src=embed.url;frame.loading="eager";
-   frame.referrerPolicy="strict-origin-when-cross-origin";
-   frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
-   frame.title="Pemutar resmi "+embed.label+" · "+String(details.title||"audio").slice(0,90);
-   frame.setAttribute("allowfullscreen","");
-   frame.style.cssText="display:block;width:100%;max-width:100%;height:"+embed.height+"px;border:0;border-radius:12px;background:#000";
-   stage.append(frame);
-   message.textContent=embed.label==="Spotify"
-    ?"Gunakan tombol Play di pemutar resmi Spotify; akses penuh dan durasi mengikuti akun serta wilayah."
-    :"Gunakan tombol Play di pemutar resmi "+embed.label+" jika audio tidak mulai otomatis. Ketersediaan mengikuti sumber.";
+   mountEmbed();
   }else if(mountPlayer(stage,preview,{...details,platform:details.platform||"Audio asli"})){
    message.textContent="Gunakan kontrol pemutar untuk memulai atau menjeda audio.";
   }else{
@@ -513,7 +527,9 @@ function mountInlinePlayer(container,source,details={}){
   stage.hidden=false;button.hidden=true;close.hidden=false;message.hidden=false;
   button.setAttribute("aria-expanded","true");close.focus();
  });
- root.append(button,stage,close,message);container.append(root);return true;
+ if(isYoutube)root.append(button,stage,retry,close,message);
+ else root.append(button,stage,close,message);
+ container.append(root);return true;
 }
 window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,mountInlinePlayer,officialEmbedUrl,trustedPreviewUrl,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
 })();
