@@ -3,7 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
     <application
-        android:label="Velora"
+        android:label="${veloraQaLabel}"
         android:icon="@drawable/ic_velora"
         android:roundIcon="@drawable/ic_velora"
         tools:replace="android:label,android:icon,android:roundIcon" />

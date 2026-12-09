@@ -13,6 +13,21 @@ public final class MusicSearchRelevanceTest {
         check(MusicSearchRelevance.score("Fer Bronckers - Drunken Banana", "Drunken Banana", "Fer Bronckers") >= 0, "artist and title");
         check(MusicSearchRelevance.score("春よ 来い", "春よ、来い", "松任谷由実") >= 0, "non-Latin matching");
         check(MusicSearchRelevance.score("", "Teh Hijau", "XYZ") < 0, "empty query");
+        check(MusicSearchRelevance.score("pop Indonesia", "De-Pop-Jeuwre", "De-Pop-Gruppen") < 0, "unrelated genre");
+        check(MusicSearchRelevance.score("pop Indonesia", "De-Pop", "Indonesia") < 0, "no inferred genre from split tags");
+        check(MusicSearchRelevance.score("pop Indonesia", "Pop Indonesia — demo", "Fixture artist") >= 0, "explicit title evidence");
+        check(MusicSearchRelevance.score("pop Indonesia", "Untitled tune", "Pop Indonesia") < 0, "artist name is no genre evidence");
+        check(MusicSearchRelevance.score("pop Indonesia", "Indonesian pop — demo", "Fixture artist") >= 0, "corresponding English phrase");
+        check(MusicSearchRelevance.score("lagu Indonesia viral", "Lagu Viral Indonesia — demo", "Fixture artist") >= 0, "discovery query order");
+        check(MusicSearchRelevance.score("DJ Tabola Bale", "Tabola Bale (Funkot Mix)", "Fixture artist") >= 0, "requested remix and exact identifying phrase");
+        check(MusicSearchRelevance.score("DJ Tabola Bale", "Tabola Bale", "DJ Example") < 0, "artist DJ tag is not remix evidence");
+        check(MusicSearchRelevance.score("Tabola Bale remix", "Bale Tabola Remix cover", "Fixture artist") < 0, "remix must contain the exact core phrase");
+        check(MusicSearchRelevance.score("Tabola Bale koplo", "Tabola Bale (Breakbeat Mix)", "Fixture artist") < 0, "requested style is not interchangeable");
+        check(MusicSearchRelevance.score("DJ Shadow - Midnight", "Midnight", "DJ Shadow") >= 0, "explicit artist-title separator");
+        check(MusicSearchRelevance.score("がく", "かく", "Artist") < 0, "preserve Japanese dakuten");
+        check(MusicSearchRelevance.score("दिल", "दल", "Artist") < 0, "preserve Indic vowel signs");
+        check(MusicSearchRelevance.remixCore("Tabola Bale sped up").equals("tabola bale"), "version cue is not part of core");
+        check(!MusicSearchRelevance.requestsRemix("pop Indonesia"), "do not fan out remix requests for genre queries");
         System.out.println("PASS: title, artist, remix, and unrelated music search matches");
     }
 }

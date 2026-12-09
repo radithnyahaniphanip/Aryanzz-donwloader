@@ -135,6 +135,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean showPlaylistsShelf = true;
     private boolean showChartsShelf = true;
     private boolean showDjShelf = true;
+    private boolean veloraShowRecentShelf = true;
     private String historyFilter = "all";
     private static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "Auralys";
@@ -666,6 +667,7 @@ public final class MainActivity extends ComponentActivity {
         showPlaylistsShelf = prefs.getBoolean("home_show_playlists", true);
         showChartsShelf = prefs.getBoolean("home_show_charts", true);
         showDjShelf = prefs.getBoolean("home_show_dj", true);
+        veloraShowRecentShelf = prefs.getBoolean("velora_home_show_recent", true);
     }
 
     private void persistAppearance() {
@@ -704,6 +706,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("home_show_playlists", showPlaylistsShelf)
                 .putBoolean("home_show_charts", showChartsShelf)
                 .putBoolean("home_show_dj", showDjShelf)
+                .putBoolean("velora_home_show_recent", veloraShowRecentShelf)
                 .apply();
     }
 
@@ -859,6 +862,15 @@ public final class MainActivity extends ComponentActivity {
         subtitle.setPadding(0, 0, 0, dp(12));
         pageView.addView(subtitle);
 
+        if (BuildConfig.VELORA_STANDALONE) {
+            if (currentTrack != null && isNativePlayableTrack(currentTrack)) {
+                addProfileAction(pageView, "♫", "Kembali ke pemutar",
+                        currentTrack.title + " · " + currentTrack.artist, () -> showPage("now"));
+            }
+            addProfileAction(pageView, "▦", "Atur Beranda",
+                    "Tampilkan atau sembunyikan rak musik", this::showVeloraHomeSettingsDialog);
+        }
+
         TextView recognize = pill("◉  Kenali lagu sekitar", PANEL_ALT, TEXT);
         recognize.setGravity(Gravity.CENTER);
         recognize.setContentDescription("Kenali lagu dari suara sekitar menggunakan mikrofon");
@@ -885,8 +897,9 @@ public final class MainActivity extends ComponentActivity {
                 recentlyPlayed.add(track);
             }
         }
-        if (!recentlyPlayed.isEmpty()) {
-            addSection(pageView, "Recently Played", "Played", () -> showPage("history"));
+        if ((!BuildConfig.VELORA_STANDALONE || veloraShowRecentShelf) && !recentlyPlayed.isEmpty()) {
+            addSection(pageView, BuildConfig.VELORA_STANDALONE ? "Baru diputar" : "Recently Played",
+                    BuildConfig.VELORA_STANDALONE ? "Lihat riwayat" : "Played", () -> showPage("history"));
             addTrackShelf(pageView, recentlyPlayed);
         }
 
@@ -1976,7 +1989,13 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "◉", "Lewati keheningan", skipSilenceEnabled ? "Aktif · memotong bagian hening" : "Nonaktif · pemutaran normal", this::showSkipSilenceDialog);
         addProfileAction(view, "◷", "Timer tidur", "Preset · akhir lagu · fade-out", this::showSleepTimerDialog);
         addProfileAction(view, "▦", "Tampilan", "Ukuran sel grid · skala tampilan", this::showDisplaySettingsDialog);
-        addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan", this::showAutoPlaylistSettingsDialog);
+        if (BuildConfig.VELORA_STANDALONE) {
+            addProfileAction(view, "▤", "Atur Beranda", "Pilih rak musik yang ditampilkan",
+                    this::showVeloraHomeSettingsDialog);
+        } else {
+            addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan",
+                    this::showAutoPlaylistSettingsDialog);
+        }
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
                 toast(library.size() + " lagu di pustaka."));
         addProfileAction(view, "⇧", "Cadangan & Pemulihan",
@@ -1988,7 +2007,9 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "◷", "Played", "Semua pemutaran, riwayat lokal dan online", () -> showPage("history"));
         addProfileAction(view, "▥", "Statistik & Recap",
                 "Waktu dengar · lagu, artis, dan album teratas", () -> showPage("stats"));
-        addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
+        if (!BuildConfig.VELORA_STANDALONE) {
+            addProfileAction(view, "♧", "Dengar bersama", "Pratinjau tampilan sesi bersama", this::showListenTogetherInfo);
+        }
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
         addProfileAction(view, "◉", "Pengenalan lagu sekitar", "Mikrofon · maksimum 12 detik · persetujuan dapat dicabut", this::showMicrophonePrivacyDialog);
         addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);
@@ -2619,6 +2640,30 @@ public final class MainActivity extends ComponentActivity {
                     dialog.dismiss();
                     showPage(page);
                 }).setNegativeButton("Tutup", null).show();
+    }
+
+    private void showVeloraHomeSettingsDialog() {
+        String[] shelves = {"Baru diputar", "Lagu disukai", "Speed dial", "Untukmu",
+                "Playlist kamu", "Tangga lagu", "DJ & Remix"};
+        // Work on a copy so Cancel or tapping outside never saves a half-edited layout.
+        boolean[] draft = {veloraShowRecentShelf, showLikedShelf, showSpeedDialShelf,
+                showRecommendationsShelf, showPlaylistsShelf, showChartsShelf, showDjShelf};
+        new AlertDialog.Builder(this)
+                .setTitle("Atur Beranda")
+                .setMultiChoiceItems(shelves, draft, (dialog, index, enabled) -> draft[index] = enabled)
+                .setPositiveButton("Simpan", (dialog, which) -> {
+                    veloraShowRecentShelf = draft[0];
+                    showLikedShelf = draft[1];
+                    showSpeedDialShelf = draft[2];
+                    showRecommendationsShelf = draft[3];
+                    showPlaylistsShelf = draft[4];
+                    showChartsShelf = draft[5];
+                    showDjShelf = draft[6];
+                    persistAppearance();
+                    showPage(page);
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void showAutoPlaylistSettingsDialog() {
