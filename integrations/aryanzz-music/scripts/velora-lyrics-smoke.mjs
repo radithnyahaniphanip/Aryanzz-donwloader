@@ -20,7 +20,7 @@ assert.match(lookup, /!request\.key\.equals\(veloraLyricsKey\(request\.track, ge
 assert.match(lookup, /"Lirik belum tersedia"/);
 assert.match(lookup, /"Katalog lirik nonaktif"/);
 assert.match(lookup, /LyricsSource\.findCatalogLyrics\(track, true\)/);
-assert.match(lookup, /unavailable = refusalOrTemporary\.shouldRetry\(\)/);
+assert.match(lookup, /refusalOrTemporary\.shouldRetry\(\)[\s\S]*VeloraLyricsState\.TEMPORARY : VeloraLyricsState\.RESTRICTED/);
 assert.match(lookup, /if \(state == VeloraLyricsState\.TEMPORARY\)[\s\S]*startVeloraLyricsLookup\(track, true\)/);
 assert.doesNotMatch(lookup, /findWithAi|requestAiLyricsFallback|Coba AI Lyrics|findWithProviders/);
 assert.match(main, /private void requestAiLyricsFallback\(MusicTrack track, boolean automatic\) \{\s*if \(BuildConfig\.VELORA_STANDALONE\) return;/);
