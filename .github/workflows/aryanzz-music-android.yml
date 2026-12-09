@@ -1,4 +1,4 @@
-name: ARYANZZ Music Android QA
+name: Auralys Music Android QA
 
 on:
   # Production builds run on main. Feature branches are validated once by the PR event.
@@ -130,7 +130,7 @@ jobs:
             if [ ! -f "$HOME/.android/debug.keystore" ]; then
               keytool -genkeypair -noprompt -keystore "$HOME/.android/debug.keystore" \\
                 -storepass android -keypass android -alias androiddebugkey -keyalg RSA \\
-                -keysize 2048 -validity 10000 -dname "CN=ARYANZZ Music Debug,O=ARYANZZ,C=ID"
+                -keysize 2048 -validity 10000 -dname "CN=Auralys Music Debug,O=Auralys,C=ID"
             fi
             echo "ARYANZZ_BUILD_VARIANT=debug" >> "$GITHUB_ENV"
           fi
@@ -182,7 +182,7 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump permissions "$APK" > "$RUNNER_TEMP/music-permissions.txt"
           grep -q "android.permission.INTERNET" "$RUNNER_TEMP/music-permissions.txt"
           if grep -E "android.permission.(READ_MEDIA_AUDIO|READ_MEDIA_VIDEO|READ_MEDIA_IMAGES|READ_EXTERNAL_STORAGE|WRITE_EXTERNAL_STORAGE|CAMERA|READ_CONTACTS|ACCESS_FINE_LOCATION|ACCESS_COARSE_LOCATION|POST_NOTIFICATIONS)" "$RUNNER_TEMP/music-permissions.txt"; then
-            echo "Unexpected broad, sensitive or notification permission found in ARYANZZ Music APK."
+            echo "Unexpected broad, sensitive or notification permission found in Auralys Music APK."
             exit 1
           fi
           if ! grep -q "android.permission.RECORD_AUDIO" "$RUNNER_TEMP/music-permissions.txt"; then
@@ -202,7 +202,7 @@ jobs:
             keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey > "$RUNNER_TEMP/music-signing.txt"
           fi
           SHA1="$(grep -m1 "SHA1:" "$RUNNER_TEMP/music-signing.txt" | sed 's/.*SHA1: //')"
-          echo "## ARYANZZ Music APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "## Auralys Music APK" >> "$GITHUB_STEP_SUMMARY"
           echo "- Build variant: $ARYANZZ_BUILD_VARIANT" >> "$GITHUB_STEP_SUMMARY"
           echo "- Package: app.aryanzz.tube (matches the existing Tube app ID)" >> "$GITHUB_STEP_SUMMARY"
           echo "- APK size: $(du -h "$APK" | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
@@ -297,7 +297,7 @@ jobs:
           retention-days: 7
 
       # Public Music publication is disabled by the owner. Keep this as a CI QA artifact, not a GitHub Release or Play Store publication.
-      - name: Publish verified ARYANZZ Music release
+      - name: Publish verified Auralys Music release
         if: false
         env:
           GH_TOKEN: ${{ github.token }}
@@ -305,7 +305,7 @@ jobs:
         run: |
           set -eu
           if ! grep -Fq 'ARYANZZ_MUSIC_PUBLIC_RELEASE = "true"' wrangler.toml; then
-            echo "ARYANZZ Music public release is disabled; keep the verified build private."
+            echo "Auralys Music public release is disabled; keep the verified build private."
             exit 0
           fi
           APK="build-artifacts/aryanzz-music.apk"
@@ -319,7 +319,7 @@ jobs:
           TAG="aryanzz-music-$VERSION_CODE"
           SHA256="$(sha256sum "$APK" | awk '{print $1}')"
           NOTES="$(cat <<EOF
-          ARYANZZ Music — $VERSION_NAME
+          Auralys Music — $VERSION_NAME
 
           This verified Android build passed:
           - Release APK signature verification with the stable signing key.
@@ -352,16 +352,16 @@ jobs:
               !/^[a-f0-9]{64}$/.test(manifest.sha256) ||
               manifest.apkUrl !== "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" +
                 process.env.TAG + "/aryanzz-music.apk") {
-            throw new Error("ARYANZZ Music release manifest failed validation.");
+            throw new Error("Auralys Music release manifest failed validation.");
           }
           fs.writeFileSync(process.env.METADATA, JSON.stringify(manifest, null, 2) + "\n");
           NODE
           test -s "$METADATA"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" "$METADATA" --clobber
-            gh release edit "$TAG" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
+            gh release edit "$TAG" --title "Auralys Music $VERSION_NAME" --notes "$NOTES" --latest
           else
-            gh release create "$TAG" "$APK" "$METADATA" --title "ARYANZZ Music $VERSION_NAME" --notes "$NOTES" --latest
+            gh release create "$TAG" "$APK" "$METADATA" --title "Auralys Music $VERSION_NAME" --notes "$NOTES" --latest
           fi
           gh release view "$TAG" --json tagName,name,isDraft,isPrerelease,assets --jq '. as $r | {tag:$r.tagName,name:$r.name,draft:$r.isDraft,prerelease:$r.isPrerelease,apk:([$r.assets[] | select(.name=="aryanzz-music.apk") | {name,size,state}][0]),metadata:([$r.assets[] | select(.name=="aryanzz-music-update.json") | {name,size,state}][0])}'
-          echo "Published verified ARYANZZ Music release: $TAG ($VERSION_NAME)"
+          echo "Published verified Auralys Music release: $TAG ($VERSION_NAME)"
