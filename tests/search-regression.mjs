@@ -8,7 +8,7 @@ assert.ok(searchUi.includes("platform.searchModes")&&searchUi.includes("catalogF
 assert.ok(searchUi.includes("[10,20,50,100]"),"Search result pagination must offer 10, 20, 50 and 100 results per page");
 assert.ok(searchUi.includes('selected==="all"&&!hasYoutubeResult')&&searchUi.includes("searchResultBelongsTo(item,selected)")&&!searchUi.includes("data.fallbackUsed===true"),"Only Smart Search may append YouTube results; a selected social platform must remain strictly scoped");
 assert.ok(searchUi.includes("https://www.youtube.com/results?search_query=")&&searchUi.includes("Cari di YouTube"),"Empty social searches must offer YouTube as the external fallback");
-assert.ok(searchUi.includes("Periksa tautan & unduh"),"Public title results without verified streams must still render an in-app check-and-download action");
+assert.ok(searchUi.includes("Pilih resolusi MP4")&&searchUi.includes('searchResultPlaybackOnly(item,item.platform)'),"Authorized title results can inspect formats in-app; playback-only rows do not start downloads");
 assert.ok(searchUi.includes("Mencari judul satu per satu di semua platform video yang didukung"),"All-platform mode must explain that each eligible platform is searched separately");
 assert.ok(searchUi.includes("const PLATFORM_SESSION_KEY=")&&searchUi.includes("persistPlatformSession")&&searchUi.includes("platformPageLink")&&searchUi.includes("platformPageTitle"),"Platform browsing position and input values must survive page reloads");
 assert.ok(searchUi.includes("renderPlatformPage(platformPage)")&&!searchUi.includes("if(!canLink&&canSearch)v=\"title\""),"Selecting a platform must not reset the 200-platform pager or force-hide the link tab");
