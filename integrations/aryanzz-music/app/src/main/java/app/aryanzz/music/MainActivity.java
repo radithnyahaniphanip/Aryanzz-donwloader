@@ -572,9 +572,9 @@ public final class MainActivity extends ComponentActivity {
                 Color.argb(90, 110, 82, 65), 25));
         String[][] nav = {
                 {"⌂", "Beranda", "home"},
-                {"⌕", "Cari", "search"},
-                {"♫", "Music", "library"},
-                {"◷", "Played", "history"}
+                {"◈", "Jelajahi", "browse"},
+                {"♫", "Pustaka", "library"},
+                {"⌕", "Cari", "search"}
         };
         for (String[] item : nav) {
             LinearLayout cell = column();
@@ -756,8 +756,9 @@ public final class MainActivity extends ComponentActivity {
         }
         if (headerTitle != null) {
             String title = "search".equals(target) ? "Cari"
-                    : "library".equals(target) ? "Music"
-                    : "playlists".equals(target) ? "Music"
+                    : "browse".equals(target) ? "Jelajahi"
+                    : "library".equals(target) ? "Pustaka"
+                    : "playlists".equals(target) ? "Playlist"
                     : "history".equals(target) ? "Played"
                     : "stats".equals(target) ? "Statistik"
                     : "settings".equals(target) ? "Pengaturan"
@@ -781,6 +782,7 @@ public final class MainActivity extends ComponentActivity {
         nowPlayButton = null;
         nowSpeedButton = null;
         switch (target) {
+            case "browse": pageHost.addView(buildBrowsePage()); break;
             case "search": pageHost.addView(buildSearchPage()); break;
             case "library": pageHost.addView(buildLibraryPage()); break;
             case "playlists": pageHost.addView(buildPlaylistsPage()); break;
@@ -1036,6 +1038,88 @@ public final class MainActivity extends ComponentActivity {
         return pageView;
     }
 
+    private LinearLayout buildBrowsePage() {
+        LinearLayout pageView = column();
+        pageView.addView(serifText("Jelajahi", 28, TEXT, false));
+        pageView.addView(text("Charts · rilisan baru · mood & genre", 12, MUTED, false));
+
+        LinearLayout discoveryTiles = row();
+        addBrowseTile(discoveryTiles, "Charts", "Top 50 Indonesia", this::loadShazamCharts);
+        addBrowseTile(discoveryTiles, "Rilisan Baru", "Cari rilisan terbaru", () -> searchPreset("new releases"));
+        pageView.addView(discoveryTiles);
+
+        addSection(pageView, "Trending", "Cari semua", () -> searchPreset("trending music"));
+        if (!trending.isEmpty()) {
+            addTrackShelf(pageView, new ArrayList<>(trending.subList(0, Math.min(16, trending.size()))));
+        } else {
+            pageView.addView(emptyCard(trendingLoadComplete
+                    ? "Belum ada audio trending yang tersedia."
+                    : "Memuat audio trending…"));
+        }
+
+        addSection(pageView, "Top 50 Indonesia", "Buka chart", this::loadShazamCharts);
+        pageView.addView(text("Katalog chart; sebagian entri hanya metadata dan belum tentu memiliki stream yang dapat diputar.",
+                10, MUTED, false));
+        if (!indonesiaCharts.isEmpty()) {
+            addDiscoveryTrackShelf(pageView, indonesiaCharts, 12);
+        } else {
+            pageView.addView(emptyCard(indonesiaChartsLoadComplete
+                    ? "Chart Indonesia belum tersedia."
+                    : "Memuat chart Indonesia…"));
+        }
+
+        addSection(pageView, "Mood", "", null);
+        HorizontalScrollView moodScroll = new HorizontalScrollView(this);
+        moodScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout moodChips = row();
+        String[][] moods = {
+                {"Santai", "chill music"}, {"Semangat", "upbeat music"},
+                {"Galau", "sad Indonesian songs"}, {"Fokus", "focus instrumental"},
+                {"Nostalgia", "nostalgia hits"}, {"Pesta", "party dance music"},
+                {"Romantis", "romantic love songs"}
+        };
+        for (String[] mood : moods) {
+            TextView chip = pill(mood[0], PANEL, TEXT);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(38));
+            chipParams.setMargins(0, 0, dp(7), 0);
+            moodChips.addView(chip, chipParams);
+            chip.setOnClickListener(v -> searchPreset(mood[1]));
+        }
+        moodScroll.addView(moodChips);
+        pageView.addView(moodScroll);
+
+        addSection(pageView, "Genre", "", null);
+        addSearchGenreChips(pageView);
+
+        addSection(pageView, "DJ & Remix", "Cari semua", () -> searchPreset("DJ mix remix"));
+        if (!djMixes.isEmpty()) {
+            addTrackShelf(pageView, new ArrayList<>(djMixes.subList(0, Math.min(16, djMixes.size()))));
+        } else {
+            pageView.addView(emptyCard(djMixesLoadComplete
+                    ? "Belum ada DJ mix yang dapat diputar."
+                    : "Memuat DJ mix dan remix…"));
+        }
+
+        addPersonalRecommendations(pageView);
+        return pageView;
+    }
+
+    private void addBrowseTile(LinearLayout target, String title, String subtitle, Runnable action) {
+        LinearLayout tile = column();
+        tile.setPadding(dp(13), dp(13), dp(11), dp(12));
+        tile.setBackground(outlined(PANEL, LINE, 17));
+        tile.addView(serifText(title, 16, TEXT, false));
+        TextView detail = text(subtitle, 10, MUTED, false);
+        detail.setPadding(0, dp(4), 0, 0);
+        tile.addView(detail);
+        tile.setOnClickListener(v -> action.run());
+        installPressFeedback(tile);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
+        params.setMargins(0, dp(9), dp(8), dp(2));
+        target.addView(tile, params);
+    }
+
     private String recommendationSeedArtist() {
         Map<String, Integer> scores = new LinkedHashMap<>();
         for (String key : favorites) {
@@ -1279,7 +1363,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addSearchGenreChips(LinearLayout target) {
-        TextView label = text("Genre & DJ", 12, MUTED, true);
+        TextView label = text("Mood & Genre", 12, MUTED, true);
         label.setPadding(0, dp(13), 0, dp(7));
         target.addView(label);
         HorizontalScrollView horizontal = new HorizontalScrollView(this);
@@ -3857,9 +3941,8 @@ public final class MainActivity extends ComponentActivity {
     private void updateNavigation() {
         if (bottomNav == null) return;
         String active = "now".equals(page) ? "home"
-                : ("playlists".equals(page) || "settings".equals(page) ? "library"
-                : "stats".equals(page) ? "history" : page);
-        String[] pages = {"home", "search", "library", "history"};
+                : ("playlists".equals(page) || "settings".equals(page) ? "library" : page);
+        String[] pages = {"home", "browse", "library", "search"};
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);

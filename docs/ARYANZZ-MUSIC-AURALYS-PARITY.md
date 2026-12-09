@@ -15,7 +15,7 @@ See [Auralys 4.3.1 APK Static Inventory](AURALYS-4.3.1-APK-STATIC-INVENTORY.md) 
 - Native Media3 playback and Android MediaSession background controls.
 - Offline downloads for explicitly eligible Audius/Openverse/Internet Archive/Wikimedia tracks, stored in app-private files with HTTPS redirect checks and a 150 MB per-track cap.
 - Local audio import through Android's document picker.
-- Home, catalogue search, library, favorites, playlists, history, queue, and Now Playing.
+- Home, Browse, catalogue search, library, favorites, playlists, history, queue, and Now Playing.
 - Audius, Openverse, Internet Archive, and Wikimedia direct-stream sources with source/license attribution.
 - Apple/Shazam discovery metadata with in-app matching rules.
 - LRCLIB catalogue-first lyrics lookup, per-track manual lyrics, opt-in AI audio recognition/verification, and optional ambient microphone recognition.
@@ -29,8 +29,8 @@ Status meanings: **Present** = implemented in the current Auralys branch; **Part
 
 | Feature group | Auralys capability detected in APK | Auralys implementation status | Notes |
 |---|---|---|---|
-| Core player | Background playback, queue, shuffle/repeat, seek, volume, playback speed | Partial | Native playback and queue exist; persistent queue and advanced queue rules remain |
-| Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb and speed exist; crossfade, skip-silence, AutoEQ and album gapless behavior remain |
+| Main navigation | Home, Browse, Library, Search, Search Discovery, Charts, Mood/Genres, New Releases, Account/Login | Partial | Home/Browse/Library/Search destinations and local discovery are present; full provider Browse/Search Discovery feed and Account/Login remain |\n| Core player | Background playback, queue, shuffle/repeat, seek, volume, playback speed | Partial | Native playback and queue exist; persistent queue and advanced queue rules remain |
+| Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb, speed and native Media3 skip-silence toggle exist; crossfade, AutoEQ and album gapless behavior remain |
 | Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Minute presets, stop-after-current-track and fade-out are implemented; scheduled alarms, repeat/custom-day rules and timezone-safe rescheduling remain |
 | Library | Songs, albums, artists, playlists, downloaded/cached collections, podcasts | Partial | Music navigation, local library/favorites/playlists, recent-played shelf and 500-track Played history exist; album/artist taxonomy and downloaded collections remain |
 | Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | CSV/M3U import/export works for direct streams and exact metadata matches; playlist sharing, sync and artwork editor remain |

@@ -768,6 +768,17 @@ assert.ok(main.includes("favorites"));
 assert.ok(main.includes("showQueueDialog"));
 assert.ok(main.includes("showPlaybackSpeedDialog"));
 assert.ok(main.includes("showSleepTimerDialog"));
+assert.ok(main.includes('{"◈", "Jelajahi", "browse"}')
+  && main.includes('case "browse": pageHost.addView(buildBrowsePage()); break;')
+  && main.includes("private LinearLayout buildBrowsePage()")
+  && main.includes('String[] pages = {"home", "browse", "library", "search"};'),
+  "Auralys bottom navigation must expose Home, Browse, Library and Search.");
+assert.ok(main.includes("Top 50 Indonesia")
+  && main.includes("Rilisan Baru")
+  && main.includes("private void addBrowseTile")
+  && main.includes('{"Nostalgia", "nostalgia hits"}')
+  && main.includes("Katalog chart; sebagian entri hanya metadata"),
+  "Auralys Browse must expose charts, new-release discovery, moods and safe metadata-only chart messaging.");
 assert.ok(main.includes("showSkipSilenceDialog")
   && main.includes("Lewati keheningan")
   && main.includes('prefs.getBoolean("skip_silence", false)'),
