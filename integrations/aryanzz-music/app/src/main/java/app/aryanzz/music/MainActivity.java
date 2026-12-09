@@ -101,13 +101,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int BG = Color.rgb(25, 24, 22);
-    private static final int PANEL = Color.rgb(36, 33, 30);
-    private static final int PANEL_ALT = Color.rgb(49, 44, 39);
-    private static final int TEXT = Color.rgb(244, 237, 226);
-    private static final int MUTED = Color.rgb(151, 143, 132);
-    private static final int ACCENT = Color.rgb(207, 107, 68);
-    private static final int LINE = Color.rgb(66, 58, 50);
+    private static final int BG = BuildConfig.VELORA_STANDALONE ? Color.rgb(17, 19, 29) : Color.rgb(25, 24, 22);
+    private static final int PANEL = BuildConfig.VELORA_STANDALONE ? Color.rgb(27, 30, 44) : Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = BuildConfig.VELORA_STANDALONE ? Color.rgb(36, 40, 57) : Color.rgb(49, 44, 39);
+    private static final int TEXT = BuildConfig.VELORA_STANDALONE ? Color.rgb(249, 245, 248) : Color.rgb(244, 237, 226);
+    private static final int MUTED = BuildConfig.VELORA_STANDALONE ? Color.rgb(187, 185, 204) : Color.rgb(151, 143, 132);
+    private static final int ACCENT = BuildConfig.VELORA_STANDALONE ? Color.rgb(250, 166, 128) : Color.rgb(207, 107, 68);
+    private static final int LINE = BuildConfig.VELORA_STANDALONE ? Color.rgb(62, 64, 87) : Color.rgb(66, 58, 50);
     private int accentColor = Color.rgb(207, 107, 68);
     private String uiFont = "serif";
     private String lyricsFont = "serif";
@@ -129,6 +129,7 @@ public final class MainActivity extends ComponentActivity {
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
+    private String renderedVeloraRoute = "";
     private int gridCellSize = 1;
     private float displayScale = 1.0f;
     private boolean showLikedShelf = true;
@@ -550,6 +551,11 @@ public final class MainActivity extends ComponentActivity {
         miniPlayer.setBackground(glassCard(
                 Color.argb(238, 46, 41, 36), Color.argb(232, 27, 25, 22),
                 Color.argb(100, 193, 112, 77), 23));
+        if (BuildConfig.VELORA_STANDALONE) {
+            miniPlayer.setBackground(glassCard(PANEL_ALT, PANEL, LINE, 22));
+            miniPlayer.setContentDescription("Buka layar sedang diputar");
+            miniPlayer.setFocusable(true);
+        }
         miniPlayer.setOnClickListener(v -> showPage("now"));
         installPressFeedback(miniPlayer);
         miniArtView = coverView(48);
@@ -558,6 +564,12 @@ public final class MainActivity extends ComponentActivity {
         miniMeta.setPadding(dp(10), 0, dp(5), 0);
         miniTitle = text("Belum ada lagu diputar", 13, TEXT, true);
         miniArtist = text("Ketuk untuk membuka pemutar", 10, MUTED, false);
+        if (BuildConfig.VELORA_STANDALONE) {
+            miniTitle.setSingleLine(true);
+            miniTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            miniArtist.setSingleLine(true);
+            miniArtist.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
         miniMeta.addView(miniTitle);
         miniMeta.addView(miniArtist);
         miniPlayer.addView(miniMeta, new LinearLayout.LayoutParams(0, -2, 1));
@@ -586,9 +598,14 @@ public final class MainActivity extends ComponentActivity {
         miniPlayer.addView(miniLyrics, new LinearLayout.LayoutParams(dp(38), dp(42)));
         miniPlay = text("▶", 21, accentColor, true);
         miniPlay.setGravity(Gravity.CENTER);
+        if (BuildConfig.VELORA_STANDALONE) {
+            miniPlay.setBackground(rounded(PANEL_ALT, 23));
+            miniPlay.setContentDescription("Putar");
+        }
         miniPlay.setOnClickListener(v -> togglePlayback());
         installPressFeedback(miniPlay);
-        miniPlayer.addView(miniPlay, new LinearLayout.LayoutParams(dp(42), dp(42)));
+        miniPlayer.addView(miniPlay, new LinearLayout.LayoutParams(dp(BuildConfig.VELORA_STANDALONE ? 48 : 42),
+                dp(BuildConfig.VELORA_STANDALONE ? 48 : 42)));
         LinearLayout.LayoutParams miniParams = new LinearLayout.LayoutParams(-1, -2);
         miniParams.setMargins(dp(12), dp(4), dp(12), dp(7));
         root.addView(miniPlayer, miniParams);
@@ -600,6 +617,7 @@ public final class MainActivity extends ComponentActivity {
         bottomNav.setBackground(glassCard(
                 Color.argb(245, 36, 33, 30), Color.argb(238, 23, 22, 20),
                 Color.argb(90, 110, 82, 65), 25));
+        if (BuildConfig.VELORA_STANDALONE) bottomNav.setBackground(outlined(PANEL, LINE, 22));
         String[][] nav = {
                 {"⌂", "Beranda", "home"},
                 {"◈", "Jelajahi", "browse"},
@@ -620,9 +638,18 @@ public final class MainActivity extends ComponentActivity {
             cell.setFocusable(true);
             cell.setOnClickListener(v -> showPage(item[2]));
             installPressFeedback(cell);
-            bottomNav.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+            LinearLayout.LayoutParams cellParams = new LinearLayout.LayoutParams(0, -2, 1);
+            if (BuildConfig.VELORA_STANDALONE) {
+                cell.setMinimumHeight(dp(52));
+                cellParams.setMargins(dp(2), 0, dp(2), 0);
+            }
+            bottomNav.addView(cell, cellParams);
         }
-        root.addView(bottomNav);
+        if (BuildConfig.VELORA_STANDALONE) {
+            LinearLayout.LayoutParams navParams = new LinearLayout.LayoutParams(-1, -2);
+            navParams.setMargins(dp(12), 0, dp(12), dp(6));
+            root.addView(bottomNav, navParams);
+        } else root.addView(bottomNav);
         animateShellEntrance(bottomNav, 90L);
     }
 
@@ -664,7 +691,7 @@ public final class MainActivity extends ComponentActivity {
         bassBoostLevel = Math.max(0, Math.min(100, prefs.getInt("audio_bass_boost", 0)));
         reverbLevel = Math.max(0, Math.min(100, prefs.getInt("audio_reverb", 0)));
         equalizerPreset = prefs.getString("audio_eq_preset", "Flat");
-        miniWaveformEnabled = prefs.getBoolean("mini_waveform", true);
+        miniWaveformEnabled = prefs.getBoolean("mini_waveform", !BuildConfig.VELORA_STANDALONE);
         gridCellSize = Math.max(0, Math.min(2, prefs.getInt("grid_cell_size", 1)));
         displayScale = Math.max(0.9f, Math.min(1.1f, prefs.getFloat("display_scale", 1.0f)));
         showLikedShelf = prefs.getBoolean("home_show_liked", true);
@@ -782,6 +809,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void showPage(String target) {
         if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
+        final String route = "settings".equals(target) ? target + "/" + veloraSettingsGroup : target;
+        final boolean routeChanged = !renderedVeloraRoute.equals(route);
+        renderedVeloraRoute = route;
         page = target;
         if (shellHeader != null) {
             shellHeader.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
@@ -829,6 +859,15 @@ public final class MainActivity extends ComponentActivity {
         updateNavigation();
         updateMiniPlayer();
         scroll.scrollTo(0, 0);
+        if (BuildConfig.VELORA_STANDALONE) {
+            pageHost.animate().cancel();
+            pageHost.setAlpha(1f);
+            pageHost.setTranslationY(0f);
+            if (routeChanged && pageHost.getChildCount() > 0) {
+                animateVeloraRoute(pageHost.getChildAt(0), target);
+            }
+            return;
+        }
         if (pageHost.getChildCount() > 0) {
             animatePageTree(pageHost.getChildAt(0), new int[]{0}, 0);
         }
@@ -865,10 +904,14 @@ public final class MainActivity extends ComponentActivity {
 
         TextView welcome = serifText("Selamat datang kembali", 27, TEXT, false);
         welcome.setPadding(0, dp(5), 0, dp(2));
-        pageView.addView(welcome);
+        LinearLayout welcomeSurface = BuildConfig.VELORA_STANDALONE
+                ? veloraSurface(pageView, Color.rgb(54, 48, 72), PANEL, 24) : pageView;
+        if (BuildConfig.VELORA_STANDALONE) veloraEyebrow(welcomeSurface, "VELORA  /  MUSIK");
+        ViewCompat.setAccessibilityHeading(welcome, BuildConfig.VELORA_STANDALONE);
+        welcomeSurface.addView(welcome);
         TextView subtitle = text("Musik pilihan untuk menemani harimu", 12, MUTED, false);
         subtitle.setPadding(0, 0, 0, dp(12));
-        pageView.addView(subtitle);
+        welcomeSurface.addView(subtitle);
 
         if (BuildConfig.VELORA_STANDALONE) {
             if (currentTrack != null && isNativePlayableTrack(currentTrack)) {
@@ -2044,6 +2087,8 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(group, icon, label, summary, target);
         View action = group.getChildAt(group.getChildCount() - 1);
         action.setContentDescription(label + ". " + summary);
+        action.setBackground(outlined(PANEL, LINE, 18));
+        action.setMinimumHeight(dp(64));
         action.setFocusable(true);
         if (action instanceof ViewGroup) {
             ViewGroup children = (ViewGroup) action;
@@ -2066,7 +2111,9 @@ public final class MainActivity extends ComponentActivity {
         TextView heading = serifText(veloraSettingsGroup.isEmpty()
                 ? "Pengaturan Velora" : veloraSettingsGroup, 28, TEXT, false);
         ViewCompat.setAccessibilityHeading(heading, true);
-        view.addView(heading);
+        LinearLayout intro = veloraSurface(view, Color.rgb(49, 45, 69), PANEL, 21);
+        veloraEyebrow(intro, veloraSettingsGroup.isEmpty() ? "PREFERENSI" : "KATEGORI PENGATURAN");
+        intro.addView(heading);
         if (!veloraSettingsGroup.isEmpty()) {
             veloraSettingsAction(view, "‹", "Kembali ke pengaturan", "Semua kategori",
                     this::backFromVeloraSettings);
@@ -2864,6 +2911,7 @@ public final class MainActivity extends ComponentActivity {
                                 miniWaveformView.setVisibility(enabled ? View.VISIBLE : View.GONE);
                             }
                             persistAppearance();
+                            if (BuildConfig.VELORA_STANDALONE) updatePlaybackAnimations();
                         })
                 .setPositiveButton("Selesai", null).show();
     }
@@ -3017,6 +3065,11 @@ public final class MainActivity extends ComponentActivity {
         back.setFocusable(true);
         view.addView(back);
         back.setOnClickListener(v -> showPage("home"));
+        if (BuildConfig.VELORA_STANDALONE) {
+            back.setGravity(Gravity.CENTER);
+            back.setLayoutParams(new LinearLayout.LayoutParams(dp(48), dp(48)));
+            back.setBackground(outlined(PANEL, LINE, 16));
+        }
         if (currentTrack == null) {
             view.addView(emptyCard("Pilih lagu dari Beranda, Cari, atau Pustaka."));
             return view;
@@ -3024,8 +3077,9 @@ public final class MainActivity extends ComponentActivity {
 
         float screenHeightDp = getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density;
-        int artworkHeight = screenHeightDp < 720f ? 205 : 245;
-        LinearLayout nowBadge = addStatusBadge("NOW PLAYING  ·  " + APP_BRAND);
+        int artworkHeight = BuildConfig.VELORA_STANDALONE
+                ? (screenHeightDp < 720f ? 164 : 232) : (screenHeightDp < 720f ? 205 : 245);
+        LinearLayout nowBadge = addStatusBadge((BuildConfig.VELORA_STANDALONE ? "SEDANG DIPUTAR  ·  " : "NOW PLAYING  ·  ") + APP_BRAND);
         LinearLayout.LayoutParams nowBadgeParams = new LinearLayout.LayoutParams(-2, -2);
         nowBadgeParams.gravity = Gravity.CENTER_HORIZONTAL;
         nowBadgeParams.setMargins(0, dp(6), 0, dp(5));
@@ -3034,7 +3088,8 @@ public final class MainActivity extends ComponentActivity {
         GradientDrawable artBackground = glassCard(
                 Color.argb(225, 67, 52, 42), Color.argb(224, 25, 22, 19),
                 Color.argb(150, 207, 107, 68), 28);
-        artFrame.setBackground(artBackground);
+        artFrame.setBackground(BuildConfig.VELORA_STANDALONE
+                ? glassCard(Color.rgb(62, 53, 86), PANEL, LINE, 28) : artBackground);
         artFrame.setClipToOutline(true);
         ImageView art = new ImageView(this);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -3062,7 +3117,8 @@ public final class MainActivity extends ComponentActivity {
         artist.setGravity(Gravity.CENTER);
         view.addView(artist);
 
-        // A visible album-art breathing pulse accompanies the equalizer while audio plays.
+        // Legacy playback decorations; Velora keeps artwork and controls still.
+        if (!BuildConfig.VELORA_STANDALONE) {
         ObjectAnimator artworkPulseX = ObjectAnimator.ofFloat(art, View.SCALE_X, 1.0f, 1.035f);
         artworkPulseX.setDuration(1700L);
         artworkPulseX.setRepeatCount(ObjectAnimator.INFINITE);
@@ -3075,6 +3131,7 @@ public final class MainActivity extends ComponentActivity {
         artworkPulseY.setRepeatMode(ObjectAnimator.REVERSE);
         artworkPulseY.setInterpolator(new LinearInterpolator());
         visualizerAnimations.add(artworkPulseY);
+        }
 
         LinearLayout visualizer = row();
         visualizer.setGravity(Gravity.CENTER);
@@ -3093,7 +3150,7 @@ public final class MainActivity extends ComponentActivity {
             pulse.setInterpolator(new LinearInterpolator());
             visualizerAnimations.add(pulse);
         }
-        view.addView(visualizer);
+        if (!BuildConfig.VELORA_STANDALONE) view.addView(visualizer);
         // Source and license details remain available from the Info action, not in the player chrome.
 
         nowSeek = new SeekBar(this);
@@ -3128,6 +3185,7 @@ public final class MainActivity extends ComponentActivity {
         nowPlayButton = text("▶", 27, Color.rgb(25, 21, 18), true);
         nowPlayButton.setGravity(Gravity.CENTER);
         nowPlayButton.setBackground(rounded(accentColor, 40));
+        if (!BuildConfig.VELORA_STANDALONE) {
         ObjectAnimator playPulseX = ObjectAnimator.ofFloat(nowPlayButton, View.SCALE_X, 1.0f, 1.065f);
         playPulseX.setDuration(950L);
         playPulseX.setRepeatCount(ObjectAnimator.INFINITE);
@@ -3140,6 +3198,7 @@ public final class MainActivity extends ComponentActivity {
         playPulseY.setRepeatMode(ObjectAnimator.REVERSE);
         playPulseY.setInterpolator(new LinearInterpolator());
         visualizerAnimations.add(playPulseY);
+        }
         TextView next = text("⏭", 24, TEXT, true);
         TextView repeat = text("↻", 22, MUTED, true);
         LinearLayout.LayoutParams shuffleParams = new LinearLayout.LayoutParams(0, dp(58), 1);
@@ -4365,6 +4424,9 @@ public final class MainActivity extends ComponentActivity {
             String miniPlayLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
             if (!miniPlayLabel.equals(miniPlay.getText().toString())) pulseControl(miniPlay);
             miniPlay.setText(miniPlayLabel);
+            if (BuildConfig.VELORA_STANDALONE) {
+                miniPlay.setContentDescription("▶".equals(miniPlayLabel) ? "Putar" : "Jeda");
+            }
             if (miniArtView != null && !currentTrack.key().equals(miniArtworkKey)) {
                 miniArtworkKey = currentTrack.key();
                 loadArtwork(miniArtView, currentTrack);
@@ -4385,6 +4447,11 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
             if (BuildConfig.VELORA_STANDALONE) cell.setSelected(selected);
+            if (BuildConfig.VELORA_STANDALONE) {
+                cell.setBackground(selected ? outlined(PANEL_ALT, accentColor, 16) : null);
+                cell.setScaleX(1f);
+                cell.setScaleY(1f);
+            } else {
             cell.setBackground(selected ? rounded(Color.rgb(61, 40, 31), 13) : null);
             cell.animate().cancel();
             cell.animate()
@@ -4393,6 +4460,7 @@ public final class MainActivity extends ComponentActivity {
                     .setDuration(190L)
                     .setInterpolator(new OvershootInterpolator(1.12f))
                     .start();
+            }
             for (int j = 0; j < cell.getChildCount(); j++) {
                 ((TextView) cell.getChildAt(j)).setTextColor(selected ? accentColor : MUTED);
             }
@@ -4404,6 +4472,16 @@ public final class MainActivity extends ComponentActivity {
         boolean showMiniWave = playing && miniPlayer != null
                 && miniPlayer.getVisibility() == View.VISIBLE;
         boolean showFullVisualizer = playing && "now".equals(page);
+        if (BuildConfig.VELORA_STANDALONE) {
+            // Only the specifically opted-in playback waveform can keep moving.
+            showMiniWave &= miniWaveformEnabled && veloraMotionEnabled();
+            showFullVisualizer = false;
+            if (!showMiniWave && miniWaveformView != null) {
+                for (int i = 0; i < miniWaveformView.getChildCount(); i++) {
+                    miniWaveformView.getChildAt(i).setScaleY(0.45f);
+                }
+            }
+        }
         syncAnimatorList(miniVisualizerAnimations, showMiniWave);
         syncAnimatorList(visualizerAnimations, showFullVisualizer);
     }
@@ -4432,6 +4510,20 @@ public final class MainActivity extends ComponentActivity {
         if (nowSeek == null || nowTime == null || nowDuration == null || controller == null || !"now".equals(page)) return;
         long duration = controller.getDuration();
         long position = controller.getCurrentPosition();
+        if (BuildConfig.VELORA_STANDALONE) {
+            boolean known = duration > 0 && duration != C.TIME_UNSET;
+            int progress = known ? (int) Math.max(0, Math.min(1000, position * 1000L / duration)) : 0;
+            if (nowSeek.getProgress() != progress) {
+                updatingSeek = true;
+                nowSeek.setProgress(progress);
+                updatingSeek = false;
+            }
+            String length = known ? formatDuration(duration) : "--:--";
+            String elapsed = formatDuration(position);
+            if (!length.contentEquals(nowDuration.getText())) nowDuration.setText(length);
+            if (!elapsed.contentEquals(nowTime.getText())) nowTime.setText(elapsed);
+            return;
+        }
         if (duration <= 0 || duration == C.TIME_UNSET) {
             nowSeek.setProgress(0);
             nowDuration.setText("--:--");
@@ -7323,6 +7415,11 @@ public final class MainActivity extends ComponentActivity {
     private void setArtworkBitmap(ImageView target, Bitmap bitmap) {
         if (target == null || bitmap == null) return;
         target.animate().cancel();
+        if (BuildConfig.VELORA_STANDALONE && !veloraMotionEnabled()) {
+            target.setAlpha(1f);
+            target.setImageBitmap(bitmap);
+            return;
+        }
         target.setAlpha(0f);
         target.setImageBitmap(bitmap);
         target.animate().alpha(1f)
@@ -7332,10 +7429,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void pulseControl(View target) {
-        if (target == null) return;
+        if (target == null || (BuildConfig.VELORA_STANDALONE && !veloraMotionEnabled())) return;
         target.animate().cancel();
-        target.setScaleX(0.88f);
-        target.setScaleY(0.88f);
+        target.setScaleX(BuildConfig.VELORA_STANDALONE ? 0.96f : 0.88f);
+        target.setScaleY(BuildConfig.VELORA_STANDALONE ? 0.96f : 0.88f);
         target.animate().scaleX(1f).scaleY(1f)
                 .setDuration(220L)
                 .setInterpolator(new OvershootInterpolator(1.45f))
@@ -7396,6 +7493,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams captionParams = new LinearLayout.LayoutParams(-2, -2);
         captionParams.setMargins(dp(7), 0, 0, 0);
         badge.addView(caption, captionParams);
+        if (BuildConfig.VELORA_STANDALONE) return badge;
         ObjectAnimator pulse = ObjectAnimator.ofFloat(dot, View.ALPHA, 0.35f, 1f);
         pulse.setDuration(950L);
         pulse.setRepeatCount(ObjectAnimator.INFINITE);
@@ -7435,8 +7533,57 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private boolean veloraMotionEnabled() {
+        android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return (power == null || !power.isPowerSaveMode())
+                && android.provider.Settings.Global.getFloat(getContentResolver(),
+                        android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+                && android.provider.Settings.Global.getFloat(getContentResolver(),
+                        android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) > 0f
+                && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+    }
+
+    private LinearLayout veloraSurface(LinearLayout parent, int tone, int base, int radius) {
+        LinearLayout surface = column();
+        surface.setBackground(glassCard(tone, base, LINE, radius));
+        surface.setPadding(dp(17), dp(15), dp(17), dp(9));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(4), 0, dp(12));
+        parent.addView(surface, params);
+        return surface;
+    }
+
+    private void veloraEyebrow(LinearLayout host, String label) {
+        TextView eyebrow = text(label, 10, accentColor, true);
+        eyebrow.setLetterSpacing(0.14f);
+        eyebrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        host.addView(eyebrow);
+    }
+
+    private void animateVeloraRoute(View target, String route) {
+        final boolean animate = veloraMotionEnabled();
+        if (BuildConfig.DEBUG) Log.d("VeloraMotion", "route=" + route + " motion=" + animate);
+        if (!animate) return;
+        target.setAlpha(0.85f);
+        target.setTranslationY(dp("now".equals(route) ? 10 : 5));
+        target.animate().alpha(1f).translationY(0f).setDuration("now".equals(route) ? 220L : 160L)
+                .setInterpolator(new DecelerateInterpolator()).start();
+    }
+
     private void animateShellEntrance(View target, long delayMs) {
         if (target == null) return;
+        if (BuildConfig.VELORA_STANDALONE) {
+            target.animate().cancel();
+            target.setAlpha(1f);
+            target.setTranslationY(0f);
+            if (target == miniPlayer && veloraMotionEnabled()) {
+                target.setTranslationY(dp(6));
+                target.setAlpha(0.85f);
+                target.animate().translationY(0f).alpha(1f).setDuration(160L)
+                        .setInterpolator(new DecelerateInterpolator()).start();
+            }
+            return;
+        }
         target.animate().cancel();
         target.setAlpha(0f);
         target.setTranslationY(dp(7));
@@ -7450,6 +7597,12 @@ public final class MainActivity extends ComponentActivity {
     private void installPressFeedback(View target) {
         target.setOnTouchListener((view, event) -> {
             int action = event.getActionMasked();
+            if (BuildConfig.VELORA_STANDALONE && !veloraMotionEnabled()) {
+                view.animate().cancel();
+                view.setScaleX(1f);
+                view.setScaleY(1f);
+                return false;
+            }
             if (action == MotionEvent.ACTION_DOWN) {
                 view.animate().cancel();
                 view.animate().scaleX(0.975f).scaleY(0.975f)
