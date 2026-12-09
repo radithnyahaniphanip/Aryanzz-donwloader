@@ -2685,16 +2685,13 @@ function socialNetworkPlan(selected=0){
           }
         }
       }
-      // Photo and Photo Slide have an image-only output: never replace an
-      // unavailable gallery with an unrelated MP4 or cover thumbnail.
-      if(!hasVideoFormat&&imageGallery){
-        if(imageGallery){
-          box.replaceChildren(make("b","youtube-title",imageData.title||info.title||"Galeri foto"),imageGallery,imageGalleryNote,imageGalleryAction);
-        }else{
-          box.replaceChildren(make("b","youtube-title","Foto dari tautan belum tersedia"),
-            make("p","warning",imageData.error||"Sumber belum menyediakan foto publik yang dapat diverifikasi. Video tidak akan dianggap sebagai foto postingan."),
-            make("p","muted","Gunakan Otomatis untuk memeriksa jenis lain atau tempel tautan foto publik."));
-        }
+      // Generic pages can expose an audio recording and artwork together.
+      // Keep the gallery without suppressing the audio controls. A real
+      // TikTok Photo Mode still follows its dedicated path above.
+      const galleryHasAudio=(info.formats||[]).some(item=>
+        item?.mode==="audio"&&(isYouTube?!!(item.url||item.downloadUrl):directMediaSourceAvailable(info,item)));
+      if(!hasVideoFormat&&!galleryHasAudio&&imageGallery){
+        box.replaceChildren(make("b","youtube-title",imageData.title||info.title||"Galeri foto"),imageGallery,imageGalleryNote,imageGalleryAction);
         return;
       }
       if((isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!imageGallery){
@@ -2899,7 +2896,8 @@ function socialNetworkPlan(selected=0){
       }
       header.append(details);
       box.append(header);
-      if(imageGallery){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
+      const showGalleryAfterAudio=!!imageGallery&&!hasVideoFormat&&galleryHasAudio;
+      if(imageGallery&&!showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
       const audioPreview=(info.formats||[]).find(item=>
         item?.mode==="audio"&&item?.previewUrl&&item?.verified===true
       );
@@ -3416,6 +3414,7 @@ function socialNetworkPlan(selected=0){
       }
       const engineStatus=make("small","youtube-engine-status","");engineStatus.hidden=true;
       box.append(progress, progressText, progressMeta, engineStatus, actions);
+      if(showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
       if(isAudioOnlyCatalog){
         addAudioDiscovery(box,info.title||"");
       }

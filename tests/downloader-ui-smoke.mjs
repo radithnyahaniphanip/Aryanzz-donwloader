@@ -93,6 +93,13 @@ assert.ok(downloader.includes('mediaKinds?.start(url.href)')&&downloader.include
 assert.ok(!downloader.includes('linkKind.photo')&&
  downloader.includes('imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)")'),
  "Photo/Slide output uses real gallery and optional slideshow without pretending thumbnails are MP4");
+const mixedGalleryPredicate=downloader.match(/const galleryHasAudio=(.*?)\n      if\(!hasVideoFormat\&\&!galleryHasAudio\&\&imageGallery\)/s)?.[1]?.replace(/;\s*$/,"");
+assert.ok(mixedGalleryPredicate,"Media with audio plus photo must not return after rendering only its gallery");
+const hasGalleryAudio=new Function("info","isYouTube","directMediaSourceAvailable","return "+mixedGalleryPredicate);
+assert.equal(hasGalleryAudio({formats:[{mode:"audio",ext:"mp3",downloadUrl:"/api/social-file"}]},false,(_,x)=>x.downloadUrl==="/api/social-file"),true);
+assert.equal(hasGalleryAudio({formats:[{mode:"audio",ext:"mp3",url:"https://example.org/some-page"}]},false,()=>false),false);
+assert.ok(downloader.includes("if(showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}"),
+ "Mixed audio shows download controls first but retains its gallery");
 const kindCss=read("../public/downloader.css");
 assert.ok(kindCss.includes('#linkMediaKinds[data-state="success"]')&&kindCss.includes("#linkMediaKinds .ary-link-kinds-text"),
  "Compact status remains legible on Android");
