@@ -75,13 +75,14 @@ assert.ok(backend.includes("dataAnalysis:dataAnalysis||undefined"));
 assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,data.dataAnalysis)"));
 
 const {publicAiCatalog,modelCapabilityGuide,tierUpgradeHint,researchPageBudget}=await import("../src/ai-models.js");
-const freeAccount={active:false,tier:"free",period:null},maxAccount={active:true,tier:"max",period:"yearly"};
+const freeAccount={active:false,tier:"free",period:null},creditOnlyAccount={active:false,tier:"free",period:null,creditOnly:true},
+ maxAccount={active:true,tier:"max",period:"yearly"};
 const freeGuides=publicAiCatalog(freeAccount).guides,paidGuides=publicAiCatalog(maxAccount).guides;
-assert.equal(freeGuides.length,0,"No reasoning guide is exposed without membership.");
+assert.equal(freeGuides.length,7,"A non-member with Credits can see the seven metered Shiro reasoning levels.");
 assert.equal(paidGuides.length,7,"An active member sees the seven Shiro reasoning levels.");
-assert.equal(freeGuides.filter(g=>g.allowed).length,0);
+assert.equal(freeGuides.filter(g=>g.allowed).length,7);
 assert.equal(paidGuides.filter(g=>g.allowed).length,7);
-assert.equal(modelCapabilityGuide(profileOf("topux"),effortOf("low"),freeAccount).chatCredits,1);
+assert.equal(modelCapabilityGuide(profileOf("topux"),effortOf("low"),creditOnlyAccount).chatCredits,1);
 assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
 assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"shiro",effort:"astra-max"});
 assert.equal(tierUpgradeHint(profileOf("topux"),effortOf("medium"),freeAccount).period,"weekly");
@@ -97,7 +98,7 @@ assert.deepEqual(requestTokens,[1000]);
 assert.ok(read("public/index.html").includes('id="aryAiTierCompare"'));
 assert.ok(read("public/ai-studio.js").includes("renderTierGuide()"));
 assert.ok(backend.includes("slice(0,researchPageBudget(effort))"));
-console.log("PASS 120 tier guides, actual entitlement, strict primary budget, bounded fallback and research limits");
+console.log("PASS credit-only and membership reasoning guides, actual entitlement, strict primary budget, bounded fallback and research limits");
 
 const {requestedVideoSettings}=await import("../src/ai-video-options.js");
 assert.deepEqual(requestedVideoSettings({prompt:"Pantai",duration:5,effort:"basic",aspectRatio:"16:9"}),

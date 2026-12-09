@@ -43,7 +43,7 @@ const env={AUTH_DB:db,AUTH_SESSION_SECRET:"test-only-long-random-secret-not-real
   return {response:"Jawaban lengkap dan sudah diperiksa. Mulailah dari tujuan, susun langkah yang jelas, lalu evaluasi hasilnya secara berkala."};
  }}};
 const url="https://aryanzz.example/api/ai/chat";
-const ask=async(model="topux",effort="low",message="Jelaskan manfaat membaca buku dengan contoh praktis.",provider="auto")=>{
+const ask=async(model="shiro",effort="low",message="Jelaskan manfaat membaca buku dengan contoh praktis.",provider="auto")=>{
  const response=await handleAIStudio(new Request(url,{method:"POST",headers:{
   cookie:"aryanzz_session="+cookieValue,origin:"https://aryanzz.example",
   "cf-connecting-ip":"192.0.2.8","content-type":"application/json"
@@ -56,11 +56,42 @@ try{
  assert.deepEqual(AI_EFFORTS.map(e=>e.levelPercent),[80,100,150,200,250,300,400]);
  const initialBalance=await creditBalance(db,userId);
  assert.equal(initialBalance,1000);
- const blocked=await ask("topux","low");
- assert.equal(blocked.status,403,JSON.stringify(blocked.body));
- assert.equal(blocked.body.code,"AI_MEMBERSHIP_REQUIRED");
- assert.equal(aiCalls.length,0,"No inference runs before verified membership.");
- assert.equal(await creditBalance(db,userId),initialBalance,"No-membership chat must not debit Credits.");
+ const creditOnly=await ask("shiro","low");
+ assert.equal(creditOnly.status,200,JSON.stringify(creditOnly.body));
+ assert.equal(creditOnly.body.model,"aryanzz-ai");
+ assert.equal(creditOnly.body.identity,"Shiro ARYANZZ");
+ assert.equal(creditOnly.body.effort,"low");
+ assert.equal(creditOnly.body.spent,priceForAI(AI_PROFILES[0],AI_EFFORTS[0],"chat"));
+ assert.equal(Object.hasOwn(creditOnly.body,"provider"),false);
+ assert.equal(Object.hasOwn(creditOnly.body,"engine"),false);
+ assert.ok(aiCalls.some(call=>call.model===AI_PROFILES[0].engine),
+  "A non-member with Credits must reach the internal Shiro inference engine.");
+ const balanceAfterCreditOnly=await creditBalance(db,userId);
+ assert.equal(balanceAfterCreditOnly,initialBalance-creditOnly.body.spent,
+  "Credit-only Shiro chat must debit Credits without a membership.");
+ const hiddenBaseAlias=await ask("topux","low");
+ assert.equal(hiddenBaseAlias.status,403);
+ assert.equal(hiddenBaseAlias.body.code,"AI_MODEL_INVALID",
+  "Internal execution profile IDs must not be exposed as public model aliases.");
+ assert.equal(await creditBalance(db,userId),balanceAfterCreditOnly);
+
+ const callsBeforeDenials=aiCalls.length;
+ const exhausted=sqlite.prepare("UPDATE ai_credit_wallet SET balance=? WHERE user_id=?");
+ exhausted.run(0,userId);
+ const insufficient=await ask();
+ assert.equal(insufficient.status,402,JSON.stringify(insufficient.body));
+ assert.equal(insufficient.body.code,"AI_CREDITS_REQUIRED");
+ assert.equal(await creditBalance(db,userId),0);
+ exhausted.run(balanceAfterCreditOnly,userId);
+
+ const nonInternal=await ask("shiro","low","Jelaskan manfaat membaca buku dengan contoh praktis.","gemini");
+ assert.ok([403,503].includes(nonInternal.status),JSON.stringify(nonInternal.body));
+ assert.equal(await creditBalance(db,userId),balanceAfterCreditOnly);
+ const media=await ask("shiro","low","Unduh MP4 https://www.youtube.com/watch?v=abcdefghijk");
+ assert.equal(media.status,403,JSON.stringify(media.body));
+ assert.equal(media.body.code,"AI_MEMBERSHIP_REQUIRED");
+ assert.equal(aiCalls.length,callsBeforeDenials,"Denied paths must not trigger inference.");
+ assert.equal(await creditBalance(db,userId),balanceAfterCreditOnly);
 
  sqlite.exec("CREATE TABLE IF NOT EXISTS ai_membership_access(user_id TEXT PRIMARY KEY,tier TEXT,period TEXT,expires_at INTEGER,updated_at INTEGER,source_order_id TEXT)");
  sqlite.prepare("INSERT INTO ai_membership_access(user_id,tier,period,expires_at,updated_at,source_order_id) VALUES(?,?,?,?,?,?)")
@@ -73,13 +104,14 @@ try{
  assert.equal(starter.body.spent,priceForAI(AI_PROFILES[0],AI_EFFORTS[0],"chat"));
  assert.equal(Object.hasOwn(starter.body,"provider"),false);
  assert.equal(Object.hasOwn(starter.body,"engine"),false);
- assert.equal(await creditBalance(db,userId),initialBalance-starter.body.spent);
+ assert.equal(await creditBalance(db,userId),balanceAfterCreditOnly-starter.body.spent);
+ const balanceAfterPaid=await creditBalance(db,userId);
  const callsAfterPaid=aiCalls.length;
  const hiddenProfileAlias=await ask("arzrall","low");
  assert.equal(hiddenProfileAlias.status,403);
  assert.equal(hiddenProfileAlias.body.code,"AI_MODEL_INVALID","Internal execution profiles must not be exposed as separate public models.");
  assert.equal(aiCalls.length,callsAfterPaid,"Internal profile aliases must not call inference.");
- assert.equal(await creditBalance(db,userId),initialBalance-starter.body.spent);
+ assert.equal(await creditBalance(db,userId),balanceAfterPaid);
 
  const retired=await ask("ary22","low");
  assert.equal(retired.status,403,"The old free profile ID is invalid.");
@@ -89,14 +121,14 @@ try{
  assert.equal(blockedPrompt.status,403);
  assert.equal(blockedPrompt.body.code,"AI_SECURITY_BLOCKED");
  assert.equal(aiCalls.length,callsAfterPaid,"Protected prompts must be blocked before inference.");
- assert.equal(await creditBalance(db,userId),initialBalance-starter.body.spent,"Protected prompts must not debit Credits.");
+ assert.equal(await creditBalance(db,userId),balanceAfterPaid,"Protected prompts must not debit Credits.");
 
  const greeting=await ask("shiro","low","halo shiro");
  assert.equal(greeting.status,200,JSON.stringify(greeting.body));
  assert.equal(greeting.body.localReply,true);
  assert.match(greeting.body.message.content,/Shiro ARYANZZ/);
  assert.equal(aiCalls.length,callsAfterPaid,"A basic greeting should use the verified local response.");
- console.log("PASS D1: no-membership denial, paid Starter Shiro access, hidden-profile rejection, security gate and Shiro greeting.");
+ console.log("PASS D1: credit-only Shiro chat without membership, paid Starter access, hidden-profile rejection, security gate and Shiro greeting.");
 
  // Each membership tier selects its matching internal profile behind one public Shiro identity.
  // Exercise all twelve membership-selected profiles across seven reasoning levels.

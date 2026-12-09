@@ -31,11 +31,16 @@ for(const [period,s] of Object.entries(scenario)){
  assert.equal(catalog.models.length,1,period+" must expose one unified Shiro identity.");
  assert.equal(catalog.models[0].id,"shiro");
  assert.equal(catalog.models[0].name,"Shiro ARYANZZ");
- assert.equal(catalog.models[0].unlocked,!!s.featured);
- assert.equal(catalog.access.featuredModelId,s.featured?"shiro":null);
+ const creditOnly=period==="inactive";
+ assert.equal(catalog.models[0].unlocked,!!s.featured||creditOnly);
+ assert.equal(catalog.models[0].creditOnly,creditOnly);
+ assert.equal(catalog.access.featuredModelId,s.featured||creditOnly?"shiro":null);
 }
-assert.equal(publicAiCatalog({active:false,tier:"max",period:"yearly"}).models.filter(x=>x.unlocked).length,0,
- "Expired membership must lock Shiro; there is no free fallback profile.");
+const expiredCatalog=publicAiCatalog({active:false,tier:"max",period:"yearly"});
+assert.equal(expiredCatalog.models.filter(x=>x.unlocked).length,1,
+ "Expired membership keeps the public Shiro chat available only through existing Credits.");
+assert.equal(expiredCatalog.models[0].creditOnly,true);
+assert.equal(expiredCatalog.access.requiresMembership,false);
 assert.equal(profileOf("topus").id,"topux");
 assert.equal(profileOf("opus-extreme").id,"astrarail");
 assert.ok(priceForAI(profileOf("astrarail"),effortOf("astra-max"),"image")<=500,"Largest request fits debit cap");
