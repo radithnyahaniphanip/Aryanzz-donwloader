@@ -25,10 +25,10 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * Keeps official provider playback and catalogue pages inside ARYANZZ.
+ * Keeps official provider playback and catalogue pages inside the app.
  *
  * This activity never extracts or downloads provider media. YouTube catalogue
- * items are played with the visible, official YouTube embedded player inside ARYANZZ.
+ * items are played with the visible, official YouTube embedded player inside the app.
  * Apple Music pages are loaded from Apple's own domain; playback remains subject to account, subscription, region and playback restrictions.
  */
 public final class InAppOfficialPlayerActivity extends ComponentActivity {
@@ -236,7 +236,7 @@ public final class InAppOfficialPlayerActivity extends ComponentActivity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (destroyed || status == null) return;
-                status.setText("Pemutar resmi · tidak ada audio yang diekstrak atau diunduh oleh ARYANZZ.");
+                status.setText("Pemutar resmi · audio tidak diekstrak atau diunduh oleh Velora.");
                 if (progress != null) progress.setVisibility(View.GONE);
             }
 
