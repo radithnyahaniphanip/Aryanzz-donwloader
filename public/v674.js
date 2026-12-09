@@ -75,7 +75,7 @@ const releaseMediaSurface=node=>{
  node.replaceChildren();node.hidden=true;
 };
 const mp4SearchControllers=new Set();
-const invalidateSearch=()=>{searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
+const invalidateSearch=()=>{curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
 const setMode=v=>{
  const nextMode=v==="link"?"link":"title";
  const switching=nextMode!==activeMode;
@@ -708,6 +708,137 @@ const parts=[];if(mediaCount)parts.push(mediaCount+" video/audio dari "+(youtube
 if(help)help.textContent=youtubeFallbackOnly?(mediaCount+" hasil YouTube ditemukan sebagai sumber cadangan karena pencarian "+target.name+" belum memberikan hasil terverifikasi. Pilih hasil untuk memeriksa dan mengunduh.") : searchType?.value==="audio"?(mediaCount+" hasil dari "+target.name+" · tanpa campuran platform lain.") : parts.length?parts.join(" · ")+(Number(unavailableCount)>0?" · "+Number(unavailableCount)+" tautan media dilewati":"")+" · pilih hasil untuk melihat atau mengunduh.":"Tidak ada hasil publik yang cocok. Coba kata kunci lain.";
 }
 // Setiap pencarian selalu mengambil hasil terbaru; request lama tidak boleh menimpa hasil baru.
+
+const CURATED_SINTEL_NAMES=new Set(["sintel trailer","sintel official trailer","sintel trailer blender foundation",
+ "sintel official trailer blender foundation","official sintel trailer","trailer resmi sintel","trailer sintel"]);
+const CURATED_SINTEL_ID="sintel-official-trailer";
+const CURATED_SINTEL_HEIGHTS=new Map([[480,[854,4372373]],[720,[1280,7608204]],[1080,[1920,14621544]]]);
+let curatedSintelCleanup=null;
+function exactSintelVideo(query,kind,source){
+ if(kind!=="video"||source!=="all")return false;
+ const name=query.normalize("NFKC").toLowerCase().replace(/[—–:_-]/g," ").replace(/[()]/g," ").trim().replace(/\s+/g," ");
+ return CURATED_SINTEL_NAMES.has(name);
+}
+function normalizeSintelManifest(payload){
+ if(payload?.ok!==true||payload.results?.length!==1)return null;
+ const row=payload.results[0];
+ if(row?.id!==CURATED_SINTEL_ID||row.originalOnly!==true||row.downloadAuthorized!==true||
+  row.mediaMode!=="video"||row.creator!=="Blender Foundation"||row.license!=="CC BY 3.0"||
+  row.licenseUrl!=="https://creativecommons.org/licenses/by/3.0/"||
+  row.attributionUrl!=="https://durian.blender.org/sharing/"||
+  row.sourceUrl!=="https://durian.blender.org/download/"||!Array.isArray(row.formats)||row.formats.length!==3)return null;
+ const formats=new Map();
+ for(const f of row.formats){
+  const expected=CURATED_SINTEL_HEIGHTS.get(f?.height);
+  const href="/api/open-video/file?id="+CURATED_SINTEL_ID+"&height="+f?.height;
+  if(!expected||formats.has(f.height)||f.ext!=="mp4"||f.mimeType!=="video/mp4"||
+   f.width!==expected[0]||f.bytes!==expected[1]||!/^[a-f0-9]{64}$/.test(f.sha256||"")||f.downloadUrl!==href)return null;
+  formats.set(f.height,{...f,downloadUrl:href});
+ }
+ return formats;
+}
+function showSintelOriginals(formats){
+ const inputPanel=$("titleModePanel");
+ if(!inputPanel||!formats?.size)return;
+ const make=(tag,txt,className)=>{const el=document.createElement(tag);if(txt)el.textContent=txt;if(className)el.className=className;return el;};
+ const card=make("section","","v674-image-results ary-curated-sintel");
+ card.setAttribute("aria-label","Video MP4 resmi dari Blender Foundation");
+ const title=make("h3","Sintel — Official Trailer");
+ const intro=make("p","Video asli yang diterbitkan Blender Foundation. Pilih salah satu resolusi sumber; tidak ada konversi atau peningkatan kualitas.","muted");
+ const attribution=make("p","© Blender Foundation · ");
+ const source=make("a","Sumber resmi");source.href="https://durian.blender.org/download/";
+ const credit=make("a","Atribusi Blender Foundation");credit.href="https://durian.blender.org/sharing/";
+ const license=make("a","CC BY 3.0");license.href="https://creativecommons.org/licenses/by/3.0/";
+ attribution.append(credit," · ",license," · ",source);
+ const label=make("label","Resolusi MP4 asli ");
+ const select=make("select","","field");select.setAttribute("aria-label","Resolusi MP4 asli Sintel");
+ const prompt=make("option","Pilih resolusi");prompt.value="";prompt.disabled=true;prompt.selected=true;select.append(prompt);
+ for(const height of [...formats.keys()].sort((a,b)=>a-b)){
+  const f=formats.get(height),size=(f.bytes/1e6).toLocaleString("id-ID",{maximumFractionDigits:1});
+  const option=make("option",height+"p · MP4 asli · "+size+" MB");option.value=String(height);select.append(option);
+ }
+ label.append(select);
+ const download=make("button","Unduh MP4 asli");download.type="button";download.className="primary";download.disabled=true;
+ const status=make("p","","muted");status.setAttribute("role","status");
+ const progress=make("progress");progress.hidden=true;progress.setAttribute("aria-label","Progres transfer MP4 asli Sintel");
+ progress.style.width="100%";
+ const cancel=make("button","Batalkan","tag");cancel.type="button";cancel.hidden=true;
+ card.append(title,intro,attribution,label,download,cancel,progress,status);
+ inputPanel.insertBefore(card,results);
+ let task=null,blobUrl=null,revokeTimer=null,disposed=false;
+ const clearBlob=()=>{if(revokeTimer)clearTimeout(revokeTimer);if(blobUrl)URL.revokeObjectURL(blobUrl);blobUrl=null;};
+ curatedSintelCleanup=()=>{disposed=true;task?.abort();clearBlob();card.remove();};
+ select.addEventListener("change",()=>{if(!task){download.disabled=!formats.has(Number(select.value));status.textContent="";}});
+ cancel.addEventListener("click",()=>task?.abort());
+ download.addEventListener("click",async()=>{
+  const f=formats.get(Number(select.value));if(!f||task)return;
+  const ctl=new AbortController();task=ctl;
+  const signal=AbortSignal.any([ctl.signal,AbortSignal.timeout(90000)]);
+  download.disabled=true;select.disabled=true;cancel.hidden=false;progress.hidden=false;progress.removeAttribute("value");
+  status.textContent="Memeriksa MP4 asli "+f.height+"p dari Blender Foundation…";
+  try{
+   const file=new URL(f.downloadUrl,location.origin);
+   const response=await fetch(file.href,{cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+   if(response.status===503){
+    await response.body?.cancel().catch(()=>{});
+    throw Error("Pemeriksaan sedang penuh. Tunggu sebentar sebelum mengulang.");
+   }
+   const mime=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+   if(response.status!==200||response.url!==file.href||mime!=="video/mp4"||
+      response.headers.get("content-length")!==String(f.bytes)||
+      response.headers.get("x-aryanzz-media-verification")!=="sha256-original"){
+    await response.body?.cancel().catch(()=>{});
+    throw Error("File asli "+f.height+"p belum lolos pemeriksaan. Tidak ada unduhan pengganti.");
+   }
+   const reader=response.body?.getReader();if(!reader)throw Error("Transfer file tidak tersedia di browser ini.");
+   const buffer=new Uint8Array(f.bytes);let offset=0,finished=false,lastUpdate=0;
+   progress.max=100;progress.value=0;
+   status.textContent="Mengambil MP4 asli "+f.height+"p…";
+   try{
+    while(true){
+     signal.throwIfAborted();
+     const {value,done}=await reader.read();if(done)break;
+     if(offset+value.byteLength>buffer.length)throw Error("Ukuran file melebihi bukti yang diterbitkan.");
+     buffer.set(value,offset);offset+=value.byteLength;
+     if(Date.now()-lastUpdate>=120){progress.value=Math.min(99,Math.floor(offset/f.bytes*100));lastUpdate=Date.now();}
+    }
+    if(offset!==buffer.length)throw Error("Transfer file belum lengkap. Ulangi saat koneksi siap.");
+    finished=true;
+   }finally{
+    if(!finished)await reader.cancel().catch(()=>{});
+    reader.releaseLock();
+   }
+   progress.removeAttribute("value");status.textContent="Memastikan file sama persis dengan MP4 asli…";
+   const digest=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",buffer)),v=>v.toString(16).padStart(2,"0")).join("");
+   signal.throwIfAborted();
+   if(digest!==f.sha256)throw Error("Isi file berbeda dari bukti asli. Tidak ada file yang dikirim.");
+   if(disposed)return;
+   clearBlob();
+   blobUrl=URL.createObjectURL(new Blob([buffer],{type:"video/mp4"}));
+   const link=make("a");link.href=blobUrl;link.download="sintel_trailer-"+f.height+"p.mp4";
+   document.body.append(link);link.click();link.remove();
+   revokeTimer=setTimeout(clearBlob,60000);
+   status.textContent="MP4 asli "+f.height+"p diserahkan ke Chrome. Lihat daftar Unduhan untuk penyimpanan.";
+  }catch(error){
+   if(!disposed)status.textContent=ctl.signal.aborted?"Unduhan dibatalkan.":
+    signal.aborted?"Waktu pengambilan file habis. Ulangi saat koneksi siap.":String(error?.message||"MP4 asli belum tersedia.").slice(0,140);
+  }finally{
+   task=null;
+   if(!disposed){select.disabled=false;download.disabled=false;cancel.hidden=true;progress.hidden=true;progress.removeAttribute("value");}
+  }
+ });
+}
+async function offerSintelOriginals(query,kind,source,requestId,controller){
+ if(!exactSintelVideo(query,kind,source))return;
+ try{
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(4500)]);
+  const response=await fetch("/api/open-video/search?q="+encodeURIComponent(query),{cache:"no-store",credentials:"same-origin",signal});
+  if(!response.ok)return;
+  const formats=normalizeSintelManifest(await response.json());
+  if(formats&&requestId===searchRequestId&&!signal.aborted)showSintelOriginals(formats);
+ }catch{/* This optional, exact result must never block general results. */}
+}
+
 const go=async()=>{
 const q=(searchInput?.value||"").trim();
 if(!q){if(help)help.textContent="Masukkan judul atau kata kunci gambar.";return}
@@ -725,6 +856,7 @@ if(/^https?:\/\/\S+$/i.test(q)){
   }
  }catch{}
 }
+curatedSintelCleanup?.();curatedSintelCleanup=null;
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;
 // TikTok and all-platform discovery fan out across independent public indexes.
 // Give them time to finish, while keeping normal source searches bounded.
@@ -732,6 +864,7 @@ const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000)
 const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},searchTimeoutMs);currentPage=1;
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
+void offerSintelOriginals(q,kind,selected,requestId,controller);
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
 const target=selected==="all"?{name:"Semua "+supportedCount+" platform "+(kind==="image"?"gambar":kind==="audio"?"audio":"video"),url:q=>"https://www.google.com/search?q="+encodeURIComponent(q)}:(platforms[selected]||{name:platformDisplayName(selected),url:q=>{const domains=searchDomainsForPlatform(selected);const site=domains.map(domain=>"site:"+domain).join(" OR ");return "https://www.google.com/search?q="+encodeURIComponent((site?site+" ":"")+q)}});
 const loading=document.createElement("div");loading.className="v674-search-loading";loading.textContent=kind==="image"?"Mencari gambar dari "+target.name+"…":kind==="audio"?"Mencari hasil audio asli dari "+target.name+"…":selected==="all"?"Mencari judul satu per satu di semua platform video yang didukung…":"Mencari judul dari "+target.name+"…";results.append(loading);
