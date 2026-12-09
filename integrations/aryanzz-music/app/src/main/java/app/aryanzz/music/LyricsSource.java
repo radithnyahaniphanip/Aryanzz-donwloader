@@ -100,7 +100,7 @@ public final class LyricsSource {
             try {
                 return fetchCatalogBody(address, stopOnRefusal);
             } catch (LyricsException error) {
-                if (!error.shouldRetry() || attempt == 2) throw error;
+                if (!error.shouldRetry() || attempt >= Math.max(1, maxAttempts) - 1) throw error;
                 long delayMs = Math.min(5000L, Math.max(1000L, error.retryAfterMs));
                 try {
                     Thread.sleep(delayMs);
@@ -214,10 +214,13 @@ public final class LyricsSource {
     }
 
     private static String fetchCatalogBody(String address, boolean stopOnRefusal) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(12000);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(9000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("Lrclib-Client", "Auralys/2.2");
@@ -932,10 +935,13 @@ public final class LyricsSource {
     }
 
     private static String fetchZemerResolveBody(String address) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(15000);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(9000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("X-Zemer-Lyrics-Client", "2");
@@ -1602,6 +1608,9 @@ public final class LyricsSource {
     }
 
     private static String fetchExternalLyricsBody(String address) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(8000);
