@@ -256,6 +256,9 @@ public final class LyricsSource {
         LyricsResult bestResult = null;
         int bestQuality = 0;
         for (String provider : order) {
+            if (Thread.currentThread().isInterrupted()) {
+                throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+            }
             if (provider == null) continue;
             String normalized = provider.trim().replace(" ", "").toLowerCase(Locale.ROOT);
             try {
