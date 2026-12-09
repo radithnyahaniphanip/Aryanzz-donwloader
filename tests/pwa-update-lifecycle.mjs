@@ -23,10 +23,10 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   if(path==="/"){return Buffer.from('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="aryanzz-build-id" content="'+v+'"><title>ARYANZZ update fixture</title>'+
    '<button id="aryNotifBell">Notifikasi</button><span id="aryNotifBadge" hidden></span><section id="aryNotifications" hidden><div id="aryNotifList"></div></section>'+
    '<label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
-  if(path==="/fixture-delayed.js")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
+  if(path==="/fixture-delayed.html")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
   return Buffer.from(scripts[path.slice(1)]||"");
  }
- const paths=["/","/notifications.js","/update-manager.js","/fixture-delayed.js"];
+ const paths=["/","/notifications.js","/update-manager.js","/fixture-delayed.html"];
  const server=createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
   if(url.pathname==="/release-manifest.json"){
@@ -41,10 +41,13 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   }
   if(url.pathname==="/release-notes.json")return status(res,JSON.stringify({notes:[]}));
   if(url.pathname==="/api/health")return status(res,JSON.stringify({buildId:current}));
-  if(paths.includes(url.pathname)){
+  if(url.pathname==="/fixture-delayed.html"){
+   res.writeHead(308,{location:"/fixture-delayed"+url.search});res.end();return;
+  }
+  if(paths.includes(url.pathname)||url.pathname==="/fixture-delayed"){
    const v=url.searchParams.get("v")||current;
-   let body=asset(url.pathname,v);
-   if(url.pathname==="/fixture-delayed.js"){
+   let body=asset(url.pathname==="/fixture-delayed"?"/fixture-delayed.html":url.pathname,v);
+   if(url.pathname==="/fixture-delayed"){
     transfers.set(v,(transfers.get(v)||0)+1);
     if(corrupt&&v===current){body=Buffer.from(body);body[14]=body[14]^1;}
     res.writeHead(200,{"content-type":"application/javascript","cache-control":"no-store"});

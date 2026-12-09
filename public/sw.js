@@ -205,8 +205,14 @@ async function installReleaseAssets(){
     if(!bytes){
      local=false;
      const signal=AbortSignal.any([stop.signal,AbortSignal.timeout(180000)]);
-     response=await fetch(file.url,{cache:"reload",credentials:"same-origin",redirect:"error",signal});
-     if(!response.ok||!response.body)throw new Error("Unduhan aset belum tersedia. Coba pada koneksi stabil.");
+     response=await fetch(file.url,{cache:"reload",credentials:"same-origin",redirect:"follow",signal});
+     const final=new URL(response.url);
+     // Static Assets can canonicalize a known .html file to its extensionless
+     // URL. Follow that same-origin form only, and still require exact bytes.
+     const alias=pathname.endsWith(".html")?pathname.slice(0,-5):null;
+     if(!response.ok||!response.body||final.origin!==self.location.origin||
+      (final.pathname!==pathname&&(!alias||(final.pathname!==alias&&final.pathname!==alias+"/"))))
+      throw new Error("Unduhan aset belum tersedia. Coba pada koneksi stabil.");
      const reader=response.body.getReader(),chunks=[];let count=0,complete=false;
      try{
       for(;;){
