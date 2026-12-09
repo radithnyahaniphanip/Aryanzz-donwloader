@@ -33,6 +33,8 @@ public final class MusicSearchRelevanceTest {
         check(MusicSearchRelevance.isGenreDiscoveryQuery("K-Pop"), "typed K-pop query activates genre discovery");
         check(MusicSearchRelevance.isGenreDiscoveryQuery("Bollywood / Hindi"), "typed Bollywood label activates genre discovery");
         check(MusicSearchRelevance.isGenreDiscoveryQuery("Afrobeats"), "typed Afrobeats query activates genre discovery");
+        check(MusicSearchRelevance.isGenreDiscoveryQuery("Japanese music"), "typed country query activates worldwide discovery");
+        check(MusicSearchRelevance.isGenreDiscoveryQuery("Nigerian music"), "typed regional query activates worldwide discovery");
         check(MusicSearchRelevance.isGenreDiscoveryQuery("Global DJ Set"), "typed global DJ preset activates genre discovery");
         check(!MusicSearchRelevance.isGenreDiscoveryQuery("Taylor Swift"), "artist searches retain strict relevance");
         check(MusicSearchRelevance.score("DJ", "Midnight", "DJ Shadow") >= 0, "broad DJ query matches a DJ artist");
