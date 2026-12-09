@@ -389,6 +389,17 @@ jobs:
           s = s.replace('wait_node("Atur Beranda")', 'wait_node("Atur Beranda", "content-desc")')
           (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-rupa-motion.py").write_text(s)
           PY
+      - name: Update Settings fixture for toolbar Browse and its Home parent tab
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("integrations/aryanzz-music/scripts/velora-settings-emulator-smoke.py")
+          s = p.read_text()
+          old = 'find("Jelajahi", selected="true")'
+          assert s.count(old) == 1
+          s = s.replace(old, 'find("Beranda", selected="true")')
+          (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-rupa-settings.py").write_text(s)
+          PY
       - name: Verify compact display, motion, catalog, Home and clean-state Commons on Android 13
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -407,7 +418,7 @@ jobs:
             && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
             && adb shell pm clear "$VELORA_QA_PACKAGE"
             && adb install -r -g velora-artifact/Velora-QA.apk
-            && python3 integrations/aryanzz-music/scripts/velora-settings-emulator-smoke.py
+            && python3 "$RUNNER_TEMP/velora-rupa-settings.py"
             && adb shell am force-stop "$VELORA_QA_PACKAGE"
             && adb shell pm clear "$VELORA_QA_PACKAGE" | grep -x Success
             && python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
