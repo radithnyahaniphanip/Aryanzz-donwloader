@@ -4107,7 +4107,7 @@ public final class MainActivity extends ComponentActivity {
                 return Integer.compare(playbackPriority(left), playbackPriority(right));
             });
             completedSources[0]++;
-            if (completedSources[0] >= 8) {
+            if (completedSources[0] >= 9) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -4130,7 +4130,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 8 && searchResults.isEmpty()) {
+            if (completedSources[0] >= 9 && searchResults.isEmpty()) {
                 toast("Belum ada audio yang dapat diakses dari sumber saat ini. Coba variasi judul, artis, atau genre lain.");
             }
         });
