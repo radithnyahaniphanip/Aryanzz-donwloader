@@ -1145,6 +1145,7 @@
       const blob=new Blob([encoded],{type:"audio/mpeg"});
       const filename=safeFilename((info.outputName||info.title||"aryanzz-audio").replace(/\.(?:mp4|mp3|m4a|webm|mov|aac|opus|ogg)$/i,"")+".mp3");
       const parent=progressText.parentElement;
+      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
       const readyUrl=await saveBrowserBlob(blob,filename,parent,"⬇ Simpan MP3");
       if(parent){
         parent.querySelector("[data-ary-mp3-manual-save]")?.remove();
@@ -1153,8 +1154,8 @@
         parent.append(save);
       }
       bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
-      progressText.textContent="MP3 selesai · "+formatDownloadSize(blob.size)+" ✓";
-      progressMeta.textContent="File MP3 dibuat dari trek audio sumber · "+rate+" kbps · unduhan dikirim ke Chrome.";
+      progressText.textContent="File MP3 siap · "+formatDownloadSize(blob.size);
+      progressMeta.textContent="MP3 "+rate+" kbps dibuat dari trek audio sumber. Permintaan simpan diserahkan ke Chrome.";
       return filename;
     }catch(error){
       if(error&&typeof error==="object"&&!error.code)error.code="AUDIO_MP3_CONVERSION_FAILED";
@@ -1218,7 +1219,9 @@
     // The probe returns the exact refreshed URL that passed signature validation.
     // Chrome receives that URL; if it expires before transfer, the Worker can
     // resolve the same video/quality again using videoId + mode + height.
-    const progressiveMp4=mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4"&&probeResult?.signatureValid;
+    const progressiveMp4=mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4";
+    if(progressiveMp4&&(!probeResult?.signatureValid||requestedQuality>0&&requestedQuality!==actualQuality))
+      throw new Error("MP4 dari sumber tidak lolos pemeriksaan awal untuk kualitas yang dipilih.");
     const stageExactMp4=progressiveMp4&&requestedQuality===actualQuality&&canStageExactMp4(probedBytes,requestedQuality);
     if(progressiveMp4&&!stageExactMp4){
       progressText.textContent="MP4 asli "+actualQuality+"p diperiksa · membuka unduhan Chrome…";
@@ -1254,6 +1257,7 @@
             else await inspectMp4Blob(blob,info.duration,actualQuality);
           }catch(error){error.code="MEDIA_VALIDATION_FAILED";throw error;}
         }
+        if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
         await saveBrowserBlob(blob,filename,progressText.parentElement,"⬇ Simpan "+(mode==="video"?"MP4":"audio")+" sekarang");
         bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
         progressText.textContent=(mode==="video"?"MP4 "+(actualQuality?actualQuality+"p ":""):"Audio ")+"selesai · "+formatDownloadSize(blob.size)+" ✓";
@@ -1263,7 +1267,8 @@
         return filename;
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        if(error.code==="MEDIA_VALIDATION_FAILED"||error.code==="AUDIO_MP3_CONVERSION_FAILED"||error.code==="FFMPEG_LOAD_FAILED"||convertToMp3||stageExactMp4)throw error;
+        if(stageExactMp4){error.code="EXACT_MP4_PREPARATION_FAILED";throw error;}
+        if(error.code==="MEDIA_VALIDATION_FAILED"||error.code==="AUDIO_MP3_CONVERSION_FAILED"||error.code==="FFMPEG_LOAD_FAILED"||convertToMp3)throw error;
         // A rejected source is not a download. Let the caller try other real URLs.
         const reason=String(error?.message||error);
         if(/HTTP (?:403|404|410|429|5\d\d)|stream tidak tersedia|ditolak|403 Forbidden|expired/i.test(reason))throw error;
@@ -1432,6 +1437,7 @@
         return await downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,audioFormat,audioBitrate);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+        if(error?.code==="EXACT_MP4_PREPARATION_FAILED")throw error;
         if(error?.code==="FFMPEG_LOAD_FAILED"||error?.code==="FFMPEG_SKIPPED_LOW_MEMORY"){ffmpegUnavailable=true;retryState.ffmpegUnavailable=true;const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");if(engineStatus){engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";}}
         const reason=String(error.message||error).slice(0,180);
         failures.push((selected.provider||"provider")+" "+(instance||"")+(error?.code?" ["+error.code+"]":"")+": "+reason);
@@ -1613,6 +1619,7 @@ function socialNetworkPlan(selected=0){
         else await inspectMp4Blob(blob);
       }catch(error){error.code="MEDIA_VALIDATION_FAILED";throw error;}
     }
+    if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
     await saveBrowserBlob(blob,filename,container,mode==="audio"?"⬇ Simpan audio sekarang":"⬇ Simpan video sekarang");
     bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
     progressText.textContent=(mode==="audio"?"Audio ":"Video ")+"selesai · file utuh ✓";
@@ -3403,7 +3410,7 @@ function socialNetworkPlan(selected=0){
         if(youtubeRequiresLocalMux(direct)){qualityHint.textContent="Video "+height+"p memerlukan penggabungan media. Ukuran sumber sesuai batas perangkat; ARYANZZ akan menggabungkan lalu memvalidasi satu MP4.";return;}
         const sizeEstimate=estimateFormatBytes(direct,info.duration);
         const size=sizeEstimate.bytes?(sizeEstimate.exact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(sizeEstimate.bytes)+". ":"";
-        qualityHint.textContent="MP4 satu file asli "+height+"p, video dan audio sudah menyatu dari sumber. "+size+"Langsung diserahkan ke pengelola unduhan Chrome, tanpa proses gabung.";
+        qualityHint.textContent="MP4 satu file asli "+height+"p, video dan audio sudah menyatu dari sumber. "+size+"File yang muat di memori diperiksa utuh lebih dulu; file besar diteruskan ke Chrome tanpa penggabungan.";
       };
       const speedLabel=make("label","label","KECEPATAN");
       speedLabel.style.marginTop="12px";
@@ -3411,7 +3418,7 @@ function socialNetworkPlan(selected=0){
       speedSelect.id="aryDownloadSpeed";
       [[0,"Otomatis · Wi-Fi / data seluler"],[1,"Hemat · 1 jalur"],[2,"Stabil · 2 jalur"],[3,"Normal · 3 jalur"],[4,"Cepat · 4 jalur"],[5,"Maksimal · 5 jalur"]].forEach(([value,label])=>{const option=make("option","",label);option.value=String(value);if(value===(Number(window.ARYANZZ_NETWORK_PROFILE)||0))option.selected=true;speedSelect.append(option)});
       speedLabel.hidden=!(isYouTube||hasProviderDownloadFormats);speedSelect.hidden=speedLabel.hidden;
-      const audioHint = make("p","muted",directMedia?"Unduhan langsung memakai pengelola unduhan Chrome.":isYouTube?(progressiveHeights.length?"MP4 lengkap yang tersedia langsung diserahkan ke Chrome tanpa penggabungan.":"Sebagian kualitas memerlukan penggabungan video dan audio. Hanya kualitas yang sesuai batas perangkat yang ditampilkan."):"Tautan platform memerlukan sumber publik yang mendukung unduhan.");
+      const audioHint = make("p","muted",directMedia?"Unduhan langsung memakai pengelola unduhan Chrome.":isYouTube?(progressiveHeights.length?"MP4 utuh yang sesuai batas perangkat diperiksa sebelum dikirim ke Chrome.":"Sebagian kualitas memerlukan penggabungan video dan audio. Hanya kualitas yang sesuai batas perangkat yang ditampilkan."):"Tautan platform memerlukan sumber publik yang mendukung unduhan.");
       audioHint.hidden=true;
       box.append(formatLabel, mode, qualityLabel, quality, qualityHint, outputNameLabel, outputNameWrap, speedLabel, speedSelect);
       outputName.addEventListener("input",()=>{info.outputName=outputName.value.trim().slice(0,90);});
@@ -3551,7 +3558,7 @@ function socialNetworkPlan(selected=0){
         const effectivePlan=socialNetworkPlan(Number(speedSelect.value)||0);
         progressMeta.textContent=isYouTube&&mode.value==="video"
           ?"Memeriksa MP4 serta audio asli. Penggabungan hanya dinyatakan selesai setelah validasi file."
-          :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · Chrome mengelola kecepatan unduhan.";
+          :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · memeriksa file sumber sebelum memilih cara transfer.";
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
           const selectedHeight=mode.value==="audio"?(Number(quality.value)||480):(Number(quality.value)||0);
