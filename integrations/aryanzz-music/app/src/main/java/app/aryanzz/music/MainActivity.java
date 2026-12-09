@@ -1525,13 +1525,15 @@ public final class MainActivity extends ComponentActivity {
             filterScroll.setHorizontalScrollBarEnabled(false);
             LinearLayout filters = row();
             String[][] options = {
-                    {"Lagu", "all"}, {"Album", "albums"}, {"Artis", "artists"},
-                    {"♡ Favorit", "favorites"}, {"↓ Unduhan", "downloads"}
+                    {"Lagu", "all"}, {"↓ Unduhan", "downloads"}, {"Album", "albums"},
+                    {"Artis", "artists"}, {"♡ Favorit", "favorites"}
             };
             for (String[] option : options) {
                 boolean selected = option[1].equals(libraryFilter);
                 TextView chip = pill(option[0], selected ? accentColor : PANEL,
                         selected ? Color.rgb(25, 21, 18) : TEXT);
+                chip.setContentDescription("downloads".equals(option[1]) ? "Unduhan offline" : option[0]);
+                chip.setSelected(selected);
                 if (!selected) chip.setBackground(outlined(PANEL, LINE, 15));
                 LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(41));
                 chipParams.setMargins(0, 0, dp(7), 0);

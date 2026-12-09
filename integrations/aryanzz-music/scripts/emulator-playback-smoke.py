@@ -93,10 +93,17 @@ def tap_node(node):
     x, y = bounds_center(node)
     adb("shell", "input", "tap", str(x), str(y))
 
-def find_node(root, text_fragment=None, hint_fragment=None, class_name=None):
+def find_node(root, text_fragment=None, hint_fragment=None, class_name=None,
+              exact_description=None, package_name=None):
     for node in root.iter("node"):
         attrs = node.attrib
         if class_name and attrs.get("class") != class_name:
+            continue
+        if package_name is not None and attrs.get("package") != package_name:
+            continue
+        if exact_description is not None:
+            if attrs.get("content-desc") == exact_description:
+                return node
             continue
         # A class-only query is intentional for stable widget discovery when
         # visible placeholder text is being redesigned. Previously this helper
@@ -111,7 +118,8 @@ def find_node(root, text_fragment=None, hint_fragment=None, class_name=None):
             return node
     return None
 
-def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeout=20):
+def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeout=20,
+                  exact_description=None, package_name=None):
     deadline = time.time() + timeout
     last_root = None
     while time.time() < deadline:
@@ -126,13 +134,14 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
             else:
                 time.sleep(0.8)
             continue
-        node = find_node(last_root, text_fragment, hint_fragment, class_name)
+        node = find_node(last_root, text_fragment, hint_fragment, class_name,
+                         exact_description, package_name)
         if node is not None:
             return node
         time.sleep(0.8)
     # Preserve the exact UI hierarchy, screenshot and logcat when a selector
     # changes, so a failed emulator run is diagnosable rather than a blind retry.
-    label = re.sub(r"[^a-z0-9]+", "-", str(text_fragment or hint_fragment or class_name or "unknown").lower()).strip("-")[:48]
+    label = re.sub(r"[^a-z0-9]+", "-", str(exact_description or text_fragment or hint_fragment or class_name or "unknown").lower()).strip("-")[:48]
     if last_root is not None:
         (ARTIFACTS / ("ui-timeout-" + label + ".xml")).write_text(
             ET.tostring(last_root, encoding="unicode"), encoding="utf-8"
@@ -143,7 +152,7 @@ def wait_for_node(text_fragment=None, hint_fragment=None, class_name=None, timeo
     with open(ARTIFACTS / ("ui-timeout-" + label + "-logcat.txt"), "w", encoding="utf-8") as log_file:
         subprocess.run(["adb", "logcat", "-d", "-v", "time"], stdout=log_file,
                        stderr=subprocess.DEVNULL, timeout=45)
-    raise RuntimeError("Timed out waiting for UI node: " + str(text_fragment or hint_fragment or class_name))
+    raise RuntimeError("Timed out waiting for UI node: " + str(exact_description or text_fragment or hint_fragment or class_name))
 
 def recover_launcher_anr():
     # The launcher can stall independently while Auralys remains visible.
@@ -281,29 +290,37 @@ if not TRACK_TITLE or not TRACK_ARTIST:
 # the app's navigation accessibility tree.
 recover_launcher_anr()
 
-# Prefer the visible text label, but also accept the parent navigation cell's
-# content description. This keeps the test stable if Android exposes the
-# clickable LinearLayout rather than its child TextView in the accessibility tree.
-search_tab = wait_for_node(text_fragment="Cari", class_name="android.widget.LinearLayout", timeout=30)
-tap_node(search_tab)
-# The placeholder wording has changed during the UI redesign. Locate the
-# single search input by its stable Android widget type rather than hard-coding
-# Indonesian hint copy into the emulator test.
-query_field = wait_for_node(
-    class_name="android.widget.EditText",
-    timeout=15,
-)
+APP_PACKAGE = "app.aryanzz.tube"
+
+def tap_bottom_tab(label):
+    # An exact description avoids home content cards such as "Cari genre ...".
+    tab = wait_for_node(exact_description=label, package_name=APP_PACKAGE,
+                        class_name="android.widget.LinearLayout", timeout=30)
+    tap_node(tab)
+
+def assert_library_filters():
+    tap_bottom_tab("Pustaka")
+    for label in ("Album", "Artis", "Unduhan offline"):
+        wait_for_node(exact_description=label, package_name=APP_PACKAGE, timeout=15)
+    downloads = wait_for_node(exact_description="Unduhan offline", package_name=APP_PACKAGE)
+    tap_node(downloads)
+    # This emulator is booted with a fresh library (or upgraded from legacy Tube).
+    wait_for_node(text_fragment="Belum ada unduhan offline.", package_name=APP_PACKAGE, timeout=20)
+
+assert_library_filters()
+tap_bottom_tab("Cari")
+# Verify the intended screen before typing, and reacquire the click target after
+# the keyboard opens. A generic EditText can otherwise come from a different view.
+search_selector = {"exact_description": "Jalankan pencarian musik",
+                   "package_name": APP_PACKAGE}
+wait_for_node(**search_selector, timeout=20)
+query_field = wait_for_node(class_name="android.widget.EditText",
+                            package_name=APP_PACKAGE, timeout=15)
 tap_node(query_field)
 search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE)
 search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
 input_text(search_query)
-# Press the visible in-app search button explicitly. Enter leaves the keyboard
-# open on some Android IMEs and does not reliably invoke the custom click path.
-search_button = wait_for_node(
-    hint_fragment="Jalankan pencarian musik",
-    class_name="android.widget.TextView",
-    timeout=10,
-)
+search_button = wait_for_node(**search_selector, timeout=20)
 tap_node(search_button)
 
 def normalize_match(value):
