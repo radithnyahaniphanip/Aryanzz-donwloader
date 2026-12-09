@@ -51,7 +51,8 @@ assert.equal(handoff({url:"https://archive.org/details/librivox_fixture",downloa
 assert.equal(context.window.ARYANZZMediaIntent.openTitleOriginal,true);
 assert.equal(handoff({url:"https://archive.org/details/unverified_fixture",
  downloadRights:"verified-open-original"},"internetarchive","audio"),false);
-assert.equal(context.window.ARYANZZMediaIntent.openTitleOriginal,undefined);
+assert.equal(context.window.ARYANZZMediaIntent.url,"https://archive.org/details/librivox_fixture");
+assert.equal(state.analyzeClicks,3,"Unverified source cannot open the checker");
 assert.match(search,/Pilih kualitas MP3/);
 assert.match(search,/Pilih resolusi MP4/);
 assert.ok(!search.includes("function downloadSearchResultMp4")&&!search.includes("function saveVerifiedSearchMp3"),
