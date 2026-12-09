@@ -63,5 +63,5 @@ assert.match(main, /!elapsedLabel\.contentEquals\(elapsed\.getText\(\)\)/);
 assert.match(main, /setAccessibilityLiveRegion\(View\.ACCESSIBILITY_LIVE_REGION_POLITE\)/);
 assert.match(source, /if \(stopOnRefusal\) throw new LyricsException\(status/);
 const auto = section("private void maybeStartAutomaticAiLyrics", "private void continueAiLyricsAfterConsent");
-assert.match(auto, /BuildConfig\.VELORA_STANDALONE[\s\S]*startVeloraLyricsLookup\(track, false\)[\s\S]*return[;\s]*lookupCatalogLyrics\(track, true\)/);
+assert.match(auto, /BuildConfig\.VELORA_STANDALONE[\s\S]*startVeloraLyricsLookup\(track, false\)[\s\S]*return;[\s\S]*lookupCatalogLyrics\(track, true\)/);
 console.log("Velora lyrics: eight-provider registry, saved enable/priority settings, bounded concurrent lookup, strict metadata checks, and cancellable UI state");
