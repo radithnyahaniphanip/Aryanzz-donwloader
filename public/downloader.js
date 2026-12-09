@@ -636,7 +636,9 @@
       "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm",
       "https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm"
     ];
-    const workerUrl=new URL("/ffmpeg-worker-bootstrap.js?v=92.2",location.origin).href;
+    // Use the pinned official class worker directly. A deferred CDN import in
+    // a bootstrap worker can leave the initial LOAD without a registered handler.
+    const workerUrl=new URL("/vendor/ffmpeg-0.12.10/worker.js",location.origin).href;
     const assertActive=()=>{
       if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
     };
@@ -646,6 +648,7 @@
     };
     const loadBlob=async(url,type,label)=>{
       const controller=new AbortController();
+      const maxBytes=label==="CORE"?2*1024*1024:64*1024*1024;
       let idleTimer=null;
       const resetIdle=()=>{
         clearTimeout(idleTimer);
@@ -657,9 +660,14 @@
       try{
         const response=await fetch(url,{mode:"cors",credentials:"omit",cache:"force-cache",signal:controller.signal});
         if(!response.ok)throw new Error("CDN "+label+" HTTP "+response.status);
-        const total=Number(response.headers.get("content-length"))||0,reader=response.body?.getReader();
+        const total=Number(response.headers.get("content-length"))||0;
+        if(total>maxBytes){await response.body?.cancel().catch(()=>{});throw new Error("Komponen FFmpeg "+label+" melewati batas ukuran aman.");}
+        const reader=response.body?.getReader();
         if(!reader){
-          const blob=new Blob([await response.arrayBuffer()],{type});
+          if(!total)throw new Error("Ukuran komponen FFmpeg "+label+" tidak bisa diperiksa pada browser ini.");
+          const bytes=await response.arrayBuffer();
+          if(bytes.byteLength>maxBytes)throw new Error("Komponen FFmpeg "+label+" melewati batas ukuran aman.");
+          const blob=new Blob([bytes],{type});
           assertActive();showEngine("Mesin MP4 · "+label+" siap · "+formatDownloadSize(blob.size));
           return URL.createObjectURL(blob);
         }
@@ -667,7 +675,9 @@
         while(true){
           assertActive();
           const part=await reader.read();if(part.done)break;
-          chunks.push(part.value);received+=part.value.byteLength;resetIdle();
+          received+=part.value.byteLength;
+          if(received>maxBytes){await reader.cancel().catch(()=>{});throw new Error("Komponen FFmpeg "+label+" melewati batas ukuran aman.");}
+          chunks.push(part.value);resetIdle();
           showEngine("Mesin MP4 · "+label+" "+formatDownloadSize(received)+(total?" / "+formatDownloadSize(total):"")+" · memuat komponen…");
         }
         const blob=new Blob(chunks,{type});
@@ -676,7 +686,7 @@
         return URL.createObjectURL(blob);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
-        if(controller.signal.aborted)throw new Error("CDN "+label+" tidak mengirim data selama 45 detik.");
+        if(controller.signal.aborted)throw new Error("CDN "+label+" tidak mengirim data selama 15 detik.");
         throw error;
       }finally{
         clearTimeout(idleTimer);
