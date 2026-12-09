@@ -18,7 +18,8 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
   + '<div class="shiro-motion-row" data-controls hidden><button type="button" data-play>Putar</button><label for="shiroMotionTime">Garis waktu <input id="shiroMotionTime" type="range" min="0" max="6" step=".01" value="0"></label><output for="shiroMotionTime"></output></div>'
   + '<label for="shiroMotionVideo">Video referensi opsional · lokal, tidak diunggah</label><input id="shiroMotionVideo" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"><video hidden controls playsinline preload="metadata"></video>'
   + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>'
-  + '<div class="shiro-motion-row" data-export hidden><button type="button" data-record>Buat file WebM</button><button type="button" data-cancel-record hidden>Batalkan pembuatan WebM</button><a data-download hidden download="Animasi-Shiro.webm">Unduh WebM</a></div><p data-export-status role="status" aria-live="polite" hidden></p>';
+  + '<div class="shiro-motion-row" data-export hidden><button type="button" data-record>Buat file WebM</button><button type="button" data-cancel-record hidden>Batalkan pembuatan WebM</button><a data-download hidden download="Animasi-Shiro.webm">Unduh WebM</a></div><p data-export-status role="status" aria-live="polite" hidden></p>'
+  + '<details><summary>Rencana animasi dari chat</summary><p>Siapkan pertanyaan, lalu kirim sendiri lewat provider yang dipilih di chat. Tempel jawaban JSON untuk membuat pratinjau. Video referensi tidak dikirim.</p><button type="button" data-ask-plan>Isi chat untuk minta rencana JSON</button><label for="shiroMotionScene">Rencana JSON dari chat</label><textarea id="shiroMotionScene" maxlength="2048" rows="4" spellcheck="false" placeholder="Tempel jawaban JSON, bukan kode program"></textarea><button type="button" data-apply-plan>Terapkan rencana JSON</button><p data-plan-status role="status" aria-live="polite"></p></details>';
 (byId("aiStudio") || document.body).append(dialog);
 
 const el = selector => dialog.querySelector(selector);
@@ -29,6 +30,7 @@ const ctx = canvas.getContext("2d");
 const exportControls = el("[data-export]"), recordButton = el("[data-record]");
 const cancelRecord = el("[data-cancel-record]"), download = el("[data-download]");
 const exportStatus = el("[data-export-status]");
+const sceneText = byId("shiroMotionScene"), planStatus = el("[data-plan-status]");
 let recording = null, resultUrl = null;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let scene = null, position = 0, epoch = null, raf = 0, playing = false, source = null, returnToChat = false;
@@ -169,15 +171,47 @@ entry.addEventListener("click", () => {
 el("[data-build]").addEventListener("click", () => {
   if (!idea.value.trim()) { status.textContent = "Tulis ide terlebih dahulu."; idea.focus(); return; }
   if (!ctx) { status.textContent = "Pratinjau tidak didukung browser ini."; return; }
+  activateScene(plan(idea.value, mode.value));
+  status.textContent = scene.mode === "2d"
+    ? "Pola lokal 2D siap. Prompt bisa menetapkan warna, bentuk, gerakan, dan durasi."
+    : "Pola lokal " + scene.mode.toUpperCase() + " siap. Pratinjau ruang memakai bentuk kubus.";
+});
+function activateScene(value) {
   endRecording(true); clearExport();
-  scene = plan(idea.value, mode.value);
+  scene = value;
   canvas.hidden = controls.hidden = exportControls.hidden = false;
   exportStatus.hidden = false;
   position = 0; timeline.max = String(scene.duration); draw();
   setPlaying(!reduced.matches);
-  status.textContent = scene.mode === "2d"
-    ? "Pola lokal 2D siap. Prompt bisa menetapkan warna, bentuk, gerakan, dan durasi."
-    : "Pola lokal " + scene.mode.toUpperCase() + " siap. Pratinjau ruang memakai bentuk kubus.";
+}
+function decodeScene(input) {
+  const text = input.trim();
+  if (!text || text.length > 2048) return null;
+  const fence = text.match(/^```(?:json)?[^\S\r\n]*\r?\n([\s\S]*?)\r?\n```$/i);
+  let result;
+  try { result = JSON.parse(fence ? fence[1] : text); } catch { return null; }
+  if (!result || typeof result !== "object" || Array.isArray(result)) return null;
+  const allowed = ["mode", "shape", "color", "motion", "direction", "duration"];
+  if (Object.keys(result).length !== allowed.length || !allowed.every(key => Object.prototype.hasOwnProperty.call(result, key))) return null;
+  if (!["2d", "3d", "4d"].includes(result.mode)) return null;
+  if (result.mode === "2d" ? !["circle", "square", "star"].includes(result.shape) : result.shape !== "square") return null;
+  if (typeof result.color !== "string" || !/^#[a-f0-9]{6}$/i.test(result.color)) return null;
+  if (!["turn", "slide", "bounce"].includes(result.motion) || !["left", "right"].includes(result.direction)) return null;
+  if (!Number.isInteger(result.duration) || result.duration < 2 || result.duration > 20) return null;
+  return { mode:result.mode, shape:result.shape, color:result.color, motion:result.motion,
+    direction:result.direction === "left" ? -1 : 1, duration:result.duration };
+}
+el("[data-apply-plan]").addEventListener("click", () => {
+  const proposal = decodeScene(sceneText.value);
+  if (!proposal) {
+    planStatus.textContent = "Rencana ditolak. Tempel satu objek JSON dengan mode, shape, color, motion, direction, dan durasi 2–20 detik.";
+    return;
+  }
+  if (!ctx) { planStatus.textContent = "Pratinjau tidak didukung browser ini."; return; }
+  mode.value = proposal.mode;
+  activateScene(proposal);
+  status.textContent = "Pratinjau lokal " + proposal.mode.toUpperCase() + " memakai rencana JSON yang lolos pemeriksaan.";
+  planStatus.textContent = "Rencana JSON diterapkan. Tidak ada kode yang dijalankan.";
 });
 function clearExport() {
   if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
@@ -291,13 +325,35 @@ el("[data-storyboard]").addEventListener("click", () => {
   const format = mode.value === "4d" ? "3D dengan perubahan bentuk sepanjang waktu (mode 4D)" : mode.value.toUpperCase();
   const duration = source && Number.isFinite(video.duration) ? " Durasi video referensi lokal " + Math.round(video.duration) + " detik; tidak ada gambar atau audio referensi yang terlampir." : "";
   const request = "Buat storyboard animasi " + format + " dari ide berikut. Rinci adegan, waktu, gerakan kamera, cahaya, dan transisi. Jangan klaim membuat video jadi." + duration + "\n\nIde: " + prompt;
+  prefillChat(request, prompt, status);
+});
+function prefillChat(request, ideaText, notice, textOnly = false) {
   const existing = composer.value.trim();
-  const combined = existing && existing !== prompt ? existing + "\n\n" + request : request;
-  if (combined.length > Number(composer.maxLength || 4500)) {
-    status.textContent = "Pesan chat sudah terlalu panjang. Ringkas draf sebelum menambahkan storyboard."; return;
+  if (textOnly && existing && existing !== ideaText) {
+    notice.textContent = "Masih ada draf chat lain. Kirim atau kosongkan draf itu sebelum mengisi rencana JSON.";
+    return;
+  }
+  if (textOnly && (window.ARYANZZComposerAttachment?.current?.()
+    || window.ARYANZZFileWorkspace?.current?.() || window.ARYANZZLocalMedia?.current?.())) {
+    notice.textContent = "Lepaskan lampiran dari chat sebelum meminta rencana JSON teks saja.";
+    return;
+  }
+  const combined = existing && existing !== ideaText ? existing + "\n\n" + request : request;
+  const capacity = composer.maxLength > 0 ? composer.maxLength : 4500;
+  if (combined.length > capacity) {
+    notice.textContent = "Pesan chat sudah terlalu panjang. Ringkas draf sebelum menambahkan permintaan."; return;
   }
   composer.value = combined;
   composer.dispatchEvent(new Event("input", { bubbles: true }));
   returnToChat = true; dialog.close();
+}
+el("[data-ask-plan]").addEventListener("click", () => {
+  const prompt = idea.value.trim();
+  if (!prompt) { planStatus.textContent = "Tulis ide animasi terlebih dahulu."; idea.focus(); return; }
+  const request = "Jawab langsung di chat dengan satu objek JSON valid untuk rencana gerak Shiro. Jangan buat file, dan jangan gunakan Markdown, komentar, kode, atau kata tambahan. "
+    + "Gunakan tepat enam kunci: mode (2d, 3d, 4d; pilih " + mode.value + "), shape (circle, square, star untuk 2d; square wajib untuk 3d dan 4d), "
+    + "color (warna RGB #RRGGBB), motion (turn, slide, bounce), direction (left, right), duration (bilangan bulat 2–20 detik). "
+    + "Mode 4d berarti bentuk 3D berubah sepanjang waktu. Hasil hanya rencana, bukan video. Tidak ada video referensi yang dikirim.\n\nIde: " + prompt;
+  prefillChat(request, prompt, planStatus, true);
 });
 })();

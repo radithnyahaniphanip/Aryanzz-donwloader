@@ -28,6 +28,7 @@ try {
   await p.addStyleTag({ content: await read("public/text-protection.css") });
   await p.addScriptTag({ content: await read("public/text-protection.js") });
   await p.addScriptTag({ content: await read("public/ai-composer-plus.js") });
+  await p.addScriptTag({ content: await read("public/ai-auto-artifacts.js") });
   await p.addStyleTag({ content: await read("public/shiro-animation.css") });
   await p.addScriptTag({ content: await read("public/shiro-animation.js") });
   await p.locator("#aryAiComposerPlus").tap();
@@ -167,9 +168,69 @@ try {
   assert.equal(await p.locator("#shiroMotion video").getAttribute("src"), null);
   await p.waitForFunction(() => document.activeElement?.id === "aryAiPrompt");
   assert.equal(await p.evaluate(() => window.inputEvents), 1);
+
+  // A real composer entry path asks for schema-constrained text, but never sends it.
+  await p.locator("#aryAiComposerPlus").tap();
+  await p.locator("#aryAiPlusAnimation").tap();
+  await d.getByText("Rencana animasi dari chat", { exact:true }).tap();
+  const askButton = d.getByRole("button", { name:"Isi chat untuk minta rencana JSON" });
+  await askButton.tap();
+  assert.match(await d.locator("[data-plan-status]").textContent(), /Masih ada draf chat lain/);
+  assert.equal(await p.locator("#aryAiPrompt").inputValue(), prompt);
+  await p.evaluate(() => {
+    document.querySelector("#aryAiPrompt").value = "";
+    window.ARYANZZLocalMedia = { current: () => ({ kind:"video" }) };
+  });
+  await askButton.tap();
+  assert.match(await d.locator("[data-plan-status]").textContent(), /Lepaskan lampiran/);
+  await p.evaluate(() => delete window.ARYANZZLocalMedia);
+  await askButton.tap();
+  assert.equal(await d.isVisible(), false);
+  const ask = await p.locator("#aryAiPrompt").inputValue();
+  assert.match(ask, /^Jawab langsung di chat dengan satu objek JSON valid/);
+  assert.equal(await p.evaluate(text => window.ARYANZZAutoArtifacts.intent(text), ask), null);
+  assert.match(ask, /tepat enam kunci/);
+  assert.match(ask, /mode.*shape.*color.*motion.*direction.*duration/);
+  assert.match(ask, /Tidak ada video referensi yang dikirim/);
+  assert.ok(!ask.includes("referensi.webm") && !ask.includes("blob:"));
+  assert.equal(await p.evaluate(() => window.inputEvents), 2);
+
+  await p.locator("#aryAiComposerPlus").tap();
+  await p.locator("#aryAiPlusAnimation").tap();
+  const planInput = d.getByRole("textbox", { name:"Rencana JSON dari chat" });
+  const apply = d.getByRole("button", { name:"Terapkan rencana JSON" });
+  const report = d.locator("[data-plan-status]");
+  const valid = { mode:"4d", shape:"square", color:"#fd887a", motion:"slide", direction:"left", duration:7 };
+  await planInput.fill("```json\n" + JSON.stringify(valid) + "\n```");
+  await apply.tap();
+  assert.match(await report.textContent(), /Rencana JSON diterapkan/);
+  assert.equal(await select.inputValue(), "4d");
+  assert.equal(await timeline.getAttribute("max"), "7");
+  const originalPlanFrame = await snapshot();
+  for (const invalid of [
+    JSON.stringify({ ...valid, script:"<script>window.injected=1</script>" }),
+    JSON.stringify({ ...valid, color:"url(https://not-requested.invalid)" }),
+    JSON.stringify({ ...valid, duration:99 }), JSON.stringify({ ...valid, duration:"7" }),
+    JSON.stringify({ ...valid, shape:"star" }), JSON.stringify({ ...valid, mode:"5d" }),
+    '{"mode":"4d","shape":"square","color":"#fd887a","motion":"slide","direction":"left","__proto__":{"duration":7}}',
+    "Pengantar bebas " + JSON.stringify(valid)
+  ]) {
+    await planInput.fill(invalid);
+    await apply.tap();
+    assert.match(await report.textContent(), /Rencana ditolak/);
+    assert.equal(await snapshot(), originalPlanFrame);
+    assert.equal(await timeline.getAttribute("max"), "7");
+  }
+  assert.equal(await p.evaluate(() => window.injected), undefined);
+  await planInput.fill(JSON.stringify({ ...valid, mode:"2d", shape:"star", color:"#89bcff", duration:4 }));
+  await apply.tap();
+  assert.match(await report.textContent(), /Tidak ada kode yang dijalankan/);
+  assert.equal(await select.inputValue(), "2d");
+  assert.equal(await timeline.getAttribute("max"), "4");
+  assert.notEqual(await snapshot(), originalPlanFrame);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
-  console.log("PASS Shiro mobile: decoded 480x270 silent WebM changes frames; cancel/unsupported and local-reference isolation; storyboard only fills composer.");
+  console.log("PASS Shiro mobile: decoded silent WebM, local video isolation, exact six-field JSON handoff and invalid-plan rejection.");
 } finally {
   await browser.close();
 }
