@@ -1,0 +1,24 @@
+name: Shiro natural style QA
+on:
+  pull_request:
+    paths:
+      - 'src/shiro-natural-style.js'
+      - 'src/ai-studio.js'
+      - 'tests/shiro-natural-style-integration.mjs'
+      - '.github/workflows/shiro-natural-style-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-natural-style:
+    if: github.head_ref == 'qa/shiro-natural-style-20261209' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check src/shiro-natural-style.js && node --check src/ai-studio.js
+      - run: node tests/shiro-natural-style-integration.mjs
