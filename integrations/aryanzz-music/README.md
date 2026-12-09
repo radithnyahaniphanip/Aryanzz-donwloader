@@ -90,6 +90,13 @@ This is an incremental boundary, not a completed architecture rewrite. Search re
 - Restore validates the backup format/version and caps input at 16 MB before applying it.
 - Credentials, tokens, passwords, and microphone/AI consent flags are excluded; users must authorize sensitive features again on the restored device.
 
+## YouTube Music discovery and playback
+
+- Velora can search YouTube Music catalogue metadata as a best-effort discovery source. The current Innertube web endpoint is not a public, stable YouTube Music API and may change, throttle, or stop working; do not describe it as an official API.
+- A selected YouTube Music result opens the visible official YouTube embedded player inside Velora. It does not enter the native Media3 audio queue, does not provide background audio-only playback, and requires the user's tap on YouTube's own controls.
+- No YouTube audio URL extraction, DRM circumvention, or YouTube/Spotify/Apple Music MP3/MP4 downloads are implemented. Offline downloads remain limited to direct media sources whose licenses explicitly permit them.
+- Spotify and Apple Music catalogue metadata must not be treated as playable audio. Playlist import is a separate feature and requires the relevant official API, OAuth/account authorization, and provider terms.
+
 ## Release policy
 
 - Public Auralys release publication is disabled. The Android workflow builds and tests an installable QA APK but does not create or update a public GitHub Release or publish to Play Store.
