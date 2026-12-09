@@ -43,10 +43,11 @@ function protectedActivity(){
   const state=window.ARYANZZDownloadState;
   if(state?.active||state?.isActive?.()||document.documentElement.dataset.aryanzzDownloadActive==="true")return true;
   if(Array.from(document.querySelectorAll("audio,video")).some(el=>!el.paused&&!el.ended))return true;
-  // A mounted provider embed can be playing across origins; its native
-  // state is not visible to this page. Wait until its own panel is closed.
+  // Hiding Home does not stop its mounted cross-origin players or curated
+  // conversion. Respect their own close/active state, not layout visibility.
   if(Array.from(document.querySelectorAll(".ary-inline-official-stage iframe,iframe.youtube-embed-frame,iframe.ary-playlist-player"))
-    .some(frame=>frame.getClientRects().length>0))return true;
+    .some(frame=>!frame.hidden&&!frame.closest(".ary-inline-official-stage")?.hidden))return true;
+  if(document.querySelector(".ary-curated-sintel progress:not([hidden])"))return true;
   if(Array.from(document.querySelectorAll("progress,[aria-busy=true],[data-aryanzz-update-busy=true],[role=progressbar].is-indeterminate")).some(el=>{
    if(el.closest("#aryNotifications")||!el.getClientRects().length||el.matches(".is-idle,.is-error,.is-complete"))return false;
    if(el.tagName==="PROGRESS")return !el.hasAttribute("value")||(el.value>0&&el.value<el.max);
@@ -127,7 +128,7 @@ async function safeRefresh(version){
   }catch{job.timer=setTimeout(tick,15000);publish("held",{version});return;}
   if(refresh!==job)return;
   if(protectedActivity()||document.visibilityState==="hidden"){job.timer=setTimeout(tick,1800);return;}
-  if(new URL(location.href).searchParams.has("aryanzz_refresh")&&releaseMarker()===version){
+  if(new URL(location.href).searchParams.get("aryanzz_refresh")===version){
    refresh=null;publish("reload-needed",{version});return;
   }
   releaseMarker(version);
@@ -146,7 +147,7 @@ async function acknowledgeActive(version){
  if(active?.buildId!==version||active.releaseVerified!==true)return false;
  if(install?.version===version)stopInstall();
  if(version===localVersion){
-  if(releaseMarker()===version||phase==="ready"||phase==="held")completeCurrent(version);
+  if(releaseMarker()===version||new URL(location.href).searchParams.get("aryanzz_refresh")===version||phase==="ready"||phase==="held")completeCurrent(version);
  }else if(newer(version,localVersion)){
   publish("ready",{version,verifiedBytes:latest?.totalBytes??0});
   void safeRefresh(version);

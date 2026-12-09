@@ -287,6 +287,13 @@ let lastActivationCheck=0;
 async function requestSafeActivation(){
  if(Date.now()-lastActivationCheck<8000||!await verifiedRelease())return;
  lastActivationCheck=Date.now();
+ // A newer release can publish while this worker was staging or waiting.
+ // Never explicitly take over windows using a superseded/offline manifest.
+ try{
+  const latest=new URL("/release-manifest.json?activate="+BUILD_ID,self.location.origin);
+  const response=await fetch(latest,{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(8000)});
+  if(!response.ok||response.url!==latest.href||(await response.json()).buildId!==BUILD_ID)return;
+ }catch{return;}
  const windows=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const ready=await Promise.all(windows.map(client=>new Promise(resolve=>{
   const channel=new MessageChannel();
@@ -298,13 +305,6 @@ async function requestSafeActivation(){
  // Legacy/unknown tabs do not answer. Native waiting and the old working
  // shell remain until those windows close, rather than hijacking a transfer.
  if(!ready.every(Boolean))return;
- // A newer release can publish while this worker was staging or waiting.
- // Never explicitly take over windows using a superseded/offline manifest.
- try{
-  const latest=new URL("/release-manifest.json?activate="+BUILD_ID,self.location.origin);
-  const response=await fetch(latest,{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(8000)});
-  if(!response.ok||response.url!==latest.href||(await response.json()).buildId!==BUILD_ID)return;
- }catch{return;}
  const after=await self.clients.matchAll({type:"window",includeUncontrolled:true});
  const known=new Set(windows.map(client=>client.id));
  if(after.every(client=>known.has(client.id)))await self.skipWaiting();

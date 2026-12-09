@@ -42,7 +42,7 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
  function asset(path,v){
   if(path==="/"){return Buffer.from('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="aryanzz-build-id" content="'+v+'"><title>ARYANZZ update fixture</title>'+
    '<button id="aryNotifBell">Notifikasi</button><span id="aryNotifBadge" hidden></span><section id="aryNotifications" hidden><div id="aryNotifList"></div></section>'+
-   '<div role="progressbar" class="progress-track is-idle" aria-valuenow="0">Idle</div><div role="progressbar" aria-valuenow="100">Finished</div><div id="fixtureActive">Transfer</div><iframe class="ary-playlist-player" id="fixtureEmbed" title="Existing player" hidden></iframe><label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
+   '<div role="progressbar" class="progress-track is-idle" aria-valuenow="0">Idle</div><div role="progressbar" aria-valuenow="100">Finished</div><div id="fixtureActive">Transfer</div><div hidden><iframe class="ary-playlist-player" id="fixtureEmbed" title="Existing player" hidden></iframe><div class="ary-curated-sintel"><progress id="hiddenTransfer" hidden></progress></div></div><label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
   if(path==="/emote-studio.html")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
   return Buffer.from(scripts[path.slice(1)]||"");
  }
@@ -139,8 +139,14 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
    document.getElementById("fixtureActive").removeAttribute("aria-busy");
   });
   await new Promise(resolve=>setTimeout(resolve,9000));
-  assert.equal(await versionOf(page),versions[0],"visible official player cannot report its cross-origin playback state");
-  await sibling.evaluate(()=>{document.getElementById("fixtureEmbed").hidden=true;});
+  assert.equal(await versionOf(page),versions[0],"mounted official player can still be playing while its workspace is hidden");
+  await sibling.evaluate(()=>{
+   document.getElementById("fixtureEmbed").hidden=true;
+   document.getElementById("hiddenTransfer").hidden=false;
+  });
+  await new Promise(resolve=>setTimeout(resolve,9000));
+  assert.equal(await versionOf(page),versions[0],"curated transfer in hidden workspace is still active");
+  await sibling.evaluate(()=>{document.getElementById("hiddenTransfer").hidden=true;});
   // The idle/terminal bars remain visible and must not block.
   await page.waitForFunction(()=>document.querySelector('meta[name="aryanzz-build-id"]').content==="2.0.9011",{},{timeout:22000});
   assert.equal(await versionOf(page),versions[1]);
