@@ -1013,8 +1013,11 @@ export async function handleAIStudio(request,env){
     provider==="gemini"&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text)||
     provider==="xai"&&env.XAI_TOOLS_ENABLED==="true"&&/\b(?:cari|telusuri|riset|research|search|berita|terbaru|hari ini|saat ini|sumber|referensi|x\.com|twitter|tweet|di x|jalankan|eksekusi|execute|run code|simulasikan|simulasi kode|hitung dengan python|analisis csv)\b/i.test(text)
    );
+   // "gaya formal/santai" describes register, not the science subject "gaya".
+   // Keep the existing school classifier and all other chat routing unchanged.
+   const styleTask=taskText.replace(/\bgaya\s+(?:(?:sangat|lebih|agak)\s+)?(?:formal|resmi|santai|natural|alami|percakapan|kasual)\b/gi,"");
    const naturalStyle=shiroNaturalStyleHint({text,taskText,
-    restricted:!!(file||codeTask||securityCommand||verifiedMath||subject||requiresCarefulReview(taskText)||
+    restricted:!!(file||codeTask||securityCommand||verifiedMath||(subject&&schoolSubject(styleTask))||requiresCarefulReview(styleTask)||
      lookup.searched||suppliedUrl||toolUse||tools.recommendations?.length||localTajwid||dataAnalysis?.ok)});
    const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT+" Tingkat aktif: "+effort.label+". Cocok untuk: "+tierGuide.use+" Batas: "+tierGuide.limit+" Jangan menolak tugas hanya karena tingkatnya rendah; kerjakan sebisanya. Rekomendasikan tingkat lebih tinggi hanya jika relevan dan jangan mengubah pilihan atau menagih otomatis. "+capabilityTaskGuidance(taskText)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+naturalStyle+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan. "+SECURITY_POLICY_PROMPT;
