@@ -655,7 +655,7 @@ jobs:
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
 
   sleep-timer-device:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-sleep-timer-device-20261209' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-sleep-timer-device-20261209' || github.head_ref == 'qa/velora-sleep-exact-boundary-20261209') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
