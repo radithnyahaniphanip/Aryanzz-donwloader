@@ -127,7 +127,6 @@ public final class MusicCatalogRepository {
         if (broad) {
             // A one-word "DJ" or "remix" query should discover actual mixes,
             // not stop because there is no title core to extract.
-            queries.add("remix");
             queries.add("DJ remix");
             queries.add("DJ mix");
             queries.add("DJ set");
@@ -151,13 +150,18 @@ public final class MusicCatalogRepository {
                 Log.w(TAG, "Audius remix variant unavailable.", error);
             }
             if (results.size() >= 120) break;
-            try {
-                appendRelatedCandidates(results, seen, clean, FunkwhaleSource.search(variant, 20));
-            } catch (Exception error) {
-                Log.w(TAG, "Funkwhale remix variant unavailable.", error);
+            // Keep the supplemental fan-out bounded: every query already searches
+            // all configured sources once; only the first broad variant needs the
+            // extra cross-provider remix pass.
+            if (!broad || "DJ remix".equals(variant)) {
+                try {
+                    appendRelatedCandidates(results, seen, clean, FunkwhaleSource.search(variant, 20));
+                } catch (Exception error) {
+                    Log.w(TAG, "Funkwhale remix variant unavailable.", error);
+                }
+                if (results.size() >= 120) break;
             }
-            if (results.size() >= 120) break;
-            if (broad) {
+            if (broad && "DJ remix".equals(variant)) {
                 try {
                     appendRelatedCandidates(results, seen, clean, CcMixterSource.search(variant, 20));
                 } catch (Exception error) {
