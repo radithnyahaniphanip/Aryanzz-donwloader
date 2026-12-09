@@ -92,7 +92,7 @@ writeFileSync("build-artifacts/audius-stream-url.txt", streamUrl.toString() + "\
 writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
   id: String(track.id),
   title: String(track.title || "Untitled"),
-  artist: String(track.user?.name || track.user?.handle || "Unknown artist"),
+  artist: String(track.user?.name || track.user?.handle || track.artist || "Audius artist"),
   searchQuery,
   streamUrl: streamUrl.toString()
 }, null, 2) + "\n");
