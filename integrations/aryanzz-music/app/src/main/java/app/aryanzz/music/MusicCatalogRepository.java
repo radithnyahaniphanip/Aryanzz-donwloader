@@ -5,6 +5,7 @@ import android.util.Log;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,6 +19,75 @@ public final class MusicCatalogRepository {
     private static final String TAG = "ARYANZZMusic";
 
     private MusicCatalogRepository() {}
+
+    private interface FallbackSearch {
+        List<MusicTrack> search(String query) throws Exception;
+    }
+
+    private static final class FallbackProvider {
+        final String id;
+        final FallbackSearch search;
+
+        FallbackProvider(String id, FallbackSearch search) {
+            this.id = id;
+            this.search = search;
+        }
+    }
+
+    // Keep the fallback order aligned with the app's native playback priority.
+    // Catalogue-only services are deliberately excluded from this registry.
+    private static final List<FallbackProvider> FALLBACK_PROVIDERS = createFallbackProviders();
+
+    private static List<FallbackProvider> createFallbackProviders() {
+        List<FallbackProvider> providers = new ArrayList<>();
+        providers.add(new FallbackProvider("audius", MusicCatalogRepository::searchAudius));
+        providers.add(new FallbackProvider("funkwhale", MusicCatalogRepository::searchFunkwhale));
+        providers.add(new FallbackProvider("ccmixter", MusicCatalogRepository::searchCcMixter));
+        providers.add(new FallbackProvider("jamendo", MusicCatalogRepository::searchJamendo));
+        providers.add(new FallbackProvider("openverse", query -> searchOpenverse(query, "")));
+        providers.add(new FallbackProvider("internet_archive", MusicCatalogRepository::searchInternetArchive));
+        providers.add(new FallbackProvider("wikimedia_commons", MusicCatalogRepository::searchWikimedia));
+        return Collections.unmodifiableList(providers);
+    }
+
+    /**
+     * Finds a different, currently playable source for the exact same recording.
+     * Every provider is checked against its playback capability, exact title/artist
+     * identity, duration when known, and a bounded live media-byte probe.
+     */
+    public static MusicTrack findExactPlayableAlternative(MusicTrack original) {
+        if (original == null || original.title.trim().isEmpty()
+                || original.artist.trim().isEmpty()) return null;
+        String query = (original.title + " " + original.artist).trim();
+
+        for (FallbackProvider provider : FALLBACK_PROVIDERS) {
+            if (Thread.currentThread().isInterrupted()) return null;
+            if (provider.id.equals(original.source)) continue;
+
+            ProviderPlaybackRegistry.ProviderInfo capability =
+                    ProviderPlaybackRegistry.find(provider.id);
+            if (capability.mode != ProviderPlaybackRegistry.PlaybackMode.NATIVE_MEDIA3
+                    || !capability.isReady()) continue;
+
+            try {
+                List<MusicTrack> candidates = provider.search.search(query);
+                if (candidates == null) continue;
+                for (MusicTrack candidate : candidates) {
+                    if (Thread.currentThread().isInterrupted()) return null;
+                    if (candidate == null || !provider.id.equals(candidate.source)) continue;
+                    if (!MusicProviderFallbackMatcher.matches(original, candidate)) continue;
+                    if (!MusicAudioUrlVerifier.isAccessible(candidate)) continue;
+                    return candidate;
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return null;
+            } catch (Exception error) {
+                Log.w(TAG, "Exact playback fallback provider " + provider.id + " failed.", error);
+            }
+        }
+        return null;
+    }
 
     public static List<MusicTrack> searchAudius(String query) throws Exception {
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
