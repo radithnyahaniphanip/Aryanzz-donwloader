@@ -74,38 +74,54 @@ def put_app_file(relative, data):
     adb("shell", "run-as", APP, "mkdir", "-p", relative.split("/")[0])
     adb("shell", f"run-as {APP} sh -c 'cat > {relative}'", payload=data)
 
+def media_debug():
+    session = adb("shell", "dumpsys", "media_session").decode(errors="replace")
+    logs = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
+    print("Media session:\n" + session[-4400:] + "\nVelora player:\n" + logs[-3200:], flush=True)
+
 def media_sample():
     output = adb("shell", "dumpsys", "media_session").decode(errors="replace")
-    at = output.rfind("package=" + APP)
-    if at < 0:
-        return "", -1
-    selected = output[at:at + 6000]
-    field = re.search(r"state=PlaybackState\s*\{state=(\w+\(\d+\)|\d+)[^}]*\bposition=(\d+)", selected)
-    if field is None or TITLE not in selected:
-        return "", -1
-    return field.group(1), int(field.group(2))
+    markers = list(re.finditer(r"package=" + re.escape(APP) + r"(?:\s|$)", output))
+    for marker in reversed(markers):
+        selected = output[marker.start():marker.start() + 6000]
+        state = re.search(r"state=PlaybackState\s*\{state=\s*(\w+\(\d+\)|\d+)", selected)
+        if not state:
+            continue
+        position = re.search(r"\bposition=\s*(\d+)", selected[state.end():])
+        if position:
+            return state.group(1), int(position.group(1))
+    return "", -1
 
-def wait_playing(timeout=20):
+def wait_ready(timeout=16):
     deadline = time.monotonic() + timeout
-    current = 0
     while time.monotonic() < deadline:
-        state, position = media_sample()
-        if state in ("PLAYING(3)", "3") and position > 0:
-            if 0 < current < position:
-                return True
-            current = position
-        time.sleep(.6)
+        # Match the production Media3 state callback for the exact fixture.
+        # Android's dumpsys publishes snapshot positions, not a live clock.
+        log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
+        if "Media3 playback state=3 mediaId=local:fixture" in log:
+            return True
+        time.sleep(.5)
     return False
 
-def pause_fixture():
-    adb("shell", "input", "keyevent", "127")
-    deadline = time.monotonic() + 10
+def pause_after_playing():
+    # Pausing forces the Android media session to publish its true position.
+    # This proves time advanced on the actual fixture instead of relying on
+    # two dumps of a playing session's last published position.
+    time.sleep(2)
+    adb("shell", "cmd", "media_session", "dispatch", "pause")
+    deadline = time.monotonic() + 12
+    sent_fallback = False
     while time.monotonic() < deadline:
         state, position = media_sample()
-        if state in ("PAUSED(2)", "2") and position > 0:
+        if state in ("PAUSED(2)", "2") and position >= 500:
+            print("Verified Velora played the WAV and reached paused position", position, flush=True)
             return
-        time.sleep(.4)
-    raise AssertionError("The generated file must be paused in Velora before UI assertions")
+        if not sent_fallback and time.monotonic() > deadline - 8:
+            adb("shell", "input", "keyevent", "127")
+            sent_fallback = True
+        time.sleep(.5)
+    media_debug()
+    raise AssertionError("Velora's paused sample must prove at least 500 ms of real playback")
 
 def verify_case(manual, expected, line=None):
     adb("shell", "am", "force-stop", APP)
@@ -114,17 +130,15 @@ def verify_case(manual, expected, line=None):
     adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     tap(wait_node("Pustaka", "content-desc"))
     row_label = f"Lagu: {TITLE} · Artis: {ARTIST}"
-    tap(wait_node(row_label, "content-desc"))
-    if not wait_playing(timeout=12):
-        # Retry only if the actual clickable library row is still visible.
-        tap(wait_node(row_label, "content-desc"))
-        if not wait_playing():
-            log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
-            print(log[-4000:])
-            raise AssertionError("The local WAV must play in Velora with an advancing position")
+    row = wait_node(row_label, "content-desc")
+    adb("logcat", "-c")
+    tap(row)
+    if not wait_ready():
+        media_debug()
+        raise AssertionError("The exact WAV fixture must become ready in Velora's native Media3 player")
     # Live player animations/progress can keep uiautomator from reaching idle.
     # Verify native playback first; pause and use the real Android Back action.
-    pause_fixture()
+    pause_after_playing()
     adb("shell", "input", "keyevent", "4")
     tap(wait_node("Buka lirik lagu yang sedang diputar", "content-desc"))
     wait_node("Lirik · Velora")
