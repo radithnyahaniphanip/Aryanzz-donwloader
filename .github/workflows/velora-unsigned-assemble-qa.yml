@@ -1,4 +1,4 @@
-name: Velora integrated unsigned QA (no files uploaded)
+name: Velora 2.1.0 unsigned identity QA (no files uploaded)
 
 on:
   pull_request:
@@ -12,14 +12,14 @@ permissions:
 
 jobs:
   isolated-unsigned-qa:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-integrated-unsigned-20261209' }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-210-unsigned-identity-20261209' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: 08ca77f220ad609cf118692b8f0cb7c5d000b735
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,12 +28,12 @@ jobs:
         with:
           gradle-version: "8.12.1"
           cache-disabled: true
-      - name: Assemble a synthetic-version unsigned candidate only
+      - name: Assemble a versioned unsigned candidate for metadata verification only
         working-directory: integrations/aryanzz-music
         run: |
           gradle --no-daemon :app:assembleRelease \
             -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
-            -PveloraCandidateVersionCode=2 -PveloraCandidateVersionName=1.0.1
+            -PveloraCandidateVersionCode=201000 -PveloraCandidateVersionName=2.1.0
       - name: Verify package, version, permissions and absence of any signer
         run: |
           set -euo pipefail
@@ -46,6 +46,6 @@ jobs:
           fi
           python3 -B integrations/aryanzz-music/scripts/velora_unsigned_candidate.py \
             --apk "$apk" --badging "$RUNNER_TEMP/qa-badging.txt" \
-            --version-code 2 --previous-version-code 1 --version-name 1.0.1 \
+            --version-code 201000 --previous-version-code 200023 --version-name 2.1.0 \
             --commit "$(git rev-parse HEAD)"
-      # The synthetic unsigned APK remains on the disposable runner only. Do not upload it.
+      # The unsigned APK remains on the disposable runner only. Do not upload it.
