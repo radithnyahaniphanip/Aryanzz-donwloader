@@ -255,8 +255,8 @@ assert.ok(catalogRepository.includes("AppleMusicSource.search(query.trim(), 40)"
   ).includes("publishSearchResults(")
   && !main.includes("Katalog metadata · bukan audio")
   && !main.includes("Lihat metadata katalog")
-  && main.includes("showAppleCatalogActions")
-  && main.includes("resolveShazamChartTrack(track);"),
+  && main.includes("showCatalogMetadataActions")
+  && main.includes("resolveCatalogTrack(track);"),
   "Apple catalogue metadata may support chart/artwork discovery but must not appear in ordinary song search.");
 assert.ok(main.includes("ShazamSource.discoverCharts"));
 assert.ok(shazam.includes("asDiscoveryTracks"));
