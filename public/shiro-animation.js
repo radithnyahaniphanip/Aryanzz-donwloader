@@ -17,7 +17,8 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
   + '<canvas width="480" height="270" role="img" aria-label="Pratinjau pola gerak animasi" hidden></canvas>'
   + '<div class="shiro-motion-row" data-controls hidden><button type="button" data-play>Putar</button><label for="shiroMotionTime">Garis waktu <input id="shiroMotionTime" type="range" min="0" max="6" step=".01" value="0"></label><output for="shiroMotionTime"></output></div>'
   + '<label for="shiroMotionVideo">Video referensi opsional · lokal, tidak diunggah</label><input id="shiroMotionVideo" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"><video hidden controls playsinline preload="metadata"></video>'
-  + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>';
+  + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>'
+  + '<div class="shiro-motion-row" data-export hidden><button type="button" data-record>Buat file WebM</button><button type="button" data-cancel-record hidden>Batalkan pembuatan WebM</button><a data-download hidden download="Animasi-Shiro.webm">Unduh WebM</a></div><p data-export-status role="status" aria-live="polite" hidden></p>';
 (byId("aiStudio") || document.body).append(dialog);
 
 const el = selector => dialog.querySelector(selector);
@@ -25,6 +26,10 @@ const idea = byId("shiroMotionPrompt"), mode = byId("shiroMotionMode"), timeline
 const file = byId("shiroMotionVideo"), video = el("video"), status = el("[data-status]"), canvas = el("canvas");
 const controls = el("[data-controls]"), play = el("[data-play]"), time = el("output");
 const ctx = canvas.getContext("2d");
+const exportControls = el("[data-export]"), recordButton = el("[data-record]");
+const cancelRecord = el("[data-cancel-record]"), download = el("[data-download]");
+const exportStatus = el("[data-export-status]");
+let recording = null, resultUrl = null;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let scene = null, position = 0, epoch = null, raf = 0, playing = false, source = null, returnToChat = false;
 const colors = [
@@ -44,19 +49,19 @@ function plan(text, kind) {
     motion: /\b(?:lompat|pantul|bounce|jump)\b/i.test(text) ? "bounce"
       : /\b(?:geser|meluncur|slide)\b/i.test(text) ? "slide" : "turn" };
 }
-function polygon(points) {
+function polygon(ctx, points) {
   ctx.beginPath();
   points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
   ctx.closePath();
 }
-function flat(phase, p) {
+function flat(ctx, phase, p) {
   ctx.rotate(p.motion === "turn" ? phase : 0);
   ctx.fillStyle = p.color;
   if (p.shape === "circle") {
     ctx.beginPath(); ctx.arc(0, 0, 52, 0, Math.PI * 2);
   } else {
     const length = p.shape === "star" ? 10 : 4;
-    polygon(Array.from({ length }, (_, i) => {
+    polygon(ctx, Array.from({ length }, (_, i) => {
       const angle = i * Math.PI * 2 / length - (length === 4 ? Math.PI / 4 : Math.PI / 2);
       const radius = length === 4 ? 65 : i % 2 ? 26 : 60;
       return [Math.cos(angle) * radius, Math.sin(angle) * radius];
@@ -69,7 +74,7 @@ const faces = [
   [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4],
   [2, 3, 7, 6], [0, 3, 7, 4], [1, 2, 6, 5]
 ];
-function depth(phase, p) {
+function depth(ctx, phase, p) {
   const timeMorph = p.mode === "4d" ? 0.68 + 0.47 * (0.5 + 0.5 * Math.sin(phase)) : 1;
   const a = phase + 0.45, b = 0.4 + Math.sin(phase) * 0.21;
   const raw = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
@@ -85,14 +90,13 @@ function depth(phase, p) {
   faces.map((corners, i) => ({ corners, i, z: corners.reduce((sum, n) => sum + pts[n][2], 0) }))
     .sort((l, r) => l.z - r.z)
     .forEach(({ corners, i }) => {
-      polygon(corners.map(n => pts[n]));
+      polygon(ctx, corners.map(n => pts[n]));
       ctx.fillStyle = p.color; ctx.globalAlpha = 0.48 + i * 0.08; ctx.fill();
       ctx.globalAlpha = 1; ctx.stroke();
     });
 }
-function draw() {
-  if (!ctx || !scene) return;
-  const w = canvas.width, h = canvas.height;
+function drawScene(ctx, scene, position) {
+  const w = ctx.canvas.width, h = ctx.canvas.height;
   const phase = position / scene.duration * Math.PI * 2 * scene.direction;
   const bg = ctx.createLinearGradient(0, 0, w, h);
   bg.addColorStop(0, "#172b49"); bg.addColorStop(1, "#0a1020");
@@ -102,8 +106,12 @@ function draw() {
   const bounce = scene.motion === "bounce" ? Math.abs(Math.sin(phase)) * -74 + 20 : 0;
   ctx.translate(w / 2 + slide, h / 2 + bounce);
   ctx.strokeStyle = "#f2fbff"; ctx.lineWidth = 2;
-  if (scene.mode === "2d") flat(phase, scene); else depth(phase, scene);
+  if (scene.mode === "2d") flat(ctx, phase, scene); else depth(ctx, phase, scene);
   ctx.restore();
+}
+function draw() {
+  if (!ctx || !scene) return;
+  drawScene(ctx, scene, position);
   timeline.value = String(position);
   time.value = position.toFixed(1) + " / " + scene.duration + " dtk";
 }
@@ -131,10 +139,18 @@ function clearVideo() {
 el("[data-close]").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => {
   setPlaying(false); clearVideo(); file.value = "";
+  endRecording(true); clearExport();
   (returnToChat ? composer : (plus || composer)).focus({ preventScroll: true });
   returnToChat = false;
 });
-document.addEventListener("visibilitychange", () => { if (document.hidden) setPlaying(false); });
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return;
+  setPlaying(false);
+  if (recording) {
+    endRecording(true);
+    exportStatus.textContent = "Pembuatan WebM dibatalkan saat halaman tidak terlihat.";
+  }
+});
 function detectMode() {
   const match = idea.value.match(/\b([234])\s*d\b/i);
   if (match) mode.value = match[1] + "d";
@@ -153,13 +169,96 @@ entry.addEventListener("click", () => {
 el("[data-build]").addEventListener("click", () => {
   if (!idea.value.trim()) { status.textContent = "Tulis ide terlebih dahulu."; idea.focus(); return; }
   if (!ctx) { status.textContent = "Pratinjau tidak didukung browser ini."; return; }
+  endRecording(true); clearExport();
   scene = plan(idea.value, mode.value);
-  canvas.hidden = controls.hidden = false;
+  canvas.hidden = controls.hidden = exportControls.hidden = false;
+  exportStatus.hidden = false;
   position = 0; timeline.max = String(scene.duration); draw();
   setPlaying(!reduced.matches);
   status.textContent = scene.mode === "2d"
     ? "Pola lokal 2D siap. Prompt bisa menetapkan warna, bentuk, gerakan, dan durasi."
     : "Pola lokal " + scene.mode.toUpperCase() + " siap. Pratinjau ruang memakai bentuk kubus.";
+});
+function clearExport() {
+  if (resultUrl) { URL.revokeObjectURL(resultUrl); resultUrl = null; }
+  download.hidden = true; download.removeAttribute("href");
+  exportStatus.textContent = "";
+}
+function endRecording(cancelled) {
+  const current = recording;
+  if (!current) return;
+  recording = null; current.cancelled = cancelled;
+  cancelAnimationFrame(current.frame);
+  if (current.recorder.state !== "inactive") current.recorder.stop();
+  current.stream.getTracks().forEach(track => track.stop());
+  recordButton.disabled = false; cancelRecord.hidden = true;
+}
+cancelRecord.addEventListener("click", () => {
+  if (!recording) return;
+  endRecording(true); exportStatus.textContent = "Pembuatan WebM dibatalkan.";
+});
+recordButton.addEventListener("click", () => {
+  if (!scene || recording) return;
+  clearExport();
+  const mime = typeof MediaRecorder === "function" && typeof MediaRecorder.isTypeSupported === "function" && ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"]
+    .find(type => MediaRecorder.isTypeSupported(type));
+  if (!mime || typeof canvas.captureStream !== "function") {
+    exportStatus.textContent = "Browser ini belum mendukung ekspor WebM. Pratinjau tetap bisa diputar.";
+    return;
+  }
+  const buffer = document.createElement("canvas");
+  buffer.width = canvas.width; buffer.height = canvas.height;
+  const target = buffer.getContext("2d");
+  const snapshot = { ...scene };
+  let stream = null;
+  try {
+    drawScene(target, snapshot, 0);
+    stream = buffer.captureStream(24);
+    const recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:1200000 });
+    const run = { recorder, stream, frame:0, cancelled:false, parts:[], bytes:0 };
+    recording = run;
+    recordButton.disabled = true; cancelRecord.hidden = false;
+    exportStatus.textContent = "Membuat WebM dari pola gerak saja, tanpa suara atau video referensi…";
+    recorder.addEventListener("dataavailable", e => {
+      if (!e.data.size || run.cancelled) return;
+      run.bytes += e.data.size;
+      if (run.bytes > 12 * 1024 * 1024) {
+        if (recording === run) endRecording(true); else run.cancelled = true;
+        exportStatus.textContent = "File terlalu besar. Coba durasi lebih pendek.";
+        return;
+      }
+      run.parts.push(e.data);
+    });
+    recorder.addEventListener("error", () => {
+      if (recording === run) endRecording(true); else run.cancelled = true;
+      exportStatus.textContent = "Gagal membuat WebM di browser ini.";
+    });
+    recorder.addEventListener("stop", () => {
+      if (run.cancelled || !dialog.open || recording !== run) return;
+      recording = null;
+      stream.getTracks().forEach(track => track.stop());
+      recordButton.disabled = false; cancelRecord.hidden = true;
+      if (!run.bytes) { exportStatus.textContent = "Browser tidak membuat data WebM."; return; }
+      resultUrl = URL.createObjectURL(new Blob(run.parts, { type:"video/webm" }));
+      download.href = resultUrl; download.hidden = false;
+      exportStatus.textContent = "WebM siap diunduh. File dibuat di perangkat tanpa suara.";
+    });
+    const start = performance.now();
+    recorder.start(250);
+    const render = now => {
+      if (recording !== run || run.cancelled) return;
+      const elapsed = Math.max(0, (now - start) / 1000);
+      drawScene(target, snapshot, Math.min(snapshot.duration, elapsed));
+      if (elapsed >= snapshot.duration) {
+        recorder.stop(); // Keep tracks alive until onstop flushes encoded data.
+      } else run.frame = requestAnimationFrame(render);
+    };
+    run.frame = requestAnimationFrame(render);
+  } catch {
+    if (recording) endRecording(true);
+    else stream?.getTracks().forEach(track => track.stop());
+    exportStatus.textContent = "Gagal menyiapkan ekspor WebM. Pratinjau tetap tersedia.";
+  }
 });
 timeline.addEventListener("input", () => {
   if (!scene) return;
