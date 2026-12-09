@@ -6,7 +6,7 @@
   window.ARYANZZAccountOpen = false;
   document.documentElement.classList.toggle("ary-owner-mode", ownerMode);
   const USERS_KEY = "aryanzz.local.accounts.v94", SESSION_KEY = "aryanzz.local.session.v94", DEVICE_KEY = "aryanzz.device.key.v1";
-  let config = { ready: false, moderationReady:false }, pendingEmail = "", pendingPhone = "", pendingRegisterMethod = "", otpResendInterval = null, pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false, verifiedPostResetLoginId = "";
+  let config = { ready: false, registrationReady:false, moderationReady:false }, registrationPending=false, pendingEmail = "", pendingPhone = "", pendingRegisterMethod = "", otpResendInterval = null, pendingLegacy = null, pendingResetToken = new URLSearchParams(location.search).get("resetToken") || "", resetVerifiedUserId = "", resetDeviceToken = "", resetUsesLocalAccount = false, resetUsesIdAccount = false, verifiedPostResetLoginId = "";
 
   // Lazy-load Turnstile ONLY while the Login form is actually visible.
   // Never initialize an iframe beneath a hidden Android account dialog.
@@ -237,6 +237,7 @@
     const foot = $("aryAuthFoot");
     if (foot) foot.hidden = true;
     say("");
+    if(id==="aryRegisterForm")syncRegistrationMode();
     if(id==="aryLoginForm")void setupLoginChallenge();
   }
   function mode(value) {
@@ -296,13 +297,26 @@
   }
   // Single secure manual flow. Never request email or phone OTP during signup.
   function selectedRegisterMethod(){return "id";}
+  function registrationUnavailableMessage(){
+    if(config.registrationReady===true)return "";
+    return config.ready
+      ? "Pendaftaran akun baru sedang tidak tersedia. Akun yang sudah aktif masih bisa masuk."
+      : "Server akun belum siap. Pendaftaran lokal palsu tidak digunakan agar ID dan saldo tidak hilang.";
+  }
   function syncRegistrationMode(){
+    const unavailable=registrationUnavailableMessage();
     const hint=$("aryAuthModeHint");
-    if(hint){hint.hidden=false;hint.textContent="Daftar langsung dengan nama dan password, tanpa nomor HP, email atau OTP. ID ARYANZZ diberikan otomatis. Simpan ID untuk login dari perangkat lain.";}
+    if(hint){
+      hint.hidden=gate?.dataset.authStep!=="aryRegisterForm";
+      hint.textContent=unavailable||"Daftar langsung dengan nama dan password, tanpa nomor HP, email atau OTP. ID ARYANZZ diberikan otomatis. Simpan ID untuk login dari perangkat lain.";
+    }
     const wrap=$("aryRegAssignedIdWrap");
     if(wrap){wrap.hidden=false;wrap.style.display="";}
     const button=$("aryRegisterSubmit");
-    if(button)button.textContent="Buat akun ARYANZZ";
+    if(button){
+      button.disabled=registrationPending||!!unavailable;
+      button.textContent=registrationPending?"Membuat akun…":"Buat akun ARYANZZ";
+    }
   }
   function startOtpResendCooldown(seconds=60){
     if(otpResendInterval!==null)clearInterval(otpResendInterval);
@@ -324,14 +338,16 @@
   }
   async function register(event){
     event.preventDefault();
+    const unavailable=registrationUnavailableMessage();
+    if(unavailable)return say(unavailable,true);
+    if(registrationPending)return;
     const fullName=$("aryRegName")?.value?.trim()||"";
     const password=$("aryRegPassword")?.value||"";
     const confirm=$("aryRegPasswordConfirm")?.value||"";
     if(fullName.length<2||fullName.length>80)return say("Nama lengkap harus 2–80 karakter.",true);
     if(!validPassword(password))return say("Gunakan password minimal 12 karakter dengan huruf besar, kecil, angka, dan simbol.",true);
     if(password!==confirm)return say("Konfirmasi password belum sama.",true);
-    if(!config.ready)return say("Server akun belum siap. Pendaftaran lokal palsu tidak digunakan agar ID dan saldo tidak hilang.",true);
-    const button=$("aryRegisterSubmit");button.disabled=true;button.textContent="Membuat akun…";
+    registrationPending=true;syncRegistrationMode();
     try{
       const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
       if(!guest?.ok||guest.user?.role!=="guest")
@@ -348,7 +364,7 @@
         mode("login");return say("Akun di perangkat ini sudah aktif. Silakan masuk dengan ID ARYANZZ dan password.",true);
       }
       say("Pendaftaran belum berhasil ("+(error.code||"UNKNOWN")+"): "+error.message,true);
-    }finally{button.disabled=false;syncRegistrationMode();}
+    }finally{registrationPending=false;syncRegistrationMode();}
   }
   async function verifyRegister(event) {
     event.preventDefault(); const button=$("aryRegisterVerifySubmit");button.disabled=true;
@@ -689,7 +705,7 @@
       if(localUser)say("Login lokal dinonaktifkan untuk pemulihan sesi otomatis. Data akun lama tetap tersedia untuk login dan migrasi ke akun server.");
     }
     if($("aryLoginSubmit"))$("aryLoginSubmit").disabled=false;
-    if($("aryRegisterSubmit")){$("aryRegisterSubmit").disabled=false;syncRegistrationMode();}
+    syncRegistrationMode();
     if ($("aryAuthFoot")) $("aryAuthFoot").textContent = "";
     say("");
     // First-time visitors see the actual signup/login UI immediately.
