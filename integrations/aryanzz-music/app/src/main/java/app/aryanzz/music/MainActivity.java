@@ -1408,7 +1408,7 @@ public final class MainActivity extends ComponentActivity {
                 view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
             } else {
                 if (hasDiscoveryMetadataTracks(collectionTracks)) {
-                    view.addView(emptyCard("Chart ini berisi metadata lagu, bukan audio. Ketuk lagu untuk mencari stream yang memang tersedia dan boleh diputar di " + APP_BRAND + ". Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
+                    view.addView(emptyCard("Koleksi ini berisi metadata katalog, bukan audio. Ketuk lagu untuk mencari stream yang tersedia di " + APP_BRAND + ". Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
                 }
                 addTrackRows(view, collectionTracks, Math.min(120, collectionTracks.size()), null, true);
             }
@@ -3755,7 +3755,7 @@ public final class MainActivity extends ComponentActivity {
         if ("apple_catalog".equals(track.source)) {
             showAppleCatalogActions(track);
         } else if (isDiscoveryMetadataTrack(track)) {
-            resolveShazamChartTrack(track);
+            resolveCatalogMetadataTrack(track);
         } else if (isNativePlayableTrack(track)) {
             playTrack(track, queue);
         } else {
@@ -3766,10 +3766,10 @@ public final class MainActivity extends ComponentActivity {
     private void showAppleCatalogActions(MusicTrack track) {
         if (track == null) return;
         // Resolve the metadata entry against authorized native streams; never launch the Apple Music app or site.
-        resolveShazamChartTrack(track);
+        resolveCatalogMetadataTrack(track);
     }
 
-    private void resolveShazamChartTrack(MusicTrack chartTrack) {
+    private void resolveCatalogMetadataTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
         toast("Mencari versi audio yang cocok dari katalog di " + APP_BRAND + "…");
         io.execute(() -> {
