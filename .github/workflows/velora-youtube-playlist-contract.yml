@@ -1,0 +1,31 @@
+name: Velora YouTube playlist metadata contract (no authentication)
+
+on:
+  pull_request:
+    paths:
+      - "integrations/aryanzz-music/**/YouTubePlaylistMetadataImport*.java"
+      - "integrations/aryanzz-music/docs/youtube-playlist-metadata-import.md"
+      - ".github/workflows/velora-youtube-playlist-contract.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic-contract:
+    if: github.head_ref == 'qa/velora-youtube-playlist-contract-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Test metadata and pagination using fake consent/output data only
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest -PveloraStandalone=true --tests app.aryanzz.music.YouTubePlaylistMetadataImportTest
