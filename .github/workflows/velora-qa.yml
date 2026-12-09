@@ -653,3 +653,57 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  playback-lifecycle-device:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-session-reopen-20261209' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-lifecycle-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraPlaybackReopenInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-lifecycle-runner.gradle" :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify real background media controls and paused queue restore after process death
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c '
+            runner=app.aryanzz.velora.test/app.aryanzz.music.VeloraPlaybackReopenInstrumentation;
+            adb shell am instrument -w -r -e stage prepare "$runner" | tee "$RUNNER_TEMP/velora-session-prep.txt"
+            && grep -F "PASS background service" "$RUNNER_TEMP/velora-session-prep.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-session-prep.txt"
+            && adb shell am force-stop app.aryanzz.velora
+            && ! adb shell pidof app.aryanzz.velora
+            && adb shell am instrument -w -r -e stage restore "$runner" | tee "$RUNNER_TEMP/velora-session-restore.txt"
+            && grep -F "PASS cold restore" "$RUNNER_TEMP/velora-session-restore.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-session-restore.txt"'
