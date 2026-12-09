@@ -1591,6 +1591,72 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, 0, 0, dp(5));
         target.addView(horizontal, params);
+
+        addSearchPresetGroup(target, "Musik Internasional", new String[][]{
+                {"English Hits", "English pop hits"},
+                {"US / UK Pop", "US UK pop hits"},
+                {"English Rock", "English rock songs"},
+                {"K-Pop", "K-pop"},
+                {"J-Pop", "J-pop"},
+                {"C-Pop", "C-pop"},
+                {"Mandopop", "Mandopop"},
+                {"Cantopop", "Cantopop"},
+                {"Bollywood / Hindi", "Bollywood Hindi songs"},
+                {"Tamil Pop", "Tamil pop songs"},
+                {"Afrobeats", "Afrobeats"},
+                {"Amapiano", "Amapiano"},
+                {"Latin Pop", "Latin pop"},
+                {"Reggaeton", "Reggaeton"},
+                {"Brazilian Funk", "Brazilian funk"},
+                {"Arabic Pop", "Arabic pop"},
+                {"Turkish Pop", "Türkçe pop"},
+                {"Thai Pop", "T-pop"},
+                {"V-Pop", "V-pop"},
+                {"French Pop", "French pop"},
+                {"German Pop", "German pop"},
+                {"Spanish Pop", "Spanish pop"},
+                {"Italian Pop", "Italian pop"},
+                {"Global EDM", "global EDM"},
+                {"Global House", "global house"},
+                {"Global Techno", "global techno"}
+        });
+        addSearchPresetGroup(target, "DJ & Remix Internasional", new String[][]{
+                {"English DJ Remix", "English DJ remix"},
+                {"K-Pop DJ", "K-pop DJ remix"},
+                {"J-Pop DJ", "J-pop DJ remix"},
+                {"C-Pop DJ", "C-pop DJ remix"},
+                {"Bollywood DJ", "Bollywood DJ remix"},
+                {"Afrobeats DJ", "Afrobeats DJ remix"},
+                {"Amapiano DJ", "Amapiano DJ mix"},
+                {"Latin DJ", "Latin DJ remix"},
+                {"Reggaeton DJ", "Reggaeton DJ remix"},
+                {"Arabic DJ", "Arabic DJ remix"},
+                {"Brazilian Funk DJ", "Brazilian funk DJ remix"},
+                {"Global DJ Set", "global DJ set"},
+                {"Global Mashup", "global DJ mashup"},
+                {"House / Techno DJ", "house techno DJ set"}
+        });
+    }
+
+    private void addSearchPresetGroup(LinearLayout target, String heading, String[][] presets) {
+        TextView label = text(heading, 12, MUTED, true);
+        label.setPadding(0, dp(12), 0, dp(7));
+        target.addView(label);
+        HorizontalScrollView horizontal = new HorizontalScrollView(this);
+        horizontal.setHorizontalScrollBarEnabled(false);
+        LinearLayout chips = row();
+        for (String[] preset : presets) {
+            TextView chip = pill(preset[0], PANEL, TEXT);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(38));
+            chipParams.setMargins(0, 0, dp(7), 0);
+            chips.addView(chip, chipParams);
+            chip.setOnClickListener(v -> searchPreset(preset[1]));
+        }
+        horizontal.addView(chips);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, 0, 0, dp(5));
+        target.addView(horizontal, params);
     }
 
     private void searchPreset(String query) {
