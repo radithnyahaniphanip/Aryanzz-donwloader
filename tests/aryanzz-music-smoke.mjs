@@ -746,7 +746,7 @@ assert.ok(queueStore.includes("playback_queue_snapshot_v1")
   && main.includes("getNextWindowIndex")
   && main.includes("remapShuffleOrder")
   && main.includes("ACTION_SET_SHUFFLE_ORDER")
-  && service.includes("new DefaultShuffleOrder(order, seed)")
+  && service.includes("new ShuffleOrder.DefaultShuffleOrder(order, seed)")
   && service.includes("isValidShuffleOrder"),
   "Queue snapshots must preserve the exact Media3 shuffle permutation, validate/remap it across filtered tracks, and restore it in the playback service.");
 assert.ok(main.includes("restorePlaybackQueueIfEmpty()")

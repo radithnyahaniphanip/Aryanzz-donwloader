@@ -20,7 +20,7 @@ import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
-import androidx.media3.exoplayer.source.DefaultShuffleOrder;
+import androidx.media3.exoplayer.source.ShuffleOrder;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
@@ -215,7 +215,7 @@ public final class MusicPlaybackService extends MediaSessionService {
             int[] order = intent.getIntArrayExtra(EXTRA_SHUFFLE_ORDER);
             if (player != null && isValidShuffleOrder(order, player.getMediaItemCount())) {
                 long seed = intent.getLongExtra(EXTRA_SHUFFLE_SEED, System.currentTimeMillis());
-                player.setShuffleOrder(new DefaultShuffleOrder(order, seed));
+                player.setShuffleOrder(new ShuffleOrder.DefaultShuffleOrder(order, seed));
             }
         }
         return result;
