@@ -1572,8 +1572,7 @@ public final class MainActivity extends ComponentActivity {
             params.setMargins(0, 0, dp(6), 0);
             filters.addView(tab, params);
             tab.setOnClickListener(v -> {
-                searchScope = option[1];
-                refreshCurrentPagePreservingScroll();
+                setSearchScope(option[1]);
             });
         }
         target.addView(filters, new LinearLayout.LayoutParams(-1, -2));
@@ -1587,9 +1586,20 @@ public final class MainActivity extends ComponentActivity {
             openParams.setMargins(0, 0, 0, dp(5));
             target.addView(openOnly, openParams);
             openOnly.setOnClickListener(v -> {
-                searchScope = open ? "all" : "open";
-                refreshCurrentPagePreservingScroll();
+                setSearchScope(open ? "all" : "open");
             });
+        }
+    }
+
+    private void setSearchScope(String scope) {
+        boolean switchingOpen = "open".equals(searchScope) != "open".equals(scope);
+        searchScope = scope;
+        if (BuildConfig.VELORA_STANDALONE && switchingOpen
+                && VeloraOpenRecording.optedInMatch(true, searchQuery) != null) {
+            // Standard results and exact/open provider results never substitute for one another.
+            searchAllSources(searchQuery);
+        } else {
+            refreshCurrentPagePreservingScroll();
         }
     }
 
@@ -3979,6 +3989,22 @@ public final class MainActivity extends ComponentActivity {
         final int[] completedSources = {0};
         if (BuildConfig.VELORA_STANDALONE) resetVeloraSearchAvailability();
         if ("search".equals(page)) showPage("search");
+        final VeloraOpenRecording openRecording = VeloraOpenRecording.optedInMatch(
+                BuildConfig.VELORA_STANDALONE && "open".equals(searchScope), normalizedQuery);
+        if (openRecording != null) {
+            searchTasks.add(searchIo.submit(() -> {
+                List<MusicTrack> tracks = new ArrayList<>();
+                boolean sourceFailed = false;
+                try { tracks.addAll(openRecording.load()); }
+                catch (InterruptedException cancelled) { Thread.currentThread().interrupt(); return; }
+                catch (Exception error) { sourceFailed = true; Log.w(TAG, "Exact open recording source unavailable.", error); }
+                if (!Thread.currentThread().isInterrupted()) {
+                    publishSearchResults(requestId, openRecording.title, false, tracks,
+                            completedSources, sourceFailed, 1);
+                }
+            }));
+            return;
+        }
         toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
@@ -4133,6 +4159,12 @@ public final class MainActivity extends ComponentActivity {
 
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
                                       List<MusicTrack> tracks, int[] completedSources, boolean sourceFailed) {
+        publishSearchResults(requestId, query, discoveryMode, tracks, completedSources, sourceFailed, 8);
+    }
+
+    private void publishSearchResults(int requestId, String query, boolean discoveryMode,
+                                      List<MusicTrack> tracks, int[] completedSources,
+                                      boolean sourceFailed, int expectedSources) {
         if (!discoveryMode || (BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query))) {
             tracks.removeIf(track -> track == null
                     || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
@@ -4182,7 +4214,7 @@ public final class MainActivity extends ComponentActivity {
                 return Integer.compare(playbackPriority(left), playbackPriority(right));
             });
             completedSources[0]++;
-            if (completedSources[0] >= 8) {
+            if (completedSources[0] >= expectedSources) {
                 searchLoading = false;
                 searchTasks.clear();
             }
@@ -4205,7 +4237,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (!BuildConfig.VELORA_STANDALONE && completedSources[0] >= 8 && searchResults.isEmpty()) {
+            if (!BuildConfig.VELORA_STANDALONE && completedSources[0] >= expectedSources && searchResults.isEmpty()) {
                 toast("Belum ada audio yang dapat diakses dari sumber saat ini. Coba variasi judul, artis, atau genre lain.");
             }
         });

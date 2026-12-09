@@ -76,7 +76,22 @@ public final class WikimediaSource {
                 + "&prop=imageinfo"
                 + "&iiprop=url%7Cextmetadata";
 
-        JSONObject payload = new JSONObject(get(address));
+        tracks = parseTrackPages(get(address));
+        if (CACHE.size() > 64) CACHE.clear();
+        CACHE.put(cacheKey, new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS, tracks));
+        return limitedCopy(tracks, safeLimit);
+    }
+
+    static List<MusicTrack> findByPageId(long pageId) throws Exception {
+        if (pageId <= 0) return new ArrayList<>();
+        if (!awaitRequestSlot()) throw new java.io.IOException("Wikimedia Commons open-catalog request is rate-limited.");
+        return parseTrackPages(get(API_ENDPOINT + "?action=query&format=json&origin=*"
+                + "&pageids=" + pageId + "&prop=imageinfo&iiprop=url%7Cextmetadata"));
+    }
+
+    private static List<MusicTrack> parseTrackPages(String body) throws Exception {
+        List<MusicTrack> tracks = new ArrayList<>();
+        JSONObject payload = new JSONObject(body);
         JSONObject queryObject = payload.optJSONObject("query");
         JSONObject pages = queryObject == null ? null : queryObject.optJSONObject("pages");
         if (pages == null) return tracks;
@@ -131,9 +146,7 @@ public final class WikimediaSource {
                     attribution
             ));
         }
-        if (CACHE.size() > 64) CACHE.clear();
-        CACHE.put(cacheKey, new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS, tracks));
-        return limitedCopy(tracks, safeLimit);
+        return tracks;
     }
 
     private static List<MusicTrack> limitedCopy(List<MusicTrack> tracks, int limit) {
