@@ -27,7 +27,20 @@ final class MusicSearchRelevance {
             "latin dj", "latin dj remix", "reggaeton dj", "reggaeton dj remix",
             "arabic dj", "arabic dj remix", "brazilian funk dj", "brazilian funk dj remix",
             "global dj set", "global mashup", "global dj mashup", "house techno dj",
-            "house techno dj set"));
+            "house techno dj set", "english", "english music", "english songs", "indonesia",
+            "indonesian music", "lagu indonesia", "korea", "south korea", "korean music",
+            "korean music k pop", "japan", "japanese music", "japanese music j pop", "china",
+            "chinese music", "chinese music c pop mandopop", "india", "indian music",
+            "indian music bollywood hindi tamil", "nigeria", "nigerian music",
+            "nigerian music afrobeats", "south africa", "south african music",
+            "south african music amapiano", "brazil", "brazilian music",
+            "brazilian music brazilian funk", "mexico", "mexican music", "mexican music latin pop",
+            "arab", "arabic music", "arabic music arabic pop", "turkey", "turkish music",
+            "turkish music turkce pop", "thailand", "thai music", "thai music t pop",
+            "vietnam", "vietnamese music", "vietnamese music v pop", "france", "french music",
+            "french music french pop", "germany", "german music", "german music german pop",
+            "spain", "spanish music", "spanish music spanish pop", "italy", "italian music",
+            "italian music italian pop", "world music", "world music global pop", "global pop"));
     private MusicSearchRelevance() {}
 
     static String normalize(String input) {
