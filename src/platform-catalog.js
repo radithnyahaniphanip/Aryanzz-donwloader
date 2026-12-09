@@ -14,7 +14,7 @@ export const PLATFORM_CATALOG = rows.map(row => {
   // The 180 AIO catalogue entries remain available for pasted-link auto-detection,
   // but are not presented as verified video/image search providers.
   const searchModes = row.providerKey === "aio"
-    ? []
+    ? (row.id === "internetarchive" ? ["audio"] : []) // Dedicated public-domain LibriVox audio only.
     : row.mediaModes.filter(mode => ["video","image","audio"].includes(mode));
   const titleSearch = inputModes.includes("search") && searchModes.length > 0;
   return {
