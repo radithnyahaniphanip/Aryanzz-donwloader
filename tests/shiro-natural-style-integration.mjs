@@ -38,7 +38,7 @@ const cases=[
  {message:"Jawab langsung di chat dengan satu objek JSON valid untuk rencana gerak Shiro. Jangan buat file. Gunakan enam kunci. Ide: 4D kubus ungu.",style:false,out:'{"mode":"4d","shape":"square","color":"#aa98ff","motion":"turn","direction":"left","duration":7}'},
  {message:"Hasilkan isi berkas Markdown untuk daftar belanja mingguan.",style:false,out:"# Daftar belanja\n- Beras\n- Telur"},
  {message:"Tulis kode JavaScript untuk menjumlahkan dua nilai sederhana.",style:false,out:"function add(a, b) { return a + b; }"},
- {message:"Baca catatan singkat ini dan beri satu saran yang jelas.",file:{name:"catatan.txt",content:"Daftar ide: pesan singkat untuk klub buku."},style:false,out:"Pilih satu buku untuk membuka diskusi."}
+ {message:"Baca catatan singkat ini dan beri satu saran yang jelas.",file:{name:"_.txt",content:"Daftar ide: pesan singkat untuk klub buku."},style:false,out:"Pilih satu buku untuk membuka diskusi."}
 ];
 for (const [sample,expected] of [
  ["Apa itu JSON?",true], ["Bedanya bahasa formal dan santai apa?",true],
