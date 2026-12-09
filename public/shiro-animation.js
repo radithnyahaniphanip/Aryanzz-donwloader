@@ -18,7 +18,7 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
   + '<div class="shiro-motion-row" data-controls hidden><button type="button" data-play>Putar</button><label for="shiroMotionTime">Garis waktu <input id="shiroMotionTime" type="range" min="0" max="6" step=".01" value="0"></label><output for="shiroMotionTime"></output></div>'
   + '<label for="shiroMotionVideo">Video referensi opsional · lokal, tidak diunggah</label><input id="shiroMotionVideo" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"><video hidden controls playsinline preload="metadata"></video>'
   + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>';
-document.body.append(dialog);
+(byId("aiStudio") || document.body).append(dialog);
 
 const el = selector => dialog.querySelector(selector);
 const idea = byId("shiroMotionPrompt"), mode = byId("shiroMotionMode"), timeline = byId("shiroMotionTime");

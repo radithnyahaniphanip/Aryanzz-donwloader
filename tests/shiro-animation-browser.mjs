@@ -20,14 +20,16 @@ try {
   const errors = [], requests = [];
   p.on("pageerror", error => errors.push(error.message));
   p.on("request", request => { if (/^https?:/.test(request.url())) requests.push(request.url()); });
-  await p.setContent('<meta name="viewport" content="width=device-width, initial-scale=1">' + plus
-    + '<div id="aryAiComposerPlusMenu" hidden>' + entry + "</div>" + composer);
+  await p.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><section id="aiStudio">' + plus
+    + '<div id="aryAiComposerPlusMenu" hidden>' + entry + "</div>" + composer + "</section>");
   await p.evaluate(() => {
     const plus = document.querySelector("#aryAiComposerPlus");
     const menu = document.querySelector("#aryAiComposerPlusMenu");
     plus.addEventListener("click", () => { menu.hidden = !menu.hidden; });
     document.querySelector("#aryAiPrompt").addEventListener("input", () => { window.inputEvents = (window.inputEvents || 0) + 1; });
   });
+  await p.addStyleTag({ content: await read("public/text-protection.css") });
+  await p.addScriptTag({ content: await read("public/text-protection.js") });
   await p.addStyleTag({ content: await read("public/shiro-animation.css") });
   await p.addScriptTag({ content: await read("public/shiro-animation.js") });
   await p.locator("#aryAiComposerPlus").tap();
@@ -45,6 +47,8 @@ try {
   await draw.tap();
   assert.match(await d.getByRole("status").textContent(), /Tulis ide/);
   await idea.fill("2D bintang ungu geser ke kiri selama 8 detik");
+  assert.equal(await idea.evaluate(n => getComputedStyle(n).userSelect), "text");
+  assert.equal(await idea.evaluate(n => n.dispatchEvent(new Event("copy", { bubbles:true, cancelable:true }))), true);
   assert.equal(await select.inputValue(), "2d");
   await draw.tap();
   assert.equal(await timeline.getAttribute("max"), "8");
@@ -98,6 +102,7 @@ try {
   assert.match(prompt, /Buat storyboard animasi 3D dengan perubahan bentuk sepanjang waktu/);
   assert.match(prompt, /4D kubus merah/);
   assert.ok(!prompt.includes("blob:") && !prompt.includes("referensi.webm"));
+  await p.waitForFunction(() => !document.querySelector("#shiroMotion video").hasAttribute("src"));
   assert.equal(await video.getAttribute("src"), null);
   assert.equal(await p.evaluate(() => window.inputEvents), 1);
   assert.deepEqual(requests, []);
