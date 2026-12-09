@@ -100,11 +100,11 @@ function sourceFromItem(details,id,queryWords){
 
 /** Opt-in title search; no pooling of commercial/protected results or unvetted video collections. */
 export async function searchOpenTitleMedia(query, kind, {fetcher=fetch,signal}={}){
-  const queryWords=words(query);
+  const queryWords=[...new Set(words(query))];
   if(kind!=="audio"||!queryWords.length||queryWords.join("").length<3||signal?.aborted)return [];
-  const total=AbortSignal.timeout(6500);
+  const total=AbortSignal.timeout(8500);
   const master=signal?AbortSignal.any([signal,total]):total;
-  const searchSignal=AbortSignal.any([master,AbortSignal.timeout(3300)]);
+  const searchSignal=AbortSignal.any([master,AbortSignal.timeout(4800)]);
   const url=new URL("/advancedsearch.php",archiveOrigin);
   const clauses=queryWords.map(word=>'title:"'+word+'"').join(" AND ");
   url.searchParams.set("q","collection:librivoxaudio AND mediatype:audio AND "+clauses);
@@ -120,7 +120,7 @@ export async function searchOpenTitleMedia(query, kind, {fetcher=fetch,signal}={
       .filter(id=>typeof id==="string"&&safeItem.test(id)))].slice(0,lookupLimit);
     const results=await Promise.all(ids.map(async id=>{
       try{
-        const itemSignal=AbortSignal.any([master,AbortSignal.timeout(3200)]);
+        const itemSignal=AbortSignal.any([master,AbortSignal.timeout(4500)]);
         const info=await boundedArchiveJson(new URL("/metadata/"+encodeURIComponent(id),archiveOrigin),
           fetcher,itemSignal,metadataLimit);
         return sourceFromItem(info,id,queryWords);
