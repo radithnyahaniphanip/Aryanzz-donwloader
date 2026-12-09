@@ -35,6 +35,13 @@ jobs:
           music=integrations/aryanzz-music
           javac -d "$RUNNER_TEMP/catalog-classes" "$music/app/src/main/java/app/aryanzz/music/MusicSearchRelevance.java" "$music/scripts/MusicSearchRelevanceTest.java"
           java -cp "$RUNNER_TEMP/catalog-classes" app.aryanzz.music.MusicSearchRelevanceTest
+      - name: Test late results do not replace an edited Velora query
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -d "$RUNNER_TEMP/search-focus-classes" "$music/app/src/main/java/app/aryanzz/music/SearchInputRefreshPolicy.java" "$music/scripts/SearchInputRefreshPolicyTest.java"
+          java -cp "$RUNNER_TEMP/search-focus-classes" app.aryanzz.music.SearchInputRefreshPolicyTest
+          node "$music/scripts/velora-search-focus-smoke.mjs"
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
         run: |

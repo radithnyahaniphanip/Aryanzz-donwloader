@@ -195,6 +195,8 @@ public final class MainActivity extends ComponentActivity {
     private String miniArtworkKey = "";
     private String page = "home";
     private String searchQuery = "";
+    private EditText activeVeloraSearchInput;
+    private boolean veloraSearchRenderDeferred;
     private boolean saveSearchHistory = true;
     private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
@@ -800,6 +802,8 @@ public final class MainActivity extends ComponentActivity {
         cancelAnimationsRecursively(pageHost);
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
+        activeVeloraSearchInput = null;
+        veloraSearchRenderDeferred = false;
         pageHost.removeAllViews();
         main.removeCallbacks(progressTick);
         nowSeek = null;
@@ -1281,6 +1285,18 @@ public final class MainActivity extends ComponentActivity {
         query.setText(searchQuery);
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setInputType(InputType.TYPE_CLASS_TEXT);
+        if (BuildConfig.VELORA_STANDALONE) {
+            activeVeloraSearchInput = query;
+            query.setOnFocusChangeListener((view, focused) -> {
+                if (focused || !veloraSearchRenderDeferred) return;
+                main.post(() -> {
+                    if (!veloraSearchRenderDeferred || activeVeloraSearchInput != query
+                            || activityDestroyed || !"search".equals(page)
+                            || shouldDeferVeloraSearchRender()) return;
+                    refreshCurrentPagePreservingScroll();
+                });
+            });
+        }
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
         TextView search = pill("⌕", accentColor, Color.rgb(25, 21, 18));
         search.setContentDescription("Jalankan pencarian musik");
@@ -3701,6 +3717,12 @@ public final class MainActivity extends ComponentActivity {
         }));
     }
 
+    private boolean shouldDeferVeloraSearchRender() {
+        EditText input = activeVeloraSearchInput;
+        return BuildConfig.VELORA_STANDALONE && input != null && input.isAttachedToWindow()
+                && SearchInputRefreshPolicy.shouldDefer(input.hasFocus(), searchQuery, input.getText().toString());
+    }
+
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
                                       List<MusicTrack> tracks, int[] completedSources) {
         if (!discoveryMode) tracks.removeIf(track -> track == null
@@ -3713,7 +3735,9 @@ public final class MainActivity extends ComponentActivity {
             int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
             boolean hasIncomingResults = (verifiedTracks != null && !verifiedTracks.isEmpty())
                     || (collections != null && !collections.isEmpty());
-            boolean autoScrollToResults = "search".equals(page)
+            boolean searchVisible = "search".equals(page);
+            boolean deferSearchRender = searchVisible && shouldDeferVeloraSearchRender();
+            boolean autoScrollToResults = searchVisible && !deferSearchRender
                     && hasIncomingResults && !searchResultsAutoScrolled;
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (verifiedTracks != null) {
@@ -3751,7 +3775,11 @@ public final class MainActivity extends ComponentActivity {
                 searchLoading = false;
                 searchTasks.clear();
             }
-            if ("search".equals(page)) {
+            if (deferSearchRender) {
+                // Results still accrue for this request, but the existing Android
+                // input (including its focus, selection and IME) stays attached.
+                veloraSearchRenderDeferred = true;
+            } else if (searchVisible) {
                 refreshCurrentPagePreservingScroll();
                 if (scroll != null) scroll.post(() -> {
                     if (requestId != searchGeneration || !"search".equals(page)) return;
