@@ -1,0 +1,25 @@
+name: Shiro motion browser QA
+on:
+  pull_request:
+    paths:
+      - 'public/shiro-animation.*'
+      - 'public/index.html'
+      - 'tests/shiro-animation-browser.mjs'
+      - '.github/workflows/shiro-animation-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-motion-mobile:
+    if: github.head_ref == 'qa/shiro-motion-studio-20261209' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/shiro-animation-browser.mjs
