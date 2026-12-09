@@ -69,20 +69,21 @@ try {
     assert.equal(stream.length,n);
     return stream[n-1];
   };
+  const activate = async element => { await element.focus(); await p.keyboard.press("Enter"); };
   const stage = async (text) => {
     await composer.fill("");
-    await p.locator("#aryAiComposerPlus").tap();
-    await p.locator("#aryAiPlusAnimation").tap();
+    await activate(p.locator("#aryAiComposerPlus"));
+    await activate(p.locator("#aryAiPlusAnimation"));
     await dialog.getByRole("textbox",{name:"Ide animasi"}).fill(text);
     if (!(await dialog.getByRole("button",{name:"Isi chat untuk minta rencana JSON"}).isVisible()))
-      await dialog.getByText("Rencana animasi dari chat",{exact:true}).tap();
-    await dialog.getByRole("button",{name:"Isi chat untuk minta rencana JSON"}).tap();
+      await activate(dialog.getByText("Rencana animasi dari chat",{exact:true}));
+    await activate(dialog.getByRole("button",{name:"Isi chat untuk minta rencana JSON"}));
     await dialog.waitFor({state:"hidden"});
     assert.match(await composer.inputValue(),/^Jawab langsung di chat dengan satu objek JSON valid/);
   };
-  const send = () => p.locator("#aryAiSend").tap();
+  const send = () => activate(p.locator("#aryAiSend"));
   const apply = async (n,duration) => {
-    await terminal(n).getByRole("button",{name:"Pakai rencana di Animasi"}).tap();
+    await activate(terminal(n).getByRole("button",{name:"Pakai rencana di Animasi"}));
     await dialog.waitFor();
     assert.equal(await dialog.getByRole("slider").getAttribute("max"),String(duration));
     const close = dialog.getByRole("button",{name:"Tutup Studio Animasi"});
@@ -133,7 +134,7 @@ try {
 
   await stage("Klip dari percakapan lama"); await send();
   const older = await waitStream(7);
-  await p.locator("#aryAiNewTop").tap();
+  await activate(p.locator("#aryAiNewTop"));
   assert.equal(await offers.count(),0);
   older.finish(replyPlan(12));
   await p.locator("#aryAiSend").waitFor();
