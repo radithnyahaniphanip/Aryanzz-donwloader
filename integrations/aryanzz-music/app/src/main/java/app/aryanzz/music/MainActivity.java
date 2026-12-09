@@ -217,6 +217,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
     private boolean indonesiaChartsLoadComplete = false;
+    private int indonesiaChartsGeneration = 0;
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
     private boolean recommendationsLoading = false;
@@ -1043,10 +1044,10 @@ public final class MainActivity extends ComponentActivity {
                     ? "Lagu populer belum tersedia." : "Memuat lagu populer…"));
         }
         if (!indonesiaCharts.isEmpty()) {
-            addSection(pageView, "Top 50 Indonesia", "Lihat semua", this::loadShazamCharts);
+            addSection(pageView, "Chart Indonesia", "Lihat semua", this::loadShazamCharts);
             addDiscoveryTrackShelf(pageView, indonesiaCharts, 12);
         } else if (!indonesiaChartsLoadComplete) {
-            addSection(pageView, "Top 50 Indonesia", "Charts", this::loadShazamCharts);
+            addSection(pageView, "Chart Indonesia", "Charts", this::loadShazamCharts);
             pageView.addView(emptyCard("Memuat chart Indonesia…"));
         }
 
@@ -3470,7 +3471,7 @@ public final class MainActivity extends ComponentActivity {
         List<MusicTrack> queue = new ArrayList<>(tracks);
         int shown = 0;
         for (MusicTrack track : queue) {
-            if (track == null || !"shazam_chart".equals(track.source)) continue;
+            if (track == null || !isDiscoveryMetadataTrack(track)) continue;
             cards.addView(horizontalTrackCard(track, queue));
             if (++shown >= Math.max(1, limit)) break;
         }
@@ -3857,39 +3858,72 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadShazamCharts() {
-        toast("Memuat chart musik Indonesia…");
+        toast("Memuat chart Indonesia dari Shazam, Apple Music, dan YouTube Music…");
+        final int requestId = ++collectionGeneration;
+        selectedCollectionTitle = "Chart Indonesia · katalog gabungan";
+        collectionTracks.clear();
+        collectionLoading = true;
+        showPage("search");
+        AtomicInteger completed = new AtomicInteger(0);
+
         io.execute(() -> {
-            List<MusicTrack> tracks = new ArrayList<>();
-            try {
-                tracks.addAll(ShazamSource.discoverCharts(50));
-            } catch (Exception error) {
-                Log.w(TAG, "Shazam charts unavailable.", error);
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(ShazamSource.discoverCharts(20)); }
+            catch (Exception error) { Log.w(TAG, "Shazam charts unavailable.", error); }
+            publishIndonesiaChartCollection(requestId, result, completed);
+        });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(AppleMusicSource.topCharts(20)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music Indonesia charts unavailable.", error); }
+            publishIndonesiaChartCollection(requestId, result, completed);
+        });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(YouTubeMusicSource.trending()); }
+            catch (Exception error) { Log.w(TAG, "YouTube Music Indonesia charts unavailable.", error); }
+            publishIndonesiaChartCollection(requestId, result, completed);
+        });
+    }
+
+    private void publishIndonesiaChartCollection(int requestId, List<MusicTrack> incoming,
+                                                 AtomicInteger completed) {
+        main.post(() -> {
+            if (activityDestroyed || isFinishing() || isDestroyed()
+                    || requestId != collectionGeneration || selectedCollectionTitle.isEmpty()) return;
+            if (incoming != null) {
+                for (MusicTrack track : incoming) {
+                    if (track == null || !isDiscoveryMetadataTrack(track)) continue;
+                    boolean exists = false;
+                    for (MusicTrack current : collectionTracks) {
+                        if (current.key().equals(track.key())) {
+                            exists = true;
+                            break;
+                        }
+                    }
+                    if (!exists && collectionTracks.size() < 100) collectionTracks.add(track);
+                    trackIndex.put(track.key(), track);
+                }
             }
-            List<MusicTrack> result = tracks;
-            main.post(() -> {
-                collectionGeneration++;
-                collectionLoading = false;
-                collectionTracks.clear();
-                collectionTracks.addAll(result);
-                for (MusicTrack track : result) trackIndex.put(track.key(), track);
-                selectedCollectionTitle = result.isEmpty()
-                        ? "Chart Indonesia"
-                        : "Chart Indonesia · katalog metadata";
-                showPage("search");
-                if (result.isEmpty()) toast("Shazam Charts belum dapat dimuat. Coba lagi nanti.");
-            });
+            collectionLoading = completed.incrementAndGet() < 3;
+            refreshCurrentPagePreservingScroll();
+            if (!collectionLoading && collectionTracks.isEmpty()) {
+                toast("Chart Indonesia belum dapat dimuat dari sumber yang terhubung.");
+            }
         });
     }
 
     private void loadTrending() {
         trending.clear();
         indonesiaCharts.clear();
+        final int chartGeneration = ++indonesiaChartsGeneration;
         djMixes.clear();
         trendingLoadComplete = false;
         indonesiaChartsLoadComplete = false;
         djMixesLoadComplete = false;
         AtomicInteger completedTrendingSources = new AtomicInteger(0);
         AtomicInteger completedDjSources = new AtomicInteger(0);
+        AtomicInteger completedChartSources = new AtomicInteger(0);
 
         // The "Populer" shelf is strictly native-playable. Metadata-only Apple/YouTube
         // catalogue results are intentionally excluded instead of being mislabeled as playable.
@@ -3998,12 +4032,24 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia funkot remix unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
-        // Surface Indonesia's actual chart metadata on Home; tapping still resolves only a legal stream.
+        // Combine three Indonesia metadata charts; none is mistaken for a direct audio stream.
         io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
-            try { result.addAll(ShazamSource.discoverCharts(50)); }
-            catch (Exception error) { Log.w(TAG, "Indonesia chart discovery unavailable.", error); }
-            publishIndonesiaCharts(result);
+            try { result.addAll(ShazamSource.discoverCharts(20)); }
+            catch (Exception error) { Log.w(TAG, "Shazam Indonesia chart discovery unavailable.", error); }
+            publishIndonesiaCharts(result, chartGeneration, completedChartSources);
+        });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(AppleMusicSource.topCharts(20)); }
+            catch (Exception error) { Log.w(TAG, "Apple Music Indonesia chart discovery unavailable.", error); }
+            publishIndonesiaCharts(result, chartGeneration, completedChartSources);
+        });
+        io.execute(() -> {
+            List<MusicTrack> result = new ArrayList<>();
+            try { result.addAll(YouTubeMusicSource.trending()); }
+            catch (Exception error) { Log.w(TAG, "YouTube Music Indonesia chart discovery unavailable.", error); }
+            publishIndonesiaCharts(result, chartGeneration, completedChartSources);
         });
     }
 
@@ -4023,22 +4069,26 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
-    private void publishIndonesiaCharts(List<MusicTrack> incoming) {
+    private void publishIndonesiaCharts(List<MusicTrack> incoming, int generation,
+                                        AtomicInteger completedSources) {
         main.post(() -> {
-            if (activityDestroyed || isFinishing() || isDestroyed()) return;
-            indonesiaCharts.clear();
+            if (activityDestroyed || isFinishing() || isDestroyed()
+                    || generation != indonesiaChartsGeneration) return;
             if (incoming != null) {
                 for (MusicTrack track : incoming) {
-                    if (track == null || !"shazam_chart".equals(track.source)) continue;
+                    if (track == null || !isDiscoveryMetadataTrack(track)) continue;
                     boolean exists = false;
                     for (MusicTrack current : indonesiaCharts) {
-                        if (current.key().equals(track.key())) { exists = true; break; }
+                        if (current.key().equals(track.key())) {
+                            exists = true;
+                            break;
+                        }
                     }
-                    if (!exists && indonesiaCharts.size() < 50) indonesiaCharts.add(track);
+                    if (!exists && indonesiaCharts.size() < 60) indonesiaCharts.add(track);
                     trackIndex.put(track.key(), track);
                 }
             }
-            indonesiaChartsLoadComplete = true;
+            indonesiaChartsLoadComplete = completedSources.incrementAndGet() >= 3;
             if ("home".equals(page) || "browse".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
