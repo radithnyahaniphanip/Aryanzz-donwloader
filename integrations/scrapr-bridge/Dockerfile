@@ -1,4 +1,5 @@
 FROM node:22-bookworm-slim
+# Rebuild with the current yt-dlp JavaScript challenge runtime dependencies.
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-pip ffmpeg espeak-ng fonts-dejavu-core ca-certificates \
     && python3 -m pip install --break-system-packages --no-cache-dir --upgrade yt-dlp yt-dlp-ejs curl_cffi \
     && rm -rf /var/lib/apt/lists/*

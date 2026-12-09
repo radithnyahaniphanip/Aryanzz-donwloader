@@ -1,3 +1,5 @@
+import { searchCuratedVideos, getCuratedVideoFile } from "./curated-open-video.js";
+import { searchCuratedAudio, getCuratedAudioFile } from "./curated-open-audio.js";
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
@@ -151,7 +153,7 @@ function freeProviderMediaInfo(data,rawUrl,requestUrl){
     if(!audio&&!video)return null;
     const finalExt=ext||(audio?"mp3":"mp4");
     const rawQuality=item?.height??item?.quality??item?.resolution??item?.qualityLabel??label;
-    const qualityMatch=String(rawQuality||"").match(/(?:^|\D)(144|240|360|480|540|576|720|900|960|1080|1440|2160|4320)\s*p?/i)||String(label).match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p/i);
+    const qualityMatch=String(rawQuality||"").match(/(?:^|\D)(144|180|240|360|480|540|576|720|900|960|1080|1440|2160|4320)\s*p?/i)||String(label).match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p/i);
     const height=Number(rawQuality)>0?Number(rawQuality):Number(qualityMatch?.[1]||0);
     const videoOnly=video&&(item?.videoOnly===true||item?.video_only===true||item?.hasAudio===false||item?.has_audio===false||item?.audio===false);
     const filenameBase=title.replace(/\.[a-z0-9]{2,5}$/i,"").replace(/[^a-zA-Z0-9._-]/g,"_").slice(0,90)||"aryanzz-media";
@@ -526,7 +528,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
       const video=["mp4","m4v","webm","mov","avi","3gp"].includes(ext)||/video|mp4|webm/.test(kind+" "+label);
       if(!audio&&!video)continue;
       media.push({url:safe.href,type:audio?"audio":"video",ext:ext||(audio?"mp3":"mp4"),label,
-        height:Number(item?.height)||Number(String(label).match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p?/i)?.[1]||0)||undefined,
+        height:Number(item?.height)||Number(String(label).match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p?/i)?.[1]||0)||undefined,
         sizeBytes:Number(item?.sizeBytes||item?.size||0)||undefined});
     }
     const normalized=freeProviderMediaInfo({normalized:{
@@ -601,7 +603,7 @@ async function platformMediaInfo(request,env){
     const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
     if(response&&response.ok){
       const data=await response.json().catch(()=>({}));
-      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
+      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
       const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
       if(heights.length||audioAvailable){
         const makeDownloadUrl=(mode,height=0)=>{
@@ -722,7 +724,7 @@ async function snackVideoFallbackMediaInfo(rawUrl,requestUrl){
       const thumbnail=String(root.thumbnail||root.cover||"");
       const duration=Number(root.duration||0)||null;
       const quality=String(root.quality||root.resolution||"MP4");
-      const media=[{type:"video",kind:"video",label:quality+" MP4",url:videoUrl,height:Number(String(quality).match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||0)||undefined}];
+      const media=[{type:"video",kind:"video",label:quality+" MP4",url:videoUrl,height:Number(String(quality).match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||0)||undefined}];
       const normalized=freeProviderMediaInfo({normalized:{title,thumbnail,duration,media}},rawUrl,requestUrl);
       if(!normalized)throw new Error("Stream Tioo tidak lolos validasi media.");
       normalized.providerName="Tioo SnackVideo fallback";
@@ -2230,7 +2232,7 @@ function socialImageProviderFailure(diagnostics,sourceUrl){
   const retryable=/HTTP\s*429|Free Api Limit|quota|timed.?out|timeout|aborted|HTTP\s*5\d\d|upstream_timeout/i.test(serialized);
   const error=retryable
     ?"Layanan pembaca publik sedang membatasi permintaan atau tidak merespons. Tautan sumber belum bisa diproses sekarang; coba lagi nanti."
-    :"Belum ditemukan file gambar asli pada postingan publik ini. Postingan mungkin berisi video, privat, memerlukan login, atau tidak menyediakan galeri gambar.";
+    :"Foto asli belum dapat diverifikasi dari tautan ini. Tidak ada file foto yang ditawarkan untuk diunduh.";
   return json({ok:false,code:retryable?"PROVIDER_TEMPORARILY_UNAVAILABLE":"PUBLIC_IMAGES_NOT_FOUND",retryable,error,sourceUrl:sourceUrl||null,diagnostics:details},retryable?503:404);
 }
 async function imageExtractV81(request){
@@ -2570,7 +2572,7 @@ function extractTikTokPublicPageInfo(html,pageUrl,rawUrl,requestUrl){
     const variants=video.bitrateInfo||video.bitrate_info||[];
     if(Array.isArray(variants))for(const variant of variants.slice().sort((a,b)=>Number(b?.Bitrate||b?.bitrate||0)-Number(a?.Bitrate||a?.bitrate||0))){
       const quality=String(variant?.GearName||variant?.gear_name||variant?.quality||variant?.QualityType||"");
-      const height=Number(quality.match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||variant?.height||0);
+      const height=Number(quality.match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)/)?.[1]||variant?.height||0);
       add(variant?.PlayAddr||variant?.playAddr||variant?.play_addr||variant?.UrlList||variant?.url_list,"stream "+(quality||"variant"),height);
     }
     add(video.downloadAddr||video.download_addr,"download");
@@ -3087,7 +3089,7 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
       const video=groupType==="video"||variantType==="video"||mime.startsWith("video/")||videoExts.has(ext)||(!audio&&!/image|photo|picture/.test(groupType+" "+variantType));
       if(!audio&&!video)continue;
       const quality=String(variant?.quality||variant?.label||variant?.container||"MP4");
-      add(variant?.url||variant?.download_url||variant?.downloadUrl,quality,audio?"audio":"video",ext||(audio?"mp3":"mp4"),mime||(audio?"audio/mpeg":"video/mp4"),Number(variant?.height)||Number(quality.match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0),variant);
+      add(variant?.url||variant?.download_url||variant?.downloadUrl,quality,audio?"audio":"video",ext||(audio?"mp3":"mp4"),mime||(audio?"audio/mpeg":"video/mp4"),Number(variant?.height)||Number(quality.match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0),variant);
     }
   }
   for(const item of downloads){
@@ -3097,7 +3099,7 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
     if(/image|photo|picture/.test(type)||mime.startsWith("image/")||imageExts.has(ext))continue;
     const audio=ext==="mp3"||audioExts.has(ext)||mime.startsWith("audio/")||/mp3|audio/.test(type);
     const quality=String(item?.quality||item?.label||type||ext||"MP4");
-    const height=Number(quality.match(/(144|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0);
+    const height=Number(quality.match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160)p?/i)?.[1]||0);
     add(item?.url||item?.download_url||item?.downloadUrl,quality,audio?"audio":"video",ext||(audio?"mp3":"mp4"),mime||(audio?"audio/mpeg":"video/mp4"),height,item);
   }
   add(data?.hdplay,"MP4 HD tanpa watermark","video","mp4","video/mp4");
@@ -3956,7 +3958,7 @@ function hybridVideoFormat(item,instance,progressiveSource=false,adaptiveSource=
   const webm=mime.includes("video/webm")||container==="webm"||declaredExt==="webm"||(/\.webm(?:$|[?#])/i.test(url?.pathname||""))||(progressiveSource&&[337,571].includes(itag));
   const ext=mp4?"mp4":webm?"webm":"";
   const videoOnly=adaptiveSource||item?.videoOnly===true||item?.isVideoOnly===true||item?.video_only===true||item?.hasAudio===false||item?.has_audio===false;
-  if(!url||![144,240,360,480,720,1080,1440,2160,4320].includes(height)||!ext)return null;
+  if(!url||![144,180,240,360,480,720,1080,1440,2160,4320].includes(height)||!ext)return null;
   return {mode:"video",height,quality:height+"p",ext,mimeType:ext==="webm"?"video/webm":"video/mp4",url:url.toString(),bitrate:Number(item.bitrate)||0,sizeBytes:hybridFormatSizeBytes(item),videoOnly};
 }
 function hybridAudioFormat(item,instance){
@@ -4395,7 +4397,7 @@ async function hybridYoutubeFile(request){
     const requestedHeight=Number(u.searchParams.get("height"))||0;
     const validId=/^[A-Za-z0-9_-]{11}$/.test(videoId);
     const validMode=requestedMode==="video"||requestedMode==="audio";
-    const validHeight=requestedMode!=="video"||[144,240,360,480,720,1080,1440,2160,4320].includes(requestedHeight);
+    const validHeight=requestedMode!=="video"||[144,180,240,360,480,720,1080,1440,2160,4320].includes(requestedHeight);
     if(validId&&validMode&&validHeight){
       try{
         const infoUrl=new URL("https://aryanzz.internal/api/youtube/hybrid/info");
@@ -6673,7 +6675,7 @@ const workerHandler = {async fetch(request,env){
    if(url.pathname==="/api/youtube/channels/detail"&&request.method==="GET")return youtubeChannelDetail(request,env);
   if(url.pathname==="/api/youtube/comments"&&request.method==="GET")return youtubeVideoComments(request,env);
    if(url.pathname==="/api/youtube/metadata"&&request.method==="GET")return youtubePublicMetadata(request,env);
-  if(url.pathname==="/api/youtube/status"&&request.method==="GET")return json({ok:true,service:"ARYANZZ YouTube Backend",youtubeDownloader:true,provider:"Dynamic Piped + Invidious hybrid",paidProvider:false,cobalt:false,supportedAudio:["M4A","MP3","WEBM","OPUS"],supportedVideo:["360","480","720","1080","1440","2160","4320"]});
+  if(url.pathname==="/api/youtube/status"&&request.method==="GET")return json({ok:true,service:"ARYANZZ YouTube Backend",youtubeDownloader:true,provider:"Dynamic Piped + Invidious hybrid",paidProvider:false,cobalt:false,supportedAudio:["M4A","MP3","WEBM","OPUS"],supportedVideo:["144","180","240","360","480","720","1080","1440","2160","4320"]});
   if(url.pathname==="/api/youtube/hybrid/info"&&request.method==="GET")return hybridYoutubeInfo(request);
   if(url.pathname==="/api/youtube/hybrid/validate"&&request.method==="GET")return hybridYoutubeValidate(request);
    if(url.pathname==="/api/youtube/hybrid/file"&&request.method==="GET")return hybridYoutubeFile(request);
@@ -6718,6 +6720,10 @@ const workerHandler = {async fetch(request,env){
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
   }
+  if(url.pathname==="/api/open-video/search")return searchCuratedVideos(request);
+  if(url.pathname==="/api/open-video/file")return getCuratedVideoFile(request);
+  if(url.pathname==="/api/open-audio/search")return searchCuratedAudio(request);
+  if(url.pathname==="/api/open-audio/file")return getCuratedAudioFile(request);
   if(url.pathname==="/api/health"&&request.method==="GET"){
     const maintenanceActive=["true","1","on"].includes(String(env.ARYANZZ_MAINTENANCE_MODE||"").trim().toLowerCase());
     const maintenanceMessage=String(env.ARYANZZ_MAINTENANCE_MESSAGE||"Beberapa layanan ARYANZZ sedang dipelihara. Fitur lain yang tidak terdampak tetap dapat digunakan.").replace(/[<>]/g,"").slice(0,300);
@@ -6773,6 +6779,10 @@ const workerHandler = {async fetch(request,env){
 const SECURITY_BUCKETS=new Map();
 const SECURITY_EVENTS={blockedOrigin:0,rateLimited:0,oversizedRequest:0,blockedMethod:0};
 const SECURITY_LIMITS=[
+  {match:/^\/api\/open-video\/file$/,limit:6},
+  {match:/^\/api\/open-video\/search$/,limit:30},
+  {match:/^\/api\/open-audio\/file$/,limit:6},
+  {match:/^\/api\/open-audio\/search$/,limit:30},
   {match:/^\/api\/music\/lyrics-ai$/,limit:8},
   {match:/^\/api\/(?:social\/search|social\/image-search|image\/search|search)$/,limit:30},
   {match:/^\/api\/(?:social-file|image\/file|social-image-file|direct-file)$/,limit:90},

@@ -30,7 +30,12 @@ assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path=
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
 assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API must be account-owned");
-assert.ok(aiServer.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:"high"})')&&aiServer.includes("if(!entitlement?.active&&!entitlement?.testOnly)"),"Shiro model settings must require active membership");
+assert.ok(aiServer.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:"high"})')&&
+ aiServer.includes("function chatEntitlementFor(membership)")&&
+ aiServer.includes("creditOnly:true"),"Shiro chat settings must use Credits without requiring membership");
+assert.ok(aiServer.includes("function chooseVideoModel(input,entitlement)")&&
+ aiServer.includes("if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired()"),
+ "Media generation settings must retain the separate membership gate.");
 assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_preferences"),"Settings D1 table must be migrated");
 assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
 const context={window:{}};runInNewContext(read("public/ai-chat-intent.js"),context);

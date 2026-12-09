@@ -228,6 +228,10 @@ async function memberForMode(db,user,body){
  if(isGatewayOwner(user))return {...normal,tier:"max",period:"yearly",active:true,gatewayOwner:true};
  return normal;
 }
+function chatEntitlementFor(membership){
+ if(!membership)return membership;
+ return membership.active||membership.testOnly?membership:{...membership,creditOnly:true};
+}
 const qaDenied=()=>reply({ok:false,code:"QA_ACCOUNT_ONLY",error:"Pengujian MAX hanya diizinkan untuk akun QA yang diverifikasi server."},403);
 async function reserveAiRequest(db,user,membership,cost,kind,reason){
  if(membership?.testOnly){
@@ -292,15 +296,16 @@ function chooseVideoModel(input,entitlement){
  return {ok:true,profile,effort};
 }
 function chooseModel(input,entitlement,{chatAccess=false,autoEffort="high"}={}){
- if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired();
- const featured=profileOf(featuredAiProfile(entitlement));
+ const access=chatAccess?chatEntitlementFor(entitlement):entitlement;
+ if(!access?.active&&!access?.testOnly&&!access?.creditOnly)return membershipRequired();
+ const featured=access?.creditOnly?profileOf("topux"):profileOf(featuredAiProfile(access));
  const requested=String(input?.model||"shiro");
- const profile=featured&&(requested==="shiro"||profileOf(requested)?.id===featured.id)?featured:null;
+ const profile=featured&&(requested==="shiro"||(!access.creditOnly&&profileOf(requested)?.id===featured.id))?featured:null;
  const requestedEffort=String(input?.effort||"auto");
  const effort=effortOf(requestedEffort==="auto"?autoEffort:requestedEffort);
  if(!profile||!effort)return {ok:false,code:"AI_MODEL_INVALID",error:"Konfigurasi Shiro atau tingkat penalaran tidak valid."};
- if(!canUseProfile(profile,entitlement))return {ok:false,code:"AI_MODEL_LOCKED",upgrade:tierUpgradeHint(profile,effort,entitlement),error:"Membership saat ini belum membuka akses Shiro."};
- if(chatAccess&&!canUseChatEffort(profile,effort,entitlement))return {ok:false,code:"AI_EFFORT_LOCKED",error:"Akses Shiro memerlukan membership aktif."};
+ if(!access.creditOnly&&!canUseProfile(profile,access))return {ok:false,code:"AI_MODEL_LOCKED",upgrade:tierUpgradeHint(profile,effort,access),error:"Membership saat ini belum membuka akses Shiro."};
+ if(chatAccess&&!canUseChatEffort(profile,effort,access))return {ok:false,code:"AI_EFFORT_LOCKED",error:"Saldo Credits belum membuka tingkat penalaran ini."};
  return {ok:true,profile,effort};
 }
 async function runSmartText(env,profile,effort,messages,system,{codeTask=false,quickTask=false,mergeCode=false,separateCode=false}={}){
@@ -467,7 +472,7 @@ export async function handleAIStudio(request,env){
    qaVision:membership.testOnly?await qaAiActionAllowance(db,user.id,"image"):null,
    free,catalog:publicAiCatalog(membership),
    moderation:await aiModerationState(db,user.id),profileModeration:await shiroProfileState(db,user.id),
-   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Kredit membership ditambahkan setelah pembayaran AirPay dinyatakan lunas; kredit berbayar bisa digabung dari beberapa pembelian."});
+   note:membership.testOnly?"Starter (Uji Coba · akses MAX). Total saldo adalah kredit biasa + kredit uji sementara; kredit uji habis otomatis saat masa trial berakhir.":"Chat Shiro dapat digunakan tanpa membership aktif selama saldo Credits mencukupi. Saldo berasal dari bonus akun atau kredit paket yang telah dibayar; pembelian Credits terpisah belum diaktifkan."});
  }
  if(path==="/api/ai/profile"&&request.method==="GET"){
   const [persona,membership]=await Promise.all([personaFor(db,user.id),memberForMode(db,user,{})]);
@@ -513,22 +518,24 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/settings"&&request.method==="GET"){
   const membership=await memberForMode(db,user,{});
   const saved=await getAiModelSettings(db,user.id);
-  const selected=chooseModel(saved,membership,{chatAccess:true,autoEffort:"high"});
+  const chatEntitlement=chatEntitlementFor(membership);
+  const selected=chooseModel(saved,chatEntitlement,{chatAccess:true,autoEffort:"high"});
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
-  const allowed=allowedChatProviders(env,user,membership);
+  const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
   const provider=(preferred==="auto"||allowed.includes(preferred)||(preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
   return reply({ok:true,model:"shiro",effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
    gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(configuredOpenAIImage(env)||configuredXaiImage(env))&&isGatewayOwner(user),
-   membership:membership.tier,requiresMembership:!membership.active,savedModel:saved.saved?"shiro":null,savedEffort:"auto",
+   membership:membership.tier,requiresMembership:false,creditOnly:!membership.active,savedModel:saved.saved?"shiro":null,savedEffort:"auto",
    notice:saved.saved&&!selected.ok?"Preferensi lama diselaraskan ke Shiro ARYANZZ.":null});
  }
  if(path==="/api/ai/settings"&&request.method==="POST"){
   const body=await bodyOf(request),membership=await memberForMode(db,user,body);
-  const selected=chooseModel(body,membership,{chatAccess:true,autoEffort:"high"});
+  const chatEntitlement=chatEntitlementFor(membership);
+  const selected=chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:"high"});
   if(!selected.ok)return reply(selected,403);
   const provider=body?.provider===undefined?await getProviderPreference(db,user.id):providerOf(body.provider);
   if(!provider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-  const allowed=allowedChatProviders(env,user,membership);
+  const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
   if(provider!=="auto"&&!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2)){
    if(!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Layanan AI belum terhubung di server."},503);
    return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider tersebut belum termasuk akses membership akun."},403);
@@ -806,19 +813,25 @@ export async function handleAIStudio(request,env){
   const codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
-  const redTeamCommand=!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
+  const membership=await memberForMode(db,user,body);
+  if(!membership)return qaDenied();
+  const chatEntitlement=chatEntitlementFor(membership);
+  const creditOnly=chatEntitlement.creditOnly===true;
+  if(creditOnly&&isPdf)return reply({
+   ...membershipRequired(),error:"Chat Credits-only mendukung teks. Analisis PDF memerlukan akses terpisah."
+  },403);
+  const redTeamCommand=!creditOnly&&!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
   const securityCommand=redTeamCommand||(!file&&!codeTask?runDefensiveSecurityCommand(text):null);
   const capabilityAnswer=!file&&!codeTask?(securityCommand?.answer||directCapabilityAnswer(text,env)):null;
   const greeting=!file&&!codeTask?basicGreeting(text):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
   const subject=schoolSubject(taskText);
-  const membership=await memberForMode(db,user,body);
-  if(!membership)return qaDenied();
-  if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403);
+  // Credits-only applies to internal text chat, not separate media actions.
   // Explicit "unduh MP3/MP4 <link>" executes via the real media engine.
   const mediaAction=!file?mediaActionIntent(text):null;
   if(mediaAction){
+   if(creditOnly)return reply({...membershipRequired(),error:"Unduhan lewat Shiro memiliki akses terpisah dari Chat Credits-only."},403);
    if(!await quota(db,"user:"+user.id,"media_action",40))
     return reply({ok:false,code:"AI_MEDIA_ACTION_LIMIT",error:"Batas permintaan media hari ini tercapai."},429);
    const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
@@ -841,6 +854,7 @@ export async function handleAIStudio(request,env){
    ).bind(thread.id).first())?.content:"";
    const mediaLookup=!file?musicLookupIntent(text,priorMusicMessage):null;
    if(mediaLookup){
+    if(creditOnly)return reply({...membershipRequired(),error:"Pencarian media lewat Shiro memiliki akses terpisah dari Chat Credits-only."},403);
     if(!await quota(db,"user:"+user.id,"music_discovery",60))return reply({
      ok:false,code:"AI_MEDIA_SEARCH_RATE_LIMIT",error:"Batas pencarian musik tercapai. Coba kembali nanti."},429);
     const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
@@ -858,11 +872,11 @@ export async function handleAIStudio(request,env){
      mediaLookup,credits:await visibleAiCredits(db,user,membership),spent:0,sources:[],toolSuggestions:[]});
    }
    const autoEffort=autoEffortForTask(taskText,{hasFile:!!file,codeTask,quickTask,deep:adaptive.id==="deep"});
-   const selection=chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id});
+   const selection=chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:autoEffort.id});
    if(!selection.ok)return reply(selection,403);
    const requestedProvider=providerOf(body?.provider||"auto");
    if(!requestedProvider)return reply({ok:false,code:"AI_PROVIDER_INVALID",error:"Penyedia AI tidak dikenal."},400);
-   const allowed=allowedChatProviders(env,user,membership);
+   const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
    const provider=securityCommand?"aryanzz":selectChatProvider(env,requestedProvider,taskText,{allowExternal:allowed.some(p=>p!=="aryanzz"),allowed});
    if(!provider||!providerStatus(env)[provider])return reply({ok:false,code:"AI_PROVIDER_NOT_CONFIGURED",error:"Belum ada layanan AI yang aktif untuk Shiro. Periksa konfigurasi provider di Cloudflare."},503);
    if(!allowed.includes(provider)&&!(provider==="ensemble"&&allowed.filter(p=>p!=="aryanzz").length>=2))return reply({ok:false,code:"AI_PROVIDER_ACCESS_REQUIRED",error:"Provider ini belum termasuk akses membership akun."},403);
@@ -916,9 +930,9 @@ export async function handleAIStudio(request,env){
    const persona=await personaFor(db,user.id);
    // Search and explicit site reading are independent network operations.
    // Run them in parallel so pasting a URL does not wait for search first.
-   const suppliedUrl=firstWebsiteLink(text);
+   const suppliedUrl=creditOnly?null:firstWebsiteLink(text);
    const [found,siteResult]=await Promise.allSettled([
-    researchLookup(searchCurrentWeb,env,text,effort,prior),
+    creditOnly?Promise.resolve({sources:[],searched:false,reason:"WEB_UNAVAILABLE"}):researchLookup(searchCurrentWeb,env,text,effort,prior),
     suppliedUrl?readPublicWebsite(env,suppliedUrl):Promise.resolve(null)
    ]);
    const lookup=found.status==="fulfilled"?found.value:{sources:[],searched:false,reason:"WEB_UNAVAILABLE"};
@@ -991,10 +1005,10 @@ export async function handleAIStudio(request,env){
    const selectedLocale=String(body?.uiLanguage||"id").toLowerCase();
    const languageHint=/^[a-z]{2,3}(?:-[a-z]{2,4})?$/.test(selectedLocale)&&selectedLocale!=="id"?
     " Pengguna memilih bahasa antarmuka kode "+selectedLocale+". Jika memungkinkan, jawab percakapan baru dalam bahasa tersebut, kecuali pengguna secara eksplisit meminta bahasa lain. Jangan mengklaim sempurna pada semua bahasa.":" ";
-   const tierGuide=modelCapabilityGuide(profile,effort,membership);
+   const tierGuide=modelCapabilityGuide(profile,effort,chatEntitlement);
    const sharedSystem=DOLA_STYLE_PROMPT+" "+SYSTEM_PROMPT+" Tingkat aktif: "+effort.label+". Cocok untuk: "+tierGuide.use+" Batas: "+tierGuide.limit+" Jangan menolak tugas hanya karena tingkatnya rendah; kerjakan sebisanya. Rekomendasikan tingkat lebih tinggi hanya jika relevan dan jangan mengubah pilihan atau menagih otomatis. "+capabilityTaskGuidance(taskText)+" "+adaptive.directive+" "+responseFormattingGuidance(adaptive,taskText)+" "+languageHint+" "+latestDirective+" "+selfKnowledge+" "+tools.context+" "+personaInstruction(persona)+styleHint+codeInstruction+" "+analysisInstructions[Math.max(0,effortRank)]+shorthand+mathHelp+
      " Jika pengguna meminta aksi, prioritaskan hasil yang dapat digunakan bukan tutorial yang tidak diminta. Untuk pertanyaan foto/file, pahami keluhan dan berikan diagnosis serta langkah verifikasi. Jangan mengaku memutar, mengunduh, atau mengedit sesuatu yang belum dilakukan. "+SECURITY_POLICY_PROMPT;
-   const execution=resolveTierExecutionPlan(profile,effort,membership,{quickTask,codeTask,fast:adaptive.id==="fast"});
+   const execution=resolveTierExecutionPlan(profile,effort,chatEntitlement,{quickTask,codeTask,fast:adaptive.id==="fast"});
    const thinking=execution?.thinking||"low";
    const toolUse=canUseExternal(user,membership)&&!deepReview&&!file&&(
     provider==="gemini"&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text)||

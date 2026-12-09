@@ -155,4 +155,4 @@ function createYoutubeAudioService(options={}){
   }
   return {handle,close:()=>clearInterval(timer)};
 }
-module.exports={createYoutubeAudioService,audioValidId,mp3HeaderValid,validatedPublicAudioUrl,PUBLIC_AUDIO_HOSTS};
+module.exports={createYoutubeAudioService,audioValidId,mp3HeaderValid,validatedPublicAudioUrl,PUBLIC_AUDIO_HOSTS,RATES};

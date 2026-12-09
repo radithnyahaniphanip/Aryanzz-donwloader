@@ -59,7 +59,7 @@ function run(args, timeout = 180000) {
   });
 }
 function cleanTitle(s){return String(s||"aryanzz-media").replace(/[\\/:*?"<>|\r\n]+/g,"_").slice(0,100);}
-function qualityHeight(q){const n=Number(q);return [144,240,360,480,720,1080,1440,2160,4320].includes(n)?n:720;}
+function qualityHeight(q){const n=Number(q);return [144,180,240,360,480,720,1080,1440,2160,4320].includes(n)?n:720;}
 
 function runBinary(command,args,timeout=45000){
   return new Promise((resolve,reject)=>{
@@ -160,7 +160,7 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],90000);
     const info=JSON.parse(raw);
     const formats=Array.isArray(info.formats)?info.formats:[];
-    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>[144,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
+    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
     const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
     res.json({
       ok:true,

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
+import { runInNewContext } from "node:vm";
 
 const file=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 const html=file("../public/index.html");
@@ -45,6 +46,17 @@ const sitemap=file("../public/sitemap.xml");
 const favicon=file("../public/favicon.svg");
 const deployWorkflow=file("../.github/workflows/deploy-cloudflare.yml");
 
+const normalizationSource = [
+  downloader.slice(downloader.indexOf("  const PLATFORM_NAMES"),downloader.indexOf("  let activeDownloadController")),
+  downloader.slice(downloader.indexOf("  function safeUrl("),downloader.indexOf("  const DIRECT_MEDIA_TYPES"))
+].join("\n");
+const normalizeMediaInput = runInNewContext(normalizationSource+"\nnormalizeMediaInput", { URL, window:{} });
+const mediaInputCases = [
+  ["Cek ini: instagr.am/p/fixture!", "https://instagr.am/p/fixture"],
+  ["Dibagikan dari CapCut (https://capcut.com/t/fixture).", "https://capcut.com/t/fixture"],
+  ["example.test/media/sample.mp4", "https://example.test/media/sample.mp4"]
+];
+
 const checks=[
   ["V93.0 preserves the original responsive home and tools layout",!html.includes('class="v93-popular-grid"')&&!linkBypassCss.includes(".all-tools-grid")&&!linkBypassCss.includes(".v674-tool-grid")],
   ["V93.0 keeps the original homepage without the added Popular Tools section",!html.includes('id="v93PopularTitle"')&&!html.includes('class="v93-popular-card')],
@@ -85,7 +97,7 @@ const checks=[
   ["V73.7 direct progressive MP4 reports measured or estimated size before transfer",downloader.includes("actualBytes=Number(check.totalBytes)||0")&&downloader.includes("sizeLabel=actualBytes?")&&downloader.includes("progressMeta.textContent=sizeLabel+\" · mengukur kecepatan transfer langsung.\"")],
   ["V73.7 adaptive assembly reports video and audio byte totals before FFmpeg",downloader.includes("const measuredSizeNote=")&&downloader.includes("loadBrowserFfmpeg(progressText,progressMeta,bar,measuredSizeNote)")],
   ["V73.7 browser preflight fails over after 12 seconds and waits for Service Worker control",downloader.includes("downloadTimeoutSignal(12000)")&&downloader.includes("waitForServiceWorkerController")],
-  ["V73.7 quality hint explains direct MP4 versus local assembly",downloader.includes("MP4 langsung · ")&&downloader.includes("memerlukan penggabungan media. Ukuran sumber sesuai batas perangkat; ARYANZZ akan menggabungkan lalu memvalidasi satu MP4.")&&downloader.includes('qualityHint.hidden=mode.value==="audio"||(!isYouTube&&!hasProviderDownloadFormats&&!directMedia)')&&downloader.includes("/api/youtube/server/mp4/jobs")],
+  ["V73.7 quality hint explains direct MP4 versus local assembly",downloader.includes("MP4 langsung · ")&&downloader.includes("memerlukan penggabungan media. Ukuran sumber sesuai batas perangkat; ARYANZZ akan menggabungkan lalu memvalidasi satu MP4.")&&downloader.includes('qualityHint.hidden=mode.value==="audio"')&&downloader.includes('if(!hasVideoTransfer){qualityHint.textContent=videoUnavailableMessage;return;}')&&downloader.includes("/api/youtube/server/mp4/jobs")],
 
   ["V73.7 Service Worker streams approved media from the browser and preserves download headers",sw.includes('u.pathname==="/api/youtube/hybrid/browser-file"')&&sw.includes("fetch(validation.url")&&sw.includes('"content-disposition"')&&sw.includes("headers.range=range")&&sw.includes('mode:"cors"')],
   ["V73.7 Worker validates browser-side media URLs against trusted provider instances",workerSource.includes("async function hybridYoutubeValidate")&&workerSource.includes("hybridMediaUrl(rawStream,trustedInstance)")&&workerSource.includes("/api/youtube/hybrid/validate")],
@@ -221,7 +233,7 @@ const checks=[
   ["V93.0 Audio Studio uses the shared official FFmpeg worker bootstrap instead of the legacy custom worker",audioStudioJs.includes('ffmpeg-worker-bootstrap.js?v=92.2')&&!audioStudioJs.includes('ffmpeg-worker-local.js?v=92.0')&&ffmpegBootstrap.includes('@ffmpeg/ffmpeg@0.12.10/dist/esm/worker.js')],
   ["V92.1 Audio Studio retries both FFmpeg core CDNs with a fresh worker and bounded timeout",audioStudioJs.includes('for(let index=0;index<CORE_BASES.length;index++)')&&audioStudioJs.includes('coreURL:base+"/ffmpeg-core.js"')&&audioStudioJs.includes('wasmURL:base+"/ffmpeg-core.wasm"')&&audioStudioJs.includes('instance.terminate()')&&audioStudioJs.includes('LOAD_TIMEOUT_MS = 75000')],
   ["V92.1 FFmpeg asset fetch timeout is idle-based and resets as chunks arrive",audioStudioJs.includes('const armIdleTimeout=()=>')&&audioStudioJs.includes('armIdleTimeout();')&&audioStudioJs.includes('if(timeout.signal.aborted)throw new Error("Koneksi CDN tidak mengirim data selama 45 detik.')],
-  ["V93.0 adaptive YouTube MP4 assembly uses the refreshed worker bootstrap",downloader.includes('ffmpeg-worker-bootstrap.js?v=92.2')],
+  ["V93.0 adaptive YouTube MP4 assembly uses the refreshed worker bootstrap",downloader.includes('/vendor/ffmpeg-0.12.10/worker.js')],
   ["V2 Audio Studio assets and dynamic service-worker cache stay in sync",html.includes('/audio-studio.js?v=92.5')&&html.includes("navigator.serviceWorker.register('/sw.js?v='+encodeURIComponent(buildId)")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes('/audio-studio.js?v=92.5')&&sw.includes('/ffmpeg-worker-bootstrap.js?v=92.2')],
   ["V93.0 Audio Studio is reachable from the tools grid",html.includes('id="audioStudio"')&&html.includes('data-panel="audioStudio"')&&html.includes('/audio-studio.js?v=92.5')&&html.includes('/audio-studio.css?v=92.0')],
   ["V93.0 local Audio Studio supports MP3 WAV AAC FLAC, trim and volume controls",audioStudioJs.includes("libmp3lame")&&audioStudioJs.includes("pcm_s16le")&&audioStudioJs.includes('format==="aac"')&&audioStudioJs.includes('format==="flac"')&&html.includes('id="audioStudioVolume"')&&html.includes('id="audioStudioStart"')&&html.includes('id="audioStudioEnd"')],
@@ -235,7 +247,7 @@ const checks=[
   ["V80.0 all 12 social platforms render in a fixed five-column grid without horizontal scrolling",html.includes('data-platform="youtube"')&&html.includes('data-platform="tiktok"')&&html.includes('data-platform="instagram"')&&html.includes('data-platform="snackvideo"')&&html.includes('data-platform="capcut"')&&html.includes('data-platform="pinterest"')&&html.includes('data-platform="facebook"')&&html.includes('data-platform="x"')&&html.includes('data-platform="reddit"')&&html.includes('data-platform="vimeo"')&&html.includes('data-platform="threads"')&&html.includes('data-platform="soundcloud"')&&downloaderCss.includes("grid-template-columns:repeat(5,minmax(0,1fr))")&&downloaderCss.includes("overflow:visible;align-items:stretch")],
   ["V80.0 SoundCloud title search supports audio-only verified results",workerSource.includes('key==="soundcloud"')&&workerSource.includes("mediaMode:playable.mode")&&v674.includes('item.mediaMode==="audio"?"Audio":"Video"')],
   ["V80.0 Pinterest pin.it short domain is normalized by the shared platform catalog",downloader.includes('["pin.it","Pinterest"]')&&platformCatalog.includes('"id":"pinterest"')&&platformCatalog.includes('"domains":["pinterest.com","pin.it"]')&&workerSource.includes("platformForHost")],
-  ["V80.0 paste handler normalizes share text, schemeless links and common social domains",downloader.includes("function normalizeMediaInput")&&downloader.includes("const url = normalizeMediaInput(raw)")&&downloader.includes("instagr.am")&&downloader.includes("capcut.com")],
+  ["V80.0 paste handler normalizes share text, schemeless links and common social domains",/normalizeMediaInput\s*\(\s*raw(?:\.trim\(\))?\s*\)/.test(downloader.slice(downloader.lastIndexOf("  function init()")))&&mediaInputCases.every(([input,expected])=>normalizeMediaInput(input)?.href===expected)],
   ["V80.0 CapCut and Instagram short domains use the shared frontend and Worker catalog",downloader.includes('["capcut.com","CapCut"]')&&downloader.includes('["instagr.am","Instagram"]')&&platformCatalog.includes('"domains":["instagram.com","instagr.am"]')&&platformCatalog.includes('"domains":["capcut.com"]')&&workerSource.includes("const PLATFORM_HOSTS=PLATFORM_DOMAINS;")],
   ["V2 social quality selector uses verified MP4/M4V/WebM formats and compatible audio pairs",downloader.includes('["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())')&&downloader.includes("const qualityFormats=")&&downloader.includes("(!item.videoOnly||hasCompatibleProviderAudio(item))")],
   ["V80.0 provider status exposes separate TikTok, Instagram, SnackVideo and CapCut capabilities",["tiktok","instagram","snackvideo","capcut"].every(id=>platformCatalog.includes('"id":"'+id+'"'))&&workerSource.includes("async function platformStatus(env)")&&workerSource.includes("liveAvailability:")&&workerSource.includes('url.pathname==="/api/platform/status"')],

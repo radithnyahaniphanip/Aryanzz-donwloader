@@ -9,7 +9,7 @@ assert.ok(ui.includes('if(!silent&&!preserveLink&&linkInput)linkInput.value=""')
 assert.ok(ui.includes("invalidateSearch()"),"Old asynchronous title searches must be aborted/invalidated");
 assert.ok(!ui.includes("setPlatform(name,{preserveLink:true,preserveOutput:true,silent:true})"),"Pasting an unrelated URL must never silently switch selected platform");
 assert.ok(downloader.includes("Tautan kamu berasal dari media lain, perhatikan lagi untuk memeriksa tautan yg benar."),"Strict mismatch user feedback");
-assert.ok(downloader.includes('if(selectedPlatform!=="all"&&(isDirectMediaUrl||detectedKey!==selectedPlatform))'),"Cross-platform links rejected in URL checker");
+assert.ok(downloader.includes('if(selectedPlatform!=="all"&&(isDirectFile||detectedKey!==selectedPlatform))'),"Cross-platform links rejected in URL checker");
 assert.ok(downloader.includes('preview.preload="auto"'),"Browser can buffer verified media beyond metadata");
 assert.ok(!downloader.includes("Memuat bagian video berikutnya"),"No misleading per-segment status while playing");
 assert.ok(downloader.includes("bufferRecoveryTimer"),"Slow proxy can fall back to original HTTPS media");

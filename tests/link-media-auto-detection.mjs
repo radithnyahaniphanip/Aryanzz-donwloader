@@ -40,6 +40,14 @@ assert.equal(classify({info:{type:"video",embedUrl:"https://www.tiktok.com/playe
 assert.equal(classify({info:{formats:[{mode:"audio",ext:"mp3"}]}}).id,"unknown",
  "MP3 label without a real source should not be claimed as an actual audio file");
 assert.equal(classify({info:{formats:[{mode:"audio",downloadUrl:"https://cdn.example.org/a.mp3"}]}}).id,"audio");
+// Direct files become verified only after a successful byte-signature probe.
+const directVideo={mode:"video",url:"https://cdn.example.org/direct.mp4",ext:"mp4"};
+assert.equal(classify({info:{directMedia:true,formats:[directVideo]}}).id,"unknown",
+ "A direct URL extension alone must not be treated as proof of video");
+assert.equal(classify({info:{directMedia:true,formats:[{...directVideo,verified:true}]}}).id,"video",
+ "The byte-verified direct MP4 must be labeled video instead of remaining unidentified");
+assert.equal(classify({info:{directMedia:true,formats:[{mode:"audio",url:"https://cdn.example.org/direct.mp3",ext:"mp3",verified:true}]}}).id,"audio",
+ "The byte-verified direct MP3 must be labeled audio");
 const html=read("public/index.html");
 const css=read("public/downloader.css");
 const downloader=read("public/downloader.js");
@@ -50,9 +58,12 @@ assert.ok(css.includes("#linkMediaKinds[data-state=\"success\"]"));
 assert.ok(!css.includes(".ary-link-kinds-options{display:grid"),"Old multi-column button layout must be gone");
 assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination should show a loading status");
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
+const directInfo=downloader.slice(downloader.indexOf("async function directMediaInfo"),downloader.indexOf("  function status(el"));
+assert.match(directInfo,/await probeDirectMediaUrl\(url,descriptor\)[\s\S]*formats:\[\{[^}]*\bverified:true/,
+ "Mark direct formats verified only after the MIME and file-signature probe succeeds");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");
-assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&(")&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform")&&downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),
+assert.ok(downloader.includes("const shouldTryImageExtraction=isDirectImage||(!isDirectMediaUrl&&(")&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform")&&downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),
  "Every image-capable platform and known photo/share route must automatically check for images and galleries");
 assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
  "The image branch must run even when the provider also returns a video");
@@ -60,4 +71,51 @@ assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionP
  "Mixed-media links must await the bounded gallery result started in parallel with video metadata");
 assert.ok(downloader.includes('const isTikTokShortLink=isTikTokPlatform&&/^(?:vt|vm)\\.tiktok\\.com$/i.test(host)')&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),"TikTok short links must trigger image extraction before canonical URL resolution");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
+const helpers=downloader.slice(downloader.indexOf("  function isDirectImageLink"),downloader.indexOf("  function directMediaSignatureMatches"));
+let openedImage, decoded=true;
+class TestImage{
+ set src(value){
+  openedImage=value;
+  this.naturalWidth=decoded?332:0;this.naturalHeight=decoded?332:0;
+  (decoded?this.onload:this.onerror)();
+ }
+ removeAttribute(){}
+}
+const origin="https://site.example";
+const {isDirectImageLink,verifyDirectGalleryImage}=vm.runInNewContext(helpers+";({isDirectImageLink,verifyDirectGalleryImage})",{
+ location:{origin},safeUrl:raw=>{try{return new URL(raw)}catch{return null}},Image:TestImage,setTimeout,clearTimeout
+});
+const known=(url,platform="")=>isDirectImageLink(new URL(url),platform,"Direct Media URL");
+assert.ok(known("https://img.example/Photo.JPG?size=original"));
+assert.ok(known("https://img.example/a.bmp"));
+assert.equal(known("https://img.example/photo.svg"),false);
+assert.equal(known("https://img.example/page?q=photo.jpg"),false);
+assert.equal(known("https://img.example/photo.jpg","instagram"),false);
+assert.equal(known("http://img.example/photo.jpg"),false);
+const picture={previewUrl:origin+"/api/image/file?preview=1",downloadUrl:origin+"/api/image/file"};
+assert.equal(await verifyDirectGalleryImage({...picture,previewUrl:"https://other.example/api/image/file"}),false);
+assert.equal(openedImage,undefined,"Never load an unexpected proxy origin");
+assert.equal(await verifyDirectGalleryImage(picture),true);
+assert.equal(openedImage,picture.previewUrl);
+decoded=false;
+assert.equal(await verifyDirectGalleryImage(picture),false,"An undecodable response must not appear in the gallery");
+assert.match(downloader,/if\(isDirectImage\)\{[\s\S]{0,200}await verifyDirectGalleryImage\(item\);[\s\S]{0,420}return;/,
+ "Reject invalid files before rendering direct photo results");
+const frameHoldSource=downloader.slice(downloader.indexOf("  async function holdSlideshowFrame"),downloader.indexOf("  async function createPhotoSlideshow"));
+let repeat,finish,cleared=false,repeatedFrames=0;
+const holdFrame=vm.runInNewContext(frameHoldSource+";holdSlideshowFrame",{
+ setInterval:(fn,ms)=>{assert.equal(ms,100);repeat=fn;return 1},
+ setTimeout:(fn,ms)=>{assert.equal(ms,1500);finish=fn;return 2},
+ clearInterval:id=>{assert.equal(id,1);cleared=true},clearTimeout:id=>assert.equal(id,2)
+});
+const held=holdFrame(()=>repeatedFrames++);
+assert.equal(repeatedFrames,1);
+repeat();repeat();repeat();
+finish();
+await held;
+assert.ok(cleared);
+assert.equal(repeatedFrames,4,"Still slides must emit refresh frames, not just an initial frame");
+assert.match(downloader,/await holdSlideshowFrame\(\(\)=>\{[\s\S]{0,350}track\?\.requestFrame\?\.\(\);/);
+assert.match(downloader,/await saveBrowserBlob\(videoBlob,filename[\s\S]{0,350}save.href=readyUrl;save.download=filename;[\s\S]{0,100}container.append\(save\);/,
+ "Keep a visible manual export after the automatic browser download attempt.");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");

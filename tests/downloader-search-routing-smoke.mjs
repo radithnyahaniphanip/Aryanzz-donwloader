@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const search=read("public/v674.js");
@@ -62,9 +63,50 @@ assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"vi
 assert.ok(playlist.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&
  playlist.includes('window.aryanzzAutoSelectPlatform("youtube")'),
  "Playlist handoff selects the correct source and binds requested mode to the exact video");
-assert.ok(playlist.includes('b.classList.toggle("active",b===linkTab)')&&
- playlist.includes('b.setAttribute("aria-selected",String(b===linkTab))'),
- "After opening a playlist item, the visible navigation returns to the link tab");
+assert.ok(playlist.includes('linkTab?.click()')&&playlist.includes('tab.setAttribute("aria-selected","false")')&&
+ playlist.includes('button?.addEventListener("click",()=>activate(false),true)')&&
+ !playlist.includes('b.classList.toggle("active",b===linkTab)'),
+ "Playlist exit clears only its own tab before the selected native destination restores its navigation");
+
+// Reproduce the real script order: v674's destination listener is already
+// installed when the playlist script registers its capture-phase teardown.
+function tabNode(){
+ const callbacks=[],attributes={};
+ return {attributes,enabled:new Set(),addEventListener(type,fn,capture){callbacks.push({fn,capture:!!capture});},
+  setAttribute(name,value){attributes[name]=value;},
+  dispatchClick(detail){for(const phase of [true,false])for(const callback of callbacks)if(callback.capture===phase)callback.fn({detail});},
+  classList:{toggle(){},remove(){}}};
+}
+for(const detail of [1,0]){
+ const linkTab=tabNode(),titleTab=tabNode(),tab=tabNode(),panel={},query={value:"queue"},heading={textContent:""};
+ const body={dataset:{}},mediaCard={dataset:{}},linkPanel={},titlePanel={};
+ const stale={hidden:false,children:[],querySelectorAll:()=>[],replaceChildren(){this.children=[];},style:{setProperty(){},removeProperty(){}}};
+ const nodes={linkModePanel:linkPanel,titleModePanel:titlePanel,downloadResult:stale,aryWorkspaceHeadline:heading};
+ const update=(dest)=>{
+  for(const current of [linkTab,titleTab])current.setAttribute("aria-selected",String(current===dest));
+  titlePanel.hidden=dest!==titleTab;linkPanel.hidden=dest!==linkTab;
+  heading.textContent=dest===titleTab?"Cari media dari judul":"Tempel tautan, mulai berkarya";
+  mediaCard.dataset.mode=dest===titleTab?"title":"link";
+ };
+ titleTab.addEventListener("click",()=>update(titleTab));
+ linkTab.addEventListener("click",()=>update(linkTab));
+ const playlistControls=playlist.slice(playlist.indexOf("function activate("),playlist.indexOf("// One platform-change"));
+ runInNewContext("let modeOn=false;\n"+playlistControls,{
+  linkTab,titleTab,tab,panel,query,document:{body,querySelector:()=>mediaCard},window:{},
+  $:id=>nodes[id],reset(){},setStatus(){}
+ });
+ tab.dispatchClick(detail);
+ assert.equal(tab.attributes["aria-selected"],"true");
+ titleTab.dispatchClick(detail);
+ assert.deepEqual([titleTab.attributes["aria-selected"],linkTab.attributes["aria-selected"],tab.attributes["aria-selected"]],["true","false","false"]);
+ assert.equal(panel.hidden,true);assert.equal(titlePanel.hidden,false);assert.equal(linkPanel.hidden,true);
+ assert.equal(heading.textContent,"Cari media dari judul");
+ tab.dispatchClick(detail);
+ linkTab.dispatchClick(detail);
+ assert.equal(heading.textContent,"Tempel tautan, mulai berkarya");
+ assert.equal(linkTab.attributes["aria-selected"],"true");
+ assert.equal(panel.hidden,true);
+}
 assert.ok(playlistApi.includes("canInspectMp4:true,canInspectAudio:true")&&
  playlistApi.includes("canInspectAudio:false,canInspectMp4:false")&&
  playlistApi.includes("canDownload:false"),

@@ -20,3 +20,41 @@ html[data-arya-effects="reduced"] body{background-image:linear-gradient(180deg,#
 html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-arya-effects="reduced"] .shortcut:hover,html[data-arya-effects="reduced"] .feature-card:hover{transform:none!important}
 @media(max-width:620px){.arya-effects-control{grid-template-columns:1fr;padding:12px}.arya-effects-actions{justify-content:stretch}.arya-effects-actions button{flex:1}}
 @media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) *,html:not([data-arya-effects="full"]) *::before,html:not([data-arya-effects="full"]) *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Full mode animates page surfaces, not just hoverable buttons. Touch devices
+   get the same finite entrances. Only the decorative header accent loops. */
+@media(prefers-reduced-motion:no-preference){
+ html[data-arya-effects="full"] body:not([data-motion="off"]) :is(#home:not([hidden]) .v89-welcome,#home:not([hidden]) .v674-download,#toolsArea:not([hidden]) .v674-tools-head,#downloadResult:not([hidden]) > :is(.youtube-result,.aryanzz-result-card)){
+   animation:aryaSurfaceEnter .47s cubic-bezier(.2,.75,.2,1) backwards;
+ }
+ html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tool-grid>.tool:nth-child(-n+8){
+   animation:aryaSurfaceEnter .42s cubic-bezier(.2,.75,.2,1) backwards;
+ }
+ html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tool-grid>.tool:nth-child(even){animation-delay:65ms}
+ /* The downloader shell persists across these tabs. Fade only the visible
+    mode surface; controls remain in their original positions and usable. */
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) .v674-download :is(#linkModePanel,#titleModePanel,#playlistModePanel):not([hidden]){
+   animation:aryaDownloadModeEnter .18s ease-out 1;
+ }
+ /* Only actual title cards get a brief entrance, at most the first two.
+    A one-shot render marker keeps pagination, loading, progress and
+    existing media controls out of the animation lifecycle. */
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) #titleSearchResults:not([hidden]) > .arya-title-result-enter:not([hidden]){
+   animation:aryaTitleResultEnter .2s ease-out 1;
+ }
+ /* The Photo Studio parent panel stays stable for its canvas and controls.
+    Only the newly visible subview gets a short depth entrance, including on touch. */
+ html[data-arya-effects="full"] body:not([data-motion="off"]) #imageTools.panel.active .image-studio-view.active{
+   animation:aryaPhotoViewEnter .32s cubic-bezier(.2,.75,.2,1) backwards;
+ }
+ html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tools-orb{animation:aryaToolsAccent 5s ease-in-out infinite alternate}
+}
+@keyframes aryaSurfaceEnter{from{opacity:.6;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes aryaToolsAccent{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes aryaPhotoViewEnter{
+ from{opacity:.84;transform:perspective(900px) translateY(5px) rotateX(2deg)}
+ to{opacity:1;transform:perspective(900px) translateY(0) rotateX(0)}
+}
+
+@keyframes aryaDownloadModeEnter{from{opacity:.86}to{opacity:1}}
+@keyframes aryaTitleResultEnter{from{opacity:.88;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}

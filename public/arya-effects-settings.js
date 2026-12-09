@@ -3,15 +3,31 @@
   "use strict";
   const KEY="aryanzz:visual-effects:v1", BUILD_PREFIX="aryanzz-build-";
   const $=id=>document.getElementById(id);
+  const MOTION_KEY="aryanzz.motion.enabled.v3";
+  const media=window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let reduced=false;
-  function preferredReducedMotion(){try{return !!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches}catch{return false}}
-  function readPreference(){try{const saved=localStorage.getItem(KEY);if(saved==="reduced")return true;if(saved==="full")return false}catch{}return preferredReducedMotion()}
+  function readPreference(){try{const saved=localStorage.getItem(KEY);if(saved==="reduced")return true;if(saved==="full")return false;return localStorage.getItem(MOTION_KEY)==="0"}catch{return false}}
   function applyPreference(){
-    const mode=reduced?"reduced":"full";
+    const active=!reduced&&!media?.matches;
+    const mode=active?"full":"reduced";
     document.documentElement.dataset.aryaEffects=mode;
-    if(document.body)document.body.dataset.aryaEffects=mode;
+    if(document.body){
+      document.body.dataset.aryaEffects=mode;
+      document.body.dataset.motion=active?"on":"off";
+      document.body.classList.toggle("ary-motion-enabled",active);
+      document.body.classList.toggle("ary-reduced-motion",!active);
+    }
     const toggle=$("aryaEffectsToggle");
-    if(toggle){toggle.setAttribute("aria-pressed",String(reduced));toggle.textContent=reduced?"Mode ringan aktif":"Efek penuh aktif";toggle.title=reduced?"Aktifkan kembali animasi dan efek visual":"Kurangi animasi, blur, glow, dan bayangan"}
+    if(toggle){toggle.setAttribute("aria-pressed",String(reduced));toggle.textContent=reduced?"Mode ringan aktif":active?"Efek penuh aktif":"Efek dibatasi pengaturan perangkat";toggle.title=reduced?"Aktifkan kembali animasi dan efek visual":"Kurangi animasi, blur, glow, dan bayangan"}
+    const motionToggle=$("aryMotionToggle"),motionState=$("aryMotionState");
+    if(motionToggle)motionToggle.checked=!reduced;
+    if(motionState)motionState.textContent=active?"Aktif":reduced?"Nonaktif":"Dibatasi perangkat";
+  }
+  function changePreference(next){
+    reduced=!!next;
+    try{localStorage.setItem(KEY,reduced?"reduced":"full");localStorage.setItem(MOTION_KEY,reduced?"0":"1")}catch{}
+    applyPreference();
+    setStatus(reduced?"Mode ringan aktif: animasi, blur, dan glow dikurangi.":media?.matches?"Efek penuh dipilih, tetapi animasi tetap dibatasi pengaturan aksesibilitas perangkat.":"Efek penuh aktif di Beranda, Downloader, dan menu Alat.");
   }
   function setStatus(message,error=false){const status=$("aryaEffectsStatus");if(!status)return;status.textContent=message;status.dataset.error=error?"true":"false"}
   function make(tag,className,text){const node=document.createElement(tag);if(className)node.className=className;if(text)node.textContent=text;return node}
@@ -23,7 +39,7 @@
     copy.append(make("span","arya-effects-eyebrow","MYTHOS / LEGENDS"),make("strong","","Efek visual & performa"),make("small","","Pilih efek penuh atau mode ringan untuk HP dengan memori terbatas. Bersihkan cache PWA lama tanpa menghapus data akun."));
     const actions=make("div","arya-effects-actions");
     const toggle=make("button","","Efek penuh aktif");toggle.id="aryaEffectsToggle";toggle.type="button";
-    toggle.addEventListener("click",()=>{reduced=!reduced;try{localStorage.setItem(KEY,reduced?"reduced":"full")}catch{}applyPreference();setStatus(reduced?"Mode ringan aktif: animasi, blur, glow, dan bayangan berat dikurangi.":"Efek penuh aktif: animasi dan glass effects diaktifkan kembali.")});
+    toggle.addEventListener("click",()=>changePreference(!reduced));
     const clear=make("button","","Clear cache lama");clear.id="aryaClearCache";clear.type="button";clear.addEventListener("click",()=>{void clearOldSiteCaches(clear)});
     actions.append(toggle,clear);
     const status=make("p","arya-effects-status","Pengaturan disimpan di perangkat ini.");status.id="aryaEffectsStatus";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
@@ -45,6 +61,9 @@
   }
   function init(){
     reduced=readPreference();applyPreference();installControls();
+    document.addEventListener("change",event=>{if(event.target?.id==="aryMotionToggle")changePreference(!event.target.checked)});
+    window.addEventListener("storage",event=>{if(event.key===KEY||event.key===MOTION_KEY){reduced=readPreference();applyPreference()}});
+    media?.addEventListener?.("change",applyPreference);
     if(!$("aryaEffectsControl")){
       const observer=new MutationObserver(()=>{if($("allTools")?.querySelector(".v674-tools-head")){installControls();if($("aryaEffectsControl"))observer.disconnect()}});
       observer.observe(document.documentElement,{childList:true,subtree:true});
