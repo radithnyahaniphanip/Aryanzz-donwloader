@@ -362,12 +362,13 @@
     const titleTransfer=track?.dataset.titleSearch==="true";
     if(track){
       if(known&&!indeterminate){
-        const local=Math.max(0,Math.min(1,received/total));overall=titleTransfer?local*100:Math.min(98,base+local*span);
+        const local=Math.max(0,Math.min(1,received/total));overall=titleTransfer?Math.min(99,local*100):Math.min(98,base+local*span);
         track.classList.remove("is-indeterminate");bar.style.width=overall.toFixed(1)+"%";track.setAttribute("aria-valuenow",String(Math.round(overall)));
       }else{track.classList.add("is-indeterminate");bar.style.width="34%";track.removeAttribute("aria-valuenow");}
     }
-    const localPercent=known&&!indeterminate?Math.min(100,Math.round(received/total*100)):null;
-    progressText.textContent=stage+(localPercent===null?"":" · "+localPercent+"%");
+    const sourceBytesReceived=titleTransfer&&known&&!indeterminate&&received>=total;
+    const localPercent=known&&!indeterminate&&!sourceBytesReceived?Math.min(titleTransfer?99:100,Math.round(received/total*100)):null;
+    progressText.textContent=sourceBytesReceived?"Transfer sumber selesai · file belum siap":stage+(localPercent===null?"":" · "+localPercent+"%");
     const eta=known&&stats.rate>0?Math.max(0,total-received)/stats.rate:null;
     progressMeta.textContent=(localPercent!==null?(titleTransfer?"Tahap transfer ":"Total ")+localPercent+"% · ":"")+"Terunduh "+formatDownloadSize(received)+(known?" / "+formatDownloadSize(total):" · ukuran total belum tersedia")+" · "+formatDownloadRate(stats.rate)+(eta===null?"":" · sisa ±"+formatDownloadEta(eta))+" · "+target;
   }
@@ -1141,8 +1142,8 @@
         parent.append(save);
       }
       bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
-      progressText.textContent="MP3 selesai · "+formatDownloadSize(blob.size)+" ✓";
-      progressMeta.textContent="File MP3 dibuat dari trek audio sumber · "+rate+" kbps · unduhan dikirim ke Chrome.";
+      progressText.textContent="File MP3 siap · "+formatDownloadSize(blob.size)+" ✓";
+      progressMeta.textContent="MP3 "+rate+" kbps dari audio sumber · permintaan unduh dikirim ke Chrome.";
       return filename;
     }catch(error){
       if(error&&typeof error==="object"&&!error.code)error.code="AUDIO_MP3_CONVERSION_FAILED";
@@ -3401,7 +3402,7 @@ function socialNetworkPlan(selected=0){
 
       const progress = make("div", "progress-track is-idle");
       progress.setAttribute("role","progressbar");
-      progress.setAttribute("aria-label",isYouTube?"Progres unduhan dan penggabungan":"Kesiapan tautan unduhan");
+      progress.setAttribute("aria-label",titleSearchEntry?"Progres penyiapan file sebelum diserahkan ke Chrome":isYouTube?"Progres unduhan dan penggabungan":"Kesiapan tautan unduhan");
       progress.setAttribute("aria-valuemin","0");
       progress.setAttribute("aria-valuemax","100");
       progress.setAttribute("aria-valuenow","0");
@@ -3559,7 +3560,7 @@ function socialNetworkPlan(selected=0){
             progress.removeAttribute("aria-valuenow");
             progress.hidden=true;
           }
-          start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "Unduhan dikirim ke Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="File diserahkan ke Chrome. Pantau prosesnya di daftar Unduhan Chrome.";progressMeta.textContent="Nama file: "+filename+" · periksa notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
+          start.textContent = "⬇ Unduh lagi";start.disabled=false;mode.disabled=directMedia;quality.disabled=mode.value==="audio"||directMedia||quality.options.length<=1;audioFormat.disabled=false;audioBitrate.disabled=false;speedSelect.disabled=false;box.classList.add("v851-download-complete");const complete=make("div","v851-complete-panel");complete.append(make("span","v851-complete-icon","✓"),make("div","v851-complete-copy", "File diserahkan ke Chrome"),make("small","",filename));box.insertBefore(complete,actions);progressText.textContent="File diserahkan ke Chrome. Pantau prosesnya di daftar Unduhan Chrome.";progressMeta.textContent="Nama file: "+filename+" · periksa notifikasi atau folder Downloads Chrome.";cancel.hidden=true;
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
           bar.style.width="0%";progress.setAttribute("aria-valuenow","0");
