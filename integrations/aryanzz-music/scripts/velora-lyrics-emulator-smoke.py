@@ -160,6 +160,6 @@ with tempfile.TemporaryFile() as tone:
     tone.seek(0)
     put_app_file("files/lyrics-tone.wav", tone.read())
 
-verify_case("[offset:+250]\n[00:00.00]Fixture timing line", "Lirik asli · tersinkron", "Fixture timing line")
-verify_case("Fixture plain line", "Lirik asli · tanpa sinkron", "Fixture plain line")
-verify_case("", "Sumber lirik nonaktif")
+verify_case("[offset:+250]\n[00:00.00]Fixture timing line", "LRC manual · mengikuti timestamp", "Fixture timing line")
+verify_case("Fixture plain line", "Lirik manual · tanpa sinkron", "Fixture plain line")
+verify_case("", "Katalog lirik nonaktif")

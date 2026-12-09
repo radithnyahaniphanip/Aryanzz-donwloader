@@ -1,6 +1,7 @@
 package app.aryanzz.music;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.app.Instrumentation;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -106,10 +107,58 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
                 if (manual == null) return null;
                 ensure(text(FIRST) == null && text(SECOND) == null, "Same title borrowed another recording's lyrics");
                 ensure(!manual.isClickable(), "Plain lyrics unexpectedly acted as a timestamp");
+                ensure(text("Synthetic QA") != null, "An established artist credit disappeared");
                 return Boolean.TRUE;
             }), 8_000, "Recording-specific plain lyrics remain untimed");
+            clickDesc("Tutup lirik");
 
-            report.putString("stream", "PASS manual LRC matched playback: highlighted explicit word at "
+            // A provider-only uploader row is not a reliable recording identity. This
+            // fixture deliberately supplies no remote audio/lyrics and never contacts a provider.
+            Field current = MainActivity.class.getDeclaredField("currentTrack");
+            current.setAccessible(true);
+            Field trackIndex = MainActivity.class.getDeclaredField("trackIndex");
+            trackIndex.setAccessible(true);
+            Field lyricsScreen = MainActivity.class.getDeclaredField("veloraLyricsScreen");
+            lyricsScreen.setAccessible(true);
+            Field request = MainActivity.class.getDeclaredField("veloraLyricsRequest");
+            request.setAccessible(true);
+            Method showPage = MainActivity.class.getDeclaredMethod("showPage", String.class);
+            showPage.setAccessible(true);
+            MusicTrack unavailable = new MusicTrack("fake-remote-lyrics", "Unavailable fixture",
+                    "UnverifiedUploaderFixture", "", "", "", "audius", "", 16_000L, false);
+            onUi(() -> {
+                controller.pause();
+                // Keep Media3's existing local WAV; supply a synthetic provider credit for
+                // that UI slot only. showPage/updateMiniPlayer reconciles currentTrack from
+                // the Media3 ID and would otherwise restore the preceding plain fixture.
+                @SuppressWarnings("unchecked")
+                Map<String, MusicTrack> indexed = (Map<String, MusicTrack>) trackIndex.get(activity);
+                indexed.put(currentId(controller), unavailable);
+                current.set(activity, unavailable);
+                showPage.invoke(activity, "now");
+                ensure(current.get(activity) == unavailable, "Provider fixture did not reach Now Playing");
+                return null;
+            });
+            openLyrics();
+            await(() -> onUi(() -> {
+                Dialog dialog = (Dialog) lyricsScreen.get(activity);
+                if (dialog == null || !dialog.isShowing() || dialog.getWindow() == null) return null;
+                View root = dialog.getWindow().getDecorView();
+                if (!root.isAttachedToWindow() || find(root, "Lirik belum tersedia", false) == null) return null;
+                ensure(find(root, "Tambah lirik", false) != null, "Manual lyric action not rendered");
+                ensure(find(root, "UnverifiedUploaderFixture", false) == null, "Unverified uploader leaked");
+                ensure(find(root, "Coba AI Lyrics", false) == null, "Audio capture fallback is still visible");
+                ensure(find(root, "Coba katalog lagi", false) == null, "Unsupported identity offered a catalog retry");
+                ensure(request.get(activity) == null, "Unsupported identity queued a network lookup");
+                return Boolean.TRUE;
+            }), 8_000, "Actual unavailable lyrics content attached to the latest dialog");
+            clickText("Tambah lirik");
+            await(() -> onUi(() -> text("IMPOR LRC / TXT")), 6_000,
+                    "Manual import remains reachable from the unavailable screen");
+
+            report.putString("stream", "PASS unavailable lyrics hid the uploader, offered manual import,"
+                    + " and made no catalog or AI audio request\n"
+                    + "PASS manual LRC matched playback: highlighted explicit word at "
                     + highlighted + " ms, advanced to the next line at " + changed + " ms, sought back to "
                     + sought + " ms, and isolated an untimed same-title recording\n");
             finish(Activity.RESULT_OK, report);
