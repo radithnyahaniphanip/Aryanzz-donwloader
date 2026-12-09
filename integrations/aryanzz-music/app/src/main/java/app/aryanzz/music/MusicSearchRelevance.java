@@ -9,10 +9,10 @@ import java.util.Set;
 /** Provider order is not proof of relevance to a typed title or artist. */
 final class MusicSearchRelevance {
     private static final Set<String> REMIX_CUES = new HashSet<>(Arrays.asList(
-            "dj", "remix", "mix", "mashup", "koplo", "funkot", "breakbeat", "nightcore", "bootleg",
+            "dj", "remix", "mix", "mashup", "set", "edit", "koplo", "funkot", "breakbeat", "nightcore", "bootleg",
             "slowed", "sped", "rework"));
     private static final Set<String> SPECIFIC_CUES = new HashSet<>(Arrays.asList(
-            "mashup", "koplo", "funkot", "breakbeat", "nightcore", "bootleg", "slowed", "sped"));
+            "mashup", "set", "edit", "koplo", "funkot", "breakbeat", "nightcore", "bootleg", "slowed", "sped"));
     private MusicSearchRelevance() {}
 
     static String normalize(String input) {
@@ -33,9 +33,17 @@ final class MusicSearchRelevance {
         return !needle.isEmpty() && (" " + haystack + " ").contains(" " + needle + " ");
     }
 
+    static boolean isBroadRemixQuery(String query) {
+        String q = normalize(query);
+        return q.equals("dj") || q.equals("remix") || q.equals("mix") || q.equals("mashup")
+                || q.equals("dj remix") || q.equals("dj mix") || q.equals("dj set")
+                || q.equals("dj mashup");
+    }
+
     static boolean requestsRemix(String query) {
-        String[] terms = normalize(query).split(" ");
-        return terms.length > 1 && (REMIX_CUES.contains(terms[0])
+        String normalized = normalize(query);
+        String[] terms = normalized.split(" ");
+        return isBroadRemixQuery(normalized) || terms.length > 1 && (REMIX_CUES.contains(terms[0])
                 || REMIX_CUES.contains(terms[terms.length - 1])
                 || terms[terms.length - 1].equals("up") && terms[terms.length - 2].equals("sped")
                 || terms[terms.length - 1].equals("down") && terms[terms.length - 2].equals("slowed"));
@@ -80,6 +88,15 @@ final class MusicSearchRelevance {
             return (phrase(t, "lagu viral indonesia") || phrase(t, "lagu indonesia viral")) ? 90 : -1;
         }
         if (q.equals(a)) return 94;
+        if (isBroadRemixQuery(q)) {
+            Set<String> titleWords = words(t);
+            boolean titleHasRemixCue = titleWords.stream().anyMatch(REMIX_CUES::contains);
+            boolean artistIsDj = words(a).contains("dj");
+            if (q.equals("dj")) return titleHasRemixCue || titleWords.contains("dj") || artistIsDj ? 72 : -1;
+            if (q.equals("dj mashup")) return titleWords.contains("mashup") ? 72 : -1;
+            if (q.equals("dj set")) return titleWords.contains("set") || titleHasRemixCue ? 72 : -1;
+            return titleHasRemixCue ? 72 : -1;
+        }
         if (requestsRemix(q)) {
             // An explicitly named DJ is an artist, not a version. Only
             // infer that interpretation when the user separates artist/title.
