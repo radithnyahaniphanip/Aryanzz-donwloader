@@ -138,6 +138,7 @@ public final class MainActivity extends ComponentActivity {
     private String historyFilter = "all";
     private static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "Auralys";
+    private static final String APP_BRAND = BuildConfig.VELORA_STANDALONE ? "Velora" : "Auralys";
     private static final int AI_LYRICS_SAMPLE_SECONDS = 15;
     private static final long AI_LYRICS_SESSION_MS = 5L * 60L * 1000L;
     private static final long AI_LYRICS_RETRY_MS = 10000L;
@@ -1355,6 +1356,7 @@ public final class MainActivity extends ComponentActivity {
         }
 
         TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys", 19, TEXT, true);
+        if (BuildConfig.VELORA_STANDALONE) onlineHeading.setText("Audio yang bisa diputar di Velora");
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(16), 0, dp(2));
         view.addView(onlineHeading);
@@ -1973,11 +1975,13 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
         addProfileAction(view, "◉", "Pengenalan lagu sekitar", "Mikrofon · maksimum 12 detik · persetujuan dapat dicabut", this::showMicrophonePrivacyDialog);
         addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);
-        addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
-                checkForMusicUpdate(false));
-        addProfileAction(view, "◈", "Tentang", "Auralys", () ->
-                new AlertDialog.Builder(this).setTitle("Auralys")
-                        .setMessage("Auralys menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
+        if (!BuildConfig.VELORA_STANDALONE) {
+            addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
+                    checkForMusicUpdate(false));
+        }
+        addProfileAction(view, "◈", "Tentang", APP_BRAND, () ->
+                new AlertDialog.Builder(this).setTitle(APP_BRAND)
+                        .setMessage(APP_BRAND + " menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -2651,6 +2655,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void checkForMusicUpdate(boolean automatic) {
+        // Velora QA has a separate package and no independent update feed yet.
+        if (BuildConfig.VELORA_STANDALONE) return;
         if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         long now = System.currentTimeMillis();
@@ -2799,7 +2805,7 @@ public final class MainActivity extends ComponentActivity {
         float screenHeightDp = getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density;
         int artworkHeight = screenHeightDp < 720f ? 205 : 245;
-        LinearLayout nowBadge = addStatusBadge("NOW PLAYING  ·  Auralys");
+        LinearLayout nowBadge = addStatusBadge("NOW PLAYING  ·  " + APP_BRAND);
         LinearLayout.LayoutParams nowBadgeParams = new LinearLayout.LayoutParams(-2, -2);
         nowBadgeParams.gravity = Gravity.CENTER_HORIZONTAL;
         nowBadgeParams.setMargins(0, dp(6), 0, dp(5));
