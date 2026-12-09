@@ -1156,10 +1156,12 @@ assert.ok(statsStore.includes("PERSIST_EXECUTOR")
   && statsStore.includes("MAX_DAYS = 400")
   && statsStore.includes(".commit()"),
   "Played statistics must be bounded and persisted off the playback/main thread.");
-assert.ok(queueStore.includes("int startIndex = safeCurrentIndex;")
-  && queueStore.includes("savedCurrentIndex")
+assert.ok(queueStore.includes("tracks.size() > MAX_QUEUE_ITEMS")
+  && queueStore.includes("currentOrderPosition")
+  && queueStore.includes("playbackIndices")
+  && queueStore.includes("savedCurrentIndex = 0;")
   && queueStore.includes("restoredCurrentIndex"),
-  "A queue longer than the snapshot cap must resume at the actual current song, not the last capped item.");
+  "A queue longer than the snapshot cap must retain the actual current song and the next tracks in playback order.");
 const pushTrigger = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf("  pull_request:"));
 assert.ok(pushTrigger.includes("branches: [main]")
   && !pushTrigger.includes("feat/aryanzz-auralys-visual-refresh-20261208"),
