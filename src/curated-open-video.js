@@ -64,7 +64,7 @@ async function readExact(response,bytes){
 }
 function verifiedBody(data,release){
   let offset=0;
-  return new ReadableStream({
+  const source=new ReadableStream({
     pull(controller){
       if(offset>=data.byteLength){controller.close();data=null;release();return;}
       const end=Math.min(offset+65536,data.byteLength);
@@ -72,6 +72,14 @@ function verifiedBody(data,release){
     },
     cancel(){data=null;release();}
   });
+  // Workers discards manually assigned Content-Length for an ordinary
+  // ReadableStream. Keep the native handoff determinate at exact pinned size.
+  if(typeof FixedLengthStream==="function"){
+    const {readable,writable}=new FixedLengthStream(data.byteLength);
+    source.pipeTo(writable).catch(()=>{release();});
+    return readable;
+  }
+  return source;
 }
 export async function getCuratedVideoFile(request,{fetcher=fetch}={}){
   const invalidMethod=onlyGet(request);if(invalidMethod)return invalidMethod;
