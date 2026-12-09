@@ -473,6 +473,6 @@ jobs:
           script: >-
             adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
             && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            && bash -o pipefail -c 'adb shell am instrument -w app.aryanzz.velora.test/app.aryanzz.music.VeloraMixedQueueInstrumentation | tee "$RUNNER_TEMP/velora-queue.txt"
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraMixedQueueInstrumentation | tee "$RUNNER_TEMP/velora-queue.txt"
             && grep -F "PASS mixed queue skipped Apple/YouTube metadata" "$RUNNER_TEMP/velora-queue.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-queue.txt"'
