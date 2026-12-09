@@ -76,3 +76,41 @@ assert.equal(called,0);
 pending.forEach(resolve=>resolve(new Response(null,{status:503})));
 assert.deepEqual((await Promise.all([a,b])).map(response=>response.status),[502,502]);
 console.log("Curated open video: exact aliases, finite originals, invalid-source rejection and concurrency bounds passed.");
+
+const earthId="nasa-earthrise-spacecraft-window-reflection";
+const earthPath="/api/open-video/file?id="+earthId+"&height=";
+const earthKnown={360:[640,813907],720:[1280,2536148],1080:[1920,4792191],2160:[3840,15903698]};
+for(const title of ["Earthrise in 4K — Spacecraft Window Reflection Clip","Klip Earthrise NASA","Earthrise NASA Clip"]){
+  const {results:[row]}=await search(title);
+  assert.equal(row.id,earthId);
+  assert.equal(row.creator,"NASA’s Scientific Visualization Studio");
+  assert.match(row.attribution,/Ernie Wright.*No NASA endorsement/);
+  assert.equal(row.sourceUrl,"https://svs.gsfc.nasa.gov/4593/");
+  assert.equal(row.licenseUrl,"https://svs.gsfc.nasa.gov/help/");
+  assert.equal(row.durationSeconds,20.033333);
+  assert.deepEqual(row.formats.map(format=>format.height),[360,720,1080,2160]);
+  for(const format of row.formats){
+    assert.equal(format.videoCodec,"h264");
+    assert.equal(format.audioCodec,null);
+    assert.equal(format.audioChannels,0);
+    assert.equal(format.downloadUrl,earthPath+format.height);
+    assert.equal(format.url,undefined);
+    assert.deepEqual([format.width,format.bytes],earthKnown[format.height]);
+    assert.match(format.sha256,/^[a-f0-9]{64}$/);
+  }
+}
+for(const title of ["Earthrise","Earthrise full movie","Earthrise NASA clip 180p","Earthrise window reflection clip 8K"])
+  assert.deepEqual((await search(title)).results,[]);
+for(const height of ["180","480","4320","2160&url=https://other.test/"])
+  assert.equal((await getCuratedVideoFile(req(earthPath+height),{fetcher:never})).status,404);
+assert.equal((await getCuratedVideoFile(req(earthPath+"2160",{headers:{"sec-fetch-site":"cross-site"}}),{fetcher:never})).status,403);
+assert.equal(called,0);
+const nasaCall=await getCuratedVideoFile(req(earthPath+"2160"),{fetcher:async(url,options)=>{
+  assert.equal(url,"https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/refl_2160p30.mp4");
+  assert.equal(options.redirect,"manual");
+  return new Response(null,{status:302,headers:{location:"https://other.test/substitute.mp4"}});
+}});
+assert.equal(nasaCall.status,502);
+assert.equal(nasaCall.headers.get("x-aryanzz-media-verification"),null);
+assert.equal(nasaCall.headers.get("content-disposition"),null);
+console.log("Earthrise: exact clip aliases, silent originals, finite qualities and existing transport fences passed.");
