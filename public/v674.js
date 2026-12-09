@@ -75,7 +75,7 @@ const releaseMediaSurface=node=>{
  node.replaceChildren();node.hidden=true;
 };
 const mp4SearchControllers=new Set();
-const invalidateSearch=()=>{curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
+const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
 const setMode=v=>{
  const nextMode=v==="link"?"link":"title";
  const switching=nextMode!==activeMode;
@@ -828,6 +828,23 @@ function showSintelOriginals(formats){
   }
  });
 }
+let curatedSintelAudioCleanup=null;
+async function offerSintelAudio(query,kind,source,requestId,controller){
+ // Do not fetch a module for normal titles, other media types or providers.
+ if(kind!=="audio"||source!=="all"||!/sintel/i.test(query.normalize("NFKC")))return;
+ try{
+  const mod=await import("/curated-sintel-audio.mjs");
+  if(!mod.isExactSintelAudio(query,kind,source)||requestId!==searchRequestId||controller.signal.aborted)return;
+  const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(4500)]);
+  const response=await fetch("/api/open-audio/search?q="+encodeURIComponent(query),
+   {cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+  if(!response.ok)return;
+  if(mod.isSintelAudioManifest(await response.json())&&requestId===searchRequestId&&!signal.aborted){
+   const panel=$("titleModePanel");
+   if(panel)curatedSintelAudioCleanup=mod.mountSintelAudio(panel,results);
+  }
+ }catch{/* Optional original card must never interrupt unrelated results. */}
+}
 async function offerSintelOriginals(query,kind,source,requestId,controller){
  if(!exactSintelVideo(query,kind,source))return;
  try{
@@ -856,7 +873,7 @@ if(/^https?:\/\/\S+$/i.test(q)){
   }
  }catch{}
 }
-curatedSintelCleanup?.();curatedSintelCleanup=null;
+curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;
 // TikTok and all-platform discovery fan out across independent public indexes.
 // Give them time to finish, while keeping normal source searches bounded.
@@ -865,6 +882,7 @@ const timeoutId=setTimeout(()=>{timedOut=true;controller.abort();},searchTimeout
 results.hidden=false;results.replaceChildren();
 const kind=["image","audio"].includes(searchType?.value)?searchType.value:"video";
 void offerSintelOriginals(q,kind,selected,requestId,controller);
+void offerSintelAudio(q,kind,selected,requestId,controller);
 const supportedCount=platformCatalog.filter(platform=>(platform.searchModes||[]).includes(kind)&&!platform.aliasOf).length;
 const target=selected==="all"?{name:"Semua "+supportedCount+" platform "+(kind==="image"?"gambar":kind==="audio"?"audio":"video"),url:q=>"https://www.google.com/search?q="+encodeURIComponent(q)}:(platforms[selected]||{name:platformDisplayName(selected),url:q=>{const domains=searchDomainsForPlatform(selected);const site=domains.map(domain=>"site:"+domain).join(" OR ");return "https://www.google.com/search?q="+encodeURIComponent((site?site+" ":"")+q)}});
 const loading=document.createElement("div");loading.className="v674-search-loading";loading.textContent=kind==="image"?"Mencari gambar dari "+target.name+"…":kind==="audio"?"Mencari hasil audio asli dari "+target.name+"…":selected==="all"?"Mencari judul satu per satu di semua platform video yang didukung…":"Mencari judul dari "+target.name+"…";results.append(loading);
