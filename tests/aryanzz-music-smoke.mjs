@@ -110,13 +110,16 @@ assert.ok(main.includes("speed.setMax(35)")
   && main.includes("Slowed + Reverb")
   && main.includes("Nightcore"),
   "Playback speed must support 0.25x–2x, pitch lock and quick effects.");
-assert.ok(main.includes('TextView downloads = pill("↓ Unduhan"')
+assert.ok(main.includes('{"♡ Favorit", "favorites"}, {"↓ Unduhan", "downloads"}')
+  && main.includes("libraryFilter = option[1]")
   && main.includes('private boolean canDownloadOffline(MusicTrack track)')
   && main.includes("track.downloadable")
+  && main.includes("if (canDownload)")
   && main.includes("downloadTrackOffline(track)")
   && main.includes("removeOfflineTrack(track)")
-  && main.includes('"offline".equals(source)'),
-  "The library must expose a separate offline-download filter and only offer eligible download actions.");
+  && main.includes('if (offline)')
+  && main.includes('"offline".equals(track.source)'),
+  "The library must retain its separate offline filter and only offer eligible download/remove actions.");
 assert.ok(openverse.includes('"openverse", landingUrl, durationMs, true')
   && archive.includes('durationMs,\n                        true,\n                        "Internet Archive"')
   && wikimedia.includes('0L,\n                    true,\n                    "Wikimedia Commons"'),
