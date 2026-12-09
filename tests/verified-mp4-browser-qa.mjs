@@ -18,7 +18,7 @@ const json=(res,value)=>{res.writeHead(200,{"content-type":"application/json"});
 const server=createServer((req,res)=>{
  const u=new URL(req.url,"http://localhost");
  req.resume();
- const media={mode:"video",ext:"mp4",mimeType:"video/mp4",height:1080,width:1920,downloadUrl:"/api/social-file?fixture=authorized",filesize:scenario?.clip.length};
+ const media={mode:"video",ext:"mp4",mimeType:"video/mp4",height:1080,width:1920,downloadUrl:origin+"/api/social-file?fixture=authorized",filesize:scenario?.clip.length};
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
   return json(res,{ok:true,platform:"tiktok",title,formats:[media],type:"video",duration:2,providerReady:true});
@@ -52,7 +52,10 @@ try{
   try{
    await ctx.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
    const page=await ctx.newPage(), downloads=[];
+   const seen=[];
    page.on("download",d=>downloads.push(d));
+   page.on("pageerror",error=>seen.push(String(error)));
+   page.on("request",request=>{const u=new URL(request.url());if(u.origin===origin&&u.pathname.startsWith("/api/"))seen.push(u.pathname+u.search);});
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
    if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
@@ -64,7 +67,11 @@ try{
    const result=page.locator("#downloadResult");
    await result.getByRole("button",{name:"⬇ Unduh MP4",exact:true}).tap();
    const progress=result.locator(".download-progress-meta");
-   await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:10000});
+   try{
+    await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:10000});
+   }catch(error){
+    throw new Error("No visible byte progress: "+JSON.stringify({seen,started:scenario.started,ui:await result.innerText()}),{cause:error});
+   }
    assert.match(await progress.textContent(),/50%/);
    assert.equal(scenario.started,1,"Only one live fixture byte request during preparation");
    assert.equal(downloads.length,0,"No Chrome download before complete transfer and exact validation");
