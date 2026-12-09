@@ -12,7 +12,8 @@ import java.util.Set;
 
 /**
  * Coordinates provider-specific catalogue queries without owning Android UI state.
- * Every returned result is filtered by MainActivity's native playback gate.
+ * Direct-audio results are verified before native playback; Apple/YouTube catalogue
+ * results remain metadata-only and are resolved separately before entering Media3.
  */
 public final class MusicCatalogRepository {
     private static final String TAG = "ARYANZZMusic";
@@ -107,9 +108,15 @@ public final class MusicCatalogRepository {
         return filterPresetEvidence(query, results);
     }
 
-    /** Retained for charts/artwork discovery only; never mixed into playable search rows. */
+    /** Metadata-only Apple Music search; results are never treated as direct audio streams. */
     public static List<MusicTrack> searchAppleCatalog(String query) throws Exception {
         return AppleMusicSource.search(query.trim(), 40);
+    }
+
+    /** Metadata-only YouTube Music search, including album, artist and playlist collections. */
+    public static YouTubeMusicSource.CatalogResults searchYouTubeMusicCatalog(String query)
+            throws Exception {
+        return YouTubeMusicSource.searchCatalog(query.trim(), 50);
     }
 
     /**
@@ -119,33 +126,76 @@ public final class MusicCatalogRepository {
     public static List<MusicTrack> searchRelatedRemixes(String query) {
         List<MusicTrack> results = new ArrayList<>();
         String clean = query == null ? "" : query.trim();
-        if (clean.length() < 2 || !MusicSearchRelevance.requestsRemix(clean)) return results;
+        if (clean.isEmpty() || !MusicSearchRelevance.requestsRemix(clean)) return results;
 
+        boolean broad = MusicSearchRelevance.isBroadRemixQuery(clean);
         String core = coreQuery(clean);
-        if (core.isEmpty()) return results;
         Set<String> queries = new LinkedHashSet<>();
-        queries.add(clean);
-        queries.add(core);
-        queries.add(core + " remix");
+        if (broad) {
+            // A one-word "DJ" or "remix" query should discover actual mixes,
+            // not stop because there is no title core to extract.
+            queries.add("DJ remix");
+            queries.add("DJ mix");
+            queries.add("DJ set");
+            queries.add("DJ mashup");
+        } else {
+            queries.add(clean);
+            if (!core.isEmpty() && !core.equalsIgnoreCase(clean)) {
+                queries.add(core);
+                queries.add(core + " remix");
+            }
+        }
 
         Set<String> seen = new HashSet<>();
         for (String variant : queries) {
-            if (variant.trim().isEmpty()) continue;
+            if (Thread.currentThread().isInterrupted() || results.size() >= 120) break;
             try {
-                String search = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
-                List<MusicTrack> candidates = AudiusSource.fetch(
-                        "/tracks/search?query=" + search + "&limit=24&sort_method=relevant");
-                for (MusicTrack candidate : candidates) {
-                    if (candidate == null || MusicSearchRelevance.score(clean, candidate.title, candidate.artist) < 0
-                            || !seen.add(candidate.key())) continue;
-                    results.add(candidate);
-                    if (results.size() >= 120) return results;
-                }
+                String encoded = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
+                appendRelatedCandidates(results, seen, clean, AudiusSource.fetch(
+                        "/tracks/search?query=" + encoded + "&limit=40&sort_method=relevant"));
             } catch (Exception error) {
                 Log.w(TAG, "Audius remix variant unavailable.", error);
             }
+            if (results.size() >= 120) break;
+            // Keep the supplemental fan-out bounded: every query already searches
+            // all configured sources once; only the first broad variant needs the
+            // extra cross-provider remix pass.
+            if (!broad || "DJ remix".equals(variant)) {
+                try {
+                    appendRelatedCandidates(results, seen, clean, FunkwhaleSource.search(variant, 20));
+                } catch (Exception error) {
+                    Log.w(TAG, "Funkwhale remix variant unavailable.", error);
+                }
+                if (results.size() >= 120) break;
+            }
+            if (broad && "DJ remix".equals(variant)) {
+                try {
+                    appendRelatedCandidates(results, seen, clean, CcMixterSource.search(variant, 20));
+                } catch (Exception error) {
+                    Log.w(TAG, "ccMixter remix variant unavailable.", error);
+                }
+                if (results.size() >= 120) break;
+                if (JamendoSource.isConfigured()) {
+                    try {
+                        appendRelatedCandidates(results, seen, clean, JamendoSource.search(variant, 20));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Jamendo remix variant unavailable.", error);
+                    }
+                }
+            }
         }
         return results;
+    }
+
+    private static void appendRelatedCandidates(List<MusicTrack> destination, Set<String> seen,
+                                                String originalQuery, List<MusicTrack> incoming) {
+        if (incoming == null) return;
+        for (MusicTrack candidate : incoming) {
+            if (candidate == null || destination.size() >= 120) continue;
+            if (MusicSearchRelevance.score(originalQuery, candidate.title, candidate.artist) < 0
+                    || !seen.add(candidate.key())) continue;
+            destination.add(candidate);
+        }
     }
 
     private static List<String> queryVariants(String query, int limit) {

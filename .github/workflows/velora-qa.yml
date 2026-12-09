@@ -11,8 +11,8 @@ permissions:
   actions: read
 
 env:
-  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'app.aryanzz.velora.preview.next' || startsWith(github.head_ref, 'feat/velora-combined-') && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
-  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'Velora Preview Baru' || startsWith(github.head_ref, 'feat/velora-combined-') && 'Velora Preview' || 'Velora' }}
+  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'app.aryanzz.velora.preview.next' || (startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-worldwide-')) && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
+  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'Velora Preview Baru' || (startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-worldwide-')) && 'Velora Preview' || 'Velora' }}
 
 jobs:
   standalone-apk:
@@ -30,6 +30,10 @@ jobs:
           gradle-version: "8.12.1"
       - name: Verify Velora lyrics wiring and lookup cancellation
         run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Verify Velora native Media3 playback boundary
+        run: node tests/velora-native-playback-smoke.mjs
+      - name: Verify Auralys catalogue, MP3 and lyrics engine wiring
+        run: node integrations/aryanzz-music/scripts/velora-catalog-engine-smoke.mjs
       - name: Test multilingual and DJ search evidence
         run: |
           set -euo pipefail
@@ -81,7 +85,7 @@ jobs:
           if-no-files-found: error
 
   lyrics-emulator:
-    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-')
+    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-worldwide-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 26
@@ -131,7 +135,7 @@ jobs:
             fi
 
   open-catalog-emulator:
-    if: startsWith(github.head_ref, 'feat/velora-combined-next-open-catalog-')
+    if: startsWith(github.head_ref, 'feat/velora-combined-next-open-catalog-') || startsWith(github.head_ref, 'feat/velora-worldwide-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20

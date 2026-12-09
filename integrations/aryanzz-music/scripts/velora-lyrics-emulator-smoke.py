@@ -39,8 +39,37 @@ def tap(node):
     y = (coordinates[1] + coordinates[3]) // 2
     adb("shell", "input", "tap", str(x), str(y))
 
+launcher_anr_waited = False
+
+def recover_launcher_anr(screen):
+    """Dismiss a system Pixel Launcher ANR overlay without masking app ANRs."""
+    global launcher_anr_waited
+    nodes = list(screen.iter("node"))
+    dialog = any("Pixel Launcher isn't responding" in node_value(node, "text")
+                 for node in nodes)
+    if not dialog:
+        launcher_anr_waited = False
+        return False
+    wait_button = next((node for node in nodes
+                        if node_value(node, "resource-id") == "android:id/aerr_wait"), None)
+    close_button = next((node for node in nodes
+                         if node_value(node, "resource-id") == "android:id/aerr_close"), None)
+    if not launcher_anr_waited and wait_button is not None:
+        launcher_anr_waited = True
+        tap(wait_button)
+        time.sleep(2)
+        return True
+    if close_button is not None:
+        tap(close_button)
+        launcher_anr_waited = False
+        time.sleep(2)
+        adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+        time.sleep(.8)
+        return True
+    return False
+
 def wait_node(value, field="text"):
-    end = time.monotonic() + 38
+    end = time.monotonic() + 45
     screen = None
     while time.monotonic() < end:
         try:
@@ -48,7 +77,8 @@ def wait_node(value, field="text"):
         except (subprocess.SubprocessError, ET.ParseError):
             time.sleep(.3)
             continue
-        # The fresh emulator can occasionally show a launcher-only ANR.
+        if recover_launcher_anr(screen):
+            continue
         for node in screen.iter("node"):
             if node_value(node, "package") == APP and node_value(node, field) == value:
                 return node
@@ -125,6 +155,8 @@ def pause_after_playing():
     raise AssertionError("Velora's paused sample must prove at least 500 ms of real playback")
 
 def verify_case(manual, expected, line=None):
+    global launcher_anr_waited
+    launcher_anr_waited = False
     adb("shell", "am", "force-stop", APP)
     adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml.bak")
     put_app_file("shared_prefs/aryanzz_music_local_v1.xml", config(manual))
