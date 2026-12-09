@@ -25,6 +25,12 @@ elif CASE == "samba":
     LICENSE = "CC BY-SA 3.0"
     PROVIDER = "jamendo"
     STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
+elif CASE == "baksa-kembang":
+    QUERY = "Tari Baksa Kembang"
+    TITLE = "Musik Pengiring Tari Baksa Kembang"
+    ARTIST = "Ardzun"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-132304866"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"

@@ -26,6 +26,38 @@ public class VeloraOpenRecordingTest {
         assertFalse(VeloraOpenRecording.SAMBA.matches(samba(id, source, "")));
     }
 
+    @Test public void baksaKembangMatchesExactIndonesianTitleAndNotAnotherRecording() {
+        assertSame(VeloraOpenRecording.BAKSA_KEMBANG,
+                VeloraOpenRecording.optedInMatch(true, "Musik Pengiring Tari Baksa Kembang"));
+        assertSame(VeloraOpenRecording.BAKSA_KEMBANG,
+                VeloraOpenRecording.optedInMatch(true, "Tari Baksa Kembang"));
+        assertNull(VeloraOpenRecording.optedInMatch(false, "Tari Baksa Kembang"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Gamelan Banjar"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "DJ Baksa Kembang"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Tabola Bale"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Teh Hijau"));
+    }
+
+    @Test public void baksaKembangMatchesOnlyItsAuthorSourceAndCurrentLicense() {
+        String title = "Musik Pengiring Tari Baksa Kembang";
+        String artist = "Ardzun";
+        String page = "132304866";
+        String license = "https://creativecommons.org/licenses/by-sa/4.0/";
+        assertTrue(VeloraOpenRecording.BAKSA_KEMBANG.matches(commons(title, artist, page, license)));
+        assertFalse(VeloraOpenRecording.BAKSA_KEMBANG.matches(commons(title, "Another artist", page, license)));
+        assertFalse(VeloraOpenRecording.BAKSA_KEMBANG.matches(commons(title + " Remix", artist, page, license)));
+        assertFalse(VeloraOpenRecording.BAKSA_KEMBANG.matches(commons(title, artist, "121870274", license)));
+        assertFalse(VeloraOpenRecording.BAKSA_KEMBANG.matches(commons(title, artist, page,
+                "https://creativecommons.org/licenses/by-nc/4.0/")));
+    }
+
+    private MusicTrack commons(String title, String artist, String pageId, String license) {
+        return new MusicTrack("commons-" + pageId, title, artist, "", "",
+                "https://upload.wikimedia.org/test.ogg", "wikimedia_commons",
+                "https://commons.wikimedia.org/?curid=" + pageId, 0L, true, "Wikimedia Commons",
+                "CC BY-SA 4.0", license, "Test only");
+    }
+
     private MusicTrack samba(String id, String source, String license) {
         return new MusicTrack(id, "Samba par ici", "Rebonnat Mostha", "", "",
                 "https://example.test/audio.mp3", "openverse", source, 102000,
