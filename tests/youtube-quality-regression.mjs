@@ -113,8 +113,8 @@ assert.ok(downloader.includes('youtubeRestoredMp4Formats(info).filter(item=>Numb
   "Restored YouTube MP4 must accept genuine progressive and adaptive+audio sources at exact resolution");
 assert.match(downloader,/tidak mempunyai audio yang cocok dari provider yang sama/,
   "A video without a compatible source-matched audio stream must fail explicitly, never produce a fake MP4");
-assert.match(downloader,/orderedCandidates=orderedCandidates\.filter\(item=>Number\(item\.height\)===Number\(quality\)\)/,
-  "The Public API/Cari Judul download route must also keep the requested YouTube resolution");
+assert.match(downloader,/const eligible=wanted>0\?all\.filter\(item=>Number\(item\.height\)===wanted\):all/,
+  "Public API and other provider downloads must keep every explicitly selected source resolution");
 assert.match(downloader,/const defaultPool=reliableAvailable\.length\?reliableAvailable:available/,
   "Prefer complete progressive sources when available, otherwise use the verified quality list");
 assert.match(downloader,/const quickHeight=defaultPool\.filter\(height=>height>=720&&height<=1080\)\.sort\(\(a,b\)=>b-a\)\[0\]\|\|defaultPool\.filter\(height=>height<=1080\)\.sort\(\(a,b\)=>b-a\)\[0\]\|\|defaultPool\[0\]\|\|0/,
