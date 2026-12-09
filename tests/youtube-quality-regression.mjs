@@ -38,9 +38,11 @@ assert.equal(workerHeight({ itag: 402 }, null), 4320, "YouTube AV1 8K itag must 
 assert.equal(workerHeight({ itag: 571 }, null), 4320, "YouTube VP9 8K itag must resolve to 4320p");
 assert.equal(browserHeight({ itag: 402 }, null), 4320, "Browser fallback must recognize 8K AV1");
 assert.equal(browserHeight({ itag: 571 }, null), 4320, "Browser fallback must recognize 8K VP9");
+assert.equal(workerHeight({ height: 180 }, null), 180, "Retain provider-reported 180p");
+assert.equal(browserHeight({ height: 180 }, null), 180, "Retain provider-reported 180p in the browser");
 
-assert.match(worker, /!\[144,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Worker format parser must accept 4320p");
-assert.match(downloader, /!\[144,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Browser format parser must accept 4320p");
+assert.match(worker, /!\[144,180,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Worker format parser must accept 4320p");
+assert.match(downloader, /!\[144,180,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Browser format parser must accept 4320p");
 assert.match(downloader, /value===2160\?"4K \(2160p\)"/, "The quality selector must label genuine 4K sources.");
 assert.match(downloader, /value===4320\?"8K \(4320p\)"/, "The quality selector must label genuine 8K sources.");
 assert.match(downloader, /height<=\(premiumResolutions\?4320:1080\)/, "High resolutions remain gated by the existing Premium entitlement.");

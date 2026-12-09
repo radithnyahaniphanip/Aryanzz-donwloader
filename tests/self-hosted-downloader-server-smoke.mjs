@@ -73,7 +73,7 @@ if(args.includes("--dump-single-json")){
   process.stdout.write(JSON.stringify({
     title:"ARYANZZ Test Clip",extractor_key:"Test",duration:2,
     formats:[
-      ...[144,240,360,480,720,1080,1440,2160,4320].map(height=>({height,vcodec:"h264",acodec:"none"})),
+      ...[144,180,240,360,480,720,1080,1440,2160,4320].map(height=>({height,vcodec:"h264",acodec:"none"})),
       {vcodec:"none",acodec:"mp3"}
     ]
   }),()=>process.exit(0));
@@ -86,7 +86,7 @@ const audio=args.includes("--audio-format");
 const formatIndex=args.indexOf("--format");
 const format=formatIndex>=0?String(args[formatIndex+1]||""):"";
 const requestedHeight=Number(format.match(/height=(\\d+)/)?.[1]||720);
-const dimensions={144:"256x144",240:"426x240",360:"640x360",480:"854x480",720:"1280x720",1080:"1920x1080",1440:"2560x1440",2160:"3840x2160",4320:"7680x4320"};
+const dimensions={144:"256x144",180:"320x180",240:"426x240",360:"640x360",480:"854x480",720:"1280x720",1080:"1920x1080",1440:"2560x1440",2160:"3840x2160",4320:"7680x4320"};
 const command=audio
   ? ["-hide_banner","-loglevel","error","-f","lavfi","-i","sine=frequency=440:duration=1","-codec:a","libmp3lame","-q:a","5","-y",output]
   : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s="+(dimensions[requestedHeight]||"1280x720")+":r=1:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-frames:v","1","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
@@ -122,7 +122,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   const info=await infoResponse.json();
   assert.equal(info.ok,true);
   assert.equal(info.audioAvailable,true);
-  assert.deepEqual(info.formats.map(item=>item.height),[144,240,360,480,720,1080,1440,2160,4320]);
+  assert.deepEqual(info.formats.map(item=>item.height),[144,180,240,360,480,720,1080,1440,2160,4320]);
 
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
@@ -149,7 +149,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
   }
 
-  for(const quality of [144,240,360,480,720,1080,1440,2160,4320]){
+  for(const quality of [144,180,240,360,480,720,1080,1440,2160,4320]){
     const mp4Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"video",quality:String(quality),title:"ARYANZZ Test Clip"}),{
       headers:{authorization:"Bearer "+token}
     });

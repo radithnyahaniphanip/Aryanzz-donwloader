@@ -1,7 +1,7 @@
 "use strict";
 import {scraprBridgeOrigin} from "./scrapr-bridge.js";
 
-const VIDEO_HEIGHTS = new Set([360,480,720,1080,1440,2160,4320]);
+const VIDEO_HEIGHTS = new Set([144,180,240,360,480,720,1080,1440,2160,4320]);
 const AUDIO_BITRATES = new Set([128,192,256,320]);
 const JOB_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const YOUTUBE_HOSTS = new Set(["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"]);

@@ -111,4 +111,13 @@ assert.equal(kindApi.classify({info:{contentKind:"photo-carousel"},photos:0}).id
  "A carousel claim without images must not be promoted to verified Photo Slide");
 const downloaderSource=read("../public/downloader.js");
 assert.ok(downloaderSource.includes('engineStatus.hidden=false;engineStatus.style.display="block";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
+assert.ok(downloaderSource.includes('const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3";')
+  && !downloaderSource.includes('outputAudioFormat==="mp3"&&String(selected.ext||"").toLowerCase()!=="mp3"'),
+  "YouTube browser fallback must honor selected bitrate even when the source is already MP3");
+const providerDownload = downloaderSource.slice(downloaderSource.indexOf("async function downloadFile("));
+assert.ok(providerDownload.includes('if(mode==="audio"&&requestedAudioFormat==="mp3"){')
+  && providerDownload.includes('if(mode==="audio"&&requestedAudioFormat!=="mp3")'),
+  "Social-provider native MP3 must not bypass an explicit bitrate conversion");
+assert.ok(downloaderSource.includes('directMedia?"Unduh file asli"'),
+  "Direct-file UI must still offer the original file rather than silently re-encoding");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");
