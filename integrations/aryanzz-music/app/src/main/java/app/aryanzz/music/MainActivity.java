@@ -3608,16 +3608,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private String veloraSearchArtist(MusicTrack track) {
-        String artist = track.artist == null ? "" : track.artist.trim();
-        String source = track.source == null ? "" : track.source;
-        boolean credited = "local".equals(source) || "offline".equals(source)
-                || isDiscoveryMetadataTrack(track) || !track.license.isEmpty();
-        if (!credited || artist.isEmpty() || artist.contains("@")
-                || artist.contains("://") || artist.equalsIgnoreCase(track.provider)
-                || artist.equalsIgnoreCase(source) || artist.equalsIgnoreCase(track.title)
-                || artist.equalsIgnoreCase("Unknown Artist") || artist.equalsIgnoreCase("Unknown")
-                || artist.equalsIgnoreCase("Artis tidak diketahui") || artist.equals("—")) return "";
-        return artist;
+        return VeloraByline.trustedArtist(track.artist, track.source, track.provider, track.title, track.license);
     }
 
     private void addSection(LinearLayout target, String title, String action, Runnable click) {
