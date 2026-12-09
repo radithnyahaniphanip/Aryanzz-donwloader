@@ -2919,40 +2919,37 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsSettingsDialog() {
-        String[] options = {
-                "Auto-scroll mengikuti lagu",
-                "Ketuk baris lirik untuk seek",
-                BuildConfig.VELORA_STANDALONE ? "Siapkan lirik saat lagu mulai" : "Buka lirik otomatis saat lagu diputar",
-                "Better Lyrics",
-                "LRCLIB",
-                "KuGou",
-                "LyricsPlus",
-                "Paxsenix",
-                "Zemer",
-                "YouTube Music Lyrics",
-                "YouTube Subtitle",
-                "Sorot kata per kata jika timestamp tersedia"
-        };
-        boolean[] checked = {
-                lyricsAutoScroll, lyricsTapToSeek, lyricsAutoOpen,
-                lyricsBetterLyricsEnabled, lyricsLrclibEnabled, lyricsKuGouEnabled,
-                lyricsLyricsPlusEnabled, lyricsPaxsenixEnabled, lyricsZemerEnabled,
-                lyricsYouTubeMusicEnabled, lyricsYouTubeSubtitleEnabled, lyricsWordHighlightEnabled
-        };
+        List<LyricsProviderRegistry.Provider> providers = LyricsProviderRegistry.all();
+        String[] options = new String[4 + providers.size()];
+        options[0] = "Auto-scroll mengikuti lagu";
+        options[1] = "Ketuk baris lirik untuk seek";
+        options[2] = BuildConfig.VELORA_STANDALONE
+                ? "Siapkan lirik saat lagu mulai" : "Buka lirik otomatis saat lagu diputar";
+        for (int i = 0; i < providers.size(); i++) {
+            LyricsProviderRegistry.Provider provider = providers.get(i);
+            options[3 + i] = provider.name + " · " + provider.type;
+        }
+        options[3 + providers.size()] = "Sorot kata per kata jika timestamp tersedia";
+
+        boolean[] checked = new boolean[options.length];
+        checked[0] = lyricsAutoScroll;
+        checked[1] = lyricsTapToSeek;
+        checked[2] = lyricsAutoOpen;
+        for (int i = 0; i < providers.size(); i++) {
+            checked[3 + i] = isLyricsProviderEnabled(providers.get(i).id);
+        }
+        checked[3 + providers.size()] = lyricsWordHighlightEnabled;
+
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
                     if (which == 0) lyricsAutoScroll = enabled;
                     else if (which == 1) lyricsTapToSeek = enabled;
                     else if (which == 2) lyricsAutoOpen = enabled;
-                    else if (which == 3) lyricsBetterLyricsEnabled = enabled;
-                    else if (which == 4) lyricsLrclibEnabled = enabled;
-                    else if (which == 5) lyricsKuGouEnabled = enabled;
-                    else if (which == 6) lyricsLyricsPlusEnabled = enabled;
-                    else if (which == 7) lyricsPaxsenixEnabled = enabled;
-                    else if (which == 8) lyricsZemerEnabled = enabled;
-                    else if (which == 9) lyricsYouTubeMusicEnabled = enabled;
-                    else if (which == 10) lyricsYouTubeSubtitleEnabled = enabled;
-                    else if (which == 11) lyricsWordHighlightEnabled = enabled;
+                    else if (which >= 3 && which < 3 + providers.size()) {
+                        setLyricsProviderEnabled(providers.get(which - 3).id, enabled);
+                    } else if (which == 3 + providers.size()) {
+                        lyricsWordHighlightEnabled = enabled;
+                    }
                     persistAppearance();
                 })
                 .setNegativeButton("Ukuran teks", (dialog, which) -> showLyricsSizeDialog())
@@ -2961,6 +2958,34 @@ public final class MainActivity extends ComponentActivity {
                     if (lyricsAutoOpen) maybeStartAutomaticAiLyrics(currentTrack);
                 })
                 .show();
+    }
+
+    private boolean isLyricsProviderEnabled(String provider) {
+        switch (LyricsProviderRegistry.canonicalName(provider)) {
+            case "Zemer": return lyricsZemerEnabled;
+            case "BetterLyrics": return lyricsBetterLyricsEnabled;
+            case "LRCLIB": return lyricsLrclibEnabled;
+            case "LyricsPlus": return lyricsLyricsPlusEnabled;
+            case "KuGou": return lyricsKuGouEnabled;
+            case "Paxsenix": return lyricsPaxsenixEnabled;
+            case "YouTubeMusic": return lyricsYouTubeMusicEnabled;
+            case "YouTubeSubtitle": return lyricsYouTubeSubtitleEnabled;
+            default: return false;
+        }
+    }
+
+    private void setLyricsProviderEnabled(String provider, boolean enabled) {
+        switch (LyricsProviderRegistry.canonicalName(provider)) {
+            case "Zemer": lyricsZemerEnabled = enabled; break;
+            case "BetterLyrics": lyricsBetterLyricsEnabled = enabled; break;
+            case "LRCLIB": lyricsLrclibEnabled = enabled; break;
+            case "LyricsPlus": lyricsLyricsPlusEnabled = enabled; break;
+            case "KuGou": lyricsKuGouEnabled = enabled; break;
+            case "Paxsenix": lyricsPaxsenixEnabled = enabled; break;
+            case "YouTubeMusic": lyricsYouTubeMusicEnabled = enabled; break;
+            case "YouTubeSubtitle": lyricsYouTubeSubtitleEnabled = enabled; break;
+            default: break;
+        }
     }
 
     private void showLyricsProviderOrderDialog() {
@@ -2994,14 +3019,9 @@ public final class MainActivity extends ComponentActivity {
 
     private List<String> getEnabledLyricsProviders() {
         Map<String, Boolean> enabled = new HashMap<>();
-        enabled.put("BetterLyrics", lyricsBetterLyricsEnabled);
-        enabled.put("LRCLIB", lyricsLrclibEnabled);
-        enabled.put("KuGou", lyricsKuGouEnabled);
-        enabled.put("LyricsPlus", lyricsLyricsPlusEnabled);
-        enabled.put("Paxsenix", lyricsPaxsenixEnabled);
-        enabled.put("Zemer", lyricsZemerEnabled);
-        enabled.put("YouTubeMusic", lyricsYouTubeMusicEnabled);
-        enabled.put("YouTubeSubtitle", lyricsYouTubeSubtitleEnabled);
+        for (LyricsProviderRegistry.Provider provider : LyricsProviderRegistry.all()) {
+            enabled.put(provider.id, isLyricsProviderEnabled(provider.id));
+        }
         return LyricsProviderRegistry.enabledProviders(lyricsProviderOrder, enabled);
     }
 
