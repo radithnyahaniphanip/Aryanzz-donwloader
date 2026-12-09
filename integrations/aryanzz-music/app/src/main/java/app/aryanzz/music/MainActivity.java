@@ -1229,7 +1229,7 @@ public final class MainActivity extends ComponentActivity {
                     recommendations.addAll(result);
                     for (MusicTrack track : result) trackIndex.put(track.key(), track);
                     recommendationsLoading = false;
-                    if ("home".equals(page)) refreshCurrentPagePreservingScroll();
+                    if ("home".equals(page) || "browse".equals(page)) refreshCurrentPagePreservingScroll();
                 });
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
@@ -3475,7 +3475,7 @@ public final class MainActivity extends ComponentActivity {
                 trackIndex.put(track.key(), track);
             }
             if (completedSources.incrementAndGet() >= 3) trendingLoadComplete = true;
-            if ("home".equals(page)) refreshCurrentPagePreservingScroll();
+            if ("home".equals(page) || "browse".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
 
@@ -3495,7 +3495,7 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
             indonesiaChartsLoadComplete = true;
-            if ("home".equals(page)) refreshCurrentPagePreservingScroll();
+            if ("home".equals(page) || "browse".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
 
@@ -3513,7 +3513,7 @@ public final class MainActivity extends ComponentActivity {
             Collections.sort(djMixes, (left, right) ->
                     Integer.compare(playbackPriority(left), playbackPriority(right)));
             if (completedSources.incrementAndGet() >= 5) djMixesLoadComplete = true;
-            if ("home".equals(page)) refreshCurrentPagePreservingScroll();
+            if ("home".equals(page) || "browse".equals(page)) refreshCurrentPagePreservingScroll();
         });
     }
 

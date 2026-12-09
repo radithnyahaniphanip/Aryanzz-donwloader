@@ -783,6 +783,8 @@ assert.ok(main.includes("Top 50 Indonesia")
   && main.includes('{"Nostalgia", "nostalgia hits"}')
   && main.includes("Katalog chart; sebagian entri hanya metadata"),
   "Auralys Browse must expose charts, new-release discovery, moods and safe metadata-only chart messaging.");
+assert.ok((main.match(/if \("home"\.equals\(page\) \|\| "browse"\.equals\(page\)\) refreshCurrentPagePreservingScroll\(\);/g) || []).length >= 4,
+  "Browse must refresh when trending, charts, DJ mixes and recommendations finish loading.");
 assert.ok(main.includes("showSkipSilenceDialog")
   && main.includes("Lewati keheningan")
   && main.includes('prefs.getBoolean("skip_silence", false)'),
