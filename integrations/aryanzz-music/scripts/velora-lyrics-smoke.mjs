@@ -19,7 +19,7 @@ assert.match(lookup, /request\.key\.equals\(veloraLyricsScreenKey\)/);
 assert.match(lookup, /!request\.key\.equals\(veloraLyricsKey\(request\.track, getVeloraLyricsProviders\(\)\)\)/);
 assert.match(lookup, /"Lirik belum tersedia"/);
 assert.match(lookup, /"Katalog lirik nonaktif"/);
-assert.match(lookup, /LyricsSource\.findCatalogLyrics\(track\)/);
+assert.match(lookup, /LyricsSource\.findCatalogLyrics\(track, true\)/);
 assert.match(lookup, /unavailable = refusalOrTemporary\.shouldRetry\(\)/);
 assert.match(lookup, /if \(state == VeloraLyricsState\.TEMPORARY\)[\s\S]*startVeloraLyricsLookup\(track, true\)/);
 assert.doesNotMatch(lookup, /findWithAi|requestAiLyricsFallback|Coba AI Lyrics|findWithProviders/);
@@ -29,6 +29,8 @@ assert.match(main, /"Lirik asli · tersinkron"[\s\S]*"Lirik asli · tanpa sinkro
 assert.match(main, /"Cuplikan bertimestamp"/);
 assert.match(main, /!elapsedLabel\.contentEquals\(elapsed\.getText\(\)\)/);
 assert.match(main, /setAccessibilityLiveRegion\(View\.ACCESSIBILITY_LIVE_REGION_POLITE\)/);
+assert.match(source, /if \(stopOnRefusal\) throw new LyricsException\(status/);
+assert.match(source, /if \(!error\.shouldRetry\(\) \|\| attempt == 2\) throw error/);
 assert.match(source, /Thread\.currentThread\(\)\.isInterrupted\(\)/);
 const auto = section("private void maybeStartAutomaticAiLyrics", "private void continueAiLyricsAfterConsent");
 assert.match(auto, /BuildConfig\.VELORA_STANDALONE[\s\S]*startVeloraLyricsLookup\(track, false\)[\s\S]*return;[\s\S]*lookupCatalogLyrics\(track, true\)/);
