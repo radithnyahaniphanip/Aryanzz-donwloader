@@ -110,7 +110,9 @@ assert.ok(main.includes("speed.setMax(35)")
   && main.includes("Slowed + Reverb")
   && main.includes("Nightcore"),
   "Playback speed must support 0.25x–2x, pitch lock and quick effects.");
-assert.ok(main.includes('{"♡ Favorit", "favorites"}, {"↓ Unduhan", "downloads"}')
+const libraryOptions = main.match(/private LinearLayout buildLibraryPage\(\)[\s\S]*?String\[\]\[\] options = \{([\s\S]*?)\};/)?.[1] ?? "";
+assert.ok(libraryOptions.includes('{"↓ Unduhan", "downloads"}')
+  && libraryOptions.includes('{"♡ Favorit", "favorites"}')
   && main.includes("libraryFilter = option[1]")
   && main.includes('private boolean canDownloadOffline(MusicTrack track)')
   && main.includes("track.downloadable")
@@ -811,7 +813,9 @@ assert.ok(service.includes("MEDIA_ITEM_TRANSITION_REASON_AUTO")
   && service.includes("sleepFadeStartVolume * (1f - progress)")
   && service.includes("finishSleepTimer"),
   "Auralys sleep timer must stop after the current track and fade audio before pausing.");
-assert.ok(main.includes('{"Lagu", "all"}, {"Album", "albums"}, {"Artis", "artists"}')
+assert.ok(libraryOptions.includes('{"Lagu", "all"}')
+  && libraryOptions.includes('{"Album", "albums"}')
+  && libraryOptions.includes('{"Artis", "artists"}')
   && main.includes("addLibraryGroupRows")
   && main.includes('libraryFilter = (albums ? "album:" : "artist:") + entry.getKey()')
   && main.includes('private String libraryGroupParentFilter = "albums";'),
@@ -878,7 +882,9 @@ assert.ok(main.includes("RejectedExecutionException"));
 assert.ok(playbackSmoke.includes("uiautomator"));
 assert.ok(playbackSmoke.includes("recover_launcher_anr()")
   && playbackSmoke.includes("# First-boot Pixel Launcher")
-  && playbackSmoke.includes('search_tab = wait_for_node(text_fragment="Cari"'),
+  && playbackSmoke.includes('tap_bottom_tab("Cari")')
+  && playbackSmoke.includes('exact_description=label, package_name=APP_PACKAGE')
+  && playbackSmoke.includes('assert_library_filters()'),
   "The emulator test must dismiss a Pixel Launcher ANR overlay before querying the Music app.");
 assert.ok(playbackSmoke.includes('if find_node(last_root, text_fragment="Pixel Launcher isn\'t responding") is not None:')
   && playbackSmoke.includes("recover_launcher_anr()"),
