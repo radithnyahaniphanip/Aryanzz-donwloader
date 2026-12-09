@@ -1,4 +1,5 @@
 import { searchCuratedVideos, getCuratedVideoFile } from "./curated-open-video.js";
+import { searchCuratedAudio, getCuratedAudioFile } from "./curated-open-audio.js";
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
@@ -6716,6 +6717,8 @@ const workerHandler = {async fetch(request,env){
   }
   if(url.pathname==="/api/open-video/search")return searchCuratedVideos(request);
   if(url.pathname==="/api/open-video/file")return getCuratedVideoFile(request);
+  if(url.pathname==="/api/open-audio/search")return searchCuratedAudio(request);
+  if(url.pathname==="/api/open-audio/file")return getCuratedAudioFile(request);
   if(url.pathname==="/api/health"&&request.method==="GET"){
     const maintenanceActive=["true","1","on"].includes(String(env.ARYANZZ_MAINTENANCE_MODE||"").trim().toLowerCase());
     const maintenanceMessage=String(env.ARYANZZ_MAINTENANCE_MESSAGE||"Beberapa layanan ARYANZZ sedang dipelihara. Fitur lain yang tidak terdampak tetap dapat digunakan.").replace(/[<>]/g,"").slice(0,300);
@@ -6773,6 +6776,8 @@ const SECURITY_EVENTS={blockedOrigin:0,rateLimited:0,oversizedRequest:0,blockedM
 const SECURITY_LIMITS=[
   {match:/^\/api\/open-video\/file$/,limit:6},
   {match:/^\/api\/open-video\/search$/,limit:30},
+  {match:/^\/api\/open-audio\/file$/,limit:6},
+  {match:/^\/api\/open-audio\/search$/,limit:30},
   {match:/^\/api\/(?:social\/search|social\/image-search|image\/search|search)$/,limit:30},
   {match:/^\/api\/(?:social-file|image\/file|social-image-file|direct-file)$/,limit:90},
   {match:/^\/api\//,limit:90}
