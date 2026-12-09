@@ -33,6 +33,8 @@ public final class MusicPlaybackService extends MediaSessionService {
     public static final String ACTION_SET_SLEEP_TIMER = "app.aryanzz.music.action.SET_SLEEP_TIMER";
     public static final String ACTION_CANCEL_SLEEP_TIMER = "app.aryanzz.music.action.CANCEL_SLEEP_TIMER";
     public static final String EXTRA_SLEEP_TIMER_DELAY_MS = "sleep_timer_delay_ms";
+    public static final String EXTRA_SLEEP_TIMER_FADE_OUT_MS = "sleep_timer_fade_out_ms";
+    public static final String EXTRA_SLEEP_TIMER_END_OF_TRACK = "sleep_timer_end_of_track";
 
     private static final class RetryRateLimitedLoadErrorPolicy extends DefaultLoadErrorHandlingPolicy {
         @Override
@@ -61,6 +63,27 @@ public final class MusicPlaybackService extends MediaSessionService {
     private final Handler timerHandler = new Handler(Looper.getMainLooper());
     private final Handler statsHandler = new Handler(Looper.getMainLooper());
     private Runnable sleepTimerRunnable;
+    private Runnable sleepFadeRunnable;
+    private boolean sleepUntilCurrentTrackEnds;
+    private boolean sleepFadeActive;
+    private long sleepFadeStartedAtMs;
+    private long sleepFadeDurationMs;
+    private float sleepFadeStartVolume = 1f;
+    private final Player.Listener sleepTimerListener = new Player.Listener() {
+        @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
+            if (sleepUntilCurrentTrackEnds
+                    && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+                    || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)) {
+                finishSleepTimer();
+            }
+        }
+
+        @Override public void onPlaybackStateChanged(int playbackState) {
+            if (sleepUntilCurrentTrackEnds && playbackState == Player.STATE_ENDED) {
+                finishSleepTimer();
+            }
+        }
+    };
     private ExoPlayer player;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
@@ -169,7 +192,10 @@ public final class MusicPlaybackService extends MediaSessionService {
         int result = super.onStartCommand(intent, flags, startId);
         if (intent == null || intent.getAction() == null) return result;
         if (ACTION_SET_SLEEP_TIMER.equals(intent.getAction())) {
-            scheduleSleepTimer(intent.getLongExtra(EXTRA_SLEEP_TIMER_DELAY_MS, 0L));
+            scheduleSleepTimer(
+                    intent.getLongExtra(EXTRA_SLEEP_TIMER_DELAY_MS, 0L),
+                    intent.getLongExtra(EXTRA_SLEEP_TIMER_FADE_OUT_MS, 0L),
+                    intent.getBooleanExtra(EXTRA_SLEEP_TIMER_END_OF_TRACK, false));
         } else if (ACTION_CANCEL_SLEEP_TIMER.equals(intent.getAction())) {
             cancelSleepTimer();
         }
@@ -214,19 +240,69 @@ public final class MusicPlaybackService extends MediaSessionService {
         statsCurrentItem = null;
     }
 
-    private void scheduleSleepTimer(long delayMs) {
+    private void scheduleSleepTimer(long delayMs, long fadeOutMs, boolean endOfTrack) {
         cancelSleepTimer();
-        if (delayMs <= 0L) return;
+        if (player == null) return;
+        if (endOfTrack) {
+            if (player.getCurrentMediaItem() == null) return;
+            sleepUntilCurrentTrackEnds = true;
+            player.addListener(sleepTimerListener);
+            return;
+        }
+        long boundedDelay = Math.min(Math.max(0L, delayMs), 24L * 60L * 60L * 1000L);
+        if (boundedDelay <= 0L) return;
+        long boundedFade = Math.min(Math.max(0L, fadeOutMs), boundedDelay);
         sleepTimerRunnable = () -> {
-            if (player != null) player.pause();
             sleepTimerRunnable = null;
+            if (boundedFade > 0L) startSleepFadeOut(boundedFade);
+            else finishSleepTimer();
         };
-        timerHandler.postDelayed(sleepTimerRunnable, Math.min(delayMs, 24L * 60L * 60L * 1000L));
+        timerHandler.postDelayed(sleepTimerRunnable, boundedDelay - boundedFade);
+    }
+
+    private void startSleepFadeOut(long durationMs) {
+        if (player == null) return;
+        sleepFadeStartVolume = player.getVolume();
+        sleepFadeStartedAtMs = SystemClock.elapsedRealtime();
+        sleepFadeDurationMs = Math.max(1L, durationMs);
+        sleepFadeActive = true;
+        sleepFadeRunnable = new Runnable() {
+            @Override public void run() {
+                if (player == null) {
+                    cancelSleepTimer();
+                    return;
+                }
+                long elapsed = Math.max(0L, SystemClock.elapsedRealtime() - sleepFadeStartedAtMs);
+                float progress = Math.min(1f, elapsed / (float) sleepFadeDurationMs);
+                player.setVolume(sleepFadeStartVolume * (1f - progress));
+                if (progress >= 1f) {
+                    finishSleepTimer();
+                } else {
+                    timerHandler.postDelayed(this, 100L);
+                }
+            }
+        };
+        timerHandler.post(sleepFadeRunnable);
+    }
+
+    private void finishSleepTimer() {
+        cancelSleepTimer();
+        if (player != null) player.pause();
     }
 
     private void cancelSleepTimer() {
         if (sleepTimerRunnable != null) timerHandler.removeCallbacks(sleepTimerRunnable);
+        if (sleepFadeRunnable != null) timerHandler.removeCallbacks(sleepFadeRunnable);
         sleepTimerRunnable = null;
+        sleepFadeRunnable = null;
+        sleepUntilCurrentTrackEnds = false;
+        if (player != null) {
+            player.removeListener(sleepTimerListener);
+            if (sleepFadeActive) player.setVolume(sleepFadeStartVolume);
+        }
+        sleepFadeActive = false;
+        sleepFadeStartedAtMs = 0L;
+        sleepFadeDurationMs = 0L;
     }
 
     @Nullable

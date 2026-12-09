@@ -768,6 +768,16 @@ assert.ok(main.includes("favorites"));
 assert.ok(main.includes("showQueueDialog"));
 assert.ok(main.includes("showPlaybackSpeedDialog"));
 assert.ok(main.includes("showSleepTimerDialog"));
+assert.ok(main.includes("Setelah lagu ini selesai")
+  && main.includes("fade-out 30 detik")
+  && main.includes("EXTRA_SLEEP_TIMER_END_OF_TRACK")
+  && main.includes("EXTRA_SLEEP_TIMER_FADE_OUT_MS"),
+  "Auralys sleep timer must expose end-of-track stop and timed fade-out modes.");
+assert.ok(service.includes("MEDIA_ITEM_TRANSITION_REASON_AUTO")
+  && service.includes("startSleepFadeOut")
+  && service.includes("sleepFadeStartVolume * (1f - progress)")
+  && service.includes("finishSleepTimer"),
+  "Auralys sleep timer must stop after the current track and fade audio before pausing.");
 assert.ok(main.includes("showVolumeDialog"));
 assert.ok(main.includes("private void showLicenseInfo"));
 assert.ok(updateManager.includes("api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases"));

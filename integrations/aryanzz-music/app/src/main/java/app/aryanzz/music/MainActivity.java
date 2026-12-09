@@ -1752,6 +1752,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Tampilan Lirik", "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
         addProfileAction(view, "◉", "Dynamic Island", "Kapsul mini-player · animasi equalizer", this::showMiniPlayerSettingsDialog);
         addProfileAction(view, "♫", "Audio", "Preset EQ · bass boost · reverb", this::showEqualizer);
+        addProfileAction(view, "◷", "Timer tidur", "Preset · akhir lagu · fade-out", this::showSleepTimerDialog);
         addProfileAction(view, "▦", "Tampilan", "Ukuran sel grid · skala tampilan", this::showDisplaySettingsDialog);
         addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan", this::showAutoPlaylistSettingsDialog);
         addProfileAction(view, "▣", "Penyimpanan", library.size() + " lagu", () ->
@@ -4774,27 +4775,38 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showSleepTimerDialog() {
-        final String[] labels = {"15 menit", "30 menit", "45 menit", "60 menit", "90 menit", "Matikan timer"};
-        final long[] delays = {900000L, 1800000L, 2700000L, 3600000L, 5400000L, 0L};
+        final String[] labels = {
+                "15 menit", "30 menit", "45 menit", "60 menit", "90 menit",
+                "30 menit · fade-out 30 detik", "Setelah lagu ini selesai", "Matikan timer"
+        };
+        final long[] delays = {900000L, 1800000L, 2700000L, 3600000L, 5400000L, 1800000L, 0L, 0L};
         new AlertDialog.Builder(this)
                 .setTitle("Timer tidur")
                 .setItems(labels, (dialog, which) -> {
                     if (which == labels.length - 1) {
                         cancelSleepTimer();
                         toast("Timer tidur dimatikan.");
+                    } else if (which == labels.length - 2) {
+                        startSleepTimer(0L, 0L, true);
+                        toast("Musik akan berhenti setelah lagu ini selesai.");
                     } else {
-                        startSleepTimer(delays[which]);
-                        toast("Musik akan dijeda dalam " + labels[which] + ".");
+                        long fadeOutMs = which == 5 ? 30000L : 0L;
+                        startSleepTimer(delays[which], fadeOutMs, false);
+                        toast(fadeOutMs > 0L
+                                ? "Musik akan dijeda dalam 30 menit dengan fade-out 30 detik."
+                                : "Musik akan dijeda dalam " + labels[which] + ".");
                     }
                 })
                 .setNegativeButton("Batal", null)
                 .show();
     }
 
-    private void startSleepTimer(long delayMs) {
+    private void startSleepTimer(long delayMs, long fadeOutMs, boolean endOfTrack) {
         Intent command = new Intent(this, MusicPlaybackService.class)
                 .setAction(MusicPlaybackService.ACTION_SET_SLEEP_TIMER)
-                .putExtra(MusicPlaybackService.EXTRA_SLEEP_TIMER_DELAY_MS, Math.max(0L, delayMs));
+                .putExtra(MusicPlaybackService.EXTRA_SLEEP_TIMER_DELAY_MS, Math.max(0L, delayMs))
+                .putExtra(MusicPlaybackService.EXTRA_SLEEP_TIMER_FADE_OUT_MS, Math.max(0L, fadeOutMs))
+                .putExtra(MusicPlaybackService.EXTRA_SLEEP_TIMER_END_OF_TRACK, endOfTrack);
         startService(command);
     }
 

@@ -20,7 +20,7 @@ See [Auralys 4.3.1 APK Static Inventory](AURALYS-4.3.1-APK-STATIC-INVENTORY.md) 
 - Apple/Shazam discovery metadata with in-app matching rules.
 - LRCLIB catalogue-first lyrics lookup, per-track manual lyrics, opt-in AI audio recognition/verification, and optional ambient microphone recognition.
 - Equalizer presets, saved band levels, bass boost, environmental reverb, playback speed, and pitch lock.
-- Basic sleep timer, theme/accent selection, font selection, display settings, mini-player, resilient sampled artwork loading, optional salted-PBKDF2 app PIN, optional search history, and JSON backup/restore for app-private preferences.
+- Minute presets, end-of-track stop and fade-out sleep timer, theme/accent selection, font selection, display settings, mini-player, resilient sampled artwork loading, optional salted-PBKDF2 app PIN, optional search history, and JSON backup/restore for app-private preferences.
 - GitHub Actions Android build/emulator QA; Cloudflare Worker handles the existing music recognition/lyrics APIs.
 
 ## Auralys 4.3.1 feature inventory
@@ -31,7 +31,7 @@ Status meanings: **Present** = implemented in the current Auralys branch; **Part
 |---|---|---|---|
 | Core player | Background playback, queue, shuffle/repeat, seek, volume, playback speed | Partial | Native playback and queue exist; persistent queue and advanced queue rules remain |
 | Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb and speed exist; crossfade, skip-silence, AutoEQ and album gapless behavior remain |
-| Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Basic minute presets only |
+| Sleep timer | End-of-track, fade-out, daily/repeating schedules, weekday/weekend schedules | Partial | Minute presets, stop-after-current-track and fade-out are implemented; scheduled alarms, repeat/custom-day rules and timezone-safe rescheduling remain |
 | Library | Songs, albums, artists, playlists, downloaded/cached collections, podcasts | Partial | Music navigation, local library/favorites/playlists, recent-played shelf and 500-track Played history exist; album/artist taxonomy and downloaded collections remain |
 | Playlist tools | CSV/M3U import/export, share, artwork editing, YouTube Music sync, auto playlists | Partial | CSV/M3U import/export works for direct streams and exact metadata matches; playlist sharing, sync and artwork editor remain |
 | Playlist migration | Spotify link parsing and YouTube Music playlist sync; Apple Music-related API strings | Missing | Spotify/YouTube Music paths are indicated; a complete Apple Music playlist-import flow is not proven by the static APK scan. Metadata import must not imply playback rights |
@@ -74,7 +74,7 @@ Status meanings: **Present** = implemented in the current Auralys branch; **Part
 ## Implementation order
 
 1. **Architecture and local data foundations:** app-private library persistence, provider search, audio effects and versioned playback-queue snapshots are now separate components. Next, extract queue UI/actions and navigation state from MainActivity; then continue with deeper library metadata and visual recap stories.
-2. **Playback parity:** exact shuffle-order persistence, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled/end-of-track sleep timers.
+2. **Playback parity:** exact shuffle-order persistence, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled alarms and repeat/custom-day sleep schedules.
 3. **Content:** podcast offline downloads and richer episode-library controls; broadened offline/cache management for authorized sources; multi-provider lyrics, translation/romanization, word timing and lyrics sharing.
 4. **Integrations and Android surfaces:** Last.fm, supported Discord OAuth/RPC, a first-party Listen Together backend, Android Auto, Google Cast, home-screen widgets, recognition tile and optional Dynamic Island-style overlay.
 5. **Provider imports:** Spotify/Apple playlist import and YouTube Music playlist sync only through supported access and without implying commercial playback or offline rights.
