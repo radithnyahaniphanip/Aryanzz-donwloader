@@ -6542,9 +6542,16 @@ public final class MainActivity extends ComponentActivity {
                 long duration = controller == null ? 0L : controller.getDuration();
                 if (duration > 0L && duration != C.TIME_UNSET) {
                     lyricsSeek.setProgress((int) Math.max(0L, Math.min(1000L, position * 1000L / duration)));
-                    durationText.setText(formatDuration(duration));
+                    String durationLabel = formatDuration(duration);
+                    if (!BuildConfig.VELORA_STANDALONE
+                            || !durationLabel.contentEquals(durationText.getText())) {
+                        durationText.setText(durationLabel);
+                    }
                 }
-                elapsed.setText(formatDuration(position));
+                String elapsedLabel = formatDuration(position);
+                if (!BuildConfig.VELORA_STANDALONE || !elapsedLabel.contentEquals(elapsed.getText())) {
+                    elapsed.setText(elapsedLabel);
+                }
                 int active = -1;
                 long latestTime = -1L;
                 for (int i = 0; i < timedLines.size(); i++) {

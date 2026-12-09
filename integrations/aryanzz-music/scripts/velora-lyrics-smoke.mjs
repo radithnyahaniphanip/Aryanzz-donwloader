@@ -22,6 +22,7 @@ assert.match(lookup, /"Sumber lirik nonaktif"/);
 assert.match(main, /request\.task\.cancel\(true\)/);
 assert.match(main, /"Lirik asli · tersinkron"[\s\S]*"Lirik asli · tanpa sinkron"/);
 assert.match(main, /"Cuplikan bertimestamp"/);
+assert.match(main, /!elapsedLabel\.contentEquals\(elapsed\.getText\(\)\)/);
 assert.match(main, /setAccessibilityLiveRegion\(View\.ACCESSIBILITY_LIVE_REGION_POLITE\)/);
 assert.match(source, /Thread\.currentThread\(\)\.isInterrupted\(\)/);
 const auto = section("private void maybeStartAutomaticAiLyrics", "private void continueAiLyricsAfterConsent");
