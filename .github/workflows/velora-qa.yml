@@ -91,7 +91,7 @@ jobs:
           if-no-files-found: error
 
   lyrics-emulator:
-    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-')
+    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-mochy-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 26
