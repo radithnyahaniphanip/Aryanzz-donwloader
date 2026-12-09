@@ -734,6 +734,40 @@ const CURATED_SINTEL_NAMES=new Set(["sintel trailer","sintel official trailer","
  "sintel official trailer blender foundation","official sintel trailer","trailer resmi sintel","trailer sintel"]);
 const CURATED_SINTEL_ID="sintel-official-trailer";
 const CURATED_SINTEL_HEIGHTS=new Map([[480,[854,4372373]],[720,[1280,7608204]],[1080,[1920,14621544]]]);
+const CURATED_EARTHRISE_ID="nasa-earthrise-spacecraft-window-reflection";
+const CURATED_EARTHRISE_NAMES=new Set(["earthrise in 4k spacecraft window reflection clip","earthrise spacecraft window reflection",
+ "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa","klip earthrise nasa","earthrise nasa clip"]);
+const CURATED_EARTHRISE_HEIGHTS=new Map([
+ [360,[640,813907,"2b90d1067d34b846346d1c3d80f933bb3e87e3c2577c51459f875ef179f46b46"]],
+ [720,[1280,2536148,"4337f73f07923cfe0196cc60c683a3f8e99d2472e4d32f4c04d93f55fd846d9e"]],
+ [1080,[1920,4792191,"287feafc73e50bce70572f129e9b00a76a539900e5ad67220e8405e338c0fdb1"]],
+ [2160,[3840,15903698,"a6f601108a2170fcbc04b62a04566e6ae42536e3b8d78d09776c617e41397adb"]]
+]);
+const EARTHRISE_CREDIT="NASA’s Scientific Visualization Studio";
+const EARTHRISE_SOURCE="https://svs.gsfc.nasa.gov/4593/";
+const EARTHRISE_POLICY="https://svs.gsfc.nasa.gov/help/";
+function exactEarthriseVideo(query,kind,source){
+ if(kind!=="video"||source!=="all")return false;
+ const name=query.normalize("NFKC").toLowerCase().replace(/[—–:_-]/g," ").replace(/[()]/g," ").trim().replace(/\s+/g," ");
+ return CURATED_EARTHRISE_NAMES.has(name);
+}
+function normalizeEarthriseManifest(payload){
+ if(payload?.ok!==true||payload.results?.length!==1)return null;
+ const row=payload.results[0];
+ if(row?.id!==CURATED_EARTHRISE_ID||row.originalOnly!==true||row.downloadAuthorized!==true||
+  row.mediaMode!=="video"||row.creator!==EARTHRISE_CREDIT||row.license!=="Public domain (NASA SVS)"||
+  row.licenseUrl!==EARTHRISE_POLICY||row.attributionUrl!==EARTHRISE_SOURCE||row.sourceUrl!==EARTHRISE_SOURCE||
+  row.durationSeconds!==20.033333||!Array.isArray(row.formats)||row.formats.length!==4)return null;
+ const formats=new Map();
+ for(const f of row.formats){
+  const expected=CURATED_EARTHRISE_HEIGHTS.get(f?.height);
+  const href="/api/open-video/file?id="+CURATED_EARTHRISE_ID+"&height="+f?.height;
+  if(!expected||formats.has(f.height)||f.ext!=="mp4"||f.mimeType!=="video/mp4"||f.videoCodec!=="h264"||
+   f.audioCodec!==null||f.audioChannels!==0||f.width!==expected[0]||f.bytes!==expected[1]||f.sha256!==expected[2]||f.downloadUrl!==href)return null;
+  formats.set(f.height,{...f,downloadUrl:href});
+ }
+ return formats;
+}
 let curatedSintelCleanup=null;
 function exactSintelVideo(query,kind,source){
  if(kind!=="video"||source!=="all")return false;
@@ -758,21 +792,21 @@ function normalizeSintelManifest(payload){
  }
  return formats;
 }
-function showSintelOriginals(formats){
+function showSintelOriginals(formats,earthrise=false){
  const inputPanel=$("titleModePanel");
  if(!inputPanel||!formats?.size)return;
  const make=(tag,txt,className)=>{const el=document.createElement(tag);if(txt)el.textContent=txt;if(className)el.className=className;return el;};
  const card=make("section","","v674-image-results ary-curated-sintel");
- card.setAttribute("aria-label","Video MP4 resmi dari Blender Foundation");
- const title=make("h3","Sintel — Official Trailer");
- const intro=make("p","Video asli yang diterbitkan Blender Foundation. Pilih salah satu resolusi sumber; tidak ada konversi atau peningkatan kualitas.","muted");
- const attribution=make("p","© Blender Foundation · ");
- const source=make("a","Sumber resmi");source.href="https://durian.blender.org/download/";
- const credit=make("a","Atribusi Blender Foundation");credit.href="https://durian.blender.org/sharing/";
- const license=make("a","CC BY 3.0");license.href="https://creativecommons.org/licenses/by/3.0/";
+ card.setAttribute("aria-label",earthrise?"Cuplikan MP4 asli NASA SVS tanpa audio":"Video MP4 resmi dari Blender Foundation");
+ const title=make("h3",earthrise?"Earthrise in 4K — Cuplikan Pantulan Jendela Wahana":"Sintel — Official Trailer");
+ const intro=make("p",earthrise?"Cuplikan asli ±20 detik, tanpa audio. Bukan film lengkap. Resolusi mengikuti sumber NASA SVS, tanpa konversi atau peningkatan kualitas.":"Video asli yang diterbitkan Blender Foundation. Pilih salah satu resolusi sumber; tidak ada konversi atau peningkatan kualitas.","muted");
+ const attribution=make("p",earthrise?"NASA’s Scientific Visualization Studio · Ernie Wright (visualisasi) · Tidak ada dukungan atau afiliasi NASA. ":"© Blender Foundation · ");
+ const source=make("a","Sumber resmi");source.href=earthrise?EARTHRISE_SOURCE:"https://durian.blender.org/download/";
+ const credit=make("a",earthrise?"Atribusi NASA SVS":"Atribusi Blender Foundation");credit.href=earthrise?EARTHRISE_SOURCE+"#credits":"https://durian.blender.org/sharing/";
+ const license=make("a",earthrise?"Domain publik (panduan NASA SVS)":"CC BY 3.0");license.href=earthrise?EARTHRISE_POLICY:"https://creativecommons.org/licenses/by/3.0/";
  attribution.append(credit," · ",license," · ",source);
  const label=make("label","Resolusi MP4 asli ");
- const select=make("select","","field");select.setAttribute("aria-label","Resolusi MP4 asli Sintel");
+ const select=make("select","","field");select.setAttribute("aria-label",earthrise?"Resolusi MP4 asli Earthrise":"Resolusi MP4 asli Sintel");
  const prompt=make("option","Pilih resolusi");prompt.value="";prompt.disabled=true;prompt.selected=true;select.append(prompt);
  for(const height of [...formats.keys()].sort((a,b)=>a-b)){
   const f=formats.get(height),size=(f.bytes/1e6).toLocaleString("id-ID",{maximumFractionDigits:1});
@@ -781,7 +815,7 @@ function showSintelOriginals(formats){
  label.append(select);
  const download=make("button","Unduh MP4 asli");download.type="button";download.className="primary";download.disabled=true;
  const status=make("p","","muted");status.setAttribute("role","status");
- const progress=make("progress");progress.hidden=true;progress.setAttribute("aria-label","Progres transfer MP4 asli Sintel");
+ const progress=make("progress");progress.hidden=true;progress.setAttribute("aria-label",earthrise?"Progres transfer MP4 asli Earthrise":"Progres transfer MP4 asli Sintel");
  progress.style.width="100%";
  const cancel=make("button","Batalkan","tag");cancel.type="button";cancel.hidden=true;
  card.append(title,intro,attribution,label,download,cancel,progress,status);
@@ -796,7 +830,7 @@ function showSintelOriginals(formats){
   const ctl=new AbortController();task=ctl;
   const signal=AbortSignal.any([ctl.signal,AbortSignal.timeout(90000)]);
   download.disabled=true;select.disabled=true;cancel.hidden=false;progress.hidden=false;progress.removeAttribute("value");
-  status.textContent="Memeriksa MP4 asli "+f.height+"p dari Blender Foundation…";
+  status.textContent="Memeriksa MP4 asli "+f.height+(earthrise?"p dari NASA SVS…":"p dari Blender Foundation…");
   try{
    const file=new URL(f.downloadUrl,location.origin);
    const response=await fetch(file.href,{cache:"no-store",credentials:"same-origin",redirect:"error",signal});
@@ -836,7 +870,7 @@ function showSintelOriginals(formats){
    if(disposed)return;
    clearBlob();
    blobUrl=URL.createObjectURL(new Blob([buffer],{type:"video/mp4"}));
-   const link=make("a");link.href=blobUrl;link.download="sintel_trailer-"+f.height+"p.mp4";
+   const link=make("a");link.href=blobUrl;link.download=(earthrise?"earthrise-window-reflection-":"sintel_trailer-")+f.height+"p.mp4";
    document.body.append(link);link.click();link.remove();
    revokeTimer=setTimeout(clearBlob,60000);
    status.textContent="MP4 asli "+f.height+"p diserahkan ke Chrome. Lihat daftar Unduhan untuk penyimpanan.";
@@ -867,13 +901,15 @@ async function offerSintelAudio(query,kind,source,requestId,controller){
  }catch{/* Optional original card must never interrupt unrelated results. */}
 }
 async function offerSintelOriginals(query,kind,source,requestId,controller){
- if(!exactSintelVideo(query,kind,source))return;
+ const earthrise=exactEarthriseVideo(query,kind,source);
+ if(!earthrise&&!exactSintelVideo(query,kind,source))return;
  try{
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(4500)]);
   const response=await fetch("/api/open-video/search?q="+encodeURIComponent(query),{cache:"no-store",credentials:"same-origin",signal});
   if(!response.ok)return;
-  const formats=normalizeSintelManifest(await response.json());
-  if(formats&&requestId===searchRequestId&&!signal.aborted)showSintelOriginals(formats);
+  const payload=await response.json();
+  const formats=earthrise?normalizeEarthriseManifest(payload):normalizeSintelManifest(payload);
+  if(formats&&requestId===searchRequestId&&!signal.aborted)showSintelOriginals(formats,earthrise);
  }catch{/* This optional, exact result must never block general results. */}
 }
 

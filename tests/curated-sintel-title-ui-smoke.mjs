@@ -26,6 +26,22 @@ for(const patch of [{height:360},{mimeType:"video/webm"},{bytes:1},{sha256:"bad"
  Object.assign(bad.results[0].formats[0],patch);
  assert.equal(normalize(bad),null);
 }
+const [earthMatches,earthNormalize]=runInNewContext(ui.slice(start,end)+"\n[exactEarthriseVideo,normalizeEarthriseManifest]",{...sandbox});
+const {searchCuratedVideos:lookupEarthrise}=await import("../src/curated-open-video.js");
+const earthPayload=await lookupEarthrise(new Request("https://aryanzz.test/api/open-video/search?q=klip+earthrise+nasa")).json();
+assert.equal(earthMatches("Klip Earthrise NASA","video","all"),true);
+assert.equal(earthMatches("Earthrise NASA Clip","video","all"),true);
+for(const [q,type,platform] of [["Earthrise","video","all"],["Earthrise full movie","video","all"],
+ ["Earthrise NASA Clip","audio","all"],["Earthrise NASA Clip","video","youtube"]])
+ assert.equal(earthMatches(q,type,platform),false);
+assert.deepEqual(Array.from(earthNormalize(earthPayload).keys()),[360,720,1080,2160]);
+for(const patch of [{height:180},{height:480},{height:4320},{audioCodec:"aac"},{audioChannels:2},
+ {bytes:15903699},{sha256:"1".repeat(64)},{downloadUrl:"https://svs.gsfc.nasa.gov/not-the-pinned-file"}]){
+ const bad=structuredClone(earthPayload);
+ Object.assign(bad.results[0].formats[0],patch);
+ assert.equal(earthNormalize(bad),null);
+}
+assert.ok(ui.includes("tanpa audio. Bukan film lengkap.")&&ui.includes("Tidak ada dukungan atau afiliasi NASA."));
 assert.ok(ui.includes('response.headers.get("x-aryanzz-media-verification")!=="sha256-original"'));
 assert.ok(ui.includes('if(digest!==f.sha256)'));
 assert.ok(ui.includes('Math.min(99,Math.floor(offset/f.bytes*100))'));
@@ -33,7 +49,15 @@ assert.ok(ui.includes('URL.revokeObjectURL(blobUrl)'));
 assert.ok(ui.includes('MP4 asli "+f.height+"p diserahkan ke Chrome.'));
 console.log("PASS: curated title/video/selected-scope gating, exactly three pinned variants, source/bytes/hash fence, bounded progress and native handoff contract.");
 
-if(process.env.ARYANZZ_SINTEL_TEST_FILES&&process.env.ARYANZZ_TAP_PLAYWRIGHT){
+const browserScenarios=[
+ {fixture:process.env.ARYANZZ_SINTEL_TEST_FILES, name:"Sintel", query:"Sintel official trailer", invalid:"Sintel full movie",
+  card:"Video MP4 resmi dari Blender Foundation", license:"CC BY 3.0", policy:"https://creativecommons.org/licenses/by/3.0/",
+  prefix:"sintel_trailer-", heights:["480","720","1080"]},
+ {fixture:process.env.ARYANZZ_EARTHRISE_TEST_FILES, name:"Earthrise", query:"Klip Earthrise NASA", invalid:"Earthrise full movie",
+  card:"Cuplikan MP4 asli NASA SVS tanpa audio", license:"Domain publik (panduan NASA SVS)", policy:"https://svs.gsfc.nasa.gov/help/",
+  prefix:"earthrise-window-reflection-", heights:["360","720","1080","2160"]}
+];
+for(const scenario of browserScenarios.filter(item=>item.fixture&&process.env.ARYANZZ_TAP_PLAYWRIGHT)){
  const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT);
  const path=await import("node:path"),fs=await import("node:fs"),os=await import("node:os");
  const {createHash}=await import("node:crypto"),{fileURLToPath}=await import("node:url");
@@ -41,9 +65,9 @@ if(process.env.ARYANZZ_SINTEL_TEST_FILES&&process.env.ARYANZZ_TAP_PLAYWRIGHT){
  const publicRoot=fileURLToPath(new URL("../public/",import.meta.url));
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),"aryanzz-sintel-downloads-"));
  const root="https://fixture.aryanzz.test";
- const actual=(await searchCuratedVideos(new Request(root+"/api/open-video/search?q=Sintel%20official%20trailer")).json()).results[0];
+ const actual=(await searchCuratedVideos(new Request(root+"/api/open-video/search?q="+encodeURIComponent(scenario.query))).json()).results[0];
  for(const proof of actual.formats){
-  const original=fs.readFileSync(path.join(process.env.ARYANZZ_SINTEL_TEST_FILES,"sintel_trailer-"+proof.height+"p.mp4"));
+  const original=fs.readFileSync(path.join(scenario.fixture,scenario.prefix+proof.height+"p.mp4"));
   assert.equal(original.byteLength,proof.bytes);
   assert.equal(createHash("sha256").update(original).digest("hex"),proof.sha256);
  }
@@ -64,7 +88,7 @@ if(process.env.ARYANZZ_SINTEL_TEST_FILES&&process.env.ARYANZZ_TAP_PLAYWRIGHT){
     requests.push(url.pathname+url.search);
     const proof=actual.formats.find(x=>x.downloadUrl===url.pathname+url.search);
     if(!proof||failNext){failNext=false;return route.fulfill({status:502,json:{error:"Synthetic failure"}});}
-    const file=path.join(process.env.ARYANZZ_SINTEL_TEST_FILES,"sintel_trailer-"+proof.height+"p.mp4");
+    const file=path.join(scenario.fixture,scenario.prefix+proof.height+"p.mp4");
     return route.fulfill({path:file,headers:{
      "content-type":"video/mp4","content-length":String(proof.bytes),"x-aryanzz-media-verification":"sha256-original",
      "content-disposition":'attachment; filename="'+path.basename(file)+'"'
@@ -78,30 +102,30 @@ if(process.env.ARYANZZ_SINTEL_TEST_FILES&&process.env.ARYANZZ_TAP_PLAYWRIGHT){
   await page.evaluate(async()=>{await window.aryanzzAuthReady;});
   if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
   await page.locator("#downloadTitleMode").tap();
-  await page.locator("#titleSearch").fill("Sintel full movie");
+  await page.locator("#titleSearch").fill(scenario.invalid);
   await page.locator("#titleSearchBtn").tap();
   await page.waitForFunction(()=>!document.getElementById("titleSearchBtn").disabled);
   assert.equal(curatedSearches,0);
   const searchField=page.locator("#titleSearch");
   await searchField.press("End");
-  for(let i=0;i<"Sintel full movie".length;i++)await searchField.press("Backspace");
-  await searchField.fill("Sintel official trailer");
-  assert.equal(await searchField.inputValue(),"Sintel official trailer");
+  for(let i=0;i<scenario.invalid.length;i++)await searchField.press("Backspace");
+  await searchField.fill(scenario.query);
+  assert.equal(await searchField.inputValue(),scenario.query);
   await page.locator("#titleSearchBtn").tap();
-  const card=page.getByRole("region",{name:"Video MP4 resmi dari Blender Foundation"});
+  const card=page.getByRole("region",{name:scenario.card});
   await card.waitFor({state:"visible"});
   assert.equal(curatedSearches,1);
   assert.equal(requests.length,0,"Showing manifest choices must not fetch bytes");
-  assert.equal(await card.getByRole("link",{name:"CC BY 3.0"}).getAttribute("href"),"https://creativecommons.org/licenses/by/3.0/");
-  const select=card.getByRole("combobox",{name:"Resolusi MP4 asli Sintel"});
-  assert.deepEqual(await select.locator("option").evaluateAll(rows=>rows.map(x=>x.value)),["","480","720","1080"]);
+  assert.equal(await card.getByRole("link",{name:scenario.license}).getAttribute("href"),scenario.policy);
+  const select=card.getByRole("combobox",{name:"Resolusi MP4 asli "+scenario.name});
+  assert.deepEqual(await select.locator("option").evaluateAll(rows=>rows.map(x=>x.value)),["",...scenario.heights]);
   for(const proof of actual.formats){
    await select.selectOption(String(proof.height));
    const downloadEvent=page.waitForEvent("download");
    await card.getByRole("button",{name:"Unduh MP4 asli"}).tap();
    const download=await downloadEvent;
    assert.equal(await download.failure(),null);
-   const name="sintel_trailer-"+proof.height+"p.mp4";
+   const name=scenario.prefix+proof.height+"p.mp4";
    assert.equal(download.suggestedFilename(),name);
    const saved=path.join(tmp,name);
    await download.saveAs(saved);
@@ -115,9 +139,9 @@ if(process.env.ARYANZZ_SINTEL_TEST_FILES&&process.env.ARYANZZ_TAP_PLAYWRIGHT){
   assert.equal(context.pages().length,1,"No alternate browser tab");
   failNext=true;
   let downloadsAfterFailure=0;page.on("download",()=>downloadsAfterFailure++);
-  await select.selectOption("480");await card.getByRole("button",{name:"Unduh MP4 asli"}).tap();
+  await select.selectOption(scenario.heights[0]);await card.getByRole("button",{name:"Unduh MP4 asli"}).tap();
   await page.waitForFunction(()=>document.querySelector(".ary-curated-sintel [role=status]")?.textContent.includes("Tidak ada unduhan pengganti"));
-  assert.equal(downloadsAfterFailure,0);assert.equal(requests.length,4);
+  assert.equal(downloadsAfterFailure,0);assert.equal(requests.length,actual.formats.length+1);
   assert.equal(page.url(),root+"/");
   console.log("PASS Chromium native handoff suppresses 502 output without alternate quality or redirect");
  }finally{await browser.close();fs.rmSync(tmp,{recursive:true,force:true});}
