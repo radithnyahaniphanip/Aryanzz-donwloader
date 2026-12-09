@@ -2218,66 +2218,126 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 <script src="/music-finder-players.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer id="aryTitleController"></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>
 <div id="aryAuthGate" class="ary-auth-gate" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
- <div class="ary-auth-shell">
-  <div class="ary-auth-brand"><span class="ary-auth-logo" aria-hidden="true"><img src="/favicon.svg?v=aryanzz-mark-20261128-2" alt="" decoding="async"></span><div><b>Aryanzz</b><small>RUANG KREATIF</small></div><span class="ary-auth-free">V2 · ACCOUNT</span><button id="aryAuthClose" class="ary-auth-close" type="button" aria-label="Tutup jendela akun">×</button></div>
-  <div class="ary-auth-intro"><span>AKUN ARYANZZ</span><h1 id="aryAuthTitle">Masuk atau daftar ARYANZZ</h1></div>
-  <div class="ary-auth-tabs" id="aryAuthTabs"><button type="button" data-auth-mode="register">Daftar akun</button><button type="button" class="active" data-auth-mode="login">Masuk</button></div>
-  <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
-   <label>Nama lengkap<input id="aryRegName" name="fullName" type="text" maxlength="80" autocomplete="off" placeholder="Nama lengkap kamu" required></label>
-   <label id="aryRegAssignedIdWrap">ID ARYANZZ untuk login<input id="aryRegAssignedId" name="username" type="text" autocomplete="section-ary-register username" readonly placeholder="Menyiapkan ID otomatis…" aria-label="ID ARYANZZ yang dipakai untuk masuk"></label>
-   <label>Password<div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div></label>
-   <label>Konfirmasi password<div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
-   <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryStrengthBar"></i></div><b id="aryStrengthLabel">Kekuatan password: belum diisi</b></div>
-   <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun aman · ID + password · tanpa OTP</small>
-   <button class="ary-auth-submit" type="submit" id="aryRegisterSubmit">Buat akun ARYANZZ</button>
-  </form>
-  <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
-   <label>ID ARYANZZ (akun lama juga dapat memakai email/nomor)<input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="ARY-XXXXXXXXXX, email, atau +628..." required></label>
-   <label>Password<div class="ary-auth-password"><input id="aryLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Password akun" required><button type="button" id="aryLoginEye" aria-label="Lihat password">◉</button></div></label>
-   <div id="aryLoginCaptchaPanel" class="ary-auth-captcha-panel" hidden>
-    <div class="ary-auth-captcha-label">Verifikasi keamanan sebelum masuk</div>
-    <div id="aryLoginCaptcha" class="ary-auth-captcha" aria-live="polite"></div>
-    <p id="aryLoginCaptchaStatus" class="ary-auth-step-note" role="status">Memeriksa kesiapan CAPTCHA…</p>
-    <button id="aryLoginCaptchaRetry" class="ary-auth-link" type="button">Muat ulang CAPTCHA</button>
-    <a id="aryLoginCaptchaHelp" class="ary-auth-link ary-auth-captcha-help" href="https://browser-compat.turnstile.workers.dev/" target="_blank" rel="noopener noreferrer" hidden>Cek koneksi & kompatibilitas Cloudflare</a>
+ <div class="ary-auth-shell ary-auth-layout">
+  <aside class="ary-auth-aside">
+   <div class="ary-auth-brand">
+    <span class="ary-auth-logo" aria-hidden="true"><img src="/favicon.svg?v=aryanzz-mark-20261128-2" alt="" decoding="async"></span>
+    <div><b>ARYANZZ</b><small>ACCOUNT CENTER</small></div>
+    <span class="ary-auth-free">SERVER SYNC</span>
+    <button id="aryAuthClose" class="ary-auth-close" type="button" aria-label="Tutup jendela akun">×</button>
    </div>
-   <button class="ary-auth-submit" type="submit" id="aryLoginSubmit">Masuk ke ARYANZZ</button>
-   <button class="ary-auth-secondary" type="button" id="aryLegacyMigrate" hidden>Kirim kode migrasi akun lama</button>
-   <div class="ary-auth-inline-actions"><button class="ary-auth-link" type="button" id="aryForgotPassword">Lupa password?</button></div>
-  </form>
-  <form id="aryResetStartForm" class="ary-auth-form" hidden autocomplete="off">
-   <p class="ary-auth-step-note">Tenang, kami bantu kamu mendapatkan kembali akses akun ARYANZZ.</p>
-   <label>Email terdaftar atau ID ARYANZZ<input id="aryResetEmail" type="text" inputmode="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ARY-XXXXXXXXXX atau nama@gmail.com" aria-describedby="aryResetEmailHint" required></label><p class="ary-auth-step-note" id="aryResetEmailHint">Akun yang dibuat tanpa email: gunakan ID ARYANZZ pada browser/perangkat asal yang sama. Akun dengan email: gunakan email terdaftar. ID pengunjung yang belum diaktifkan belum memiliki password.</p>
-   <div id="aryResetCheckPanel" class="ary-reset-check-panel" hidden>
-    <div class="ary-reset-check-heading"><b id="aryResetProgressText">Memeriksa email kamu…</b><strong id="aryResetProgressPercent">0%</strong></div>
-    <div class="ary-reset-progress-track"><i id="aryResetProgressFill"></i></div>
-    <div id="aryResetProgressResult" class="ary-reset-check-result" hidden><span>✓</span><div><b>Verifikasi berhasil</b><small>Email, ID ARYANZZ, dan perangkat terdaftar cocok.</small></div></div>
+   <div class="ary-auth-aside-copy">
+    <span class="ary-auth-aside-kicker">ONE ACCOUNT · ONE ID</span>
+    <h2>Akses akun dan karya kamu, dalam satu tempat.</h2>
+    <p>Buat akun sekali. Identitas, profil, dan status Membership tersimpan di server ARYANZZ.</p>
+    <div class="ary-auth-benefits">
+     <div class="ary-auth-benefit"><span>01</span><div><b>Akun tersimpan di server</b><small>Bukan hanya data lokal di browser.</small></div></div>
+     <div class="ary-auth-benefit"><span>02</span><div><b>Login lintas perangkat</b><small>Gunakan ID ARYANZZ dan password.</small></div></div>
+     <div class="ary-auth-benefit"><span>03</span><div><b>Satu identitas aplikasi</b><small>Profil dan Membership mengikuti akun yang sama.</small></div></div>
+    </div>
    </div>
-   <div id="aryResetPasswordStage" class="ary-reset-password-stage" hidden>
-    <p class="ary-auth-step-note">Buat password baru untuk akunmu.</p>
-    <label>Password baru<div class="ary-auth-password"><input id="aryResetPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required disabled><button type="button" id="aryResetEye" aria-label="Lihat password baru">◉</button></div></label>
-    <label>Ulangi password baru<div class="ary-auth-password"><input id="aryResetPasswordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password baru" required disabled><button type="button" id="aryResetConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
-    <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryResetStrengthBar"></i></div><b id="aryResetStrengthLabel">Kekuatan password: belum diisi</b></div>
+   <div class="ary-auth-aside-foot"><span aria-hidden="true"></span> Cloudflare D1 · Server-side account storage</div>
+  </aside>
+  <main class="ary-auth-main">
+   <div class="ary-auth-main-inner">
+    <div id="aryAuthIntro" class="ary-auth-intro">
+     <span>AKUN ARYANZZ</span>
+     <h1 id="aryAuthTitle">Masuk ke ARYANZZ</h1>
+     <p>Daftar dengan nama dan password. ID ARYANZZ dibuat otomatis dan disimpan di server.</p>
+    </div>
+    <div class="ary-auth-tabs" id="aryAuthTabs" role="tablist" aria-label="Pilih akses akun">
+     <button type="button" data-auth-mode="login" class="active" role="tab" aria-selected="true" aria-controls="aryLoginForm">Masuk</button>
+     <button type="button" data-auth-mode="register" role="tab" aria-selected="false" aria-controls="aryRegisterForm">Buat akun</button>
+    </div>
+    <form id="aryRegisterForm" class="ary-auth-form" hidden autocomplete="on">
+     <div class="ary-auth-form-heading"><b>Buat akun baru</b><small>Semua pengguna dapat mendaftar. Akun baru disimpan ke database server.</small></div>
+     <label for="aryRegName">Nama lengkap
+      <input id="aryRegName" name="fullName" type="text" maxlength="80" autocomplete="name" placeholder="Masukkan nama lengkap" required>
+     </label>
+     <label id="aryRegAssignedIdWrap" for="aryRegAssignedId">ID ARYANZZ kamu
+      <div class="ary-auth-id-field"><input id="aryRegAssignedId" name="username" type="text" autocomplete="off" readonly placeholder="Menyiapkan ID otomatis…" aria-label="ID ARYANZZ yang dipakai untuk masuk"><span>OTOMATIS</span></div>
+      <small>ID ini menjadi identitas login. Simpan setelah akun berhasil dibuat.</small>
+     </label>
+     <label for="aryRegPassword">Password
+      <div class="ary-auth-password"><input id="aryRegPassword" name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryRegEye" aria-label="Lihat password">◉</button></div>
+     </label>
+     <label for="aryRegPasswordConfirm">Konfirmasi password
+      <div class="ary-auth-password"><input id="aryRegPasswordConfirm" name="passwordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password" required><button type="button" id="aryRegConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div>
+     </label>
+     <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryStrengthBar"></i></div><b id="aryStrengthLabel">Kekuatan password: belum diisi</b></div>
+     <small id="aryAuthModeHint" class="ary-auth-mode-hint" hidden>Akun aman · ID + password · tanpa OTP</small>
+     <button class="ary-auth-submit" type="submit" id="aryRegisterSubmit">Buat akun ARYANZZ</button>
+     <p class="ary-auth-form-foot">Pendaftaran terbuka untuk pengguna umum. Tidak perlu persetujuan administrator.</p>
+    </form>
+    <form id="aryLoginForm" class="ary-auth-form" autocomplete="on">
+     <div class="ary-auth-form-heading"><b>Selamat datang kembali</b><small>Masuk untuk menyambungkan akun dan data aplikasi kamu.</small></div>
+     <label for="aryLoginIdentifier">ID ARYANZZ atau email akun lama
+      <input id="aryLoginIdentifier" name="identifier" type="text" maxlength="254" autocomplete="username" placeholder="ARY-XXXXXXXXXX atau email" required>
+     </label>
+     <label for="aryLoginPassword">Password
+      <div class="ary-auth-password"><input id="aryLoginPassword" name="password" type="password" autocomplete="current-password" placeholder="Masukkan password akun" required><button type="button" id="aryLoginEye" aria-label="Lihat password">◉</button></div>
+     </label>
+     <div id="aryLoginCaptchaPanel" class="ary-auth-captcha-panel" hidden>
+      <div class="ary-auth-captcha-label">Verifikasi keamanan sebelum masuk</div>
+      <div id="aryLoginCaptcha" class="ary-auth-captcha" aria-live="polite"></div>
+      <p id="aryLoginCaptchaStatus" class="ary-auth-step-note" role="status">Memeriksa kesiapan CAPTCHA…</p>
+      <button id="aryLoginCaptchaRetry" class="ary-auth-link" type="button">Muat ulang CAPTCHA</button>
+      <a id="aryLoginCaptchaHelp" class="ary-auth-link ary-auth-captcha-help" href="https://browser-compat.turnstile.workers.dev/" target="_blank" rel="noopener noreferrer" hidden>Cek koneksi & kompatibilitas Cloudflare</a>
+     </div>
+     <button class="ary-auth-submit" type="submit" id="aryLoginSubmit">Masuk ke ARYANZZ</button>
+     <button class="ary-auth-secondary" type="button" id="aryLegacyMigrate" hidden>Kirim kode migrasi akun lama</button>
+     <div class="ary-auth-inline-actions"><button class="ary-auth-link" type="button" id="aryForgotPassword">Lupa password?</button><button class="ary-auth-link" type="button" data-auth-mode="register">Belum punya akun? Daftar</button></div>
+    </form>
+    <form id="aryResetStartForm" class="ary-auth-form" hidden autocomplete="off">
+     <div class="ary-auth-form-heading"><b>Pulihkan akses akun</b><small>Verifikasi identitas akun sebelum mengganti password.</small></div>
+     <p class="ary-auth-step-note">Akun tanpa email terdaftar harus dipulihkan dari browser/perangkat asal yang sudah dikenali.</p>
+     <label for="aryResetEmail">Email terdaftar atau ID ARYANZZ
+      <input id="aryResetEmail" type="text" inputmode="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ARY-XXXXXXXXXX atau email" aria-describedby="aryResetEmailHint" required>
+     </label>
+     <p class="ary-auth-step-note" id="aryResetEmailHint">Akun yang dibuat tanpa email: gunakan ID ARYANZZ pada browser/perangkat asal yang sama. ID pengunjung yang belum diaktifkan belum memiliki password.</p>
+     <div id="aryResetCheckPanel" class="ary-reset-check-panel" hidden>
+      <div class="ary-reset-check-heading"><b id="aryResetProgressText">Memeriksa akun kamu…</b><strong id="aryResetProgressPercent">0%</strong></div>
+      <div class="ary-reset-progress-track"><i id="aryResetProgressFill"></i></div>
+      <div id="aryResetProgressResult" class="ary-reset-check-result" hidden><span>✓</span><div><b>Verifikasi berhasil</b><small>Email, ID ARYANZZ, dan perangkat terdaftar cocok.</small></div></div>
+     </div>
+     <div id="aryResetPasswordStage" class="ary-reset-password-stage" hidden>
+      <p class="ary-auth-step-note">Buat password baru untuk akunmu.</p>
+      <label for="aryResetPassword">Password baru
+       <div class="ary-auth-password"><input id="aryResetPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required disabled><button type="button" id="aryResetEye" aria-label="Lihat password baru">◉</button></div>
+      </label>
+      <label for="aryResetPasswordConfirm">Ulangi password baru
+       <div class="ary-auth-password"><input id="aryResetPasswordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password baru" required disabled><button type="button" id="aryResetConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div>
+      </label>
+      <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryResetStrengthBar"></i></div><b id="aryResetStrengthLabel">Kekuatan password: belum diisi</b></div>
+     </div>
+     <button class="ary-auth-submit" type="submit" id="aryResetStartSubmit">Periksa ID/email dan perangkat</button>
+     <button class="ary-auth-link" type="button" id="aryBackToLogin">Kembali ke login</button>
+    </form>
+    <form id="aryLegacyVerifyForm" class="ary-auth-form" hidden autocomplete="one-time-code">
+     <div class="ary-auth-form-heading"><b>Pindahkan akun lama</b><small>Data dan ID lama akan dipertahankan.</small></div>
+     <p class="ary-auth-step-note">Kode untuk memindahkan akun lama dikirim ke <b id="aryLegacyVerifyEmail"></b>.</p>
+     <label for="aryLegacyCode">Kode verifikasi email
+      <input id="aryLegacyCode" class="ary-auth-verify-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required>
+     </label>
+     <button class="ary-auth-submit" type="submit" id="aryLegacyVerifySubmit">Verifikasi & pindahkan akun</button>
+     <button class="ary-auth-link" type="button" id="aryBackToLoginFromLegacy">Kembali ke login</button>
+    </form>
+    <form id="aryResetVerifyForm" class="ary-auth-form" hidden autocomplete="off">
+     <div id="aryResetVerified" class="ary-reset-verified"><span>✓</span><div><b>Verifikasi berhasil</b><small>Email berhasil diverifikasi. Buat password baru untuk akunmu.</small></div></div>
+     <label for="aryLegacyResetPassword">Password baru
+      <div class="ary-auth-password"><input id="aryLegacyResetPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryLegacyResetEye" aria-label="Lihat password baru">◉</button></div>
+     </label>
+     <label for="aryLegacyResetPasswordConfirm">Ulangi password baru
+      <div class="ary-auth-password"><input id="aryLegacyResetPasswordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password baru" required><button type="button" id="aryLegacyResetConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div>
+     </label>
+     <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryLegacyResetStrengthBar"></i></div><b id="aryLegacyResetStrengthLabel">Kekuatan password: belum diisi</b></div>
+     <button class="ary-auth-submit" type="submit" id="aryResetVerifySubmit">Simpan password baru</button>
+    </form>
+    <p id="aryAuthMessage" class="ary-auth-message" role="status" aria-live="polite"></p>
+    <p id="aryAuthFoot" class="ary-auth-foot" hidden></p>
+    <div class="ary-auth-main-foot">Akses akun dilindungi sesi server dan pemeriksaan keamanan.</div>
    </div>
-   <button class="ary-auth-submit" type="submit" id="aryResetStartSubmit">Periksa ID/email dan perangkat</button>
-   <button class="ary-auth-link" type="button" id="aryBackToLogin">Kembali ke login</button>
-  </form>
-  
-  <form id="aryLegacyVerifyForm" class="ary-auth-form" hidden autocomplete="one-time-code">
-   <p class="ary-auth-step-note">Kode untuk memindahkan akun lama dikirim ke <b id="aryLegacyVerifyEmail"></b>. ID dan password lama tetap dipertahankan.</p>
-   <label>Kode verifikasi email<input id="aryLegacyCode" class="ary-auth-verify-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="000000" required></label>
-   <button class="ary-auth-submit" type="submit" id="aryLegacyVerifySubmit">Verifikasi & pindahkan akun</button>
-   <button class="ary-auth-link" type="button" id="aryBackToLoginFromLegacy">Kembali ke login</button>
-  </form>
-  <form id="aryResetVerifyForm" class="ary-auth-form" hidden autocomplete="off">
-   <div id="aryResetVerified" class="ary-reset-verified"><span>✓</span><div><b>Verifikasi berhasil</b><small>Email berhasil diverifikasi. Buat password baru untuk akunmu.</small></div></div>
-   <label>Password baru<div class="ary-auth-password"><input id="aryLegacyResetPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Minimal 12 karakter" required><button type="button" id="aryLegacyResetEye" aria-label="Lihat password baru">◉</button></div></label>
-   <label>Ulangi password baru<div class="ary-auth-password"><input id="aryLegacyResetPasswordConfirm" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="Ulangi password baru" required><button type="button" id="aryLegacyResetConfirmEye" aria-label="Lihat konfirmasi password">◉</button></div></label>
-   <div class="ary-auth-strength"><div class="ary-auth-strength-track"><i id="aryLegacyResetStrengthBar"></i></div><b id="aryLegacyResetStrengthLabel">Kekuatan password: belum diisi</b></div>
-   <button class="ary-auth-submit" type="submit" id="aryResetVerifySubmit">Simpan password baru</button>
-  </form>
-  <p id="aryAuthMessage" class="ary-auth-message" role="status" aria-live="polite"></p>
-  <p id="aryAuthFoot" class="ary-auth-foot" hidden></p>
+  </main>
  </div>
 </div>
 
