@@ -1470,8 +1470,8 @@ public final class MainActivity extends ComponentActivity {
             }
         }
 
-        TextView onlineHeading = serifText("Audio yang bisa diputar di " + APP_BRAND, 19, TEXT, true);
-        if (BuildConfig.VELORA_STANDALONE) onlineHeading.setText("Audio yang bisa diputar di Velora");
+        TextView onlineHeading = serifText("Hasil pencarian musik di " + APP_BRAND, 19, TEXT, true);
+        if (BuildConfig.VELORA_STANDALONE) onlineHeading.setText("Hasil pencarian musik di Velora");
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(16), 0, dp(2));
         view.addView(onlineHeading);
@@ -1486,7 +1486,7 @@ public final class MainActivity extends ComponentActivity {
         }
         if (!displayResults.isEmpty()) {
             addSection(view, openCatalogOnly ? "Hasil berlisensi terbuka"
-                    : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
+                    : searchDiscoveryMode ? "Audio dari penjelajahan genre" : "Audio yang bisa diputar", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
         if (!metadataResults.isEmpty()) {
