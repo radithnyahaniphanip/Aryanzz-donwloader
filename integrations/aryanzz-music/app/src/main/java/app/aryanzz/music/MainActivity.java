@@ -2941,6 +2941,7 @@ public final class MainActivity extends ComponentActivity {
         checked[3 + providers.size()] = lyricsWordHighlightEnabled;
 
         new AlertDialog.Builder(this).setTitle("Tampilan & Sumber Lirik")
+                .setMessage("Provider yang aktif menerima metadata lagu yang diperlukan untuk pencarian (judul, artis, dan bila relevan album/durasi). Nonaktifkan sumber yang tidak ingin digunakan.")
                 .setMultiChoiceItems(options, checked, (dialog, which, enabled) -> {
                     if (which == 0) lyricsAutoScroll = enabled;
                     else if (which == 1) lyricsTapToSeek = enabled;
