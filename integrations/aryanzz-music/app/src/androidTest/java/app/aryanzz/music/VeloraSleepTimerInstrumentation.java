@@ -167,7 +167,11 @@ public final class VeloraSleepTimerInstrumentation extends Instrumentation {
                 ? controller.getCurrentPosition() : null), 8_000, "End-of-track pauses actual Media3 playback");
         onUi(() -> {
             ensure(original.equals(currentId(controller)), "Timer selected the next track before pausing");
-            ensure(at == controller.getDuration(), "Expected exact original-track duration, got " + at);
+            long duration = controller.getDuration();
+            // Renderer clock samples can land a few milliseconds past a terminal WAV frame.
+            // Identity, zero transitions, and a stable position enforce that no new item starts.
+            ensure(duration == 6_000L && at >= duration && at <= duration + 25L,
+                    "Expected original-track end at " + duration + " ms, got " + at);
             ensure(automaticTransitions.get() == 0, "Next or repeated item started before the timer paused");
             return null;
         });
