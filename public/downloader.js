@@ -3572,32 +3572,39 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
   }
   installMediaViewer();
   function init() {
-    refreshBackendStatus();
     const button = $("analyze");
     const input = $("url");
-    if (!button || !input) return;
-    button.addEventListener("click", event => {
-      const raw = input.value.trim();
-      const url = normalizeMediaInput(raw);
-      if (!url) {
+    if (button && input) {
+      const analyze = raw => {
+        const url = normalizeMediaInput(raw.trim());
+        if (!url) {
+          const out = $("downloadResult");
+          if (out) {
+            out.hidden = false;
+            out.replaceChildren(make("b", "", "URL tidak valid"), make("p", "warning", "Masukkan tautan HTTP atau HTTPS yang benar."));
+          }
+          return;
+        }
+        checkLink(url, button);
+      };
+      const pending = button.aryanzzTakePendingAnalysis?.();
+      delete button.aryanzzTakePendingAnalysis;
+      button.addEventListener("click", event => {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const out = $("downloadResult");
-        out.hidden = false;
-        out.replaceChildren(make("b", "", "URL tidak valid"), make("p", "warning", "Masukkan tautan HTTP atau HTTPS yang benar."));
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      checkLink(url, button);
-    }, true);
-    input.addEventListener("keydown", event => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        button.click();
-      }
-    }, true);
+        analyze(input.value);
+      }, true);
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          button.click();
+        }
+      }, true);
+      if (pending) analyze(pending.value);
+    }
+    refreshBackendStatus();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, {once:true});
+  if (document.readyState === "loading" && !$("downloadResult")) document.addEventListener("DOMContentLoaded", init, {once:true});
   else init();
 })();
