@@ -45,7 +45,7 @@ try {
   const body = d.locator("canvas");
   const draw = d.getByRole("button", { name: "Buat pratinjau" });
   await draw.tap();
-  assert.match(await d.getByRole("status").textContent(), /Tulis ide/);
+  assert.match(await d.locator("[data-status]").textContent(), /Tulis ide/);
   await idea.fill("2D bintang ungu geser ke kiri selama 8 detik");
   assert.equal(await idea.evaluate(n => getComputedStyle(n).userSelect), "text");
   assert.equal(await idea.evaluate(n => n.dispatchEvent(new Event("copy", { bubbles:true, cancelable:true }))), true);
@@ -91,11 +91,11 @@ try {
   const ref = d.locator("input[type=file]");
   await ref.setInputFiles({ name:"bukan-video.svg", mimeType:"image/svg+xml", buffer:Buffer.from("<svg/>") });
   assert.equal(await video.isVisible(), false);
-  assert.match(await d.getByRole("status").textContent(), /Tidak ada file yang dikirim/);
+  assert.match(await d.locator("[data-status]").textContent(), /Tidak ada file yang dikirim/);
   await ref.setInputFiles({ name:"referensi.webm", mimeType:"video/webm", buffer:Buffer.from(clipBytes) });
   await p.waitForFunction(() => document.querySelector("#shiroMotion video").readyState >= 1);
   assert.match(await video.getAttribute("src"), /^blob:/);
-  assert.match(await d.getByRole("status").textContent(), /belum dianalisis/);
+  assert.match(await d.locator("[data-status]").textContent(), /belum dianalisis/);
   await d.getByRole("button", { name: "Isi chat untuk minta storyboard" }).tap();
   assert.equal(await d.isVisible(), false);
   const prompt = await p.locator("#aryAiPrompt").inputValue();
