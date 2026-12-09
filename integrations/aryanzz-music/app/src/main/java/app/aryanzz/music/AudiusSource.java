@@ -22,7 +22,7 @@ import java.util.List;
  * rules before they can be queued or played.
  */
 public final class AudiusSource {
-    private static final String TAG = "ARYANZZMusic";
+    private static final String TAG = "Auralys";
     private static final int MAX_RESPONSE_CHARS = 2_000_000;
     private static final int CONNECT_TIMEOUT_MS = 12_000;
     private static final int READ_TIMEOUT_MS = 18_000;
@@ -37,7 +37,7 @@ public final class AudiusSource {
 
     public static List<MusicTrack> fetch(String path) {
         String separator = path.contains("?") ? "&" : "?";
-        String suffix = separator + "app_name=ARYANZZMusic";
+        String suffix = separator + "app_name=Auralys";
         Exception lastError = null;
 
         for (String host : DISCOVERY_HOSTS) {
@@ -113,7 +113,7 @@ public final class AudiusSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json,text/plain,*/*");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0");
 
         try (InputStream input = connection.getInputStream();
              BufferedReader reader = new BufferedReader(

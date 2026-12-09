@@ -201,7 +201,7 @@ public final class LyricsSource {
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("Lrclib-Client", "ARYANZZ-Music/2.2");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.2 (catalog lyrics)");
+        connection.setRequestProperty("User-Agent", "Auralys/2.2 (catalog lyrics)");
         try {
             int status = connection.getResponseCode();
             if (status == 404) return null;
@@ -710,7 +710,7 @@ public final class LyricsSource {
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("X-Zemer-Lyrics-Client", "2");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.2 (Zemer lyrics)");
+        connection.setRequestProperty("User-Agent", "Auralys/2.2 (Zemer lyrics)");
         try {
             int status = connection.getResponseCode();
             if (status == 404 || status == 204) return null;
@@ -1373,7 +1373,7 @@ public final class LyricsSource {
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept",
                 "application/json, application/ttml+xml, text/plain, text/html;q=0.9, */*;q=0.8");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.2 (lyrics lookup)");
+        connection.setRequestProperty("User-Agent", "Auralys/2.2 (lyrics lookup)");
         try {
             int status = connection.getResponseCode();
             if (status == 404 || status == 204) return null;
@@ -1566,7 +1566,7 @@ public final class LyricsSource {
         connection.setFixedLengthStreamingMode(audioWav.length);
         connection.setRequestProperty("Content-Type", "audio/wav");
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.1 (AI Lyrics)");
+        connection.setRequestProperty("User-Agent", "Auralys/2.1 (AI Lyrics)");
         try {
             try (java.io.OutputStream output = connection.getOutputStream()) {
                 output.write(audioWav);

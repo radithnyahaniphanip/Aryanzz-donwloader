@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const base = "https://api.audius.co/v1";
-const appName = "ARYANZZMusic";
+const appName = "Auralys";
 
 async function requestWithRetry(url, options = {}) {
   let lastError;

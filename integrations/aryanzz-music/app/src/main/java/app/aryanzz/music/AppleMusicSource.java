@@ -37,7 +37,7 @@ public final class AppleMusicSource {
         connection.setReadTimeout(15000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0");
         try {
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) {
@@ -85,7 +85,7 @@ public final class AppleMusicSource {
         connection.setReadTimeout(15000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0");
         try {
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) {

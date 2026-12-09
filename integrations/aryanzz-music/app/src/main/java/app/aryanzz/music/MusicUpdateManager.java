@@ -59,7 +59,7 @@ public final class MusicUpdateManager {
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
         connection.setRequestProperty("Accept", "application/vnd.github+json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic-Android-Updater/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
         try {
             int status = connection.getResponseCode();
             if (status != 200) {
@@ -137,7 +137,7 @@ public final class MusicUpdateManager {
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic-Android-Updater/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
         try {
             if (connection.getResponseCode() != 200) {
                 throw new IOException("Manifest pembaruan tidak tersedia.");
@@ -167,7 +167,7 @@ public final class MusicUpdateManager {
         connection.setReadTimeout(60000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic-Android-Updater/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         long total = 0L;
         try {
@@ -212,7 +212,7 @@ public final class MusicUpdateManager {
                 || !context.getPackageName().equals(downloaded.packageName)
                 || downloaded.versionCode != expectedVersion) {
             apk.delete();
-            throw new IOException("APK bukan pembaruan ARYANZZ Music yang sesuai.");
+            throw new IOException("APK bukan pembaruan Auralys yang sesuai.");
         }
         Set<String> downloadedSigners = signerSet(downloaded);
         Set<String> installedSigners = signerSet(installed);

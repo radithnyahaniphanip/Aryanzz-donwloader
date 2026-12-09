@@ -236,7 +236,7 @@ public final class WikimediaSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0 (Android; https://aryanzz-donwloader.aryanz.workers.dev)");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0 (Android; https://aryanzz-donwloader.aryanz.workers.dev)");
         try {
             int status = connection.getResponseCode();
             if (status == 429) {

@@ -326,7 +326,7 @@ assert.ok(main.includes("return AudiusSource.fetch(path)"),
   "MainActivity must delegate Audius discovery to the provider adapter.");
 assert.ok(audius.includes("https://api.audius.co/v1")
   && audius.includes("https://discoveryprovider.audius.co/v1")
-  && audius.includes("app_name=ARYANZZMusic")
+  && audius.includes("app_name=Auralys")
   && audius.includes("MAX_RESPONSE_CHARS = 2_000_000")
   && audius.includes("is_streamable")
   && audius.includes("is_downloadable")
@@ -386,7 +386,7 @@ assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
 assert.ok(main.includes("completedSources[0] >= 8"));
 assert.ok(main.includes("completedSources[0] >= 8 && searchResults.isEmpty()"));
-assert.ok(main.includes("Audio yang bisa diputar di ARYANZZ"));
+assert.ok(main.includes("Audio yang bisa diputar di Auralys"));
 assert.ok(main.includes("addSearchGenreChips(view)"));
 assert.ok(main.includes('{"Pop Indonesia", "pop Indonesia"}')
   && main.includes('{"Lagu Viral Indonesia", "lagu Indonesia viral"}')
@@ -462,8 +462,8 @@ assert.ok(main.includes("completedSources.incrementAndGet() >= 3"));
 assert.ok(!main.includes("YouTubeMusicSource.trending()"));
 assert.ok(!main.includes('serifText("Album & playlist"'));
 assert.ok(main.includes("Mencari audio yang bisa diputar dan versi DJ/remix…"));
-assert.ok(main.includes("Mencari stream audio yang cocok di dalam ARYANZZ"));
-assert.ok(main.includes("Stream audio yang sah untuk lagu ini belum ditemukan di sumber ARYANZZ."));
+assert.ok(main.includes("Mencari stream audio yang cocok di dalam Auralys"));
+assert.ok(main.includes("Stream audio yang sah untuk lagu ini belum ditemukan di sumber Auralys."));
 assert.ok(!main.includes("InAppOfficialPlayerActivity"));
 assert.ok(main.includes("MusicArtwork.create(track, 384)"));
 assert.ok(main.includes("private void loadArtwork(ImageView target, MusicTrack track)"));
@@ -799,7 +799,7 @@ assert.ok(archive.includes("isSpokenWordItem") && archive.includes("collection:l
 assert.ok(archiveLive.includes("isSpokenWordItem") && archiveLive.includes("archive-track-meta.json"));
 assert.ok(wikimedia.includes("commons.wikimedia.org/w/api.php"));
 assert.ok(wikimedia.includes("iiprop=url%7Cextmetadata"));
-assert.ok(track.includes("/stream?app_name=ARYANZZMusic"));
+assert.ok(track.includes("/stream?app_name=Auralys"));
 assert.ok(track.includes("return streamUrl;"));
 assert.ok(!track.includes("aryanzz-ytmusic://"));
 assert.ok(main.includes("private final ExecutorService searchIo = Executors.newFixedThreadPool(6)"));
@@ -814,7 +814,7 @@ assert.ok(openverse.includes('String artwork = secureUrl(item.optString("thumbna
 assert.ok(main.includes("metadata saja · ketuk untuk mencari stream")
   && main.includes("resolveShazamChartTrack(track)")
   && !main.includes("Intent.ACTION_VIEW"),
-  "Shazam chart discovery may remain metadata-only, but selection resolves only to native audio inside ARYANZZ.");
+  "Shazam chart discovery may remain metadata-only, but selection resolves only to native audio inside Auralys.");
 assert.ok(main.includes("getResponseCode()"));
 assert.ok(main.includes("Track row tapped source=")
   && main.includes("playTrack invoked source=")
@@ -856,7 +856,7 @@ assert.ok(playbackSmoke.includes("openverse-track-meta.json"));
 assert.ok(playbackSmoke.includes("archive-track-meta.json"));
 assert.ok(playbackSmoke.includes("wikimedia-track-meta.json"));
 assert.ok(playbackSmoke.includes("expected_title=TRACK_TITLE")
-  && playbackSmoke.includes("PASS ARYANZZ Music in-app Audius catalogue search")
+  && playbackSmoke.includes("PASS Auralys Music in-app Audius catalogue search")
   && !playbackSmoke.includes("expected_title=qa_title"),
   "The emulator must verify the exact live catalogue track, not an obsolete manually injected URL.");
 assert.ok(playbackSmoke.includes('STATUS_FILE = ARTIFACTS / "emulator-playback-status.txt"')
@@ -878,7 +878,7 @@ assert.ok(workflow.includes("if [ -s build-artifacts/aryanzz-music-playing.png ]
   && workflow.includes("Public release remains blocked."),
   "CI must keep the emulator result gate on one shell line and require live playback before main-branch release.");
 assert.ok(workflow.includes("ARYANZZ_MUSIC_PUBLIC_RELEASE"));
-assert.ok(workflow.includes("Publish verified ARYANZZ Music release\n        if: false")
+assert.ok(workflow.includes("Publish verified Auralys Music release\n        if: false")
   && workflow.includes("aryanzz-music-qa-"),
   "The Music workflow must never publish a public release and must label APK artifacts as QA builds.");
 assert.ok(worker.includes("aryanzz-music-update.json"));
@@ -954,7 +954,7 @@ assert.ok(!main.includes("Intent.ACTION_VIEW")
   && main.includes('TextView lyrics = pill("LIRIK", PANEL, accentColor)')
   && main.includes("miniLyrics.setOnClickListener(v -> showLyrics())")
   && main.includes("private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result)"),
-  "Full-track playback and synchronized lyrics must be accessible inside ARYANZZ Music without website or external-app handoff.");
+  "Full-track playback and synchronized lyrics must be accessible inside Auralys Music without website or external-app handoff.");
 assert.ok(main.includes('details += " · " + formatListeningTime(playedStat.listenedMs) + " didengar"')
   && main.includes("MusicStatsStore.getRecentlyPlayed(this, 500)"),
   "Played rows must show both play counts and accumulated listening time.");
@@ -1045,7 +1045,7 @@ assert.ok(nativePlayFlow.includes("controller.setMediaItems(mediaItems, selected
   && nativePlayFlow.includes("controller.prepare();")
   && nativePlayFlow.includes("controller.play();")
   && nativePlayFlow.includes('showPage("now")'),
-  "Tapping a playable song must start Media3 and open Now Playing inside ARYANZZ.");
+  "Tapping a playable song must start Media3 and open Now Playing inside Auralys.");
 assert.ok(chartResolveFlow.includes("playTrack(playable, Collections.singletonList(playable))")
   && chartResolveFlow.includes("tidak ada pengalihan ke aplikasi atau website lain")
   && !chartResolveFlow.includes("startActivity("),
@@ -1060,8 +1060,8 @@ const discoveryGate = main.slice(
   main.indexOf("private void handleTrackTap(")
 );
 const searchResultsUi = main.slice(
-  main.indexOf('TextView onlineHeading = serifText("Audio yang bisa diputar di ARYANZZ"'),
-  main.indexOf("return view;", main.indexOf('TextView onlineHeading = serifText("Audio yang bisa diputar di ARYANZZ"'))
+  main.indexOf('TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys"'),
+  main.indexOf("return view;", main.indexOf('TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys"'))
 );
 const metadataRouting = main.slice(
   main.indexOf("private void publishSearchResults("),
@@ -1113,4 +1113,4 @@ const pushTrigger = workflow.slice(workflow.indexOf("  push:"), workflow.indexOf
 assert.ok(pushTrigger.includes("branches: [main]")
   && !pushTrigger.includes("feat/aryanzz-auralys-visual-refresh-20261208"),
   "Feature branches must be validated once by pull_request, not duplicated by push and PR events.");
-console.log("PASS ARYANZZ Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");
+console.log("PASS Auralys Music: native Media3 streams, provider readiness safeguards, reference-style Now Playing UI, EQ presets, bass boost, reverb, pitch lock, Shazam charts, DJ/remix discovery, artwork, lyrics, queue, privacy and private-release guards.");

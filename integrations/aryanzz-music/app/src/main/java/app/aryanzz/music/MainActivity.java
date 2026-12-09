@@ -135,7 +135,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean showDjShelf = true;
     private String historyFilter = "all";
     private static final String PREFS = "aryanzz_music_local_v1";
-    private static final String TAG = "ARYANZZMusic";
+    private static final String TAG = "Auralys";
     private static final int AI_LYRICS_SAMPLE_SECONDS = 15;
     private static final long AI_LYRICS_SESSION_MS = 5L * 60L * 1000L;
     private static final long AI_LYRICS_RETRY_MS = 10000L;
@@ -361,7 +361,7 @@ public final class MainActivity extends ComponentActivity {
                     try (OutputStream output = getContentResolver().openOutputStream(result.getData().getData())) {
                         if (output == null) throw new java.io.IOException("File tujuan tidak dapat dibuka.");
                         MusicBackupManager.exportBackup(getSharedPreferences(PREFS, MODE_PRIVATE), output);
-                        toast("Cadangan ARYANZZ Music berhasil dibuat.");
+                        toast("Cadangan Auralys berhasil dibuat.");
                     } catch (Exception error) {
                         toast("Cadangan gagal dibuat: " + error.getMessage());
                     }
@@ -374,7 +374,7 @@ public final class MainActivity extends ComponentActivity {
                     Uri selectedBackup = result.getData().getData();
                     new AlertDialog.Builder(this)
                             .setTitle("Pulihkan cadangan?")
-                            .setMessage("Data pustaka dan pengaturan ARYANZZ Music saat ini akan diganti dengan isi file cadangan. Kredensial dan izin privasi tidak ikut dipulihkan.")
+                            .setMessage("Data pustaka dan pengaturan Auralys saat ini akan diganti dengan isi file cadangan. Kredensial dan izin privasi tidak ikut dipulihkan.")
                             .setPositiveButton("Pulihkan", (dialog, which) -> restoreBackup(selectedBackup))
                             .setNegativeButton("Batal", null)
                             .show();
@@ -1214,7 +1214,7 @@ public final class MainActivity extends ComponentActivity {
                 view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
             } else {
                 if (hasDiscoveryMetadataTracks(collectionTracks)) {
-                    view.addView(emptyCard("Chart ini berisi metadata lagu, bukan audio. Ketuk lagu untuk mencari stream yang memang tersedia dan boleh diputar di ARYANZZ. Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
+                    view.addView(emptyCard("Chart ini berisi metadata lagu, bukan audio. Ketuk lagu untuk mencari stream yang memang tersedia dan boleh diputar di Auralys. Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
                 }
                 addTrackRows(view, collectionTracks, Math.min(120, collectionTracks.size()), null, true);
             }
@@ -1259,13 +1259,13 @@ public final class MainActivity extends ComponentActivity {
             if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
         }
 
-        TextView onlineHeading = serifText("Audio yang bisa diputar di ARYANZZ", 19, TEXT, true);
+        TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys", 19, TEXT, true);
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(20), 0, dp(2));
         view.addView(onlineHeading);
         if (displayResults.isEmpty()) {
             String message = searchLoading
-                    ? "Mencari audio yang dapat diputar langsung di ARYANZZ…"
+                    ? "Mencari audio yang dapat diputar langsung di Auralys…"
                     : "Belum ditemukan audio langsung yang dapat diputar. Coba judul, artis, atau kata kunci versi DJ/remix lain.";
             view.addView(emptyCard(message));
         } else {
@@ -1659,7 +1659,7 @@ public final class MainActivity extends ComponentActivity {
 
         view.addView(serifText("Lagu teratas", 21, TEXT, false));
         if (summary.topSongs.isEmpty()) {
-            view.addView(emptyCard("Statistik akan muncul setelah musik diputar melalui ARYANZZ Music."));
+            view.addView(emptyCard("Statistik akan muncul setelah musik diputar melalui Auralys."));
         } else {
             for (MusicStatsStore.TrackStat stat : summary.topSongs) {
                 addStatsRow(view, stat.title, stat.artist, stat.listenedMs,
@@ -1717,7 +1717,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void shareMusicRecap(MusicStatsStore.Summary summary) {
         StringBuilder recap = new StringBuilder();
-        recap.append("ARYANZZ Music Recap\n")
+        recap.append("Auralys Recap\n")
                 .append("Total: ").append(summary.totalPlays).append(" pemutaran · ")
                 .append(formatListeningTime(summary.totalMs)).append("\n")
                 .append("30 hari: ").append(summary.last30DaysPlays).append(" pemutaran · ")
@@ -1771,9 +1771,9 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);
         addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
                 checkForMusicUpdate(false));
-        addProfileAction(view, "◈", "Tentang", "ARYANZZ Music", () ->
-                new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
-                        .setMessage("ARYANZZ Music menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
+        addProfileAction(view, "◈", "Tentang", "Auralys", () ->
+                new AlertDialog.Builder(this).setTitle("Auralys")
+                        .setMessage("Auralys menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
     }
@@ -1841,7 +1841,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Kunci aplikasi")
-                .setMessage("PIN diminta saat ARYANZZ Music dibuka. PIN tidak mengenkripsi file musik atau data aplikasi.")
+                .setMessage("PIN diminta saat Auralys dibuka. PIN tidak mengenkripsi file musik atau data aplikasi.")
                 .setItems(new String[]{"Ganti PIN", "Matikan PIN"}, (dialog, which) ->
                         verifyCurrentPin(which == 0))
                 .setNegativeButton("Batal", null)
@@ -1943,7 +1943,7 @@ public final class MainActivity extends ComponentActivity {
         EditText input = field("Masukkan PIN");
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("ARYANZZ Music terkunci")
+                .setTitle("Auralys terkunci")
                 .setMessage("Masukkan PIN untuk melanjutkan.")
                 .setView(input)
                 .setPositiveButton("Buka", null)
@@ -1983,7 +1983,7 @@ public final class MainActivity extends ComponentActivity {
                 + "\nPengenalan lagu AudD dari pemutar: " + (recognitionAllowed ? "diizinkan" : "tidak diizinkan")
                 + "\nPengenalan mikrofon: " + (microphoneAllowed ? "disetujui" : "belum disetujui")
                 + "\nIzin mikrofon Android: " + (microphoneGranted ? "diizinkan" : "belum diberikan")
-                + "\n\nAI Lyrics dan AudD dari pemutar hanya mengambil audio yang sedang diputar ARYANZZ. Pengenalan mikrofon adalah fitur terpisah dan hanya aktif setelah tombol Kenali lagu ditekan, persetujuan diberikan, serta izin Android disetujui.";
+                + "\n\nAI Lyrics dan AudD dari pemutar hanya mengambil audio yang sedang diputar Auralys. Pengenalan mikrofon adalah fitur terpisah dan hanya aktif setelah tombol Kenali lagu ditekan, persetujuan diberikan, serta izin Android disetujui.";
         new AlertDialog.Builder(this).setTitle("Privasi & persetujuan audio")
                 .setMessage(message)
                 .setNeutralButton(recognitionAllowed ? "Cabut izin AudD" : "Izinkan AudD",
@@ -2017,10 +2017,10 @@ public final class MainActivity extends ComponentActivity {
         boolean consent = privacy.getBoolean("music_microphone_recognition_consent", false);
         boolean systemPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
                 == PackageManager.PERMISSION_GRANTED;
-        String message = "Persetujuan ARYANZZ: " + (consent ? "diizinkan" : "belum diizinkan")
+        String message = "Persetujuan Auralys: " + (consent ? "diizinkan" : "belum diizinkan")
                 + "\nIzin mikrofon Android: " + (systemPermission ? "diizinkan" : "belum diberikan")
-                + "\n\nPengenalan lagu merekam suara sekitar maksimal 12 detik hanya setelah kamu menekan tombol Kenali lagu. Cuplikan dikirim melalui HTTPS ke server ARYANZZ dan layanan pengenal lagu. Audio tidak disimpan sebagai file dan perekaman berhenti saat selesai, dibatalkan, atau aplikasi masuk ke latar belakang."
-                + "\n\nIzin sistem Android juga dapat dicabut melalui Pengaturan Android → Aplikasi → ARYANZZ Music → Izin.";
+                + "\n\nPengenalan lagu merekam suara sekitar maksimal 12 detik hanya setelah kamu menekan tombol Kenali lagu. Cuplikan dikirim melalui HTTPS ke server Auralys dan layanan pengenal lagu. Audio tidak disimpan sebagai file dan perekaman berhenti saat selesai, dibatalkan, atau aplikasi masuk ke latar belakang."
+                + "\n\nIzin sistem Android juga dapat dicabut melalui Pengaturan Android → Aplikasi → Auralys → Izin.";
         new AlertDialog.Builder(this)
                 .setTitle("Pengenalan lagu dari mikrofon")
                 .setMessage(message)
@@ -2047,7 +2047,7 @@ public final class MainActivity extends ComponentActivity {
         if (!privacy.getBoolean("music_microphone_recognition_consent", false)) {
             new AlertDialog.Builder(this)
                     .setTitle("Kenali lagu dari suara sekitar")
-                    .setMessage("ARYANZZ akan menggunakan mikrofon untuk merekam suara sekitar maksimal 12 detik setelah kamu menekan Setuju. Cuplikan dikirim melalui HTTPS ke server ARYANZZ dan AudD atau layanan pengenal cadangan untuk mencari judul dan artis. Audio tidak disimpan sebagai file, tidak direkam di latar belakang, dan sesi perekaman dapat dibatalkan. Setelah cuplikan dikirim, pemrosesan oleh penyedia mungkin tetap selesai.")
+                    .setMessage("Auralys akan menggunakan mikrofon untuk merekam suara sekitar maksimal 12 detik setelah kamu menekan Setuju. Cuplikan dikirim melalui HTTPS ke server Auralys dan AudD atau layanan pengenal cadangan untuk mencari judul dan artis. Audio tidak disimpan sebagai file, tidak direkam di latar belakang, dan sesi perekaman dapat dibatalkan. Setelah cuplikan dikirim, pemrosesan oleh penyedia mungkin tetap selesai.")
                     .setPositiveButton("Setuju & lanjut", (dialogInterface, which) -> {
                         privacy.edit().putBoolean("music_microphone_recognition_consent", true).apply();
                         requestMicrophonePermission();
@@ -2178,8 +2178,8 @@ public final class MainActivity extends ComponentActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Lagu dikenali")
                 .setMessage(result.title + "\n" + result.artist
-                        + "\n\nCari versi audio yang tersedia untuk diputar di dalam ARYANZZ. Tidak ada aplikasi atau website lain yang akan dibuka.")
-                .setPositiveButton("Cari di ARYANZZ", (dialog, which) -> {
+                        + "\n\nCari versi audio yang tersedia untuk diputar di dalam Auralys. Tidak ada aplikasi atau website lain yang akan dibuka.")
+                .setPositiveButton("Cari di Auralys", (dialog, which) -> {
                     if (query.isEmpty()) return;
                     searchQuery = query;
                     showPage("search");
@@ -2408,7 +2408,7 @@ public final class MainActivity extends ComponentActivity {
     private void showMiniPlayerSettingsDialog() {
         boolean[] checked = {miniWaveformEnabled};
         new AlertDialog.Builder(this).setTitle("Dynamic Island")
-                .setMessage("Kapsul mini-player ARYANZZ tampil di dalam aplikasi. Pengaturan ini tidak membuat overlay di atas aplikasi lain.")
+                .setMessage("Kapsul mini-player Auralys tampil di dalam aplikasi. Pengaturan ini tidak membuat overlay di atas aplikasi lain.")
                 .setMultiChoiceItems(new String[]{"Tampilkan animasi equalizer"}, checked,
                         (dialog, which, enabled) -> {
                             miniWaveformEnabled = enabled;
@@ -2437,7 +2437,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         musicUpdateCheckPending = true;
-        if (!automatic) toast("Memeriksa pembaruan ARYANZZ Music…");
+        if (!automatic) toast("Memeriksa pembaruan Auralys…");
 
         try {
             io.execute(() -> {
@@ -2465,7 +2465,7 @@ public final class MainActivity extends ComponentActivity {
                     preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();
                     if (finalUpdate == null) {
                         if (!automatic) {
-                            new AlertDialog.Builder(this).setTitle("ARYANZZ Music")
+                            new AlertDialog.Builder(this).setTitle("Auralys")
                                     .setMessage("Belum ada rilis stabil yang lebih baru. Pembaruan otomatis aktif setelah APK rilis stabil diterbitkan dengan kunci tanda tangan yang tetap.")
                                     .setPositiveButton("Tutup", null).show();
                         }
@@ -2488,7 +2488,7 @@ public final class MainActivity extends ComponentActivity {
         String message = "Versi " + update.versionName + " tersedia.\n\n"
                 + (notes.isEmpty() ? "Peningkatan dan perbaikan aplikasi." : notes)
                 + "\n\nAPK akan diverifikasi SHA-256 dan tanda tangan digital sebelum Android membuka konfirmasi instalasi.";
-        new AlertDialog.Builder(this).setTitle("Pembaruan ARYANZZ Music")
+        new AlertDialog.Builder(this).setTitle("Pembaruan Auralys")
                 .setMessage(message)
                 .setPositiveButton("Unduh & pasang", (dialog, which) -> downloadAndInstallMusicUpdate(update))
                 .setNegativeButton("Nanti", null)
@@ -2519,7 +2519,7 @@ public final class MainActivity extends ComponentActivity {
                 if (finalApk == null) return;
                 if (!MusicUpdateManager.canInstallPackages(this)) {
                     new AlertDialog.Builder(this).setTitle("Izinkan pemasangan pembaruan")
-                            .setMessage("Aktifkan izin memasang aplikasi dari ARYANZZ Music. Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
+                            .setMessage("Aktifkan izin memasang aplikasi dari Auralys. Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
                             .setPositiveButton("Buka pengaturan", (dialog, which) -> {
                                 pendingMusicUpdateApk = finalApk;
                                 try {
@@ -2544,13 +2544,13 @@ public final class MainActivity extends ComponentActivity {
 
     private void showProviderIntegrationInfo() {
         StringBuilder details = new StringBuilder();
-        details.append("Status koneksi sumber musik ARYANZZ\n\n");
+        details.append("Status koneksi sumber musik Auralys\n\n");
         for (ProviderPlaybackRegistry.ProviderInfo provider : ProviderPlaybackRegistry.all()) {
             details.append(provider.name).append("\n")
                     .append("Status: ").append(provider.readinessLabel()).append("\n")
                     .append(provider.requirement).append("\n\n");
         }
-        details.append("Semua sumber aktif diputar melalui satu pemutar native ARYANZZ. ")
+        details.append("Semua sumber aktif diputar melalui satu pemutar native Auralys. ")
                 .append("Layanan yang belum menyediakan jalur playback penuh yang diizinkan tidak ditampilkan sebagai lagu yang bisa diputar. ")
                 .append("Katalog dan artwork tidak otomatis memberi akses ke audio full-length.");
         new AlertDialog.Builder(this)
@@ -2575,7 +2575,7 @@ public final class MainActivity extends ComponentActivity {
         float screenHeightDp = getResources().getDisplayMetrics().heightPixels
                 / getResources().getDisplayMetrics().density;
         int artworkHeight = screenHeightDp < 720f ? 205 : 245;
-        LinearLayout nowBadge = addStatusBadge("NOW PLAYING  ·  ARYANZZ");
+        LinearLayout nowBadge = addStatusBadge("NOW PLAYING  ·  Auralys");
         LinearLayout.LayoutParams nowBadgeParams = new LinearLayout.LayoutParams(-2, -2);
         nowBadgeParams.gravity = Gravity.CENTER_HORIZONTAL;
         nowBadgeParams.setMargins(0, dp(6), 0, dp(5));
@@ -3061,7 +3061,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari stream audio yang cocok di dalam ARYANZZ…");
+        toast("Mencari stream audio yang cocok di dalam Auralys…");
         io.execute(() -> {
             MusicTrack selected = null;
             List<String> queries = new ArrayList<>();
@@ -3121,7 +3121,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(playable.key(), playable);
                     playTrack(playable, Collections.singletonList(playable));
                 } else {
-                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber ARYANZZ. Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
+                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber Auralys. Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
                 }
             });
         });
@@ -3567,7 +3567,7 @@ public final class MainActivity extends ComponentActivity {
         // A deliberate user retry is a new playback attempt, not a continuation of the old failure.
         playbackFallbackAttempted.remove(track.key());
         if (!isNativePlayableTrack(track)) {
-            toast("Lagu ini tidak memiliki stream audio langsung yang didukung ARYANZZ.");
+            toast("Lagu ini tidak memiliki stream audio langsung yang didukung Auralys.");
             return;
         }
         if (controller == null) {
@@ -3670,7 +3670,7 @@ public final class MainActivity extends ComponentActivity {
                         || controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                 if (fallback == null) {
-                    toast("Versi yang bisa diputar belum tersedia. ARYANZZ tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
+                    toast("Versi yang bisa diputar belum tersedia. Auralys tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
                     showTrackSourceInfo(failedTrack);
                     return;
                 }
@@ -4180,7 +4180,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void addTrackToQueue(MusicTrack track, boolean playNext) {
         if (!isNativePlayableTrack(track)) {
-            toast("Lagu ini tidak memiliki stream audio langsung yang didukung ARYANZZ.");
+            toast("Lagu ini tidak memiliki stream audio langsung yang didukung Auralys.");
             return;
         }
         trackIndex.put(track.key(), track);
@@ -4292,7 +4292,7 @@ public final class MainActivity extends ComponentActivity {
         }
         details.append("\n\nStatus audio: ")
                 .append(isNativePlayableTrack(track)
-                        ? "Stream langsung tersedia di pemutar internal ARYANZZ."
+                        ? "Stream langsung tersedia di pemutar internal Auralys."
                         : ProviderPlaybackRegistry.playbackRequirement(track.source));
         details.append("\nMetadata katalog tidak otomatis memberikan hak pemutaran atau akses ke file audio penuh.");
         new AlertDialog.Builder(this)
@@ -4353,7 +4353,7 @@ public final class MainActivity extends ComponentActivity {
         pendingPlaylistExportName = selectedPlaylist;
         pendingPlaylistExportFormat = "csv".equalsIgnoreCase(format) ? "csv" : "m3u";
         String safeName = selectedPlaylist.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim();
-        if (safeName.isEmpty()) safeName = "aryanzz-playlist";
+        if (safeName.isEmpty()) safeName = "auralys-playlist";
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("csv".equals(pendingPlaylistExportFormat) ? "text/csv" : "audio/x-mpegurl");
@@ -5044,7 +5044,7 @@ public final class MainActivity extends ComponentActivity {
     private void showSearchHistorySettingsDialog() {
         boolean[] checked = {saveSearchHistory};
         new AlertDialog.Builder(this).setTitle("Riwayat pencarian")
-                .setMessage("ARYANZZ menyimpan maksimal 10 pencarian terakhir secara lokal.")
+                .setMessage("Auralys menyimpan maksimal 10 pencarian terakhir secara lokal.")
                 .setMultiChoiceItems(new String[]{"Simpan riwayat pencarian"}, checked,
                         (dialog, which, enabled) -> {
                             saveSearchHistory = enabled;
@@ -5069,7 +5069,7 @@ public final class MainActivity extends ComponentActivity {
     private void requestAiLyricsFallback(MusicTrack track, boolean automatic) {
         if (track == null || !isNativePlayableTrack(track)
                 || controller == null || !controller.isPlaying()) {
-            toast("Putar lagu penuh di pemutar ARYANZZ untuk menggunakan AI Lyrics.");
+            toast("Putar lagu penuh di pemutar Auralys untuk menggunakan AI Lyrics.");
             return;
         }
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -5132,7 +5132,7 @@ public final class MainActivity extends ComponentActivity {
         if (aiConsentDialog != null && aiConsentDialog.isShowing()) return;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("Pengenalan lagu · AudD")
-                .setMessage("AudD dapat menerima cuplikan 12 detik dari audio pemutar untuk mencari judul dan artis lagu. Ini membantu saat metadata lagu salah atau tidak dikenal. AudD tidak memakai mikrofon perangkat; audio dikirim melalui server ARYANZZ dan pemrosesan mengikuti kebijakan penyedia. Jika tidak diizinkan, AI Lyrics tetap dapat mencoba memakai metadata pemutar tanpa mengirim cuplikan ke AudD.")
+                .setMessage("AudD dapat menerima cuplikan 12 detik dari audio pemutar untuk mencari judul dan artis lagu. Ini membantu saat metadata lagu salah atau tidak dikenal. AudD tidak memakai mikrofon perangkat; audio dikirim melalui server Auralys dan pemrosesan mengikuti kebijakan penyedia. Jika tidak diizinkan, AI Lyrics tetap dapat mencoba memakai metadata pemutar tanpa mengirim cuplikan ke AudD.")
                 .setPositiveButton("Izinkan AudD", (dialogInterface, which) -> {
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
                             .putBoolean("music_recognition_audio_consent", true)
@@ -5166,7 +5166,7 @@ public final class MainActivity extends ComponentActivity {
         aiSessionTransferred = false;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · " + track.title)
-                .setMessage("Mengumpulkan 15 detik audio. ARYANZZ mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
+                .setMessage("Mengumpulkan 15 detik audio. Auralys mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
                 .setNegativeButton("Berhenti", (ignored, which) -> stopAiLyricsSession(sessionId))
                 .create();
         dialog.setOnCancelListener(ignored -> stopAiLyricsSession(sessionId));
@@ -5652,7 +5652,7 @@ public final class MainActivity extends ComponentActivity {
                                 shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
                                 shareIntent.putExtra(Intent.EXTRA_TEXT, track.title + " — " + track.artist);
                                 shareIntent.setClipData(ClipData.newUri(
-                                        getContentResolver(), "Kartu lirik ARYANZZ", uri));
+                                        getContentResolver(), "Kartu lirik Auralys", uri));
                                 shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
                                 startActivity(Intent.createChooser(shareIntent, "Bagikan kartu lirik"));
                             });
@@ -6418,7 +6418,7 @@ public final class MainActivity extends ComponentActivity {
                         connection.setReadTimeout(12000);
                         connection.setInstanceFollowRedirects(true);
                         connection.setRequestProperty("User-Agent",
-                                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 ARYANZZMusic/2.2");
+                                "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36 Auralys/2.2");
                         connection.setRequestProperty("Accept", "image/webp,image/png,image/jpeg,image/*;q=0.8");
                         int status = connection.getResponseCode();
                         String contentType = connection.getContentType();

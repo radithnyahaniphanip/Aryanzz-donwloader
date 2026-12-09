@@ -35,7 +35,7 @@ public final class PodcastSource {
                 connection.setInstanceFollowRedirects(false);
                 connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
                 connection.setReadTimeout(READ_TIMEOUT_MS);
-                connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.0 (Podcast RSS reader)");
+                connection.setRequestProperty("User-Agent", "Auralys/2.0 (Podcast RSS reader)");
                 connection.setRequestProperty("Accept",
                         "application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9");
                 int status = connection.getResponseCode();

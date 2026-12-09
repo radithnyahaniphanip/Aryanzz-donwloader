@@ -166,7 +166,7 @@ public final class ArchiveSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0 (read-only catalogue)");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0 (read-only catalogue)");
         try {
             int status = connection.getResponseCode();
             InputStream stream = status >= 200 && status < 300

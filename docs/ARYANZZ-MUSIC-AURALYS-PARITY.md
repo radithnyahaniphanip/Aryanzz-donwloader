@@ -6,11 +6,11 @@ Reference artifact: `Auralys-4.3.1.apk` supplied for this task.
 
 The APK is a compiled binary, not the original editable project or its backend. The inventory below is derived from its DEX/resource strings and the existing ARYANZZ source. A resource key proves that a UI string or code path exists in the APK; it does not, by itself, prove that every feature works in every region or that its external service is available.
 
-The goal is equivalent user-visible functionality inside ARYANZZ Music, while retaining the ARYANZZ identity. Do not copy Auralys logos, artwork, name, source code, or other protected assets.
+The goal is to rebrand the existing ARYANZZ Music implementation as Auralys and match the supplied Auralys 4.3.1 APK's user-visible behavior. Keep the existing application ID and signing identity only for in-place upgrades and preserve legacy local-data keys. Implement equivalent behavior from the APK inventory; do not assume static APK evidence proves runtime behavior or private backend availability.
 
 See [Auralys 4.3.1 APK Static Inventory](AURALYS-4.3.1-APK-STATIC-INVENTORY.md) for the expanded package/manifest inventory, screen and menu class map, UI components, settings keys, data model, acceptance criteria and verification gaps.
 
-## Existing ARYANZZ foundation (current parity branch)
+## Existing implementation foundation
 
 - Native Media3 playback and Android MediaSession background controls.
 - Offline downloads for explicitly eligible Audius/Openverse/Internet Archive/Wikimedia tracks, stored in app-private files with HTTPS redirect checks and a 150 MB per-track cap.
@@ -25,9 +25,9 @@ See [Auralys 4.3.1 APK Static Inventory](AURALYS-4.3.1-APK-STATIC-INVENTORY.md) 
 
 ## Auralys 4.3.1 feature inventory
 
-Status meanings: **Present** = implemented in the current ARYANZZ branch; **Partial** = a simpler or narrower equivalent exists; **Missing** = not implemented yet; **Restricted** = only an approved/authorized equivalent may be implemented.
+Status meanings: **Present** = implemented in the current Auralys branch; **Partial** = a simpler or narrower equivalent exists; **Missing** = not implemented yet; **Restricted** = only an approved/authorized equivalent may be implemented.
 
-| Feature group | Auralys capability detected in APK | ARYANZZ status | Notes |
+| Feature group | Auralys capability detected in APK | Auralys implementation status | Notes |
 |---|---|---|---|
 | Core player | Background playback, queue, shuffle/repeat, seek, volume, playback speed | Partial | Native playback and queue exist; persistent queue and advanced queue rules remain |
 | Audio processing | Equalizer, AutoEQ database, crossfade, gapless albums, skip silence, varispeed | Partial | EQ, bass/reverb and speed exist; crossfade, skip-silence, AutoEQ and album gapless behavior remain |
@@ -42,7 +42,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 | Recognition | Ambient music recognition, recognition history, quick-settings tile and widget | Partial | Opt-in ambient recognition and playback fingerprinting exist; dedicated recognition history/tile/widget remain |
 | Listening analytics | Play counts, listening time, top songs/artists/albums, Recap stories and share cards | Partial | Background play events, all-time/30-day totals, top-five lists and text sharing are implemented; visual story cards remain |
 | Social listening | Listen Together rooms, join requests, suggestions, block list, synchronized volume | Missing | Current settings item is informational only; a dedicated backend is required |
-| Discord | OAuth activity, Rich Presence manager and activity configuration | Missing | Auralys packages OAuth/RPC classes. ARYANZZ should use a supported OAuth flow and avoid user-token automation |
+| Discord | OAuth activity, Rich Presence manager and activity configuration | Missing | Auralys packages OAuth/RPC classes. Auralys should use a supported OAuth flow and avoid user-token automation |
 | Last.fm | Scrobbling, delay and minimum-duration settings | Missing | Requires Last.fm API credentials and user authorization |
 | Android Auto | MediaLibraryService and automotive application metadata | Missing | Requires ARYANZZ MediaLibraryService, browse/search/queue mapping and automotive QA |
 | Widgets | Player, playlist, turntable, glass and recognition widgets | Missing | Requires Android AppWidget providers, update handling and widget-specific navigation targets |
@@ -90,7 +90,7 @@ Status meanings: **Present** = implemented in the current ARYANZZ branch; **Part
 
 ## In-app playback and Played acceptance contract
 
-This is a non-negotiable product boundary for ARYANZZ Music:
+This is a non-negotiable product boundary for Auralys:
 
 - Tapping a playable track must pass through the native Media3 queue in the ARYANZZ APK and open its own Now Playing screen.
 - Music playback must never launch a browser, YouTube, Spotify, Apple Music, another APK, or a third-party embedded player.

@@ -58,7 +58,7 @@ public final class OpenverseSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0");
 
         try {
             int status = connection.getResponseCode();

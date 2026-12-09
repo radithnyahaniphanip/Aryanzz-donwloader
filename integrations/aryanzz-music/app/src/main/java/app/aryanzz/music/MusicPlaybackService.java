@@ -120,7 +120,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         super.onCreate();
 
         DefaultHttpDataSource.Factory httpFactory = new DefaultHttpDataSource.Factory()
-                .setUserAgent("ARYANZZMusic/1.0 (Android; https://aryanzz-donwloader.aryanz.workers.dev)")
+                .setUserAgent("Auralys/1.0 (Android; https://aryanzz-donwloader.aryanz.workers.dev)")
                 .setConnectTimeoutMs(12000)
                 .setReadTimeoutMs(20000);
         DefaultDataSource.Factory upstream = new DefaultDataSource.Factory(this, httpFactory);
