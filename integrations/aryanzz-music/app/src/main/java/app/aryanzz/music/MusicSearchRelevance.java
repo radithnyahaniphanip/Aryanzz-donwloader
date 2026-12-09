@@ -13,6 +13,21 @@ final class MusicSearchRelevance {
             "slowed", "sped", "rework"));
     private static final Set<String> SPECIFIC_CUES = new HashSet<>(Arrays.asList(
             "mashup", "set", "edit", "koplo", "funkot", "breakbeat", "nightcore", "bootleg", "slowed", "sped"));
+    private static final Set<String> GENRE_DISCOVERY_QUERIES = new HashSet<>(Arrays.asList(
+            "english hits", "english pop", "english pop hits", "us uk pop", "us uk pop hits",
+            "english rock", "english rock songs", "k pop", "kpop", "j pop", "jpop", "c pop", "cpop",
+            "mandopop", "cantopop", "bollywood", "bollywood hindi", "bollywood hindi songs",
+            "hindi pop", "tamil", "tamil pop", "tamil pop songs", "afrobeats", "amapiano",
+            "latin pop", "reggaeton", "brazilian funk", "arabic pop", "turkish pop", "turkce pop",
+            "thai pop", "t pop", "vietnamese pop", "v pop", "french pop", "german pop",
+            "spanish pop", "italian pop", "global edm", "global house", "global techno",
+            "english dj remix", "k pop dj", "k pop dj remix", "j pop dj", "j pop dj remix",
+            "c pop dj", "c pop dj remix", "bollywood dj", "bollywood dj remix",
+            "afrobeats dj", "afrobeats dj remix", "amapiano dj", "amapiano dj mix",
+            "latin dj", "latin dj remix", "reggaeton dj", "reggaeton dj remix",
+            "arabic dj", "arabic dj remix", "brazilian funk dj", "brazilian funk dj remix",
+            "global dj set", "global mashup", "global dj mashup", "house techno dj",
+            "house techno dj set"));
     private MusicSearchRelevance() {}
 
     static String normalize(String input) {
@@ -38,6 +53,10 @@ final class MusicSearchRelevance {
         return q.equals("dj") || q.equals("remix") || q.equals("mix") || q.equals("mashup")
                 || q.equals("dj remix") || q.equals("dj mix") || q.equals("dj set")
                 || q.equals("dj mashup");
+    }
+
+    static boolean isGenreDiscoveryQuery(String query) {
+        return GENRE_DISCOVERY_QUERIES.contains(normalize(query));
     }
 
     static boolean requestsRemix(String query) {
