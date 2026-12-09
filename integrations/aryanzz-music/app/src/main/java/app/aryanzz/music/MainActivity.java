@@ -1398,7 +1398,7 @@ public final class MainActivity extends ComponentActivity {
                 view.addView(emptyCard("Belum ada lagu yang dapat ditampilkan dari koleksi ini."));
             } else {
                 if (hasDiscoveryMetadataTracks(collectionTracks)) {
-                    view.addView(emptyCard("Chart ini berisi metadata lagu, bukan audio. Ketuk lagu untuk mencari stream yang memang tersedia dan boleh diputar di Auralys. Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
+                    view.addView(emptyCard("Chart ini berisi metadata lagu, bukan audio. Ketuk lagu untuk mencari stream yang memang tersedia dan boleh diputar di " + APP_BRAND + ". Jika tidak ditemukan, lagu tidak akan dimasukkan ke pemutar."));
                 }
                 addTrackRows(view, collectionTracks, Math.min(120, collectionTracks.size()), null, true);
             }
@@ -1452,7 +1452,7 @@ public final class MainActivity extends ComponentActivity {
             }
         }
 
-        TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys", 19, TEXT, true);
+        TextView onlineHeading = serifText("Audio yang bisa diputar di " + APP_BRAND, 19, TEXT, true);
         if (BuildConfig.VELORA_STANDALONE) onlineHeading.setText("Audio yang bisa diputar di Velora");
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(16), 0, dp(2));
@@ -3129,13 +3129,13 @@ public final class MainActivity extends ComponentActivity {
 
     private void showProviderIntegrationInfo() {
         StringBuilder details = new StringBuilder();
-        details.append("Status koneksi sumber musik Auralys\n\n");
+        details.append("Status koneksi sumber musik " + APP_BRAND + "\n\n");
         for (ProviderPlaybackRegistry.ProviderInfo provider : ProviderPlaybackRegistry.all()) {
             details.append(provider.name).append("\n")
                     .append("Status: ").append(provider.readinessLabel()).append("\n")
                     .append(provider.requirement).append("\n\n");
         }
-        details.append("Semua sumber aktif diputar melalui satu pemutar native Auralys. ")
+        details.append("Semua sumber aktif diputar melalui satu pemutar native " + APP_BRAND + ". ")
                 .append("Layanan yang belum menyediakan jalur playback penuh yang diizinkan tidak ditampilkan sebagai lagu yang bisa diputar. ")
                 .append("Katalog dan artwork tidak otomatis memberi akses ke audio full-length.");
         new AlertDialog.Builder(this)
@@ -3663,7 +3663,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari stream audio yang cocok di dalam Auralys…");
+        toast("Mencari stream audio yang cocok di dalam " + APP_BRAND + "…");
         io.execute(() -> {
             MusicTrack selected = null;
             List<String> queries = new ArrayList<>();
@@ -3723,7 +3723,7 @@ public final class MainActivity extends ComponentActivity {
                     trackIndex.put(playable.key(), playable);
                     playTrack(playable, Collections.singletonList(playable));
                 } else {
-                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber Auralys. Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
+                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber " + APP_BRAND + ". Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
                 }
             });
         });
@@ -4258,7 +4258,7 @@ public final class MainActivity extends ComponentActivity {
         // A deliberate user retry is a new playback attempt, not a continuation of the old failure.
         playbackFallbackAttempted.remove(track.key());
         if (!isNativePlayableTrack(track)) {
-            toast("Lagu ini tidak memiliki stream audio langsung yang didukung Auralys.");
+            toast("Lagu ini tidak memiliki stream audio langsung yang didukung " + APP_BRAND + ".");
             return;
         }
         if (controller == null) {
@@ -4361,7 +4361,7 @@ public final class MainActivity extends ComponentActivity {
                         || controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                 if (fallback == null) {
-                    toast("Versi yang bisa diputar belum tersedia. Auralys tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
+                    toast("Versi yang bisa diputar belum tersedia. " + APP_BRAND + " tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
                     showTrackSourceInfo(failedTrack);
                     return;
                 }
@@ -4907,7 +4907,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void addTrackToQueue(MusicTrack track, boolean playNext) {
         if (!isNativePlayableTrack(track)) {
-            toast("Lagu ini tidak memiliki stream audio langsung yang didukung Auralys.");
+            toast("Lagu ini tidak memiliki stream audio langsung yang didukung " + APP_BRAND + ".");
             return;
         }
         trackIndex.put(track.key(), track);
@@ -5019,7 +5019,7 @@ public final class MainActivity extends ComponentActivity {
         }
         details.append("\n\nStatus audio: ")
                 .append(isNativePlayableTrack(track)
-                        ? "Stream langsung tersedia di pemutar internal Auralys."
+                        ? "Stream langsung tersedia di pemutar internal " + APP_BRAND + "."
                         : ProviderPlaybackRegistry.playbackRequirement(track.source));
         details.append("\nMetadata katalog tidak otomatis memberikan hak pemutaran atau akses ke file audio penuh.");
         new AlertDialog.Builder(this)
