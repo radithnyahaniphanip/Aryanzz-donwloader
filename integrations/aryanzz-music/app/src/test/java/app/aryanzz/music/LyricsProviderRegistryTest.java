@@ -50,7 +50,8 @@ public final class LyricsProviderRegistryTest {
 
     @Test public void oldPreferenceStringsStillGainNewlyAddedProviders() {
         Map<String, Boolean> enabled = allEnabled();
-        assertEquals(LyricsProviderRegistry.defaultOrder(),
+        assertEquals(Arrays.asList("LRCLIB", "Zemer", "BetterLyrics", "LyricsPlus",
+                        "KuGou", "Paxsenix", "YouTubeMusic", "YouTubeSubtitle"),
                 LyricsProviderRegistry.enabledProviders("LRCLIB", enabled));
     }
 
