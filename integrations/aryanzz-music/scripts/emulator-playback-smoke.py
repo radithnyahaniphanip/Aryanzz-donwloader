@@ -307,8 +307,10 @@ TRACK_TITLE = str(TRACK_META.get("title") or "").strip()
 TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
 TRACK_SEARCH_QUERY = str(TRACK_META.get("searchQuery") or "").strip()
 if not TRACK_SEARCH_QUERY:
-    TRACK_SEARCH_QUERY = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE)
-    TRACK_SEARCH_QUERY = re.sub(r"\s+", " ", TRACK_SEARCH_QUERY).strip() or "Audius music"
+    # Keep Unicode letters and digits so Japanese, Korean, Arabic and other
+    # non-Latin titles remain searchable in the same way as the app normalizer.
+    TRACK_SEARCH_QUERY = re.sub(r"[^\w ]+", " ", TRACK_TITLE, flags=re.UNICODE)
+    TRACK_SEARCH_QUERY = re.sub(r"\s+", " ", TRACK_SEARCH_QUERY.replace("_", " ")).strip() or "Audius music"
 if not TRACK_TITLE or not TRACK_ARTIST:
     raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
 
