@@ -1,7 +1,7 @@
 const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/$/,"");
 const sourceUrl="https://vt.tiktok.com/ZSpWr1b8a/";
 const request=(path,init={})=>fetch(base+path,{cache:"no-store",signal:AbortSignal.timeout(45000),...init});
-const report={test:"user-supplied TikTok short link",sourceUrl,photoImageCount:0,photoImageError:null,photoDiagnostics:null,infoStatus:null,canonicalUrl:null,providerName:null,provider:null,fallbackUsed:false,errorType:null,diagnostics:null,title:null,durationSeconds:null,durationLabel:null,videoFormats:0,formatCandidates:[],selectedFormat:null,probeStatus:null,probeMime:null,previewStatus:null,previewMime:null,previewDisposition:null,downloadUrlAvailable:false,playbackReady:false,downloadReady:false,embedUrl:null,embedStatus:null,error:null};
+const report={test:"user-supplied TikTok short link",sourceUrl,photoImageCount:0,photoImageError:null,photoDiagnostics:null,infoStatus:null,canonicalUrl:null,providerName:null,provider:null,fallbackUsed:false,errorType:null,diagnostics:null,title:null,durationSeconds:null,durationLabel:null,videoFormats:0,formatCandidates:[],selectedFormat:null,probeStatus:null,probeMime:null,previewStatus:null,previewMime:null,previewDisposition:null,downloadUrlAvailable:false,playbackVerified:false,embedReachable:false,previewTransportReady:false,downloadReady:false,embedUrl:null,embedStatus:null,error:null};
 try{
   const infoPromise=request("/api/platform/info",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({url:sourceUrl,expectedPlatform:"tiktok"})});
   const photoPromise=request("/api/image/extract?url="+encodeURIComponent(sourceUrl));
@@ -39,13 +39,12 @@ try{
       report.providerName=info.providerName||"TikTok Embed Player";
       report.embedUrl=embed.href;
       report.embedStatus=null;
-      report.playbackReady=false;
       report.downloadReady=false;
       report.error=info.downloadMessage||"Player resmi tersedia, tetapi unduhan MP4 langsung belum tersedia.";
       const player=await fetch(embed.href,{cache:"no-store",signal:AbortSignal.timeout(15000)});
       report.embedStatus=player.status;
       await player.body?.cancel().catch(()=>{});
-      report.playbackReady=player.ok;
+      report.embedReachable=player.ok;
       if(!player.ok)process.exitCode=1;
       throw new Error("__TIKTOK_EMBED_PLAYBACK_HANDLED__");
     }
@@ -65,7 +64,7 @@ try{
     const player=await fetch(embed.href,{cache:"no-store",signal:AbortSignal.timeout(15000)});
     report.embedStatus=player.status;
     await player.body?.cancel().catch(()=>{});
-    report.playbackReady=player.ok;
+    report.embedReachable=player.ok;
     report.downloadReady=false;
     if(!player.ok)throw new Error("Pemutar resmi TikTok menjawab HTTP "+player.status+".");
     throw new Error("__TIKTOK_EMBED_PLAYBACK_HANDLED__");
@@ -101,14 +100,14 @@ try{
   report.previewDisposition=previewResponse.headers.get("content-disposition");
   await previewResponse.body?.cancel().catch(()=>{});
   if(!previewResponse.ok||!String(report.previewMime||"").startsWith("video/")||!String(report.previewDisposition||"").startsWith("inline"))throw new Error("Stream lolos pemeriksaan unduhan tetapi endpoint pratinjau inline gagal: HTTP "+previewResponse.status+"; "+String(report.previewMime||"tanpa MIME"));
-  report.playbackReady=true;
+  report.previewTransportReady=true;
   console.log("[TIKTOK-USER-LINK-RESULT] "+JSON.stringify(report));
   if(!report.durationSeconds)console.log("[TIKTOK-USER-LINK-NOTE] Provider tidak mengirim durasi pada metadata; pemutar HP harus mengambil durasi asli melalui event loadedmetadata.");
 }catch(error){
   if(String(error?.message||error)==="__TIKTOK_EMBED_PLAYBACK_HANDLED__"){
     if(/\/photo\//i.test(String(report.canonicalUrl||""))&&report.photoImageCount===0){
       report.downloadReady=false;
-      report.error="Photo Mode: pemutar resmi bisa dibuka, tetapi galeri foto asli belum berhasil diekstrak; unduhan foto belum tersedia.";
+      report.error="Photo Mode: alamat pemutar resmi dapat dijangkau, tetapi pemutaran dan foto asli belum terverifikasi; unduhan foto belum tersedia.";
       process.exitCode=1;
     }else if(/\/photo\//i.test(String(report.canonicalUrl||""))&&report.photoImageCount>0){
       report.downloadReady=report.photoDownloadReady===true;

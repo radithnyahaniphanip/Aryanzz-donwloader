@@ -173,3 +173,20 @@ assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>#analyze\
   "Periksa must stay in column three both before and after clear is revealed");
 assert.match(downloaderRefresh, /#home #analyze:hover\{filter:brightness\(1\.1\)\}/,
   "Periksa hover must not move its pointer target");
+
+const officialPhotoSource = vm.runInNewContext([
+  downloader.slice(downloader.indexOf("  function safeUrl("),downloader.indexOf("  function platformCatalogEntries(")),
+  downloader.slice(downloader.indexOf("  function verifiedTikTokPhotoSource("),downloader.indexOf("  function normalizeMediaInput(")),
+  "verifiedTikTokPhotoSource"
+].join("\n"),{URL});
+assert.equal(officialPhotoSource("https://www.tiktok.com/@sample/photo/7700245304691461383?tracking=1#media"),
+  "https://www.tiktok.com/@sample/photo/7700245304691461383");
+for(const unverified of [
+  "https://vt.tiktok.com/short/", "https://www.tiktok.com/player/v1/7700245304691461383",
+  "https://www.tiktok.com/@sample/video/7700245304691461383", "https://www.tiktok.com.evil.test/@sample/photo/7700245304691461383",
+  "https://test@www.tiktok.com/@sample/photo/7700245304691461383", "http://www.tiktok.com/@sample/photo/7700245304691461383",
+  "https://www.tiktok.com/@sample/photo/not-an-item-id", undefined
+]) assert.equal(officialPhotoSource(unverified),null,"Only a verified canonical photo post belongs in the official action: "+unverified);
+assert.ok(downloader.includes("verifiedTikTokPhotoSource(info.canonicalUrl)"));
+assert.ok(downloader.includes("Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia"));
+assert.ok(!downloader.includes("Pastikan tautan Photo Mode dapat dibuka tanpa login"));

@@ -74,6 +74,13 @@
     const item=PLATFORM_NAMES.find(([domain])=>host===domain||host.endsWith("."+domain));
     return item?item[1]:"Direct Media URL";
   }
+  function verifiedTikTokPhotoSource(value){
+    const source=safeUrl(value);
+    if(!source||source.origin!=="https://www.tiktok.com"||
+      !/^\/@[\w.-]+\/photo\/\d{8,}\/?$/.test(source.pathname))return null;
+    source.search="";source.hash="";
+    return source.href;
+  }
   function normalizeMediaInput(raw) {
     let text=String(raw||"").trim();
     if(!text)return null;
@@ -2686,7 +2693,15 @@ function socialNetworkPlan(selected=0){
         return;
       }
       if((isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!imageGallery){
-        box.replaceChildren(make("b","youtube-title","TikTok Photo Mode belum bisa dibaca"),make("p","warning",imageData.error||info.error||"Postingan foto ini tidak mengirim gambar publik yang dapat diambil. Pastikan tautan Photo Mode dapat dibuka tanpa login atau pembatasan."));
+        box.replaceChildren(make("b","youtube-title","TikTok Photo Mode terdeteksi"),
+          make("p","warning","Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia untuk hasil ini."),
+          make("p","muted",imageData.retryable?"Penyedia tidak merespons atau sedang membatasi permintaan. Coba lagi nanti atau gunakan file foto yang kamu miliki.":"Jika kamu memiliki foto aslinya, gunakan file tersebut untuk membuat slideshow."));
+        const official=verifiedTikTokPhotoSource(info.canonicalUrl);
+        if(official){
+          const sourceLink=make("a","tag","Buka postingan di TikTok");
+          sourceLink.href=official;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+          box.append(sourceLink);
+        }
         return;
       }
       if(!hasVideoFormat&&!imageGallery&&info.embedUrl&&detectedPlatform==="tiktok"){
