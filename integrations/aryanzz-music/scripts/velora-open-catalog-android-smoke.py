@@ -26,6 +26,7 @@ elif CASE == "samba":
     PROVIDER = "jamendo"
     STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
+QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 
 def adb(*args, payload=None, timeout=25):
     return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
@@ -109,17 +110,41 @@ adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
 adb("shell", "am", "force-stop", APP)
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
-query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
+query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
+if QUIET:
+    mic, tree = by("content-desc", "Kenali lagu menggunakan mikrofon")
+    assert mic.get("class") == "android.widget.ImageButton", "The microphone must be an icon button"
+    assert not any(n.get("text") in ("Kenali lagu", "Musik berlisensi terbuka",
+                                    "Audio yang bisa diputar di Velora")
+                   for n in tree.iter("node")), "Search has redundant visible heading or pill"
+    coords = lambda node: [int(n) for n in re.findall(r"\d+", node.get("bounds", ""))]
+    qx, qy, qr, qb = coords(query)
+    mx, my, mr, mb = coords(mic)
+    assert mx >= qr and max(qy, my) < min(qb, mb), "Microphone must share the search field row"
+    tap(mic)
+    by("text", "Kenali lagu dari suara sekitar")
+    adb("shell", "input", "keyevent", "4")
+    query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "return from recognition consent")
+    print("PASS quiet Search mic is icon-only, inline, and opens original consent; no audio captured", flush=True)
 tap(query)
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
 adb("shell", "input", "text", QUERY.replace(" ", "%s"))
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
      "exact typed recording title or curated alias")
 tap(by("content-desc", "Jalankan pencarian musik")[0])
+if QUIET:
+    _, tree = by("content-desc", "Buka filter genre dan remix")
+    assert not any(n.get("content-desc") == SCOPE or n.get("text") ==
+                   "Audio yang bisa diputar di Velora" for n in tree.iter("node"))
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
 toggle, _ = by("content-desc", SCOPE)
 assert toggle.get("selected") != "true", "Open-license scope must default to off"
 tap(toggle)
+if QUIET:
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
 find(lambda n: n.get("content-desc") == SCOPE and n.get("selected") == "true", "opted-in open-license scope")
+if QUIET:
+    tap(by("content-desc", "Tutup filter genre dan remix")[0])
 def exact_licensed_row(node):
     description = node.get("content-desc", "")
     return description == (f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
