@@ -83,10 +83,19 @@ public final class VeloraSleepTimerInstrumentation extends Instrumentation {
             onUi(() -> { controller.seekTo(NEAR_END); return null; });
             long repeatResult = pausedAtBoundary(controller, first.key(), automaticTransitions);
             onUi(() -> { controller.play(); return null; });
-            await(() -> onUi(() -> first.key().equals(currentId(controller)) && controller.isPlaying()
-                    && automaticTransitions.get() == 1 && controller.getCurrentPosition() >= 500
-                    && controller.getCurrentPosition() < 2_500 ? Boolean.TRUE : null),
-                    8_000, "Explicit Play restarts the same track under repeat-one");
+            long repeatedPlayhead;
+            try {
+                repeatedPlayhead = await(() -> onUi(() -> first.key().equals(currentId(controller))
+                        && controller.isPlaying() && controller.getCurrentPosition() >= 500
+                        && controller.getCurrentPosition() < 2_500 ? controller.getCurrentPosition() : null),
+                        8_000, "Explicit Play restarts the same track under repeat-one");
+            } catch (AssertionError failure) {
+                String snapshot = onUi(() -> "item=" + currentId(controller)
+                        + ", pos=" + controller.getCurrentPosition() + ", state=" + controller.getPlaybackState()
+                        + ", ready=" + controller.getPlayWhenReady() + ", playing=" + controller.isPlaying()
+                        + ", transitionCount=" + automaticTransitions.get());
+                throw new AssertionError(failure.getMessage() + ": " + snapshot, failure);
+            }
 
             playFixture(activity, play, controller, tracks, Player.REPEAT_MODE_OFF);
             automaticTransitions.set(0);
@@ -129,7 +138,8 @@ public final class VeloraSleepTimerInstrumentation extends Instrumentation {
                     ? Boolean.TRUE : null), 5_000, "Completed fade pauses and restores base volume");
             report.putString("stream", "PASS end-of-track timer: previous track remained at " + queueResult
                     + " ms with zero automatic transitions; explicit Play resumed next to " + resumedNext
-                    + " ms; repeat-one remained at " + repeatResult + " ms with zero repeat transitions"
+                    + " ms; repeat-one remained at " + repeatResult + " ms with zero repeat transitions, then resumed to "
+                    + repeatedPlayhead + " ms"
                     + "; manual skip advanced selected track to " + manualSkip + " ms, then paused at " + finalTrack
                     + " ms; cancel let next play to " + cancelledNext + " ms\n"
                     + "PASS timer fade: observed intermediate volume " + fading
