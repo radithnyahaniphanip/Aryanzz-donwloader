@@ -6255,7 +6255,9 @@ const workerHandler = {async fetch(request,env){
     const config=releaseProductConfig(product,versionCode);
     const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/"+config.tag+"/"+config.apkName;
     if(!config.publicAllowed||!Number.isSafeInteger(versionCode)||versionCode<config.minVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease(product);
-    const pinned=new URL("/api/tube/apk",url.origin);pinned.searchParams.set("version",String(versionCode));
+    const pinned=new URL("/api/tube/apk",url.origin);
+    if(product==="music")pinned.searchParams.set("product",product);
+    pinned.searchParams.set("version",String(versionCode));
     return json({...data,product,downloadUrl:pinned.href});
   };
   // Keep the old short aliases working by sending visitors to the same notice page.
