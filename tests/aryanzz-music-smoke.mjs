@@ -964,6 +964,7 @@ assert.ok(playbackSmoke.includes('"--compressed"')
 assert.ok(workflow.includes("Publish installable APK artifact before emulator QA"));
 assert.ok(workflow.includes('echo "ARYANZZ_EXPECTED_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"')
   && workflow.includes('INSTALLED_VERSION_CODE="$(adb shell dumpsys package app.aryanzz.tube')
+  && workflow.includes("grep -oE 'versionCode=[0-9]+' | head -n 1 | cut -d= -f2")
   && workflow.includes('if [ -z "$INSTALLED_VERSION_CODE" ] || [ "$INSTALLED_VERSION_CODE" != "$ARYANZZ_EXPECTED_VERSION_CODE" ]; then')
   && workflow.includes('if [ "$BASE_VERSION_CODE" != "1109" ]; then echo "::error::Expected')
   && workflow.includes('if [ -z "$INSTALLED_VERSION_CODE" ] || [ "$INSTALLED_VERSION_CODE" != "$ARYANZZ_EXPECTED_VERSION_CODE" ]; then echo "::error::Installed')
