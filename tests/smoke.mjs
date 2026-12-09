@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker from "../src/index.js";
+import { runInNewContext } from "node:vm";
 
 const file=path=>readFileSync(new URL(path,import.meta.url),"utf8");
 const html=file("../public/index.html");
@@ -44,6 +45,17 @@ const robots=file("../public/robots.txt");
 const sitemap=file("../public/sitemap.xml");
 const favicon=file("../public/favicon.svg");
 const deployWorkflow=file("../.github/workflows/deploy-cloudflare.yml");
+
+const normalizationSource = [
+  downloader.slice(downloader.indexOf("  const PLATFORM_NAMES"),downloader.indexOf("  let activeDownloadController")),
+  downloader.slice(downloader.indexOf("  function safeUrl("),downloader.indexOf("  const DIRECT_MEDIA_TYPES"))
+].join("\n");
+const normalizeMediaInput = runInNewContext(normalizationSource+"\nnormalizeMediaInput", { URL, window:{} });
+const mediaInputCases = [
+  ["Cek ini: instagr.am/p/fixture!", "https://instagr.am/p/fixture"],
+  ["Dibagikan dari CapCut (https://capcut.com/t/fixture).", "https://capcut.com/t/fixture"],
+  ["example.test/media/sample.mp4", "https://example.test/media/sample.mp4"]
+];
 
 const checks=[
   ["V93.0 preserves the original responsive home and tools layout",!html.includes('class="v93-popular-grid"')&&!linkBypassCss.includes(".all-tools-grid")&&!linkBypassCss.includes(".v674-tool-grid")],
@@ -235,7 +247,7 @@ const checks=[
   ["V80.0 all 12 social platforms render in a fixed five-column grid without horizontal scrolling",html.includes('data-platform="youtube"')&&html.includes('data-platform="tiktok"')&&html.includes('data-platform="instagram"')&&html.includes('data-platform="snackvideo"')&&html.includes('data-platform="capcut"')&&html.includes('data-platform="pinterest"')&&html.includes('data-platform="facebook"')&&html.includes('data-platform="x"')&&html.includes('data-platform="reddit"')&&html.includes('data-platform="vimeo"')&&html.includes('data-platform="threads"')&&html.includes('data-platform="soundcloud"')&&downloaderCss.includes("grid-template-columns:repeat(5,minmax(0,1fr))")&&downloaderCss.includes("overflow:visible;align-items:stretch")],
   ["V80.0 SoundCloud title search supports audio-only verified results",workerSource.includes('key==="soundcloud"')&&workerSource.includes("mediaMode:playable.mode")&&v674.includes('item.mediaMode==="audio"?"Audio":"Video"')],
   ["V80.0 Pinterest pin.it short domain is normalized by the shared platform catalog",downloader.includes('["pin.it","Pinterest"]')&&platformCatalog.includes('"id":"pinterest"')&&platformCatalog.includes('"domains":["pinterest.com","pin.it"]')&&workerSource.includes("platformForHost")],
-  ["V80.0 paste handler normalizes share text, schemeless links and common social domains",downloader.includes("function normalizeMediaInput")&&downloader.includes("const url = normalizeMediaInput(raw)")&&downloader.includes("instagr.am")&&downloader.includes("capcut.com")],
+  ["V80.0 paste handler normalizes share text, schemeless links and common social domains",/normalizeMediaInput\s*\(\s*raw(?:\.trim\(\))?\s*\)/.test(downloader.slice(downloader.lastIndexOf("  function init()")))&&mediaInputCases.every(([input,expected])=>normalizeMediaInput(input)?.href===expected)],
   ["V80.0 CapCut and Instagram short domains use the shared frontend and Worker catalog",downloader.includes('["capcut.com","CapCut"]')&&downloader.includes('["instagr.am","Instagram"]')&&platformCatalog.includes('"domains":["instagram.com","instagr.am"]')&&platformCatalog.includes('"domains":["capcut.com"]')&&workerSource.includes("const PLATFORM_HOSTS=PLATFORM_DOMAINS;")],
   ["V2 social quality selector uses verified MP4/M4V/WebM formats and compatible audio pairs",downloader.includes('["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())')&&downloader.includes("const qualityFormats=")&&downloader.includes("(!item.videoOnly||hasCompatibleProviderAudio(item))")],
   ["V80.0 provider status exposes separate TikTok, Instagram, SnackVideo and CapCut capabilities",["tiktok","instagram","snackvideo","capcut"].every(id=>platformCatalog.includes('"id":"'+id+'"'))&&workerSource.includes("async function platformStatus(env)")&&workerSource.includes("liveAvailability:")&&workerSource.includes('url.pathname==="/api/platform/status"')],

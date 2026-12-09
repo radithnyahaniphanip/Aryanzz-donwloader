@@ -4,7 +4,7 @@
   const $ = id => document.getElementById(id);
   const FORMATS = {
     audio: [["mp3","MP3 Audio"],["m4a","M4A Audio"]],
-    video: [[144,"144p"],[240,"240p"],[360,"360p"],[480,"480p"],[720,"720p HD"],[1080,"1080p Full HD"],[1440,"1440p · 2K"]]
+    video: [[144,"144p"],[180,"180p"],[240,"240p"],[360,"360p"],[480,"480p"],[720,"720p HD"],[1080,"1080p Full HD"],[1440,"1440p · 2K"]]
   };
   const PLATFORM_NAMES = [
     ["youtube.com","YouTube"],["youtu.be","YouTube"],["tiktok.com","TikTok"],
@@ -105,6 +105,30 @@
     const type=DIRECT_MEDIA_TYPES[extension];
     return type?{extension,...type}:null;
   }
+  function isDirectImageLink(url,catalogPlatformId,detectedPlatform){
+    return !catalogPlatformId&&detectedPlatform==="Direct Media URL"&&url.protocol==="https:"&&/\.(?:jpe?g|png|webp|gif|avif|bmp)$/i.test(url.pathname);
+  }
+  function safeGalleryImageProxy(raw){
+    const url=safeUrl(raw);
+    return url&&url.origin===location.origin&&["/api/social-image-file","/api/image/file"].includes(url.pathname)?url:null;
+  }
+  async function verifyDirectGalleryImage(item){
+    const preview=safeGalleryImageProxy(item?.previewUrl);
+    if(!preview||!safeGalleryImageProxy(item?.downloadUrl))return false;
+    const image=new Image();
+    let timer;
+    try{
+      return await new Promise(resolve=>{
+        image.onload=()=>resolve(image.naturalWidth>0&&image.naturalHeight>0);
+        image.onerror=()=>resolve(false);
+        timer=setTimeout(()=>resolve(false),9000);
+        image.src=preview.href;
+      });
+    }finally{
+      clearTimeout(timer);image.onload=null;image.onerror=null;
+      image.removeAttribute("src");
+    }
+  }
   function directMediaSignatureMatches(bytes,extension){
     if(!(bytes instanceof Uint8Array)||bytes.length<8)return false;
     const ascii=(start,length)=>String.fromCharCode(...bytes.subarray(start,start+length));
@@ -170,7 +194,7 @@
     return {
       ok:true,title,filename,extension:descriptor.extension,type:descriptor.mode,mimeType:probe.mimeType,size:probe.size,
       directMedia:true,sourceLabel:"File langsung",
-      formats:[{mode:descriptor.mode,ext:descriptor.extension,mimeType:probe.mimeType,url:url.href,quality:"Original",height:0,sizeBytes:probe.size}]
+      formats:[{mode:descriptor.mode,ext:descriptor.extension,mimeType:probe.mimeType,url:url.href,quality:"Original",height:0,sizeBytes:probe.size,verified:true}]
     };
   }
   function status(el, text, error) {
@@ -391,7 +415,7 @@
   function youtubeFormat(mode,quality,audioFormat="mp3"){
     if(mode==="audio")return audioFormat==="m4a"?"m4a":"mp3";
     const q=Number(quality)||720;
-    return q>=4320?"8k":q>=2160?"4k":String([360,480,720,1080,1440].includes(q)?q:720);
+    return q>=4320?"8k":q>=2160?"4k":String([144,180,240,360,480,720,1080,1440].includes(q)?q:720);
   }
   function browserMediaContentType(response,mode){
     const type=String(response.headers.get("content-type")||"").toLowerCase();
@@ -420,6 +444,21 @@
     setTimeout(()=>URL.revokeObjectURL(objectUrl),10*60*1000);
     return objectUrl;
   }
+  async function holdSlideshowFrame(drawFrame,duration=1500){
+    drawFrame();
+    await new Promise((resolve,reject)=>{
+      const finish=()=>{
+        clearInterval(interval);
+        clearTimeout(timeout);
+      };
+      // Canvas capture sends only changed frames. Repaint a still while it
+      // is on screen so the encoded timestamps span the whole slide.
+      const interval=setInterval(()=>{
+        try{drawFrame()}catch(error){finish();reject(error);}
+      },100);
+      const timeout=setTimeout(()=>{finish();resolve();},duration);
+    });
+  }
   async function createPhotoSlideshow(imageUrls,container,button,title){
     if(!Array.isArray(imageUrls)||!imageUrls.length)throw new Error("Galeri foto kosong.");
     if(typeof MediaRecorder==="undefined")throw new Error("Browser ini belum mendukung pembuatan video langsung.");
@@ -447,12 +486,17 @@
         const blob=await response.blob();
         if(!String(blob.type||"").startsWith("image/"))throw new Error("Sumber foto ke-"+(index+1)+" bukan file gambar.");
         const bitmap=await createImageBitmap(blob);
-        context.fillStyle="#050914";context.fillRect(0,0,canvas.width,canvas.height);
-        const scale=Math.min(canvas.width/bitmap.width,canvas.height/bitmap.height);
-        const width=bitmap.width*scale,height=bitmap.height*scale;
-        context.drawImage(bitmap,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
-        bitmap.close?.();
-        await new Promise(resolve=>setTimeout(resolve,1500));
+        try{
+          const scale=Math.min(canvas.width/bitmap.width,canvas.height/bitmap.height);
+          const width=bitmap.width*scale,height=bitmap.height*scale;
+          const track=stream.getVideoTracks()[0];
+          await holdSlideshowFrame(()=>{
+            context.fillStyle="#050914";
+            context.fillRect(0,0,canvas.width,canvas.height);
+            context.drawImage(bitmap,(canvas.width-width)/2,(canvas.height-height)/2,width,height);
+            track?.requestFrame?.();
+          });
+        }finally{bitmap.close?.();}
       }
       recorder.stop();
       await stopped;
@@ -461,7 +505,13 @@
       if(!videoBlob.size||!actualMime.startsWith("video/"))throw new Error("Hasil slideshow tidak menghasilkan file video yang valid.");
       const extension=actualMime.includes("mp4")?"mp4":"webm";
       const safeTitle=String(title||"aryanzz-photo-slideshow").replace(/[\\:*?"<>|]+/g," ").replace(/\//g," ").trim().slice(0,70)||"aryanzz-photo-slideshow";
-      await saveBrowserBlob(videoBlob,safeTitle+"-slideshow."+extension,container,"⬇ Simpan video slideshow");
+      const filename=safeTitle.replace(/\.(?:jpe?g|png|webp|gif|avif|bmp)$/i,"")+"-slideshow."+extension;
+      const readyUrl=await saveBrowserBlob(videoBlob,filename,container,"⬇ Simpan video slideshow");
+      // A late automatic download can be blocked by a mobile browser.
+      // Keep an explicit download action using the same generated file.
+      const save=make("a","tag","⬇ Simpan video slideshow");
+      save.href=readyUrl;save.download=filename;
+      container.append(save);
       if(button){button.textContent="Video slideshow siap ✓";button.disabled=true;}
       return {mime:actualMime,extension,size:videoBlob.size};
     }catch(error){
@@ -1037,7 +1087,8 @@
     }
   }
   async function downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,outputAudioFormat="m4a",audioBitrate=192){
-    const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3"&&String(selected.ext||"").toLowerCase()!=="mp3";
+    // An existing MP3 can have a different bitrate than the one requested.
+    const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3";
     const filename=safeFilename((info.outputName||info.title||"aryanzz-youtube").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+"."+(convertToMp3?"mp3":selected.ext));
     const instance=selected.instance||info.instance;
     const direct=browserHybridMediaUrl(selected.url,instance);
@@ -1177,7 +1228,7 @@
       const data=await postJson("/api/info",{url:raw},timeout);
       const backendReady=data.providerName==="Self-hosted yt-dlp"&&data.providerReady===true;
       if(!backendReady)return {id:"",heights:[],audioAvailable:false,backendReady:false,error:String(data.error||"Backend yt-dlp + FFmpeg belum terhubung.").slice(0,240)};
-      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
+      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
       const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
       return {id:"",heights,audioAvailable,backendReady:true,error:heights.length||audioAvailable?"":"Backend tidak menemukan format MP4 atau audio yang dapat diproses."};
     }catch(error){
@@ -1719,8 +1770,9 @@ function socialNetworkPlan(selected=0){
         if(size)downloadUrl.searchParams.set("expected",String(size));
         const container=bar.parentElement?.parentElement,reportedSize=Number(check.bytes)||0;
         // Non-YouTube public providers can also offer audio-only M4A/AAC/etc.
-        // Convert the verified source bytes to a real MP3 instead of silently saving M4A.
-        if(mode==="audio"&&requestedAudioFormat==="mp3"&&String(check.extension||"").toLowerCase()!=="mp3"){
+        // Encode the requested MP3 bitrate even if the input is already MP3.
+        // The direct-file flow remains a separate original-file download.
+        if(mode==="audio"&&requestedAudioFormat==="mp3"){
           const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
           const limit=lowMemory?24*1024*1024:80*1024*1024;
           if(size>limit)throw new Error("Audio terlalu besar untuk dikonversi ke MP3 di HP ini. Pilih format sumber.");
@@ -1761,7 +1813,7 @@ function socialNetworkPlan(selected=0){
         // Adaptive video-only sources still use the mux path to preserve their audio.
         if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)
           return nativeHandoff("MP4 progresif tervalidasi. Chrome mengunduh stream langsung tanpa merakit Blob di memori.");
-        if(mode==="audio"&&(check.extension==="mp3"||requestedAudioFormat!=="mp3"))
+        if(mode==="audio"&&requestedAudioFormat!=="mp3")
           return nativeHandoff("Audio asli tervalidasi. Chrome mengunduh langsung tanpa konversi ulang.");
         if(size>180*1024*1024)return nativeHandoff("File besar dialihkan ke Chrome agar RAM HP tidak penuh.");
         const selectedProfile=Number(document.getElementById("aryDownloadSpeed")?.value)||0;
@@ -2005,7 +2057,7 @@ function socialNetworkPlan(selected=0){
     const webm=mime.includes("video/webm")||container==="webm"||declaredExt==="webm"||(/\.webm(?:$|[?#])/i.test(url?.pathname||""))||(progressiveSource&&[337,571].includes(itag));
     const ext=mp4?"mp4":webm?"webm":"";
     const videoOnly=adaptiveSource||item?.videoOnly===true||item?.isVideoOnly===true||item?.video_only===true||item?.hasAudio===false||item?.has_audio===false;
-    if(!url||![144,240,360,480,720,1080,1440,2160,4320].includes(height)||!ext)return null;
+    if(!url||![144,180,240,360,480,720,1080,1440,2160,4320].includes(height)||!ext)return null;
     return {mode:"video",height,quality:height+"p",ext,mimeType:ext==="webm"?"video/webm":"video/mp4",url:url.href,bitrate:Number(item.bitrate)||0,sizeBytes:browserFormatSizeBytes(item),progressive:!videoOnly,videoOnly};
   }
   function browserAudioFormat(item,providerInstance){
@@ -2114,7 +2166,9 @@ function socialNetworkPlan(selected=0){
       const isDirectMediaUrl=!catalogPlatformId&&detectedPlatform==="Direct Media URL"&&!!directMediaDescriptor;
       const detectedKey=explicitPlatform||catalogPlatformId||(detectedPlatform==="Direct Media URL"?"":(detectedAliases[detectedPlatform.toLowerCase()]||detectedPlatform.toLowerCase()));
       const detectedEntry=platformEntryForUrl(url)||platformCatalogEntries().find(platform=>platform.id===detectedKey);
-      if(!isDirectMediaUrl&&(!detectedKey||(!detectedEntry&&detectedKey!=="threads"&&detectedKey!=="x"))){
+      const isDirectImage=isDirectImageLink(url,catalogPlatformId,detectedPlatform);
+      const isDirectFile=isDirectMediaUrl||isDirectImage;
+      if(!isDirectFile&&(!detectedKey||(!detectedEntry&&detectedKey!=="threads"&&detectedKey!=="x"))){
         const message=detectedPlatform==="Direct Media URL"
           ?"Tautan ini merupakan URL file langsung atau CDN yang belum terdaftar sebagai tautan postingan platform."
           :"Domain tautan belum dikenali dalam katalog platform ARYANZZ.";
@@ -2123,11 +2177,12 @@ function socialNetworkPlan(selected=0){
         button.textContent=oldText;
         return;
       }
+      if(isDirectImage)intro.textContent="Memeriksa apakah tautan ini berisi gambar asli…";
       if(isDirectMediaUrl)intro.textContent="File media langsung terdeteksi · memeriksa isi file sebelum menampilkan unduhan…";
       // Pasted links must be routed by the ACTUAL hostname, not the platform
       // last used for a title search. Preserve the URL/result during the
       // silent switch; never fake a supported provider or bypass validation.
-      if(isDirectMediaUrl){
+      if(isDirectFile){
         selectedPlatform="all";
         window.aryanzzAutoSelectPlatform?.("all");
       }else if(detectedKey&&selectedPlatform!==detectedKey){
@@ -2138,7 +2193,7 @@ function socialNetworkPlan(selected=0){
       }
       // Unknown platforms are still rejected above. Keep mismatch fallback
       // only if a future picker refuses the silent verified-source switch.
-      if(selectedPlatform!=="all"&&(isDirectMediaUrl||detectedKey!==selectedPlatform)){
+      if(selectedPlatform!=="all"&&(isDirectFile||detectedKey!==selectedPlatform)){
         const actualName=selectedNames[detectedKey]||detectedEntry?.name||detectedPlatform;
         box.replaceChildren(
           make("b","","🚫 Tautan tidak sesuai platform"),
@@ -2147,7 +2202,7 @@ function socialNetworkPlan(selected=0){
         );
         return;
       }
-      if(selectedPlatform==="all"&&!isDirectMediaUrl){
+      if(selectedPlatform==="all"&&!isDirectFile){
         selectedPlatform=detectedKey;
         intro.textContent="Sumber terdeteksi: "+(selectedNames[detectedKey]||detectedPlatform)+". Memeriksa media publik…";
       }
@@ -2170,11 +2225,11 @@ function socialNetworkPlan(selected=0){
       // image-extraction branch. Avoid a short allow-list that excludes Flickr,
       // Bluesky, Tumblr, VK, Telegram, cloud albums and other catalogue entries.
       const isPhotoSocial=isImageCapable;
-      const shouldTryImageExtraction=!isDirectMediaUrl&&(
+      const shouldTryImageExtraction=isDirectImage||(!isDirectMediaUrl&&(
         isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||
         isSocialImagePostRoute&&isImageCapable||
         isImageCapable&&selectedPlatform!=="soundcloud"
-      );
+      ));
       const slowSocialSource=isThreadsPlatform||selectedPlatform==="x";
       // Share-link resolution and image extraction may require multiple upstream requests.
       // Do not cancel those requests earlier than the backend's own fallback budget.
@@ -2202,6 +2257,8 @@ function socialNetworkPlan(selected=0){
       try{
         info=isDirectMediaUrl
           ?await directMediaInfo(url,directMediaDescriptor)
+          :isDirectImage
+            ?{ok:true,type:"image",formats:[]}
           :isYouTube
             ?await browserHybridYoutubeInfo(url.href,fast?28000:40000).catch(error=>({
               ok:true,providerName:"Hybrid",providerReady:false,formats:[],
@@ -2249,7 +2306,7 @@ function socialNetworkPlan(selected=0){
           const recovered=await postJson("/api/info",{url:url.href},fast?22000:30000);
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
           if(recovered.providerName==="Self-hosted yt-dlp"&&recovered.providerReady===true){
-            const heights=[...new Set(files.map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
+            const heights=[...new Set(files.map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
             info={...info,...recovered,title:recovered.title||info.title,thumbnail:recovered.thumbnail||info.thumbnail,
               serverMp4Heights:heights,serverMp3Available:recovered.audioAvailable===true,providerName:"Self-hosted yt-dlp",providerReady:true};
           }else if(files.some(item=>item?.mode==="video"&&item?.downloadUrl&&
@@ -2297,7 +2354,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl||item?.previewUrl)
       );
-      const shouldEscalateFast=fast&&!isYouTube&&!isDirectMediaUrl&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
+      const shouldEscalateFast=fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
         intro.textContent=detectedPlatform+" belum memberikan stream siap pada jalur cepat. ARYANZZ otomatis mencoba pemeriksaan lengkap…";
         try{
@@ -2331,6 +2388,17 @@ function socialNetworkPlan(selected=0){
       if(runId!==analysisRunId)return;
       const imageData=imageResult?.data||{};
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
+      if(isDirectImage){
+        const item=imageItems[0];
+        const valid=imageResult?.ok&&imageData.ok&&await verifyDirectGalleryImage(item);
+        if(runId!==analysisRunId)return;
+        if(!valid){
+          mediaKinds?.report({info:{},photos:0});
+          box.replaceChildren(make("b","","Foto dari tautan belum tersedia"),
+            make("p","warning",imageData.error||"Alamat tidak mengirim gambar yang bisa dibuka. Periksa kembali tautan file asli."));
+          return;
+        }
+      }
       // Report actual evidence rather than pretending all content types
       // exist just because they were selected on the link form.
       const updateLinkKindEvidence=(verifiedPhotoCount=0)=>{
@@ -2517,9 +2585,9 @@ function socialNetworkPlan(selected=0){
         const grid=make("div","aryanzz-inline-image-grid");
         const galleryImageUrls=[];
         imageItems.forEach((item,index)=>{
-          const previewUrl=safeUrl(item.previewUrl||item.downloadUrl);
-          const downloadUrl=safeUrl(item.downloadUrl||item.previewUrl);
-          if(!previewUrl||!downloadUrl||previewUrl.origin!==location.origin||downloadUrl.origin!==location.origin||!["/api/social-image-file","/api/image/file"].includes(previewUrl.pathname)||!["/api/social-image-file","/api/image/file"].includes(downloadUrl.pathname))return;
+          const previewUrl=safeGalleryImageProxy(item.previewUrl||item.downloadUrl);
+          const downloadUrl=safeGalleryImageProxy(item.downloadUrl||item.previewUrl);
+          if(!previewUrl||!downloadUrl)return;
           galleryImageUrls.push(previewUrl.href);
           const card=make("article","aryanzz-inline-image-card");
           const preview=make("a","aryanzz-inline-image-open");
@@ -2543,7 +2611,7 @@ function socialNetworkPlan(selected=0){
               const blob=await response.blob();
               if(!blob.size)throw new Error("File gambar kosong.");
               const head=new Uint8Array(await blob.slice(0,16).arrayBuffer());
-              const valid=(head[0]===0xff&&head[1]===0xd8&&head[2]===0xff)||(head[0]===0x89&&head[1]===0x50&&head[2]===0x4e&&head[3]===0x47)||(head[0]===0x47&&head[1]===0x49&&head[2]===0x46)||(head[0]===0x52&&head[1]===0x49&&head[2]===0x46&&head[8]===0x57&&head[9]===0x45&&head[10]===0x42&&head[11]===0x50)||(head[4]===0x66&&head[5]===0x74&&head[6]===0x79&&head[7]===0x70);
+              const valid=(mime==="image/bmp"&&head[0]===0x42&&head[1]===0x4d)||(head[0]===0xff&&head[1]===0xd8&&head[2]===0xff)||(head[0]===0x89&&head[1]===0x50&&head[2]===0x4e&&head[3]===0x47)||(head[0]===0x47&&head[1]===0x49&&head[2]===0x46)||(head[0]===0x52&&head[1]===0x49&&head[2]===0x46&&head[8]===0x57&&head[9]===0x45&&head[10]===0x42&&head[11]===0x50)||(head[4]===0x66&&head[5]===0x74&&head[6]===0x79&&head[7]===0x70);
               if(!valid)throw new Error("Isi file tidak cocok dengan format gambar. File tidak disimpan.");
               await saveBrowserBlob(blob,item.filename||("aryanzz-image-"+(index+1)+".jpg"),card,"⬇ Simpan gambar");
               download.textContent="Gambar siap ✓";
@@ -2553,7 +2621,7 @@ function socialNetworkPlan(selected=0){
             }
           });
           actions.append(download);
-          if(item.sourceUrl){          const edit=make("button","tag","✎ Edit di Photo Studio");
+          const edit=make("button","tag","✎ Edit di Photo Studio");
           edit.type="button";
           edit.addEventListener("click",async()=>{
             edit.disabled=true;edit.textContent="Membuka Photo Studio…";
@@ -2568,7 +2636,11 @@ function socialNetworkPlan(selected=0){
               card.append(note);
             }
           });
-const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.target="_blank";source.rel="noopener noreferrer";actions.append(source);}
+          if(item.sourceUrl){
+            const source=make("a","tag","Sumber ↗");
+            source.href=item.sourceUrl;source.target="_blank";source.rel="noopener noreferrer";
+            actions.append(source);
+          }
           actions.append(edit);
           card.append(preview,dimensions,actions);grid.append(card);
         });
@@ -2582,7 +2654,7 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
             imageGalleryAction.disabled=true;
             try{
               const result=await createPhotoSlideshow(galleryImageUrls,box,imageGalleryAction,imageData.title||"aryanzz-photo");
-              imageGalleryNote.textContent=grid.childElementCount+" foto · video "+result.extension.toUpperCase()+" siap ("+(result.size/1048576).toFixed(1)+" MB). Audio asli postingan tidak disertakan.";
+              imageGalleryNote.textContent=grid.childElementCount+" foto · video "+result.extension.toUpperCase()+" siap ("+(result.size>=1048576?(result.size/1048576).toFixed(1)+" MB":Math.ceil(result.size/1024)+" KB")+"). Audio asli postingan tidak disertakan.";
             }catch(error){
               imageGalleryAction.disabled=false;
               imageGalleryAction.textContent="Coba buat video slideshow lagi";
@@ -3087,7 +3159,7 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       const hasPublicMp3Source=!!window.ARYANZZAudioMP3?.publicAudioUrl?.(url.href);
       const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true;
       const serverMp4Heights=(Array.isArray(info.serverMp4Heights)?info.serverMp4Heights:[])
-        .map(Number).filter(height=>[144,240,360,480,720,1080,1440,2160,4320].includes(height)&&height<=(premiumResolutions?4320:1080));
+        .map(Number).filter(height=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)&&height<=(premiumResolutions?4320:1080));
       const hasAudioSource=hasPublicMp3Source||info.serverMp3Available===true||(info.formats||[]).some(item=>item.mode==="audio"&&(item.url||item.downloadUrl));
       const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
       [["video",isYouTube?"Video · MP4 + audio otomatis":"Video · MP4 / WebM"],["audio",isYouTube?"Audio saja":"Audio MP3 / M4A"]].forEach(([value,label]) => {
@@ -3253,7 +3325,8 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       audioFormat.hidden=true;
       const audioLabel=make("label","label","FORMAT AUDIO");
       audioLabel.style.marginTop="12px";audioLabel.hidden=true;
-      const bitrateLabel=make("label","label","BITRATE AUDIO");
+      const bitrateLabel=make("label","label","BITRATE MP3 HASIL");
+      bitrateLabel.title="Bitrate hasil konversi tidak menambah detail yang tidak ada pada audio sumber."
       bitrateLabel.style.marginTop="12px";bitrateLabel.hidden=true;
       const audioBitrate=make("select","field");
       audioBitrate.id="aryAudioBitrate";
@@ -3569,32 +3642,39 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
   }
   installMediaViewer();
   function init() {
-    refreshBackendStatus();
     const button = $("analyze");
     const input = $("url");
-    if (!button || !input) return;
-    button.addEventListener("click", event => {
-      const raw = input.value.trim();
-      const url = normalizeMediaInput(raw);
-      if (!url) {
+    if (button && input) {
+      const analyze = raw => {
+        const url = normalizeMediaInput(raw.trim());
+        if (!url) {
+          const out = $("downloadResult");
+          if (out) {
+            out.hidden = false;
+            out.replaceChildren(make("b", "", "URL tidak valid"), make("p", "warning", "Masukkan tautan HTTP atau HTTPS yang benar."));
+          }
+          return;
+        }
+        checkLink(url, button);
+      };
+      const pending = button.aryanzzTakePendingAnalysis?.();
+      delete button.aryanzzTakePendingAnalysis;
+      button.addEventListener("click", event => {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const out = $("downloadResult");
-        out.hidden = false;
-        out.replaceChildren(make("b", "", "URL tidak valid"), make("p", "warning", "Masukkan tautan HTTP atau HTTPS yang benar."));
-        return;
-      }
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      checkLink(url, button);
-    }, true);
-    input.addEventListener("keydown", event => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        button.click();
-      }
-    }, true);
+        analyze(input.value);
+      }, true);
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter" && !event.isComposing) {
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          button.click();
+        }
+      }, true);
+      if (pending) analyze(pending.value);
+    }
+    refreshBackendStatus();
   }
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, {once:true});
+  if (document.readyState === "loading" && !$("downloadResult")) document.addEventListener("DOMContentLoaded", init, {once:true});
   else init();
 })();

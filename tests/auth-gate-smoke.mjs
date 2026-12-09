@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
@@ -30,4 +31,58 @@ assert.ok(client.includes("registrationReady")&&client.includes("missingRegistra
 assert.ok(client.includes('window.aryanzzIsDeveloper = isDeveloper'),"Developer UI state must use the existing protected account ID");
 assert.ok(html.includes('id="aryLoginCaptcha"')&&!html.includes('id="aryAuthCaptcha"'),"Login has a dedicated lazy widget, not an old global CAPTCHA");
 assert.ok(!html.includes('id="aryRecoveryCodeDisplay"')&&!html.includes('id="aryResetRecoveryCode"'),"Recovery Code UI must remain absent");
+
+const registrationCode=client.slice(client.indexOf("  function registrationUnavailableMessage"),client.indexOf("  function startOtpResendCooldown"));
+const registerHandler=client.slice(client.indexOf("  async function register(event)"),client.indexOf("  async function verifyRegister(event)"));
+function signupHarness(config, step="aryRegisterForm") {
+  const nodes=new Map(["aryAuthModeHint","aryRegAssignedIdWrap","aryRegisterSubmit"].map(key=>[key,{style:{}}]));
+  let notice="", requests=0;
+  const gate={dataset:{authStep:step}};
+  const factory=new Function("$","gate","config","say","post",`let registrationPending=false; ${registrationCode} ${registerHandler} return { syncRegistrationMode, register, setPending(value) {registrationPending=value;} };`);
+  const flow=factory(key=>nodes.get(key),gate,config,(value)=>{notice=value;},()=>{requests++;});
+  return {flow,nodes,notice:()=>notice,requests:()=>requests};
+}
+const disabledSignup=signupHarness({ready:true,registrationReady:false});
+disabledSignup.flow.syncRegistrationMode();
+assert.equal(disabledSignup.nodes.get("aryRegisterSubmit").disabled,true);
+assert.match(disabledSignup.nodes.get("aryAuthModeHint").textContent,/masih bisa masuk/i);
+await disabledSignup.flow.register({preventDefault(){}});
+assert.match(disabledSignup.notice(),/tidak tersedia/i);
+assert.equal(disabledSignup.requests(),0);
+const enabledSignup=signupHarness({ready:true,registrationReady:true});
+enabledSignup.flow.syncRegistrationMode();
+assert.equal(enabledSignup.nodes.get("aryRegisterSubmit").disabled,false);
+enabledSignup.flow.setPending(true);
+enabledSignup.flow.syncRegistrationMode();
+assert.equal(enabledSignup.nodes.get("aryRegisterSubmit").disabled,true);
+assert.match(enabledSignup.nodes.get("aryRegisterSubmit").textContent,/Membuat akun/);
+const unavailableLogin=signupHarness({ready:false,registrationReady:false},"aryLoginForm");
+unavailableLogin.flow.syncRegistrationMode();
+assert.equal(unavailableLogin.nodes.get("aryAuthModeHint").hidden,true);
+assert.match(unavailableLogin.nodes.get("aryAuthModeHint").textContent,/Server akun belum siap/);
+
 console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
+
+const engagementStart=client.indexOf("  function downloaderEngagedDuringOnboarding()");
+const engagementEnd=client.indexOf("  const startAuthInit=",engagementStart);
+assert.ok(engagementStart>=0&&engagementEnd>engagementStart);
+const onboardingOpen=client.match(/    if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\);\n\s*say\([^\n]+\);\n    \}/)?.[0];
+assert.ok(onboardingOpen,"the automatic onboarding branch must remain separately testable");
+function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden=false,accountOpen=false,hasUser=false,priorIdentity=""}={}){
+  const elements={linkModePanel:{hidden:panelHidden},url:{value},analyze:{},downloadResult:{hidden:!resultVisible}};
+  let opened=0;
+  const sandbox={document:{activeElement:elements[focus]}, $:id=>elements[id],priorIdentity,
+    window:{aryanzzAuthUser:hasUser?{}:null,ARYANZZAccountOpen:accountOpen},
+    openAccount:(mode)=>{assert.equal(mode,"register");opened++;},say(){}};
+  runInNewContext(client.slice(engagementStart,engagementEnd)+"\n"+onboardingOpen,sandbox);
+  return opened;
+}
+assert.equal(shouldAutoOpenSignup(),1,"untouched first visits retain optional onboarding");
+assert.equal(shouldAutoOpenSignup({value:"https://example.test/public.mp4"}),0,"late signup does not steal a pending link inspection");
+assert.equal(shouldAutoOpenSignup({focus:"url"}),0,"late signup does not interrupt typing");
+assert.equal(shouldAutoOpenSignup({focus:"analyze"}),0,"late signup does not steal a focused Periksa control");
+assert.equal(shouldAutoOpenSignup({resultVisible:true}),0,"late signup leaves the result visible");
+assert.equal(shouldAutoOpenSignup({panelHidden:true,value:"https://example.test/public.mp4"}),1,"hidden stale input does not suppress onboarding");
+assert.equal(shouldAutoOpenSignup({accountOpen:true}),0,"do not replace an existing manually opened dialog");
+assert.equal(shouldAutoOpenSignup({hasUser:true}),0,"signed-in sessions never get unsolicited signup");
+assert.equal(shouldAutoOpenSignup({priorIdentity:"ARY-123456ABCD"}),0,"returning guests never get unsolicited signup");

@@ -5,7 +5,7 @@ import worker from "../src/index.js";
 const downloader=readFileSync(new URL("../public/downloader.js",import.meta.url),"utf8");
 assert.ok(downloader.includes("const isPhotoSocial=isImageCapable;"),
   "Every catalogue platform declaring image support must be routed through image extraction");
-assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&(")&&
+assert.ok(downloader.includes("const shouldTryImageExtraction=isDirectImage||(!isDirectMediaUrl&&(")&&
   downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||")&&
   downloader.includes("isSocialImagePostRoute&&isImageCapable||")&&
   downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),

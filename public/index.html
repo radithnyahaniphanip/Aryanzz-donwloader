@@ -585,6 +585,33 @@ body #home>.v89-welcome .v89-welcome-mark img{
  </div>
 </div>
 </div>
+<script id="aryanzzEarlyAnalyze">
+(() => {
+  const button=document.getElementById("analyze"), input=document.getElementById("url");
+  const status=document.getElementById("linkMediaKindHelp");
+  if(!button||!input)return;
+  let pending=null, timer=null;
+  const originalStatus=status?.textContent;
+  const capture=event=>{
+    event.preventDefault();event.stopImmediatePropagation();
+    pending={value:input.value};
+    if(status)status.textContent="Memuat pemeriksa tautan…";
+    if(timer===null)timer=setTimeout(()=>{
+      if(status)status.textContent="Pemeriksa belum termuat. Jika tidak segera mulai, muat ulang halaman dan coba lagi.";
+    },15000);
+  };
+  const onEnter=event=>{if(event.key==="Enter"&&!event.isComposing)capture(event);};
+  button.addEventListener("click",capture,{capture:true});
+  input.addEventListener("keydown",onEnter,{capture:true});
+  button.aryanzzTakePendingAnalysis=()=>{
+    button.removeEventListener("click",capture,{capture:true});
+    input.removeEventListener("keydown",onEnter,{capture:true});
+    clearTimeout(timer);
+    if(pending&&status)status.textContent=originalStatus;
+    return pending?.value===input.value?pending:null;
+  };
+})();
+</script>
 <div id="titleModePanel" hidden><label class="label" for="titleSearch">CARI VIDEO / AUDIO / GAMBAR</label><div class="v674-input-row v674-search-type-row"><select id="titleSearchType" class="field" aria-label="Jenis hasil pencarian"><option value="video">Video</option><option value="audio">Audio / MP3</option><option value="image">Gambar</option></select></div><div class="inputrow v674-input-row"><input class="field" id="titleSearch" type="search" placeholder="Contoh: DJ Alan Walker, Tabola Bale, gambar kucing…" autocomplete="off"><button class="primary" id="titleSearchBtn" type="button">Cari ⌕</button></div><p class="v674-title-help" id="titleSearchHelp">Pilih platform dan jenis hasil. Hasil hanya dari platform yang dipilih.</p><div class="v674-search-results" id="titleSearchResults" hidden aria-live="polite"></div></div>
 <section id="playlistModePanel" class="ary-playlist-workspace" hidden aria-labelledby="playlistModeTitle">
  <h3 id="playlistModeTitle">Daftar Putar Media</h3>

@@ -111,4 +111,65 @@ assert.equal(kindApi.classify({info:{contentKind:"photo-carousel"},photos:0}).id
  "A carousel claim without images must not be promoted to verified Photo Slide");
 const downloaderSource=read("../public/downloader.js");
 assert.ok(downloaderSource.includes('engineStatus.hidden=false;engineStatus.style.display="block";') && downloaderSource.includes('engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";'), "FFmpeg loading status is shown only while the engine is active and cleared when direct fallback takes over");
+assert.ok(downloaderSource.includes('const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3";')
+  && !downloaderSource.includes('outputAudioFormat==="mp3"&&String(selected.ext||"").toLowerCase()!=="mp3"'),
+  "YouTube browser fallback must honor selected bitrate even when the source is already MP3");
+const providerDownload = downloaderSource.slice(downloaderSource.indexOf("async function downloadFile("));
+assert.ok(providerDownload.includes('if(mode==="audio"&&requestedAudioFormat==="mp3"){')
+  && providerDownload.includes('if(mode==="audio"&&requestedAudioFormat!=="mp3")'),
+  "Social-provider native MP3 must not bypass an explicit bitrate conversion");
+assert.ok(downloaderSource.includes('directMedia?"Unduh file asli"'),
+  "Direct-file UI must still offer the original file rather than silently re-encoding");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");
+
+const earlyInspect = home.match(/<script id="aryanzzEarlyAnalyze">([\s\S]*?)<\/script>/);
+assert.ok(earlyInspect && earlyInspect.index < home.indexOf('src="/downloader.js?'),
+  "the visible inspection control gets its bootstrap before deferred downloader.js");
+const initSource = downloader.slice(downloader.lastIndexOf("  function init()"), downloader.lastIndexOf("})();"));
+function inspectFixture() {
+  const node = (textContent = "") => {
+    const target = new EventTarget();
+    target.textContent = textContent;
+    target.click = () => target.dispatchEvent(new Event("click", { cancelable:true }));
+    return target;
+  };
+  const button = node("Periksa ↗"), input = node(), status = node("ready"), result = node();
+  const elements = { analyze:button, url:input, linkMediaKindHelp:status, downloadResult:result };
+  input.value = "https://example.test/sample.mp4";
+  const calls = [];
+  const sandbox = { document:{ readyState:"loading", getElementById:id=>elements[id] },
+    $:id=>elements[id], checkLink:(url, control)=>calls.push([url.href,control]),
+    normalizeMediaInput:raw=>new URL(raw), refreshBackendStatus(){}, setTimeout:()=>1, clearTimeout(){} };
+  const enter = composing => {
+    const event = new Event("keydown", { cancelable:true });
+    Object.assign(event, { key:"Enter", isComposing:composing });
+    input.dispatchEvent(event);
+  };
+  vm.runInNewContext(earlyInspect[1], sandbox);
+  return { button,input,status,calls,enter,init:()=>vm.runInNewContext(initSource,sandbox) };
+}
+for (const action of ["click","enter","ordinary","edited","composing"]) {
+  const fixture = inspectFixture();
+  if (action === "click" || action === "edited") fixture.button.click();
+  if (action === "enter" || action === "composing") fixture.enter(action === "composing");
+  if (action === "edited") fixture.input.value = "https://example.test/changed.mp4";
+  assert.equal(fixture.calls.length,0);
+  if (action === "click" || action === "enter") assert.match(fixture.status.textContent,/Memuat/);
+  fixture.init();
+  assert.equal(fixture.status.textContent,"ready");
+  assert.equal(fixture.calls.length, (action === "click" || action === "enter") ? 1 : 0,
+    "startup replays a pending, unchanged request once and never auto-checks on ordinary load");
+  fixture.button.click();
+  assert.equal(fixture.calls.at(-1)[0],fixture.input.value);
+  assert.equal(fixture.calls.at(-1)[1],fixture.button);
+  assert.equal(fixture.calls.length,(action === "click" || action === "enter") ? 2 : 1);
+}
+
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row\{grid-template-columns:minmax\(0,1fr\) 44px auto!important\}/,
+  "the permalink row must reserve a clear-button track before any URL is entered");
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>#url\{grid-area:1\/1\}/);
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>\[data-clear-input="url"\]\{grid-area:1\/2;/);
+assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>#analyze\{grid-area:1\/3\}/,
+  "Periksa must stay in column three both before and after clear is revealed");
+assert.match(downloaderRefresh, /#home #analyze:hover\{filter:brightness\(1\.1\)\}/,
+  "Periksa hover must not move its pointer target");
