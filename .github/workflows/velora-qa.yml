@@ -89,6 +89,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
+            set -e
             python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
             if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
               python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
