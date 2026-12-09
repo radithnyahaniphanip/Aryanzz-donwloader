@@ -5964,7 +5964,7 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 boolean unavailable = false;
                 try {
-                    result = LyricsSource.findCatalogLyrics(track);
+                    result = LyricsSource.findCatalogLyrics(track, true);
                 } catch (LyricsSource.LyricsException refusalOrTemporary) {
                     // 401/403/415 and other terminal HTTP responses never surface a Retry action.
                     unavailable = refusalOrTemporary.shouldRetry();
