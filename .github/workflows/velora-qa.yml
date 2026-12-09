@@ -376,6 +376,19 @@ jobs:
           s = s.replace('by("text", "Pencarian: DJ Tabola Bale")', 'find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == "DJ Tabola Bale", "settled search input")')
           (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-rupa-catalog.py").write_text(s)
           PY
+      - name: Update legacy motion fixture for the greeting and toolbar
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          path = pathlib.Path("integrations/aryanzz-music/scripts/velora-motion-emulator-smoke.py")
+          s = path.read_text()
+          needle = 'node_value(node, field) == value'
+          assert s.count(needle) == 1
+          s = s.replace(needle, '(node_value(node, field) == value or (field == "text" and value == "__GREETING__" and node_value(node, "text") in {"Selamat pagi", "Selamat siang", "Selamat sore", "Selamat malam"}))')
+          s = s.replace('wait_node("Selamat datang kembali")', 'wait_node("__GREETING__")')
+          s = s.replace('wait_node("Atur Beranda")', 'wait_node("Atur Beranda", "content-desc")')
+          (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-rupa-motion.py").write_text(s)
+          PY
       - name: Verify compact display, motion, catalog, Home and clean-state Commons on Android 13
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -389,7 +402,7 @@ jobs:
             python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
             && python3 "$RUNNER_TEMP/velora-picture3-compact.py"
             && adb shell wm size reset
-            && python3 integrations/aryanzz-music/scripts/velora-motion-emulator-smoke.py
+            && python3 "$RUNNER_TEMP/velora-rupa-motion.py"
             && python3 "$RUNNER_TEMP/velora-rupa-catalog.py"
             && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
             && adb shell pm clear "$VELORA_QA_PACKAGE"
