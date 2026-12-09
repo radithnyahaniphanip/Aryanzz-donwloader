@@ -1,0 +1,36 @@
+name: Exact browser MP3 — Android Chromium QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main, qa/verified-downloader-transfer-phases]
+    paths:
+      - '.github/workflows/exact-browser-mp3-pr-qa.yml'
+      - 'public/downloader.js'
+      - 'public/exact-mp3-output.mjs'
+      - 'tests/verified-browser-mp3-qa.mjs'
+permissions:
+  contents: read
+jobs:
+  exact-mp3-chrome:
+    if: github.head_ref == 'dot/verify-entitled-browser-mp3' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install exact QA browser and local FFmpeg assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/exact-browser-mp3-fixture"
+          npm install --prefix "$dir" --ignore-scripts --no-save playwright@1.62.1 @ffmpeg/core@0.12.10 @ffmpeg/ffmpeg@0.12.10
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          fi
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          echo "ARYANZZ_TEST_FFMPEG_PACKAGES=$dir/node_modules" >> "$GITHUB_ENV"
+      - name: Exercise synthetic WAV to exact native 320 kbps MP3
+        run: node tests/verified-browser-mp3-qa.mjs
