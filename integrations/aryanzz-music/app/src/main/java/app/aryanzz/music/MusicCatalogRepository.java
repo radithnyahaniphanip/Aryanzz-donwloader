@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -22,8 +21,8 @@ public final class MusicCatalogRepository {
 
     public static List<MusicTrack> searchAudius(String query) throws Exception {
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-        return AudiusSource.fetch(
-                "/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant");
+        return filterPresetEvidence(query, AudiusSource.fetch(
+                "/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant"));
     }
 
     public static List<MusicTrack> searchOpenverse(String query, String sourceFilter)
@@ -39,7 +38,7 @@ public final class MusicCatalogRepository {
             }
         }
         if (results.isEmpty() && lastError != null) throw lastError;
-        return results;
+        return filterPresetEvidence(query, results);
     }
 
     public static List<MusicTrack> searchInternetArchive(String query) throws Exception {
@@ -54,12 +53,12 @@ public final class MusicCatalogRepository {
             }
         }
         if (results.isEmpty() && lastError != null) throw lastError;
-        return results;
+        return filterPresetEvidence(query, results);
     }
 
     public static List<MusicTrack> searchWikimedia(String query) throws Exception {
         String core = coreQuery(query);
-        return WikimediaSource.search(core.isEmpty() ? query.trim() : core, 20);
+        return filterPresetEvidence(query, WikimediaSource.search(core.isEmpty() ? query.trim() : core, 20));
     }
 
     public static List<MusicTrack> searchFunkwhale(String query) throws Exception {
@@ -74,7 +73,7 @@ public final class MusicCatalogRepository {
             }
         }
         if (results.isEmpty() && lastError != null) throw lastError;
-        return results;
+        return filterPresetEvidence(query, results);
     }
 
     public static List<MusicTrack> searchCcMixter(String query) throws Exception {
@@ -89,7 +88,7 @@ public final class MusicCatalogRepository {
             }
         }
         if (results.isEmpty() && lastError != null) throw lastError;
-        return results;
+        return filterPresetEvidence(query, results);
     }
 
     public static List<MusicTrack> searchJamendo(String query) throws Exception {
@@ -105,7 +104,7 @@ public final class MusicCatalogRepository {
             }
         }
         if (results.isEmpty() && lastError != null) throw lastError;
-        return results;
+        return filterPresetEvidence(query, results);
     }
 
     /** Retained for charts/artwork discovery only; never mixed into playable search rows. */
@@ -120,18 +119,14 @@ public final class MusicCatalogRepository {
     public static List<MusicTrack> searchRelatedRemixes(String query) {
         List<MusicTrack> results = new ArrayList<>();
         String clean = query == null ? "" : query.trim();
-        if (clean.length() < 2) return results;
+        if (clean.length() < 2 || !MusicSearchRelevance.requestsRemix(clean)) return results;
 
         String core = coreQuery(clean);
-        if (core.isEmpty()) core = clean;
+        if (core.isEmpty()) return results;
         Set<String> queries = new LinkedHashSet<>();
         queries.add(clean);
         queries.add(core);
-        String[] suffixes = {
-                "DJ remix", "DJ viral TikTok", "jedag jedug remix",
-                "breakbeat remix", "funkot remix", "dangdut koplo remix"
-        };
-        for (String suffix : suffixes) queries.add(core + " " + suffix);
+        queries.add(core + " remix");
 
         Set<String> seen = new HashSet<>();
         for (String variant : queries) {
@@ -141,12 +136,13 @@ public final class MusicCatalogRepository {
                 List<MusicTrack> candidates = AudiusSource.fetch(
                         "/tracks/search?query=" + search + "&limit=24&sort_method=relevant");
                 for (MusicTrack candidate : candidates) {
-                    if (!matchesRemixSearch(core, candidate) || !seen.add(candidate.key())) continue;
+                    if (candidate == null || MusicSearchRelevance.score(clean, candidate.title, candidate.artist) < 0
+                            || !seen.add(candidate.key())) continue;
                     results.add(candidate);
                     if (results.size() >= 120) return results;
                 }
             } catch (Exception error) {
-                Log.w(TAG, "Audius remix variant unavailable: " + variant, error);
+                Log.w(TAG, "Audius remix variant unavailable.", error);
             }
         }
         return results;
@@ -166,10 +162,19 @@ public final class MusicCatalogRepository {
 
     private static String coreQuery(String query) {
         if (query == null) return "";
-        return query.toLowerCase(Locale.ROOT)
-                .replaceAll("(?i)\\b(dj|remix|mashup|mix|set|funkot|koplo|breakbeat|slowed|reverb|sped|nightcore|phonk|viral|tiktok|jedag|jedug|bass|boosted|official|music|lagu|full|mp3|audio|song)\\b", " ")
-                .replaceAll("[^\\p{L}\\p{N}]+", " ")
-                .replaceAll("\\s+", " ").trim();
+        // Keep the original script/diacritics in ordinary provider queries.
+        return MusicSearchRelevance.requestsRemix(query)
+                ? MusicSearchRelevance.remixCore(query) : query.trim();
+    }
+
+    private static List<MusicTrack> filterPresetEvidence(String query, List<MusicTrack> tracks) {
+        if (!MusicSearchRelevance.requiresIndonesianTitleEvidence(query)) return tracks;
+        // Discovery mode may skip strict title matching in the app. Use a narrower
+        // contract here for these presets while the catalog lacks real genre metadata.
+        List<MusicTrack> relevant = new ArrayList<>();
+        for (MusicTrack track : tracks) if (track != null
+                && MusicSearchRelevance.score(query, track.title, track.artist) >= 0) relevant.add(track);
+        return relevant;
     }
 
     private static void addUnique(List<MusicTrack> destination,
@@ -183,20 +188,4 @@ public final class MusicCatalogRepository {
         }
     }
 
-    private static boolean matchesRemixSearch(String query, MusicTrack candidate) {
-        if (candidate == null) return false;
-        String haystack = (candidate.title + " " + candidate.artist)
-                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ");
-        String normalized = query.toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
-        String[] words = normalized.split("\\s+");
-        int useful = 0;
-        int matched = 0;
-        for (String word : words) {
-            if (word.length() < 3) continue;
-            useful++;
-            if (haystack.contains(word)) matched++;
-        }
-        return useful > 0 && matched >= Math.min(2, useful);
-    }
 }

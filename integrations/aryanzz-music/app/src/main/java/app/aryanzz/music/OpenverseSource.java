@@ -41,6 +41,7 @@ public final class OpenverseSource {
         String address = SEARCH_ENDPOINT
                 + "?q=" + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                 + "&category=music"
+                + "&license=" + OpenverseMusicContract.LICENSE_FILTER
                 + "&filter_dead=true"
                 + "&page=1"
                 + "&page_size=" + safeLimit;
@@ -82,50 +83,54 @@ public final class OpenverseSource {
                 throw new IllegalStateException("Openverse returned HTTP " + status);
             }
 
-            JSONArray results = new JSONObject(body.toString()).optJSONArray("results");
-            if (results == null) return tracks;
-
-            for (int i = 0; i < results.length() && tracks.size() < safeLimit; i++) {
-                JSONObject item = results.optJSONObject(i);
-                if (item == null) continue;
-
-                String category = item.optString("category", "music");
-                if (!category.isEmpty() && !"music".equalsIgnoreCase(category)) continue;
-
-                String id = item.optString("id", "");
-                String title = item.optString("title", "").trim();
-                String mediaUrl = item.optString("url", "");
-                String landingUrl = item.optString("foreign_landing_url", "");
-                String licenseUrl = item.optString("license_url", "");
-                String licenseCode = item.optString("license", "");
-                if (id.isEmpty() || title.isEmpty()
-                        || !mediaUrl.startsWith("https://")
-                        || !landingUrl.startsWith("https://")
-                        || !licenseUrl.startsWith("https://")
-                        || !isCommerciallyUsableLicense(licenseCode, licenseUrl)) {
-                    continue;
-                }
-
-                String version = item.optString("license_version", "");
-                String license = formatLicense(licenseCode, version);
-                String creator = item.optString("creator", "Unknown creator");
-                String provider = item.optString("provider",
-                        item.optString("source", "Openverse"));
-                String artwork = secureUrl(item.optString("thumbnail", ""));
-                long durationMs = Math.max(0L,
-                        (long) (item.optDouble("duration", 0.0) * 1000.0));
-
-                tracks.add(new MusicTrack(
-                        id, title, creator, "", artwork, mediaUrl,
-                        "openverse", landingUrl, durationMs, true,
-                        provider, license, licenseUrl,
-                        item.optString("attribution", "")
-                ));
-            }
-            return tracks;
+            return parseResults(body.toString(), safeLimit);
         } finally {
             connection.disconnect();
         }
+    }
+
+    static List<MusicTrack> parseResults(String body, int safeLimit) throws Exception {
+        List<MusicTrack> tracks = new ArrayList<>();
+        JSONArray results = new JSONObject(body).optJSONArray("results");
+        if (results == null) return tracks;
+
+        for (int i = 0; i < results.length() && tracks.size() < safeLimit; i++) {
+            JSONObject item = results.optJSONObject(i);
+            if (item == null) continue;
+
+            String category = item.optString("category", "music");
+            if (!category.isEmpty() && !"music".equalsIgnoreCase(category)) continue;
+
+            String id = item.optString("id", "");
+            String title = item.optString("title", "").trim();
+            String mediaUrl = item.optString("url", "");
+            String landingUrl = item.optString("foreign_landing_url", "");
+            String licenseUrl = item.optString("license_url", "");
+            String licenseCode = item.optString("license", "");
+            if (id.isEmpty() || title.isEmpty()
+                    || !mediaUrl.startsWith("https://")
+                    || !landingUrl.startsWith("https://")
+                    || !licenseUrl.startsWith("https://")
+                    || !isCommerciallyUsableLicense(licenseCode, licenseUrl)) {
+                continue;
+            }
+
+            String version = item.optString("license_version", "");
+            String license = formatLicense(licenseCode, version);
+            String creator = item.optString("creator", "Unknown creator");
+            String provider = item.optString("provider",
+                    item.optString("source", "Openverse"));
+            String artwork = secureUrl(item.optString("thumbnail", ""));
+            long durationMs = OpenverseMusicContract.durationMs(item.optDouble("duration", 0.0));
+
+            tracks.add(new MusicTrack(
+                    id, title, creator, "", artwork, mediaUrl,
+                    "openverse", landingUrl, durationMs, true,
+                    provider, license, licenseUrl,
+                    item.optString("attribution", "")
+            ));
+        }
+        return tracks;
     }
 
     private static String secureUrl(String value) {
@@ -158,7 +163,7 @@ public final class OpenverseSource {
         if ("cc0".equals(normalized)) {
             return normalizedUrl.contains("/publicdomain/zero/");
         }
-        if ("publicdomain".equals(normalized) || "public-domain".equals(normalized)) {
+        if ("pdm".equals(normalized) || "publicdomain".equals(normalized) || "public-domain".equals(normalized)) {
             return normalizedUrl.contains("/publicdomain/mark/");
         }
         if ("by".equals(normalized)) {
@@ -181,7 +186,7 @@ public final class OpenverseSource {
         String normalized = code.trim().toLowerCase(Locale.ROOT);
         String label;
         if ("cc0".equals(normalized)) label = "CC0";
-        else if ("publicdomain".equals(normalized) || "public-domain".equals(normalized)) {
+        else if ("pdm".equals(normalized) || "publicdomain".equals(normalized) || "public-domain".equals(normalized)) {
             label = "Public Domain";
         } else label = "CC " + normalized.toUpperCase(Locale.ROOT);
         return version == null || version.trim().isEmpty()

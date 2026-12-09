@@ -1,0 +1,22 @@
+package app.aryanzz.music;
+
+/** Wire contract of the public Openverse audio search endpoint. */
+final class OpenverseMusicContract {
+    // Request the same conservative set accepted by the client-side code/URL
+    // gate. Otherwise the first page can be crowded out by NC/ND recordings.
+    static final String LICENSE_FILTER = "by,by-sa,cc0,pdm";
+
+    private OpenverseMusicContract() {}
+
+    /** These adapters already require an explicit reusable/open license. */
+    static boolean isOpenCatalogSource(String source) {
+        return "openverse".equals(source) || "wikimedia_commons".equals(source)
+                || "internet_archive".equals(source);
+    }
+
+    /** Openverse audio duration is already milliseconds, unlike Audius. */
+    static long durationMs(double providerDuration) {
+        if (!Double.isFinite(providerDuration) || providerDuration < 0 || providerDuration >= Long.MAX_VALUE) return 0L;
+        return (long) providerDuration;
+    }
+}

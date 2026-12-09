@@ -23,6 +23,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.12.1"
+      - name: Validate Openverse adapter duration and license attribution
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest --tests app.aryanzz.music.OpenverseSourceTest -PveloraStandalone=true
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
         run: gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
@@ -46,3 +49,29 @@ jobs:
           name: velora-test-apk
           path: velora-artifact/Velora-QA.apk
           if-no-files-found: error
+
+  open-catalog-emulator:
+    if: github.head_ref == 'feat/velora-catalog-relevance-20261209'
+    needs: standalone-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: velora-test-apk
+          path: velora-artifact
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify open-scope attribution and actual CC BY audio on Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py

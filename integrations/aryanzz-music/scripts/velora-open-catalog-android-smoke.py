@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Velora open-catalog Android acceptance using CC BY 4.0 Wikimedia Commons audio."""
+
+import os
+import re
+import subprocess
+import time
+import xml.etree.ElementTree as ET
+
+APP = os.environ.get("VELORA_QA_PACKAGE", "app.aryanzz.velora")
+ACTIVITY = APP + "/app.aryanzz.music.MainActivity"
+TITLE = "Gamelan angka 1 Kraton Ngayogyakarta"
+ARTIST = "RTB45"
+LICENSE = "CC BY 4.0"
+PROVIDER = "Wikimedia Commons"
+STREAM_ID = "wikimedia_commons:commons-121870274"
+SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
+
+def adb(*args, payload=None, timeout=25):
+    return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
+
+def dump():
+    path = "/sdcard/velora-open-catalog-qa.xml"
+    adb("shell", "rm", "-f", path)
+    result = adb("shell", "uiautomator", "dump", path)
+    if b"ERROR:" in result:
+        raise AssertionError(result.decode(errors="replace"))
+    return ET.fromstring(adb("exec-out", "cat", path))
+
+def find(condition, label, timeout=28):
+    deadline = time.monotonic() + timeout
+    view = None
+    while time.monotonic() < deadline:
+        try:
+            view = dump()
+        except (subprocess.SubprocessError, ET.ParseError, AssertionError):
+            time.sleep(.3)
+            continue
+        entry = next((n for n in view.iter("node") if n.get("package") == APP and condition(n)), None)
+        if entry is not None:
+            return entry, view
+        time.sleep(.3)
+    if view is not None:
+        print(ET.tostring(view, encoding="unicode")[-9000:])
+    raise AssertionError("Waiting for Velora: " + label)
+
+def by(field, value):
+    return find(lambda node: node.get(field) == value, value)
+
+def tap(node):
+    bounds = [int(value) for value in re.findall(r"\d+", node.get("bounds", ""))]
+    if len(bounds) != 4 or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
+        raise AssertionError("Non-visible control: " + str(node.attrib))
+    adb("shell", "input", "tap", str((bounds[0] + bounds[2]) // 2),
+        str((bounds[1] + bounds[3]) // 2))
+
+def media_sample():
+    output = adb("shell", "dumpsys", "media_session").decode(errors="replace")
+    markers = list(re.finditer(r"package=" + re.escape(APP) + r"(?:\s|$)", output))
+    for marker in reversed(markers):
+        selected = output[marker.start():marker.start() + 6000]
+        state = re.search(r"state=PlaybackState\s*\{state=\s*(\w+\(\d+\)|\d+)", selected)
+        if not state:
+            continue
+        position = re.search(r"\bposition=\s*(\d+)", selected[state.end():])
+        if position:
+            return state.group(1), int(position.group(1))
+    return "", -1
+
+def check_playing():
+    deadline = time.monotonic() + 18
+    log = ""
+    while time.monotonic() < deadline:
+        log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
+        if re.search(r"Media3 playback state=3 mediaId=" + re.escape(STREAM_ID) + r"\b", log):
+            break
+        time.sleep(.5)
+    else:
+        raise AssertionError("Exact CC BY recording was not ready in Media3:\n" + log[-3500:])
+    # Pause causes Android to publish an up-to-date position rather than the
+    # last snapshot emitted at PLAYING. This is the actual played WAV.
+    time.sleep(2)
+    adb("shell", "cmd", "media_session", "dispatch", "pause")
+    deadline = time.monotonic() + 12
+    sent_fallback = False
+    while time.monotonic() < deadline:
+        state, position = media_sample()
+        if state in ("PAUSED(2)", "2") and position >= 500:
+            print("Verified exact public CC BY recording played to", position, "ms in Velora", flush=True)
+            return
+        if not sent_fallback and time.monotonic() > deadline - 8:
+            adb("shell", "input", "keyevent", "127")
+            sent_fallback = True
+        time.sleep(.5)
+    raise AssertionError("Official Commons recording had no advancing app MediaSession playback")
+
+adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
+adb("shell", "am", "force-stop", APP)
+adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+tap(by("content-desc", "Cari")[0])
+query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
+tap(query)
+find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
+adb("shell", "input", "text", TITLE.replace(" ", "%s"))
+find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == TITLE,
+     "exact typed Wikimedia recording title")
+tap(by("content-desc", "Jalankan pencarian musik")[0])
+toggle, _ = by("content-desc", SCOPE)
+assert toggle.get("selected") != "true", "Open-license scope must default to off"
+tap(toggle)
+find(lambda n: n.get("content-desc") == SCOPE and n.get("selected") == "true", "opted-in open-license scope")
+def exact_licensed_row(node):
+    description = node.get("content-desc", "")
+    return description == (f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
+
+result, view = find(exact_licensed_row, "exact Wikimedia title + artist + license + source", timeout=60)
+assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
+           and node.get("bounds", "") not in ("", "[0,0][0,0]") for node in view.iter("node")), \
+       "Verified attribution must be visible, not merely in accessibility metadata"
+print("Verified Velora opt-in scope and visible source/license for the exact recording", flush=True)
+adb("logcat", "-c")
+tap(result)
+check_playing()
