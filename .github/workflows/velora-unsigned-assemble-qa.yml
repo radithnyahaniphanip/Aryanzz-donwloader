@@ -1,0 +1,51 @@
+name: Velora unsigned assembly QA (no files uploaded)
+
+on:
+  pull_request:
+    paths:
+      - "integrations/aryanzz-music/app/build.gradle"
+      - "integrations/aryanzz-music/scripts/velora_unsigned_candidate.py"
+      - ".github/workflows/velora-unsigned-assemble-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-unsigned-qa:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/velora-unsigned-build-gate-20261209' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Assemble a synthetic-version unsigned candidate only
+        working-directory: integrations/aryanzz-music
+        run: |
+          gradle --no-daemon :app:assembleRelease \
+            -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
+            -PveloraCandidateVersionCode=1 -PveloraCandidateVersionName=1.0.0
+      - name: Verify package, version, permissions and absence of any signer
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/release/app-release-unsigned.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/qa-badging.txt"
+          if "$(dirname "$aapt")/apksigner" verify "$apk" > "$RUNNER_TEMP/qa-signing-check.txt" 2>&1; then
+            echo "The unsigned QA candidate must not verify as a signed package."
+            exit 1
+          fi
+          python3 -B integrations/aryanzz-music/scripts/velora_unsigned_candidate.py \
+            --apk "$apk" --badging "$RUNNER_TEMP/qa-badging.txt" \
+            --version-code 1 --previous-version-code 0 --version-name 1.0.0 \
+            --commit "$(git rev-parse HEAD)"
+      # The synthetic unsigned APK remains on the disposable runner only. Do not upload it.
