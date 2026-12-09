@@ -133,7 +133,8 @@ assert.ok(offlineDownloadManager.includes("MAX_DOWNLOAD_BYTES")
   "Offline downloads must use app-private storage, HTTPS-only redirects, a size limit and owned-file deletion.");
 assert.ok(main.includes('{"⌂", "Beranda", "home"}'));
 assert.ok(main.includes('{"⌕", "Cari", "search"}'));
-assert.ok(main.includes('{"♫", "Music", "library"}'));
+assert.ok(main.includes('{"◈", "Jelajahi", "browse"}'));
+assert.ok(main.includes('{"♫", "Pustaka", "library"}'));
 assert.ok(main.includes("scaleX(selected ? 1.035f : 1f)")
   && main.includes("new OvershootInterpolator(1.12f)"),
   "The selected bottom-navigation tab must animate when the active page changes.");
