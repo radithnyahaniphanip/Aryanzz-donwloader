@@ -8,10 +8,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
-  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-') && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
-  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-') && 'Velora Preview' || 'Velora' }}
+  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'app.aryanzz.velora.preview.next' || startsWith(github.head_ref, 'feat/velora-combined-') && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
+  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'Velora Preview Baru' || startsWith(github.head_ref, 'feat/velora-combined-') && 'Velora Preview' || 'Velora' }}
 
 jobs:
   standalone-apk:
@@ -45,7 +46,9 @@ jobs:
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
         run: |
-          if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
+          if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview.next" ]; then
+            gradle --no-daemon :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewNext=true
+          elif [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
             gradle --no-daemon :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true
           else
             gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
@@ -88,6 +91,14 @@ jobs:
         with:
           name: velora-test-apk
           path: velora-artifact
+      - name: Download the earlier isolated Preview for coexistence QA
+        if: startsWith(github.head_ref, 'feat/velora-combined-next-')
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48241972393
+          name: velora-test-apk
+          path: velora-prior
       - name: Enable KVM
         run: |
           test -e /dev/kvm
@@ -105,10 +116,13 @@ jobs:
           # conditional in one invocation so every failure propagates.
           script: >-
             python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
-            && if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
+            && if [ "$VELORA_QA_PACKAGE" != "app.aryanzz.velora" ]; then
             python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
             && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
             && adb shell pm clear "$VELORA_QA_PACKAGE"
             && adb install -r -g velora-artifact/Velora-QA.apk
             && python3 integrations/aryanzz-music/scripts/velora-settings-emulator-smoke.py;
+            fi
+            && if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview.next" ]; then
+            python3 integrations/aryanzz-music/scripts/velora-coexistence-smoke.py;
             fi
