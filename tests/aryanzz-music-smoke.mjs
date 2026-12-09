@@ -286,7 +286,12 @@ assert.ok(emulatorSmoke.includes("def wait_for_edit_text_value(expected, package
   && emulatorSmoke.includes('TRACK_SEARCH_QUERY = str(TRACK_META.get("searchQuery") or "").strip()')
   && audiusLive.includes('base + "/tracks/search"')
   && audiusLive.includes('String(item.id) === String(candidate.id)')
-  && audiusLive.includes("searchQuery,"),
+  && audiusLive.includes("searchQuery,")
+  && audiusLive.includes("matchIndex < 12")
+  && audiusLive.includes("searchRank: selected.searchRank")
+  && audiusLive.includes("p{L}") && audiusLive.includes("p{N}")
+  && emulatorSmoke.includes("flags=re.UNICODE")
+  && emulatorSmoke.includes('TRACK_SEARCH_QUERY.replace("_", " ")'),
   "Emulator QA must submit and verify the IME search state using a live Audius track already confirmed discoverable by the app's title-search endpoint.");
 assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
 assert.ok(!manifest.includes(".YouTubeOfficialPlayerActivity"));
