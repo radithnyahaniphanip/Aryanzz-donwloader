@@ -149,6 +149,10 @@ if QUIET:
 find(lambda n: n.get("content-desc") == SCOPE and n.get("selected") == "true", "opted-in open-license scope")
 if QUIET:
     tap(by("content-desc", "Tutup filter genre dan remix")[0])
+if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
+    print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
+    raise SystemExit(0)
+
 def exact_licensed_row(node):
     description = node.get("content-desc", "")
     return description == (f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
