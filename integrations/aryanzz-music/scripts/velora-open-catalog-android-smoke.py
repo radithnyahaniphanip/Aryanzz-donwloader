@@ -27,6 +27,7 @@ elif CASE == "samba":
     STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
+ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 
 def adb(*args, payload=None, timeout=25):
     return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
@@ -136,22 +137,27 @@ adb("shell", "input", "text", QUERY.replace(" ", "%s"))
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
      "exact typed recording title or curated alias")
 tap(by("content-desc", "Jalankan pencarian musik")[0])
-if QUIET:
-    _, tree = by("content-desc", "Buka filter genre dan remix")
-    assert not any(n.get("content-desc") == SCOPE or n.get("text") ==
-                   "Audio yang bisa diputar di Velora" for n in tree.iter("node"))
-    tap(by("content-desc", "Buka filter genre dan remix")[0])
-toggle, _ = by("content-desc", SCOPE)
-assert toggle.get("selected") != "true", "Open-license scope must default to off"
-tap(toggle)
-if QUIET:
-    tap(by("content-desc", "Buka filter genre dan remix")[0])
-find(lambda n: n.get("content-desc") == SCOPE and n.get("selected") == "true", "opted-in open-license scope")
-if QUIET:
-    tap(by("content-desc", "Tutup filter genre dan remix")[0])
-if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
-    print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
-    raise SystemExit(0)
+if ORDINARY:
+    all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
+    assert all_tab.get("selected") == "true", "Exact matches must use default Search"
+    assert not any(n.get("content-desc") == SCOPE for n in tree.iter("node")), "No open filter click allowed"
+else:
+    if QUIET:
+        _, tree = by("content-desc", "Buka filter genre dan remix")
+        assert not any(n.get("content-desc") == SCOPE or n.get("text") ==
+                       "Audio yang bisa diputar di Velora" for n in tree.iter("node"))
+        tap(by("content-desc", "Buka filter genre dan remix")[0])
+    toggle, _ = by("content-desc", SCOPE)
+    assert toggle.get("selected") != "true", "Open-license scope must default to off"
+    tap(toggle)
+    if QUIET:
+        tap(by("content-desc", "Buka filter genre dan remix")[0])
+    find(lambda n: n.get("content-desc") == SCOPE and n.get("selected") == "true", "opted-in open-license scope")
+    if QUIET:
+        tap(by("content-desc", "Tutup filter genre dan remix")[0])
+    if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
+        print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
+        raise SystemExit(0)
 
 def exact_licensed_row(node):
     description = node.get("content-desc", "")
@@ -165,7 +171,18 @@ except AssertionError:
 assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
            and node.get("bounds", "") not in ("", "[0,0][0,0]") for node in view.iter("node")), \
        "Verified attribution must be visible, not merely in accessibility metadata"
-print("Verified Velora opt-in scope and visible source/license for the exact recording", flush=True)
+if ORDINARY:
+    assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track"
+    print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
+    tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
+    _, local_view = by("text", "Tidak ada lagu tersimpan yang cocok.")
+    assert not any(exact_licensed_row(n) for n in local_view.iter("node")), "Remote result leaked into offline scope"
+    tap(by("content-desc", "Cakupan pencarian: Online")[0])
+    result, view = find(exact_licensed_row, "exact licensed track reloaded via ordinary Online", timeout=60)
+    assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate online track"
+    print("Verified Di perangkat stays local and ordinary Online loads one exact matching recording", flush=True)
+else:
+    print("Verified Velora opt-in scope and visible source/license for the exact recording", flush=True)
 adb("logcat", "-c")
 tap(result)
 check_playing()
