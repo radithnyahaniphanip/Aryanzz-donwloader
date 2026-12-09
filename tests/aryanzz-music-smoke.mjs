@@ -245,7 +245,14 @@ assert.ok(main.includes("private boolean isDisplayableTrack(MusicTrack track)"))
 assert.ok(main.includes("return isNativePlayableTrack(track)"));
 assert.ok(!main.includes("YouTubeMusicSource.searchCatalog"), "YouTube catalogue metadata must not be exposed as a playable search result.");
 assert.ok(catalogRepository.includes("AppleMusicSource.search(query.trim(), 40)")
-  && !main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
+  && main.slice(
+    main.indexOf("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)"),
+    main.indexOf("searchTasks.add", main.indexOf("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)") + 1)
+  ).includes("publishCatalogResults(")
+  && !main.slice(
+    main.indexOf("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)"),
+    main.indexOf("searchTasks.add", main.indexOf("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)") + 1)
+  ).includes("publishSearchResults(")
   && !main.includes("Katalog metadata · bukan audio")
   && !main.includes("Lihat metadata katalog")
   && main.includes("showAppleCatalogActions")
@@ -344,7 +351,7 @@ assert.ok(main.includes("fetchAudius(")
   && main.includes("MusicCatalogRepository.searchFunkwhale(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchJamendo(normalizedQuery)")
   && main.includes("MusicCatalogRepository.searchCcMixter(normalizedQuery)")
-  && !main.includes("MusicCatalogRepository.searchAppleCatalog(normalizedQuery)")
+
   && main.includes("MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)"));
 assert.ok(catalogRepository.includes("AudiusSource.fetch")
   && catalogRepository.includes("OpenverseSource.search")
