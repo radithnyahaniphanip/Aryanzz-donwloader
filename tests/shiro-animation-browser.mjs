@@ -103,7 +103,8 @@ try {
   assert.match(prompt, /4D kubus merah/);
   assert.ok(!prompt.includes("blob:") && !prompt.includes("referensi.webm"));
   await p.waitForFunction(() => !document.querySelector("#shiroMotion video").hasAttribute("src"));
-  assert.equal(await video.getAttribute("src"), null);
+  assert.equal(await p.locator("#shiroMotion video").getAttribute("src"), null);
+  await p.waitForFunction(() => document.activeElement?.id === "aryAiPrompt");
   assert.equal(await p.evaluate(() => window.inputEvents), 1);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);

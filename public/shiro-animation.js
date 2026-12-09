@@ -26,7 +26,7 @@ const file = byId("shiroMotionVideo"), video = el("video"), status = el("[data-s
 const controls = el("[data-controls]"), play = el("[data-play]"), time = el("output");
 const ctx = canvas.getContext("2d");
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-let scene = null, position = 0, epoch = null, raf = 0, playing = false, source = null;
+let scene = null, position = 0, epoch = null, raf = 0, playing = false, source = null, returnToChat = false;
 const colors = [
   [/\b(?:pink|merah muda)\b/i, "#ff95d0"],
   [/\b(?:ungu|purple|violet)\b/i, "#aa83ff"], [/\b(?:biru|blue)\b/i, "#6ba4ff"],
@@ -130,7 +130,9 @@ function clearVideo() {
 }
 el("[data-close]").addEventListener("click", () => dialog.close());
 dialog.addEventListener("close", () => {
-  setPlaying(false); clearVideo(); file.value = ""; (plus || composer).focus({ preventScroll:true });
+  setPlaying(false); clearVideo(); file.value = "";
+  (returnToChat ? composer : (plus || composer)).focus({ preventScroll: true });
+  returnToChat = false;
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) setPlaying(false); });
 function detectMode() {
@@ -197,6 +199,6 @@ el("[data-storyboard]").addEventListener("click", () => {
   }
   composer.value = combined;
   composer.dispatchEvent(new Event("input", { bubbles: true }));
-  dialog.close(); Promise.resolve().then(() => composer.focus({ preventScroll: true }));
+  returnToChat = true; dialog.close();
 });
 })();
