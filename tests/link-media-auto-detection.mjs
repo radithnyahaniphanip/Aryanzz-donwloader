@@ -40,6 +40,14 @@ assert.equal(classify({info:{type:"video",embedUrl:"https://www.tiktok.com/playe
 assert.equal(classify({info:{formats:[{mode:"audio",ext:"mp3"}]}}).id,"unknown",
  "MP3 label without a real source should not be claimed as an actual audio file");
 assert.equal(classify({info:{formats:[{mode:"audio",downloadUrl:"https://cdn.example.org/a.mp3"}]}}).id,"audio");
+// Direct files become verified only after a successful byte-signature probe.
+const directVideo={mode:"video",url:"https://cdn.example.org/direct.mp4",ext:"mp4"};
+assert.equal(classify({info:{directMedia:true,formats:[directVideo]}}).id,"unknown",
+ "A direct URL extension alone must not be treated as proof of video");
+assert.equal(classify({info:{directMedia:true,formats:[{...directVideo,verified:true}]}}).id,"video",
+ "The byte-verified direct MP4 must be labeled video instead of remaining unidentified");
+assert.equal(classify({info:{directMedia:true,formats:[{mode:"audio",url:"https://cdn.example.org/direct.mp3",ext:"mp3",verified:true}]}}).id,"audio",
+ "The byte-verified direct MP3 must be labeled audio");
 const html=read("public/index.html");
 const css=read("public/downloader.css");
 const downloader=read("public/downloader.js");
@@ -50,6 +58,9 @@ assert.ok(css.includes("#linkMediaKinds[data-state=\"success\"]"));
 assert.ok(!css.includes(".ary-link-kinds-options{display:grid"),"Old multi-column button layout must be gone");
 assert.ok(downloader.includes("mediaKinds?.start(url.href)"),"Link examination should show a loading status");
 assert.ok(downloader.includes("mediaKinds.report(evidence)"),"Result type should come from verified provider evidence");
+const directInfo=downloader.slice(downloader.indexOf("async function directMediaInfo"),downloader.indexOf("  function status(el"));
+assert.match(directInfo,/await probeDirectMediaUrl\(url,descriptor\)[\s\S]*formats:\[\{[^}]*\bverified:true/,
+ "Mark direct formats verified only after the MIME and file-signature probe succeeds");
 assert.ok(downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),
  "TikTok photo and short-share routes must attempt image extraction automatically");
 assert.ok(downloader.includes("const shouldTryImageExtraction=!isDirectMediaUrl&&(")&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform")&&downloader.includes('isImageCapable&&selectedPlatform!=="soundcloud"'),
