@@ -3862,72 +3862,24 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
-        toast("Mencari stream audio yang cocok di dalam Auralys…");
-        io.execute(() -> {
-            MusicTrack selected = null;
-            List<String> queries = new ArrayList<>();
-            String exactQuery = (chartTrack.title + " " + chartTrack.artist).trim();
-            if (!exactQuery.isEmpty()) queries.add(exactQuery);
-            String titleOnly = chartTrack.title == null ? "" : chartTrack.title.trim();
-            if (!titleOnly.isEmpty() && !titleOnly.equalsIgnoreCase(exactQuery)) {
-                queries.add(titleOnly);
-            }
-
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    List<MusicTrack> candidates = fetchAudius(
-                            "/tracks/search?query=" + Uri.encode(query)
-                                    + "&limit=30&sort_method=relevant");
-                    MusicTrack match = findSameTitleAudiusTrack(chartTrack, candidates);
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Audius chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleOpenverseTrack(
-                            chartTrack, OpenverseSource.search(query, 20));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Openverse chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleArchiveTrack(
-                            chartTrack, ArchiveSource.search(query, 12));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Internet Archive chart match unavailable.", error);
-                }
-            }
-            for (String query : queries) {
-                if (selected != null) break;
-                try {
-                    MusicTrack match = findSameTitleCommonsTrack(
-                            chartTrack, WikimediaSource.search(query, 12));
-                    if (match != null && MusicAudioUrlVerifier.isAccessible(match)) selected = match;
-                } catch (Exception error) {
-                    Log.w(TAG, "Wikimedia chart match unavailable.", error);
-                }
-            }
-            MusicTrack playable = selected;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()) return;
-                if (playable != null && isNativePlayableTrack(playable)) {
-                    trackIndex.put(playable.key(), playable);
-                    playTrack(playable, Collections.singletonList(playable));
-                } else {
-                    toast("Stream audio yang sah untuk lagu ini belum ditemukan di sumber Auralys. Lagu tidak diputar dan tidak ada pengalihan ke aplikasi atau website lain.");
-                }
+        toast("Mencari stream audio yang cocok di dalam aplikasi…");
+        try {
+            io.execute(() -> {
+                MusicTrack playable = MusicCatalogRepository.findExactPlayableAlternative(chartTrack);
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (playable != null && isNativePlayableTrack(playable)) {
+                        trackIndex.put(playable.key(), playable);
+                        playTrack(playable, Collections.singletonList(playable));
+                    } else {
+                        toast("Stream audio yang cocok dan dapat diputar belum ditemukan. Tidak ada pengalihan ke aplikasi atau website lain.");
+                    }
+                });
             });
-        });
+        } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            Log.w(TAG, "Chart resolution skipped because the activity is shutting down.", rejected);
+        }
     }
-
     private void loadShazamCharts() {
         toast("Memuat chart musik Indonesia…");
         io.execute(() -> {
@@ -4672,85 +4624,45 @@ public final class MainActivity extends ComponentActivity {
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
-        Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
-        toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
+        Log.w(TAG, "Online music playback failed for " + failedTrack.source
+                + "; searching every active exact-match provider: " + error.getErrorCodeName(), error);
+        toast("Sumber audio bermasalah. Memeriksa penyedia lain untuk rekaman yang sama…");
         try {
             io.execute(() -> {
-            MusicTrack match = null;
-            if (!"audius".equals(failedTrack.source)) {
-                try {
-                    String query = failedTrack.title + " " + failedTrack.artist;
-                    String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
-                    List<MusicTrack> candidates = fetchAudius(
-                            "/tracks/search?query=" + encoded + "&limit=30&sort_method=relevant");
-                    match = findSameTitleAudiusTrack(failedTrack, candidates);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Audius fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-            if (match == null && !"openverse".equals(failedTrack.source)) {
-                try {
-                    List<MusicTrack> openverseMatches = OpenverseSource.search(
-                            failedTrack.title + " " + failedTrack.artist, 20);
-                    match = findSameTitleOpenverseTrack(failedTrack, openverseMatches);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Openverse fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-            if (match == null && !"internet_archive".equals(failedTrack.source)) {
-                try {
-                    List<MusicTrack> archiveMatches = ArchiveSource.search(
-                            failedTrack.title + " " + failedTrack.artist, 10);
-                    match = findSameTitleArchiveTrack(failedTrack, archiveMatches);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Internet Archive fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-            if (match == null && !"wikimedia_commons".equals(failedTrack.source)) {
-                try {
-                    List<MusicTrack> commonsMatches = WikimediaSource.search(
-                            failedTrack.title + " " + failedTrack.artist, 10);
-                    match = findSameTitleCommonsTrack(failedTrack, commonsMatches);
-                } catch (Exception searchError) {
-                    Log.w(TAG, "Wikimedia Commons fallback search failed for " + failedTrack.title, searchError);
-                }
-            }
-
-            MusicTrack fallback = match;
-            main.post(() -> {
-                if (activityDestroyed || isFinishing() || isDestroyed()
-                        || controller == null || controller.getCurrentMediaItem() == null
-                        || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
-                if (fallback == null) {
-                    toast("Versi yang bisa diputar belum tersedia. Auralys tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
-                    showTrackSourceInfo(failedTrack);
-                    return;
-                }
-                trackIndex.put(fallback.key(), fallback);
-                currentTrack = fallback;
-                int failedIndex = controller.getCurrentMediaItemIndex();
-                List<MediaItem> replacementQueue = new ArrayList<>();
-                for (int i = 0; i < controller.getMediaItemCount(); i++) {
-                    replacementQueue.add(i == failedIndex
-                            ? fallback.toMediaItem()
-                            : controller.getMediaItemAt(i));
-                }
-                if (failedIndex >= 0 && failedIndex < replacementQueue.size()) {
-                    controller.setMediaItems(replacementQueue, failedIndex, 0L);
-                } else {
-                    controller.setMediaItem(fallback.toMediaItem());
-                }
-                controller.prepare();
-                controller.play();
-                addHistory(fallback);
-                toast("Memutar versi yang cocok dari " + sourceLabel(fallback.source) + ".");
-            });
+                MusicTrack fallback = MusicCatalogRepository.findExactPlayableAlternative(failedTrack);
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()
+                            || controller == null || controller.getCurrentMediaItem() == null
+                            || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
+                    if (fallback == null || !isNativePlayableTrack(fallback)) {
+                        toast("Versi rekaman yang sama belum tersedia dari sumber lain. Pemutar tetap di dalam aplikasi.");
+                        showTrackSourceInfo(failedTrack);
+                        return;
+                    }
+                    trackIndex.put(fallback.key(), fallback);
+                    currentTrack = fallback;
+                    int failedIndex = controller.getCurrentMediaItemIndex();
+                    List<MediaItem> replacementQueue = new ArrayList<>();
+                    for (int i = 0; i < controller.getMediaItemCount(); i++) {
+                        replacementQueue.add(i == failedIndex
+                                ? fallback.toMediaItem()
+                                : controller.getMediaItemAt(i));
+                    }
+                    if (failedIndex >= 0 && failedIndex < replacementQueue.size()) {
+                        controller.setMediaItems(replacementQueue, failedIndex, 0L);
+                    } else {
+                        controller.setMediaItem(fallback.toMediaItem());
+                    }
+                    controller.prepare();
+                    controller.play();
+                    addHistory(fallback);
+                    toast("Memutar rekaman yang sama dari " + sourceLabel(fallback.source) + ".");
+                });
             });
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
             Log.w(TAG, "Playback fallback skipped because the activity is shutting down.", rejected);
         }
     }
-
     private MusicTrack findSameTitleAudiusTrack(MusicTrack original, List<MusicTrack> candidates) {
         if (original == null || candidates == null) return null;
         String wanted = normalizeTrackTitle(original.title);
