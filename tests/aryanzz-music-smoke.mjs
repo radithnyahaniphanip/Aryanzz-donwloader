@@ -1124,7 +1124,7 @@ const nativePlayFlow = main.slice(
   main.indexOf("private void handlePlaybackFallback(")
 );
 const chartResolveFlow = main.slice(
-  main.indexOf("private void resolveShazamChartTrack("),
+  main.indexOf("private void resolveCatalogTrack("),
   main.indexOf("private void loadShazamCharts(")
 );
 const lyricsLookupFlow = main.slice(
