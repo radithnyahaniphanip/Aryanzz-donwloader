@@ -170,6 +170,14 @@ async function followWorker(job){
   job.seen=worker;
   if(r.waiting){
    publish("waiting",{version:job.version});
+   if(Date.now()-job.waitingChecked>=20000){
+    job.waitingChecked=Date.now();
+    try{
+     const now=await latestManifest();
+     if(job!==install)return;
+     if(now.buildId!==job.version){stopInstall();confirmLatest(now);void showAvailable(now);return;}
+    }catch{}
+   }
    const state=await readWorker(r.waiting);
    if(state?.buildId===job.version&&state.releaseVerified){try{r.waiting?.postMessage({type:"ARYANZZ_SKIP_WAITING",buildId:job.version});}catch{}}
   }
@@ -224,7 +232,7 @@ async function startUpdate(requested){
   if(m.buildId!==requested){void showAvailable(m);return;}
   if(!SW){publish("error",{version:m.buildId,message:"Browser ini tidak mendukung pemasangan offline."});return;}
   if(await acknowledgeActive(m.buildId))return;
-  const job={version:m.buildId,started:Date.now(),reg:null,seen:null,slowTimer:0,pollTimer:0,onUpdate:null};install=job;
+  const job={version:m.buildId,started:Date.now(),reg:null,seen:null,slowTimer:0,pollTimer:0,waitingChecked:0,onUpdate:null};install=job;
   publish("download",{version:job.version,message:"",verifiedBytes:0,downloadedBytes:0,fileIndex:0,totalFiles:m.files.length});
   job.slowTimer=setTimeout(()=>{
    if(install===job&&phase!=="waiting")publish("slow",{version:job.version});

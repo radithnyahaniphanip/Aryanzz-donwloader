@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createServer} from "node:http";
-import {Script} from "node:vm";
+import {Script,runInNewContext} from "node:vm";
 import {createHash} from "node:crypto";
 const read=p=>readFileSync(new URL("../public/"+p,import.meta.url),"utf8");
 const sw=read("sw.js"),manager=read("update-manager.js"),notifications=read("notifications.js");
@@ -13,6 +13,24 @@ assert.ok(sw.includes("BUILD_CACHE.test(k)")&&sw.includes("getReleaseProof(previ
 assert.ok(manager.includes('const m=await latestManifest();confirmLatest(m);')&&manager.includes('if(m.buildId!==requested)'),"stale action cannot install a version");
 assert.ok(manager.includes('if(active?.buildId!==version||active.releaseVerified!==true)')&&manager.includes('if(version===localVersion)'),"100% only after worker proof and correct page");
 assert.ok(notifications.includes('latestUpdate?.version===n.action.version')&&notifications.includes('Pasang pembaruan lagi'));
+// Stage/consent may finish after another deploy. Even all consenting
+// windows must not make an old candidate explicitly claim the origin.
+const activation=sw.slice(sw.indexOf("let lastActivationCheck="),sw.indexOf('self.addEventListener("message"'));
+let forced=0,published="2.0.9012";
+function activationFixture(){
+ return runInNewContext(activation+"\nrequestSafeActivation",{
+  URL,AbortSignal,BUILD_ID:"2.0.9011",verifiedRelease:async()=>true,
+  self:{location:{origin:"https://fixture.aryanzz.test"},clients:{matchAll:async()=>[]},
+   skipWaiting:async()=>{forced++;}},
+  fetch:async(url,opts)=>{
+   assert.equal(opts.redirect,"error");assert.equal(url.origin,"https://fixture.aryanzz.test");
+   return {ok:true,url:url.href,json:async()=>({buildId:published})};
+  }
+ });
+}
+await activationFixture()();assert.equal(forced,0,"superseded candidate must not call skipWaiting");
+published="2.0.9011";
+await activationFixture()();assert.equal(forced,1,"still-latest safe candidate may be explicitly activated");
 console.log("PASS: exact latest-only, verified staging, safe tab gate, and persistent completion contract");
 
 if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
