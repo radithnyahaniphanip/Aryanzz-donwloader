@@ -30,6 +30,8 @@ jobs:
           gradle-version: "8.12.1"
       - name: Verify Velora lyrics wiring and lookup cancellation
         run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Verify YouTube Music discovery and official in-app playback
+        run: node tests/velora-youtube-inapp-smoke.mjs
       - name: Test multilingual and DJ search evidence
         run: |
           set -euo pipefail
