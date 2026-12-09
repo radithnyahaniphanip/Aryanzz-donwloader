@@ -585,7 +585,7 @@
     }
     return null;
   }
-  function mp4VideoDimensions(moov){
+  function mp4VideoDimensions(moov,requireVideoTrack=false){
     // Read track display dimensions from ISO BMFF tkhd (16.16 fixed-point).
     // This is independent of provider labels like "2K" or "1080p".
     const view=new DataView(moov.buffer,moov.byteOffset,moov.byteLength);
@@ -603,6 +603,15 @@
     let dimensions=null;
     readBoxes(0,moov.length,(type,start,end)=>{
       if(type!=="trak"||dimensions)return;
+      if(requireVideoTrack){
+        let isVideo=false;
+        readBoxes(start,end,(child,p,q)=>{
+          if(child==="mdia")readBoxes(p,q,(kind,data,endData)=>{
+            if(kind==="hdlr"&&data+12<=endData&&mp4FourCC(moov,data+8)==="vide")isVideo=true;
+          });
+        });
+        if(!isVideo)return;
+      }
       readBoxes(start,end,(child,dataStart,dataEnd)=>{
         if(child!=="tkhd"||dimensions||dataStart+4>dataEnd)return;
         const version=view.getUint8(dataStart);
@@ -615,7 +624,7 @@
     });
     return dimensions;
   }
-  async function inspectMp4Blob(blob,expectedDuration=0,expectedHeight=0){
+  async function inspectMp4Blob(blob,expectedDuration=0,expectedHeight=0,requireVideoTrack=false){
     let offset=0,boxes=0,hasFtyp=false,hasMoov=false,hasMdat=false,duration=null,dimensions=null;
     while(offset+8<=blob.size&&boxes++<4096){
       const head=new Uint8Array(await blob.slice(offset,Math.min(blob.size,offset+16)).arrayBuffer());
@@ -631,7 +640,7 @@
         hasMoov=true;
         const moov=new Uint8Array(await blob.slice(offset+header,offset+size).arrayBuffer());
         duration=mp4ReadMvhdDuration(moov);
-        dimensions=mp4VideoDimensions(moov);
+        dimensions=mp4VideoDimensions(moov,requireVideoTrack);
       }
       offset+=size;
     }
@@ -653,7 +662,7 @@
   }
   async function inspectExactPreparedMp4(blob,expectedBytes,expectedHeight,expectedDuration=0){
     if(blob.size!==expectedBytes)throw new Error("Ukuran MP4 akhir tidak sama dengan jumlah byte sumber yang diperiksa.");
-    const result=await inspectMp4Blob(blob,expectedDuration,expectedHeight);
+    const result=await inspectMp4Blob(blob,expectedDuration,expectedHeight,true);
     const d=result.dimensions;
     // Horizontal renditions report frame height; portrait renditions may report
     // the shorter frame dimension. Do not accept an absent or approximate size.
