@@ -9,6 +9,10 @@ def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
         .every { it != null && !it.isEmpty() }
 def veloraStandalone = providers.gradleProperty("veloraStandalone").orElse("false").get() == "true"
+def veloraPreview = providers.gradleProperty("veloraPreview").orElse("false").get() == "true"
+if (veloraPreview && !veloraStandalone) {
+    throw new GradleException("Velora Preview requires the standalone QA variant.")
+}
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
 def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
@@ -32,7 +36,10 @@ android {
     defaultConfig {
         // Keep the established Tube package so a same-key Music release can replace it in place.
         applicationId "app.aryanzz.tube"
-        if (veloraStandalone) applicationId "app.aryanzz.velora"
+        if (veloraStandalone) {
+            applicationId "app.aryanzz.velora"
+            manifestPlaceholders = [veloraQaLabel: veloraPreview ? "Velora Preview" : "Velora"]
+        }
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         minSdk 24
         targetSdk 35
@@ -67,6 +74,7 @@ android {
 
     buildTypes {
         debug {
+            if (veloraPreview) applicationIdSuffix ".preview"
             minifyEnabled false
         }
         release {

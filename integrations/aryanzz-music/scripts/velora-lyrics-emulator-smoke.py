@@ -2,6 +2,7 @@
 """Velora lyrics UI smoke test, using only app-owned data on an isolated CI emulator."""
 
 import json
+import os
 import math
 import re
 import struct
@@ -11,7 +12,7 @@ import time
 import wave
 import xml.etree.ElementTree as ET
 
-APP = "app.aryanzz.velora"
+APP = os.environ.get("VELORA_QA_PACKAGE", "app.aryanzz.velora")
 ACTIVITY = APP + "/app.aryanzz.music.MainActivity"
 TITLE = "Velora Fixture 440"
 ARTIST = "QA Fixture Artist"

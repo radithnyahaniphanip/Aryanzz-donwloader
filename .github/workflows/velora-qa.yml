@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+env:
+  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-') && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
+  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-') && 'Velora Preview' || 'Velora' }}
+
 jobs:
   standalone-apk:
     if: startsWith(github.head_ref, 'feat/velora-')
@@ -25,9 +29,20 @@ jobs:
           gradle-version: "8.12.1"
       - name: Verify Velora lyrics wiring and lookup cancellation
         run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Test multilingual and DJ search evidence
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -d "$RUNNER_TEMP/catalog-classes" "$music/app/src/main/java/app/aryanzz/music/MusicSearchRelevance.java" "$music/scripts/MusicSearchRelevanceTest.java"
+          java -cp "$RUNNER_TEMP/catalog-classes" app.aryanzz.music.MusicSearchRelevanceTest
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
-        run: gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
+        run: |
+          if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
+            gradle --no-daemon :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true
+          else
+            gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
+          fi
       - name: Verify Velora identity and no external installer permission
         shell: bash
         run: |
@@ -35,8 +50,8 @@ jobs:
           apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
           aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
           "$aapt" dump badging "$apk" > "$RUNNER_TEMP/velora-badging.txt"
-          grep -F "package: name='app.aryanzz.velora'" "$RUNNER_TEMP/velora-badging.txt"
-          grep -F "application-label:'Velora'" "$RUNNER_TEMP/velora-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/velora-badging.txt"
+          grep -F "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/velora-badging.txt"
           if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/velora-badging.txt"; then
             echo "Standalone QA may not install releases from the legacy updater." >&2
             exit 1
@@ -50,7 +65,7 @@ jobs:
           if-no-files-found: error
 
   lyrics-emulator:
-    if: startsWith(github.head_ref, 'feat/velora-lyrics-')
+    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -73,4 +88,8 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
+          script: |
+            python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
+            if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
+              python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
+            fi

@@ -9,15 +9,54 @@ import java.util.Set;
 /** Provider order is not proof of relevance to a typed title or artist. */
 final class MusicSearchRelevance {
     private static final Set<String> REMIX_CUES = new HashSet<>(Arrays.asList(
-            "dj", "remix", "mix", "mashup", "koplo", "funkot", "breakbeat", "nightcore", "bootleg"));
+            "dj", "remix", "mix", "mashup", "koplo", "funkot", "breakbeat", "nightcore", "bootleg",
+            "slowed", "sped", "rework"));
+    private static final Set<String> SPECIFIC_CUES = new HashSet<>(Arrays.asList(
+            "mashup", "koplo", "funkot", "breakbeat", "nightcore", "bootleg", "slowed", "sped"));
     private MusicSearchRelevance() {}
 
     static String normalize(String input) {
         if (input == null) return "";
-        return Normalizer.normalize(input, Normalizer.Form.NFKD)
-                .replaceAll("\\p{M}+", "")
-                .toLowerCase(Locale.ROOT)
-                .replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        // Latin accents can be optional for search, but script marks such as
+        // Indic vowel signs and Japanese dakuten change the words themselves.
+        String latinFolded = Normalizer.normalize(input, Normalizer.Form.NFKD)
+                .replaceAll("(\\p{IsLatin})\\p{M}+", "$1");
+        return Normalizer.normalize(latinFolded, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{M}\\p{N}]+", " ").trim();
+    }
+
+    private static Set<String> words(String normalized) {
+        return new HashSet<>(Arrays.asList(normalized.split(" ")));
+    }
+
+    private static boolean phrase(String haystack, String needle) {
+        return !needle.isEmpty() && (" " + haystack + " ").contains(" " + needle + " ");
+    }
+
+    static boolean requestsRemix(String query) {
+        String[] terms = normalize(query).split(" ");
+        return terms.length > 1 && (REMIX_CUES.contains(terms[0])
+                || REMIX_CUES.contains(terms[terms.length - 1])
+                || terms[terms.length - 1].equals("up") && terms[terms.length - 2].equals("sped")
+                || terms[terms.length - 1].equals("down") && terms[terms.length - 2].equals("slowed"));
+    }
+
+    static String remixCore(String query) {
+        String q = normalize(query);
+        if (!requestsRemix(q)) return q;
+        String[] terms = q.split(" ");
+        int start = 0, end = terms.length;
+        while (start < end && REMIX_CUES.contains(terms[start])) start++;
+        if (end - start > 1 && ((terms[end - 1].equals("up") && terms[end - 2].equals("sped"))
+                || (terms[end - 1].equals("down") && terms[end - 2].equals("slowed")))) end--;
+        while (end > start && REMIX_CUES.contains(terms[end - 1])) end--;
+        return String.join(" ", Arrays.copyOfRange(terms, start, end));
+    }
+
+    static boolean requiresIndonesianTitleEvidence(String query) {
+        String q = normalize(query);
+        return q.equals("pop indonesia") || q.equals("lagu indonesia")
+                || q.equals("lagu viral indonesia") || q.equals("lagu indonesia viral");
     }
 
     static int score(String query, String title, String artist) {
@@ -26,22 +65,43 @@ final class MusicSearchRelevance {
         String a = normalize(artist);
         if (q.isEmpty() || t.isEmpty()) return -1;
         if (q.equals(t)) return 100;
-        if (q.equals(a)) return 94;
-        if ((" " + t + " ").contains(" " + q + " ")) return 90;
-        if ((" " + a + " ").contains(" " + q + " ")) return 84;
-        Set<String> titleWords = new HashSet<>(Arrays.asList(t.split(" ")));
-        Set<String> words = new HashSet<>(titleWords);
-        words.addAll(Arrays.asList(a.split(" ")));
-        String[] terms = q.split(" ");
-        boolean allLiteral = words.containsAll(Arrays.asList(terms));
-        if (allLiteral) return titleWords.containsAll(Arrays.asList(terms)) ? 80 : 70;
-        // A DJ/remix cue may use a different label (e.g. "bootleg"), but a
-        // remix query still needs every core title/artist term and a real cue.
-        if (terms.length > 1 && REMIX_CUES.contains(terms[0])) {
-            boolean titleHasCue = titleWords.stream().anyMatch(REMIX_CUES::contains);
-            if (titleHasCue && words.containsAll(Arrays.asList(terms).subList(1, terms.length)))
-                return 60;
+        // MusicTrack has no verified locale/genre field; these discovery presets
+        // can use explicit title evidence only, not a split artist/title guess.
+        if (requiresIndonesianTitleEvidence(q)) {
+            if (q.equals("pop indonesia"))
+                return phrase(t, q) || phrase(t, "indonesian pop") ? 90 : -1;
+            if (q.equals("lagu indonesia"))
+                return phrase(t, q) || phrase(t, "indonesian song") || phrase(t, "indonesian songs") ? 90 : -1;
+            return (phrase(t, "lagu viral indonesia") || phrase(t, "lagu indonesia viral")) ? 90 : -1;
         }
+        if (q.equals(a)) return 94;
+        if (requestsRemix(q)) {
+            // An explicitly named DJ is an artist, not a version. Only
+            // infer that interpretation when the user separates artist/title.
+            String[] pair = query.split("\\s+[-–—]\\s+", 2);
+            if (pair.length == 2
+                    && ((normalize(pair[0]).equals(a) && normalize(pair[1]).equals(t))
+                    || (normalize(pair[1]).equals(a) && normalize(pair[0]).equals(t)))) return 92;
+            String core = remixCore(q);
+            Set<String> titleWords = words(t);
+            if (core.isEmpty() || !titleWords.stream().anyMatch(REMIX_CUES::contains)) return -1;
+            Set<String> styles = words(q);
+            styles.removeAll(words(core));
+            styles.retainAll(SPECIFIC_CUES);
+            if (!titleWords.containsAll(styles)) return -1;
+            // Require the recording's identifying phrase in the title. An artist tag
+            // or a DJ prefix in the artist name must not substitute another song.
+            if (phrase(t, core)) return 90;
+            if (phrase(t + " " + a, core) || phrase(a + " " + t, core)) return 76;
+            return -1;
+        }
+        if (phrase(t, q)) return 90;
+        if (phrase(a, q)) return 84;
+        Set<String> titleWords = words(t);
+        Set<String> combined = words(t);
+        combined.addAll(words(a));
+        Set<String> terms = words(q);
+        if (combined.containsAll(terms)) return titleWords.containsAll(terms) ? 80 : 70;
         return -1;
     }
 }
