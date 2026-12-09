@@ -23,6 +23,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.12.1"
+      - name: Validate Openverse adapter duration and license attribution
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest --tests app.aryanzz.music.OpenverseSourceTest -PveloraStandalone=true
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
         run: gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
