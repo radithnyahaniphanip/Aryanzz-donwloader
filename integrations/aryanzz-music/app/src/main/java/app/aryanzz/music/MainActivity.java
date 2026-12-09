@@ -4326,9 +4326,13 @@ public final class MainActivity extends ComponentActivity {
         String active = "now".equals(page) ? "home"
                 : ("playlists".equals(page) || "settings".equals(page) ? "library" : page);
         String[] pages = {"home", "browse", "library", "search"};
+        if (BuildConfig.VELORA_STANDALONE && "settings".equals(page)) {
+            active = Arrays.asList(pages).contains(veloraSettingsOrigin) ? veloraSettingsOrigin : "home";
+        }
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
+            if (BuildConfig.VELORA_STANDALONE) cell.setSelected(selected);
             cell.setBackground(selected ? rounded(Color.rgb(61, 40, 31), 13) : null);
             cell.animate().cancel();
             cell.animate()
