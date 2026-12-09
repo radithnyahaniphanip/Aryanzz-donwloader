@@ -116,4 +116,6 @@ await held;
 assert.ok(cleared);
 assert.equal(repeatedFrames,4,"Still slides must emit refresh frames, not just an initial frame");
 assert.match(downloader,/await holdSlideshowFrame\(\(\)=>\{[\s\S]{0,350}track\?\.requestFrame\?\.\(\);/);
+assert.match(downloader,/await saveBrowserBlob\(videoBlob,filename[\s\S]{0,350}save.href=readyUrl;save.download=filename;[\s\S]{0,100}container.append\(save\);/,
+ "Keep a visible manual export after the automatic browser download attempt.");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");
