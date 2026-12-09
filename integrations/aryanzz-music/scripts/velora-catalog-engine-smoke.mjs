@@ -42,6 +42,14 @@ assert.match(main, /private void publishCatalogSearchResults\(/);
 assert.match(main, /catalogMetadataResults\.add\(track\)/);
 assert.match(main, /collectionResults\.add\(collection\)/);
 assert.match(main, /"youtube_music"\.equals\(track\.source\)/);
+const charts = section(main, "private void loadTrending()", "private void publishTrending(");
+assert.match(charts, /ShazamSource\.discoverCharts\(20\)/);
+assert.match(charts, /AppleMusicSource\.topCharts\(20\)/);
+assert.match(charts, /YouTubeMusicSource\.trending\(\)/);
+assert.match(main, /private void publishIndonesiaChartCollection\(/);
+assert.match(main, /private void publishIndonesiaCharts\(List<MusicTrack> incoming, int generation/);
+const discoveryShelf = section(main, "private void addDiscoveryTrackShelf(", "private LinearLayout horizontalTrackCard(");
+assert.match(discoveryShelf, /isDiscoveryMetadataTrack\(track\)/);
 
 const playbackGate = section(main,
   "private boolean isNativePlayableTrack(",
