@@ -19,7 +19,7 @@ const state={analyzeClicks:0,mode:null,platform:null,events:0};
 const input={dispatchEvent(){state.events++}};
 const analyze={disabled:false,click(){state.analyzeClicks++}};
 const context={
- URL,Event,window:{},SEARCH_PLATFORM_ALIASES:{},platforms:{vimeo:{},youtube:{}},
+ URL,Event,window:{},SEARCH_PLATFORM_ALIASES:{},platforms:{vimeo:{},youtube:{},internetarchive:{}},
  $:id=>({url:input,analyze,downloadResult:{scrollIntoView(){}}})[id],
  setPlatform:value=>{state.platform=value},setMode:value=>{state.mode=value}
 };
@@ -45,6 +45,13 @@ assert.equal(handoff({url:"https://open.spotify.com/track/example",downloadAutho
 analyze.disabled=true;
 assert.equal(handoff({url:source},"vimeo","audio"),false);
 assert.equal(state.analyzeClicks,2,"No extra resolution or download starts while already checking");
+analyze.disabled=false;
+assert.equal(handoff({url:"https://archive.org/details/librivox_fixture",downloadAuthorized:true,
+ downloadRights:"verified-open-original"},"internetarchive","audio"),true);
+assert.equal(context.window.ARYANZZMediaIntent.openTitleOriginal,true);
+assert.equal(handoff({url:"https://archive.org/details/unverified_fixture",
+ downloadRights:"verified-open-original"},"internetarchive","audio"),false);
+assert.equal(context.window.ARYANZZMediaIntent.openTitleOriginal,undefined);
 assert.match(search,/Pilih kualitas MP3/);
 assert.match(search,/Pilih resolusi MP4/);
 assert.ok(!search.includes("function downloadSearchResultMp4")&&!search.includes("function saveVerifiedSearchMp3"),

@@ -441,7 +441,8 @@ try{const url=new URL(raw,location.origin);return url.origin===location.origin&&
 function searchResultPlaybackOnly(item,platform){
  const source=SEARCH_PLATFORM_ALIASES[platform]||platform;
  return source==="spotify"||item?.embedOnly===true||item?.playbackOnly===true||
-  (source==="youtube"&&item?.downloadAuthorized!==true);
+  (source==="youtube"&&item?.downloadAuthorized!==true)||
+  (source==="internetarchive"&&(item?.downloadAuthorized!==true||item?.downloadRights!=="verified-open-original"));
 }
 function inspectSearchResultInDownloader(item,platform,mode="video"){
  const input=$("url");
@@ -455,6 +456,8 @@ function inspectSearchResultInDownloader(item,platform,mode="video"){
  input.value=source.href;
  input.dispatchEvent(new Event("input",{bubbles:true}));
  window.ARYANZZMediaIntent={url:source.href,mode,entry:"title-search"};
+ if(mode==="audio"&&selectedSource==="internetarchive"&&item.downloadAuthorized===true&&
+    item.downloadRights==="verified-open-original")window.ARYANZZMediaIntent.openTitleOriginal=true;
  window.ARYANZZ_REQUESTED_MEDIA_MODE=mode;
  analyze.click();
  $("downloadResult")?.scrollIntoView({behavior:"smooth",block:"nearest"});

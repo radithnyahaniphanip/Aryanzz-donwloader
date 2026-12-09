@@ -1076,6 +1076,28 @@
     const source=safeUrl(item.downloadUrl);
     return !!source&&source.origin===location.origin&&source.pathname==="/api/social-file";
   }
+  function mp3FramesMatchRequestedBitrate(bytes,rate){
+    // Only the locally generated MPEG-1 Layer III output is accepted here.
+    // Ignore ID3 metadata and verify three consecutive frame boundaries,
+    // so ID3 magic alone cannot label another encoding as the user's choice.
+    if(!bytes||bytes.length<24)return false;
+    let start=0;
+    if(bytes[0]===73&&bytes[1]===68&&bytes[2]===51){
+      const sizeBytes=Array.from(bytes.subarray(6,10));
+      if(sizeBytes.length!==4||sizeBytes.some(n=>n>=128))return false;
+      start=10+sizeBytes.reduce((size,n)=>size*128+n,0)+(bytes[3]===4&&(bytes[5]&16)?10:0);
+    }
+    const rates=[0,32,40,48,56,64,80,96,112,128,160,192,224,256,320,0];
+    for(let frame=0;frame<3;frame++){
+      if(start+4>bytes.length||bytes[start]!==255||(bytes[start+1]&0xfe)!==0xfa)return false;
+      const key=bytes[start+2],frequency=[44100,48000,32000][(key>>2)&3];
+      if(!frequency||rates[key>>4]!==rate)return false;
+      const length=Math.floor(144000*rate/frequency)+((key>>1)&1);
+      if(start+length>bytes.length)return false;
+      start+=length;
+    }
+    return true;
+  }
   async function convertYoutubeAudioStreamToMp3(bytes,sourceExt,info,bar,progressText,progressMeta,bitrate=192){
     const allowed=new Set(["m4a","aac","mp3","webm","opus","ogg","wav","flac","oga","wma","aiff","aif","mka"]);
     const ext=String(sourceExt||"").toLowerCase();
@@ -1097,6 +1119,8 @@
       const encoded=await engine.readFile(output);
       if(!encoded?.byteLength||!(encoded[0]===73&&encoded[1]===68&&encoded[2]===51)&&!(encoded[0]===255&&(encoded[1]&224)===224))
         throw new Error("Hasil konversi tidak memiliki header MP3 yang benar.");
+      if(info.downloadRights==="verified-open-original"&&!mp3FramesMatchRequestedBitrate(encoded,rate))
+        throw new Error("Bitrate hasil tidak cocok dengan pilihan. MP3 tidak disimpan; coba lagi atau simpan audio asli.");
       const blob=new Blob([encoded],{type:"audio/mpeg"});
       const filename=safeFilename((info.outputName||info.title||"aryanzz-audio").replace(/\.(?:mp4|mp3|m4a|webm|mov|aac|opus|ogg)$/i,"")+".mp3");
       const parent=progressText.parentElement;
@@ -2153,6 +2177,7 @@ function socialNetworkPlan(selected=0){
     // Capture playlist intent before network resolution: this also determines
     // which empty-state message to show when the source returns no streams.
     const pendingIntent=options.titleIntent?.url===url.href?options.titleIntent:window.ARYANZZMediaIntent;
+    const openTitleOriginal=pendingIntent?.url===url.href&&pendingIntent.entry==="title-search"&&pendingIntent.openTitleOriginal===true;
     const chatDownloadIntent=window.ARYANZZChatDownloadIntent;
     const chatDownloadMode=chatDownloadIntent?.url===url.href&&["video","audio"].includes(chatDownloadIntent.mode)
       ?chatDownloadIntent.mode:null;
@@ -2327,7 +2352,9 @@ function socialNetworkPlan(selected=0){
                   return {ok:false,type:"image",title:"Threads",formats:[],error:"Belum ditemukan video/audio langsung. Memeriksa gambar Threads…",diagnostics:reasons};
                 }
               })()
-              :await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast},slowSocialSource?(fast?10000:41000):(fast?10000:34000));
+              :openTitleOriginal
+                ?await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast,openTitleOriginal:true},12000)
+                :await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast},slowSocialSource?(fast?10000:41000):(fast?10000:34000));
       }catch(error){
         if(shouldTryImageExtraction)info={ok:false,error:String(error?.message||error),title:"",formats:[],type:"image"};
         else if(fast&&!isYouTube&&!isDirectMediaUrl)info={ok:false,error:String(error?.message||error),title:"",formats:[]};
@@ -2392,7 +2419,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl||item?.previewUrl)
       );
-      const shouldEscalateFast=fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
+      const shouldEscalateFast=fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia&&!openTitleOriginal;
       if(shouldEscalateFast){
         intro.textContent=detectedPlatform+" belum memberikan stream siap pada jalur cepat. ARYANZZ otomatis mencoba pemeriksaan lengkap…";
         try{
@@ -3389,7 +3416,8 @@ function socialNetworkPlan(selected=0){
       const audioLabel=make("label","label","FORMAT AUDIO");
       audioLabel.style.marginTop="12px";audioLabel.hidden=true;
       const bitrateLabel=make("label","label","BITRATE MP3 HASIL");
-      bitrateLabel.title="Bitrate hasil konversi tidak menambah detail yang tidak ada pada audio sumber."
+      bitrateLabel.title="Bitrate hasil konversi tidak menambah detail yang tidak ada pada audio sumber.";
+      if(info.downloadRights==="verified-open-original")bitrateLabel.textContent="BITRATE MP3 HASIL KONVERSI · bukan peningkatan kualitas sumber";
       bitrateLabel.style.marginTop="12px";bitrateLabel.hidden=true;
       const audioBitrate=make("select","field");
       audioBitrate.id="aryAudioBitrate";

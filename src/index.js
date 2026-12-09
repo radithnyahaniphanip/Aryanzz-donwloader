@@ -1,6 +1,7 @@
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
+import { searchOpenTitleMedia, resolveOpenTitleMedia, sameOpenArchiveAsset } from "./open-title-media.js";
 import { handleAIStudio } from "./ai-studio.js";
 import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
@@ -588,6 +589,25 @@ async function platformMediaInfo(request,env){
     return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(body?.openTitleOriginal===true){
+    if(platformEntry.id!=="internetarchive")return json({ok:false,error:"Sumber audio terbuka tidak cocok dengan pilihan."},400);
+    const original=await resolveOpenTitleMedia(parsed.href,{signal:request.signal});
+    if(!original)return json({ok:false,error:"Audio LibriVox asli atau izin publiknya belum dapat dipastikan. Tidak ada unduhan dari sumber lain."},404);
+    const proxy=new URL("/api/social-file",request.url);
+    proxy.searchParams.set("url",original.mediaUrl);
+    proxy.searchParams.set("source",original.sourceUrl);
+    proxy.searchParams.set("mode","audio");
+    proxy.searchParams.set("ext","mp3");
+    proxy.searchParams.set("filename",original.title);
+    proxy.searchParams.set("openTitleOriginal","1");
+    const preview=new URL(proxy);preview.searchParams.set("preview","1");
+    return json({ok:true,providerReady:true,platform:"internetarchive",title:original.title,filename:original.title,
+      type:"audio",mediaMode:"audio",providerName:"LibriVox / Internet Archive",sourceUrl:original.sourceUrl,
+      downloadRights:original.downloadRights,downloadAuthorized:true,license:original.license,licenseUrl:original.licenseUrl,
+      formats:[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",filesize:original.bytes,label:"MP3 asli",
+        downloadUrl:proxy.href,previewUrl:preview.href,verified:false}],
+      message:"Sumber menandai audio LibriVox asli sebagai domain publik. Bitrate hasil konversi tidak menambah detail audio sumber."});
+  }
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
   if(key==="aio"){
     const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
@@ -1133,7 +1153,8 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
     {name:"no-referer",headers:{}}
   ];
   // A preflight only checks the first bytes. Bound retries so a slow CDN cannot hold the preview UI open.
-  const uniqueProfiles=profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,fastProbe?2:3);
+  const uniqueProfiles=options.openArchiveOriginal?[profiles[2]]
+    :profiles.filter((profile,index,array)=>array.findIndex(item=>JSON.stringify(item.headers)===JSON.stringify(profile.headers))===index).slice(0,fastProbe?2:3);
   const requestTimeout=fastProbe?5500:11000;
   const diagnostics=[];
   const attempt=async(profile,requestedRange,signal)=>{
@@ -1146,7 +1167,10 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
         const location=response.headers.get("location");
         if(!location){await response.body?.cancel().catch(()=>{});throw new Error("CDN media mengirim pengalihan tanpa alamat tujuan.");}
         const next=safePublicMediaUrl(new URL(location,current).href);
-        if(!next){await response.body?.cancel().catch(()=>{});throw new Error("Pengalihan CDN menuju alamat yang tidak aman.");}
+        if(!next||(options.openArchiveOriginal&&!sameOpenArchiveAsset(next.href,mediaUrl.href))){
+          await response.body?.cancel().catch(()=>{});throw new Error("Pengalihan CDN menuju alamat yang tidak aman.");
+        }
+        await response.body?.cancel().catch(()=>{});
         current=next;continue;
       }
       const contentType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
@@ -1208,11 +1232,18 @@ async function socialMediaFile(request){
   if(!["mp4","webm","mov","m4v","avi","3gp","mp3","m4a","aac","opus","ogg","wav","flac"].includes(requestedExt))return json({error:"Ekstensi media tidak didukung."},400);
   const browserRange=request.headers.get("range");
   const rangeToRequest=browserRange||(probe&&probeMode!=="full"?"bytes=0-65535":null);
-  const expectedHint=Math.floor(Number(u.searchParams.get("expected"))||0);
+  const openArchiveOriginal=u.searchParams.get("openTitleOriginal")==="1";
+  let original=null;
+  if(openArchiveOriginal){
+    original=await resolveOpenTitleMedia(source,{signal:request.signal});
+    if(!original||mode!=="audio"||requestedExt!=="mp3"||mediaUrl.href!==original.mediaUrl)
+      return json({ok:false,error:"File tidak cocok dengan rekaman LibriVox asli yang diizinkan."},403);
+  }
+  const expectedHint=original?.bytes||Math.floor(Number(u.searchParams.get("expected"))||0);
   if(expectedHint<0||expectedHint>500*1024*1024)return json({error:"Ukuran file yang diminta tidak valid."},400);
   let upstream=null,lastError="",lastStatus=0;
-  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1"});}catch(error){lastError=String(error?.message||error).slice(0,420);}
-  if(!upstream||![200,206].includes(upstream.status)||!upstream.body){
+  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1",openArchiveOriginal});}catch(error){lastError=String(error?.message||error).slice(0,420);}
+  if(!openArchiveOriginal&&(!upstream||![200,206].includes(upstream.status)||!upstream.body)){
     if(upstream?.body)await upstream.body.cancel().catch(()=>{});
     const fallback=new URL("/api/fetch-media",FREE_MEDIA_API);
     fallback.searchParams.set("url",mediaUrl.href);
@@ -1263,6 +1294,10 @@ async function socialMediaFile(request){
   const rangeTotal=rangeMatch?Number(rangeMatch[3])||0:0;
   const contentLength=Number(upstream.headers.get("content-length")||0)||0;
   const responseIsPartial=upstream.status===206;
+  if(original&&(responseIsPartial ? rangeTotal!==original.bytes : contentLength&&contentLength!==original.bytes)){
+    await reader.cancel().catch(()=>{});
+    return json({error:"Ukuran audio tidak cocok dengan file asli LibriVox. File tidak dikirim."},502);
+  }
   const expectedBytes=responseIsPartial?(contentLength||Math.max(0,rangeEnd-rangeStart+1)):(contentLength||expectedHint);
   const totalBytes=rangeTotal||(!responseIsPartial?expectedBytes:0)||expectedHint||0;
   let detected=null;
@@ -1274,7 +1309,7 @@ async function socialMediaFile(request){
     }
   }else if(rangeStart===0||!responseIsPartial)detected=detectSocialMediaSignature(prefix,mode);
   else if(responseIsPartial)detected=socialMimeForExtension(requestedExt,mode);
-  if(!detected||detected.mode!==mode){
+  if(!detected||detected.mode!==mode||(original&&detected.ext!=="mp3")){
     const actual=detectSocialMediaSignature(prefix,"video")||detectSocialMediaSignature(prefix,"audio");
     const actualMime=actual?.mime||rawType||"signature media tidak dikenali";
     await reader.cancel().catch(()=>{});
@@ -1904,9 +1939,21 @@ async function searchSocial(request,env={}){
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
+  const archiveSelected=desiredMode==="audio"&&canonicalPlatform==="internetarchive";
+  const librivoxAll=desiredMode==="audio"&&platform==="all"&&/\blibrivox\b/i.test(query);
+  if(archiveSelected||librivoxAll){
+    const permitted=await searchOpenTitleMedia(query,desiredMode,{signal:request.signal});
+    if(archiveSelected||permitted.length){
+      const results=permitted.map(({mediaUrl,bytes,...result})=>({...result,mediaMode:"audio",channel:"LibriVox",
+        searchOnly:true,downloadAuthorized:true,verified:false,searchProvider:"Internet Archive LibriVox"}));
+      return json({ok:true,platform,query,mediaType:desiredMode,results,candidateCount:results.length,
+        verifiedCount:0,searchOnlyCount:results.length,unavailableCount:0,searchScope:"librivox-open-original",
+        verification:"rights-on-search-bytes-on-selection"});
+    }
+  }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
-    ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
+    ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&item.id!=="internetarchive"&&platformSupportsSearchMode(item.id,desiredMode))
     :[PLATFORM_CATALOG_BY_ID.get(canonicalPlatform)].filter(Boolean);
   // In All Platforms mode, issue one bounded primary-domain query to every
   // provider that has an explicit video/image search capability. The 200-link
@@ -2110,7 +2157,7 @@ async function searchSocial(request,env={}){
       youtubeFallbackCandidateCount=youtubeFallbackCandidates.length;
     }
     const platformScopedCandidates=platform==="all"
-      ?candidates.filter(item=>platformSupportsSearchMode(platformIdForUrl(item.url),desiredMode))
+      ?candidates.filter(item=>{const id=platformIdForUrl(item.url);return id!=="internetarchive"&&platformSupportsSearchMode(id,desiredMode);})
       :candidates.filter(item=>{
         const itemPlatform=platformIdForUrl(item.url);
         return !!itemPlatform&&canonicalPlatformId(itemPlatform)===canonicalPlatform&&platformSupportsSearchMode(itemPlatform,desiredMode);
