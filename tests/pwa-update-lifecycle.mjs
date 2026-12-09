@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {createServer} from "node:http";
+import {Script} from "node:vm";
 import {createHash} from "node:crypto";
 const read=p=>readFileSync(new URL("../public/"+p,import.meta.url),"utf8");
 const sw=read("sw.js"),manager=read("update-manager.js"),notifications=read("notifications.js");
+for(const source of [sw,manager,notifications])new Script(source);
 const shelled=[...sw.match(/const SHELL=\[(.*?)\];/s)[1].matchAll(/"([^"]+)"/g)].map(r=>r[1]);
 assert.equal(new Set(shelled).size,shelled.length,"exact manifest count requires unique release assets");
 assert.ok(sw.includes("matchesReleaseFile(file,bytes)")&&sw.includes("verifiedRelease()"),"staged/active version has actual digest and persistent proof");
-assert.ok(sw.includes("BUILD_CACHE.test(k)")&&sw.includes("after.every(client=>known.has(client.id))"),"application-only cache cleanup and waiting protects unknown sibling tabs");
+assert.ok(sw.includes("BUILD_CACHE.test(k)")&&sw.includes("getReleaseProof(previous)")&&sw.includes("after.every(client=>known.has(client.id))"),"application-only cache cleanup and waiting protects unknown sibling tabs");
 assert.ok(manager.includes('const m=await latestManifest();confirmLatest(m);')&&manager.includes('if(m.buildId!==requested)'),"stale action cannot install a version");
 assert.ok(manager.includes('if(active?.buildId!==version||active.releaseVerified!==true)')&&manager.includes('if(version===localVersion)'),"100% only after worker proof and correct page");
 assert.ok(notifications.includes('latestUpdate?.version===n.action.version')&&notifications.includes('Pasang pembaruan lagi'));
@@ -17,16 +19,16 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
  const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT);
  const scripts={"notifications.js":notifications,"update-manager.js":manager};
  const versions=["2.0.9010","2.0.9011"];let current=versions[0],corrupt=false,delayMs=0;
- const transfers=new Map();
+ const transfers=new Map();let unwantedRedirects=0;
  const status=(res,content,type="application/json",code=200)=>{res.writeHead(code,{"content-type":type,"cache-control":"no-store"});res.end(content);};
  function asset(path,v){
   if(path==="/"){return Buffer.from('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="aryanzz-build-id" content="'+v+'"><title>ARYANZZ update fixture</title>'+
    '<button id="aryNotifBell">Notifikasi</button><span id="aryNotifBadge" hidden></span><section id="aryNotifications" hidden><div id="aryNotifList"></div></section>'+
-   '<label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
-  if(path==="/fixture-delayed.html")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
+   '<div role="progressbar" class="progress-track is-idle" aria-valuenow="0">Idle</div><div role="progressbar" aria-valuenow="100">Finished</div><div id="fixtureActive">Transfer</div><iframe class="ary-playlist-player" id="fixtureEmbed" title="Existing player" hidden></iframe><label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
+  if(path==="/emote-studio.html")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
   return Buffer.from(scripts[path.slice(1)]||"");
  }
- const paths=["/","/notifications.js","/update-manager.js","/fixture-delayed.html"];
+ const paths=["/","/notifications.js","/update-manager.js","/emote-studio.html"];
  const server=createServer((req,res)=>{
   const url=new URL(req.url,"http://localhost");
   if(url.pathname==="/release-manifest.json"){
@@ -41,13 +43,13 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   }
   if(url.pathname==="/release-notes.json")return status(res,JSON.stringify({notes:[]}));
   if(url.pathname==="/api/health")return status(res,JSON.stringify({buildId:current}));
-  if(url.pathname==="/fixture-delayed.html"){
-   res.writeHead(308,{location:"/fixture-delayed"+url.search});res.end();return;
+  if(url.pathname==="/emote-studio.html"){
+   unwantedRedirects++;res.writeHead(308,{location:"/emote-studio"+url.search});res.end();return;
   }
-  if(paths.includes(url.pathname)||url.pathname==="/fixture-delayed"){
+  if(paths.includes(url.pathname)||url.pathname==="/emote-studio"){
    const v=url.searchParams.get("v")||current;
-   let body=asset(url.pathname==="/fixture-delayed"?"/fixture-delayed.html":url.pathname,v);
-   if(url.pathname==="/fixture-delayed"){
+   let body=asset(url.pathname==="/emote-studio"?"/emote-studio.html":url.pathname,v);
+   if(url.pathname==="/emote-studio"){
     transfers.set(v,(transfers.get(v)||0)+1);
     if(corrupt&&v===current){body=Buffer.from(body);body[14]=body[14]^1;}
     res.writeHead(200,{"content-type":"application/javascript","cache-control":"no-store"});
@@ -94,6 +96,12 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   await page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi 2.0.9011/}).filter({hasText:"Pasang pembaruan lagi"}).waitFor({timeout:15000}).catch(async e=>{console.error("body",await page.locator("#aryNotifications").innerText(),[...transfers],await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return {active:r?.active?.scriptURL,installing:r?.installing?.scriptURL,waiting:r?.waiting?.scriptURL};}));throw e;});
   assert.equal(await versionOf(page),versions[0],"corrupt asset never replaces prior active worker");
   assert.equal(await versionOf(sibling),versions[0]);
+  await page.evaluate(async()=>{
+   // Simulate A active -> B partial -> C successful, with the incomplete
+   // cache deliberately created after A, independent of lexical order.
+   const partial=await caches.open("aryanzz-build-2.0.9009");
+   await partial.put("/partial-only.txt",new Response("must never serve"));
+  });
   corrupt=false;
   await sibling.locator("#aryNotifBell").tap(); // learns newest version; draft remains dirty and blocks activation.
   await sibling.getByText("Pembaruan ARYANZZ 2.0.9011 tersedia",{exact:true}).waitFor();
@@ -101,11 +109,31 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   await page.getByText(/Menunggu tab lain aman/).waitFor({timeout:16000});
   assert.equal(await versionOf(page),versions[0],"a second dirty tab blocks skipWaiting");
   assert.equal(transfers.get(versions[1]),2,"native stale-script soft check cannot stage extra assets");
+  assert.equal(unwantedRedirects,0,"packaged static alias is fetched directly; no HTTP redirect is followed");
   assert.equal(await sibling.locator("#activeDraft").inputValue(),"Jangan dihapus");
+  await sibling.evaluate(()=>document.getElementById("fixtureActive").setAttribute("aria-busy","true"));
   await sibling.locator("#activeDraft").fill("");
+  // Check linger beyond one SW activation-consent interval.
+  await new Promise(resolve=>setTimeout(resolve,9000));
+  assert.equal(await versionOf(page),versions[0],"real active transfer blocks activation even after draft clears");
+  await sibling.evaluate(()=>{
+   document.getElementById("fixtureEmbed").hidden=false;
+   document.getElementById("fixtureActive").removeAttribute("aria-busy");
+  });
+  await new Promise(resolve=>setTimeout(resolve,9000));
+  assert.equal(await versionOf(page),versions[0],"visible official player cannot report its cross-origin playback state");
+  await sibling.evaluate(()=>{document.getElementById("fixtureEmbed").hidden=true;});
+  // The idle/terminal bars remain visible and must not block.
   await page.waitForFunction(()=>document.querySelector('meta[name="aryanzz-build-id"]').content==="2.0.9011",{},{timeout:22000});
   assert.equal(await versionOf(page),versions[1]);
-  assert.ok((await page.evaluate(()=>caches.keys())).includes("other-app-cache"));
+  const names=await page.evaluate(()=>caches.keys());
+  assert.ok(names.includes("other-app-cache"));
+  assert.ok(names.includes("aryanzz-build-"+versions[0]),"retain incumbent A, not newest-created partial B");
+  assert.ok(!names.includes("aryanzz-build-2.0.9009"));
+  await page.evaluate(async()=>{const c=await caches.open("aryanzz-build-2.0.9009");await c.put("/partial-only.txt",new Response("must never serve"));});
+  await context.setOffline(true);
+  assert.equal(await page.evaluate(()=>fetch("/partial-only.txt").then(r=>r.ok).catch(()=>false)),false,"partial cache never satisfies offline fallback");
+  await context.setOffline(false);
   await page.locator("#aryNotifBell").tap();
   await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).waitFor();
   assert.equal(await page.getByRole("progressbar",{name:"Pembaruan dipasang 100%"}).getAttribute("value"),"100");

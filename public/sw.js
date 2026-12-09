@@ -141,6 +141,11 @@ async function notifyUpdateProgress(payload){
 const BUILD_CACHE=/^aryanzz-build-\d+\.\d+\.\d+$/;
 const CANONICAL_ORIGIN="https://aryanzz-donwloader.aryanz.workers.dev";
 const HTML_RELEASE_PATHS=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
+const CANONICAL_SHELL_ALIASES=new Map([
+ ["/emote-studio.html","/emote-studio"],
+ ["/stage1-tools-panel.html","/stage1-tools-panel"],
+ ["/aryanzz-music-privacy.html","/aryanzz-music-privacy"]
+]);
 const digest=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),n=>n.toString(16).padStart(2,"0")).join("");
 async function matchesReleaseFile(file,bytes){
  if(bytes.byteLength===file.bytes&&await digest(bytes)===file.sha256)return true;
@@ -150,24 +155,45 @@ async function matchesReleaseFile(file,bytes){
  const html=new TextDecoder().decode(bytes);
  try{
   const rewritten=new URL(html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1]).origin;
-  if(rewritten===CANONICAL_ORIGIN)return false;
+  if(rewritten!==self.location.origin||rewritten===CANONICAL_ORIGIN)return false;
   const original=new TextEncoder().encode(html.replaceAll(rewritten,CANONICAL_ORIGIN));
   return original.byteLength===file.bytes&&await digest(original)===file.sha256;
  }catch{return false;}
 }
-const VERIFY_KEY="/__aryanzz-local-release-verified-"+BUILD_ID;
-let releaseProgress=null,releaseVerified=false;
-async function verifiedRelease(){
- if(releaseVerified)return true;
- const marker=await caches.open(CACHE).then(cache=>cache.match(VERIFY_KEY)).catch(()=>null);
- return marker?.headers.get("x-aryanzz-verified-build")===BUILD_ID;
+const verifyKey=build=>"/__aryanzz-local-release-verified-"+build;
+const VERIFY_KEY=verifyKey(BUILD_ID);
+let releaseProgress=null;
+async function getReleaseProof(build=BUILD_ID){
+ if(build!==BUILD_ID&&!BUILD_CACHE.test("aryanzz-build-"+build))return null;
+ const cache=await caches.open("aryanzz-build-"+build);
+ const marker=await cache.match(verifyKey(build));
+ return marker?.headers.get("x-aryanzz-verified-build")===build?{cache,marker}:null;
+}
+async function verifiedRelease(){return !!await getReleaseProof().catch(()=>null);}
+async function verifiedOfflineMatch(request){
+ const current=await getReleaseProof().catch(()=>null);
+ if(!current)return Response.error();
+ const found=await current.cache.match(request);
+ if(found)return found;
+ const previous=current.marker.headers.get("x-aryanzz-previous-build");
+ if(previous){
+  const incumbent=await getReleaseProof(previous).catch(()=>null);
+  return await incumbent?.cache.match(request)||Response.error();
+ }
+ return Response.error();
 }
 async function publishReleaseProgress(payload){
  releaseProgress=payload;await notifyUpdateProgress(payload);
 }
 async function installReleaseAssets(){
- const manifestResponse=await fetch("/release-manifest.json?build="+encodeURIComponent(BUILD_ID),{cache:"no-store",signal:AbortSignal.timeout(25000)});
- if(!manifestResponse.ok)throw new Error("Daftar file pembaruan belum tersedia.");
+ // While the new build is installing, registration.active is the incumbent
+ // that previously completed installation; partial staging never becomes active.
+ const incumbent=self.registration.active;
+ const previous=incumbent?new URL(incumbent.scriptURL).searchParams.get("v"):"";
+ const previousBuild=previous!==BUILD_ID&&BUILD_CACHE.test("aryanzz-build-"+previous)?previous:"";
+ const manifestUrl=new URL("/release-manifest.json?build="+encodeURIComponent(BUILD_ID),self.location.origin);
+ const manifestResponse=await fetch(manifestUrl,{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(25000)});
+ if(!manifestResponse.ok||manifestResponse.url!==manifestUrl.href)throw new Error("Daftar file pembaruan belum tersedia.");
  const manifest=await manifestResponse.json(),files=manifest.files;
  if(String(manifest.buildId||"")!==BUILD_ID||!Array.isArray(files)||files.length!==SHELL.length||
   new Set(files.map(f=>f?.url)).size!==SHELL.length||files.some(f=>!f||!SHELL.includes(f.url)||
@@ -176,8 +202,8 @@ async function installReleaseAssets(){
  const totalFiles=files.length,totalBytes=files.reduce((sum,f)=>sum+f.bytes,0);
  if(!totalBytes||manifest.totalBytes!==totalBytes||totalBytes>96*1024*1024)throw new Error("Ukuran pembaruan tidak dapat diverifikasi.");
  const cache=await caches.open(CACHE);
- const previous=(await caches.keys()).filter(name=>BUILD_CACHE.test(name)&&name!==CACHE);
- const oldAssetCaches=await Promise.all(previous.map(name=>caches.open(name)));
+ const priorCacheNames=(await caches.keys()).filter(name=>BUILD_CACHE.test(name)&&name!==CACHE);
+ const oldAssetCaches=await Promise.all(priorCacheNames.map(name=>caches.open(name)));
  const oldAssets=new Map();
  for(const prior of oldAssetCaches)for(const key of await prior.keys()){
   const url=new URL(key.url);
@@ -205,13 +231,12 @@ async function installReleaseAssets(){
     if(!bytes){
      local=false;
      const signal=AbortSignal.any([stop.signal,AbortSignal.timeout(180000)]);
-     response=await fetch(file.url,{cache:"reload",credentials:"same-origin",redirect:"follow",signal});
-     const final=new URL(response.url);
-     // Static Assets can canonicalize a known .html file to its extensionless
-     // URL. Follow that same-origin form only, and still require exact bytes.
-     const alias=pathname.endsWith(".html")?pathname.slice(0,-5):null;
-     if(!response.ok||!response.body||final.origin!==self.location.origin||
-      (final.pathname!==pathname&&(!alias||(final.pathname!==alias&&final.pathname!==alias+"/"))))
+     const endpoint=new URL(file.url,self.location.origin);
+     // Review the finite Cloudflare Static Assets aliases directly rather
+     // than following redirects (including any intermediate origin).
+     endpoint.pathname=CANONICAL_SHELL_ALIASES.get(pathname)||pathname;
+     response=await fetch(endpoint,{cache:"reload",credentials:"same-origin",redirect:"error",signal});
+     if(!response.ok||!response.body||response.url!==endpoint.href)
       throw new Error("Unduhan aset belum tersedia. Coba pada koneksi stabil.");
      const reader=response.body.getReader(),chunks=[];let count=0,complete=false;
      try{
@@ -241,8 +266,9 @@ async function installReleaseAssets(){
  };
  const results=await Promise.allSettled(Array.from({length:Math.min(4,totalFiles)},()=>installNext()));
  if(results.some(x=>x.status==="rejected"))throw stop.signal.reason||new Error("Pembaruan belum selesai.");
- await cache.put(VERIFY_KEY,new Response(null,{headers:{"x-aryanzz-verified-build":BUILD_ID}}));
- releaseVerified=true;
+ const proof=new Headers({"x-aryanzz-verified-build":BUILD_ID});
+ if(previousBuild)proof.set("x-aryanzz-previous-build",previousBuild);
+ await cache.put(VERIFY_KEY,new Response(null,{headers:proof}));
  await progress("staged");
 }
 self.addEventListener("install",e=>{
@@ -289,8 +315,13 @@ self.addEventListener("message",e=>{
 self.addEventListener("activate",e=>e.waitUntil((async()=>{
  // Retain one previous ARYANZZ shell while its tabs finish current work.
  // CacheStorage is origin-wide; unrelated product caches must survive.
- const previous=(await caches.keys()).filter(k=>BUILD_CACHE.test(k)&&k!==CACHE);
- await Promise.all(previous.slice(0,-1).map(k=>caches.delete(k)));
+ const proof=await getReleaseProof();
+ const incumbent=proof?.marker.headers.get("x-aryanzz-previous-build");
+ const names=await caches.keys(),keep="aryanzz-build-"+incumbent;
+ // If no prior active version was identifiable, err on keeping data.
+ if(incumbent&&names.includes(keep)){
+  await Promise.all(names.filter(k=>BUILD_CACHE.test(k)&&k!==CACHE&&k!==keep).map(k=>caches.delete(k)));
+ }
  await self.clients.claim();
 })()));
 self.addEventListener("fetch",e=>{
@@ -308,7 +339,7 @@ self.addEventListener("fetch",e=>{
    // timeout, serve only the previously installed release (not arbitrary HTML).
    // Private /api routes are excluded above and never cached by this handler.
    e.respondWith((async()=>{
-    const installed=await caches.open(CACHE).then(c=>c.match("/?v=__ARYANZZ_VERSION__")).catch(()=>null);
+    const installed=await getReleaseProof().then(proof=>proof?.cache.match("/?v=__ARYANZZ_VERSION__")).catch(()=>null);
     const controller=new AbortController();
     const fallbackAfterMs=installed?6500:12000;
     const timeout=setTimeout(()=>controller.abort(),fallbackAfterMs);
@@ -326,7 +357,7 @@ self.addEventListener("fetch",e=>{
    })());
    return;
   }
-  e.respondWith(fetch(new Request(e.request,{cache:"no-store"})).catch(()=>caches.match(e.request).then(r=>r||Response.error())));
+  e.respondWith(fetch(new Request(e.request,{cache:"no-store"})));
   return;
  }
  // Cache-first ONLY for exact, release-versioned static assets. They
@@ -334,19 +365,16 @@ self.addEventListener("fetch",e=>{
  // network-first. Build-scoped cache names prevent stale assets after upgrades.
  const versionedAsset=SHELL.includes(u.pathname+u.search)&&/\.(?:js|css|svg|png|jpe?g|webp|gif|woff2?|ico|json)$/i.test(u.pathname);
  if(versionedAsset){
-  e.respondWith(caches.open(CACHE).then(async cache=>{
-   const cached=await cache.match(e.request);
+  e.respondWith((async()=>{
+   const proof=await getReleaseProof().catch(()=>null);
+   const cached=await proof?.cache.match(e.request);
    if(cached)return cached;
-   const response=await fetch(e.request);
-   if(response.ok&&response.headers.get("cache-control")!=="no-store"){
-    e.waitUntil(cache.put(e.request,response.clone()).catch(()=>{}));
-   }
-   return response;
-  }).catch(()=>fetch(e.request)));
+   return fetch(e.request);
+  })());
   return;
  }
  e.respondWith(fetch(e.request).then(r=>{
   if(r.ok&&r.headers.get("cache-control")!=="no-store"){const cp=r.clone();e.waitUntil(caches.open(CACHE).then(c=>c.put(e.request,cp)))}
   return r;
- }).catch(()=>caches.match(e.request).then(r=>r||Response.error())));
+ }).catch(()=>verifiedOfflineMatch(e.request)));
 });

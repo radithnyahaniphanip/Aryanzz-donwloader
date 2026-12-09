@@ -301,13 +301,19 @@ window.addEventListener("aryanzz:update-latest",event=>{
  if(!state?.version)return;
  const changed=latestUpdate?.version!==state.version;
  latestUpdate=state;
- const keep=items.filter(item=>{
-  if(isUpdateAction(item))return item.action.version===state.version&&newerVersion(state.version,localBuild);
-  if(/^installing-/.test(item.id||""))return false;
+ let failureSaved=false,pruned=false;
+ const keep=items.flatMap(item=>{
   const failure=String(item.id||"").match(/^update-failed-(\d+\.\d+\.\d+)(?:-|$)/);
-  return !failure||(failure[1]===state.version&&newerVersion(state.version,localBuild));
+  if(isUpdateAction(item)&&!(item.action.version===state.version&&newerVersion(state.version,localBuild)))return [];
+  if(/^installing-/.test(item.id||""))return [];
+  if(!failure)return [item];
+  if(failureSaved||failure[1]!==state.version||!newerVersion(state.version,localBuild))return [];
+  failureSaved=true;
+  const id="update-failed-"+state.version;
+  if(item.id===id)return [item];
+  pruned=true;return [{...item,id}];
  });
- if(keep.length!==items.length){items=keep;store();}
+ if(pruned||keep.length!==items.length){items=keep;store();}
  if(changed)render();
 });
 window.addEventListener("aryanzz:update-state",event=>{
@@ -319,8 +325,9 @@ window.addEventListener("aryanzz:update-state",event=>{
 window.addEventListener("aryanzz:update-installed",event=>{
  const version=String(event.detail?.version||"");
  if(!version)return;
+ const failure="update-failed-"+version;
  const remaining=items.filter(item=>!(item.action?.type==="update-install"&&item.action.version===version)&&
-  !String(item.id||"").startsWith("update-failed-"+version));
+  item.id!==failure&&!String(item.id||"").startsWith(failure+"-"));
  if(remaining.length!==items.length){items=remaining;store();render();}
 });
 window.dispatchEvent(new CustomEvent("aryanzz:update-state-request"));

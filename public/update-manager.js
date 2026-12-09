@@ -43,8 +43,15 @@ function protectedActivity(){
   const state=window.ARYANZZDownloadState;
   if(state?.active||state?.isActive?.()||document.documentElement.dataset.aryanzzDownloadActive==="true")return true;
   if(Array.from(document.querySelectorAll("audio,video")).some(el=>!el.paused&&!el.ended))return true;
-  if(Array.from(document.querySelectorAll("progress,[role=progressbar],[aria-busy=true]")).some(el=>
-   !el.closest("#aryNotifications")&&el.getClientRects().length>0))return true;
+  // A mounted provider embed can be playing across origins; its native
+  // state is not visible to this page. Wait until its own panel is closed.
+  if(Array.from(document.querySelectorAll(".ary-inline-official-stage iframe,iframe.youtube-embed-frame,iframe.ary-playlist-player"))
+    .some(frame=>frame.getClientRects().length>0))return true;
+  if(Array.from(document.querySelectorAll("progress,[aria-busy=true],[data-aryanzz-update-busy=true],[role=progressbar].is-indeterminate")).some(el=>{
+   if(el.closest("#aryNotifications")||!el.getClientRects().length||el.matches(".is-idle,.is-error,.is-complete"))return false;
+   if(el.tagName==="PROGRESS")return !el.hasAttribute("value")||(el.value>0&&el.value<el.max);
+   return true;
+  }))return true;
   // Never reload a live edit, even if it has no enclosing form.
   return Array.from(dirtyInputs).some(el=>el.isConnected&&changedInput(el));
  }catch{return true;}
