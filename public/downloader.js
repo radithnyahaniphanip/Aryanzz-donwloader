@@ -396,7 +396,7 @@
         track.classList.remove("is-indeterminate");bar.style.width=overall.toFixed(1)+"%";track.setAttribute("aria-valuenow",String(Math.round(overall)));
       }else{track.classList.add("is-indeterminate");bar.style.width="34%";}
     }
-    const localPercent=known?Math.min(100,Math.round(received/total*100)):null;
+    const localPercent=known?Math.min(track?.dataset.exactPreparation==="true"?99:100,Math.round(received/total*100)):null;
     progressText.textContent=stage+(localPercent===null?"":" · "+localPercent+"%");
     const eta=known&&stats.rate>0?Math.max(0,total-received)/stats.rate:null;
     progressMeta.textContent=(known?"Total "+localPercent+"% · ":"")+"Terunduh "+formatDownloadSize(received)+(known?" / "+formatDownloadSize(total):" · ukuran total belum tersedia")+" · "+formatDownloadRate(stats.rate)+(eta===null?"":" · sisa ±"+formatDownloadEta(eta))+" · "+target;
@@ -604,13 +604,25 @@
     readBoxes(0,moov.length,(type,start,end)=>{
       if(type!=="trak"||dimensions)return;
       if(requireVideoTrack){
-        let isVideo=false;
+        let isVideo=false,coded=null;
+        const videoEntries=new Set(["avc1","avc3","hvc1","hev1","av01","vp09","mp4v"]);
         readBoxes(start,end,(child,p,q)=>{
           if(child==="mdia")readBoxes(p,q,(kind,data,endData)=>{
             if(kind==="hdlr"&&data+12<=endData&&mp4FourCC(moov,data+8)==="vide")isVideo=true;
+            if(kind==="minf")readBoxes(data,endData,(minf,a,b)=>{
+              if(minf==="stbl")readBoxes(a,b,(table,c,e)=>{
+                if(table==="stsd"&&c+8<=e)readBoxes(c+8,e,(codec,u,v)=>{
+                  if(!coded&&videoEntries.has(codec)&&u+28<=v){
+                    const width=view.getUint16(u+24),height=view.getUint16(u+26);
+                    if(width>=100&&height>=100&&width<=16384&&height<=16384)coded={width,height};
+                  }
+                });
+              });
+            });
           });
         });
-        if(!isVideo)return;
+        if(isVideo&&coded)dimensions=coded;
+        return;
       }
       readBoxes(start,end,(child,dataStart,dataEnd)=>{
         if(child!=="tkhd"||dimensions||dataStart+4>dataEnd)return;
@@ -656,6 +668,16 @@
     return {duration,dimensions,hasFtyp,hasMoov,hasMdat};
   }
 
+  function exactRangeTotal(value){
+    const match=String(value||"").match(/^bytes\s+0-(\d+)\/(\d+)$/i);
+    if(!match)return 0;
+    const end=Number(match[1]),total=Number(match[2]);
+    return Number.isSafeInteger(total)&&Number.isSafeInteger(end)&&total>end?total:0;
+  }
+  function youtubeExactProbedBytes(check){
+    const bytes=check?.status===206?exactRangeTotal(check.contentRange):check?.status===200?Number(check.contentLength):0;
+    return Number.isSafeInteger(bytes)&&bytes>0&&bytes===Number(check.totalBytes)?bytes:0;
+  }
   function canStageExactMp4(bytes,height,memory=Number(navigator.deviceMemory)||2){
     const budget=(memory>=4?48:24)*1024*1024;
     return Number.isSafeInteger(bytes)&&bytes>0&&bytes<=budget&&Number.isSafeInteger(height)&&height>0;
@@ -1219,9 +1241,9 @@
       const totalMatch=String(browserProbe.headers.get("content-range")||"").match(/\/(\d+)$/);
       actualBytes=Number(totalMatch?.[1])||0;actualSizeExact=actualBytes>0;
       browserStream=true;transferTarget=browserTarget;
-      probeResult={ok:true,status:206,totalBytes:actualBytes,signatureValid:true,resolvedUrl:direct.href,resolvedInstance:instance||"",resolvedProvider:"browser",browserStream:true,browserTarget};
+      probeResult={ok:true,status:206,totalBytes:actualBytes,signatureValid:true,resolvedUrl:direct.href,resolvedInstance:instance||"",resolvedProvider:"browser",browserStream:true,browserTarget,contentRange:browserProbe.headers.get("content-range")};
     }
-    const probedBytes=actualBytes;
+    const probedBytes=youtubeExactProbedBytes(probeResult);
     const estimate=estimateFormatBytes(selected,info.duration);
     if(!actualBytes){actualBytes=estimate.bytes||0;actualSizeExact=estimate.exact;}
     const actualQuality=Number(selected.height)||0,requestedQuality=Number(quality)||0;
@@ -1232,6 +1254,7 @@
     if(progressiveMp4&&(!probeResult?.signatureValid||requestedQuality>0&&requestedQuality!==actualQuality))
       throw new Error("MP4 dari sumber tidak lolos pemeriksaan awal untuk kualitas yang dipilih.");
     const stageExactMp4=progressiveMp4&&requestedQuality===actualQuality&&canStageExactMp4(probedBytes,requestedQuality);
+    if(stageExactMp4&&bar.parentElement)bar.parentElement.dataset.exactPreparation="true";
     if(progressiveMp4&&!stageExactMp4){
       progressText.textContent="MP4 asli "+actualQuality+"p diperiksa · membuka unduhan Chrome…";
       progressMeta.textContent="Stream MP4 lolos pemeriksaan byte dan sumber. Chrome mengelola transfer; bila URL CDN kedaluwarsa, server mencoba sumber setara.";
@@ -1259,6 +1282,7 @@
         const finalMime=selected.ext==="webm"?"video/webm":mode==="audio"?(selected.ext==="mp3"?"audio/mpeg":"audio/mp4"):"video/mp4";
         const blob=new Blob([bytes],{type:finalMime});
         if(mode==="video"&&selected.ext==="mp4"){
+          if(stageExactMp4){bar.parentElement?.classList.add("is-indeterminate");bar.parentElement?.removeAttribute("aria-valuenow");}
           progressText.textContent="Memeriksa struktur MP4…";
           progressMeta.textContent="Transfer selesai · memvalidasi file "+formatDownloadSize(blob.size)+".";
           try{
@@ -1269,7 +1293,7 @@
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
         await saveBrowserBlob(blob,filename,progressText.parentElement,"⬇ Simpan "+(mode==="video"?"MP4":"audio")+" sekarang");
         bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
-        progressText.textContent=(mode==="video"?"MP4 "+(actualQuality?actualQuality+"p ":""):"Audio ")+"selesai · "+formatDownloadSize(blob.size)+" ✓";
+        progressText.textContent=(mode==="video"?"MP4 "+(actualQuality?actualQuality+"p ":""):"Audio ")+"file siap · "+formatDownloadSize(blob.size)+" · permintaan simpan diserahkan ke Chrome.";
         finishDownloadStats(blob.size,transferStartedAt,progressMeta,(actualQuality?actualQuality+"p · ":"")+"siap disimpan");
         await clearDownloadChunks(downloadResumePrefix(url,selected));
         remember(url,filename,mode,actualQuality||quality);
@@ -1572,6 +1596,7 @@ function socialNetworkPlan(selected=0){
   function socialEta(seconds){return formatDownloadEta(seconds);}
   async function downloadStreamToBlob(downloadUrl,expectedSize,filename,mime,mode,bar,progressText,progressMeta,container,options={}){
     const maxBytes=Number(options.maxBytes)||180*1024*1024,requireSignature=!!options.requireSignature;
+    if(options.exactHeight&&bar.parentElement)bar.parentElement.dataset.exactPreparation="true";
     const response=await fetch(downloadUrl,{method:"GET",cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(options.timeoutMs||15*60*1000)});
     if(!response.ok)throw new Error("Unduhan gagal (HTTP "+response.status+").");
     const responseMime=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
@@ -1621,6 +1646,7 @@ function socialNetworkPlan(selected=0){
     if(!blob||!blob.size)throw new Error("File hasil unduhan kosong.");
     const finalMime=String((blob.type&&blob.type!=="application/octet-stream"?blob.type:mime||responseMime)||"").toLowerCase();
     if(options.exactHeight||mode==="video"&&["video/mp4","video/quicktime"].includes(finalMime)){
+      if(options.exactHeight){bar.parentElement?.classList.add("is-indeterminate");bar.parentElement?.removeAttribute("aria-valuenow");}
       progressText.textContent="Memeriksa struktur video…";
       if(progressMeta)progressMeta.textContent="Transfer selesai · memvalidasi file "+formatDownloadSize(blob.size)+".";
       try{
@@ -1631,7 +1657,7 @@ function socialNetworkPlan(selected=0){
     if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
     await saveBrowserBlob(blob,filename,container,mode==="audio"?"⬇ Simpan audio sekarang":"⬇ Simpan video sekarang");
     bar.style.width="100%";bar.parentElement?.classList.remove("is-indeterminate");bar.parentElement?.setAttribute("aria-valuenow","100");
-    progressText.textContent=(mode==="audio"?"Audio ":"Video ")+"selesai · file utuh ✓";
+    progressText.textContent=(mode==="audio"?"Audio ":"Video ")+"siap · permintaan simpan diserahkan ke Chrome.";
     finishDownloadStats(blob.size,startedAt,progressMeta,"siap disimpan");
     return blob;
   }
@@ -1840,7 +1866,7 @@ function socialNetworkPlan(selected=0){
         const probeResults=await Promise.all(orderedCandidates.map(async candidate=>{
           const candidateUrl=safeUrl(candidate.downloadUrl);
           if(!candidateUrl||candidateUrl.origin!==location.origin||candidateUrl.pathname!=="/api/social-file")return {candidate,error:"Tautan unduhan tidak melewati pemeriksaan keamanan ARYANZZ."};
-          const probeUrl=new URL(candidateUrl.href);probeUrl.searchParams.set("probe","1");
+          const probeUrl=new URL(candidateUrl.href);probeUrl.searchParams.delete("expected");probeUrl.searchParams.set("probe","1");
           try{
             const probeResponse=await fetch(probeUrl.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(9000)});
             const candidateCheck=await probeResponse.json().catch(()=>({}));
@@ -1912,7 +1938,8 @@ function socialNetworkPlan(selected=0){
         // Adaptive video-only sources still use the mux path to preserve their audio.
         if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly){
           const exactHeight=Number(quality)||0;
-          if(canStageExactMp4(reportedSize,exactHeight)){
+          const probedSize=check.rangeSupported?exactRangeTotal(check.contentRange):reportedSize;
+          if(canStageExactMp4(probedSize,exactHeight)&&probedSize===reportedSize){
             await downloadStreamToBlob(downloadUrl.href,reportedSize,filename,"video/mp4",mode,bar,progressText,progressMeta,container,{
               maxBytes:reportedSize,requireSignature:true,verifyExpectedSize:true,exactHeight,expectedDuration:info.duration
             });
@@ -3550,6 +3577,7 @@ function socialNetworkPlan(selected=0){
         box.classList.remove("v851-download-complete");
         resetDownloadRate(progressMeta);
         delete progressText.dataset.downloadHandoff;
+        delete progress.dataset.exactPreparation;
         progress.hidden=false;
         const runController=new AbortController();activeDownloadController=runController;activeDownloadFfmpeg=null;publishDownloadState();
         cancel.hidden=false;cancel.disabled=false;cancel.textContent="Batalkan";
