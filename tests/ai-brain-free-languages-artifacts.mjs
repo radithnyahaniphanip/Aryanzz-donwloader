@@ -10,8 +10,10 @@ assert.equal(profileOf("ary22"),null,"The former free AI profile is retired.");
 assert.equal(isUnmeteredChatProfile("topux"),false,"No paid profile may be classified as unmetered.");
 assert.equal(inactiveCatalog.models.length,1);
 assert.equal(inactiveCatalog.models[0].id,"shiro");
-assert.equal(inactiveCatalog.models[0].unlocked,false,"Shiro is locked without active membership.");
-assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===false));
+assert.equal(inactiveCatalog.models[0].unlocked,true,"Shiro chat unlocks with Credits and no active membership.");
+assert.equal(inactiveCatalog.models[0].creditOnly,true);
+assert.equal(inactiveCatalog.access.requiresMembership,false);
+assert.ok(inactiveCatalog.efforts.every(e=>e.unlocked===true));
 assert.equal(paidCatalog.models[0].id,"shiro");
 assert.equal(paidCatalog.models[0].name,"Shiro ARYANZZ");
 assert.equal(paidCatalog.models[0].unlocked,true);
@@ -24,11 +26,15 @@ assert.equal(profileOf("early20"),null);
 assert.equal(priceForAI(profileOf("topux"),AI_EFFORTS[0],"chat"),1,
  "The former credit-priced Topux must remain credit-priced");
 const server=read("src/ai-studio.js");
-assert.ok(server.includes('if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)'),
- "Every Shiro chat request requires an active membership or explicit QA entitlement.");
+const chatRoute=server.slice(server.indexOf('if(path==="/api/ai/chat"'),server.indexOf('if(path==="/api/ai/image"'));
+assert.ok(chatRoute.includes("chatEntitlementFor(membership)")&&!chatRoute.includes("if(!membership.active&&!membership.testOnly)return reply(membershipRequired(),403)"),
+ "Shiro chat uses paid Credits without requiring an active membership.");
+assert.ok(server.includes("function chooseVideoModel(input,entitlement)")&&
+ server.includes("if(!entitlement?.active&&!entitlement?.testOnly)return membershipRequired()"),
+ "Separate media generation remains membership-gated.");
 assert.ok(!server.includes("unmeteredChat")&&!server.includes("freeMode")&&!server.includes("reserveFreeMessage(db,user.id)"),
  "Retired free-chat paths must not be reachable from the AI endpoint.");
-assert.ok(server.includes('chooseModel(body,membership,{chatAccess:true,autoEffort:autoEffort.id})'));
+assert.ok(chatRoute.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:autoEffort.id})'));
 const client=read("public/ai-studio.js");
 assert.ok(!client.includes("data.unmetered")&&!client.includes("basicFree")&&!client.includes("Dasar gratis"));
 assert.ok(client.includes("60%")||client.includes("levelPercent"),"The seven paid reasoning levels must be visible.");
@@ -81,7 +87,7 @@ for(const kind of ["pdf","docx","xlsx","txt","md","csv"]){
  if(kind==="pdf")assert.equal(header,"%PDF");
  if(["docx","xlsx"].includes(kind))assert.equal(header.slice(0,2),"PK");
 }
-console.log("PASS membership-only Shiro access, seven reasoning levels, 120+ languages, unified AI Brain and real document formats");
+console.log("PASS credit-only Shiro chat, membership-gated media, seven reasoning levels, 120+ languages, unified AI Brain and real document formats");
 
 for(const [q,format] of [["Aku mau buatin file PDF tentang fisika","pdf"],["Tolong buatkan file Excel anggaran","xlsx"],["Buatkan file Word laporan","docx"],["Buatkan gambar ke file SVG","svg"],["Buat video tentang file PDF",null],["Tolong jelaskan cara membuat PDF",null]])assert.equal(artifacts.intent(q),format,q);
 assert.ok(client.includes('||file||outputFormat?"chat"'),"Explicit document format takes priority over generic image mode");
