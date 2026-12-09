@@ -3351,9 +3351,12 @@ function socialNetworkPlan(selected=0){
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
       const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
+      const canSaveOriginalAudio=!isYouTube&&!directMedia&&info.providerName!=="Self-hosted yt-dlp"&&
+        (info.formats||[]).some(item=>item.mode==="audio"&&directMediaSourceAvailable(info,item));
       const audioChoices=!hasAudioSource?[]:!directMedia&&sourceAudioChoices.length
         ?[["mp3","MP3 · Konversi audio"],...sourceAudioChoices.filter(([ext])=>ext!=="mp3")]
         :sourceAudioChoices;
+      if(canSaveOriginalAudio)audioChoices.push(["source-audio","Audio asli · tanpa konversi"]);
       audioChoices.forEach(([value,label])=>{const option=make("option","",label);option.value=value;audioFormat.append(option)});
       audioFormat.hidden=true;
       const audioLabel=make("label","label","FORMAT AUDIO");
@@ -3433,7 +3436,7 @@ function socialNetworkPlan(selected=0){
         audioLabel.hidden=audioFormat.hidden;
         audioBitrate.hidden=mode.value!=="audio"||!hasAudioSource||directMedia||audioFormat.value!=="mp3";
         bitrateLabel.hidden=audioBitrate.hidden;
-        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):hasVideoTransfer?"⬇ Unduh MP4":"MP4 belum tersedia";
+        start.textContent=directMedia?"Unduh file asli":mode.value==="audio"?(audioFormat.value==="mp3"?"⬇ Unduh MP3":audioFormat.value==="source-audio"?"⬇ Unduh audio asli":"⬇ Unduh "+String(audioFormat.value||"audio").toUpperCase()):hasVideoTransfer?"⬇ Unduh MP4":"MP4 belum tersedia";
         start.disabled=mode.value==="video"&&!hasVideoTransfer||mode.value==="audio"&&!hasAudioSource;
         speedLabel.hidden=isYouTube||mode.value==="audio"||info.providerName==="Public API";speedSelect.hidden=speedLabel.hidden;
         updateQualityHint();
@@ -3487,9 +3490,13 @@ function socialNetworkPlan(selected=0){
           const fullError=String(error?.message||error||"Unduhan gagal.");
           const cancelled=runController.signal.aborted||/dibatalkan/i.test(fullError);
           const deniedYoutube=isYouTube&&mode.value==="video"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|FFMPEG|memori|RAM|penggabungan video dan audio|MP4 instan|MP4 langsung|Merakit MP4|Menyiapkan MP4/i.test(fullError);
+          const audioEncoderFailed=!cancelled&&mode.value==="audio"&&audioFormat.value==="mp3"&&
+            (["FFMPEG_LOAD_FAILED","AUDIO_MP3_CONVERSION_FAILED"].includes(error?.code)||/FFmpeg|Encoder MP3/i.test(fullError));
           const deniedYoutubeAudio=isYouTube&&mode.value==="audio"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|expired|signature/i.test(fullError);
           status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan. ARYANZZ sudah mencoba pembaruan sumber dengan kualitas yang sama.":deniedYoutubeAudio?"Audio sumber ditolak oleh provider. ARYANZZ sudah mencoba pembaruan sumber; tidak ada file MP3 yang dianggap selesai tanpa validasi.":fullError.slice(0,300),!cancelled);
-          progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":deniedYoutube?"Tidak ada MP4 valid pada kualitas ini. Pilih kualitas lain yang benar-benar terdeteksi atau gunakan pemutar resmi.":deniedYoutubeAudio?"Tidak ada file audio valid. Coba lagi nanti atau gunakan pemutar resmi YouTube.":(mode.value==="audio"?"Belum ada file audio hasil. Periksa apakah sumber menyediakan file; bitrate lain tidak membuka akses sumber.":"Tidak ada file siap. Coba kualitas lain.");
+          progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":audioEncoderFailed
+            ?(canSaveOriginalAudio?"Konversi tidak selesai. Pilih Audio asli untuk mengunduh format sumber tanpa mengubah bitrate.":"Konversi tidak selesai. Tidak ada file MP3 hasil yang dikirim.")
+            :deniedYoutube?"Tidak ada MP4 valid pada kualitas ini. Pilih kualitas lain yang benar-benar terdeteksi atau gunakan pemutar resmi.":deniedYoutubeAudio?"Tidak ada file audio valid. Coba lagi nanti atau gunakan pemutar resmi YouTube.":(mode.value==="audio"?"Belum ada file audio hasil. Periksa apakah sumber menyediakan file; bitrate lain tidak membuka akses sumber.":"Tidak ada file siap. Coba kualitas lain.");
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
           if(deniedYoutube||deniedYoutubeAudio){
             const help=make("div","ary-youtube-source-help");
