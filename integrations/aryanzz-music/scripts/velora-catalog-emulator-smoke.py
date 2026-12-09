@@ -70,7 +70,7 @@ def scroll_to_text(value, attempts=12):
                      and node.get("scrollable") == "true"]
         moved = False
         for node in scrollers:
-            bounds = [int(part) for part in re.findall(r"\\d+", node.get("bounds", ""))]
+            bounds = [int(part) for part in re.findall(r"\d+", node.get("bounds", ""))]
             if len(bounds) != 4 or bounds[2] <= bounds[0] or bounds[3] <= bounds[1]:
                 continue
             center_y = (bounds[1] + bounds[3]) // 2
