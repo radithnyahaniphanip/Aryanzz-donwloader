@@ -12,6 +12,7 @@ import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
 import android.widget.ListView;
 import android.widget.TextView;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.session.MediaController;
 import java.io.DataOutputStream;
@@ -22,6 +23,7 @@ import java.lang.reflect.Method;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Device regression for actual sleep UI, timer service, and generated local audio only. */
@@ -55,24 +57,60 @@ public final class VeloraSleepTimerInstrumentation extends Instrumentation {
             Method play = MainActivity.class.getDeclaredMethod("playTrack", MusicTrack.class, List.class);
             play.setAccessible(true);
 
+            AtomicInteger automaticTransitions = new AtomicInteger();
+            onUi(() -> {
+                controller.addListener(new Player.Listener() {
+                    @Override public void onMediaItemTransition(MediaItem item, int reason) {
+                        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
+                                || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT) {
+                            automaticTransitions.incrementAndGet();
+                        }
+                    }
+                });
+                return null;
+            });
             playFixture(activity, play, controller, tracks, Player.REPEAT_MODE_OFF);
+            automaticTransitions.set(0);
             chooseTimer(END);
             onUi(() -> { controller.seekTo(NEAR_END); return null; });
-            String queueResult = pausedAtBoundary(controller, first.key(), next.key(), false);
+            long queueResult = pausedAtBoundary(controller, first.key(), automaticTransitions);
+            onUi(() -> { controller.play(); return null; });
+            long resumedNext = awaitPlaying(controller, next.key(), "Explicit Play advances a cleared timer");
 
             playFixture(activity, play, controller, tracks, Player.REPEAT_MODE_ONE);
+            automaticTransitions.set(0);
             chooseTimer(END);
             onUi(() -> { controller.seekTo(NEAR_END); return null; });
-            String repeatResult = pausedAtBoundary(controller, first.key(), next.key(), true);
+            long repeatResult = pausedAtBoundary(controller, first.key(), automaticTransitions);
+            onUi(() -> { controller.play(); return null; });
+            long repeatedPlayhead;
+            try {
+                repeatedPlayhead = await(() -> onUi(() -> first.key().equals(currentId(controller))
+                        && controller.isPlaying() && controller.getCurrentPosition() >= 500
+                        && controller.getCurrentPosition() < 2_500 ? controller.getCurrentPosition() : null),
+                        8_000, "Explicit Play restarts the same track under repeat-one");
+            } catch (AssertionError failure) {
+                String snapshot = onUi(() -> "item=" + currentId(controller)
+                        + ", pos=" + controller.getCurrentPosition() + ", state=" + controller.getPlaybackState()
+                        + ", ready=" + controller.getPlayWhenReady() + ", playing=" + controller.isPlaying()
+                        + ", transitionCount=" + automaticTransitions.get());
+                throw new AssertionError(failure.getMessage() + ": " + snapshot, failure);
+            }
+
+            playFixture(activity, play, controller, tracks, Player.REPEAT_MODE_OFF);
+            automaticTransitions.set(0);
+            chooseTimer(END);
+            onUi(() -> { controller.seekToNextMediaItem(); return null; });
+            long manualSkip = awaitPlaying(controller, next.key(), "Manual Next still plays the selected song");
+            onUi(() -> { controller.seekTo(NEAR_END); return null; });
+            long finalTrack = pausedAtBoundary(controller, next.key(), automaticTransitions);
 
             playFixture(activity, play, controller, tracks, Player.REPEAT_MODE_OFF);
             chooseTimer(END);
             chooseTimer(CANCEL);
             onUi(() -> { controller.seekTo(NEAR_END); return null; });
-            long cancelledNext = await(() -> onUi(() ->
-                    next.key().equals(currentId(controller)) && controller.isPlaying()
-                            && controller.getCurrentPosition() >= 500 ? controller.getCurrentPosition() : null),
-                    8_000, "Cancel allows the actual next queued WAV to play");
+            long cancelledNext = awaitPlaying(controller, next.key(),
+                    "Cancel allows the actual next queued WAV to play");
 
             playFixture(activity, play, controller, tracks, Player.REPEAT_MODE_ALL);
             onUi(() -> { controller.setVolume(ORIGINAL_VOLUME); return null; });
@@ -98,8 +136,12 @@ public final class VeloraSleepTimerInstrumentation extends Instrumentation {
             await(() -> onUi(() -> !controller.getPlayWhenReady()
                     && !controller.isPlaying() && volumeIs(controller, ORIGINAL_VOLUME)
                     ? Boolean.TRUE : null), 5_000, "Completed fade pauses and restores base volume");
-            report.putString("stream", "PASS end-of-track timer: next does not advance (" + queueResult
-                    + "), repeat-one stops (" + repeatResult + "), cancel lets next play to " + cancelledNext + " ms\n"
+            report.putString("stream", "PASS end-of-track timer: previous track remained at " + queueResult
+                    + " ms with zero automatic transitions; explicit Play resumed next to " + resumedNext
+                    + " ms; repeat-one remained at " + repeatResult + " ms with zero repeat transitions, then resumed to "
+                    + repeatedPlayhead + " ms"
+                    + "; manual skip advanced selected track to " + manualSkip + " ms, then paused at " + finalTrack
+                    + " ms; cancel let next play to " + cancelledNext + " ms\n"
                     + "PASS timer fade: observed intermediate volume " + fading
                     + ", cancel cleared pending pause and restored 0.70, completion paused and restored 0.70\n");
             finish(Activity.RESULT_OK, report);
@@ -123,22 +165,34 @@ public final class VeloraSleepTimerInstrumentation extends Instrumentation {
                 ? Boolean.TRUE : null), 15_000, "Real local WAV playback with requested repeat mode");
     }
 
-    private String pausedAtBoundary(MediaController controller, String original, String next, boolean repeat) throws Exception {
-        await(() -> onUi(() -> !controller.getPlayWhenReady() && !controller.isPlaying()
-                ? Boolean.TRUE : null), 8_000, "End-of-track timer pauses actual Media3 playback");
-        String id = onUi(() -> currentId(controller));
-        long at = onUi(() -> controller.getCurrentPosition());
-        ensure(original.equals(id) || (!repeat && next.equals(id)), "Wrong item at stopped boundary");
-        ensure(at <= 125L || original.equals(id) && at >= 5_800,
-                "Audio advanced beyond boundary or paused early at " + at + " ms");
+    private long awaitPlaying(MediaController controller, String key, String missing) throws Exception {
+        return await(() -> onUi(() -> key.equals(currentId(controller)) && controller.isPlaying()
+                && controller.getCurrentPosition() >= 500 ? controller.getCurrentPosition() : null),
+                8_000, missing);
+    }
+
+    private long pausedAtBoundary(MediaController controller, String original,
+                                  AtomicInteger automaticTransitions) throws Exception {
+        long at = await(() -> onUi(() -> !controller.getPlayWhenReady() && !controller.isPlaying()
+                ? controller.getCurrentPosition() : null), 8_000, "End-of-track pauses actual Media3 playback");
+        onUi(() -> {
+            ensure(original.equals(currentId(controller)), "Timer selected the next track before pausing");
+            long duration = controller.getDuration();
+            // Renderer clock samples can land a few milliseconds past a terminal WAV frame.
+            // Identity, zero transitions, and a stable position enforce that no new item starts.
+            ensure(duration == 6_000L && at >= duration && at <= duration + 25L,
+                    "Expected original-track end at " + duration + " ms, got " + at);
+            ensure(automaticTransitions.get() == 0, "Next or repeated item started before the timer paused");
+            return null;
+        });
         SystemClock.sleep(600);
         onUi(() -> {
             ensure(!controller.isPlaying() && !controller.getPlayWhenReady()
-                    && id.equals(currentId(controller)) && Math.abs(controller.getCurrentPosition() - at) < 50,
-                    "Another item began playing after the timer pause");
+                    && original.equals(currentId(controller)) && controller.getCurrentPosition() == at
+                    && automaticTransitions.get() == 0, "Unexpected item transition after the timer pause");
             return null;
         });
-        return (original.equals(id) ? "original" : "next selected but paused") + " at " + at + " ms";
+        return at;
     }
 
     private void sendShortFade(Activity activity, long delay, long fade) throws Exception {

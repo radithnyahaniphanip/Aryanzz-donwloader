@@ -77,11 +77,12 @@ public final class MusicPlaybackService extends MediaSessionService {
     private long sleepFadeDurationMs;
     private float sleepFadeStartVolume = 1f;
     private final Player.Listener sleepTimerListener = new Player.Listener() {
-        @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
-            if (sleepUntilCurrentTrackEnds
-                    && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO
-                    || reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)) {
-                finishSleepTimer();
+        @Override public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (sleepUntilCurrentTrackEnds && !playWhenReady
+                    && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+                // ExoPlayer already paused at the boundary, before selecting the next item.
+                // Clear the one-shot timer so an explicit play can advance normally.
+                cancelSleepTimer();
             }
         }
 
@@ -276,6 +277,9 @@ public final class MusicPlaybackService extends MediaSessionService {
             if (player.getCurrentMediaItem() == null) return;
             sleepUntilCurrentTrackEnds = true;
             player.addListener(sleepTimerListener);
+            // Pausing from a media-item transition is too late: the next item can advance
+            // before the app receives that callback. Arm the playback-engine boundary.
+            player.setPauseAtEndOfMediaItems(true);
             return;
         }
         long boundedDelay = Math.min(Math.max(0L, delayMs), 24L * 60L * 60L * 1000L);
@@ -324,9 +328,13 @@ public final class MusicPlaybackService extends MediaSessionService {
         if (sleepFadeRunnable != null) timerHandler.removeCallbacks(sleepFadeRunnable);
         sleepTimerRunnable = null;
         sleepFadeRunnable = null;
+        boolean endOfTrackWasArmed = sleepUntilCurrentTrackEnds;
         sleepUntilCurrentTrackEnds = false;
         if (player != null) {
-            player.removeListener(sleepTimerListener);
+            if (endOfTrackWasArmed) {
+                player.removeListener(sleepTimerListener);
+                player.setPauseAtEndOfMediaItems(false);
+            }
             if (sleepFadeActive) player.setVolume(sleepFadeStartVolume);
         }
         sleepFadeActive = false;
