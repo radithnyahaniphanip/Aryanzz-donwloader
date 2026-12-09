@@ -84,10 +84,10 @@ public final class LyricsSource {
         }
     }
 
-    private static String fetchCatalogBodyWithRetry(String address) throws Exception {
+    private static String fetchCatalogBodyWithRetry(String address, boolean stopOnRefusal) throws Exception {
         for (int attempt = 0; attempt < 3; attempt++) {
             try {
-                return fetchCatalogBody(address);
+                return fetchCatalogBody(address, stopOnRefusal);
             } catch (LyricsException error) {
                 if (!error.shouldRetry() || attempt == 2) throw error;
                 long delayMs = Math.min(5000L, Math.max(1000L, error.retryAfterMs));
@@ -107,6 +107,10 @@ public final class LyricsSource {
      * It never guesses a remix match: title, artist and (when known) duration must agree.
      */
     public static LyricsResult findCatalogLyrics(MusicTrack track) throws Exception {
+        return findCatalogLyrics(track, false);
+    }
+
+    static LyricsResult findCatalogLyrics(MusicTrack track, boolean stopOnRefusal) throws Exception {
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()) {
             return null;
         }
@@ -122,14 +126,14 @@ public final class LyricsSource {
         }
 
         JSONObject record = null;
-        String exactBody = fetchCatalogBodyWithRetry(exact.build().toString());
+        String exactBody = fetchCatalogBodyWithRetry(exact.build().toString(), stopOnRefusal);
         if (exactBody != null) {
             try { record = new JSONObject(exactBody); } catch (Exception ignored) {}
         }
         if (!isCatalogMatch(track, record)) {
             Uri search = Uri.parse(LRCLIB_ENDPOINT + "search").buildUpon()
                     .appendQueryParameter("q", track.title + " " + track.artist).build();
-            String searchBody = fetchCatalogBodyWithRetry(search.toString());
+            String searchBody = fetchCatalogBodyWithRetry(search.toString(), stopOnRefusal);
             if (searchBody == null) return null;
             JSONArray candidates;
             try { candidates = new JSONArray(searchBody); }
@@ -193,7 +197,7 @@ public final class LyricsSource {
                 .trim().replaceAll("\\s+", " ");
     }
 
-    private static String fetchCatalogBody(String address) throws Exception {
+    private static String fetchCatalogBody(String address, boolean stopOnRefusal) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(8000);
@@ -213,8 +217,10 @@ public final class LyricsSource {
                         retryAfterMillis(connection.getHeaderField("Retry-After")));
             }
             if (status >= 400 && status < 500) {
-                // Authentication/region/endpoint restrictions disable this provider only.
-                // They must not prevent the remaining lyrics providers from being tried.
+                // A refusal is not a no-match and must not hit the alternate search in Velora.
+                if (stopOnRefusal) throw new LyricsException(status,
+                        "Katalog lirik tidak mengizinkan permintaan ini.", 1000L);
+                // Legacy multi-provider lookup treats authorization errors as a miss at this source.
                 return null;
             }
             if (status < 200 || status >= 300) {
