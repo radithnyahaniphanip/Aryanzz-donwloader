@@ -543,14 +543,37 @@ body #home>.v89-welcome .v89-welcome-mark img{
  const title=document.getElementById("downloadTitleMode");
  const status=document.getElementById("aryTitleActivationStatus");
  if(!title||!status)return;
+ const waitMs=8000;
+ let waitTimer=null,assetFailed=false;
+ const pending=()=>title.dataset.controlReady!=="true"&&title.dataset.pendingActivation==="true";
+ const clearWait=()=>{if(waitTimer!==null){clearTimeout(waitTimer);waitTimer=null;}};
+ const showRecovery=()=>{
+  clearWait();
+  if(!pending())return;
+  status.hidden=false;
+  status.textContent=assetFailed
+   ?"Cari judul belum bisa dimuat. Tempel tautan tetap bisa digunakan. Simpan pekerjaanmu sebelum memuat ulang halaman."
+   :"Cari judul lebih lama dari biasanya. Kamu bisa menunggu atau memakai Tempel tautan. Simpan pekerjaanmu jika ingin memuat ulang halaman.";
+ };
+ // Only a failed request for this page's exact title controller triggers early recovery.
+ window.addEventListener("error",event=>{
+  const controller=document.getElementById("aryTitleController");
+  if(!controller||event.target!==controller)return;
+  assetFailed=true;
+  showRecovery();
+ },true);
  title.parentElement.addEventListener("click",event=>{
   if(title.dataset.controlReady==="true")return;
   const id=event.target.closest?.("button")?.id;
   if(id==="downloadTitleMode"){
+   if(pending())return; // Repeated taps do not extend the waiting state.
    title.dataset.pendingActivation="true";
+   if(assetFailed){showRecovery();return;}
    status.hidden=false;
    status.textContent="Menyiapkan Cari judul…";
+   waitTimer=setTimeout(showRecovery,waitMs);
   }else if(id==="downloadLinkMode"||id==="downloadPlaylistMode"){
+   clearWait();
    delete title.dataset.pendingActivation;
    status.hidden=true;
    status.textContent="";
@@ -2192,7 +2215,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 </script><script src="/link-bypass.js?v=94.0" defer></script><script src="/audio-studio.js?v=92.5" defer></script><script src="/media-studio.js?v=92.0" defer></script>
 <script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.4" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/link-media-kinds.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/music-time-utils.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script>
-<script src="/music-finder-players.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/music-finder-players.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer id="aryTitleController"></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>
 <div id="aryAuthGate" class="ary-auth-gate" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="aryAuthTitle">
  <div class="ary-auth-shell">
