@@ -1620,6 +1620,27 @@ public final class MainActivity extends ComponentActivity {
                 {"Global House", "global house"},
                 {"Global Techno", "global techno"}
         });
+        addSearchPresetGroup(target, "Negara & Bahasa", new String[][]{
+                {"English Music", "English music"},
+                {"US / UK", "US UK music English songs"},
+                {"Korea", "Korean music K-pop"},
+                {"Japan", "Japanese music J-pop"},
+                {"China", "Chinese music C-pop Mandopop"},
+                {"India", "Indian music Bollywood Hindi Tamil"},
+                {"Nigeria", "Nigerian music Afrobeats"},
+                {"South Africa", "South African music Amapiano"},
+                {"Brazil", "Brazilian music Brazilian funk"},
+                {"Mexico / Latin", "Mexican music Latin pop"},
+                {"Arab", "Arabic music Arabic pop"},
+                {"Turkey", "Turkish music Türkçe pop"},
+                {"Thailand", "Thai music T-pop"},
+                {"Vietnam", "Vietnamese music V-pop"},
+                {"France", "French music French pop"},
+                {"Germany", "German music German pop"},
+                {"Spain", "Spanish music Spanish pop"},
+                {"Italy", "Italian music Italian pop"},
+                {"Global / World", "world music global pop"}
+        });
         addSearchPresetGroup(target, "DJ & Remix Internasional", new String[][]{
                 {"English DJ Remix", "English DJ remix"},
                 {"K-Pop DJ", "K-pop DJ remix"},
