@@ -1,0 +1,215 @@
+name: Velora Preview Gerak verified private transfer
+on:
+  pull_request:
+    paths:
+      - "integrations/aryanzz-music/app/build.gradle"
+      - ".github/workflows/velora-preview-gerak-owner.yml"
+permissions:
+  contents: read
+  actions: read
+jobs:
+  gerak-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-gerak-owner-20261209' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.gerak
+      VELORA_QA_LABEL: Velora Preview Gerak
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 83e28b05a898a2dd7d4961dc67201fa55a95cbcd
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify immutable tested runtime and packaging-only delta
+        run: |
+          test "$(git rev-parse HEAD)" = "83e28b05a898a2dd7d4961dc67201fa55a95cbcd"
+          test "$(git rev-parse HEAD^)" = "e515054b77b0f88497157b422705370573e12f69"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Verify Velora lyrics wiring and lookup cancellation
+        run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Test multilingual and DJ search evidence
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -d "$RUNNER_TEMP/catalog-classes" "$music/app/src/main/java/app/aryanzz/music/MusicSearchRelevance.java" "$music/scripts/MusicSearchRelevanceTest.java"
+          java -cp "$RUNNER_TEMP/catalog-classes" app.aryanzz.music.MusicSearchRelevanceTest
+      - name: Test late results do not replace an edited Velora query
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -d "$RUNNER_TEMP/search-focus-classes" "$music/app/src/main/java/app/aryanzz/music/SearchInputRefreshPolicy.java" "$music/scripts/SearchInputRefreshPolicyTest.java"
+          java -cp "$RUNNER_TEMP/search-focus-classes" app.aryanzz.music.SearchInputRefreshPolicyTest
+          node "$music/scripts/velora-search-focus-smoke.mjs"
+      - name: Assemble single ephemeral debug test APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewGerak=true
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/gerak-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/gerak-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/gerak-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/gerak-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/gerak-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/gerak-signer.txt"
+          grep -F 'Signer #1 certificate DN: CN=Android Debug' "$RUNNER_TEMP/gerak-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/gerak.sha256"
+      - name: Fetch known older isolated Preview Baru fixture
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48246567169
+          name: velora-test-apk
+          path: velora-prior
+      - name: Verify pinned older fixture and enable KVM
+        run: |
+          set -euo pipefail
+          echo "2f2dfe47ec78163ce28fadab95f2fce8c361ff98aa257963b5fcc5e397f60f9c  velora-prior/Velora-QA.apk" | sha256sum --check
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify compact Motion, Lyrics, Catalog, Home, Settings and data independence on Android 13
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
+            && python3 integrations/aryanzz-music/scripts/velora-motion-emulator-smoke.py
+            && python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
+            && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
+            && adb shell pm clear "$VELORA_QA_PACKAGE"
+            && adb install -r -g velora-artifact/Velora-QA.apk
+            && python3 integrations/aryanzz-music/scripts/velora-settings-emulator-smoke.py
+            && sed -e 's/OLD = "app.aryanzz.velora.preview"/OLD = "app.aryanzz.velora.preview.next"/'
+            -e 's/NEW = "app.aryanzz.velora.preview.next"/NEW = "app.aryanzz.velora.preview.gerak"/'
+            -e 's/b6ea331893fb90a4753540238e60b6e1ca00635c572787a5671ed3ae3f5efd87/2f2dfe47ec78163ce28fadab95f2fce8c361ff98aa257963b5fcc5e397f60f9c/'
+            integrations/aryanzz-music/scripts/velora-coexistence-smoke.py > "$RUNNER_TEMP/gerak-coexistence.py"
+            && python3 "$RUNNER_TEMP/gerak-coexistence.py"
+      - name: Verify opt-in Commons audio and attribution on a clean Android 13 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIENTCCAp2gAwIBAgIUODK+gSiQQ2E7EA/uIZcAoAjV7qQwDQYJKoZIhvcNAQEL
+          BQAwKjEoMCYGA1UEAwwfT25lLXRpbWUgVmVsb3JhIEdlcmFrIHRyYW5zcG9ydDAe
+          Fw0yNjEyMDkwODQ0MDVaFw0yNjEyMTEwODQ0MDVaMCoxKDAmBgNVBAMMH09uZS10
+          aW1lIFZlbG9yYSBHZXJhayB0cmFuc3BvcnQwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQC22ro51lJKKVcZYGDuYkaE+sQhUxNmPEPZuKwFgVfiAWScELZo
+          kD+SKAMlxYCA4qliCrb2SOc6MxwSlDUXnEJPqFIihDSffhITz1BQHeofL4BOyWSK
+          tQvAKbjMw+rsiDYsd8YotIN7ghzl2O8aUp2JCVs5QhrMMoCYxR0Y8AgFZCP2qW/i
+          ZIVT+jqZW5AgyDGRIUTAg1Brm3hJCmp9bns52F+NFRC5ldh2jaNhjuFygR313tw3
+          0kpILGdKlF8mp05D0LvFPXeZdVOI33EA08UIirh90IjuO4gv695wsLpkduJOPPDJ
+          Ww04A4lYWGKyPsfeLtDTYwgVLGHVcPjB30V/gM5ai3JfISHMmHT+sU/OVJkxblks
+          wbR1aqvtoKZEGs/NWydjEMM3+dtxqdX0oxbNtS6j3elpfzbBDCqCy8A7Lz7A+cEd
+          i+BMX8Gv2adQcEeySqvhinfpsl1kAWA3u5LY/3gt3WO1HRgfXlpBbnGZQOGTLBFO
+          hEGPULbZXa8mWAsCAwEAAaNTMFEwHQYDVR0OBBYEFPcxGrLRYcoU5IJpdbtpay3W
+          iXr3MB8GA1UdIwQYMBaAFPcxGrLRYcoU5IJpdbtpay3WiXr3MA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBAI45+ZeyMLiGSN7vsodPNoGe8M2WOKsX
+          Z8Syx/jUuYVmpD0zw9HI3JNTZ2eBPtvIczEzLeAocH7ZUY/T15wVu/tISBl3TO41
+          wb290tMQ4lMWp2VNOMtgiuCewwYbD1UpWm7ppGwQa4c/GIe07bpBwFt/UFRJkSZx
+          lXvf4fZ7DHniX5RKYq2j7hoOQjJ8N1c/+rXM7Fwjn9KROODGskYb0KaG2FGO8Bkf
+          TzkrDFz81deyBpwMHoByeSz1oGtEfbzvqyK1KkpE5s7/oyNfkOIWvNBQFfb6y54i
+          7iUl7hxXzFYlwYFisHFDU7jUK5WeveHYBybNEXYnplisQOKSEYdxygx46FN96Lgq
+          o94VQv2g5mXe0m53RnLhBby5yLA9vHW5YBK0WrU7vtd+N5ICBRPf+iGoMWldGy7m
+          fjT3YQvQysFhWSaugfIbPsYCeO/nKOVLGMBWeRn9A8QeaHiRLK2b+n0A0jVBySLH
+          TpI33LcFB+1rXsAwAXW8awWj50lcg0XiOw==
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'FB:4C:30:6D:40:1B:2C:D8:46:9D:53:EC:FD:DB:3F:85:36:D0:A7:30:6A:25:3E:9E:CF:82:A4:25:A3:2C:57:13'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/gerak.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'gerak-badging.txt').read_text()
+          signer = (temp / 'gerak-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = re.findall(r'^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})
+          envelope="$transport/velora-gerak.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-gerak-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-gerak.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+, signer, re.M)
+          assert package == 'app.aryanzz.velora.preview.gerak'
+          name = 'Velora-Preview-Gerak.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='e515054b77b0f88497157b422705370573e12f69', build_commit='83e28b05a898a2dd7d4961dc67201fa55a95cbcd', debug=True,
+                          device_qa='Android 13 normal/reduced motion, coexistence, lyrics, library, settings and Commons playback')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-gerak.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-gerak.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
