@@ -1,0 +1,17 @@
+plugins { id 'com.android.application' version '8.9.1' }
+android {
+    namespace 'app.aryanzz.velora.youtubeproof'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'app.aryanzz.velora.youtubeproof'
+        minSdk 26
+        targetSdk 33
+        versionCode 1
+        versionName '1.0'
+    }
+    buildTypes { debug { minifyEnabled false } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

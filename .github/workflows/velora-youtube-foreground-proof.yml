@@ -1,0 +1,46 @@
+name: Velora official YouTube foreground probe (not distributed)
+
+on:
+  pull_request:
+    paths:
+      - "integrations/aryanzz-music/qa/youtube-foreground-proof/**"
+      - ".github/workflows/velora-youtube-foreground-proof.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    if: github.head_ref == 'qa/velora-youtube-embed-proof-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 13
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Compile disposable proof app (not Velora)
+        working-directory: integrations/aryanzz-music/qa/youtube-foreground-proof
+        run: gradle --no-daemon assembleDebug
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Attempt exact authorized foreground videos using native Play controls and IFrame telemetry
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/qa/youtube-foreground-proof/build/outputs/apk/debug/youtube-foreground-proof-debug.apk
+            && python3 integrations/aryanzz-music/qa/youtube-foreground-proof/smoke.py
