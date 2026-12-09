@@ -31,7 +31,7 @@ function flag(value){
 }
 
 function restricted(record){
-  return ["is_dark","is-dark","noindex","private","restricted","access-restricted-item","access-restricted",
+  return ["is_dark","is-dark","noindex","private","restricted","access-restricted-item","access-restricted","access_restricted_item","access_restricted",
     "requires_auth","requires-auth","login_required"].some(key=>flag(record?.[key]));
 }
 

@@ -525,10 +525,10 @@ snippet.textContent=item.snippet||"Pilih hasil ini untuk memeriksa pratinjau dan
 if(searchType?.value==="audio"&&item.mediaMode==="audio"&&item.verified&&item.previewUrl){
 try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin===location.origin&&audioUrl.pathname==="/api/social-file"){const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=audioUrl.href;player.setAttribute("aria-label","Pratinjau audio "+(item.title||"hasil pencarian"));player.style.cssText="display:block;width:100%;margin:10px 0";card.append(player);}}catch{}
 }
-pick.type="button";pick.className="primary";pick.textContent="Pilih resolusi MP4";
+pick.type="button";pick.className="primary";pick.textContent="Periksa format video";
 const blocked=searchResultPlaybackOnly(item,item.platform);
 pick.disabled=blocked;
-if(blocked){pick.textContent="Khusus pemutaran";snippet.textContent="Hasil ini tidak ditawarkan sebagai unduhan MP4."}
+if(blocked){pick.textContent="Khusus pemutaran";snippet.textContent="Hasil ini tidak ditawarkan sebagai unduhan video."}
 pick.addEventListener("click",()=>{
  if(!inspectSearchResultInDownloader(item,item.platform,"video"))
   snippet.textContent="Tautan video belum dapat diperiksa. Periksa koneksi atau tunggu pemeriksaan sebelumnya selesai, lalu coba lagi.";

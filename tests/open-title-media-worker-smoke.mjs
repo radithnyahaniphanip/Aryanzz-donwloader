@@ -128,6 +128,14 @@ try{
   const rejected=await call(download);
   assert.equal(rejected.status,502);
   assert.ok(calls.every(x=>new URL(x).hostname.endsWith("archive.org")),"Open-source route does not use a third-party fallback.");
+  const limitedInit={headers:{"cf-connecting-ip":"203.0.113.40"}};
+  for(let n=0;n<30;n++){
+    const gate=await call(preview,limitedInit);
+    assert.notEqual(gate.status,429,"The dedicated gate preserves a bounded normal allowance.");
+  }
+  const edgeCount=calls.length;
+  assert.equal((await call(preview,limitedInit)).status,429);
+  assert.equal(calls.length,edgeCount,"Limited requests do not contact Archive.");
 }finally{globalThis.fetch=originalFetch;}
 
 console.log("PASS real eligible MP3 fixture: title rights, exact-source handoff, byte-for-byte native original, and measured output bitrate guards.");

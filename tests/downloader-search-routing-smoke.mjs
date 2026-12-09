@@ -54,7 +54,8 @@ assert.equal(handoff({url:"https://archive.org/details/unverified_fixture",
 assert.equal(context.window.ARYANZZMediaIntent.url,"https://archive.org/details/librivox_fixture");
 assert.equal(state.analyzeClicks,3,"Unverified source cannot open the checker");
 assert.match(search,/Pilih kualitas MP3/);
-assert.match(search,/Pilih resolusi MP4/);
+assert.match(search,/Periksa format video/);
+assert.doesNotMatch(search,/Pilih resolusi MP4/);
 assert.ok(!search.includes("function downloadSearchResultMp4")&&!search.includes("function saveVerifiedSearchMp3"),
  "Title search must not choose highest or hardcode 192 on the user's behalf");
 assert.match(downloader,/checking=make\("progress",""\)/);
