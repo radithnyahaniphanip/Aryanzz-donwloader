@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL(path, base), "utf8");
 const gradle = read("app/build.gradle");
 const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
+const emulatorSmoke = read("scripts/emulator-playback-smoke.py");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const funkwhale = read("app/src/main/java/app/aryanzz/music/FunkwhaleSource.java");
@@ -261,8 +262,25 @@ assert.ok(main.includes("private final List<MusicTrack> indonesiaCharts")
   && main.includes("publishIndonesiaCharts"),
   "Home must surface the Indonesia Top 50 discovery shelf while keeping chart entries separate from full streams.");
 assert.ok(!main.includes("openOfficialPlayer(") && !main.includes("openProviderInApp("));
-assert.ok(!main.includes("openCollection(") && !main.includes("YouTubeMusicSource.getCollectionTracks"),
-  "Catalogue-only album and playlist links must not open provider pages.");
+assert.ok(!main.includes("openCollection(")
+  && main.includes("openYouTubeCollection(collection)")
+  && main.includes("YouTubeMusicSource.getCollectionTracks(collection, 100)")
+  && main.includes("isDiscoveryMetadataTrack(track)")
+  && main.includes('"youtube_music".equals(track.source)')
+  && main.includes("showCatalogMetadataActions(track)")
+  && main.includes("resolveCatalogTrack(track);"),
+  "YouTube Music collections may expose metadata only; they must never open provider playback.");
+assert.ok(main.includes("MusicCatalogRepository.searchYouTubeCatalog(normalizedQuery)")
+  && main.includes("publishCatalogResults(requestId, normalizedQuery, catalog.tracks, catalog.collections")
+  && main.includes("Katalog metadata · Apple Music & YouTube Music")
+  && main.includes("Album, artis & playlist · YouTube Music")
+  && youtube.includes("getCollectionTracks(MusicCollection collection, int limit)"),
+  "YouTube Music song and collection metadata must be searchable without being treated as playable audio.");
+assert.ok(emulatorSmoke.includes("def wait_for_edit_text_value(expected, package_name, timeout=10):")
+  && emulatorSmoke.includes("time.sleep(0.6)")
+  && emulatorSmoke.includes("wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)")
+  && emulatorSmoke.includes("Android emulator did not enter the search query"),
+  "Emulator QA must verify that the search query reached the app before evaluating catalogue results.");
 assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
 assert.ok(!manifest.includes(".YouTubeOfficialPlayerActivity"));
 assert.ok(!main.includes("YouTubeOfficialPlayerActivity") && !main.includes("YouTubeOfficialSource.search"));
