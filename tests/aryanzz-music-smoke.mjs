@@ -802,6 +802,9 @@ assert.ok(main.includes('{"Lagu", "all"}, {"Album", "albums"}, {"Artis", "artist
   && main.includes('libraryFilter = (albums ? "album:" : "artist:") + entry.getKey()')
   && main.includes('private String libraryGroupParentFilter = "albums";'),
   "Auralys Library must group local tracks by album and artist and open a filtered collection view.");
+assert.ok(read("app/src/main/res/values/strings.xml").includes("<string name=\"app_name\">Auralys</string>"));
+assert.ok(!main.includes("ARYANZZ MUSIC") && !main.includes("ARYANZZ Music"),
+  "Android user-facing brand text must use Auralys; legacy package and preference identifiers remain compatible.");
 assert.ok(main.includes("showVolumeDialog"));
 assert.ok(main.includes("private void showLicenseInfo"));
 assert.ok(updateManager.includes("api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases"));

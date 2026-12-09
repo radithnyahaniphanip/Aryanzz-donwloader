@@ -33,7 +33,7 @@ import org.xmlpull.v1.XmlPullParser;
  * Lyrics catalogue and AI-verification adapters for the track currently playing in Media3.
  *
  * Public providers return only metadata-matched plain or synchronized lyrics.
- * The optional AI path sends a short, in-memory WAV sample to the ARYANZZ Worker,
+ * The optional AI path sends a short, in-memory WAV sample to the Auralys Worker,
  * which verifies the vocal transcript against a matching catalogue entry.
  * Manual LRC/TXT import and display transforms are handled by their own app classes.
  */
@@ -200,7 +200,7 @@ public final class LyricsSource {
         connection.setReadTimeout(12000);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("Lrclib-Client", "ARYANZZ-Music/2.2");
+        connection.setRequestProperty("Lrclib-Client", "Auralys/2.2");
         connection.setRequestProperty("User-Agent", "Auralys/2.2 (catalog lyrics)");
         try {
             int status = connection.getResponseCode();
