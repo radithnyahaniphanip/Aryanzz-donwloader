@@ -19,7 +19,7 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
   + '<label for="shiroMotionVideo">Video referensi opsional · lokal, tidak diunggah</label><input id="shiroMotionVideo" type="file" accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"><video hidden controls playsinline preload="metadata"></video>'
   + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>'
   + '<div class="shiro-motion-row" data-export hidden><button type="button" data-record>Buat file WebM</button><button type="button" data-cancel-record hidden>Batalkan pembuatan WebM</button><a data-download hidden download="Animasi-Shiro.webm">Unduh WebM</a></div><p data-export-status role="status" aria-live="polite" hidden></p>'
-  + '<details><summary>Rencana animasi dari chat</summary><p>Siapkan pertanyaan, lalu kirim sendiri lewat provider yang dipilih di chat. Tempel jawaban JSON untuk membuat pratinjau. Video referensi tidak dikirim.</p><button type="button" data-ask-plan>Isi chat untuk minta rencana JSON</button><label for="shiroMotionScene">Rencana JSON dari chat</label><textarea id="shiroMotionScene" maxlength="2048" rows="4" spellcheck="false" placeholder="Tempel jawaban JSON, bukan kode program"></textarea><button type="button" data-apply-plan>Terapkan rencana JSON</button><p data-plan-status role="status" aria-live="polite"></p></details>';
+  + '<details><summary>Rencana animasi dari chat</summary><p>Siapkan pertanyaan, lalu kirim sendiri lewat provider yang dipilih di chat. Tempel jawaban JSON untuk membuat pratinjau. Video referensi tidak dikirim.</p><button type="button" data-ask-plan>Isi chat untuk minta rencana JSON</button><p>Jika jawaban lengkap dan valid, pakai tombol di balasan. Jika tidak muncul, salin rencana di bawah.</p><label for="shiroMotionScene">Rencana JSON dari chat</label><textarea id="shiroMotionScene" maxlength="2048" rows="4" spellcheck="false" placeholder="Tempel jawaban JSON, bukan kode program"></textarea><button type="button" data-apply-plan>Terapkan rencana JSON</button><p data-plan-status role="status" aria-live="polite"></p></details>';
 (byId("aiStudio") || document.body).append(dialog);
 
 const el = selector => dialog.querySelector(selector);
@@ -31,6 +31,8 @@ const exportControls = el("[data-export]"), recordButton = el("[data-record]");
 const cancelRecord = el("[data-cancel-record]"), download = el("[data-download]");
 const exportStatus = el("[data-export-status]");
 const sceneText = byId("shiroMotionScene"), planStatus = el("[data-plan-status]");
+let stagedPlan = "";
+const planClaims = new WeakSet();
 let recording = null, resultUrl = null;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let scene = null, position = 0, epoch = null, raf = 0, playing = false, source = null, returnToChat = false;
@@ -346,6 +348,7 @@ function prefillChat(request, ideaText, notice, textOnly = false) {
   composer.value = combined;
   composer.dispatchEvent(new Event("input", { bubbles: true }));
   returnToChat = true; dialog.close();
+  return true;
 }
 el("[data-ask-plan]").addEventListener("click", () => {
   const prompt = idea.value.trim();
@@ -354,6 +357,39 @@ el("[data-ask-plan]").addEventListener("click", () => {
     + "Gunakan tepat enam kunci: mode (2d, 3d, 4d; pilih " + mode.value + "), shape (circle, square, star untuk 2d; square wajib untuk 3d dan 4d), "
     + "color (warna RGB #RRGGBB), motion (turn, slide, bounce), direction (left, right), duration (bilangan bulat 2–20 detik). "
     + "Mode 4d berarti bentuk 3D berubah sepanjang waktu. Hasil hanya rencana, bukan video. Tidak ada video referensi yang dikirim.\n\nIde: " + prompt;
-  prefillChat(request, prompt, planStatus, true);
+  if (prefillChat(request, prompt, planStatus, true)) stagedPlan = composer.value.trim();
+});
+composer.addEventListener("input", () => {
+  if (stagedPlan && composer.value.trim() !== stagedPlan) stagedPlan = "";
+});
+window.ARYANZZShiroMotionBridge = Object.freeze({
+  matches: text => Boolean(stagedPlan) && text === stagedPlan,
+  resetDraft: () => { stagedPlan = ""; },
+  claim(text) {
+    if (!stagedPlan || text !== stagedPlan) return null;
+    stagedPlan = "";
+    const token = {};
+    planClaims.add(token);
+    return token;
+  },
+  offer(token, answer, card, isCurrent) {
+    if (!token || !planClaims.has(token)) return;
+    planClaims.delete(token);
+    const proposal = typeof answer === "string" ? decodeScene(answer) : null;
+    const actions = card?.querySelector(".ary-ai-message-actions");
+    if (!proposal || !actions || !ctx || !isCurrent()) return;
+    const apply = document.createElement("button");
+    apply.type = "button";
+    apply.textContent = "Pakai rencana di Animasi";
+    apply.addEventListener("click", () => {
+      if (!isCurrent()) return;
+      mode.value = proposal.mode;
+      activateScene(proposal);
+      status.textContent = "Pratinjau lokal " + proposal.mode.toUpperCase() + " memakai rencana dari balasan ini.";
+      if (!dialog.open) dialog.showModal();
+      el("[data-close]").focus();
+    });
+    actions.append(apply);
+  }
 });
 })();
