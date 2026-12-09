@@ -227,6 +227,7 @@ public final class MainActivity extends ComponentActivity {
     private String equalizerPreset = "Flat";
     private float playbackSpeed = 1.0f;
     private boolean playbackPitchLock = true;
+    private boolean skipSilenceEnabled = false;
     private SeekBar nowSeek;
     private TextView nowTime, nowDuration, nowPlayButton, nowSpeedButton;
     private ImageView nowPlayingArtwork;
@@ -629,6 +630,7 @@ public final class MainActivity extends ComponentActivity {
         saveSearchHistory = prefs.getBoolean("save_search_history", true);
         playbackSpeed = Math.max(0.25f, Math.min(2.0f, prefs.getFloat("playback_speed", 1.0f)));
         playbackPitchLock = prefs.getBoolean("playback_pitch_lock", true);
+        skipSilenceEnabled = prefs.getBoolean("skip_silence", false);
         bassBoostLevel = Math.max(0, Math.min(100, prefs.getInt("audio_bass_boost", 0)));
         reverbLevel = Math.max(0, Math.min(100, prefs.getInt("audio_reverb", 0)));
         equalizerPreset = prefs.getString("audio_eq_preset", "Flat");
@@ -666,6 +668,7 @@ public final class MainActivity extends ComponentActivity {
                 .putBoolean("save_search_history", saveSearchHistory)
                 .putFloat("playback_speed", playbackSpeed)
                 .putBoolean("playback_pitch_lock", playbackPitchLock)
+                .putBoolean("skip_silence", skipSilenceEnabled)
                 .putInt("audio_bass_boost", bassBoostLevel)
                 .putInt("audio_reverb", reverbLevel)
                 .putString("audio_eq_preset", equalizerPreset)
@@ -1752,6 +1755,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♫", "Tampilan Lirik", "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
         addProfileAction(view, "◉", "Dynamic Island", "Kapsul mini-player · animasi equalizer", this::showMiniPlayerSettingsDialog);
         addProfileAction(view, "♫", "Audio", "Preset EQ · bass boost · reverb", this::showEqualizer);
+        addProfileAction(view, "◉", "Lewati keheningan", skipSilenceEnabled ? "Aktif · memotong bagian hening" : "Nonaktif · pemutaran normal", this::showSkipSilenceDialog);
         addProfileAction(view, "◷", "Timer tidur", "Preset · akhir lagu · fade-out", this::showSleepTimerDialog);
         addProfileAction(view, "▦", "Tampilan", "Ukuran sel grid · skala tampilan", this::showDisplaySettingsDialog);
         addProfileAction(view, "▤", "Playlist otomatis", "Atur rak Beranda yang ditampilkan", this::showAutoPlaylistSettingsDialog);
@@ -1777,6 +1781,26 @@ public final class MainActivity extends ComponentActivity {
                         .setMessage("Auralys menggabungkan katalog musik, audio berlisensi terbuka, dan file musik pribadi. Pemutaran musik komersial mengikuti ketentuan layanan sumbernya.")
                         .setPositiveButton("Tutup", null).show());
         return view;
+    }
+
+    private void showSkipSilenceDialog() {
+        boolean wasEnabled = skipSilenceEnabled;
+        new AlertDialog.Builder(this)
+                .setTitle("Lewati keheningan")
+                .setMessage("Memotong bagian hening pada audio yang didukung. Hasilnya bergantung pada format dan sumber stream.")
+                .setPositiveButton(wasEnabled ? "Matikan" : "Aktifkan", (dialog, which) -> {
+                    skipSilenceEnabled = !wasEnabled;
+                    persistAppearance();
+                    startService(new Intent(this, MusicPlaybackService.class)
+                            .setAction(MusicPlaybackService.ACTION_SET_SKIP_SILENCE)
+                            .putExtra(MusicPlaybackService.EXTRA_SKIP_SILENCE_ENABLED, skipSilenceEnabled));
+                    showPage("settings");
+                    toast(skipSilenceEnabled
+                            ? "Lewati keheningan diaktifkan."
+                            : "Lewati keheningan dimatikan.");
+                })
+                .setNegativeButton("Batal", null)
+                .show();
     }
 
     private void showBackupRestoreDialog() {
@@ -2805,7 +2829,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showPlayerMoreDialog() {
         String[] actions = {"Favorit", "Tambah ke playlist", "Info sumber", "Kecepatan",
-                "Volume", "Equalizer", "Lirik manual"};
+                "Volume", "Equalizer", "Lirik manual", "Lewati keheningan"};
         new AlertDialog.Builder(this)
                 .setTitle("Kontrol pemutar")
                 .setItems(actions, (dialog, which) -> {

@@ -74,7 +74,7 @@ Status meanings: **Present** = implemented in the current Auralys branch; **Part
 ## Implementation order
 
 1. **Architecture and local data foundations:** app-private library persistence, provider search, audio effects and versioned playback-queue snapshots are now separate components. Next, extract queue UI/actions and navigation state from MainActivity; then continue with deeper library metadata and visual recap stories.
-2. **Playback parity:** exact shuffle-order persistence, duplicate handling, auto-radio, crossfade, gapless albums, skip silence, scheduled alarms and repeat/custom-day sleep schedules.
+2. **Playback parity:** exact shuffle-order persistence, duplicate handling, auto-radio, crossfade, gapless albums, instant-skip behavior and silence-detector tuning, scheduled alarms and repeat/custom-day sleep schedules.
 3. **Content:** podcast offline downloads and richer episode-library controls; broadened offline/cache management for authorized sources; multi-provider lyrics, translation/romanization, word timing and lyrics sharing.
 4. **Integrations and Android surfaces:** Last.fm, supported Discord OAuth/RPC, a first-party Listen Together backend, Android Auto, Google Cast, home-screen widgets, recognition tile and optional Dynamic Island-style overlay.
 5. **Provider imports:** Spotify/Apple playlist import and YouTube Music playlist sync only through supported access and without implying commercial playback or offline rights.

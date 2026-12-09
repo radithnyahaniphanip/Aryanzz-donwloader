@@ -768,6 +768,14 @@ assert.ok(main.includes("favorites"));
 assert.ok(main.includes("showQueueDialog"));
 assert.ok(main.includes("showPlaybackSpeedDialog"));
 assert.ok(main.includes("showSleepTimerDialog"));
+assert.ok(main.includes("showSkipSilenceDialog")
+  && main.includes("Lewati keheningan")
+  && main.includes('prefs.getBoolean("skip_silence", false)'),
+  "Auralys must expose a persistent skip-silence setting in Settings and player controls.");
+assert.ok(service.includes("ACTION_SET_SKIP_SILENCE")
+  && service.includes("player.setSkipSilenceEnabled(skipSilenceEnabled)")
+  && service.includes("EXTRA_SKIP_SILENCE_ENABLED"),
+  "Skip silence must be applied by the native Media3 ExoPlayer service.");
 assert.ok(main.includes("Setelah lagu ini selesai")
   && main.includes("fade-out 30 detik")
   && main.includes("EXTRA_SLEEP_TIMER_END_OF_TRACK")

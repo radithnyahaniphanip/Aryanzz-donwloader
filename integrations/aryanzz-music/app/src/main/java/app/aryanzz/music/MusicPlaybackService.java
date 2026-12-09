@@ -35,6 +35,9 @@ public final class MusicPlaybackService extends MediaSessionService {
     public static final String EXTRA_SLEEP_TIMER_DELAY_MS = "sleep_timer_delay_ms";
     public static final String EXTRA_SLEEP_TIMER_FADE_OUT_MS = "sleep_timer_fade_out_ms";
     public static final String EXTRA_SLEEP_TIMER_END_OF_TRACK = "sleep_timer_end_of_track";
+    public static final String ACTION_SET_SKIP_SILENCE = "app.aryanzz.music.action.SET_SKIP_SILENCE";
+    public static final String EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled";
+    private static final String PREFS = "aryanzz_music_local_v1";
 
     private static final class RetryRateLimitedLoadErrorPolicy extends DefaultLoadErrorHandlingPolicy {
         @Override
@@ -182,6 +185,8 @@ public final class MusicPlaybackService extends MediaSessionService {
                 .setHandleAudioBecomingNoisy(true)
                 .setMediaSourceFactory(mediaSources)
                 .build();
+        boolean skipSilenceEnabled = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("skip_silence", false);
+        player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
         audioSessionId = player.getAudioSessionId();
         mediaSession = new MediaSession.Builder(this, player).build();
@@ -198,6 +203,10 @@ public final class MusicPlaybackService extends MediaSessionService {
                     intent.getBooleanExtra(EXTRA_SLEEP_TIMER_END_OF_TRACK, false));
         } else if (ACTION_CANCEL_SLEEP_TIMER.equals(intent.getAction())) {
             cancelSleepTimer();
+        } else if (ACTION_SET_SKIP_SILENCE.equals(intent.getAction())) {
+            if (player != null) {
+                player.setSkipSilenceEnabled(intent.getBooleanExtra(EXTRA_SKIP_SILENCE_ENABLED, false));
+            }
         }
         return result;
     }
