@@ -7,6 +7,7 @@ const gradle = read("app/build.gradle");
 const manifest = read("app/src/main/AndroidManifest.xml");
 const main = read("app/src/main/java/app/aryanzz/music/MainActivity.java");
 const emulatorSmoke = read("scripts/emulator-playback-smoke.py");
+const audiusLive = readFileSync(new URL("../tests/aryanzz-music-live-smoke.mjs", import.meta.url), "utf8");
 const track = read("app/src/main/java/app/aryanzz/music/MusicTrack.java");
 const audius = read("app/src/main/java/app/aryanzz/music/AudiusSource.java");
 const funkwhale = read("app/src/main/java/app/aryanzz/music/FunkwhaleSource.java");
@@ -279,8 +280,13 @@ assert.ok(main.includes("MusicCatalogRepository.searchYouTubeCatalog(normalizedQ
 assert.ok(emulatorSmoke.includes("def wait_for_edit_text_value(expected, package_name, timeout=10):")
   && emulatorSmoke.includes("time.sleep(0.6)")
   && emulatorSmoke.includes("wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)")
-  && emulatorSmoke.includes("Android emulator did not enter the search query"),
-  "Emulator QA must verify that the search query reached the app before evaluating catalogue results.");
+  && emulatorSmoke.includes('adb("shell", "input", "keyevent", "66")')
+  && emulatorSmoke.includes('text_fragment="Pencarian: " + search_query')
+  && emulatorSmoke.includes("TRACK_SEARCH_QUERY = str(TRACK_META.get(\\"searchQuery\\") or \\"\\").strip()")
+  && audiusLive.includes('base + "/tracks/search"')
+  && audiusLive.includes('String(item.id) === String(candidate.id)')
+  && audiusLive.includes("searchQuery,"),
+  "Emulator QA must submit and verify the IME search state using a live Audius track already confirmed discoverable by the app's title-search endpoint.");
 assert.ok(!manifest.includes(".InAppOfficialPlayerActivity"));
 assert.ok(!manifest.includes(".YouTubeOfficialPlayerActivity"));
 assert.ok(!main.includes("YouTubeOfficialPlayerActivity") && !main.includes("YouTubeOfficialSource.search"));
