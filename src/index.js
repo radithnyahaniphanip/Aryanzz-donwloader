@@ -6255,7 +6255,9 @@ const workerHandler = {async fetch(request,env){
     const config=releaseProductConfig(product,versionCode);
     const expectedApkUrl="https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/"+config.tag+"/"+config.apkName;
     if(!config.publicAllowed||!Number.isSafeInteger(versionCode)||versionCode<config.minVersion||data.apkUrl!==expectedApkUrl||!/^[a-f0-9]{64}$/.test(String(data.sha256||"")))return pendingTubeRelease(product);
-    const pinned=new URL("/api/tube/apk",url.origin);pinned.searchParams.set("version",String(versionCode));
+    const pinned=new URL("/api/tube/apk",url.origin);
+    if(product==="music")pinned.searchParams.set("product",product);
+    pinned.searchParams.set("version",String(versionCode));
     return json({...data,product,downloadUrl:pinned.href});
   };
   // Keep the old short aliases working by sending visitors to the same notice page.
@@ -6511,11 +6513,10 @@ const workerHandler = {async fetch(request,env){
         if(feedResponse.ok){
           const feed=await feedResponse.text();
           const entries=Array.from(feed.matchAll(/<entry\b[^>]*>([\s\S]*?)<\/entry>/gi),match=>match[1]);
-          const musicEntry=entries.find(item=>/<id[^>]*>[^<]*aryanzz-music-\d+[^<]*<\/id>/i.test(item));
-          const legacyEntry=entries.find(item=>/<id[^>]*>[^<]*aryanzz-tube-\d+[^<]*<\/id>/i.test(item));
-          const entry=musicEntry||legacyEntry;
-          const tagMatch=entry?.match(/<id[^>]*>[^<]*aryanzz-(music|tube)-(\d+)[^<]*<\/id>/i);
-          const info=tagMatch?parseReleaseTag("aryanzz-"+tagMatch[1]+"-"+tagMatch[2]):null;
+          const info=entries.map(entry=>{
+            const tagMatch=entry.match(/<id\b[^>]*>[^<]*\b(aryanzz-(?:music|tube)-\d+)\b[^<]*<\/id>/i);
+            return tagMatch?parseReleaseTag(tagMatch[1]):null;
+          }).find(candidate=>candidate&&candidate.versionCode>=candidate.minVersion);
           if(info){
             const taggedResponse=await fetch(
               "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases/tags/"+info.tag,
