@@ -342,7 +342,7 @@ const checks = [
     read("../src/scrapr-youtube.js").includes("providerReady,backend:\"railway-ytdlp-scrapr-bridge\"")&&
     read("../src/scrapr-youtube.js").includes("Pilihan unduhan dinonaktifkan sampai sumber dapat diakses.")],
   ["Railway YouTube MP4 backend accepts 480p through 8K and MP3 accepts 128–320 kbps only",
-    read("../src/scrapr-youtube.js").includes("new Set([360,480,720,1080,1440,2160,4320])")&&
+    read("../src/scrapr-youtube.js").includes("new Set([144,180,240,360,480,720,1080,1440,2160,4320])")&&
     read("../src/scrapr-youtube.js").includes("new Set([128,192,256,320])")&&
     read("../src/scrapr-youtube.js").includes("if (!VIDEO_HEIGHTS.has(height))")&&
     read("../src/scrapr-youtube.js").includes("if (!AUDIO_BITRATES.has(bitrate))")&&
