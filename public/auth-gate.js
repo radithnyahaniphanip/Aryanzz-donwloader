@@ -260,8 +260,10 @@
       button.classList.toggle("active", active);
       button.setAttribute("aria-selected", String(active));
     });
-    const scrollBox = gate?.querySelector(".ary-auth-main") || gate?.querySelector(".ary-auth-shell");
-    if (scrollBox) scrollBox.scrollTop = 0;
+    const mainScrollBox = gate?.querySelector(".ary-auth-main");
+    const shellScrollBox = gate?.querySelector(".ary-auth-shell");
+    if (mainScrollBox) mainScrollBox.scrollTop = 0;
+    if (shellScrollBox) shellScrollBox.scrollTop = 0;
   }
   async function post(path, data) {
     const response = await fetch(path, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(data) });
