@@ -142,8 +142,8 @@ public final class MusicCatalogRepository {
         Set<String> seen = new HashSet<>();
         for (String variant : queries) {
             if (Thread.currentThread().isInterrupted() || results.size() >= 120) break;
-            String encoded = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
             try {
+                String encoded = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
                 appendRelatedCandidates(results, seen, clean, AudiusSource.fetch(
                         "/tracks/search?query=" + encoded + "&limit=40&sort_method=relevant"));
             } catch (Exception error) {
