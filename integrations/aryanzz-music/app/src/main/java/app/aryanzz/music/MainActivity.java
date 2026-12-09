@@ -5386,6 +5386,15 @@ public final class MainActivity extends ComponentActivity {
         return null;
     }
 
+    private String normalizeTrackTitle(String value) {
+        if (value == null) return "";
+        return value.toLowerCase(Locale.ROOT)
+                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
+                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
+                .replaceAll("[^\\p{L}\\p{N}]+", " ")
+                .trim().replaceAll("\\s+", " ");
+    }
+
     private boolean isValidImportedStream(String address) {
         if (address == null || address.trim().isEmpty()) return false;
         try {
