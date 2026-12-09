@@ -107,9 +107,15 @@ public final class MusicCatalogRepository {
         return filterPresetEvidence(query, results);
     }
 
-    /** Retained for charts/artwork discovery only; never mixed into playable search rows. */
+    /** Metadata-only Apple Music search; results are never treated as direct audio streams. */
     public static List<MusicTrack> searchAppleCatalog(String query) throws Exception {
         return AppleMusicSource.search(query.trim(), 40);
+    }
+
+    /** Metadata-only YouTube Music search, including album, artist and playlist collections. */
+    public static YouTubeMusicSource.CatalogResults searchYouTubeMusicCatalog(String query)
+            throws Exception {
+        return YouTubeMusicSource.searchCatalog(query.trim(), 50);
     }
 
     /**
