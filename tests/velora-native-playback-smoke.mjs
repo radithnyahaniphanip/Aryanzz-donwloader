@@ -49,7 +49,7 @@ assert.ok(registry.includes('new ProviderInfo("youtube_music", "YouTube Music",'
   &&registry.includes("new ProviderInfo(\"audius\", \"Audius\",")
   &&registry.includes("PlaybackMode.NATIVE_MEDIA3,"),
   "YouTube Music must remain metadata-only while supported direct-stream sources use native Media3.");
-assert.ok(youtube.includes("metadata/lyrics lookup only")
+assert.ok(youtube.includes("metadata and lyrics lookup only")
   &&!youtube.includes("googlevideo.com")
   &&!youtube.includes("signatureCipher"),
   "YouTube Music must not be used as an extracted audio source.");
