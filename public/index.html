@@ -601,11 +601,11 @@ body #home>.v89-welcome .v89-welcome-mark img{
     },15000);
   };
   const onEnter=event=>{if(event.key==="Enter"&&!event.isComposing)capture(event);};
-  button.addEventListener("click",capture,true);
-  input.addEventListener("keydown",onEnter,true);
+  button.addEventListener("click",capture,{capture:true});
+  input.addEventListener("keydown",onEnter,{capture:true});
   button.aryanzzTakePendingAnalysis=()=>{
-    button.removeEventListener("click",capture,true);
-    input.removeEventListener("keydown",onEnter,true);
+    button.removeEventListener("click",capture,{capture:true});
+    input.removeEventListener("keydown",onEnter,{capture:true});
     clearTimeout(timer);
     if(pending&&status)status.textContent=originalStatus;
     return pending?.value===input.value?pending:null;
