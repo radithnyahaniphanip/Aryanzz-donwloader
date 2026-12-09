@@ -50,7 +50,12 @@ final class MusicSearchRelevance {
         if (end - start > 1 && ((terms[end - 1].equals("up") && terms[end - 2].equals("sped"))
                 || (terms[end - 1].equals("down") && terms[end - 2].equals("slowed")))) end--;
         while (end > start && REMIX_CUES.contains(terms[end - 1])) end--;
-        return String.join(" ", Arrays.copyOfRange(terms, start, end));
+        StringBuilder core = new StringBuilder();
+        for (int i = start; i < end; i++) {
+            if (core.length() > 0) core.append(' ');
+            core.append(terms[i]);
+        }
+        return core.toString();
     }
 
     static boolean requiresIndonesianTitleEvidence(String query) {
