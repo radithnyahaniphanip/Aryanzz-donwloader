@@ -75,3 +75,59 @@ try {
   globalThis.fetch = previousFetch;
 }
 console.log("Pinned Music and legacy Tube update downloads PASS.");
+
+try {
+  const tags = { music: "aryanzz-music-200321", tube: "aryanzz-tube-1109" };
+  function release(product) {
+    const name = "aryanzz-" + product + ".apk";
+    return {
+      tag_name: tags[product],
+      assets: [{ name, browser_download_url: "https://github.com/" + repo + "/releases/download/" + tags[product] + "/" + name,
+        digest: "sha256:" + digest }]
+    };
+  }
+  const endpoints = {
+    latestApi: "https://api.github.com/repos/" + repo + "/releases/latest",
+    latestPage: "https://github.com/" + repo + "/releases/latest",
+    feed: "https://github.com/" + repo + "/releases.atom",
+    tagged: "https://api.github.com/repos/" + repo + "/releases/tags/"
+  };
+  for (const [product, globalLatest, feedProducts, expectedAvailable] of [
+    ["tube", "music", ["music", "tube"], true],
+    ["music", "tube", ["tube", "music"], true],
+    ["tube", "music", ["music"], false],
+    ["music", "tube", ["tube"], false]
+  ]) {
+    const taggedFetches = [];
+    globalThis.fetch = async input => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (url === endpoints.latestApi) return Response.json(release(globalLatest));
+      if (url === endpoints.latestPage) return new Response("<a>" + tags[globalLatest] + "</a>");
+      if (url === endpoints.feed) {
+        return new Response("<feed>" + feedProducts.map(item =>
+          "<entry><id>tag:github.com,2008:Repository/1441039135/" + tags[item] + "</id></entry>").join("") + "</feed>");
+      }
+      if (url.startsWith(endpoints.tagged)) {
+        taggedFetches.push(url.slice(endpoints.tagged.length));
+        const match = Object.keys(tags).find(item => url === endpoints.tagged + tags[item]);
+        if (match) return Response.json(release(match));
+      }
+      throw new Error("Unexpected mocked GitHub URL: " + url);
+    };
+    const requestPath = "/api/tube/update" + (product === "music" ? "?product=music" : "");
+    const response = await worker.fetch(new Request(origin + requestPath), { ...env, ARYANZZ_MUSIC_PUBLIC_RELEASE: "true" });
+    const manifest = await response.json();
+    assert.equal(manifest.product, product);
+    assert.equal(manifest.available, expectedAvailable, product + " must not depend on the repository-global latest product");
+    assert.deepEqual(taggedFetches, expectedAvailable ? [tags[product]] : [], "Only the requested product may be looked up");
+    if (expectedAvailable) {
+      assert.equal(manifest.apkUrl, release(product).assets[0].browser_download_url);
+      assert.equal(manifest.sha256, digest);
+    } else {
+      assert.equal(manifest.reason, "no_stable_release");
+    }
+  }
+} finally {
+  globalThis.fetch = previousFetch;
+}
+console.log("Mixed GitHub release feed isolation PASS.");
