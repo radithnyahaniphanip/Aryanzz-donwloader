@@ -1360,7 +1360,8 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout buildSearchPage() {
         LinearLayout view = column();
         LinearLayout searchRow = row();
-        EditText query = field("Cari lagu atau artis…");
+        boolean compactSearch = BuildConfig.VELORA_STANDALONE;
+        EditText query = field(compactSearch ? "Cari lagu, album, artis…" : "Cari lagu atau artis…");
         query.setSingleLine(true);
         query.setText(searchQuery);
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
@@ -1383,17 +1384,24 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(54), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
+        if (compactSearch) {
+            android.widget.ImageButton mic = new android.widget.ImageButton(this);
+            mic.setImageResource(android.R.drawable.ic_btn_speak_now);
+            mic.setColorFilter(accentColor);
+            mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            mic.setPadding(dp(12), dp(12), dp(12), dp(12));
+            mic.setContentDescription("Kenali lagu menggunakan mikrofon");
+            mic.setBackground(outlined(PANEL, LINE, 15));
+            mic.setOnClickListener(v -> requestAmbientSongRecognition());
+            installPressFeedback(mic);
+            LinearLayout.LayoutParams micSize = new LinearLayout.LayoutParams(dp(48), dp(51));
+            micSize.setMargins(dp(6), 0, 0, 0);
+            searchRow.addView(mic, micSize);
+        }
         LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(-1, -2);
         srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
 
-        boolean compactSearch = BuildConfig.VELORA_STANDALONE;
-        TextView recognize = pill(compactSearch ? "Kenali lagu" : "◉ Kenali lagu dari suara sekitar",
-                PANEL, accentColor);
-        recognize.setGravity(Gravity.CENTER);
-        recognize.setContentDescription("Kenali lagu menggunakan mikrofon");
-        recognize.setBackground(outlined(PANEL, LINE, 15));
-        recognize.setOnClickListener(v -> requestAmbientSongRecognition());
         if (compactSearch) {
             LinearLayout actions = row();
             TextView filter = pill("Filter", PANEL, TEXT);
@@ -1402,7 +1410,6 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(dp(96), dp(48));
             filterSize.setMargins(0, 0, dp(8), 0);
             actions.addView(filter, filterSize);
-            actions.addView(recognize, new LinearLayout.LayoutParams(dp(130), dp(48)));
             LinearLayout.LayoutParams actionsSize = new LinearLayout.LayoutParams(-1, -2);
             actionsSize.setMargins(0, 0, 0, dp(8));
             view.addView(actions, actionsSize);
@@ -1421,13 +1428,21 @@ public final class MainActivity extends ComponentActivity {
             });
             filter.setOnClickListener(v -> {
                 boolean expand = filterPanel.getVisibility() != View.VISIBLE;
-                if (expand && filterPanel.getChildCount() == 0) addSearchGenreChips(filterPanel);
+                if (expand && filterPanel.getChildCount() == 0) {
+                    addVeloraOpenScope(filterPanel);
+                    addSearchGenreChips(filterPanel);
+                }
                 filterPanel.setVisibility(expand ? View.VISIBLE : View.GONE);
                 filter.setSelected(expand);
                 filter.setContentDescription(expand ? "Tutup filter genre dan remix"
                         : "Buka filter genre dan remix");
             });
         } else {
+            TextView recognize = pill("◉ Kenali lagu dari suara sekitar", PANEL, accentColor);
+            recognize.setGravity(Gravity.CENTER);
+            recognize.setContentDescription("Kenali lagu menggunakan mikrofon");
+            recognize.setBackground(outlined(PANEL, LINE, 15));
+            recognize.setOnClickListener(v -> requestAmbientSongRecognition());
             LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(43));
             recognizeParams.setMargins(0, 0, 0, dp(10));
             view.addView(recognize, recognizeParams);
@@ -1524,12 +1539,18 @@ public final class MainActivity extends ComponentActivity {
             }
         }
 
-        TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys", 19, TEXT, true);
-        if (BuildConfig.VELORA_STANDALONE) onlineHeading.setText("Audio yang bisa diputar di Velora");
-        searchResultsAnchor = onlineHeading;
-        onlineHeading.setPadding(0, dp(16), 0, dp(2));
-        view.addView(onlineHeading);
-        if (!compactSearch) view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
+        if (compactSearch) {
+            View anchor = new View(this);
+            anchor.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            view.addView(anchor, new LinearLayout.LayoutParams(-1, dp(1)));
+            searchResultsAnchor = anchor;
+        } else {
+            TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys", 19, TEXT, true);
+            searchResultsAnchor = onlineHeading;
+            onlineHeading.setPadding(0, dp(16), 0, dp(2));
+            view.addView(onlineHeading);
+            view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
+        }
         if (!localMatches.isEmpty()) {
             addSection(view, "Di perangkat", "", null);
             addTrackRows(view, localMatches, localMatches.size());
@@ -1576,19 +1597,16 @@ public final class MainActivity extends ComponentActivity {
             });
         }
         target.addView(filters, new LinearLayout.LayoutParams(-1, -2));
-        if (BuildConfig.VELORA_STANDALONE) {
-            boolean open = "open".equals(searchScope);
-            TextView openOnly = pill("Musik berlisensi terbuka", open ? accentColor : PANEL,
-                    open ? Color.rgb(25, 21, 18) : TEXT);
-            openOnly.setSelected(open);
-            openOnly.setContentDescription("Cakupan pencarian: Musik berlisensi terbuka");
-            LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(-1, dp(40));
-            openParams.setMargins(0, 0, 0, dp(5));
-            target.addView(openOnly, openParams);
-            openOnly.setOnClickListener(v -> {
-                setSearchScope(open ? "all" : "open");
-            });
-        }
+    }
+
+    private void addVeloraOpenScope(LinearLayout target) {
+        boolean open = "open".equals(searchScope);
+        TextView openOnly = pill("Audio berlisensi terbuka", open ? accentColor : PANEL,
+                open ? Color.rgb(25, 21, 18) : TEXT);
+        openOnly.setSelected(open);
+        openOnly.setContentDescription("Cakupan pencarian: Musik berlisensi terbuka");
+        openOnly.setOnClickListener(v -> setSearchScope(open ? "all" : "open"));
+        target.addView(openOnly, new LinearLayout.LayoutParams(-1, dp(44)));
     }
 
     private void setSearchScope(String scope) {
@@ -3538,12 +3556,15 @@ public final class MainActivity extends ComponentActivity {
             meta.setPadding(dp(10), 0, dp(4), 0);
             TextView title = text(track.title, 12, TEXT, true);
             title.setMaxLines(1);
-            String details = track.artist;
-            if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+            boolean compactResult = BuildConfig.VELORA_STANDALONE && "search".equals(page);
+            String creditedArtist = compactResult ? veloraSearchArtist(track) : track.artist;
+            String details = creditedArtist;
+            if (!compactResult && track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
             boolean showOpenAttribution = BuildConfig.VELORA_STANDALONE && "search".equals(page)
                     && "open".equals(searchScope) && !track.license.isEmpty();
-            if (showOpenAttribution) details += "\n" + track.provider + " · " + track.license;
-            if (isDiscoveryMetadataTrack(track)) {
+            if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
+                    + track.provider + " · " + track.license;
+            if (!compactResult && isDiscoveryMetadataTrack(track)) {
                 details += " · metadata saja · ketuk untuk mencari stream";
             }
             MusicStatsStore.TrackStat playedStat = playedStats == null
@@ -3557,7 +3578,7 @@ public final class MainActivity extends ComponentActivity {
             TextView artist = text(details, 10, MUTED, false);
             artist.setMaxLines(showOpenAttribution || isDiscoveryMetadataTrack(track) ? 2 : 1);
             meta.addView(title);
-            meta.addView(artist);
+            if (!details.isEmpty()) meta.addView(artist);
             // Track rows stay minimal: artwork, title and artist. Source details live in the Info action.
             item.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
             TextView more = text("⋮", 22, MUTED, true);
@@ -3565,14 +3586,28 @@ public final class MainActivity extends ComponentActivity {
             item.addView(more, new LinearLayout.LayoutParams(dp(32), dp(42)));
             more.setOnClickListener(v -> showTrackActionsDialog(track));
             item.setOnClickListener(v -> handleTrackTap(track, queue));
-            item.setContentDescription("Lagu: " + track.title + " · Artis: "
-                    + track.artist + (isDiscoveryMetadataTrack(track)
+            item.setContentDescription("Lagu: " + track.title
+                    + (creditedArtist.isEmpty() ? "" : " · Artis: " + creditedArtist)
+                    + (isDiscoveryMetadataTrack(track)
                     ? " · metadata katalog, belum tentu dapat diputar" : "")
                     + (showOpenAttribution ? " · Lisensi: " + track.license + " · Sumber: " + track.provider : ""));
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
         }
+    }
+
+    private String veloraSearchArtist(MusicTrack track) {
+        String artist = track.artist == null ? "" : track.artist.trim();
+        String source = track.source == null ? "" : track.source;
+        boolean credited = "local".equals(source) || "offline".equals(source)
+                || isDiscoveryMetadataTrack(track) || !track.license.isEmpty();
+        if (!credited || artist.isEmpty() || artist.contains("@")
+                || artist.contains("://") || artist.equalsIgnoreCase(track.provider)
+                || artist.equalsIgnoreCase(source) || artist.equalsIgnoreCase(track.title)
+                || artist.equalsIgnoreCase("Unknown Artist") || artist.equalsIgnoreCase("Unknown")
+                || artist.equalsIgnoreCase("Artis tidak diketahui") || artist.equals("—")) return "";
+        return artist;
     }
 
     private void addSection(LinearLayout target, String title, String action, Runnable click) {
@@ -4076,7 +4111,7 @@ public final class MainActivity extends ComponentActivity {
     private void addVeloraOfficialCatalog(LinearLayout view) {
         if (!veloraOfficialLoading && (!veloraOfficialChecked || veloraOfficialFailed)) {
             addProfileAction(view, "↗", "Cek katalog Apple Music",
-                    "Kirim judul ini ke Apple untuk mencari tautan resmi, bukan audio.",
+                    "Tautan saja, tanpa audio.",
                     this::searchVeloraOfficialCatalog);
         }
         if (veloraOfficialLoading) {
@@ -4087,14 +4122,16 @@ public final class MainActivity extends ComponentActivity {
             view.addView(emptyCard("Belum ada judul yang cocok di katalog Apple Music yang diperiksa."));
         } else if (!veloraOfficialResults.isEmpty()) {
             addSection(view, "Ditemukan di katalog resmi", "", null);
-            view.addView(emptyCard("Tautan Apple Music saja. Hasil ini tidak bisa diputar di Velora."));
+
             for (MusicTrack track : veloraOfficialResults) {
                 String link = VeloraSearchAvailability.appleStoreUrl(track.sourceUrl, track.id);
                 if (link.isEmpty()) continue;
                 boolean requestedVersion = !MusicSearchRelevance.requestsRemix(searchQuery)
                         || MusicSearchRelevance.score(searchQuery, track.title, "") >= 0;
-                addProfileAction(view, "↗", track.title, track.artist
-                                + (requestedVersion ? "" : " · Versi DJ/remix belum cocok") + " · Lihat di Apple Music",
+                String artist = veloraSearchArtist(track);
+                String catalogDetail = requestedVersion ? artist
+                        : (artist.isEmpty() ? "" : artist + " · ") + "Versi remix belum cocok";
+                addProfileAction(view, "↗", track.title, catalogDetail,
                         () -> {
                             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); }
                             catch (android.content.ActivityNotFoundException noBrowser) {
