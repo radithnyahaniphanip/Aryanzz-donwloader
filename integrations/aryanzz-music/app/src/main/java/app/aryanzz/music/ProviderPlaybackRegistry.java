@@ -25,6 +25,7 @@ public final class ProviderPlaybackRegistry {
     public enum Readiness {
         ACTIVE,
         PLAYER_INTEGRATION_REQUIRED,
+        ANDROID_SDK_NOT_INTEGRATED,
         DEVELOPER_TOKEN_AND_USER_AUTH_REQUIRED,
         APP_REGISTRATION_REQUIRED,
         PARTNER_ACCESS_REQUIRED,
@@ -59,6 +60,7 @@ public final class ProviderPlaybackRegistry {
             switch (readiness) {
                 case ACTIVE: return "Aktif";
                 case PLAYER_INTEGRATION_REQUIRED: return "Pemutar resmi perlu diintegrasikan";
+                case ANDROID_SDK_NOT_INTEGRATED: return "Katalog saja (SDK pemutar Android belum terpasang)";
                 case DEVELOPER_TOKEN_AND_USER_AUTH_REQUIRED: return "Token developer + otorisasi pengguna";
                 case APP_REGISTRATION_REQUIRED: return "Registrasi aplikasi / akses playback";
                 case PARTNER_ACCESS_REQUIRED: return "Persetujuan kemitraan / SDK playback";
@@ -78,8 +80,8 @@ public final class ProviderPlaybackRegistry {
                 "Metadata katalog YouTube Music bukan stream audio. Jalur playback full-track resmi yang terpisah belum terintegrasi."));
         items.add(new ProviderInfo("apple_catalog", "Apple Music",
                 PlaybackMode.OFFICIAL_PROVIDER_SDK,
-                Readiness.DEVELOPER_TOKEN_AND_USER_AUTH_REQUIRED,
-                "Memerlukan MusicKit developer token, otorisasi akun pengguna, langganan yang memenuhi syarat, dan dukungan wilayah."));
+                Readiness.ANDROID_SDK_NOT_INTEGRATED,
+                "Untuk putar lagu penuh, Velora perlu mengintegrasikan SDK resmi MusicKit untuk Android dan token pengembang. Pendengar perlu mengizinkan akses akun Apple Music dan memiliki langganan aktif; ketersediaan lagu mengikuti wilayah akun."));
         items.add(new ProviderInfo("soundcloud", "SoundCloud",
                 PlaybackMode.DISCOVERY_ONLY,
                 Readiness.METADATA_ONLY,
