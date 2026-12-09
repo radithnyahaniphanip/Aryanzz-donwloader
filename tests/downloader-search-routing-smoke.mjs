@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
 import {readFileSync} from "node:fs";
 
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
@@ -9,51 +10,51 @@ const playlistApi=read("src/playlist-workspace.js");
 const audio=read("public/audio-direct-mp3.js");
 const worker=read("src/index.js");
 
-// One URL-bound handoff is shared by title-search video and audio results.
-const handoffStart=search.indexOf("function inspectSearchResultInDownloader(");
-const handoffEnd=search.indexOf("// The Search result MP4 action",handoffStart);
-assert.ok(handoffStart>=0&&handoffEnd>handoffStart,"Title search must use one shared link-checker handoff");
-const handoff=search.slice(handoffStart,handoffEnd);
-assert.ok(handoff.includes('source.protocol!=="https:"')&&handoff.includes("source.username")&&handoff.includes("source.password")&&handoff.includes("source.port"),
- "Search handoff rejects non-HTTPS, credentialed and non-standard-port URLs");
-assert.ok(handoff.includes('setMode("link")')&&handoff.includes('window.ARYANZZMediaIntent={url:source.href,mode}')&&handoff.includes('analyze.click()'),
- "Search result inspection uses the same full link checker and preserves audio/video intent for the exact URL");
-assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"video")'),
- "Every regular title-search video result opens the same downloader flow");
-assert.ok(search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
- "Unverified title-search audio results open the same downloader flow with audio intent");
-
-// The one-tap social MP4 route is allowed to finish only after source and bytes agree.
-const mp4Start=search.indexOf("async function downloadSearchResultMp4(");
-const mp4End=search.indexOf("async function saveVerifiedSearchMp3(",mp4Start);
-const mp4=search.slice(mp4Start,mp4End);
-assert.ok(mp4.includes('post.protocol!=="https:"')&&mp4.includes("allowed[source]"),
- "MP4 title-search validates that the result URL belongs to the selected platform");
-assert.ok(mp4.includes('u.pathname==="/api/social-file"')&&mp4.includes('proof.valid!==true')&&
- mp4.includes('proof.extension||"").toLowerCase()!=="mp4"')&&
- mp4.includes('proof.mimeType||"").toLowerCase().startsWith("video/mp4")')&&
- mp4.includes("recordedSource.href!==post.href"),
- "MP4 title-search requires a same-origin verified MP4 file, not a preview or a renamed stream");
-assert.ok(mp4.includes('inspectSearchResultInDownloader(item,source,"video")'),
- "If the one-tap MP4 provider fails, title search falls back to full link inspection instead of dead-ending");
-
-// MP3 results require exact-source evidence and a real MP3 signature from the server.
-const mp3Start=search.indexOf("async function saveVerifiedSearchMp3(");
-const mp3End=search.indexOf("function render(",mp3Start);
-const mp3=search.slice(mp3Start,mp3End);
-assert.ok(mp3.includes("recordedUrl.protocol!==\"https:\"")&&
- mp3.includes("recordedUrl.href!==original.href")&&
- mp3.includes('file.searchParams.get("mode")!=="audio"')&&
- mp3.includes('file.searchParams.get("ext")!=="mp3"'),
- "Title-search MP3 download is bound to the exact original URL and MP3 format");
-assert.ok(mp3.includes('check.valid!==true')&&mp3.includes('check.extension||"").toLowerCase()!=="mp3"')&&
- mp3.includes('check.mimeType||"").toLowerCase().startsWith("audio/mpeg")'),
- "A title-search MP3 cannot be saved until server probe confirms the actual MP3 bytes");
-assert.ok(mp3.includes("downloadSmart")&&
- audio.includes("publicAudioUrl")&&audio.includes("audio/mpeg")&&!audio.includes("/api/scrapr/"),
- "Only same-source public MP3 files are offered; YouTube or Spotify metadata is never converted into a fake MP3");
-assert.ok(audio.includes("sameAudioPlatform")&&audio.includes("Respect the source identity")&&audio.includes("Spotify share URL must never silently turn"),
- "MP3 search never substitutes a similarly titled track from another platform");
+// Search only inspects the selected exact-source candidate. Quality is chosen in the checker.
+const start=search.indexOf("function searchResultPlaybackOnly(");
+const end=search.indexOf("function render(",start);
+assert.ok(start>=0&&end>start);
+const searchHandoff=search.slice(start,end);
+const state={analyzeClicks:0,mode:null,platform:null,events:0};
+const input={dispatchEvent(){state.events++}};
+const analyze={disabled:false,click(){state.analyzeClicks++}};
+const context={
+ URL,Event,window:{},SEARCH_PLATFORM_ALIASES:{},platforms:{vimeo:{},youtube:{}},
+ $:id=>({url:input,analyze,downloadResult:{scrollIntoView(){}}})[id],
+ setPlatform:value=>{state.platform=value},setMode:value=>{state.mode=value}
+};
+const handoff=runInNewContext(searchHandoff+"\ninspectSearchResultInDownloader",context);
+const source="https://vimeo.com/12345678";
+assert.equal(handoff({url:source},"vimeo","video"),true);
+assert.equal(state.analyzeClicks,1);assert.equal(state.mode,"link");
+assert.equal(state.platform,"vimeo");assert.equal(input.value,source);
+assert.deepEqual(JSON.parse(JSON.stringify(context.window.ARYANZZMediaIntent)),{url:source,mode:"video",entry:"title-search"});
+assert.equal(handoff({url:source},"vimeo","audio"),true);
+assert.equal(context.window.ARYANZZMediaIntent.mode,"audio");
+assert.equal(state.analyzeClicks,2);
+for(const item of [
+ {url:"https://vimeo.com/12345678",embedOnly:true},
+ {url:"https://vimeo.com/12345678",playbackOnly:true},
+ {url:"https://bob:secret@vimeo.com/12345678"},
+ {url:"http://vimeo.com/12345678"},
+ {url:"https://vimeo.com:323/12345678"}
+])assert.equal(handoff(item,"vimeo","video"),false);
+assert.equal(handoff({url:"https://www.youtube.com/watch?v=F0d8JJUNkqo",verified:true,downloadable:true},"youtube","audio"),false,
+ "A verified embed or format is not evidence of download authorization");
+assert.equal(handoff({url:"https://open.spotify.com/track/example",downloadAuthorized:true},"spotify","audio"),false);
+analyze.disabled=true;
+assert.equal(handoff({url:source},"vimeo","audio"),false);
+assert.equal(state.analyzeClicks,2,"No extra resolution or download starts while already checking");
+assert.match(search,/Pilih kualitas MP3/);
+assert.match(search,/Pilih resolusi MP4/);
+assert.ok(!search.includes("function downloadSearchResultMp4")&&!search.includes("function saveVerifiedSearchMp3"),
+ "Title search must not choose highest or hardcode 192 on the user's behalf");
+assert.match(downloader,/checking=make\("progress",""\)/);
+assert.match(downloader,/progress\.removeAttribute\("aria-valuenow"\)/);
+assert.match(downloader,/progress\.hidden=true/);
+assert.match(downloader,/File diserahkan ke Chrome/);
+assert.match(downloader,/publicInfo,audioFormat,progressMeta,audioBitrate/);
+assert.ok(audio.includes("publicAudioUrl")&&audio.includes("audio/mpeg")&&!audio.includes("/api/scrapr/"));
 
 // Playlist rows use the same full checker for each YouTube item, not a separate downloader.
 assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"video"))')&&
@@ -71,7 +72,7 @@ assert.ok(playlistApi.includes("canInspectMp4:true,canInspectAudio:true")&&
  "YouTube playlist items can be inspected; Spotify catalogue metadata is never represented as downloadable MP3");
 
 // Pasted links and title/playlist routes converge on the same intent-aware checker.
-assert.ok(downloader.includes("const pendingIntent=window.ARYANZZMediaIntent")&&
+assert.ok(downloader.includes("const pendingIntent=options.titleIntent?.url===url.href?options.titleIntent:window.ARYANZZMediaIntent")&&
  downloader.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&
  downloader.includes("const requestedMediaMode=playlistMediaMode"),
  "Link checker consumes only the intent matching the exact submitted URL");
