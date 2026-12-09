@@ -147,6 +147,14 @@ public final class MainActivity extends ComponentActivity {
     private static final int TARGET_ARTWORK_DIMENSION = 768;
 
     private final Handler main = new Handler(Looper.getMainLooper());
+    private final java.util.concurrent.ThreadPoolExecutor veloraLyricsIo =
+            new java.util.concurrent.ThreadPoolExecutor(2, 2, 0L, java.util.concurrent.TimeUnit.MILLISECONDS,
+                    new java.util.concurrent.ArrayBlockingQueue<>(1));
+    private final LruCache<String, LyricsSource.LyricsResult> veloraLyricsCache = new LruCache<>(8);
+    private VeloraLyricsRequest veloraLyricsRequest;
+    private Dialog veloraLyricsScreen;
+    private String veloraLyricsScreenKey = "";
+    private String veloraLastPrefetch = "";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     // Interactive searches must not wait behind the startup/trending catalogue queue.
     private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
@@ -267,6 +275,11 @@ public final class MainActivity extends ComponentActivity {
                 }
                 if (match != null) {
                     currentTrack = match;
+                    if (BuildConfig.VELORA_STANDALONE && veloraLyricsRequest != null
+                            && !isCurrentLyricsRecording(veloraLyricsRequest.track)) {
+                        cancelVeloraLyricsLookup();
+                        closeVeloraLyricsScreen();
+                    }
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                         addHistory(match);
                     }
@@ -464,6 +477,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     protected void onStop() {
+        if (BuildConfig.VELORA_STANDALONE && veloraLyricsRequest != null) {
+            cancelVeloraLyricsLookup();
+            closeVeloraLyricsScreen();
+        }
         persistPlaybackQueue();
         if (isPinEnabled()) pinUnlocked = false;
         stopAmbientAnimations();
@@ -2453,7 +2470,7 @@ public final class MainActivity extends ComponentActivity {
         String[] options = {
                 "Auto-scroll mengikuti lagu",
                 "Ketuk baris lirik untuk seek",
-                "Buka lirik otomatis saat lagu diputar",
+                BuildConfig.VELORA_STANDALONE ? "Siapkan lirik saat lagu mulai" : "Buka lirik otomatis saat lagu diputar",
                 "Better Lyrics",
                 "LRCLIB",
                 "KuGou",
@@ -5177,7 +5194,206 @@ public final class MainActivity extends ComponentActivity {
             showLyricsDialog(track, local);
             return;
         }
-        lookupCatalogLyrics(track, false);
+        if (BuildConfig.VELORA_STANDALONE) startVeloraLyricsLookup(track, true);
+        else lookupCatalogLyrics(track, false);
+    }
+
+    private static final class VeloraLyricsRequest {
+        final MusicTrack track;
+        final String key;
+        Future<?> task;
+        Runnable timeout;
+
+        VeloraLyricsRequest(MusicTrack track, String key) {
+            this.track = track;
+            this.key = key;
+        }
+    }
+
+    private String veloraLyricsKey(MusicTrack track, List<String> providers) {
+        return new JSONArray(java.util.Arrays.asList(track.key(), track.title, track.artist,
+                track.album, track.durationMs, new JSONArray(providers))).toString();
+    }
+
+    private boolean isCurrentLyricsRecording(MusicTrack track) {
+        return !activityDestroyed && !isFinishing() && !isDestroyed()
+                && currentTrack != null && track != null
+                && track.key().equals(currentTrack.key())
+                && track.title.equals(currentTrack.title)
+                && track.artist.equals(currentTrack.artist)
+                && track.album.equals(currentTrack.album)
+                && track.durationMs == currentTrack.durationMs;
+    }
+
+    private void cancelVeloraLyricsLookup() {
+        VeloraLyricsRequest request = veloraLyricsRequest;
+        veloraLyricsRequest = null;
+        if (request == null) return;
+        if (request.timeout != null) main.removeCallbacks(request.timeout);
+        if (request.task != null) {
+            request.task.cancel(true);
+            veloraLyricsIo.purge();
+        }
+    }
+
+    private void closeVeloraLyricsScreen() {
+        Dialog dialog = veloraLyricsScreen;
+        veloraLyricsScreen = null;
+        veloraLyricsScreenKey = "";
+        if (dialog != null) dialog.dismiss();
+    }
+
+    private void startVeloraLyricsLookup(MusicTrack track, boolean explicit) {
+        if (!isCurrentLyricsRecording(track)) return;
+        List<String> providers = new ArrayList<>(getEnabledLyricsProviders());
+        String key = veloraLyricsKey(track, providers);
+        LyricsSource.LyricsResult cached = veloraLyricsCache.get(key);
+        if (cached != null) {
+            if (explicit) showLyricsDialog(track, cached);
+            return;
+        }
+        if (!explicit && (key.equals(veloraLastPrefetch) || providers.isEmpty())) return;
+        if (!explicit) veloraLastPrefetch = key;
+        if (explicit) veloraLyricsScreenKey = key;
+        if (explicit && (veloraLyricsScreen == null || !veloraLyricsScreen.isShowing())) {
+            final Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
+            veloraLyricsScreen = dialog;
+            dialog.setOnDismissListener(ignored -> {
+                if (veloraLyricsScreen != dialog) return;
+                veloraLyricsScreen = null;
+                veloraLyricsScreenKey = "";
+                cancelVeloraLyricsLookup();
+            });
+            showVeloraLyricsStatus(dialog, track, "Mencari lirik…",
+                    "Mencari lirik yang cocok dengan rekaman ini.", true, false);
+        } else if (explicit) {
+            showVeloraLyricsStatus(veloraLyricsScreen, track, "Mencari lirik…",
+                    "Mencari lirik yang cocok dengan rekaman ini.", true, false);
+        }
+        if (providers.isEmpty()) {
+            if (explicit) showVeloraLyricsStatus(veloraLyricsScreen, track, "Sumber lirik nonaktif",
+                    "Aktifkan sumber di Pengaturan, atau impor LRC/TXT dari perangkat.", false, false);
+            return;
+        }
+        if (veloraLyricsRequest != null && key.equals(veloraLyricsRequest.key)) return;
+        cancelVeloraLyricsLookup();
+        VeloraLyricsRequest request = new VeloraLyricsRequest(track, key);
+        veloraLyricsRequest = request;
+        request.timeout = () -> finishVeloraLyricsLookup(request, null, true);
+        main.postDelayed(request.timeout, 24000L);
+        try {
+            request.task = veloraLyricsIo.submit(() -> {
+                LyricsSource.LyricsResult result = null;
+                boolean unavailable = false;
+                try {
+                    result = LyricsSource.findWithProviders(track, providers);
+                } catch (Exception failure) {
+                    unavailable = true;
+                    Log.d(TAG, "Velora lyrics provider lookup did not finish normally");
+                }
+                LyricsSource.LyricsResult completed = result;
+                boolean failed = unavailable;
+                main.post(() -> finishVeloraLyricsLookup(request, completed, failed));
+            });
+        } catch (RejectedExecutionException busyOrClosed) {
+            finishVeloraLyricsLookup(request, null, true);
+        }
+    }
+
+    private void finishVeloraLyricsLookup(VeloraLyricsRequest request,
+                                          LyricsSource.LyricsResult result, boolean unavailable) {
+        if (request != veloraLyricsRequest) return;
+        cancelVeloraLyricsLookup();
+        if (!isCurrentLyricsRecording(request.track)) {
+            closeVeloraLyricsScreen();
+            return;
+        }
+        if (!request.key.equals(veloraLyricsKey(request.track, getEnabledLyricsProviders()))) {
+            if (request.key.equals(veloraLyricsScreenKey) && veloraLyricsScreen != null) {
+                showVeloraLyricsStatus(veloraLyricsScreen, request.track,
+                    "Sumber lirik berubah", "Coba lagi dengan pengaturan sumber yang baru.", false, true);
+            }
+            return;
+        }
+        Dialog dialog = veloraLyricsScreen;
+        boolean showingRequest = request.key.equals(veloraLyricsScreenKey)
+                && dialog != null && dialog.isShowing();
+        if (result != null && result.hasLyrics()) {
+            veloraLyricsCache.put(request.key, result);
+            if (showingRequest) {
+                veloraLyricsScreenKey = "";
+                renderLyricsDialog(request.track, result, dialog);
+            }
+        } else if (showingRequest) {
+            showVeloraLyricsStatus(veloraLyricsScreen, request.track,
+                    unavailable ? "Sumber belum merespons" : "Lirik belum ditemukan",
+                    unavailable ? "Pencarian belum selesai tepat waktu. Coba lagi atau impor LRC/TXT."
+                            : "Tidak ada lirik yang cocok dengan rekaman ini dari sumber aktif.",
+                    false, true);
+        }
+    }
+
+    private void showVeloraLyricsStatus(Dialog dialog, MusicTrack track, String title,
+                                        String detail, boolean loading, boolean retry) {
+        if (dialog == null) return;
+        LinearLayout screen = column();
+        screen.setBackgroundColor(BG);
+        screen.setPadding(dp(20), dp(22), dp(20), dp(18));
+        LinearLayout bar = row();
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        TextView close = text("‹", 30, TEXT, false);
+        close.setGravity(Gravity.CENTER);
+        close.setContentDescription("Tutup lirik");
+        close.setOnClickListener(v -> dialog.dismiss());
+        bar.addView(close, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        bar.addView(serifText("Lirik · Velora", 24, TEXT, false),
+                new LinearLayout.LayoutParams(0, -2, 1));
+        screen.addView(bar);
+        LinearLayout recording = column();
+        recording.setPadding(dp(16), dp(12), dp(16), dp(12));
+        recording.setBackground(outlined(PANEL, LINE, 16));
+        recording.addView(text(track.title, 16, TEXT, true));
+        recording.addView(text(track.artist, 13, MUTED, false));
+        screen.addView(recording);
+
+        LinearLayout content = column();
+        content.setGravity(Gravity.CENTER);
+        content.setPadding(dp(16), dp(12), dp(16), dp(12));
+        if (loading) content.addView(new android.widget.ProgressBar(this),
+                new LinearLayout.LayoutParams(dp(36), dp(36)));
+        TextView heading = serifText(title, 22, TEXT, false);
+        heading.setGravity(Gravity.CENTER);
+        heading.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        TextView body = text(detail, 14, MUTED, false);
+        body.setGravity(Gravity.CENTER);
+        body.setPadding(0, dp(12), 0, dp(18));
+        content.addView(body, new LinearLayout.LayoutParams(-1, -2));
+        if (retry) {
+            TextView again = pill("Coba lagi", PANEL_ALT, TEXT);
+            again.setOnClickListener(v -> startVeloraLyricsLookup(track, true));
+            content.addView(again, new LinearLayout.LayoutParams(-1, dp(48)));
+            if (isNativePlayableTrack(track) && !"podcast".equals(track.source)) {
+                TextView ai = pill("Coba AI Lyrics", PANEL, TEXT);
+                ai.setOnClickListener(v -> {
+                    dialog.dismiss();
+                    if (isCurrentLyricsRecording(track)) requestAiLyricsFallback(track);
+                });
+                content.addView(ai, new LinearLayout.LayoutParams(-1, dp(48)));
+            }
+        }
+        TextView manual = pill("Lirik manual / Impor LRC atau TXT", PANEL, accentColor);
+        manual.setOnClickListener(v -> {
+            dialog.dismiss();
+            showManualLyricsDialog(track);
+        });
+        content.addView(manual, new LinearLayout.LayoutParams(-1, dp(48)));
+        screen.addView(content, new LinearLayout.LayoutParams(-1, 0, 1));
+        dialog.setContentView(screen);
+        dialog.setCancelable(true);
+        dialog.setCanceledOnTouchOutside(false);
+        if (!dialog.isShowing()) dialog.show();
+        styleLyricsWindow(dialog);
     }
 
     private void lookupCatalogLyrics(MusicTrack track, boolean automatic) {
@@ -5399,6 +5615,14 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
+        if (BuildConfig.VELORA_STANDALONE) {
+            if (lyricsAutoOpen && track != null && !"podcast".equals(track.source)
+                    && controller != null && controller.isPlaying() && isNativePlayableTrack(track)
+                    && manualLyrics.getOrDefault(track.key(), "").trim().isEmpty()) {
+                startVeloraLyricsLookup(track, false);
+            }
+            return;
+        }
         if (!lyricsAutoOpen || track == null || "podcast".equals(track.source)
                 || !isNativePlayableTrack(track) || controller == null || !controller.isPlaying()
                 || aiListeningDialog != null
@@ -5986,6 +6210,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
+        if (BuildConfig.VELORA_STANDALONE) {
+            cancelVeloraLyricsLookup();
+            closeVeloraLyricsScreen();
+        }
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
+        if (BuildConfig.VELORA_STANDALONE) veloraLyricsScreen = dialog;
+        renderLyricsDialog(track, result, dialog);
+    }
+
+    private void renderLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result, Dialog dialog) {
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
                 : new ArrayList<>(result.timedLines);
@@ -6004,7 +6238,6 @@ public final class MainActivity extends ComponentActivity {
                 + (result.matchScore > 0 ? " · cocok " + result.matchScore + "%" : "");
         String lyricsArtist = result.artist.isEmpty() ? track.artist : result.artist;
 
-        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
         LinearLayout screen = column();
         screen.setBackgroundColor(BG);
         screen.setPadding(dp(20), dp(22), dp(20), dp(18));
@@ -6015,7 +6248,7 @@ public final class MainActivity extends ComponentActivity {
         back.setGravity(Gravity.CENTER);
         back.setContentDescription("Tutup lirik");
         header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(46)));
-        TextView heading = serifText("Lirik", 25, TEXT, false);
+        TextView heading = serifText(BuildConfig.VELORA_STANDALONE ? "Lirik · Velora" : "Lirik", 25, TEXT, false);
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView sourceInfo = text("⋯", 24, MUTED, false);
         sourceInfo.setGravity(Gravity.CENTER);
@@ -6038,6 +6271,15 @@ public final class MainActivity extends ComponentActivity {
         artist.setGravity(Gravity.CENTER);
         artist.setPadding(0, 0, 0, dp(8));
         screen.addView(artist);
+        if (BuildConfig.VELORA_STANDALONE) {
+            String modeLabel = aiSnippet ? "Cuplikan bertimestamp"
+                    : hasTimedProviderLines ? "Lirik asli · tersinkron"
+                    : "Lirik asli · tanpa sinkron";
+            TextView timingMode = text(modeLabel, 12, accentColor, true);
+            timingMode.setGravity(Gravity.CENTER);
+            timingMode.setPadding(0, 0, 0, dp(8));
+            screen.addView(timingMode);
+        }
 
         LinearLayout transformActions = row();
         transformActions.setGravity(Gravity.CENTER);
@@ -6300,9 +6542,16 @@ public final class MainActivity extends ComponentActivity {
                 long duration = controller == null ? 0L : controller.getDuration();
                 if (duration > 0L && duration != C.TIME_UNSET) {
                     lyricsSeek.setProgress((int) Math.max(0L, Math.min(1000L, position * 1000L / duration)));
-                    durationText.setText(formatDuration(duration));
+                    String durationLabel = formatDuration(duration);
+                    if (!BuildConfig.VELORA_STANDALONE
+                            || !durationLabel.contentEquals(durationText.getText())) {
+                        durationText.setText(durationLabel);
+                    }
                 }
-                elapsed.setText(formatDuration(position));
+                String elapsedLabel = formatDuration(position);
+                if (!BuildConfig.VELORA_STANDALONE || !elapsedLabel.contentEquals(elapsed.getText())) {
+                    elapsed.setText(elapsedLabel);
+                }
                 int active = -1;
                 long latestTime = -1L;
                 for (int i = 0; i < timedLines.size(); i++) {
@@ -6405,11 +6654,23 @@ public final class MainActivity extends ComponentActivity {
             }
         };
         dialog.setOnDismissListener(ignored -> {
+            if (veloraLyricsScreen == dialog) {
+                veloraLyricsScreen = null;
+                veloraLyricsScreenKey = "";
+            }
             main.removeCallbacks(syncLyrics);
             stopAiLyricsSession(aiLyricsSessionId);
         });
-        dialog.setOnShowListener(ignored -> main.post(syncLyrics));
-        dialog.show();
+        if (dialog.isShowing()) {
+            main.post(syncLyrics);
+        } else {
+            dialog.setOnShowListener(ignored -> main.post(syncLyrics));
+            dialog.show();
+        }
+        styleLyricsWindow(dialog);
+    }
+
+    private void styleLyricsWindow(Dialog dialog) {
         Window window = dialog.getWindow();
         if (window != null) {
             window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
@@ -7124,6 +7385,9 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        cancelVeloraLyricsLookup();
+        closeVeloraLyricsScreen();
+        veloraLyricsIo.shutdownNow();
         cancelMicrophoneCapture();
         stopAiLyricsSession(aiLyricsSessionId);
         MusicAudioCaptureProcessor.stopCaptureSession();
