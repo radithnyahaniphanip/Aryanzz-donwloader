@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 
@@ -61,3 +62,27 @@ assert.equal(unavailableLogin.nodes.get("aryAuthModeHint").hidden,true);
 assert.match(unavailableLogin.nodes.get("aryAuthModeHint").textContent,/Server akun belum siap/);
 
 console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
+
+const engagementStart=client.indexOf("  function downloaderEngagedDuringOnboarding()");
+const engagementEnd=client.indexOf("  const startAuthInit=",engagementStart);
+assert.ok(engagementStart>=0&&engagementEnd>engagementStart);
+const onboardingOpen=client.match(/    if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\);\n\s*say\([^\n]+\);\n    \}/)?.[0];
+assert.ok(onboardingOpen,"the automatic onboarding branch must remain separately testable");
+function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden=false,accountOpen=false,hasUser=false,priorIdentity=""}={}){
+  const elements={linkModePanel:{hidden:panelHidden},url:{value},analyze:{},downloadResult:{hidden:!resultVisible}};
+  let opened=0;
+  const sandbox={document:{activeElement:elements[focus]}, $:id=>elements[id],priorIdentity,
+    window:{aryanzzAuthUser:hasUser?{}:null,ARYANZZAccountOpen:accountOpen},
+    openAccount:(mode)=>{assert.equal(mode,"register");opened++;},say(){}};
+  runInNewContext(client.slice(engagementStart,engagementEnd)+"\n"+onboardingOpen,sandbox);
+  return opened;
+}
+assert.equal(shouldAutoOpenSignup(),1,"untouched first visits retain optional onboarding");
+assert.equal(shouldAutoOpenSignup({value:"https://example.test/public.mp4"}),0,"late signup does not steal a pending link inspection");
+assert.equal(shouldAutoOpenSignup({focus:"url"}),0,"late signup does not interrupt typing");
+assert.equal(shouldAutoOpenSignup({focus:"analyze"}),0,"late signup does not steal a focused Periksa control");
+assert.equal(shouldAutoOpenSignup({resultVisible:true}),0,"late signup leaves the result visible");
+assert.equal(shouldAutoOpenSignup({panelHidden:true,value:"https://example.test/public.mp4"}),1,"hidden stale input does not suppress onboarding");
+assert.equal(shouldAutoOpenSignup({accountOpen:true}),0,"do not replace an existing manually opened dialog");
+assert.equal(shouldAutoOpenSignup({hasUser:true}),0,"signed-in sessions never get unsolicited signup");
+assert.equal(shouldAutoOpenSignup({priorIdentity:"ARY-123456ABCD"}),0,"returning guests never get unsolicited signup");
