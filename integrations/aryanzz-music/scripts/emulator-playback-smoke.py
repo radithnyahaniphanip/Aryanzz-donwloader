@@ -305,6 +305,10 @@ if not META_FILE.is_file():
 TRACK_META = json.loads(META_FILE.read_text(encoding="utf-8"))
 TRACK_TITLE = str(TRACK_META.get("title") or "").strip()
 TRACK_ARTIST = str(TRACK_META.get("artist") or "").strip()
+TRACK_SEARCH_QUERY = str(TRACK_META.get("searchQuery") or "").strip()
+if not TRACK_SEARCH_QUERY:
+    TRACK_SEARCH_QUERY = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE)
+    TRACK_SEARCH_QUERY = re.sub(r"\s+", " ", TRACK_SEARCH_QUERY).strip() or "Audius music"
 if not TRACK_TITLE or not TRACK_ARTIST:
     raise SystemExit("Audius catalogue probe did not provide a usable title and artist.")
 
@@ -339,8 +343,7 @@ search_selector = {"exact_description": "Jalankan pencarian musik",
 wait_for_node(**search_selector, timeout=20)
 query_field = wait_for_node(class_name="android.widget.EditText",
                             package_name=APP_PACKAGE, timeout=15)
-search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE)
-search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
+search_query = TRACK_SEARCH_QUERY
 tap_node(query_field)
 # Wait for Android to deliver the focus event before injecting text. Without
 # this pause the first input can be dropped by a freshly opened emulator.
@@ -348,8 +351,14 @@ time.sleep(0.6)
 input_text(search_query)
 # Do not confuse a blank-field automation failure with a missing catalogue hit.
 wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)
-search_button = wait_for_node(**search_selector, timeout=20)
-tap_node(search_button)
+# The EditText explicitly declares IME_ACTION_SEARCH. Submit through the IME
+# action instead of tapping a coordinate beside the keyboard, then prove that
+# the app rendered its query-specific results state before looking for a track.
+adb("shell", "input", "keyevent", "66")
+wait_for_node(text_fragment="Pencarian: " + search_query,
+              package_name=APP_PACKAGE, timeout=30)
+wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)
+print("PASS emulator search submitted:", search_query)
 
 def normalize_match(value):
     return re.sub(r"[^a-z0-9]+", " ", str(value or "").casefold()).strip()
