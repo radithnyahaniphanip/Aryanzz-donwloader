@@ -101,13 +101,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int BG = BuildConfig.VELORA_STANDALONE ? Color.rgb(17, 19, 29) : Color.rgb(25, 24, 22);
-    private static final int PANEL = BuildConfig.VELORA_STANDALONE ? Color.rgb(27, 30, 44) : Color.rgb(36, 33, 30);
-    private static final int PANEL_ALT = BuildConfig.VELORA_STANDALONE ? Color.rgb(36, 40, 57) : Color.rgb(49, 44, 39);
+    private static final int BG = BuildConfig.VELORA_STANDALONE ? Color.rgb(23, 21, 20) : Color.rgb(25, 24, 22);
+    private static final int PANEL = BuildConfig.VELORA_STANDALONE ? Color.rgb(35, 31, 29) : Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = BuildConfig.VELORA_STANDALONE ? Color.rgb(46, 40, 37) : Color.rgb(49, 44, 39);
     private static final int TEXT = BuildConfig.VELORA_STANDALONE ? Color.rgb(249, 245, 248) : Color.rgb(244, 237, 226);
     private static final int MUTED = BuildConfig.VELORA_STANDALONE ? Color.rgb(187, 185, 204) : Color.rgb(151, 143, 132);
     private static final int ACCENT = BuildConfig.VELORA_STANDALONE ? Color.rgb(250, 166, 128) : Color.rgb(207, 107, 68);
-    private static final int LINE = BuildConfig.VELORA_STANDALONE ? Color.rgb(62, 64, 87) : Color.rgb(66, 58, 50);
+    private static final int LINE = BuildConfig.VELORA_STANDALONE ? Color.rgb(80, 68, 60) : Color.rgb(66, 58, 50);
     private int accentColor = Color.rgb(207, 107, 68);
     private String uiFont = "serif";
     private String lyricsFont = "serif";
@@ -1409,6 +1409,16 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout filterPanel = column();
             filterPanel.setVisibility(View.GONE);
             view.addView(filterPanel, new LinearLayout.LayoutParams(-1, -2));
+            query.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    if (filterPanel.getVisibility() != View.VISIBLE) return;
+                    filterPanel.setVisibility(View.GONE);
+                    filter.setSelected(false);
+                    filter.setContentDescription("Buka filter genre dan remix");
+                }
+                @Override public void afterTextChanged(android.text.Editable text) {}
+            });
             filter.setOnClickListener(v -> {
                 boolean expand = filterPanel.getVisibility() != View.VISIBLE;
                 if (expand && filterPanel.getChildCount() == 0) addSearchGenreChips(filterPanel);
