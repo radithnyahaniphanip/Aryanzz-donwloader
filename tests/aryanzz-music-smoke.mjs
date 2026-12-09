@@ -965,6 +965,8 @@ assert.ok(workflow.includes("Publish installable APK artifact before emulator QA
 assert.ok(workflow.includes('echo "ARYANZZ_EXPECTED_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"')
   && workflow.includes('INSTALLED_VERSION_CODE="$(adb shell dumpsys package app.aryanzz.tube')
   && workflow.includes('if [ -z "$INSTALLED_VERSION_CODE" ] || [ "$INSTALLED_VERSION_CODE" != "$ARYANZZ_EXPECTED_VERSION_CODE" ]; then')
+  && workflow.includes('if [ "$BASE_VERSION_CODE" != "1109" ]; then echo "::error::Expected')
+  && workflow.includes('if [ -z "$INSTALLED_VERSION_CODE" ] || [ "$INSTALLED_VERSION_CODE" != "$ARYANZZ_EXPECTED_VERSION_CODE" ]; then echo "::error::Installed')
   && !workflow.includes('grep -m1 "versionCode=200"'),
   "The emulator must compare the installed package versionCode exactly with the APK built in this workflow, including run numbers above 999.");
 assert.ok(workflow.includes("android-emulator-runner"));
