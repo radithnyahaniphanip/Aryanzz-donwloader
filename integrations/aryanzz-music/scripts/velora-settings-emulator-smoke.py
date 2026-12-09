@@ -50,7 +50,7 @@ def launch():
 
 launch()
 tap("Jelajahi")
-find("Jelajahi")
+find("Charts · rilisan baru · mood & genre")
 tap("Pengaturan")
 find("Pengaturan Velora")
 tap("Pemutaran. Audio, keheningan, dan timer tidur")
@@ -61,7 +61,7 @@ find("Lewati keheningan. Aktif · memotong bagian hening")
 adb("shell", "input", "keyevent", "4")
 find("Pengaturan Velora")
 adb("shell", "input", "keyevent", "4")
-find("Jelajahi")
+find("Charts · rilisan baru · mood & genre")
 
 launch()
 tap("Pengaturan")
