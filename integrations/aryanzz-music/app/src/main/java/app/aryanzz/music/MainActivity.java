@@ -4131,15 +4131,46 @@ public final class MainActivity extends ComponentActivity {
                 String artist = veloraSearchArtist(track);
                 String catalogDetail = requestedVersion ? artist
                         : (artist.isEmpty() ? "" : artist + " · ") + "Versi remix belum cocok";
-                addProfileAction(view, "↗", track.title, catalogDetail,
-                        () -> {
-                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); }
-                            catch (android.content.ActivityNotFoundException noBrowser) {
-                                toast("Tidak ada aplikasi untuk membuka tautan Apple Music.");
-                            }
-                        });
+                addVeloraCatalogOnlyRow(view, track.title, catalogDetail, link);
             }
         }
+    }
+
+    private void addVeloraCatalogOnlyRow(LinearLayout target, String title, String detail, String link) {
+        LinearLayout row = row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(54));
+        row.setPadding(dp(12), dp(6), dp(5), dp(6));
+        row.setBackground(outlined(PANEL, LINE, 15));
+        LinearLayout meta = column();
+        TextView name = text(title, 13, TEXT, true);
+        name.setMaxLines(1);
+        meta.addView(name);
+        if (!detail.isEmpty()) {
+            TextView byline = text(detail, 10, MUTED, false);
+            byline.setMaxLines(1);
+            meta.addView(byline);
+        }
+        meta.setContentDescription(title + (detail.isEmpty() ? "" : " · " + detail)
+                + " · Belum bisa diputar di Velora");
+        meta.setFocusable(true);
+        meta.setOnClickListener(v -> toast("Belum bisa diputar di Velora."));
+        row.addView(meta, new LinearLayout.LayoutParams(0, dp(48), 1));
+        TextView more = text("⋮", 22, MUTED, true);
+        more.setGravity(Gravity.CENTER);
+        more.setFocusable(true);
+        more.setContentDescription("Opsi katalog: " + title);
+        more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(title)
+                .setItems(new String[]{"Buka tautan resmi di luar Velora"}, (dialog, which) -> {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); }
+                    catch (android.content.ActivityNotFoundException noBrowser) {
+                        toast("Tidak ada aplikasi untuk membuka tautan resmi.");
+                    }
+                }).setNegativeButton("Batal", null).show());
+        row.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(5), 0, 0);
+        target.addView(row, params);
     }
 
     private void searchVeloraOfficialCatalog() {
