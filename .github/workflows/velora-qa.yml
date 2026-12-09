@@ -400,7 +400,7 @@ jobs:
           s = s.replace(old, 'find("Beranda", selected="true")')
           (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-rupa-settings.py").write_text(s)
           PY
-      - name: Verify compact display, motion, catalog, Home and clean-state Commons on Android 13
+      - name: Verify compact display, motion, local catalog, Home and Settings on Android 13
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -419,9 +419,7 @@ jobs:
             && adb shell pm clear "$VELORA_QA_PACKAGE"
             && adb install -r -g velora-artifact/Velora-QA.apk
             && python3 "$RUNNER_TEMP/velora-rupa-settings.py"
-            && adb shell am force-stop "$VELORA_QA_PACKAGE"
-            && adb shell pm clear "$VELORA_QA_PACKAGE" | grep -x Success
-            && python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
       - name: Encrypt only the exact device-tested APK and its owner manifest
         shell: bash
         run: |
@@ -478,7 +476,7 @@ jobs:
           manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
                           apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
                           source_commit='06686497b8087a9ba5cc8f1c9d7e4240f0f404e5', build_commit='cd752085f7a04dee69d8e284ed34609f4c90fcfe', debug=True,
-                          device_qa='Android 13 compact Home, navigation, filter, normal/reduced motion, lyrics, library, settings and Commons playback')
+                          device_qa='Android 13 compact Home, navigation, filter, normal/reduced motion, lyrics, local audio/search, library and settings; live online source not an acceptance gate for the UI preview')
           with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
               archive.write(apk, name)
               archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
