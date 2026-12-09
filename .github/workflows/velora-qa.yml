@@ -308,3 +308,245 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+
+  katalog-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-katalog-owner-20261209' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 36
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.katalog
+      VELORA_QA_LABEL: Velora Preview Katalog
+      VELORA_QA_SEARCH_AVAILABILITY: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8317fd95516a471f33189c0971963a2fffe3bdf2
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify immutable tested runtime and packaging-only delta
+        run: |
+          test "$(git rev-parse HEAD)" = "8317fd95516a471f33189c0971963a2fffe3bdf2"
+          test "$(git rev-parse HEAD^)" = "b33efd57287fa7ad5e85972d33130177eadb685d"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Verify Velora lyrics wiring and lookup cancellation
+        run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Test multilingual and DJ search evidence
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -encoding UTF-8 -d "$RUNNER_TEMP/catalog-classes" "$music/app/src/main/java/app/aryanzz/music/MusicSearchRelevance.java" "$music/scripts/MusicSearchRelevanceTest.java"
+          java -cp "$RUNNER_TEMP/catalog-classes" app.aryanzz.music.MusicSearchRelevanceTest
+      - name: Test late results do not replace an edited Velora query
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -d "$RUNNER_TEMP/search-focus-classes" "$music/app/src/main/java/app/aryanzz/music/SearchInputRefreshPolicy.java" "$music/scripts/SearchInputRefreshPolicyTest.java"
+          java -cp "$RUNNER_TEMP/search-focus-classes" app.aryanzz.music.SearchInputRefreshPolicyTest
+          node "$music/scripts/velora-search-focus-smoke.mjs"
+      - name: Assemble single ephemeral debug test APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewKatalog=true
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/katalog-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/katalog-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/katalog-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/katalog-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/katalog-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/katalog-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/katalog-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/katalog.sha256"
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Prepare compact-navigation assertions
+        run: |
+          cat > "$RUNNER_TEMP/velora-picture3-compact.py" <<'PY'
+          import os
+          import re
+          import subprocess as sp
+          import time
+          import xml.etree.ElementTree as ET
+
+          APP = os.environ["VELORA_QA_PACKAGE"]
+          LAYOUT = "/data/local/tmp/velora-compact-qa.xml"
+          def adb(*args):
+              return sp.check_output(["adb", *args], text=True, timeout=24)
+          def snapshot():
+              adb("shell", "rm", "-f", LAYOUT)
+              adb("shell", "uiautomator", "dump", LAYOUT)
+              return list(ET.fromstring(adb("shell", "cat", LAYOUT)).iter("node"))
+          def wait(predicate, name):
+              for _ in range(9):
+                  try:
+                      nodes = snapshot()
+                      if predicate(nodes):
+                          return nodes
+                  except (sp.SubprocessError, ET.ParseError):
+                      pass
+                  time.sleep(.4)
+              raise AssertionError("Missing compact UI state: " + name)
+          def by_desc(nodes, desc):
+              return next((n for n in nodes if n.get("content-desc") == desc), None)
+          def tap(desc):
+              nodes = wait(lambda n: by_desc(n, desc) is not None, desc)
+              x1, y1, x2, y2 = map(int, re.findall(r"\d+", by_desc(nodes, desc).get("bounds")))
+              adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+
+          # Lyrics smoke has already verified native WAV playback and leaves its track selected.
+          adb("shell", "wm", "size", "720x1280")
+          time.sleep(1)
+          tap("Beranda")
+          def home(nodes):
+              return (all(by_desc(nodes, label) is not None for label in ["Beranda", "Cari", "Pustaka", "Atur Beranda", "Buka layar sedang diputar"])
+                      and any((n.get("text") or "").startswith("Selamat ") for n in nodes))
+          wait(home, "home greeting, preferences, three tabs and persistent mini-player")
+          tap("Cari")
+          wait(lambda n: by_desc(n, "Buka filter genre dan remix") is not None and by_desc(n, "Tutup filter genre dan remix") is None, "filter collapsed")
+          tap("Buka filter genre dan remix")
+          wait(lambda n: by_desc(n, "Tutup filter genre dan remix") is not None, "filter open")
+          tap("Tutup filter genre dan remix")
+          wait(lambda n: by_desc(n, "Buka filter genre dan remix") is not None, "filter closed again")
+          tap("Pustaka")
+          print("PASS Compact Home, mini-player, three tabs and collapsible Search filter on Android")
+          PY
+      - name: Update legacy motion fixture for the greeting and toolbar
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          path = pathlib.Path("integrations/aryanzz-music/scripts/velora-motion-emulator-smoke.py")
+          s = path.read_text()
+          needle = 'node_value(node, field) == value'
+          assert s.count(needle) == 1
+          s = s.replace(needle, '(node_value(node, field) == value or (field == "text" and value == "__GREETING__" and node_value(node, "text") in {"Selamat pagi", "Selamat siang", "Selamat sore", "Selamat malam"}))')
+          s = s.replace('wait_node("Selamat datang kembali")', 'wait_node("__GREETING__")')
+          s = s.replace('wait_node("Atur Beranda")', 'wait_node("Atur Beranda", "content-desc")')
+          (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-katalog-motion.py").write_text(s)
+          PY
+      - name: Update Settings fixture for toolbar Browse and its Home parent tab
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("integrations/aryanzz-music/scripts/velora-settings-emulator-smoke.py")
+          s = p.read_text()
+          old = 'find("Jelajahi", selected="true")'
+          assert s.count(old) == 1
+          s = s.replace(old, 'find("Beranda", selected="true")')
+          (pathlib.Path(os.environ["RUNNER_TEMP"]) / "velora-katalog-settings.py").write_text(s)
+          PY
+      - name: Verify compact display, native playback, motion, Home and Settings on Android 13
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
+            && python3 "$RUNNER_TEMP/velora-picture3-compact.py"
+            && adb shell wm size reset
+            && python3 "$RUNNER_TEMP/velora-katalog-motion.py"
+            && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
+            && adb shell pm clear "$VELORA_QA_PACKAGE"
+            && adb install -r -g velora-artifact/Velora-QA.apk
+            && python3 "$RUNNER_TEMP/velora-katalog-settings.py"
+            && python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
+
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOzCCAqOgAwIBAgIUKM8c0B+UFVXPLk/BUnynHhQlUpUwDQYJKoZIhvcNAQEL
+          BQAwLTErMCkGA1UEAwwiVmVsb3JhIEthdGFsb2cgc2luZ2xlLXVzZSB0cmFuc2Zl
+          cjAeFw0yNjEyMDkxODA1MzBaFw0yNjEyMTExODA1MzBaMC0xKzApBgNVBAMMIlZl
+          bG9yYSBLYXRhbG9nIHNpbmdsZS11c2UgdHJhbnNmZXIwggGiMA0GCSqGSIb3DQEB
+          AQUAA4IBjwAwggGKAoIBgQDgXJGr+zxEr12OSWqvM3HJLuTe5JBSRhWLtn1rqaNb
+          v7ZaI2ElcdxA6B41c+yoMX9Uv68nBGl54lms5aWU6oPZf1RbtQ87c9ux5SAFsjbQ
+          zyxp57/4D/bHDDLNjpJnUXL9IxNqcNr0o0BYHNejM9kLD/zyCJQz3Wou3f/NxRb8
+          B+cQ9Tfh1cY7LQwdAVJwkJdaBVUvOqsqT/+PXiD0i/uGyROjnqgPnXmT4DXcETIF
+          4Oe8inrquAcq+ex6mjaqkOEGm72eEFf8IBzjODu9buaolpWi73q1ZPqDhi2UWxO7
+          MS3qiflq9v/1wZ1DGHuA7D+5FuMECkCI0AKQVEFVMja4QaR4UCLkIs3/5hKWFf2O
+          lSrDegQ0lP011+jXApXzysV9W45cMc3PKzS4ZnFAscCNjzOS6zn4NBzPquO1/4Qb
+          KZWzhiDythq/KIReEnBeuGn/RwnvJHcrP+JY+RS6VCKqVk7MQaBdCJWzxYJBCWm5
+          ym4CYRrODtXeT6F25oyvEg8CAwEAAaNTMFEwHQYDVR0OBBYEFHiLEZCMDR39d3Dn
+          nlRo7DYzHcFSMB8GA1UdIwQYMBaAFHiLEZCMDR39d3DnnlRo7DYzHcFSMA8GA1Ud
+          EwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAIv0WN8WwV7Uw7ih45GoOBE/
+          L6hHTrQ4hI4wWPNBAovc/DAHyAGZz9Rt6jmKbZna5mp7ZYO6hLyy9q7309r/BxsH
+          8NnKSvRIEs3eNgVITV+nPigUIsZu4WvpfNouFlGDUSmVHtX1QJ3jWa3XhgFdXeXY
+          jg8CD2im09qTtMOykMPLdWdORq9lBUcvrkzuYJssH1u7F5KrKVs/f18vPbGA+aq2
+          jlBGS0hA1UhvpAREvPIj3dSvDtobHcsSw3Ij/I6Glll05+8fmHk7KG8wbdkjm2Sm
+          TLfoxS8f75ee49hB1KWB5PVcX8RxIrClaZ9iAxNnq1F3yn3ikP4anjioqQqXjRsU
+          pw049hBWPkoPIMGbqEtkwjzOfDQQHXCXmjdKBItoOWXAbjRrezxrAn+oqGOpB3Ie
+          a2gNYPc2JTFv07tNdp8/syilKOP2GFhHUGMXrqhZc+VsaF+2DeUTHwjeiAjnTJt1
+          CF5Lmy+vgUxXmh+fj/g53DeMApsx0c4FTXEhjB7zmQ==
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'A0:8C:A0:00:11:13:C6:BA:5D:C8:FB:A2:44:1F:D7:E8:A3:45:5D:C7:C4:90:A6:1E:62:A3:BC:BC:F2:DF:73:54'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/katalog.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'katalog-badging.txt').read_text()
+          signer = (temp / 'katalog-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.katalog'
+          name = 'Velora-Preview-Katalog.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='b33efd57287fa7ad5e85972d33130177eadb685d', build_commit='8317fd95516a471f33189c0971963a2fffe3bdf2', debug=True,
+                          device_qa='Android 13 compact Home, navigation, filter, normal/reduced motion, lyrics, native local WAV, library and settings; exact local DJ fixture, strict international aliases and Teh Hijau negative passed; exact live Commons/Openverse separately verified at the pinned runtime')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-katalog.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-katalog-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-katalog.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
