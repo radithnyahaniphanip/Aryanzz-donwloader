@@ -31,6 +31,17 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
    animation:aryaSurfaceEnter .42s cubic-bezier(.2,.75,.2,1) backwards;
  }
  html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tool-grid>.tool:nth-child(even){animation-delay:65ms}
+ /* The downloader shell persists across these tabs. Fade only the visible
+    mode surface; controls remain in their original positions and usable. */
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) .v674-download :is(#linkModePanel,#titleModePanel,#playlistModePanel):not([hidden]){
+   animation:aryaDownloadModeEnter .18s ease-out 1;
+ }
+ /* Only actual title cards get a brief entrance, at most the first two.
+    A one-shot render marker keeps pagination, loading, progress and
+    existing media controls out of the animation lifecycle. */
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) #titleSearchResults:not([hidden]) > .arya-title-result-enter:not([hidden]){
+   animation:aryaTitleResultEnter .2s ease-out 1;
+ }
  /* The Photo Studio parent panel stays stable for its canvas and controls.
     Only the newly visible subview gets a short depth entrance, including on touch. */
  html[data-arya-effects="full"] body:not([data-motion="off"]) #imageTools.panel.active .image-studio-view.active{
@@ -44,3 +55,6 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
  from{opacity:.84;transform:perspective(900px) translateY(5px) rotateX(2deg)}
  to{opacity:1;transform:perspective(900px) translateY(0) rotateX(0)}
 }
+
+@keyframes aryaDownloadModeEnter{from{opacity:.86}to{opacity:1}}
+@keyframes aryaTitleResultEnter{from{opacity:.88;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}

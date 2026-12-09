@@ -582,6 +582,27 @@ function render(items,target,q,unavailableCount=0,imageItems=[],append=false){
 if(!append)results.replaceChildren();
 const mediaCount=Array.isArray(items)?items.length:0,images=Array.isArray(imageItems)?imageItems:[];
 if(!mediaCount&&!images.length)showFallback(target,q,searchType?.value==="audio"?"audio":searchType?.value==="image"?"image":"video");
+// Only newly rendered media cards participate. An expired or hidden card
+// cannot start a fresh entrance when the pagination UI reveals it again.
+let freshMotionSlots=!append&&document.documentElement.dataset.aryaEffects==="full"&&
+ document.body?.dataset.aryaEffects==="full"&&document.body.dataset.motion==="on"&&
+ window.matchMedia?.("(prefers-reduced-motion: no-preference)").matches?2:0;
+const appendMediaCard=card=>{
+ if(freshMotionSlots>0){
+  freshMotionSlots--;
+  let started=false;
+  const finish=event=>{
+   if(event&&(event.target!==card||event.animationName!=="aryaTitleResultEnter"))return;
+   if(event?.type==="animationstart"&&!started){started=true;return;}
+   card.classList.remove("arya-title-result-enter");
+   for(const name of ["animationstart","animationend","animationcancel"])card.removeEventListener(name,finish);
+  };
+  card.classList.add("arya-title-result-enter");
+  for(const name of ["animationstart","animationend","animationcancel"])card.addEventListener(name,finish);
+  setTimeout(finish,260);
+ }
+ results.append(card);
+};
 (items||[]).forEach(item=>{
 if(searchType?.value==="audio"){
  // Audio cards use the source's own player in-page; metadata-only durations are not trusted.
@@ -649,7 +670,7 @@ if(searchType?.value==="audio"){
  });
  actions.append(playHost,action);
  card.append(actions,feedback);
- results.append(card);return;
+ appendMediaCard(card);return;
 }
 const card=document.createElement("article");card.className="v674-search-result v737-media-result";
 const thumbnail=searchThumbnailUrl(item);if(thumbnail){const img=document.createElement("img");img.src=thumbnail;img.alt="Pratinjau "+(item.title||"media");img.loading="lazy";img.decoding="async";img.onerror=()=>{img.remove()};card.append(img)}
@@ -675,7 +696,7 @@ if(searchType?.value!=="image"&&oneClickSources.has(sourceKey)&&item.url){
 }
 card.append(info);
 // Keep every platform result in one shared grid; platform identity stays on each card.
-results.append(card);
+appendMediaCard(card);
 });
 if(images.length){
 const section=document.createElement("section");section.className="v674-image-results";
