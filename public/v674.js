@@ -637,6 +637,9 @@ if(!response.ok||data.ok===false){
  }else throw searchFailure;
 }
 if(requestId!==searchRequestId)return;
+if(selected==="internetarchive"&&kind==="audio"&&/^(?:search|metadata)-(?:timeout|aborted|network-error|http-\d+|invalid-response|oversize-response|unavailable)$/.test(data.providerState||"")){
+ throw new Error("Internet Archive belum bisa merespons pemeriksaan audio. Ini bukan berarti lagunya tidak ada. Coba lagi nanti.");
+}
 if(directYoutubeVideoSearch)youtubeContinuation=String(data.continuation||"").trim();
 let mediaItems=[],imageItems=[],unavailable=Number(data.unavailableCount)||0;
 if(kind==="image"){

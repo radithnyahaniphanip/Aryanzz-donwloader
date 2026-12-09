@@ -618,13 +618,14 @@
   }
 
   let aryanzzFfmpegPromise=null;
-  async function loadBrowserFfmpeg(progressText,progressMeta,bar,sizeNote=""){
+  async function loadBrowserFfmpeg(progressText,progressMeta,bar,sizeNote="",audioEncoding=false){
+    const engineLabel=audioEncoding?"Mesin MP3":"Mesin MP4";
     const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");
     const showEngine=text=>{if(engineStatus){engineStatus.hidden=false;engineStatus.style.display="block";engineStatus.textContent=text;}};
     if(aryanzzFfmpegPromise){
-      progressText.textContent="Mesin perakit MP4 sedang disiapkan…";
+      progressText.textContent=audioEncoding?"Encoder MP3 sedang disiapkan…":"Mesin perakit MP4 sedang disiapkan…";
       if(sizeNote)progressMeta.textContent=sizeNote+" Menunggu mesin FFmpeg yang sedang dimuat.";
-      showEngine("Mesin MP4 · menunggu proses pemuatan yang sedang berjalan…");
+      showEngine(engineLabel+" · menunggu proses pemuatan yang sedang berjalan…");
       const engine=await aryanzzFfmpegPromise;
       activeDownloadFfmpeg=engine;publishDownloadState();
       return engine;
@@ -669,7 +670,7 @@
           const bytes=await response.arrayBuffer();
           if(bytes.byteLength>maxBytes)throw new Error("Komponen FFmpeg "+label+" melewati batas ukuran aman.");
           const blob=new Blob([bytes],{type});
-          assertActive();showEngine("Mesin MP4 · "+label+" siap · "+formatDownloadSize(blob.size));
+          assertActive();showEngine(engineLabel+" · "+label+" siap · "+formatDownloadSize(blob.size));
           return URL.createObjectURL(blob);
         }
         const chunks=[];let received=0;
@@ -679,11 +680,11 @@
           received+=part.value.byteLength;
           if(received>maxBytes){await reader.cancel().catch(()=>{});throw new Error("Komponen FFmpeg "+label+" melewati batas ukuran aman.");}
           chunks.push(part.value);resetIdle();
-          showEngine("Mesin MP4 · "+label+" "+formatDownloadSize(received)+(total?" / "+formatDownloadSize(total):"")+" · memuat komponen…");
+          showEngine(engineLabel+" · "+label+" "+formatDownloadSize(received)+(total?" / "+formatDownloadSize(total):"")+" · memuat komponen…");
         }
         const blob=new Blob(chunks,{type});
         if(!blob.size)throw new Error("CDN "+label+" mengirim file kosong.");
-        showEngine("Mesin MP4 · "+label+" selesai · "+formatDownloadSize(blob.size));
+        showEngine(engineLabel+" · "+label+" selesai · "+formatDownloadSize(blob.size));
         return URL.createObjectURL(blob);
       }catch(error){
         if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
@@ -701,7 +702,7 @@
         for(let i=0;i<moduleUrls.length;i++){
           assertActive();
           try{
-            showEngine("Mesin MP4 · memuat library "+(i?"cadangan ":"")+"JavaScript…");
+            showEngine(engineLabel+" · memuat library "+(i?"cadangan ":"")+"JavaScript…");
             mod=await withTimeout(import(moduleUrls[i]),15000,"Library FFmpeg tidak merespons dalam 15 detik.");
             if(mod?.FFmpeg)break;
             throw new Error("Library CDN tidak menyediakan kelas FFmpeg.");
@@ -712,12 +713,12 @@
           assertActive();
           let ffmpeg=null,coreURL=null,wasmURL=null;
           try{
-            showEngine("Mesin MP4 · mengambil komponen "+(index?"CDN cadangan":"CDN utama")+"…");
+            showEngine(engineLabel+" · mengambil komponen "+(index?"CDN cadangan":"CDN utama")+"…");
             coreURL=await loadBlob(coreBases[index]+"/ffmpeg-core.js","text/javascript","CORE");
             wasmURL=await loadBlob(coreBases[index]+"/ffmpeg-core.wasm","application/wasm","WASM");
             assertActive();
             ffmpeg=new mod.FFmpeg();activeDownloadFfmpeg=ffmpeg;publishDownloadState();
-            showEngine("Mesin MP4 · menyiapkan worker lokal…");
+            showEngine(engineLabel+" · menyiapkan worker lokal…");
             await withTimeout(
               ffmpeg.load({coreURL,wasmURL,classWorkerURL:workerUrl}),
               15000,
@@ -725,7 +726,7 @@
             );
             assertActive();
             if(!ffmpeg.loaded)throw new Error("Worker merespons, tetapi mesin FFmpeg belum siap.");
-            showEngine("Mesin MP4 siap ✓ · lanjut mengunduh audio dan menyatukan file.");
+            showEngine(audioEncoding?"Mesin MP3 siap ✓ · mulai konversi.":"Mesin MP4 siap ✓ · lanjut mengunduh audio dan menyatukan file.");
             return ffmpeg;
           }catch(error){
             lastError=error;
@@ -1106,7 +1107,15 @@
     const maxInput=lowMemory?24*1024*1024:80*1024*1024;
     if(bytes.byteLength>maxInput)throw new Error("Audio terlalu besar untuk konversi MP3 di HP ini. Pilih format audio asli.");
     const rate=[128,192,256,320].includes(Number(bitrate))?Number(bitrate):192;
-    const engine=await loadBrowserFfmpeg(progressText,progressMeta,bar,"Mengonversi audio asli "+formatDownloadSize(bytes.byteLength)+" menjadi MP3.");
+    const track=bar?.parentElement;
+    if(track){
+      track.classList.add("is-indeterminate");
+      track.removeAttribute("aria-valuenow");
+      bar.style.width="34%";
+    }
+    progressText.textContent="Menyiapkan konversi MP3…";
+    progressMeta.textContent="Transfer file sumber selesai. File MP3 belum siap.";
+    const engine=await loadBrowserFfmpeg(progressText,progressMeta,bar,"Mengonversi audio asli "+formatDownloadSize(bytes.byteLength)+" menjadi MP3.",true);
     if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
     const input="aryanzz-input-audio."+ext,output="aryanzz-output-audio.mp3";
     try{

@@ -601,8 +601,9 @@ async function platformMediaInfo(request,env){
   if(isArchiveMediaHost(parsed.hostname)){
     const archive=archiveMediaSource(parsed.href);
     if(socialRateLimited(request))return json({ok:false,error:"Terlalu banyak pemeriksaan audio Archive. Coba lagi dalam satu menit."},429);
-    const original=archive?await resolveOpenTitleMedia(archive.source,{signal:request.signal}):null;
-    if(!original||(archive.direct&&!sameOpenArchiveAsset(parsed.href,original.mediaUrl)))return json({ok:false,error:"Audio LibriVox asli atau izin publiknya belum dapat dipastikan. Tidak ada unduhan dari sumber lain."},404);
+    let providerState="source-not-accepted";
+    const original=archive?await resolveOpenTitleMedia(archive.source,{signal:request.signal,onProviderState:state=>{providerState=state;}}):null;
+    if(!original||(archive.direct&&!sameOpenArchiveAsset(parsed.href,original.mediaUrl)))return json({ok:false,providerState:original?"original-mismatch":providerState,error:"Audio LibriVox asli atau izin publiknya belum dapat dipastikan. Tidak ada unduhan dari sumber lain."},404);
     const proxy=new URL("/api/social-file",request.url);
     proxy.searchParams.set("url",original.mediaUrl);
     proxy.searchParams.set("source",original.sourceUrl);
@@ -1962,18 +1963,16 @@ async function searchSocial(request,env={}){
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-  const archiveSelected=desiredMode==="audio"&&canonicalPlatform==="internetarchive";
-  const librivoxAll=desiredMode==="audio"&&platform==="all"&&/\blibrivox\b/i.test(query);
-  if(archiveSelected||librivoxAll){
+  // The dedicated source selector has its own budget. A slow Archive
+  // never delays ordinary all-platform search.
+  if(desiredMode==="audio"&&canonicalPlatform==="internetarchive"){
     let providerState="unavailable";
-    const permitted=await searchOpenTitleMedia(query,desiredMode,{signal:request.signal,dedicated:archiveSelected,onProviderState:state=>{providerState=state;}});
-    if(archiveSelected||permitted.length){
-      const results=permitted.map(({mediaUrl,bytes,...result})=>({...result,mediaMode:"audio",channel:"LibriVox",
-        searchOnly:true,downloadAuthorized:true,verified:false,searchProvider:"Internet Archive LibriVox"}));
-      return json({ok:true,platform,query,mediaType:desiredMode,results,candidateCount:results.length,
-        verifiedCount:0,searchOnlyCount:results.length,unavailableCount:0,searchScope:"librivox-open-original",
-        verification:"rights-on-search-bytes-on-selection",...(archiveSelected?{providerState}:{})});
-    }
+    const permitted=await searchOpenTitleMedia(query,desiredMode,{signal:request.signal,dedicated:true,onProviderState:state=>{providerState=state;}});
+    const results=permitted.map(({mediaUrl,bytes,...result})=>({...result,mediaMode:"audio",channel:"LibriVox",
+      searchOnly:true,downloadAuthorized:true,verified:false,searchProvider:"Internet Archive LibriVox"}));
+    return json({ok:true,platform,query,mediaType:desiredMode,results,candidateCount:results.length,
+      verifiedCount:0,searchOnlyCount:results.length,unavailableCount:0,searchScope:"librivox-open-original",
+      verification:"rights-on-search-bytes-on-selection",providerState});
   }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"

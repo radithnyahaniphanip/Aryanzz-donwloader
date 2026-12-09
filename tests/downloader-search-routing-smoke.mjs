@@ -62,6 +62,12 @@ assert.match(downloader,/checking=make\("progress",""\)/);
 assert.match(downloader,/progress\.removeAttribute\("aria-valuenow"\)/);
 assert.match(downloader,/progress\.hidden=true/);
 assert.match(downloader,/File diserahkan ke Chrome/);
+const encodingStart=downloader.indexOf("  async function convertYoutubeAudioStreamToMp3(");
+const encodingLoad=downloader.indexOf("await loadBrowserFfmpeg",encodingStart);
+const phaseSetup=downloader.slice(encodingStart,encodingLoad);
+assert.match(phaseSetup,/track\.classList\.add\("is-indeterminate"\)/);
+assert.match(phaseSetup,/track\.removeAttribute\("aria-valuenow"\)/);
+assert.match(phaseSetup,/File MP3 belum siap/);
 assert.match(downloader,/publicInfo,audioFormat,progressMeta,audioBitrate/);
 assert.ok(audio.includes("publicAudioUrl")&&audio.includes("audio/mpeg")&&!audio.includes("/api/scrapr/"));
 

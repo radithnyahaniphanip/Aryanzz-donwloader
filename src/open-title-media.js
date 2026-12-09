@@ -177,7 +177,7 @@ export function archiveMediaSource(raw) {
   }catch{return null;}
 }
 
-export async function resolveOpenTitleMedia(source, {fetcher=fetch,signal,fresh=false}={}) {
+export async function resolveOpenTitleMedia(source, {fetcher=fetch,signal,fresh=false,onProviderState=()=>{}}={}) {
   let url;
   try { url=new URL(source); } catch { return null; }
   if(url.origin!==archiveOrigin||url.username||url.password||url.search||url.hash||signal?.aborted)return null;
@@ -191,8 +191,10 @@ export async function resolveOpenTitleMedia(source, {fetcher=fetch,signal,fresh=
   try{
     const timeout=AbortSignal.timeout(4500);
     const requestSignal=signal?AbortSignal.any([timeout,signal]):timeout;
-    const meta=await boundedArchiveJson(new URL("/metadata/"+id,archiveOrigin),fetcher,requestSignal,metadataLimit);
+    let providerState="metadata-unavailable";
+    const meta=await boundedArchiveJson(new URL("/metadata/"+id,archiveOrigin),fetcher,requestSignal,metadataLimit,state=>{providerState="metadata-"+state;});
     const result=requestSignal.aborted?null:sourceFromItem(meta,id,[]);
+    onProviderState(result?"eligible":(meta?"metadata-no-eligible-original":providerState));
     if(useCache)rememberOriginal(result);
     return result;
   }catch{return null;}
