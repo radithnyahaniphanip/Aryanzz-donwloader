@@ -19,7 +19,8 @@ import java.util.Locale;
  *
  * Search is restricted to items that declare a Creative Commons or Public Domain
  * license URL. The original item page and license are retained for attribution.
- * This adapter does not download or redistribute audio files.
+ * This adapter only discovers streams. The separate offline cache accepts only the
+ * open licenses verified here and preserves the original attribution metadata.
  */
 public final class ArchiveSource {
     private static final String SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php";
@@ -53,15 +54,17 @@ public final class ArchiveSource {
             usedTerms++;
         }
         if (usedTerms == 0) return tracks;
-        String lucene = "mediatype:audio AND licenseurl:http* AND (" + termClauses + ")";
+        String lucene = "mediatype:audio AND licenseurl:http* AND NOT collection:librivox* AND NOT collection:audio_book* AND NOT collection:podcast* AND (" + termClauses + ")";
         StringBuilder address = new StringBuilder(SEARCH_ENDPOINT)
                 .append("?q=").append(encode(lucene))
                 .append("&fl%5B%5D=identifier")
                 .append("&fl%5B%5D=title")
                 .append("&fl%5B%5D=creator")
                 .append("&fl%5B%5D=licenseurl")
+                .append("&fl%5B%5D=collection")
+                .append("&fl%5B%5D=subject")
                 .append("&fl%5B%5D=access-restricted-item")
-                .append("&rows=").append(Math.min(30, safeLimit * 3))
+                .append("&rows=").append(Math.min(60, safeLimit * 6))
                 .append("&page=1&sort%5B%5D=downloads%20desc&output=json");
 
         JSONObject payload = new JSONObject(get(address.toString()));
@@ -77,8 +80,11 @@ public final class ArchiveSource {
             String licenseUrl = secureUrl(firstString(doc.opt("licenseurl")));
             String title = cleanText(doc.optString("title", ""));
             String creator = cleanText(firstString(doc.opt("creator")));
+            String collections = cleanText(allStrings(doc.opt("collection")));
+            String subjects = cleanText(allStrings(doc.opt("subject")));
             if (identifier.isEmpty() || title.isEmpty() || !isOpenLicense(licenseUrl)) continue;
             if (isTruthy(firstString(doc.opt("access-restricted-item")))) continue;
+            if (isSpokenWordItem(identifier, title, collections, subjects)) continue;
 
             try {
                 String filesAddress = METADATA_ENDPOINT + encodePathSegment(identifier)
@@ -113,7 +119,7 @@ public final class ArchiveSource {
                         "internet_archive",
                         sourceUrl,
                         durationMs,
-                        false,
+                        true,
                         "Internet Archive",
                         formatLicense(licenseUrl),
                         licenseUrl,
@@ -160,7 +166,7 @@ public final class ArchiveSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0 (read-only catalogue)");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0 (read-only catalogue)");
         try {
             int status = connection.getResponseCode();
             InputStream stream = status >= 200 && status < 300
@@ -194,6 +200,33 @@ public final class ArchiveSource {
             return array.length() == 0 ? "" : array.optString(0, "");
         }
         return String.valueOf(value);
+    }
+
+    private static String allStrings(Object value) {
+        if (value == null || value == JSONObject.NULL) return "";
+        if (value instanceof JSONArray) {
+            JSONArray array = (JSONArray) value;
+            List<String> values = new ArrayList<>();
+            for (int i = 0; i < array.length(); i++) {
+                String item = array.optString(i, "").trim();
+                if (!item.isEmpty()) values.add(item);
+            }
+            return String.join(" ", values);
+        }
+        return String.valueOf(value);
+    }
+
+    private static boolean isSpokenWordItem(String identifier, String title, String collection, String subject) {
+        String combined = (identifier + " " + title + " " + collection + " " + subject)
+                .toLowerCase(Locale.ROOT).replace('-', '_').replace(' ', '_');
+        return combined.contains("librivox")
+                || combined.contains("audio_book")
+                || combined.contains("audiobook")
+                || combined.contains("podcast")
+                || combined.contains("spoken_word")
+                || combined.contains("lecture")
+                || combined.contains("speech")
+                || combined.contains("talk_radio");
     }
 
     private static String cleanText(String value) {

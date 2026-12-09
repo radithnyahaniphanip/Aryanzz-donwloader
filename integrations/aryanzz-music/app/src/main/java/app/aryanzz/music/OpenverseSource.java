@@ -58,7 +58,7 @@ public final class OpenverseSource {
         connection.setReadTimeout(READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
+        connection.setRequestProperty("User-Agent", "Auralys/1.0");
 
         try {
             int status = connection.getResponseCode();
@@ -102,7 +102,7 @@ public final class OpenverseSource {
                         || !mediaUrl.startsWith("https://")
                         || !landingUrl.startsWith("https://")
                         || !licenseUrl.startsWith("https://")
-                        || licenseCode.isEmpty()) {
+                        || !isCommerciallyUsableLicense(licenseCode, licenseUrl)) {
                     continue;
                 }
 
@@ -111,13 +111,13 @@ public final class OpenverseSource {
                 String creator = item.optString("creator", "Unknown creator");
                 String provider = item.optString("provider",
                         item.optString("source", "Openverse"));
-                String artwork = item.optString("thumbnail", "");
+                String artwork = secureUrl(item.optString("thumbnail", ""));
                 long durationMs = Math.max(0L,
                         (long) (item.optDouble("duration", 0.0) * 1000.0));
 
                 tracks.add(new MusicTrack(
                         id, title, creator, "", artwork, mediaUrl,
-                        "openverse", landingUrl, durationMs, false,
+                        "openverse", landingUrl, durationMs, true,
                         provider, license, licenseUrl,
                         item.optString("attribution", "")
                 ));
@@ -125,6 +125,55 @@ public final class OpenverseSource {
             return tracks;
         } finally {
             connection.disconnect();
+        }
+    }
+
+    private static String secureUrl(String value) {
+        if (value == null) return "";
+        String clean = value.trim();
+        if (clean.startsWith("http://")) clean = "https://" + clean.substring(7);
+        try {
+            URL parsed = new URL(clean);
+            return "https".equalsIgnoreCase(parsed.getProtocol())
+                    && parsed.getHost() != null && !parsed.getHost().isEmpty()
+                    ? clean : "";
+        } catch (Exception ignored) {
+            return "";
+        }
+    }
+
+    private static boolean isCommerciallyUsableLicense(String code, String licenseUrl) {
+        String normalized = code == null ? "" : code.trim().toLowerCase(Locale.ROOT);
+        String normalizedUrl = licenseUrl == null
+                ? "" : licenseUrl.trim().toLowerCase(Locale.ROOT);
+
+        // Do not trust a permissive code when its URL points to an NC or ND license.
+        if (normalized.contains("nc") || normalized.contains("nd")
+                || normalizedUrl.contains("/by-nc")
+                || normalizedUrl.contains("/by-nd")
+                || !isCreativeCommonsLicenseUrl(normalizedUrl)) {
+            return false;
+        }
+
+        if ("cc0".equals(normalized)) {
+            return normalizedUrl.contains("/publicdomain/zero/");
+        }
+        if ("publicdomain".equals(normalized) || "public-domain".equals(normalized)) {
+            return normalizedUrl.contains("/publicdomain/mark/");
+        }
+        if ("by".equals(normalized)) {
+            return normalizedUrl.contains("/licenses/by/");
+        }
+        return "by-sa".equals(normalized) && normalizedUrl.contains("/licenses/by-sa/");
+    }
+
+    private static boolean isCreativeCommonsLicenseUrl(String value) {
+        try {
+            URL url = new URL(value);
+            return "https".equalsIgnoreCase(url.getProtocol())
+                    && "creativecommons.org".equalsIgnoreCase(url.getHost());
+        } catch (Exception ignored) {
+            return false;
         }
     }
 

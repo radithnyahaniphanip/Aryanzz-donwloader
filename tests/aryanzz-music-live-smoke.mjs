@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const base = "https://api.audius.co/v1";
-const appName = "ARYANZZMusic";
+const appName = "Auralys";
 
 async function requestWithRetry(url, options = {}) {
   let lastError;
@@ -32,12 +32,52 @@ const payload = await response.json();
 assert.ok(Array.isArray(payload.data), "Audius response must contain a data array");
 assert.ok(payload.data.length > 0, "Audius must return at least one trending track");
 
-const track = payload.data.find(item =>
+function appSearchQuery(title) {
+  return String(title || "").replace(/[^\p{L}\p{N} ]+/gu, " ")
+    .replace(/\s+/g, " ").trim() || "Audius music";
+}
+
+// Select a live track that the same title-only search used by Auralys can
+// rediscover. Trending IDs are not necessarily indexed by /tracks/search.
+let selected = null;
+const searchErrors = [];
+for (const candidate of payload.data.filter(item =>
   item && item.id &&
   item.is_streamable !== false &&
   item.isStreamable !== false
-);
-assert.ok(track, "Audius must return at least one streamable track");
+).slice(0, 8)) {
+  const searchQuery = appSearchQuery(candidate.title);
+  const searchUrl = new URL(base + "/tracks/search");
+  searchUrl.searchParams.set("query", searchQuery);
+  searchUrl.searchParams.set("limit", "100");
+  searchUrl.searchParams.set("sort_method", "relevant");
+  searchUrl.searchParams.set("app_name", appName);
+  try {
+    const searchResponse = await requestWithRetry(searchUrl.toString());
+    assert.equal(searchResponse.status, 200, "Audius search endpoint must return HTTP 200");
+    const searchPayload = await searchResponse.json();
+    const searchResults = Array.isArray(searchPayload.data) ? searchPayload.data : [];
+    const matchIndex = searchResults.findIndex(item =>
+      item && String(item.id) === String(candidate.id) &&
+      item.is_streamable !== false &&
+      item.isStreamable !== false
+    );
+    // The Android app probes only its first 12 Audius candidates for a
+    // verified playable URL. A fixture ranked lower can pass this API test
+    // yet never appear in the app's visible search results.
+    if (matchIndex >= 0 && matchIndex < 12) {
+      selected = { track: searchResults[matchIndex], searchQuery, searchRank: matchIndex + 1 };
+      break;
+    }
+  } catch (error) {
+    searchErrors.push(String(error));
+  }
+}
+assert.ok(selected,
+  "Audius trending must include a streamable track discoverable by the app's title search. "
+  + searchErrors.slice(-2).join(" | "));
+const track = selected.track;
+const searchQuery = selected.searchQuery;
 
 const streamUrl = new URL(base + "/tracks/" + encodeURIComponent(String(track.id)) + "/stream");
 streamUrl.searchParams.set("app_name", appName);
@@ -56,10 +96,14 @@ writeFileSync("build-artifacts/audius-stream-url.txt", streamUrl.toString() + "\
 writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
   id: String(track.id),
   title: String(track.title || "Untitled"),
-  artist: String(track.user?.name || track.user?.handle || "Unknown artist"),
+  artist: String(track.user?.name || track.user?.handle || track.artist || "Audius artist"),
+  searchQuery,
+  searchRank: selected.searchRank,
   streamUrl: streamUrl.toString()
 }, null, 2) + "\n");
 
 const title = String(track.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80);
-const artist = String(track.user?.name || track.user?.handle || "Unknown artist").replace(/[\r\n]/g, " ").slice(0, 60);
-console.log("PASS Audius live catalogue and stream:", title, "—", artist, "(HTTP " + streamResponse.status + ")");
+const artist = String(track.user?.name || track.user?.handle || track.artist || "Audius artist").replace(/[\r\n]/g, " ").slice(0, 60);
+console.log("PASS Audius live catalogue, in-app searchable track and stream:", title, "—", artist,
+  "(query:", searchQuery + ", app rank:", selected.searchRank,
+  ", HTTP " + streamResponse.status + ")");

@@ -25,12 +25,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * YouTube Music catalogue discovery adapter for ARYANZZ Music.
+ * YouTube Music metadata-only discovery adapter for Auralys.
  *
- * Search and browse metadata are best-effort because YouTube Music does not
- * provide a public Android streaming API for this integration. Playback is
- * routed to a visible official embedded player inside ARYANZZ; catalogue
- * metadata is never converted into an extracted audio stream.
+ * Search and browse metadata are best-effort. This class never creates a
+ * playable stream, opens a provider player, or extracts audio. YouTube Music
+ * results are not inserted into the native Media3 playback queue.
  */
 public final class YouTubeMusicSource {
     private static final String ORIGIN = "https://music.youtube.com";
@@ -62,7 +61,7 @@ public final class YouTubeMusicSource {
         return parseCatalog(response, Math.max(1, Math.min(limit, 50)));
     }
 
-    /** Open an album or playlist and return its playable track list. */
+    /** Read album or playlist catalogue metadata; returned tracks are discovery-only. */
     public static List<MusicTrack> getCollectionTracks(MusicCollection collection, int limit)
             throws Exception {
         if (collection == null || collection.browseId.isEmpty()) return new ArrayList<>();
@@ -84,6 +83,48 @@ public final class YouTubeMusicSource {
             tracks = searchSongs(collection.title, safeLimit);
         }
         return tracks;
+    }
+
+    /** Retrieve the watch-next tabs used to discover the Lyrics browse endpoint. */
+    public static JSONObject getNextResponse(String videoId) throws Exception {
+        if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
+            throw new IOException("Invalid YouTube video ID");
+        }
+        String visitor = getVisitorData();
+        JSONObject body = new JSONObject();
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", visitor));
+        body.put("videoId", videoId);
+        return postJson(ORIGIN + "/youtubei/v1/next?alt=json", body,
+                WEB_AGENT, "67", WEB_VERSION, visitor);
+    }
+
+    /** Fetch timed lyrics as the Android YouTube Music client, without playing audio. */
+    public static JSONObject getLyricsBrowseResponse(String browseId) throws Exception {
+        if (browseId == null || !browseId.startsWith("MPLYt")) {
+            throw new IOException("Invalid YouTube Music lyrics browse ID");
+        }
+        String visitor = getVisitorData();
+        String clientVersion = "8.25.52";
+        String userAgent = "com.google.android.apps.youtube.music/8.25.52 (Linux; U; Android 14) gzip";
+        JSONObject body = new JSONObject();
+        body.put("context", context("ANDROID_MUSIC", clientVersion, "ID", visitor,
+                "Android", "14", "Google", "Pixel 8", "34"));
+        body.put("browseId", browseId);
+        return postJson(ORIGIN + "/youtubei/v1/browse?alt=json", body,
+                userAgent, "21", clientVersion, visitor);
+    }
+
+    /** Fetch caption metadata for an exact YouTube Music video ID; this never requests audio. */
+    public static JSONObject getPlayerResponse(String videoId) throws Exception {
+        if (videoId == null || !videoId.matches("[A-Za-z0-9_-]{11}")) {
+            throw new IOException("Invalid YouTube video ID");
+        }
+        String visitor = getVisitorData();
+        JSONObject body = new JSONObject();
+        body.put("context", context("WEB_REMIX", WEB_VERSION, "ID", visitor));
+        body.put("videoId", videoId);
+        return postJson(ORIGIN + "/youtubei/v1/player?alt=json", body,
+                WEB_AGENT, "67", WEB_VERSION, visitor);
     }
 
     public static List<MusicTrack> searchSongs(String query, int limit) throws Exception {

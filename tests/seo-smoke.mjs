@@ -47,16 +47,16 @@ const homeDescription = meta(home, "description");
 assert.ok(homeDescription.length >= 120 && homeDescription.length <= 165, "Homepage meta description should be a useful search snippet");
 assert.ok(home.includes('class="ary-v1-hero-title"')&&home.includes("Semua berawal")&&home.includes("dari satu tautan"),"Homepage must display the approved V2 hero headline.");
 assert.ok(home.includes('href="/panduan"'), "Homepage should link to the general guide");
-assert.ok(home.includes('href="/youtube-app.html"') && home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>"), "Homepage must link directly to the public Music landing page.");
+assert.ok(home.includes('href="/youtube-app.html"') && home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>Auralys Music</b>"), "Homepage must link directly to the public Music landing page.");
 assert.ok(meta(youtubeApp, "robots").includes("noindex,nofollow")
   && canonical(youtubeApp) === ""
-  && title(youtubeApp) === "ARYANZZ Music — Dalam Perbaikan"
-  && youtubeApp.includes("<h1>ARYANZZ Music</h1>")
-  && youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+  && title(youtubeApp) === "Auralys — Private Preview"
+  && youtubeApp.includes("<h1>Dengarkan musik.</h1>")
+  && youtubeApp.includes('id="musicSearch"') && youtubeApp.includes('id="musicResults"') && youtubeApp.includes('id="musicAudio"')
   && !youtubeApp.includes("downloadButton")
   && !youtubeApp.includes("/api/tube/apk")
   && !youtubeApp.includes("github.com"),
-  "Music landing must remain a noindex maintenance notice without a public APK route.");
+  "Music landing must remain a noindex private player preview without a public APK route.");
 
 for (const path of ["/download-video", "/download-mp3", "/download-gambar"]) {
   assert.ok(home.includes('href="' + path + '"'), "Homepage should link to " + path);
@@ -124,23 +124,27 @@ assert.ok(robots.includes("Disallow: /api/"));
 assert.ok(robots.includes("Disallow: /youtube-app") && robots.includes("Disallow: /youtube-app.html"));
 assert.ok(robots.includes("Sitemap: " + ORIGIN + "/sitemap.xml"));
 
-assert.equal(canonical(youtubeApp), "", "Private Music maintenance page must not advertise a public canonical URL");
-assert.match(title(youtubeApp), /ARYANZZ Music/i);
+assert.equal(canonical(youtubeApp), "", "Private Music preview page must not advertise a public canonical URL");
+assert.match(title(youtubeApp), /Auralys/i);
 assert.equal((youtubeApp.match(/<h1\b/gi) ?? []).length, 1, "Music landing page must have one primary heading");
-assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>ARYANZZ Music</b>") && home.includes('href="/youtube-app.html"') && home.includes("Aplikasi musik · sedang disempurnakan"), "Homepage must label Music as under development.");
+assert.ok(home.includes('id="aryanzzMusicShortcut"') && home.includes("<b>Auralys Music</b>") && home.includes('href="/youtube-app.html"') && home.includes("Aplikasi musik · sedang disempurnakan"), "Homepage must label Music as under development.");
 assert.ok(!home.includes('<dialog id="aryanzzMusicDialog"'), "The obsolete Music maintenance dialog must be removed.");
-assert.ok(youtubeApp.includes("Lagi dalam tahap perbaikan dan penyempurnaan.") && !youtubeApp.includes('id="downloadButton"'), "Music page must not advertise an APK while development is ongoing.");
-assert.ok(serviceWorker.includes("/youtube-app.html?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__"), "PWA shell must cache the public Music landing and privacy policy.");
+assert.ok(youtubeApp.includes('id="musicAudio"') && !youtubeApp.includes('id="downloadButton"'), "Music page must provide its private player preview without advertising an APK.");
+assert.ok(serviceWorker.includes("/youtube-app.html?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-web.css?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-web.js?v=__ARYANZZ_VERSION__") && serviceWorker.includes("/aryanzz-music-privacy.html?v=__ARYANZZ_VERSION__"), "PWA shell must cache the public Music landing and privacy policy.");
 assert.ok(youtubePrivacy.includes("youtube.readonly"), "ARYANZZ Tube privacy policy must disclose its limited YouTube account scope");
 assert.ok(/tidak meminta izin kamera, mikrofon, kontak, lokasi/i.test(youtubePrivacy), "ARYANZZ Tube privacy policy must disclose sensitive permissions it does not request");
 assert.ok(youtubePrivacy.includes("bingkai avatar") && youtubePrivacy.includes("Catatan pribadi"), "ARYANZZ Tube privacy policy must describe device-side personalization data");
 assert.ok(youtubePrivacy.includes("Iklan YouTube dapat ditampilkan oleh pemutar resmi"), "ARYANZZ Tube privacy policy must be transparent that official YouTube ads may appear");
 assert.ok(youtubePrivacy.includes('href="/">'), "ARYANZZ Tube privacy policy must return to the main ARYANZZ site, not a public app page");
 assert.ok(!youtubeApp.includes("LibreTube") && !youtubeApp.includes("f-droid.org"), "ARYANZZ Music page must not advertise a third-party APK");
-assert.match(title(musicPrivacy), /Kebijakan Privasi · ARYANZZ Music/i);
+assert.match(title(musicPrivacy), /Kebijakan Privasi · Auralys Music/i);
 assert.equal((musicPrivacy.match(/<h1\b/gi) ?? []).length, 1, "Music privacy policy must have one primary heading");
 assert.ok(musicPrivacy.includes("LRCLIB") && musicPrivacy.includes("Audius") && musicPrivacy.includes("Openverse"));
-assert.ok(musicPrivacy.includes("tidak meminta izin kamera, mikrofon, kontak, lokasi"));
+assert.ok(musicPrivacy.includes("tidak meminta izin kamera, kontak, lokasi")
+  && musicPrivacy.includes("RECORD_AUDIO")
+  && musicPrivacy.includes("maksimum 12 detik")
+  && musicPrivacy.includes("tidak direkam terus-menerus"),
+  "Music privacy policy must disclose the narrowly scoped, opt-in microphone permission.");
 assert.ok(musicPrivacy.includes("tidak mengunggah file audio lokal"));
 assert.ok(youtubeApp.includes('href="/aryanzz-music-privacy.html"'), "Music landing page must link to its privacy policy.");
 assert.equal(manifest.lang, "id-ID");
@@ -171,4 +175,4 @@ for (const [name, content] of [["homepage",home],["guide",guide],["video page",v
   assert.ok(!content.includes(OLD_ORIGIN), name + " must not advertise the retired production origin");
 }
 
-console.log("SEO smoke test passed: public homepage and media pages, ARYANZZ Music landing/privacy pages, legacy privacy page, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");
+console.log("SEO smoke test passed: public homepage and media pages, Auralys landing/privacy pages, legacy privacy page, canonical metadata, structured data, internal links, XML/text sitemap, robots, manifest, and PWA shell.");

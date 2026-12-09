@@ -127,6 +127,7 @@ assert.ok(providerDownload.includes('if(mode==="audio"&&requestedAudioFormat==="
   "Social-provider native MP3 must not bypass an explicit bitrate conversion");
 assert.ok(downloaderSource.includes('directMedia?"Unduh file asli"'),
   "Direct-file UI must still offer the original file rather than silently re-encoding");
+assert.ok(downloaderSource.includes("info.serverMp3Bitrates") && downloaderSource.includes("[128,192,256]") && downloaderSource.includes("supportedServerBitrates.has(Number(value))"), "MP3 bitrate choices follow actual backend capabilities and safely default to 128/192/256 for older backends");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");
 
 const earlyInspect = home.match(/<script id="aryanzzEarlyAnalyze">([\s\S]*?)<\/script>/);

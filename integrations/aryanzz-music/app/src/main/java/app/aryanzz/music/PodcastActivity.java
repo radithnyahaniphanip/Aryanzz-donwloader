@@ -1,0 +1,412 @@
+package app.aryanzz.music;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.core.content.ContextCompat;
+import androidx.media3.session.MediaController;
+import androidx.media3.session.SessionToken;
+
+import com.google.common.util.concurrent.ListenableFuture;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public final class PodcastActivity extends Activity {
+    private static final int BG = Color.rgb(25, 24, 22);
+    private static final int PANEL = Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = Color.rgb(49, 44, 39);
+    private static final int TEXT = Color.rgb(244, 237, 226);
+    private static final int MUTED = Color.rgb(151, 143, 132);
+    private static final int ACCENT = Color.rgb(207, 107, 68);
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final Map<String, PodcastFeedParser.Feed> cache = new ConcurrentHashMap<>();
+    private LinearLayout content;
+    private TextView status;
+    private MediaController controller;
+    private ListenableFuture<MediaController> controllerFuture;
+    private int generation = 0;
+
+    private static final class FeedResult {
+        final String url;
+        final PodcastFeedParser.Feed feed;
+        final String error;
+        FeedResult(String url, PodcastFeedParser.Feed feed, String error) {
+            this.url = url;
+            this.feed = feed;
+            this.error = error;
+        }
+    }
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(18), dp(16), dp(18), dp(12));
+
+        LinearLayout header = new LinearLayout(this);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = label("‹", 30, TEXT, false);
+        back.setGravity(Gravity.CENTER);
+        back.setContentDescription("Kembali");
+        header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(44)));
+        back.setOnClickListener(v -> finish());
+        TextView title = label("Podcast", 25, TEXT, true);
+        title.setTypeface(Typeface.create("serif", Typeface.BOLD));
+        header.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
+        root.addView(header);
+
+        LinearLayout actions = new LinearLayout(this);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView add = button("＋ Tambah RSS/Atom", ACCENT, Color.rgb(25, 21, 18));
+        TextView refresh = button("Segarkan", PANEL_ALT, TEXT);
+        actions.addView(add, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        LinearLayout.LayoutParams refreshParams = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        refreshParams.setMargins(dp(8), 0, 0, 0);
+        actions.addView(refresh, refreshParams);
+        LinearLayout.LayoutParams actionsParams = new LinearLayout.LayoutParams(-1, -2);
+        actionsParams.setMargins(0, dp(12), 0, dp(8));
+        root.addView(actions, actionsParams);
+        add.setOnClickListener(v -> showAddFeedDialog());
+        refresh.setOnClickListener(v -> {
+            cache.clear();
+            refreshFeeds();
+        });
+
+        status = label("Podcast RSS/Atom · stream HTTPS langsung", 11, MUTED, false);
+        status.setPadding(dp(2), dp(4), dp(2), dp(10));
+        root.addView(status);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll.addView(content);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        setContentView(root);
+
+        connectPlayback();
+        refreshFeeds();
+    }
+
+    private void connectPlayback() {
+        SessionToken token = new SessionToken(this,
+                new ComponentName(this, MusicPlaybackService.class));
+        controllerFuture = new MediaController.Builder(this, token).buildAsync();
+        controllerFuture.addListener(() -> {
+            try {
+                MediaController connected = controllerFuture.get();
+                if (isFinishing() || isDestroyed()) connected.release();
+                else controller = connected;
+            } catch (Exception error) {
+                main.post(() -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Toast.makeText(this, "Koneksi pemutar belum siap.", Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        }, ContextCompat.getMainExecutor(this));
+    }
+
+    private void showAddFeedDialog() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("https://contoh.com/podcast.xml");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        input.setTextColor(TEXT);
+        input.setHintTextColor(MUTED);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle("Tambah podcast")
+                .setMessage("Masukkan URL feed RSS 2.0 atau Atom. Feed dan stream episode harus menggunakan HTTPS.")
+                .setView(input)
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Tambahkan", null)
+                .create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    String url = input.getText() == null ? "" : input.getText().toString().trim();
+                    if (!PodcastSource.isValidFeedUrl(url)) {
+                        input.setError("Gunakan URL HTTPS yang valid.");
+                        return;
+                    }
+                    dialog.dismiss();
+                    addFeed(url);
+                }));
+        dialog.show();
+    }
+
+    private void addFeed(String url) {
+        status.setText("Memeriksa feed podcast…");
+        io.execute(() -> {
+            try {
+                PodcastFeedParser.Feed feed = PodcastSource.fetch(url);
+                boolean added = PodcastStore.add(getApplicationContext(), feed.url);
+                if (added) cache.put(feed.url, feed);
+                main.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (!added) {
+                        Toast.makeText(this, "Feed sudah ditambahkan atau batas 100 feed tercapai.", Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(this, "Podcast ditambahkan: " + feed.title, Toast.LENGTH_SHORT).show();
+                    }
+                    refreshFeeds();
+                });
+            } catch (Exception error) {
+                main.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    status.setText("Feed gagal dimuat.");
+                    Toast.makeText(this, error.getMessage() == null
+                            ? "Feed podcast tidak dapat dibuka." : error.getMessage(), Toast.LENGTH_LONG).show();
+                });
+            }
+        });
+    }
+
+    private void refreshFeeds() {
+        final int request = ++generation;
+        List<String> urls = PodcastStore.load(this);
+        content.removeAllViews();
+        if (urls.isEmpty()) {
+            status.setText("Belum ada langganan podcast.");
+            content.addView(emptyCard("Tambahkan URL RSS/Atom HTTPS untuk melihat episode podcast."));
+            return;
+        }
+        status.setText("Memuat " + urls.size() + " feed podcast…");
+        io.execute(() -> {
+            ArrayList<FeedResult> results = new ArrayList<>();
+            for (String url : urls) {
+                try {
+                    PodcastFeedParser.Feed feed = cache.get(url);
+                    if (feed == null) {
+                        feed = PodcastSource.fetch(url);
+                        cache.put(url, feed);
+                    }
+                    results.add(new FeedResult(url, feed, ""));
+                } catch (Exception error) {
+                    results.add(new FeedResult(url, null,
+                            error.getMessage() == null ? "Feed tidak dapat dibuka." : error.getMessage()));
+                }
+            }
+            main.post(() -> {
+                if (request != generation || isFinishing() || isDestroyed()) return;
+                content.removeAllViews();
+                int loaded = 0;
+                for (FeedResult result : results) {
+                    if (result.feed != null) loaded++;
+                    renderFeed(result);
+                }
+                status.setText(loaded + " dari " + results.size() + " feed berhasil dimuat.");
+            });
+        });
+    }
+
+    private void renderFeed(FeedResult result) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(13), dp(14), dp(12));
+        card.setBackground(surface(PANEL, 18));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.setMargins(0, 0, 0, dp(12));
+        content.addView(card, cardParams);
+
+        LinearLayout heading = new LinearLayout(this);
+        heading.setGravity(Gravity.CENTER_VERTICAL);
+        String feedTitle = result.feed == null ? result.url : result.feed.title;
+        TextView name = label(feedTitle, 16, TEXT, true);
+        name.setMaxLines(2);
+        heading.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView remove = button("Hapus", PANEL_ALT, TEXT);
+        heading.addView(remove, new LinearLayout.LayoutParams(-2, dp(34)));
+        remove.setOnClickListener(v -> confirmRemove(result.url, feedTitle));
+        card.addView(heading);
+
+        if (result.feed == null) {
+            TextView error = label(result.error, 11, MUTED, false);
+            error.setPadding(0, dp(8), 0, 0);
+            card.addView(error);
+            return;
+        }
+
+        if (!result.feed.description.isEmpty()) {
+            TextView description = label(result.feed.description, 11, MUTED, false);
+            description.setMaxLines(3);
+            description.setPadding(0, dp(5), 0, dp(7));
+            card.addView(description);
+        }
+        if (result.feed.episodes.isEmpty()) {
+            card.addView(label("Belum ada episode dengan enclosure audio HTTPS yang didukung.", 11, MUTED, false));
+            return;
+        }
+        for (PodcastFeedParser.Episode episode : result.feed.episodes) {
+            card.addView(episodeRow(result.feed, episode));
+        }
+    }
+
+    private LinearLayout episodeRow(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode) {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(9), 0, dp(7));
+
+        LinearLayout metadata = new LinearLayout(this);
+        metadata.setOrientation(LinearLayout.VERTICAL);
+        TextView title = label(episode.title, 13, TEXT, true);
+        title.setMaxLines(2);
+        metadata.addView(title);
+        String detail = episode.author.isEmpty() ? feed.title : episode.author;
+        if (!episode.publishedAt.isEmpty()) detail += " · " + episode.publishedAt;
+        if (episode.durationMs > 0L) detail += " · " + formatDuration(episode.durationMs);
+        TextView subtitle = label(detail, 10, MUTED, false);
+        subtitle.setMaxLines(2);
+        metadata.addView(subtitle);
+        row.addView(metadata, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        TextView play = button("Putar", ACCENT, Color.rgb(25, 21, 18));
+        play.setContentDescription("Putar episode " + episode.title);
+        row.addView(play, new LinearLayout.LayoutParams(-2, dp(36)));
+        play.setOnClickListener(v -> playEpisode(feed, episode));
+
+        TextView queue = button("＋", PANEL_ALT, TEXT);
+        queue.setContentDescription("Tambahkan episode ke antrean");
+        LinearLayout.LayoutParams queueParams = new LinearLayout.LayoutParams(dp(38), dp(36));
+        queueParams.setMargins(dp(6), 0, 0, 0);
+        row.addView(queue, queueParams);
+        queue.setOnClickListener(v -> queueEpisode(feed, episode));
+        return row;
+    }
+
+    private void playEpisode(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode) {
+        if (controller == null) {
+            Toast.makeText(this, "Pemutar sedang disiapkan. Coba lagi sebentar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            MusicTrack track = PodcastSource.toTrack(feed, episode);
+            PodcastStore.rememberTrack(getApplicationContext(), track);
+            controller.setMediaItem(track.toMediaItem());
+            controller.prepare();
+            controller.play();
+            Toast.makeText(this, "Memutar " + episode.title, Toast.LENGTH_SHORT).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "Episode tidak dapat diputar: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void queueEpisode(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode) {
+        if (controller == null) {
+            Toast.makeText(this, "Pemutar sedang disiapkan. Coba lagi sebentar.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            boolean empty = controller.getMediaItemCount() == 0;
+            MusicTrack track = PodcastSource.toTrack(feed, episode);
+            PodcastStore.rememberTrack(getApplicationContext(), track);
+            controller.addMediaItem(track.toMediaItem());
+            if (empty) {
+                controller.prepare();
+                controller.play();
+            }
+            Toast.makeText(this, "Episode ditambahkan ke antrean.", Toast.LENGTH_SHORT).show();
+        } catch (Exception error) {
+            Toast.makeText(this, "Episode tidak dapat ditambahkan: " + error.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void confirmRemove(String url, String title) {
+        new AlertDialog.Builder(this)
+                .setTitle("Hapus langganan?")
+                .setMessage("Hapus " + title + " dari daftar podcast? File audio tidak diunduh atau dihapus.")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Hapus", (dialog, which) -> {
+                    PodcastStore.remove(getApplicationContext(), url);
+                    cache.remove(url);
+                    refreshFeeds();
+                })
+                .show();
+    }
+
+    private LinearLayout emptyCard(String message) {
+        LinearLayout card = new LinearLayout(this);
+        card.setPadding(dp(16), dp(18), dp(16), dp(18));
+        card.setBackground(surface(PANEL, 18));
+        card.addView(label(message, 12, MUTED, false));
+        return card;
+    }
+
+    private TextView label(String value, float size, int color, boolean bold) {
+        TextView view = new TextView(this);
+        view.setText(value == null ? "" : value);
+        view.setTextSize(size);
+        view.setTextColor(color);
+        if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return view;
+    }
+
+    private TextView button(String value, int color, int textColor) {
+        TextView view = label(value, 11, textColor, true);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(11), 0, dp(11), 0);
+        view.setBackground(surface(color, 13));
+        view.setFocusable(true);
+        return view;
+    }
+
+    private GradientDrawable surface(int color, int radius) {
+        GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radius));
+        drawable.setStroke(dp(1), Color.rgb(66, 58, 50));
+        return drawable;
+    }
+
+    private int dp(int value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    private String formatDuration(long durationMs) {
+        long seconds = durationMs / 1000L;
+        long hours = seconds / 3600L;
+        long minutes = (seconds % 3600L) / 60L;
+        long remaining = seconds % 60L;
+        if (hours > 0L) return hours + "j " + minutes + "m";
+        return minutes + "m " + remaining + "d";
+    }
+
+    @Override
+    protected void onDestroy() {
+        generation++;
+        io.shutdownNow();
+        if (controller != null) {
+            controller.release();
+            controller = null;
+        } else if (controllerFuture != null) {
+            controllerFuture.cancel(false);
+        }
+        super.onDestroy();
+    }
+}

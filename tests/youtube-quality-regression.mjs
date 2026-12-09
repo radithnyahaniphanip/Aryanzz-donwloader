@@ -148,4 +148,8 @@ assert.equal((await inspect(sample,0,1080)).dimensions.height,1080,
 await assert.rejects(inspect(sample,0,2160),/Resolusi file MP4 sesungguhnya/,
   "An actual 1080p file must not be delivered under a 4K label");
 
+assert.ok(downloader.includes('const serverVerificationBlocked=info.serverMp4Code==="YOUTUBE_SERVER_VERIFICATION_REQUIRED"&&!hasServerMp4;'), "A YouTube server-verification block must be distinguished from a working MP4 provider.");
+assert.ok(downloader.includes('serverVerificationBlocked||(!info.providerReady&&!hasServerMp4)?"youtube-provider-state is-offline":"youtube-provider-state"'), "A blocked YouTube MP4 path must display a warning state even if the separate MP3 health endpoint responds.");
+assert.ok(downloader.includes("Pemeriksaan kesehatan jalur MP3 merespons; file tetap harus diverifikasi saat diproses."), "An MP3 health check must not be described as proof that a full MP3 file can be generated.");
+
 console.log("YouTube Live URL/state detection, bounded provider failover, exact-resolution bitrate ranking, 8K, adaptive mux and archive monitoring regression tests passed.");

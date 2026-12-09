@@ -8,6 +8,8 @@ import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
+import { handleMusicAiLyrics } from "./music-ai-lyrics.js";
+import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
@@ -18,6 +20,7 @@ import {scraprBridgeConfigured,scraprBridgeStatus,scraprBridgeCatalog,scraprMeth
 import {scraprYoutubeInfo,handleScraprYoutubeRoute} from "./scrapr-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
+const MUSIC_AI_LYRICS_MAX_BODY_BYTES = 600 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
 const MUSIC_RELEASE_MANIFEST_CACHE_TTL = 60;
 const DEFAULT_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev";
@@ -6546,6 +6549,8 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/donghua/"))return handleDonghuaApi(request,env);
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
+  if(url.pathname==="/api/music/lyrics-ai")return handleMusicAiLyrics(request,env);
+  if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
   if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
     const primary=await playlistApi(request,env);
@@ -6778,6 +6783,7 @@ const SECURITY_LIMITS=[
   {match:/^\/api\/open-video\/search$/,limit:30},
   {match:/^\/api\/open-audio\/file$/,limit:6},
   {match:/^\/api\/open-audio\/search$/,limit:30},
+  {match:/^\/api\/music\/lyrics-ai$/,limit:8},
   {match:/^\/api\/(?:social\/search|social\/image-search|image\/search|search)$/,limit:30},
   {match:/^\/api\/(?:social-file|image\/file|social-image-file|direct-file)$/,limit:90},
   {match:/^\/api\//,limit:90}
@@ -6845,21 +6851,60 @@ async function securityFetch(request,env){
       });
       return securityHeaders(new Response(null,{status:204,headers}),requestId);
     }
+    const isMusicAiLyrics = url.pathname==="/api/music/lyrics-ai";
     if(request.method==="POST"){
-      const contentType=(request.headers.get("content-type")||"").toLowerCase();
-      if(contentType&&!(/^(application\/json|application\/octet-stream|multipart\/form-data)(?:;|$)/.test(contentType))){
+      const contentType=(request.headers.get("content-type")||"").trim().toLowerCase();
+      const mediaType=contentType.split(";")[0].trim();
+      const acceptedGeneral=new Set(["application/json","application/octet-stream","multipart/form-data"]);
+      const acceptedMusicAi=new Set(["audio/wav","audio/x-wav","application/octet-stream"]);
+      if(isMusicAiLyrics?!acceptedMusicAi.has(mediaType):(mediaType&&!acceptedGeneral.has(mediaType))){
         return securityError("Jenis konten permintaan tidak diizinkan.",415,requestId);
       }
       const length=Number(request.headers.get("content-length")||0);
-      const maxBytes=contentType.startsWith("application/json")?2*1024*1024:105*1024*1024;
+      const maxBytes=isMusicAiLyrics?MUSIC_AI_LYRICS_MAX_BODY_BYTES:(mediaType==="application/json"?2*1024*1024:105*1024*1024);
       if(Number.isFinite(length)&&length>maxBytes){
         SECURITY_EVENTS.oversizedRequest++;
-        return securityError("Ukuran permintaan melebihi batas keamanan.",413,requestId);
+        return securityError(isMusicAiLyrics?"Cuplikan audio melebihi batas 600 KB.":"Ukuran permintaan melebihi batas keamanan.",413,requestId);
       }
     }
     if(securityRateLimit(request,url)){
       SECURITY_EVENTS.rateLimited++;
       return securityError("Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.",429,requestId);
+    }
+    if(isMusicAiLyrics&&request.method==="POST"){
+      let reader=null;
+      try{
+        reader=request.body?.getReader();
+        if(!reader)return securityError("Cuplikan audio tidak ditemukan.",400,requestId);
+        const chunks=[];
+        let total=0;
+        while(true){
+          const {done,value}=await reader.read();
+          if(done)break;
+          total+=value.byteLength;
+          if(total>MUSIC_AI_LYRICS_MAX_BODY_BYTES){
+            await reader.cancel().catch(()=>{});
+            SECURITY_EVENTS.oversizedRequest++;
+            return securityError("Cuplikan audio melebihi batas 600 KB.",413,requestId);
+          }
+          chunks.push(value);
+        }
+        const body=new Uint8Array(total);
+        let offset=0;
+        for(const chunk of chunks){body.set(chunk,offset);offset+=chunk.byteLength;}
+        const headers=new Headers(request.headers);
+        headers.delete("content-length");
+        request=new Request(request.url,{
+          method:request.method,
+          headers,
+          body,
+          redirect:request.redirect,
+          signal:request.signal
+        });
+      }catch(error){
+        if(reader)await reader.cancel().catch(()=>{});
+        return securityError("Cuplikan audio gagal divalidasi.",400,requestId);
+      }
     }
   }
   try{

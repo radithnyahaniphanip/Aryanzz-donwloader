@@ -17,6 +17,9 @@ assert.equal(youtubeVideoId("http://localhost/watch?v="+videoId),"");
 const dockerfile=await readFile(new URL("../integrations/scrapr-bridge/Dockerfile",import.meta.url),"utf8");
 const mp4Source=await readFile(new URL("../integrations/scrapr-bridge/youtube-mp4.cjs",import.meta.url),"utf8");
 const audioSource=await readFile(new URL("../integrations/scrapr-bridge/youtube-audio.cjs",import.meta.url),"utf8");
+const releaseWorkflow=await readFile(new URL("../.github/workflows/deploy-cloudflare.yml",import.meta.url),"utf8");
+assert.match(releaseWorkflow,/name: Verify live Railway MP4 and MP3 transfers \(required release gate\)[\s\S]*?if: always\(\) && \(\(github\.event_name == 'push' && github\.ref == 'refs\/heads\/main'\) \|\| github\.event_name == 'workflow_dispatch'\)/,
+  "The live production Railway transfer gate must run for production releases or explicit manual dispatch, not every PR.");
 assert.match(dockerfile,/yt-dlp-ejs/);
 assert.match(mp4Source,/--js-runtimes","node/);
 assert.match(audioSource,/--js-runtimes","node/);
@@ -26,10 +29,13 @@ const with180={height:180,ext:"webm",format_id:"source-180",vcodec:"vp9",acodec:
 assert.deepEqual(actualHeights({formats:[only360]}),[360],"Do not invent 180p when the source only has 360p");
 assert.deepEqual(actualHeights({formats:[with180]}),[],"Video-only 180p still needs an audio stream");
 assert.deepEqual(actualHeights({formats:[with180,only360]}),[180,360],"Expose 180p only from real source formats");
+assert.match(audioSource,/const RATES=new Set\(\[128,192,256,320\]\)/);
+assert.match(audioSource,/bitrates:\[\.\.\.RATES\]\.sort/);
 
 
 const originalFetch=globalThis.fetch;
 let calls=[];
+let mockAudioBitrates=[128,192,256,320];
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));
   const headers=new Headers(init.headers||{});
@@ -38,7 +44,9 @@ globalThis.fetch=async(input,init={})=>{
     return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[180,360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/audio/health"){
-    return new Response(JSON.stringify({ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65}),{status:200,headers:{"content-type":"application/json"}});
+    const health={ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65};
+    if(Array.isArray(mockAudioBitrates))health.bitrates=mockAudioBitrates;
+    return new Response(JSON.stringify(health),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/mp4/jobs"&&init.method==="POST"){
     return new Response(JSON.stringify({ok:true,id:jobId,status:"processing",progress:0,fileReady:false}),{status:202,headers:{"content-type":"application/json"}});
@@ -67,6 +75,7 @@ try {
   assert.equal(info.providerReady,true);
   assert.deepEqual(info.serverMp4Heights,[180,360,720]);
   assert.equal(info.serverMp3Available,true);
+  assert.deepEqual(info.serverMp3Bitrates,[128,192,256,320]);
   assert.ok(info.formats.some(item=>item.mode==="video"&&item.height===720&&item.ext==="mp4"));
   assert.ok(info.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"));
   assert.ok(calls.every(call=>call.authorization==="Bearer "+env.SCRAPR_BRIDGE_TOKEN));
@@ -127,6 +136,12 @@ try {
   const workerData=await workerInfo.json();
   assert.equal(workerData.providerName,"Self-hosted yt-dlp");
   assert.equal(workerData.serverMp3Available,true);
+  assert.deepEqual(workerData.serverMp3Bitrates,[128,192,256,320]);
+
+  // Older live bridges do not advertise bitrates; never expose 320 kbps to them.
+  mockAudioBitrates=null;
+  const legacyInfo=await scraprYoutubeInfo("https://www.youtube.com/watch?v="+videoId,env);
+  assert.deepEqual(legacyInfo.serverMp3Bitrates,[128,192,256]);
 } finally {
   globalThis.fetch=originalFetch;
 }

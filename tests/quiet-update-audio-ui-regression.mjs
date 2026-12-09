@@ -18,20 +18,20 @@ const musicMaintenanceJs=read("public/aryanzz-music-maintenance.js");
 const musicMaintenanceCss=read("public/aryanzz-music-maintenance.css");
 assert.ok(home.includes('href="/youtube-app.html"')
  && home.includes('id="aryanzzMusicShortcut"')
- && home.includes("<b>ARYANZZ Music</b>")
+ && home.includes("<b>Auralys Music</b>")
  && home.includes("Aplikasi musik · sedang disempurnakan")
  && !home.includes('<dialog id="aryanzzMusicDialog"')
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
  "The homepage must identify ARYANZZ Music as under development and avoid obsolete app shortcuts");
 assert.ok(tubeLanding.includes('<meta name="robots" content="noindex,nofollow">')
- && tubeLanding.includes("<title>ARYANZZ Music — Dalam Perbaikan</title>")
- && tubeLanding.includes("<h1>ARYANZZ Music</h1>")
- && tubeLanding.includes("Lagi dalam tahap perbaikan dan penyempurnaan.")
+ && tubeLanding.includes("<title>Auralys — Private Preview</title>")
+ && tubeLanding.includes("<h1>Dengarkan musik.</h1>")
+ && tubeLanding.includes('id="musicSearch"') && tubeLanding.includes('id="musicAudio"')
  && !tubeLanding.includes("downloadButton")
  && !tubeLanding.includes("/api/tube/apk")
  && !tubeLanding.includes("github.com"),
- "The Music landing page must remain maintenance-only without a public APK action");
+ "The Music landing page must remain a private player preview without a public APK action");
 
 
 assert.ok(updates.includes("async function releaseDetailsForVersion(version)"),"Update availability includes a change summary");
@@ -57,4 +57,4 @@ assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are
 assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
 assert.ok(audioCss.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width mobile-friendly layout");
 
-console.log("ARYANZZ quiet updates, Music maintenance dialog, inline audio playback and MP3 download regression checks PASS");
+console.log("ARYANZZ quiet updates, private Music player preview, inline audio playback and MP3 download regression checks PASS");

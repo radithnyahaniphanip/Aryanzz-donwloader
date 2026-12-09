@@ -1,0 +1,280 @@
+package app.aryanzz.music;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+
+import androidx.core.content.FileProvider;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+import java.util.HashSet;
+import java.util.Set;
+
+public final class MusicUpdateManager {
+    private static final String RELEASES_API =
+            "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases?per_page=20";
+    private static final String TAG_PREFIX = "aryanzz-music-";
+    private static final String APK_NAME = "aryanzz-music.apk";
+    private static final String MANIFEST_NAME = "aryanzz-music-update.json";
+    private static final int MAX_MANIFEST_BYTES = 64 * 1024;
+    private static final int MAX_RELEASES_BYTES = 2 * 1024 * 1024;
+    private static final long MAX_APK_BYTES = 120L * 1024L * 1024L;
+
+    private MusicUpdateManager() {}
+
+    public static final class UpdateInfo {
+        public final int versionCode;
+        public final String versionName;
+        public final String apkUrl;
+        public final String sha256;
+        public final String releaseNotes;
+        public final String tag;
+
+        UpdateInfo(int versionCode, String versionName, String apkUrl,
+                   String sha256, String releaseNotes, String tag) {
+            this.versionCode = versionCode;
+            this.versionName = versionName;
+            this.apkUrl = apkUrl;
+            this.sha256 = sha256;
+            this.releaseNotes = releaseNotes;
+            this.tag = tag;
+        }
+    }
+
+    public static UpdateInfo checkForUpdate() throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setRequestProperty("Accept", "application/vnd.github+json");
+        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
+        try {
+            int status = connection.getResponseCode();
+            if (status != 200) {
+                throw new IOException("Server pembaruan merespons HTTP " + status + ".");
+            }
+            JSONArray releases = new JSONArray(readLimited(
+                    connection.getInputStream(), MAX_RELEASES_BYTES));
+            UpdateInfo best = null;
+            Exception manifestFailure = null;
+            for (int i = 0; i < releases.length(); i++) {
+                JSONObject release = releases.optJSONObject(i);
+                if (release == null || release.optBoolean("draft", true)
+                        || release.optBoolean("prerelease", true)) continue;
+                String tag = release.optString("tag_name", "");
+                if (!tag.startsWith(TAG_PREFIX)) continue;
+                JSONArray assets = release.optJSONArray("assets");
+                if (assets == null) continue;
+                String manifestUrl = "";
+                String apkUrl = "";
+                for (int j = 0; j < assets.length(); j++) {
+                    JSONObject asset = assets.optJSONObject(j);
+                    if (asset == null) continue;
+                    String name = asset.optString("name", "");
+                    if (MANIFEST_NAME.equals(name)) {
+                        manifestUrl = asset.optString("browser_download_url", "");
+                    } else if (APK_NAME.equals(name)) {
+                        apkUrl = asset.optString("browser_download_url", "");
+                    }
+                }
+                if (manifestUrl.isEmpty() || apkUrl.isEmpty()) continue;
+                JSONObject manifest;
+                try {
+                    manifest = fetchManifest(manifestUrl);
+                } catch (Exception error) {
+                    // An older release with a missing or temporarily unavailable manifest
+                    // must not hide a newer valid update already found above.
+                    manifestFailure = error;
+                    continue;
+                }
+                if (!manifest.optBoolean("ok", false)
+                        || !"music".equals(manifest.optString("product", ""))) continue;
+                int versionCode = manifest.optInt("versionCode", 0);
+                String versionName = manifest.optString("versionName", "");
+                String declaredApkUrl = manifest.optString("apkUrl", "");
+                String sha256 = manifest.optString("sha256", "").toLowerCase();
+                if (versionCode < 200000 || versionName.isEmpty()
+                        || !declaredApkUrl.equals(apkUrl)
+                        || !declaredApkUrl.startsWith(
+                        "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/")
+                        || !sha256.matches("[a-f0-9]{64}")
+                        || !tag.equals(TAG_PREFIX + versionCode)) continue;
+                if (versionCode <= BuildConfig.VERSION_CODE) continue;
+                UpdateInfo candidate = new UpdateInfo(
+                        versionCode,
+                        versionName,
+                        declaredApkUrl,
+                        sha256,
+                        manifest.optString("releaseNotes", "").trim(),
+                        tag);
+                if (best == null || candidate.versionCode > best.versionCode) best = candidate;
+            }
+            if (best == null && manifestFailure != null) throw manifestFailure;
+            return best;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    private static JSONObject fetchManifest(String address) throws Exception {
+        URL url = new URL(address);
+        if (!"https".equalsIgnoreCase(url.getProtocol())
+                || !"github.com".equalsIgnoreCase(url.getHost())) {
+            throw new IOException("Alamat manifest pembaruan tidak tepercaya.");
+        }
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setConnectTimeout(10000);
+        connection.setReadTimeout(15000);
+        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
+        try {
+            if (connection.getResponseCode() != 200) {
+                throw new IOException("Manifest pembaruan tidak tersedia.");
+            }
+            return new JSONObject(readLimited(connection.getInputStream(), MAX_MANIFEST_BYTES));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    public static File downloadAndVerify(Context context, UpdateInfo update) throws Exception {
+        if (update == null || update.versionCode <= BuildConfig.VERSION_CODE) {
+            throw new IOException("Versi pembaruan tidak valid.");
+        }
+        URL url = new URL(update.apkUrl);
+        if (!"https".equalsIgnoreCase(url.getProtocol())
+                || !"github.com".equalsIgnoreCase(url.getHost())) {
+            throw new IOException("Alamat APK pembaruan tidak tepercaya.");
+        }
+        File directory = new File(context.getCacheDir(), "updates");
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw new IOException("Folder pembaruan tidak dapat dibuat.");
+        }
+        File apk = new File(directory, "aryanzz-music-" + update.versionCode + ".apk");
+        HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(60000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
+        connection.setRequestProperty("User-Agent", "Auralys-Android-Updater/1.0");
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        long total = 0L;
+        try {
+            int status = connection.getResponseCode();
+            if (status != 200) throw new IOException("Unduhan APK gagal (HTTP " + status + ").");
+            try (InputStream input = connection.getInputStream();
+                 FileOutputStream output = new FileOutputStream(apk)) {
+                byte[] buffer = new byte[32 * 1024];
+                int read;
+                while ((read = input.read(buffer)) != -1) {
+                    total += read;
+                    if (total > MAX_APK_BYTES) throw new IOException("Ukuran APK melebihi batas aman.");
+                    digest.update(buffer, 0, read);
+                    output.write(buffer, 0, read);
+                }
+                output.flush();
+            }
+        } catch (Exception error) {
+            if (apk.exists()) apk.delete();
+            throw error;
+        } finally {
+            connection.disconnect();
+        }
+
+        String actualHash = toHex(digest.digest());
+        if (!actualHash.equals(update.sha256)) {
+            apk.delete();
+            throw new IOException("Verifikasi SHA-256 APK gagal. File pembaruan ditolak.");
+        }
+        verifyPackageAndSignature(context, apk, update.versionCode);
+        return apk;
+    }
+
+    private static void verifyPackageAndSignature(Context context, File apk, int expectedVersion)
+            throws Exception {
+        PackageManager manager = context.getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= 28
+                ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo downloaded = manager.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+        PackageInfo installed = manager.getPackageInfo(context.getPackageName(), flags);
+        if (downloaded == null || installed == null
+                || !context.getPackageName().equals(downloaded.packageName)
+                || downloaded.versionCode != expectedVersion) {
+            apk.delete();
+            throw new IOException("APK bukan pembaruan Auralys yang sesuai.");
+        }
+        Set<String> downloadedSigners = signerSet(downloaded);
+        Set<String> installedSigners = signerSet(installed);
+        if (downloadedSigners.isEmpty() || !downloadedSigners.equals(installedSigners)) {
+            apk.delete();
+            throw new IOException("Tanda tangan APK berbeda. Perpindahan dari APK preview ke rilis stabil memerlukan instalasi manual satu kali; pembaruan dalam aplikasi aktif setelah kunci rilis yang sama digunakan.");
+        }
+    }
+
+    private static Set<String> signerSet(PackageInfo info) {
+        Set<String> result = new HashSet<>();
+        if (Build.VERSION.SDK_INT >= 28 && info.signingInfo != null) {
+            android.content.pm.Signature[] signatures = info.signingInfo.getApkContentsSigners();
+            if (signatures != null) {
+                for (android.content.pm.Signature signature : signatures) {
+                    result.add(signature.toCharsString());
+                }
+            }
+        } else if (info.signatures != null) {
+            for (android.content.pm.Signature signature : info.signatures) {
+                result.add(signature.toCharsString());
+            }
+        }
+        return result;
+    }
+
+    public static boolean canInstallPackages(Context context) {
+        return Build.VERSION.SDK_INT < 26
+                || context.getPackageManager().canRequestPackageInstalls();
+    }
+
+    public static Intent installPermissionIntent(Context context) {
+        return new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + context.getPackageName()));
+    }
+
+    public static Intent installIntent(Context context, File apk) throws Exception {
+        Uri content = FileProvider.getUriForFile(context,
+                context.getPackageName() + ".fileprovider", apk);
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setDataAndType(content, "application/vnd.android.package-archive");
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return intent;
+    }
+
+    private static String readLimited(InputStream input, int maxBytes) throws IOException {
+        try (InputStream source = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int read;
+            while ((read = source.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) throw new IOException("Respons server pembaruan terlalu besar.");
+                output.write(buffer, 0, read);
+            }
+            return output.toString("UTF-8");
+        }
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder result = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) result.append(String.format("%02x", value & 0xff));
+        return result.toString();
+    }
+}

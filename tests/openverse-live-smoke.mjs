@@ -18,13 +18,27 @@ assert.equal(response.status, 200, "Openverse audio search must return HTTP 200"
 const payload = await response.json();
 assert.ok(Array.isArray(payload.results), "Openverse response must include results");
 
+const allowedLicense = item => {
+  const code = String(item?.license || "").trim().toLowerCase();
+  const url = String(item?.license_url || "").trim().toLowerCase();
+  if (code.includes("nc") || code.includes("nd") || url.includes("/by-nc") || url.includes("/by-nd")) return false;
+  if (!url.startsWith("https://creativecommons.org/")) return false;
+  if (code === "cc0") return url.includes("/publicdomain/zero/");
+  if (code === "publicdomain" || code === "public-domain") return url.includes("/publicdomain/mark/");
+  if (code === "by") return url.includes("/licenses/by/");
+  return code === "by-sa" && url.includes("/licenses/by-sa/");
+};
+
 const track = payload.results.find(item =>
   item &&
   item.category === "music" &&
+  item.id &&
+  item.title &&
   typeof item.url === "string" && item.url.startsWith("https://") &&
   typeof item.foreign_landing_url === "string" && item.foreign_landing_url.startsWith("https://") &&
   typeof item.license === "string" && item.license.length > 0 &&
-  typeof item.license_url === "string" && item.license_url.startsWith("https://")
+  typeof item.license_url === "string" && item.license_url.startsWith("https://") &&
+  allowedLicense(item)
 );
 assert.ok(track, "Openverse must return music with a direct media URL and license attribution");
 
@@ -40,10 +54,23 @@ assert.ok(
 );
 if (mediaResponse.body) await mediaResponse.body.cancel();
 
+const { mkdirSync, writeFileSync } = await import("node:fs");
+mkdirSync("build-artifacts", { recursive: true });
+writeFileSync("build-artifacts/openverse-track-meta.json", JSON.stringify({
+  source: "openverse",
+  id: String(track.id),
+  title: String(track.title || "Openverse QA track"),
+  artist: String(track.creator || "Openverse creator"),
+  streamUrl: String(track.url),
+  sourceUrl: String(track.foreign_landing_url),
+  license: String(track.license),
+  licenseUrl: String(track.license_url)
+}, null, 2) + "\n");
+
 console.log(
   "PASS Openverse music catalogue and media URL:",
-  String(track.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 80),
+  String(track.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80),
   "—",
-  String(track.creator || "Unknown creator").replace(/[\\r\\n]/g, " ").slice(0, 60),
+  String(track.creator || "Unknown creator").replace(/[\r\n]/g, " ").slice(0, 60),
   "(" + String(track.provider || track.source || "Openverse") + ", " + track.license + ")"
 );

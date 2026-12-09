@@ -2,32 +2,81 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#080d17">
-<title>ARYANZZ Music — Dalam Perbaikan</title>
-<style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,Arial,sans-serif;background:#080d17;color:#eef5ff}
-*{box-sizing:border-box}
-body{margin:0;min-height:100svh;display:grid;place-items:center;padding:24px;background:radial-gradient(600px 400px at 80% 0%,#17465a55,transparent 70%),#080d17}
-main{width:min(100%,560px);padding:30px;border:1px solid #2c4968;border-radius:24px;background:linear-gradient(145deg,#14243a,#0b1423);box-shadow:0 24px 70px #0007;text-align:center}
-.music-icon{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 16px;border-radius:18px;background:linear-gradient(135deg,#367cff,#29c9d9);font-size:28px}
-small{color:#7ddbe7;font-weight:800;letter-spacing:.18em}
-h1{margin:14px 0 10px;font-size:clamp(32px,8vw,48px);letter-spacing:-.05em}
-p{color:#c1cee0;line-height:1.7}
-a{display:inline-flex;margin-top:12px;padding:11px 16px;border:1px solid #3e668a;border-radius:12px;color:#fff;text-decoration:none}
-</style>
+<meta name="theme-color" content="#191816">
+<meta name="description" content="Auralys — pemutar musik dengan katalog independen, audio berlisensi terbuka, dan lirik tersinkronisasi.">
+<title>Auralys — Private Preview</title>
 <link rel="stylesheet" href="/arya-glass-bento.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/aryanzz-music-web.css?v=__ARYANZZ_VERSION__">
+<link rel="stylesheet" href="/arya-premium-motion.css?v=__ARYANZZ_VERSION__">
 </head>
-<body>
-<main>
- <div class="music-icon" aria-hidden="true">♫</div>
- <small>MUSIC · ANDROID</small>
- <h1>ARYANZZ Music</h1>
- <p>Lagi dalam tahap perbaikan dan penyempurnaan.</p>
- <a href="/">Kembali ke ARYANZZ</a>
- <p><a href="/aryanzz-music-privacy.html">Kebijakan Privasi</a></p>
+<body class="music-page">
+<header class="music-shell music-topbar">
+  <a class="music-brand" href="/">
+    <span class="music-brand-mark">♫</span>
+    <span>AURALYS <small>MUSIC · PRIVATE PREVIEW</small></span>
+  </a>
+  <nav class="music-top-links" aria-label="Navigasi">
+    <a href="/">Beranda</a>
+    <a id="musicPrivacyLink" href="/aryanzz-music-privacy.html">Privasi</a>
+  </nav>
+</header>
+<main class="music-shell">
+  <section class="music-hero">
+    <div class="music-hero-copy">
+      <span class="music-eyebrow">A music space by Auralys</span>
+      <h1>Dengarkan musik.</h1>
+      <p>Temukan rekaman yang benar-benar tersedia untuk diputar. Lagu yang hanya memiliki metadata atau preview singkat tidak akan diklaim sebagai full track.</p>
+    </div>
+    <div class="music-hero-art" aria-hidden="true"><div class="music-disc"></div></div>
+  </section>
+  <section class="music-search-panel" aria-label="Pencarian musik">
+    <div class="music-search-row">
+      <input id="musicSearch" type="search" autocomplete="off" placeholder="Cari judul lagu atau nama artis…" aria-label="Cari judul lagu atau nama artis">
+      <button id="musicSearchButton" type="button">Cari musik</button>
+    </div>
+    <p id="musicStatus" class="music-status" role="status" aria-live="polite">Cari lagu untuk menemukan stream full-length dari sumber yang tersedia.</p>
+  </section>
+  <section class="music-workspace">
+    <section class="music-results-panel">
+      <div class="music-panel-heading"><h2>Temukan musik</h2><span id="musicCount" class="music-count">0 hasil</span></div>
+      <div id="musicResults" class="music-track-list"><div class="music-empty">Masukkan judul lagu atau artis untuk mulai mencari.</div></div>
+    </section>
+    <aside class="music-side-panel" aria-label="Pemutar musik">
+      <img id="musicNowArt" class="music-now-art" data-placeholder="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 300 300%22%3E%3Crect width=%22300%22 height=%22300%22 fill=%22%23191816%22/%3E%3Ctext x=%22150%22 y=%22175%22 text-anchor=%22middle%22 font-size=%2290%22 fill=%22%23C76B44%22%3E%E2%99%AB%3C/text%3E%3C/svg%3E" alt="Artwork lagu">
+      <div><div id="musicNowTitle" class="music-now-title">Belum ada lagu diputar</div><div id="musicNowArtist" class="music-now-artist">Pilih lagu dari hasil pencarian</div></div>
+      <input id="musicProgress" class="music-progress" type="range" min="0" max="1" value="0" step="0.1" aria-label="Posisi lagu">
+      <div class="music-time-row"><span id="musicElapsed">0:00</span><span id="musicDuration">0:00</span></div>
+      <div class="music-controls">
+        <button id="musicShuffle" type="button" aria-label="Acak">⤨</button>
+        <button id="musicPrevious" type="button" aria-label="Lagu sebelumnya">|◀</button>
+        <button id="musicPlayButton" class="main" type="button" aria-label="Putar atau jeda">▶</button>
+        <button id="musicNext" type="button" aria-label="Lagu berikutnya">▶|</button>
+        <button id="musicRepeat" type="button" aria-label="Ulangi">↻</button>
+      </div>
+      <input id="musicVolume" class="music-volume" type="range" min="0" max="1" value="0.85" step="0.01" aria-label="Volume">
+      <button id="musicFavoriteButton" class="music-quiet-button" type="button" aria-label="Simpan lagu ke favorit">♡ Favorit</button>
+      <section class="music-lyrics"><h3>LIRIK</h3><div id="musicLyricsLines" class="music-lyrics-lines">Lirik akan dicari setelah lagu mulai diputar.</div></section>
+      <div id="musicAttributionBox" class="music-attribution" hidden>
+        <div id="musicNowSource"></div>
+        <div><a id="musicSourceLink" href="#" target="_blank" rel="noopener noreferrer">Halaman sumber</a> · <a id="musicLicenseLink" href="#" target="_blank" rel="noopener noreferrer">Lisensi</a></div>
+        <div id="musicAttribution"></div>
+      </div>
+    </aside>
+  </section>
+  <p class="music-footer">Auralys masih dalam pengembangan. Ketersediaan audio bergantung pada sumber dan hak tiap rekaman.<br><a href="/aryanzz-music-privacy.html">Kebijakan privasi</a></p>
 </main>
+<div class="music-mini-player" role="region" aria-label="Pemutar mini">
+  <div class="music-mini-info">
+    <img id="musicMiniCover" class="music-mini-cover" data-placeholder="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 80 80%22%3E%3Crect width=%2280%22 height=%2280%22 fill=%22%2313243e%22/%3E%3Ctext x=%2240%22 y=%2250%22 text-anchor=%22middle%22 font-size=%2232%22 fill=%22%2362e2d8%22%3E%E2%99%AB%3C/text%3E%3C/svg%3E" alt="">
+    <div class="music-mini-copy"><strong id="musicMiniTitle">Auralys</strong><span id="musicMiniArtist">Pemutar musik</span></div>
+  </div>
+  <div class="music-mini-actions"><button id="musicMiniPlay" class="main" type="button" aria-label="Putar atau jeda">▶</button><button id="musicMiniNext" type="button" aria-label="Lagu berikutnya">▶|</button></div>
+</div>
+<audio id="musicAudio" preload="metadata"></audio>
 <script src="/arya-glass-bento.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/aryanzz-music-web.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/arya-premium-motion.js?v=__ARYANZZ_VERSION__" defer></script>
 </body>
 </html>
