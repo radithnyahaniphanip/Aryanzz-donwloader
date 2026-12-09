@@ -67,6 +67,12 @@ try {
   assert.equal(handoffs.length,0);
   await assert.rejects(download("https://example.test/owned","video",180,bar,{}, {formats:candidates,title:"Owned fixture"},"mp3",{}),/180p tidak|tidak menyediakan video 180p/);
   assert.equal(handoffs.length,0);
+  probes.length=0;handoffs.length=0;refusedHeight=0;
+  const original={...candidates[0],height:undefined};
+  assert.equal(await download("https://example.test/owned","video",0,bar,{}, {formats:[original],title:"Original"},"mp3",{}),"Original.mp4");
+  assert.deepEqual(probes,[480],"Original mode may probe valid bytes without height metadata.");
+  assert.equal(handoffs.length,1,"Original mode remains a native transfer without inventing a resolution.");
+  assert.equal(history.at(-1),0);
   assert.match(source,/const hasVideoTransfer=directMedia\|\|heights\.length>0\|\|unknownOriginalVideo/);
   assert.match(source,/start\.disabled=mode\.value==="video"&&!hasVideoTransfer/);
   assert.match(source,/premiumResolutions\?4320:1080/);
