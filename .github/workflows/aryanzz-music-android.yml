@@ -257,7 +257,7 @@ jobs:
             INSTALLED_VERSION_CODE="$(adb shell dumpsys package app.aryanzz.tube | grep -oE 'versionCode=[0-9]+' | head -n 1 | cut -d= -f2)"
             printf 'expectedVersionCode=%s\ninstalledVersionCode=%s\n' "$ARYANZZ_EXPECTED_VERSION_CODE" "$INSTALLED_VERSION_CODE" > build-artifacts/music-after-update.txt
             if [ -z "$INSTALLED_VERSION_CODE" ] || [ "$INSTALLED_VERSION_CODE" != "$ARYANZZ_EXPECTED_VERSION_CODE" ]; then echo "::error::Installed Auralys versionCode does not match the APK built in this workflow. Expected '$ARYANZZ_EXPECTED_VERSION_CODE', got '${INSTALLED_VERSION_CODE:-missing}'."; adb shell dumpsys package app.aryanzz.tube || true; exit 1; fi
-            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
+            adb shell am start -W -n app.aryanzz.tube/.MainActivity > build-artifacts/launch-result.txt 2>&1
             grep -q "Status: ok" build-artifacts/launch-result.txt
             sleep 15
             adb logcat -d -v time > build-artifacts/logcat.txt 2>&1 || { echo "ADB logcat capture failed; reconnecting to the running emulator."; adb devices -l > build-artifacts/adb-devices-after-launch.txt || true; adb reconnect device || true; timeout 30 adb wait-for-device || true; adb logcat -d -v time > build-artifacts/logcat.txt 2>&1 || true; }
@@ -287,7 +287,7 @@ jobs:
             set -eu
             adb logcat -c
             adb install -r "$APK_PATH"
-            adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-api33.txt 2>&1
+            adb shell am start -W -n app.aryanzz.tube/.MainActivity > build-artifacts/launch-api33.txt 2>&1
             grep -q "Status: ok" build-artifacts/launch-api33.txt
             sleep 6
             adb logcat -d -v time > build-artifacts/logcat-api33.txt 2>&1 || { adb reconnect device || true; timeout 30 adb wait-for-device || true; adb logcat -d -v time > build-artifacts/logcat-api33.txt 2>&1 || true; }
