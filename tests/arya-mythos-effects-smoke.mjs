@@ -63,3 +63,12 @@ assert.equal(system.root.dataset.aryaEffects,"full");
 for(const surface of ["#home:not([hidden]) .v674-download","#toolsArea:not([hidden]) .v674-tools-head",".v674-tool-grid>.tool:nth-child(-n+8)","#downloadResult:not([hidden])"])assert.ok(visual.includes(surface));
 assert.ok(visual.includes("@media(prefers-reduced-motion:no-preference)"));
 console.log("PASS: synchronized full/reduced settings, device accessibility, and visible surfaces");
+
+// Photo Studio's two real subviews get finite motion only when activated.
+const studioMarkup=html.slice(html.indexOf('id="imageTools"'),html.indexOf('id="pdfTools"'));
+assert.match(studioMarkup,/class="image-studio-view active" id="imageEditView"/);
+assert.match(studioMarkup,/class="image-studio-view" id="imageDownloadView"/);
+const photoRule=visual.match(/html\[data-arya-effects="full"\] body:not\(\[data-motion="off"\]\) #imageTools\.panel\.active \.image-studio-view\.active\{\s*animation:aryaPhotoViewEnter \.32s [^}]+\}/)?.[0];
+assert.ok(photoRule&&!photoRule.includes("infinite"));
+assert.ok(visual.indexOf(photoRule)>visual.indexOf("@media(prefers-reduced-motion:no-preference)"));
+assert.match(visual,/@keyframes aryaPhotoViewEnter\{\s*from\{opacity:\.84;transform:perspective\(900px\) translateY\(5px\) rotateX\(2deg\)\}/);

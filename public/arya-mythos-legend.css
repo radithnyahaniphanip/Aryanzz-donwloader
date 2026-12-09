@@ -31,7 +31,16 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
    animation:aryaSurfaceEnter .42s cubic-bezier(.2,.75,.2,1) backwards;
  }
  html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tool-grid>.tool:nth-child(even){animation-delay:65ms}
+ /* The Photo Studio parent panel stays stable for its canvas and controls.
+    Only the newly visible subview gets a short depth entrance, including on touch. */
+ html[data-arya-effects="full"] body:not([data-motion="off"]) #imageTools.panel.active .image-studio-view.active{
+   animation:aryaPhotoViewEnter .32s cubic-bezier(.2,.75,.2,1) backwards;
+ }
  html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tools-orb{animation:aryaToolsAccent 5s ease-in-out infinite alternate}
 }
 @keyframes aryaSurfaceEnter{from{opacity:.6;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
 @keyframes aryaToolsAccent{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes aryaPhotoViewEnter{
+ from{opacity:.84;transform:perspective(900px) translateY(5px) rotateX(2deg)}
+ to{opacity:1;transform:perspective(900px) translateY(0) rotateX(0)}
+}
