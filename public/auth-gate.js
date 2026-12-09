@@ -260,7 +260,7 @@
       button.classList.toggle("active", active);
       button.setAttribute("aria-selected", String(active));
     });
-    const scrollBox = gate?.querySelector(".ary-auth-shell");
+    const scrollBox = gate?.querySelector(".ary-auth-main") || gate?.querySelector(".ary-auth-shell");
     if (scrollBox) scrollBox.scrollTop = 0;
   }
   async function post(path, data) {
@@ -678,7 +678,7 @@
     else mode("login");
     if(!authWasOpened&&$("aryAuthTitle"))$("aryAuthTitle").textContent="Masuk atau daftar ARYANZZ";
     if($("aryAuthIntro"))$("aryAuthIntro").querySelector("p")?.replaceChildren(document.createTextNode(
-      "Aktifkan ID ARYANZZ tanpa email, atau pilih verifikasi email bila tersedia. Satu ID tersimpan untuk akun dan Membership."
+      "Daftar dengan nama dan password. ID ARYANZZ dibuat otomatis dan tersimpan di server; gunakan ID dan password untuk masuk dari perangkat lain."
     ));
     if(config.ready){
       try{
