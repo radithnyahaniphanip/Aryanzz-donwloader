@@ -1356,14 +1356,41 @@ public final class MainActivity extends ComponentActivity {
         srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
 
-        TextView recognize = pill("◉ Kenali lagu dari suara sekitar", PANEL, accentColor);
+        boolean compactSearch = BuildConfig.VELORA_STANDALONE;
+        TextView recognize = pill(compactSearch ? "Kenali lagu" : "◉ Kenali lagu dari suara sekitar",
+                PANEL, accentColor);
         recognize.setGravity(Gravity.CENTER);
         recognize.setContentDescription("Kenali lagu menggunakan mikrofon");
         recognize.setBackground(outlined(PANEL, LINE, 15));
-        LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(43));
-        recognizeParams.setMargins(0, 0, 0, dp(10));
-        view.addView(recognize, recognizeParams);
         recognize.setOnClickListener(v -> requestAmbientSongRecognition());
+        if (compactSearch) {
+            LinearLayout actions = row();
+            TextView filter = pill("Filter", PANEL, TEXT);
+            filter.setBackground(outlined(PANEL, LINE, 15));
+            filter.setContentDescription("Buka filter genre dan remix");
+            LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(dp(96), dp(48));
+            filterSize.setMargins(0, 0, dp(8), 0);
+            actions.addView(filter, filterSize);
+            actions.addView(recognize, new LinearLayout.LayoutParams(dp(130), dp(48)));
+            LinearLayout.LayoutParams actionsSize = new LinearLayout.LayoutParams(-1, -2);
+            actionsSize.setMargins(0, 0, 0, dp(8));
+            view.addView(actions, actionsSize);
+            LinearLayout filterPanel = column();
+            filterPanel.setVisibility(View.GONE);
+            view.addView(filterPanel, new LinearLayout.LayoutParams(-1, -2));
+            filter.setOnClickListener(v -> {
+                boolean expand = filterPanel.getVisibility() != View.VISIBLE;
+                if (expand && filterPanel.getChildCount() == 0) addSearchGenreChips(filterPanel);
+                filterPanel.setVisibility(expand ? View.VISIBLE : View.GONE);
+                filter.setSelected(expand);
+                filter.setContentDescription(expand ? "Tutup filter genre dan remix"
+                        : "Buka filter genre dan remix");
+            });
+        } else {
+            LinearLayout.LayoutParams recognizeParams = new LinearLayout.LayoutParams(-1, dp(43));
+            recognizeParams.setMargins(0, 0, 0, dp(10));
+            view.addView(recognize, recognizeParams);
+        }
 
         Runnable runSearch = () -> {
             searchQuery = query.getText().toString().trim();
@@ -1411,7 +1438,7 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
 
-        addSearchGenreChips(view);
+        if (!compactSearch) addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
             if (!searchHistory.isEmpty()) {
                 addSection(view, "Pencarian terakhir", "Hapus", this::clearSearchHistory);
@@ -1436,7 +1463,8 @@ public final class MainActivity extends ComponentActivity {
                 recentParams.setMargins(0, 0, 0, dp(8));
                 view.addView(recentSearchScroll, recentParams);
             }
-            view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
+            view.addView(emptyCard(compactSearch ? "Cari lagu, artis, atau remix."
+                    : "Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
         addSearchScope(view);
@@ -1460,7 +1488,7 @@ public final class MainActivity extends ComponentActivity {
         searchResultsAnchor = onlineHeading;
         onlineHeading.setPadding(0, dp(16), 0, dp(2));
         view.addView(onlineHeading);
-        view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
+        if (!compactSearch) view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
         if (!localMatches.isEmpty()) {
             addSection(view, "Di perangkat", "", null);
             addTrackRows(view, localMatches, localMatches.size());
