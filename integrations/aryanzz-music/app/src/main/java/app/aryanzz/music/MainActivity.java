@@ -990,7 +990,7 @@ public final class MainActivity extends ComponentActivity {
         }
         if (BuildConfig.VELORA_STANDALONE) {
             if (recentlyPlayed.isEmpty() && library.isEmpty()) addVeloraHomeStarters(pageView);
-            addVeloraHomeMoods(pageView);
+            addVeloraMoodGrid(pageView);
         }
 
         List<MusicTrack> likedTracks = new ArrayList<>();
@@ -1194,7 +1194,7 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
-    private void addVeloraHomeMoods(LinearLayout target) {
+    private void addVeloraMoodGrid(LinearLayout target) {
         addSection(target, "Mood & Genre", "Jelajahi", () -> showPage("browse"));
         String[] moods = {"Santai", "Semangat", "Galau", "Pop Indonesia", "Dangdut", "DJ & Remix"};
         int[] backgrounds = {Color.rgb(41, 91, 99), Color.rgb(133, 64, 49),
@@ -1578,8 +1578,8 @@ public final class MainActivity extends ComponentActivity {
                 recentParams.setMargins(0, 0, 0, dp(8));
                 view.addView(recentSearchScroll, recentParams);
             }
-            view.addView(emptyCard(compactSearch ? "Cari lagu, artis, atau remix."
-                    : "Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
+            if (compactSearch) addVeloraMoodGrid(view);
+            else view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
         if (!compactSearch) addSearchScope(view);

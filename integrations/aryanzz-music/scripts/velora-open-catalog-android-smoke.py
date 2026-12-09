@@ -122,7 +122,11 @@ if FIRST_RUN:
                                                 "Memuat lagu populer…", "Memuat chart Indonesia…")
                   )
     assert any(n.get("content-desc") == "Cari genre Santai" for n in home.iter("node"))
-    tap(starter)
+    tap(by("content-desc", "Cari")[0])
+    by("content-desc", "Cari genre Santai")
+    by("content-desc", "Cari genre Semangat")
+    tap(by("content-desc", "Beranda")[0])
+    tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
     tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
