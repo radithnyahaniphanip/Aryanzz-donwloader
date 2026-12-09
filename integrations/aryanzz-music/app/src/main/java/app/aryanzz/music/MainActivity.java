@@ -191,6 +191,7 @@ public final class MainActivity extends ComponentActivity {
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
     private LinearLayout root, pageHost, miniPlayer, bottomNav, shellHeader, miniWaveformView;
+    private View veloraMicDock;
     private TextView headerTitle;
     private ScrollView scroll;
     private TextView miniTitle, miniArtist, miniPlay;
@@ -552,6 +553,26 @@ public final class MainActivity extends ComponentActivity {
         scroll.addView(pageHost);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        if (BuildConfig.VELORA_STANDALONE) {
+            android.widget.FrameLayout dock = new android.widget.FrameLayout(this);
+            android.widget.ImageButton mic = new android.widget.ImageButton(this);
+            mic.setImageResource(android.R.drawable.ic_btn_speak_now);
+            mic.setColorFilter(Color.rgb(44, 30, 25));
+            mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            mic.setPadding(dp(11), dp(11), dp(11), dp(11));
+            mic.setContentDescription("Kenali lagu menggunakan mikrofon");
+            mic.setBackground(rounded(accentColor, 15));
+            mic.setOnClickListener(v -> requestAmbientSongRecognition());
+            installPressFeedback(mic);
+            android.widget.FrameLayout.LayoutParams micSize =
+                    new android.widget.FrameLayout.LayoutParams(dp(48), dp(48), Gravity.END);
+            micSize.setMargins(dp(12), 0, dp(12), dp(5));
+            dock.addView(mic, micSize);
+            dock.setVisibility(View.GONE);
+            veloraMicDock = dock;
+            root.addView(dock, new LinearLayout.LayoutParams(-1, -2));
+        }
+
         miniPlayer = row();
         miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
         miniPlayer.setPadding(dp(11), dp(9), dp(10), dp(9));
@@ -823,6 +844,9 @@ public final class MainActivity extends ComponentActivity {
         final boolean routeChanged = !renderedVeloraRoute.equals(route);
         renderedVeloraRoute = route;
         page = target;
+        if (veloraMicDock != null) {
+            veloraMicDock.setVisibility("search".equals(target) ? View.VISIBLE : View.GONE);
+        }
         if (shellHeader != null) {
             shellHeader.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
         }
@@ -1384,20 +1408,6 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(54), dp(51));
         sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
-        if (compactSearch) {
-            android.widget.ImageButton mic = new android.widget.ImageButton(this);
-            mic.setImageResource(android.R.drawable.ic_btn_speak_now);
-            mic.setColorFilter(accentColor);
-            mic.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            mic.setPadding(dp(12), dp(12), dp(12), dp(12));
-            mic.setContentDescription("Kenali lagu menggunakan mikrofon");
-            mic.setBackground(outlined(PANEL, LINE, 15));
-            mic.setOnClickListener(v -> requestAmbientSongRecognition());
-            installPressFeedback(mic);
-            LinearLayout.LayoutParams micSize = new LinearLayout.LayoutParams(dp(48), dp(51));
-            micSize.setMargins(dp(6), 0, 0, 0);
-            searchRow.addView(mic, micSize);
-        }
         LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(-1, -2);
         srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
@@ -4726,7 +4736,11 @@ public final class MainActivity extends ComponentActivity {
         if (show && !wasVisible) animateShellEntrance(miniPlayer, 0L);
         if (currentTrack != null) {
             miniTitle.setText(currentTrack.title);
-            miniArtist.setText(currentTrack.artist);
+            String creditedArtist = BuildConfig.VELORA_STANDALONE
+                    ? veloraSearchArtist(currentTrack) : currentTrack.artist;
+            miniArtist.setText(creditedArtist);
+            miniArtist.setVisibility(BuildConfig.VELORA_STANDALONE && creditedArtist.isEmpty()
+                    ? View.GONE : View.VISIBLE);
             String miniPlayLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
             if (!miniPlayLabel.equals(miniPlay.getText().toString())) pulseControl(miniPlay);
             miniPlay.setText(miniPlayLabel);
