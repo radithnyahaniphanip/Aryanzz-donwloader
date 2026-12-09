@@ -3381,6 +3381,7 @@ public final class MainActivity extends ComponentActivity {
         // Source and license details remain available from the Info action, not in the player chrome.
 
         nowSeek = new SeekBar(this);
+        if (BuildConfig.VELORA_STANDALONE) nowSeek.setContentDescription("Posisi putar");
         nowSeek.setMax(1000);
         nowSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
         nowSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
@@ -3443,6 +3444,10 @@ public final class MainActivity extends ComponentActivity {
             control.setMinWidth(dp(42));
             control.setMinHeight(dp(44));
         }
+        if (BuildConfig.VELORA_STANDALONE) {
+            previous.setContentDescription("Lagu sebelumnya");
+            next.setContentDescription("Lagu berikutnya");
+        }
         previous.setOnClickListener(v -> { if (controller != null) controller.seekToPreviousMediaItem(); });
         next.setOnClickListener(v -> { if (controller != null) controller.seekToNextMediaItem(); });
         nowPlayButton.setOnClickListener(v -> togglePlayback());
@@ -3484,6 +3489,7 @@ public final class MainActivity extends ComponentActivity {
         volumeRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView quiet = text("◁", 15, MUTED, false);
         SeekBar volumeSeek = new SeekBar(this);
+        if (BuildConfig.VELORA_STANDALONE) volumeSeek.setContentDescription("Volume pemutar");
         volumeSeek.setMax(100);
         volumeSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
         volumeSeek.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
@@ -3503,24 +3509,34 @@ public final class MainActivity extends ComponentActivity {
         volumeParams.setMargins(0, dp(4), 0, dp(8));
         view.addView(volumeRow, volumeParams);
 
-        LinearLayout more = row();
-        more.setGravity(Gravity.CENTER);
         TextView lyrics = pill("LIRIK", PANEL, accentColor);
         TextView queue = pill("ANTREAN", PANEL, TEXT);
         TextView share = pill("BAGIKAN", PANEL, TEXT);
         TextView timer = pill("TIMER TIDUR", PANEL, TEXT);
-        TextView moreOptions = pill("⋯", PANEL, TEXT);
-        for (TextView action : new TextView[]{lyrics, queue, share, timer, moreOptions}) {
-            action.setTextSize(9);
-            action.setBackground(outlined(PANEL, LINE, 15));
-            action.setMinHeight(dp(48));
-            LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(48), 1);
-            actionParams.setMargins(dp(3), 0, dp(3), 0);
-            more.addView(action, actionParams);
+        TextView moreOptions = pill(BuildConfig.VELORA_STANDALONE ? "LAINNYA" : "⋯", PANEL, TEXT);
+        TextView[] playerActions = {lyrics, queue, share, timer, moreOptions};
+        if (BuildConfig.VELORA_STANDALONE) {
+            lyrics.setContentDescription("Lirik");
+            queue.setContentDescription("Antrean pemutaran");
+            share.setContentDescription("Bagikan lagu");
+            timer.setContentDescription("Timer tidur");
+            moreOptions.setContentDescription("Kontrol pemutar lainnya");
+            addVeloraNowPlayingActions(view, playerActions);
+        } else {
+            LinearLayout more = row();
+            more.setGravity(Gravity.CENTER);
+            for (TextView action : playerActions) {
+                action.setTextSize(9);
+                action.setBackground(outlined(PANEL, LINE, 15));
+                action.setMinHeight(dp(48));
+                LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(48), 1);
+                actionParams.setMargins(dp(3), 0, dp(3), 0);
+                more.addView(action, actionParams);
+            }
+            LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
+            moreParams.setMargins(0, dp(8), 0, 0);
+            view.addView(more, moreParams);
         }
-        LinearLayout.LayoutParams moreParams = new LinearLayout.LayoutParams(-1, -2);
-        moreParams.setMargins(0, dp(8), 0, 0);
-        view.addView(more, moreParams);
         lyrics.setOnClickListener(v -> showLyrics());
         queue.setOnClickListener(v -> showQueueDialog());
         share.setOnClickListener(v -> {
@@ -3536,6 +3552,39 @@ public final class MainActivity extends ComponentActivity {
         updateNowPlayingProgress();
         updatePlaybackAnimations();
         return view;
+    }
+
+    private void addVeloraNowPlayingActions(LinearLayout target, TextView[] actions) {
+        android.content.res.Configuration config = getResources().getConfiguration();
+        final float availableWidth = Math.max(0, config.screenWidthDp - 36);
+        final float fontScale = Math.max(1f, config.fontScale);
+        // 360dp has room for three readable actions, not five squeezed labels.
+        final int columns = availableWidth >= 540f * fontScale ? 5
+                : availableWidth >= 288f * fontScale ? 3
+                : availableWidth >= 184f * fontScale ? 2 : 1;
+        LinearLayout group = column();
+        for (int i = 0; i < actions.length; i += columns) {
+            LinearLayout actionRow = row();
+            actionRow.setGravity(Gravity.CENTER_VERTICAL);
+            for (int j = i; j < Math.min(i + columns, actions.length); j++) {
+                TextView action = actions[j];
+                action.setTextSize(13);
+                action.setPadding(dp(6), dp(7), dp(6), dp(7));
+                action.setMinHeight(dp(48));
+                action.setMaxLines(2);
+                action.setFocusable(true);
+                action.setBackground(outlined(PANEL, LINE, 15));
+                LinearLayout.LayoutParams slot = new LinearLayout.LayoutParams(0, -2, 1f);
+                slot.setMargins(j == i ? 0 : dp(6), 0, 0, 0);
+                actionRow.addView(action, slot);
+            }
+            LinearLayout.LayoutParams line = new LinearLayout.LayoutParams(-1, -2);
+            if (i != 0) line.topMargin = dp(6);
+            group.addView(actionRow, line);
+        }
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.setMargins(0, dp(6), 0, dp(8));
+        target.addView(group, params);
     }
 
     private void showPlayerMoreDialog() {

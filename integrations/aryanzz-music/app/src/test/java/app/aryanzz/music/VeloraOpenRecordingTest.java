@@ -1,6 +1,9 @@
 package app.aryanzz.music;
 
 import org.junit.Test;
+import org.json.JSONObject;
+import java.util.HashMap;
+import java.util.Map;
 import static org.junit.Assert.*;
 
 public class VeloraOpenRecordingTest {
@@ -51,9 +54,69 @@ public class VeloraOpenRecordingTest {
                 "https://creativecommons.org/licenses/by-nc/4.0/")));
     }
 
+    @Test public void indexedTitlesAlsoAcceptExactArtistNotBroadGenreOrAnUnrelatedRemix() {
+        assertSame(VeloraOpenRecording.GENDING_LIR_ILIR, VeloraOpenRecording.optedInMatch(
+                true, "Gending Lir Ilir Dewinta Sanggar Seni Laras Siwi"));
+        assertSame(VeloraOpenRecording.ACOUSTIC_SHUFFLE, VeloraOpenRecording.optedInMatch(
+                true, "Acoustic Shuffle RiverCO"));
+        assertNull(VeloraOpenRecording.optedInMatch(false, "Acoustic Shuffle RiverCO"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Gending Lir Ilir another artist"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Acoustic Shuffle DJ remix"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Blues"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Tabola Bale"));
+        assertNull(VeloraOpenRecording.optedInMatch(true, "Teh Hijau"));
+    }
+
+    @Test public void overlappingAliasNeverSelectsAnArbitraryRecording() {
+        Map<String, VeloraOpenRecording> entries = new HashMap<>();
+        VeloraOpenRecording.index(entries, VeloraOpenRecording.ACOUSTIC_SHUFFLE, "ambiguous test");
+        VeloraOpenRecording.index(entries, VeloraOpenRecording.GENDING_LIR_ILIR, "ambiguous test");
+        VeloraOpenRecording.index(entries, VeloraOpenRecording.ACOUSTIC_SHUFFLE, "ambiguous test");
+        assertNull(entries.get("ambiguous test"));
+        assertSame(VeloraOpenRecording.ACOUSTIC_SHUFFLE, entries.get("ambiguous test riverco"));
+    }
+
+    @Test public void alteredWikimediaVersionLicenseAttributionOrMediaDoesNotPass() throws Exception {
+        String digest = "1fe6a481fbd7835b9bd824352ca7ffe1b612d38f";
+        String license = "https://creativecommons.org/licenses/by-sa/3.0/";
+        JSONObject metadata = new JSONObject().put("ObjectName", entry("AcousticShuffle"))
+                .put("Artist", entry("RiverCO")).put("Credit", entry("Own work"))
+                .put("LicenseShortName", entry("CC BY-SA 3.0")).put("LicenseUrl", entry(license));
+        String validStream = "https://upload.wikimedia.org/wikipedia/commons/a/aa/AcousticShuffle.ogg";
+        JSONObject info = new JSONObject().put("url", validStream).put("sha1", digest)
+                .put("extmetadata", metadata);
+        assertTrue(VeloraOpenRecording.ACOUSTIC_SHUFFLE.matches(
+                WikimediaSource.parseTrackPages(wire(info), digest).get(0)));
+        assertTrue(WikimediaSource.parseTrackPages(wire(info), "wrong version").isEmpty());
+        info.remove("sha1");
+        assertTrue(WikimediaSource.parseTrackPages(wire(info), digest).isEmpty());
+        assertFalse(VeloraOpenRecording.ACOUSTIC_SHUFFLE.matches(new MusicTrack(
+                "commons-7733334", "AcousticShuffle", "RiverCO", "", "", validStream,
+                "wikimedia_commons", "https://commons.wikimedia.org/?curid=7733334", 0L, false,
+                "Wikimedia Commons", "CC BY-SA 3.0", license, "")));
+        info.put("sha1", digest).put("url", "https://spoof.test/wikipedia/commons/a/aa/AcousticShuffle.ogg");
+        assertFalse(VeloraOpenRecording.ACOUSTIC_SHUFFLE.matches(
+                WikimediaSource.parseTrackPages(wire(info), digest).get(0)));
+        info.put("url", validStream);
+        metadata.put("LicenseUrl", entry("https://creativecommons.org/licenses/by-nc/3.0/"));
+        assertTrue(WikimediaSource.parseTrackPages(wire(info), digest).isEmpty());
+    }
+
+    private static JSONObject entry(String value) throws Exception {
+        return new JSONObject().put("value", value);
+    }
+
+    private static String wire(JSONObject info) throws Exception {
+        JSONObject page = new JSONObject().put("pageid", 7733334)
+                .put("title", "File:AcousticShuffle.ogg")
+                .put("imageinfo", new org.json.JSONArray().put(info));
+        return new JSONObject().put("query", new JSONObject().put("pages",
+                new JSONObject().put("7733334", page))).toString();
+    }
+
     private MusicTrack commons(String title, String artist, String pageId, String license) {
         return new MusicTrack("commons-" + pageId, title, artist, "", "",
-                "https://upload.wikimedia.org/test.ogg", "wikimedia_commons",
+                "https://upload.wikimedia.org/wikipedia/commons/a/aa/test.ogg", "wikimedia_commons",
                 "https://commons.wikimedia.org/?curid=" + pageId, 0L, true, "Wikimedia Commons",
                 "CC BY-SA 4.0", license, "Test only");
     }
