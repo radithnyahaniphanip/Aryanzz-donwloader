@@ -3511,6 +3511,7 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+            if ("youtube_music".equals(track.source)) details += " · YouTube Music · pemutar resmi";
             boolean showOpenAttribution = BuildConfig.VELORA_STANDALONE && "search".equals(page)
                     && "open".equals(searchScope) && !track.license.isEmpty();
             if (showOpenAttribution) details += "\n" + track.provider + " · " + track.license;
@@ -3634,17 +3635,25 @@ public final class MainActivity extends ComponentActivity {
         return false;
     }
 
+    private boolean isOfficialPlayerTrack(MusicTrack track) {
+        return track != null && "youtube_music".equals(track.source)
+                && InAppOfficialPlayerActivity.supportsTrack(track.source, track.sourceUrl, track.id);
+    }
+
     private boolean isDisplayableTrack(MusicTrack track) {
-        // Search results represent audio with a direct, supported in-app playback URL.
-        return isNativePlayableTrack(track);
+        // Direct audio streams use Media3; YouTube Music uses its official visible in-app player.
+        return isNativePlayableTrack(track) || isOfficialPlayerTrack(track);
     }
 
     private void handleTrackTap(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
         Log.i(TAG, "Track row tapped source=" + track.source + " key=" + track.key()
                 + " nativePlayable=" + isNativePlayableTrack(track)
+                + " officialPlayer=" + isOfficialPlayerTrack(track)
                 + " controllerReady=" + (controller != null));
-        if ("apple_catalog".equals(track.source)) {
+        if (isOfficialPlayerTrack(track)) {
+            openOfficialPlayer(track);
+        } else if ("apple_catalog".equals(track.source)) {
             showAppleCatalogActions(track);
         } else if ("shazam_chart".equals(track.source)) {
             resolveShazamChartTrack(track);
@@ -3653,6 +3662,21 @@ public final class MainActivity extends ComponentActivity {
         } else {
             toast(ProviderPlaybackRegistry.playbackRequirement(track.source));
         }
+    }
+
+    private void openOfficialPlayer(MusicTrack track) {
+        if (track == null) return;
+        String address = InAppOfficialPlayerActivity.resolveTrackUrl(
+                track.source, track.sourceUrl, track.id);
+        if (address.isEmpty()) {
+            toast("Pemutar resmi untuk lagu ini belum tersedia.");
+            return;
+        }
+        Intent intent = new Intent(this, InAppOfficialPlayerActivity.class);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_URL, address);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_TITLE, track.title);
+        intent.putExtra(InAppOfficialPlayerActivity.EXTRA_SUBTITLE, track.artist);
+        startActivity(intent);
     }
 
     private void showAppleCatalogActions(MusicTrack track) {
@@ -3958,7 +3982,7 @@ public final class MainActivity extends ComponentActivity {
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
         if ("search".equals(page)) showPage("search");
-        toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
+        toast("Mencari katalog audio, YouTube Music, dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -4008,6 +4032,17 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
             publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> tracks = new ArrayList<>();
+            try {
+                // Best-effort YouTube Music catalogue discovery only. Playback uses
+                // the visible official embedded player; no audio URL is extracted.
+                tracks.addAll(YouTubeMusicSource.searchSongs(normalizedQuery, 30));
+            } catch (Exception error) {
+                Log.w(TAG, "YouTube Music metadata search unavailable.", error);
+            }
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
+        }));
     }
 
     private boolean shouldDeferVeloraSearchRender() {
@@ -4021,7 +4056,15 @@ public final class MainActivity extends ComponentActivity {
         if (!discoveryMode) tracks.removeIf(track -> track == null
                 || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         List<MusicCollection> collections = Collections.emptyList();
-        List<MusicTrack> verifiedTracks = MusicAudioUrlVerifier.filterVerified(tracks);
+        List<MusicTrack> nativeCandidates = new ArrayList<>();
+        List<MusicTrack> officialPlayerCandidates = new ArrayList<>();
+        for (MusicTrack track : tracks) {
+            if (isOfficialPlayerTrack(track)) officialPlayerCandidates.add(track);
+            else if (track != null) nativeCandidates.add(track);
+        }
+        List<MusicTrack> verifiedTracks = new ArrayList<>(
+                MusicAudioUrlVerifier.filterVerified(nativeCandidates));
+        verifiedTracks.addAll(officialPlayerCandidates);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
