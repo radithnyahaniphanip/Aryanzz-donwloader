@@ -3918,7 +3918,8 @@ public final class MainActivity extends ComponentActivity {
     private void searchAllSources(String query, boolean discoveryMode) {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
-        searchDiscoveryMode = discoveryMode;
+        final boolean useDiscoveryMode = discoveryMode || MusicSearchRelevance.isGenreDiscoveryQuery(query);
+        searchDiscoveryMode = useDiscoveryMode;
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
@@ -3942,49 +3943,49 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)); }
             catch (Exception error) { Log.w(TAG, "Openverse audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchInternetArchive(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchFunkwhale(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Funkwhale audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchCcMixter(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "ccMixter audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchJamendo(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Jamendo audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, useDiscoveryMode, tracks, completedSources);
         }));
     }
 
