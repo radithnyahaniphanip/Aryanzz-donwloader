@@ -54,6 +54,8 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
+import androidx.core.view.AccessibilityDelegateCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -194,7 +196,11 @@ public final class MainActivity extends ComponentActivity {
     private ImageView miniArtView;
     private String miniArtworkKey = "";
     private String page = "home";
+    private String veloraSettingsGroup = "";
+    private String veloraSettingsOrigin = "home";
     private String searchQuery = "";
+    private EditText activeVeloraSearchInput;
+    private boolean veloraSearchRenderDeferred;
     private boolean saveSearchHistory = true;
     private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
@@ -525,7 +531,7 @@ public final class MainActivity extends ComponentActivity {
         addHeaderAction(headerActions, "◷", "Played", () -> showPage("history"));
         addHeaderAction(headerActions, "▥", "Equalizer", this::showEqualizer);
         addHeaderAction(headerActions, "♧", "Playlist", () -> showPage("playlists"));
-        addHeaderAction(headerActions, "⚙", "Pengaturan", () -> showPage("settings"));
+        addHeaderAction(headerActions, "⚙", "Pengaturan", this::openAppSettings);
         header.addView(headerActions);
         root.addView(header);
         animateShellEntrance(header, 0L);
@@ -800,6 +806,8 @@ public final class MainActivity extends ComponentActivity {
         cancelAnimationsRecursively(pageHost);
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
+        activeVeloraSearchInput = null;
+        veloraSearchRenderDeferred = false;
         pageHost.removeAllViews();
         main.removeCallbacks(progressTick);
         nowSeek = null;
@@ -1281,6 +1289,18 @@ public final class MainActivity extends ComponentActivity {
         query.setText(searchQuery);
         query.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         query.setInputType(InputType.TYPE_CLASS_TEXT);
+        if (BuildConfig.VELORA_STANDALONE) {
+            activeVeloraSearchInput = query;
+            query.setOnFocusChangeListener((fieldView, focused) -> {
+                if (focused || !veloraSearchRenderDeferred) return;
+                main.post(() -> {
+                    if (!veloraSearchRenderDeferred || activeVeloraSearchInput != query
+                            || activityDestroyed || !"search".equals(page)
+                            || shouldDeferVeloraSearchRender()) return;
+                    refreshCurrentPagePreservingScroll();
+                });
+            });
+        }
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
         TextView search = pill("⌕", accentColor, Color.rgb(25, 21, 18));
         search.setContentDescription("Jalankan pencarian musik");
@@ -1978,7 +1998,125 @@ public final class MainActivity extends ComponentActivity {
         startActivity(Intent.createChooser(shareIntent, "Bagikan Recap"));
     }
 
+    private void openAppSettings() {
+        if (BuildConfig.VELORA_STANDALONE) {
+            if (!"settings".equals(page)) veloraSettingsOrigin = page;
+            veloraSettingsGroup = "";
+        }
+        showPage("settings");
+    }
+
+    private void openVeloraSettingsGroup(String group) {
+        veloraSettingsGroup = group;
+        showPage("settings");
+    }
+
+    private void backFromVeloraSettings() {
+        if (!veloraSettingsGroup.isEmpty()) {
+            openVeloraSettingsGroup("");
+        } else {
+            showPage(veloraSettingsOrigin);
+        }
+    }
+
+    private void veloraSettingsAction(LinearLayout group, String icon, String label,
+                                      String summary, Runnable target) {
+        addProfileAction(group, icon, label, summary, target);
+        View action = group.getChildAt(group.getChildCount() - 1);
+        action.setContentDescription(label + ". " + summary);
+        action.setFocusable(true);
+        if (action instanceof ViewGroup) {
+            ViewGroup children = (ViewGroup) action;
+            for (int i = 0; i < children.getChildCount(); i++) {
+                children.getChildAt(i).setImportantForAccessibility(
+                        View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            }
+        }
+        ViewCompat.setAccessibilityDelegate(action, new AccessibilityDelegateCompat() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
+    }
+
+    private LinearLayout buildVeloraSettingsPage() {
+        LinearLayout view = column();
+        TextView heading = serifText(veloraSettingsGroup.isEmpty()
+                ? "Pengaturan Velora" : veloraSettingsGroup, 28, TEXT, false);
+        ViewCompat.setAccessibilityHeading(heading, true);
+        view.addView(heading);
+        if (!veloraSettingsGroup.isEmpty()) {
+            veloraSettingsAction(view, "‹", "Kembali ke pengaturan", "Semua kategori",
+                    this::backFromVeloraSettings);
+        }
+        switch (veloraSettingsGroup) {
+            case "Pemutaran":
+                veloraSettingsAction(view, "♫", "Audio",
+                        "Preset EQ · bass boost · reverb", this::showEqualizer);
+                veloraSettingsAction(view, "◉", "Lewati keheningan",
+                        skipSilenceEnabled ? "Aktif · memotong bagian hening" : "Nonaktif · pemutaran normal",
+                        this::showSkipSilenceDialog);
+                veloraSettingsAction(view, "◷", "Timer tidur", "Preset · akhir lagu · fade-out",
+                        this::showSleepTimerDialog);
+                break;
+            case "Lirik":
+                veloraSettingsAction(view, "♫", "Tampilan dan sumber lirik",
+                        "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
+                break;
+            case "Tampilan":
+                veloraSettingsAction(view, "▤", "Atur Beranda", "Pilih rak musik yang ditampilkan",
+                        this::showVeloraHomeSettingsDialog);
+                veloraSettingsAction(view, "◐", "Tema & Warna", "Palet dan aksen", this::showThemeDialog);
+                veloraSettingsAction(view, "Aa", "Font & Tipografi", "Atur font aplikasi", this::showFontDialog);
+                veloraSettingsAction(view, "▦", "Tata letak", "Ukuran sel grid · skala tampilan",
+                        this::showDisplaySettingsDialog);
+                veloraSettingsAction(view, "◉", "Pemutar mini", "Animasi equalizer",
+                        this::showMiniPlayerSettingsDialog);
+                break;
+            case "Pustaka dan data":
+                veloraSettingsAction(view, "▣", "Buka Pustaka", library.size() + " lagu",
+                        () -> showPage("library"));
+                veloraSettingsAction(view, "◷", "Riwayat putar", "Pemutaran lokal dan online",
+                        () -> showPage("history"));
+                veloraSettingsAction(view, "▥", "Statistik & Recap",
+                        "Waktu dengar · lagu, artis, dan album teratas", () -> showPage("stats"));
+                veloraSettingsAction(view, "⇧", "Cadangan & Pemulihan",
+                        "Ekspor atau pulihkan pustaka dan pengaturan", this::showBackupRestoreDialog);
+                break;
+            case "Privasi dan keamanan":
+                veloraSettingsAction(view, "▣", "Kunci aplikasi",
+                        isPinEnabled() ? "Aktif" : "Nonaktif · PIN 4–8 digit", this::showPinSettingsDialog);
+                veloraSettingsAction(view, "⌕", "Riwayat pencarian",
+                        saveSearchHistory ? "Simpan hingga 10 pencarian" : "Penyimpanan nonaktif",
+                        this::showSearchHistorySettingsDialog);
+                veloraSettingsAction(view, "♧", "Persetujuan fitur", "AI Lyrics dan pengenalan lagu",
+                        this::showPrivacySettingsDialog);
+                veloraSettingsAction(view, "◉", "Pengenalan lagu sekitar", "Izin mikrofon",
+                        this::showMicrophonePrivacyDialog);
+                break;
+            default:
+                veloraSettingsAction(view, "♫", "Pemutaran", "Audio, keheningan, dan timer tidur",
+                        () -> openVeloraSettingsGroup("Pemutaran"));
+                veloraSettingsAction(view, "≡", "Lirik", "Tampilan, sinkronisasi, dan sumber",
+                        () -> openVeloraSettingsGroup("Lirik"));
+                veloraSettingsAction(view, "▦", "Tampilan", "Beranda, tema, font, dan pemutar mini",
+                        () -> openVeloraSettingsGroup("Tampilan"));
+                veloraSettingsAction(view, "▣", "Pustaka dan data", "Riwayat putar, statistik, dan cadangan",
+                        () -> openVeloraSettingsGroup("Pustaka dan data"));
+                veloraSettingsAction(view, "♧", "Privasi dan keamanan", "Kunci aplikasi, riwayat, dan izin",
+                        () -> openVeloraSettingsGroup("Privasi dan keamanan"));
+                veloraSettingsAction(view, "◈", "Tentang Velora", "Sumber musik dan pemutaran",
+                        () -> new AlertDialog.Builder(this).setTitle(APP_BRAND)
+                                .setMessage(APP_BRAND + " memutar file pribadi dan audio dari sumber yang mendukung pemutaran.")
+                                .setPositiveButton("Tutup", null).show());
+        }
+        return view;
+    }
+
     private LinearLayout buildSettingsPage() {
+        if (BuildConfig.VELORA_STANDALONE) return buildVeloraSettingsPage();
         LinearLayout view = column();
         view.addView(serifText("Pengaturan", 28, TEXT, false));
         addProfileAction(view, "◐", "Tema & Warna", "Charcoal · Burnt Orange · palet aksen", this::showThemeDialog);
@@ -3701,6 +3839,12 @@ public final class MainActivity extends ComponentActivity {
         }));
     }
 
+    private boolean shouldDeferVeloraSearchRender() {
+        EditText input = activeVeloraSearchInput;
+        return BuildConfig.VELORA_STANDALONE && input != null && input.isAttachedToWindow()
+                && SearchInputRefreshPolicy.shouldDefer(input.hasFocus(), searchQuery, input.getText().toString());
+    }
+
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
                                       List<MusicTrack> tracks, int[] completedSources) {
         if (!discoveryMode) tracks.removeIf(track -> track == null
@@ -3713,7 +3857,9 @@ public final class MainActivity extends ComponentActivity {
             int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
             boolean hasIncomingResults = (verifiedTracks != null && !verifiedTracks.isEmpty())
                     || (collections != null && !collections.isEmpty());
-            boolean autoScrollToResults = "search".equals(page)
+            boolean searchVisible = "search".equals(page);
+            boolean deferSearchRender = searchVisible && shouldDeferVeloraSearchRender();
+            boolean autoScrollToResults = searchVisible && !deferSearchRender
                     && hasIncomingResults && !searchResultsAutoScrolled;
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (verifiedTracks != null) {
@@ -3751,7 +3897,11 @@ public final class MainActivity extends ComponentActivity {
                 searchLoading = false;
                 searchTasks.clear();
             }
-            if ("search".equals(page)) {
+            if (deferSearchRender) {
+                // Results still accrue for this request, but the existing Android
+                // input (including its focus, selection and IME) stays attached.
+                veloraSearchRenderDeferred = true;
+            } else if (searchVisible) {
                 refreshCurrentPagePreservingScroll();
                 if (scroll != null) scroll.post(() -> {
                     if (requestId != searchGeneration || !"search".equals(page)) return;
@@ -4204,9 +4354,13 @@ public final class MainActivity extends ComponentActivity {
         String active = "now".equals(page) ? "home"
                 : ("playlists".equals(page) || "settings".equals(page) ? "library" : page);
         String[] pages = {"home", "browse", "library", "search"};
+        if (BuildConfig.VELORA_STANDALONE && "settings".equals(page)) {
+            active = Arrays.asList(pages).contains(veloraSettingsOrigin) ? veloraSettingsOrigin : "home";
+        }
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
+            if (BuildConfig.VELORA_STANDALONE) cell.setSelected(selected);
             cell.setBackground(selected ? rounded(Color.rgb(61, 40, 31), 13) : null);
             cell.animate().cancel();
             cell.animate()
@@ -7419,7 +7573,8 @@ public final class MainActivity extends ComponentActivity {
 
     @Override
     public void onBackPressed() {
-        if ("now".equals(page)) showPage("home");
+        if (BuildConfig.VELORA_STANDALONE && "settings".equals(page)) backFromVeloraSettings();
+        else if ("now".equals(page)) showPage("home");
         else if ("playlists".equals(page) && selectedPlaylist != null) {
             selectedPlaylist = null;
             showPage("playlists");

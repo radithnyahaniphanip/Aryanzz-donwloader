@@ -35,6 +35,13 @@ jobs:
           music=integrations/aryanzz-music
           javac -d "$RUNNER_TEMP/catalog-classes" "$music/app/src/main/java/app/aryanzz/music/MusicSearchRelevance.java" "$music/scripts/MusicSearchRelevanceTest.java"
           java -cp "$RUNNER_TEMP/catalog-classes" app.aryanzz.music.MusicSearchRelevanceTest
+      - name: Test late results do not replace an edited Velora query
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          javac -d "$RUNNER_TEMP/search-focus-classes" "$music/app/src/main/java/app/aryanzz/music/SearchInputRefreshPolicy.java" "$music/scripts/SearchInputRefreshPolicyTest.java"
+          java -cp "$RUNNER_TEMP/search-focus-classes" app.aryanzz.music.SearchInputRefreshPolicyTest
+          node "$music/scripts/velora-search-focus-smoke.mjs"
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
         run: |
@@ -58,17 +65,23 @@ jobs:
           fi
           mkdir -p velora-artifact
           cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk | tee velora-artifact/SHA256SUMS
+          apksigner="$(dirname "$aapt")/apksigner"
+          "$apksigner" verify --print-certs "$apk" | tee velora-artifact/SIGNER.txt
       - uses: actions/upload-artifact@v4
         with:
           name: velora-test-apk
-          path: velora-artifact/Velora-QA.apk
+          path: |
+            velora-artifact/Velora-QA.apk
+            velora-artifact/SHA256SUMS
+            velora-artifact/SIGNER.txt
           if-no-files-found: error
 
   lyrics-emulator:
     if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -79,7 +92,7 @@ jobs:
         run: |
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Verify lyrics, catalog and Home on Android with fixtures
+      - name: Verify lyrics, catalog, Home and Settings on Android with fixtures
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -94,5 +107,8 @@ jobs:
             python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
             && if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
             python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
-            && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py;
+            && python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
+            && adb shell pm clear "$VELORA_QA_PACKAGE"
+            && adb install -r -g velora-artifact/Velora-QA.apk
+            && python3 integrations/aryanzz-music/scripts/velora-settings-emulator-smoke.py;
             fi
