@@ -301,26 +301,27 @@ public final class LyricsSource {
         public final int noMatchCount;
         public final int restrictedCount;
         public final int temporaryFailureCount;
+        public final int completedCount;
         public final boolean timedOut;
         public final boolean interrupted;
 
         private LyricsLookupReport(LyricsResult lyrics, List<String> attemptedProviders,
                                    int noMatchCount, int restrictedCount,
-                                   int temporaryFailureCount, boolean timedOut,
-                                   boolean interrupted) {
+                                   int temporaryFailureCount, int completedCount,
+                                   boolean timedOut, boolean interrupted) {
             this.lyrics = lyrics;
             this.attemptedProviders = Collections.unmodifiableList(
                     new ArrayList<>(attemptedProviders));
             this.noMatchCount = noMatchCount;
             this.restrictedCount = restrictedCount;
             this.temporaryFailureCount = temporaryFailureCount;
+            this.completedCount = completedCount;
             this.timedOut = timedOut;
             this.interrupted = interrupted;
         }
 
         public int checkedCount() {
-            return noMatchCount + restrictedCount + temporaryFailureCount
-                    + (lyrics == null ? 0 : 1);
+            return completedCount;
         }
 
         public boolean hasTemporaryFailure() {
@@ -330,7 +331,8 @@ public final class LyricsSource {
         public boolean allProvidersRestricted() {
             return !attemptedProviders.isEmpty() && lyrics == null && !timedOut && !interrupted
                     && temporaryFailureCount == 0
-                    && restrictedCount == attemptedProviders.size();
+                    && completedCount == attemptedProviders.size()
+                    && restrictedCount == completedCount;
         }
     }
 
@@ -344,7 +346,7 @@ public final class LyricsSource {
         List<String> order = LyricsProviderRegistry.canonicalOrder(providerOrder);
         if (track == null || track.title.trim().isEmpty() || track.artist.trim().isEmpty()
                 || order.isEmpty()) {
-            return new LyricsLookupReport(null, Collections.emptyList(), 0, 0, 0, false, false);
+            return new LyricsLookupReport(null, Collections.emptyList(), 0, 0, 0, 0, false, false);
         }
 
         CompletionService<ProviderAttempt> completion =
@@ -369,7 +371,7 @@ public final class LyricsSource {
         }
 
         if (futures.isEmpty()) {
-            return new LyricsLookupReport(null, attempted, 0, 0, 0, false,
+            return new LyricsLookupReport(null, attempted, 0, 0, 0, 0, false,
                     Thread.currentThread().isInterrupted());
         }
 
@@ -446,7 +448,7 @@ public final class LyricsSource {
         boolean timedOut = !interrupted && !earlyStop && finished < futures.size()
                 && System.nanoTime() >= deadline;
         return new LyricsLookupReport(best, attempted, noMatches, restricted,
-                temporaryFailures, timedOut, interrupted);
+                temporaryFailures, finished, timedOut, interrupted);
     }
 
     private static ProviderAttempt lookupLyricsProvider(
@@ -1175,10 +1177,13 @@ public final class LyricsSource {
     }
 
     private static String fetchZemerZingLyrics(long trackId) throws Exception {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new java.io.InterruptedIOException("Pencarian lirik dibatalkan.");
+        }
         HttpURLConnection connection = (HttpURLConnection) new URL("https://jewishmusic.fm:8443/graphql").openConnection();
         connection.setRequestMethod("POST");
-        connection.setConnectTimeout(8000);
-        connection.setReadTimeout(15000);
+        connection.setConnectTimeout(6000);
+        connection.setReadTimeout(9000);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         connection.setRequestProperty("Accept", "application/json");
