@@ -466,43 +466,54 @@ function officialEmbedUrl(raw){
 function mountInlinePlayer(container,source,details={}){
  if(!container||!source)return false;
  let original;try{original=new URL(String(source))}catch{return false}
- if(original.protocol!=="https:"||original.username||original.password)return false;
+ if(original.protocol!=="https:"||original.username||original.password||original.port)return false;
+ // Prefer the exact source's official player. A playable embed is not a download.
+ const embed=officialEmbedUrl(original.href);
+ const preview=!embed&&details.verified===true?trustedPreviewUrl(details.previewUrl):null;
+ if(!embed&&!preview)return false;
  const root=document.createElement("section");root.className="ary-inline-official-player";
  const button=document.createElement("button");button.type="button";
  const buttonClass=details.buttonClass==="ary-audio-v2-play"?" ary-audio-v2-play":"";
  button.className="ary-inline-official-play"+buttonClass;
  button.textContent="▶ Putar di sini";
  button.setAttribute("aria-label","Putar audio di ARYANZZ");
+ button.setAttribute("aria-expanded","false");
  const stage=document.createElement("div");stage.className="ary-inline-official-stage";stage.hidden=true;
  const message=document.createElement("small");message.className="ary-inline-official-note";message.hidden=true;
+ message.setAttribute("role","status");
+ const close=document.createElement("button");close.type="button";
+ close.className="ary-inline-official-play";close.textContent="Tutup pemutar";close.hidden=true;
+ close.addEventListener("click",()=>{
+  stage.querySelectorAll("audio,video").forEach(media=>media.pause());
+  stage.replaceChildren();
+  stage.hidden=true;close.hidden=true;message.hidden=true;button.hidden=false;
+  button.setAttribute("aria-expanded","false");button.focus();
+ });
  button.addEventListener("click",()=>{
-  if(button.disabled)return;
-  const preview=details.verified===true?trustedPreviewUrl(details.previewUrl):null;
-  if(preview&&mountPlayer(stage,preview,{...details,platform:details.platform||"Audio asli"})){
-   stage.hidden=false;button.hidden=true;message.hidden=false;
-   message.textContent="Audio asli terverifikasi · tombol putar, jeda, durasi, dan progress aktif.";
-   return;
-  }
-  const embed=officialEmbedUrl(source);
+  if(button.disabled||!stage.hidden)return;
   if(embed){
-   stage.hidden=false;
    const frame=document.createElement("iframe");
-   frame.src=embed.url;frame.loading="lazy";
+   frame.src=embed.url;frame.loading="eager";
    frame.referrerPolicy="strict-origin-when-cross-origin";
    frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";
    frame.title="Pemutar resmi "+embed.label+" · "+String(details.title||"audio").slice(0,90);
    frame.setAttribute("allowfullscreen","");
    frame.style.cssText="display:block;width:100%;max-width:100%;height:"+embed.height+"px;border:0;border-radius:12px;background:#000";
-   stage.append(frame);button.hidden=true;message.hidden=false;
+   stage.append(frame);
    message.textContent=embed.label==="Spotify"
-    ?"Pemutar resmi Spotify · akses penuh dan durasi mengikuti akun serta ketersediaan wilayah."
-    :"Pemutar resmi "+embed.label+" · kontrol play dan progress tersedia di dalam pemutar.";
+    ?"Gunakan tombol Play di pemutar Spotify. Durasi dan akses mengikuti akun serta wilayah."
+    :"Gunakan tombol Play di pemutar resmi "+embed.label+" jika audio tidak mulai otomatis. Ketersediaan mengikuti sumber.";
+  }else if(mountPlayer(stage,preview,{...details,platform:details.platform||"Audio asli"})){
+   message.textContent="Gunakan kontrol pemutar untuk memulai atau menjeda audio.";
+  }else{
+   message.hidden=false;
+   message.textContent="Pemutar langsung belum tersedia di ARYANZZ untuk sumber ini.";
    return;
   }
-  message.hidden=false;
-  message.textContent="Pemutar langsung belum tersedia di ARYANZZ untuk sumber ini. Tidak ada pengalihan ke situs atau aplikasi lain.";
+  stage.hidden=false;button.hidden=true;close.hidden=false;message.hidden=false;
+  button.setAttribute("aria-expanded","true");close.focus();
  });
- root.append(button,stage,message);container.append(root);return true;
+ root.append(button,stage,close,message);container.append(root);return true;
 }
 window.ARYANZZAudioMP3={download,downloadSmart,downloadMatchingTrack,selectMatchingTrack,usefulTrackTitle,mountPlayer,mountInlinePlayer,officialEmbedUrl,trustedPreviewUrl,addFallback,videoId,publicAudioUrl,canDownload,sameAudioPlatform,PUBLIC_AUDIO_HOSTS};
 })();
