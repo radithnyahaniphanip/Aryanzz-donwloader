@@ -1037,7 +1037,8 @@
     }
   }
   async function downloadYoutubeProgressiveCandidate(url,mode,selected,info,bar,progressText,progressMeta,quality,outputAudioFormat="m4a",audioBitrate=192){
-    const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3"&&String(selected.ext||"").toLowerCase()!=="mp3";
+    // An existing MP3 can have a different bitrate than the one requested.
+    const convertToMp3=mode==="audio"&&outputAudioFormat==="mp3";
     const filename=safeFilename((info.outputName||info.title||"aryanzz-youtube").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+"."+(convertToMp3?"mp3":selected.ext));
     const instance=selected.instance||info.instance;
     const direct=browserHybridMediaUrl(selected.url,instance);
@@ -1719,8 +1720,9 @@ function socialNetworkPlan(selected=0){
         if(size)downloadUrl.searchParams.set("expected",String(size));
         const container=bar.parentElement?.parentElement,reportedSize=Number(check.bytes)||0;
         // Non-YouTube public providers can also offer audio-only M4A/AAC/etc.
-        // Convert the verified source bytes to a real MP3 instead of silently saving M4A.
-        if(mode==="audio"&&requestedAudioFormat==="mp3"&&String(check.extension||"").toLowerCase()!=="mp3"){
+        // Encode the requested MP3 bitrate even if the input is already MP3.
+        // The direct-file flow remains a separate original-file download.
+        if(mode==="audio"&&requestedAudioFormat==="mp3"){
           const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
           const limit=lowMemory?24*1024*1024:80*1024*1024;
           if(size>limit)throw new Error("Audio terlalu besar untuk dikonversi ke MP3 di HP ini. Pilih format sumber.");
@@ -1761,7 +1763,7 @@ function socialNetworkPlan(selected=0){
         // Adaptive video-only sources still use the mux path to preserve their audio.
         if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)
           return nativeHandoff("MP4 progresif tervalidasi. Chrome mengunduh stream langsung tanpa merakit Blob di memori.");
-        if(mode==="audio"&&(check.extension==="mp3"||requestedAudioFormat!=="mp3"))
+        if(mode==="audio"&&requestedAudioFormat!=="mp3")
           return nativeHandoff("Audio asli tervalidasi. Chrome mengunduh langsung tanpa konversi ulang.");
         if(size>180*1024*1024)return nativeHandoff("File besar dialihkan ke Chrome agar RAM HP tidak penuh.");
         const selectedProfile=Number(document.getElementById("aryDownloadSpeed")?.value)||0;
@@ -3253,7 +3255,8 @@ const source=make("a","tag","Sumber ↗");source.href=item.sourceUrl;source.targ
       audioFormat.hidden=true;
       const audioLabel=make("label","label","FORMAT AUDIO");
       audioLabel.style.marginTop="12px";audioLabel.hidden=true;
-      const bitrateLabel=make("label","label","BITRATE AUDIO");
+      const bitrateLabel=make("label","label","BITRATE MP3 HASIL");
+      bitrateLabel.title="Bitrate hasil konversi tidak menambah detail yang tidak ada pada audio sumber."
       bitrateLabel.style.marginTop="12px";bitrateLabel.hidden=true;
       const audioBitrate=make("select","field");
       audioBitrate.id="aryAudioBitrate";
