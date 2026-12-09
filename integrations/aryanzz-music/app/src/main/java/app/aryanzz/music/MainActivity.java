@@ -80,7 +80,6 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -4663,95 +4662,6 @@ public final class MainActivity extends ComponentActivity {
             Log.w(TAG, "Playback fallback skipped because the activity is shutting down.", rejected);
         }
     }
-    private MusicTrack findSameTitleAudiusTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wanted = normalizeTrackTitle(original.title);
-        if (wanted.isEmpty()) return null;
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"audius".equals(candidate.source)) continue;
-            if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!candidateArtist.isEmpty()
-                    && (candidateArtist.equals(wantedArtist)
-                    || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleOpenverseTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wanted = normalizeTrackTitle(original.title);
-        if (wanted.isEmpty()) return null;
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedArtist.isEmpty() || "unknown artist".equals(wantedArtist)) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"openverse".equals(candidate.source)) continue;
-            if (!wanted.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (!candidateArtist.isEmpty()
-                    && (candidateArtist.equals(wantedArtist)
-                    || candidateArtist.contains(wantedArtist)
-                    || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleCommonsTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wantedTitle = normalizeTrackTitle(original.title);
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty()) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"wikimedia_commons".equals(candidate.source)) continue;
-            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private MusicTrack findSameTitleArchiveTrack(MusicTrack original, List<MusicTrack> candidates) {
-        if (original == null || candidates == null) return null;
-        String wantedTitle = normalizeTrackTitle(original.title);
-        String wantedArtist = normalizeTrackTitle(original.artist);
-        if (wantedTitle.isEmpty()) return null;
-
-        for (MusicTrack candidate : candidates) {
-            if (candidate == null || !"internet_archive".equals(candidate.source)) continue;
-            if (!wantedTitle.equals(normalizeTrackTitle(candidate.title))) continue;
-            String candidateArtist = normalizeTrackTitle(candidate.artist);
-            if (wantedArtist.isEmpty() && !candidateArtist.isEmpty()) return candidate;
-            if (!wantedArtist.isEmpty() && !candidateArtist.isEmpty()
-                    && (candidateArtist.contains(wantedArtist) || wantedArtist.contains(candidateArtist))) {
-                return candidate;
-            }
-        }
-        return null;
-    }
-
-    private String normalizeTrackTitle(String value) {
-        if (value == null) return "";
-        return value.toLowerCase(Locale.ROOT)
-                .replaceAll("\\s*\\((feat\\.?|ft\\.?)[^)]*\\)", "")
-                .replaceAll("\\s*\\[(feat\\.?|ft\\.?)[^]]*\\]", "")
-                .replaceAll("[^\\p{L}\\p{N}]+", " ")
-                .trim().replaceAll("\\s+", " ");
-    }
-
     private void togglePlayback() {
         if (controller == null) return;
         if (controller.getMediaItemCount() == 0) {
