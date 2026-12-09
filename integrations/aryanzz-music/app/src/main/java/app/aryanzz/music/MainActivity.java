@@ -2993,36 +2993,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private List<String> getEnabledLyricsProviders() {
-        List<String> enabled = new ArrayList<>();
-        String[] ordered = String.valueOf(lyricsProviderOrder).split(",");
-        for (String provider : ordered) {
-            String value = provider.trim();
-            if ("BetterLyrics".equalsIgnoreCase(value) && lyricsBetterLyricsEnabled
-                    && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
-            else if ("LRCLIB".equalsIgnoreCase(value) && lyricsLrclibEnabled
-                    && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
-            else if ("KuGou".equalsIgnoreCase(value) && lyricsKuGouEnabled
-                    && !enabled.contains("KuGou")) enabled.add("KuGou");
-            else if ("LyricsPlus".equalsIgnoreCase(value) && lyricsLyricsPlusEnabled
-                    && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
-            else if ("Paxsenix".equalsIgnoreCase(value) && lyricsPaxsenixEnabled
-                    && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
-            else if ("Zemer".equalsIgnoreCase(value) && lyricsZemerEnabled
-                    && !enabled.contains("Zemer")) enabled.add("Zemer");
-            else if ("YouTubeMusic".equalsIgnoreCase(value) && lyricsYouTubeMusicEnabled
-                    && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
-            else if ("YouTubeSubtitle".equalsIgnoreCase(value) && lyricsYouTubeSubtitleEnabled
-                    && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
-        }
-        if (lyricsBetterLyricsEnabled && !enabled.contains("BetterLyrics")) enabled.add("BetterLyrics");
-        if (lyricsLrclibEnabled && !enabled.contains("LRCLIB")) enabled.add("LRCLIB");
-        if (lyricsLyricsPlusEnabled && !enabled.contains("LyricsPlus")) enabled.add("LyricsPlus");
-        if (lyricsKuGouEnabled && !enabled.contains("KuGou")) enabled.add("KuGou");
-        if (lyricsPaxsenixEnabled && !enabled.contains("Paxsenix")) enabled.add("Paxsenix");
-        if (lyricsZemerEnabled && !enabled.contains("Zemer")) enabled.add("Zemer");
-        if (lyricsYouTubeMusicEnabled && !enabled.contains("YouTubeMusic")) enabled.add("YouTubeMusic");
-        if (lyricsYouTubeSubtitleEnabled && !enabled.contains("YouTubeSubtitle")) enabled.add("YouTubeSubtitle");
-        return enabled;
+        Map<String, Boolean> enabled = new HashMap<>();
+        enabled.put("BetterLyrics", lyricsBetterLyricsEnabled);
+        enabled.put("LRCLIB", lyricsLrclibEnabled);
+        enabled.put("KuGou", lyricsKuGouEnabled);
+        enabled.put("LyricsPlus", lyricsLyricsPlusEnabled);
+        enabled.put("Paxsenix", lyricsPaxsenixEnabled);
+        enabled.put("Zemer", lyricsZemerEnabled);
+        enabled.put("YouTubeMusic", lyricsYouTubeMusicEnabled);
+        enabled.put("YouTubeSubtitle", lyricsYouTubeSubtitleEnabled);
+        return LyricsProviderRegistry.enabledProviders(lyricsProviderOrder, enabled);
     }
 
     private void showLyricsSizeDialog() {
@@ -5883,10 +5863,9 @@ public final class MainActivity extends ComponentActivity {
         if (dialog != null) dialog.dismiss();
     }
 
-    // This preview uses the existing title/artist-matched catalogue, not audio matching
-    // or video captions. Keep saved provider preferences intact for other builds.
+    // Velora and the legacy player share the same saved provider switches and priority order.
     private List<String> getVeloraLyricsProviders() {
-        return lyricsLrclibEnabled ? Collections.singletonList("LRCLIB") : Collections.emptyList();
+        return getEnabledLyricsProviders();
     }
 
     private void startVeloraLyricsLookup(MusicTrack track, boolean explicit) {
@@ -5931,15 +5910,19 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 VeloraLyricsState state = VeloraLyricsState.NO_MATCH;
                 try {
-                    result = LyricsSource.findCatalogLyrics(track, true);
-                } catch (LyricsSource.LyricsException refusalOrTemporary) {
-                    // 401/403/415 and other terminal HTTP responses never surface a Retry action.
-                    state = refusalOrTemporary.shouldRetry()
-                            ? VeloraLyricsState.TEMPORARY : VeloraLyricsState.RESTRICTED;
+                    LyricsSource.LyricsLookupReport report =
+                            LyricsSource.findWithProvidersDetailed(track, providers, 20000L);
+                    result = report.lyrics;
+                    if (result == null) {
+                        if (report.interrupted || Thread.currentThread().isInterrupted()) return;
+                        if (report.hasTemporaryFailure()) state = VeloraLyricsState.TEMPORARY;
+                        else if (report.allProvidersRestricted()) state = VeloraLyricsState.RESTRICTED;
+                    }
                 } catch (Exception failure) {
                     state = VeloraLyricsState.TEMPORARY;
-                    Log.d(TAG, "Velora lyrics provider lookup did not finish normally");
+                    Log.d(TAG, "Velora multi-provider lyrics lookup did not finish normally");
                 }
+                if (Thread.currentThread().isInterrupted()) return;
                 LyricsSource.LyricsResult completed = result;
                 VeloraLyricsState completedState = state;
                 main.post(() -> finishVeloraLyricsLookup(request, completed, completedState));
@@ -5978,12 +5961,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private enum VeloraLyricsState {
-        LOADING("Mencari lirik…", "Mencari lirik yang cocok dengan rekaman ini."),
-        DISABLED("Katalog lirik nonaktif", "Kamu tetap bisa memakai lirik dari perangkat."),
+        LOADING("Mencari lirik…", "Memeriksa semua provider aktif sesuai urutan prioritas."),
+        DISABLED("Provider lirik nonaktif", "Aktifkan setidaknya satu sumber lirik di pengaturan."),
         UNTRUSTED("Lirik belum tersedia", "Artis untuk rekaman ini belum terverifikasi."),
-        NO_MATCH("Lirik belum tersedia", "Belum ada lirik yang cocok dengan rekaman ini."),
-        RESTRICTED("Lirik belum tersedia", "Katalog tidak mengizinkan permintaan ini."),
-        TEMPORARY("Katalog belum merespons", "Coba pencarian katalog lagi atau tambahkan lirik sendiri.");
+        NO_MATCH("Lirik belum tersedia", "Semua provider aktif sudah diperiksa; belum ada lirik yang cocok."),
+        RESTRICTED("Provider membatasi permintaan", "Semua provider yang diperiksa menolak permintaan ini."),
+        TEMPORARY("Sebagian provider belum merespons", "Ada sumber yang gagal atau melewati batas waktu. Coba lagi.");
 
         final String title;
         final String detail;
@@ -6040,7 +6023,7 @@ public final class MainActivity extends ComponentActivity {
             content.addView(manual, new LinearLayout.LayoutParams(-2, dp(48)));
         }
         if (state == VeloraLyricsState.TEMPORARY) {
-            TextView again = text("Coba katalog lagi", 13, accentColor, true);
+            TextView again = text("Coba semua sumber lagi", 13, accentColor, true);
             again.setGravity(Gravity.CENTER);
             again.setPadding(dp(12), 0, dp(12), 0);
             again.setOnClickListener(v -> startVeloraLyricsLookup(track, true));
