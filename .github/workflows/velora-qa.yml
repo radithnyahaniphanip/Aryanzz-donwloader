@@ -11,6 +11,7 @@ permissions:
   actions: read
 
 env:
+  VELORA_QA_SEARCH_AVAILABILITY: ${{ endsWith(github.head_ref, '-search-states') }}
   VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'app.aryanzz.velora.preview.next' || startsWith(github.head_ref, 'feat/velora-combined-') && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
   VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'Velora Preview Baru' || startsWith(github.head_ref, 'feat/velora-combined-') && 'Velora Preview' || 'Velora' }}
 
@@ -43,6 +44,13 @@ jobs:
           javac -d "$RUNNER_TEMP/search-focus-classes" "$music/app/src/main/java/app/aryanzz/music/SearchInputRefreshPolicy.java" "$music/scripts/SearchInputRefreshPolicyTest.java"
           java -cp "$RUNNER_TEMP/search-focus-classes" app.aryanzz.music.SearchInputRefreshPolicyTest
           node "$music/scripts/velora-search-focus-smoke.mjs"
+      - name: Verify availability status, exact titles and trusted catalog links
+        run: |
+          set -euo pipefail
+          music=integrations/aryanzz-music
+          src="$music/app/src/main/java/app/aryanzz/music"
+          javac -d "$RUNNER_TEMP/catalog-availability" "$src/MusicSearchRelevance.java" "$src/VeloraSearchAvailability.java" "$music/scripts/VeloraSearchAvailabilityTest.java"
+          java -cp "$RUNNER_TEMP/catalog-availability" app.aryanzz.music.VeloraSearchAvailabilityTest
       - name: Build isolated Velora test APK
         working-directory: integrations/aryanzz-music
         run: |

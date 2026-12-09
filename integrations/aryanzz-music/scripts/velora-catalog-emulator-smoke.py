@@ -19,6 +19,7 @@ REMIX = "Tabola Bale Remix · Synthetic QA tone"
 ORIGINAL = "Tabola Bale · Synthetic QA tone"
 INDO = "Indonesian Pop · Synthetic QA tone"
 WRONG = "De-Pop-Jeuwre · Synthetic QA tone"
+MATCHA = "En-us-matcha · Synthetic QA tone"
 
 def adb(*args, payload=None, timeout=25):
     return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
@@ -72,7 +73,7 @@ def seed():
     tracks = [dict(id=str(i), title=title, artist=artist, album="Local QA fixtures",
                    streamUrl=storage, source="local", durationMs=36000)
               for i, (title, artist) in enumerate(
-                  [(REMIX, ARTIST), (ORIGINAL, "DJ " + ARTIST), (INDO, ARTIST), (WRONG, "Indonesia")])]
+                  [(REMIX, ARTIST), (ORIGINAL, "DJ " + ARTIST), (INDO, ARTIST), (WRONG, "Indonesia"), (MATCHA, ARTIST)])]
     prefs = ET.Element("map")
     ET.SubElement(prefs, "string", name="store").text = json.dumps(dict(library=tracks))
     ET.SubElement(prefs, "boolean", name="lyrics_auto_open", value="false")
@@ -163,3 +164,21 @@ assert_no_title(list_view, ORIGINAL)
 adb("logcat", "-c")
 tap(result)
 check_playing()
+
+# A provider's related pronunciation is not Teh Hijau. Device-only scope
+# makes this negative assertion deterministic and must not offer remote lookup.
+if os.environ.get("VELORA_QA_SEARCH_AVAILABILITY") == "true":
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+    tap(by("content-desc", "Cari")[0])
+    query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "fresh ambiguity fixture field")
+    tap(query)
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused search field")
+    adb("shell", "input", "text", "Teh%sHijau")
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == "Teh Hijau", "typed Teh Hijau")
+    tap(by("content-desc", "Jalankan pencarian musik")[0])
+    tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
+    _, tree = by("text", "Tidak ada lagu tersimpan yang cocok.")
+    assert_no_title(tree, MATCHA)
+    assert_no_title(tree, "Cek katalog Apple Music")
+    print("Verified Teh Hijau local miss does not surface unrelated Matcha or online catalog", flush=True)

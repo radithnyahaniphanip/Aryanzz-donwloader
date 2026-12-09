@@ -216,6 +216,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean indonesiaChartsLoadComplete = false;
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
+    private boolean veloraSourceFailed, veloraOfficialLoading, veloraOfficialChecked, veloraOfficialFailed;
+    private final List<MusicTrack> veloraOfficialResults = new ArrayList<>();
     private boolean recommendationsLoading = false;
     private boolean musicUpdateCheckPending = false;
     private String recommendationArtistSeed = "";
@@ -1369,6 +1371,7 @@ public final class MainActivity extends ComponentActivity {
             else {
                 cancelSearchTasks();
                 searchLoading = false;
+                if (BuildConfig.VELORA_STANDALONE) resetVeloraSearchAvailability();
                 searchResults.clear();
                 collectionResults.clear();
                 selectedCollectionTitle = "";
@@ -1473,7 +1476,15 @@ public final class MainActivity extends ComponentActivity {
                     : searchLoading ? "Mencari audio yang dapat diputar langsung…"
                     : openCatalogOnly ? "Tidak ada hasil terbuka yang cocok. Coba judul lengkap atau pilih Semua."
                     : "Tidak ada audio yang cocok dan bisa diputar. Coba judul lengkap atau nama artis.";
+            if (BuildConfig.VELORA_STANDALONE) {
+                message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
+                        openCatalogOnly, veloraSourceFailed);
+            }
             view.addView(emptyCard(message));
+        }
+        if (BuildConfig.VELORA_STANDALONE && !openCatalogOnly && !"local".equals(searchScope)
+                && !searchLoading && !searchDiscoveryMode && localMatches.isEmpty() && displayResults.isEmpty()) {
+            addVeloraOfficialCatalog(view);
         }
 
         return view;
@@ -3869,56 +3880,151 @@ public final class MainActivity extends ComponentActivity {
         final int requestId = ++searchGeneration;
         final String sourceFilter = openverseSourceFilter;
         final int[] completedSources = {0};
+        if (BuildConfig.VELORA_STANDALONE) resetVeloraSearchAvailability();
         if ("search".equals(page)) showPage("search");
         toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Audius search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)); }
-            catch (Exception error) { Log.w(TAG, "Openverse audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Openverse audio search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchInternetArchive(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchFunkwhale(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Funkwhale audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Funkwhale audio search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchCcMixter(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "ccMixter audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "ccMixter audio search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchJamendo(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Jamendo audio search failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Jamendo audio search failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
+            boolean sourceFailed = false;
             try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)); }
-            catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
-            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
+            catch (Exception error) { sourceFailed = true; Log.w(TAG, "Related DJ/remix discovery failed.", error); }
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
+        }));
+    }
+
+    private void resetVeloraSearchAvailability() {
+        veloraSourceFailed = false;
+        veloraOfficialLoading = false;
+        veloraOfficialChecked = false;
+        veloraOfficialFailed = false;
+        veloraOfficialResults.clear();
+    }
+
+    private void addVeloraOfficialCatalog(LinearLayout view) {
+        if (!veloraOfficialLoading && (!veloraOfficialChecked || veloraOfficialFailed)) {
+            addProfileAction(view, "↗", "Cek katalog Apple Music",
+                    "Kirim judul ini ke Apple untuk mencari tautan resmi, bukan audio.",
+                    this::searchVeloraOfficialCatalog);
+        }
+        if (veloraOfficialLoading) {
+            view.addView(emptyCard("Memeriksa katalog resmi Apple Music…"));
+        } else if (veloraOfficialFailed) {
+            view.addView(emptyCard("Katalog Apple Music belum bisa dihubungi. Coba lagi nanti."));
+        } else if (veloraOfficialChecked && veloraOfficialResults.isEmpty()) {
+            view.addView(emptyCard("Belum ada judul yang cocok di katalog Apple Music yang diperiksa."));
+        } else if (!veloraOfficialResults.isEmpty()) {
+            addSection(view, "Ditemukan di katalog resmi", "", null);
+            view.addView(emptyCard("Tautan Apple Music saja. Hasil ini tidak bisa diputar di Velora."));
+            for (MusicTrack track : veloraOfficialResults) {
+                String link = VeloraSearchAvailability.appleStoreUrl(track.sourceUrl, track.id);
+                if (link.isEmpty()) continue;
+                boolean requestedVersion = !MusicSearchRelevance.requestsRemix(searchQuery)
+                        || MusicSearchRelevance.score(searchQuery, track.title, "") >= 0;
+                addProfileAction(view, "↗", track.title, track.artist
+                                + (requestedVersion ? "" : " · Versi DJ/remix belum cocok") + " · Lihat di Apple Music",
+                        () -> {
+                            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); }
+                            catch (android.content.ActivityNotFoundException noBrowser) {
+                                toast("Tidak ada aplikasi untuk membuka tautan Apple Music.");
+                            }
+                        });
+            }
+        }
+    }
+
+    private void searchVeloraOfficialCatalog() {
+        if (searchLoading || veloraOfficialLoading || searchQuery.isEmpty()) return;
+        final int requestedGeneration = searchGeneration;
+        final String requestedQuery = searchQuery;
+        final String core = MusicSearchRelevance.remixCore(requestedQuery);
+        final String catalogQuery = MusicSearchRelevance.requestsRemix(requestedQuery) && !core.isEmpty()
+                ? core : requestedQuery;
+        veloraOfficialLoading = true;
+        veloraOfficialFailed = false;
+        refreshCurrentPagePreservingScroll();
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> matching = new ArrayList<>();
+            boolean providerFailed = false;
+            try {
+                for (MusicTrack track : MusicCatalogRepository.searchAppleCatalog(catalogQuery)) {
+                    if (track != null && "apple_catalog".equals(track.source)
+                            && VeloraSearchAvailability.matchesCatalogTitle(requestedQuery, track.title)
+                            && !VeloraSearchAvailability.appleStoreUrl(track.sourceUrl, track.id).isEmpty()) {
+                        matching.add(track);
+                        if (matching.size() == 24) break;
+                    }
+                }
+            } catch (Exception error) {
+                providerFailed = true;
+                Log.w(TAG, "Apple Music metadata lookup unavailable.", error);
+            }
+            matching.sort((left, right) -> Integer.compare(
+                    MusicSearchRelevance.score(requestedQuery, right.title, ""),
+                    MusicSearchRelevance.score(requestedQuery, left.title, "")));
+            final boolean failed = providerFailed;
+            main.post(() -> {
+                if (requestedGeneration != searchGeneration || activityDestroyed
+                        || isFinishing() || isDestroyed()) return;
+                veloraOfficialLoading = false;
+                veloraOfficialChecked = true;
+                veloraOfficialFailed = failed;
+                veloraOfficialResults.clear();
+                veloraOfficialResults.addAll(matching.subList(0, Math.min(4, matching.size())));
+                if ("search".equals(page)) {
+                    if (shouldDeferVeloraSearchRender()) veloraSearchRenderDeferred = true;
+                    else refreshCurrentPagePreservingScroll();
+                }
+            });
         }));
     }
 
@@ -3929,7 +4035,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
-                                      List<MusicTrack> tracks, int[] completedSources) {
+                                      List<MusicTrack> tracks, int[] completedSources, boolean sourceFailed) {
         if (!discoveryMode) tracks.removeIf(track -> track == null
                 || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         List<MusicCollection> collections = Collections.emptyList();
@@ -3937,6 +4043,7 @@ public final class MainActivity extends ComponentActivity {
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
+            if (BuildConfig.VELORA_STANDALONE && sourceFailed) veloraSourceFailed = true;
             int previousScrollY = scroll == null ? 0 : scroll.getScrollY();
             boolean hasIncomingResults = (verifiedTracks != null && !verifiedTracks.isEmpty())
                     || (collections != null && !collections.isEmpty());
@@ -3999,7 +4106,7 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            if (completedSources[0] >= 8 && searchResults.isEmpty()) {
+            if (!BuildConfig.VELORA_STANDALONE && completedSources[0] >= 8 && searchResults.isEmpty()) {
                 toast("Belum ada audio yang dapat diakses dari sumber saat ini. Coba variasi judul, artis, atau genre lain.");
             }
         });
