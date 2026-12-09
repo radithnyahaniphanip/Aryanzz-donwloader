@@ -13,3 +13,7 @@
 #shiroMotion input[type=file],#shiroMotion input[type=range]{color:inherit;max-width:100%}
 #shiroMotion [data-status]{min-height:1.2em}
 #shiroMotion :focus-visible{outline:2px solid #83e6ff;outline-offset:2px}
+
+#shiroMotion{position:fixed;inset:0;max-width:calc(100vw - 16px)}
+#shiroMotion header{position:sticky;top:-1rem;z-index:1;background:#13213a;flex-wrap:nowrap}
+#shiroMotion [data-close]{flex:0 0 44px;min-width:44px;min-height:44px}

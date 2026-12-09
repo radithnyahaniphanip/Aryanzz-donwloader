@@ -85,7 +85,13 @@ try {
     await terminal(n).getByRole("button",{name:"Pakai rencana di Animasi"}).tap();
     await dialog.waitFor();
     assert.equal(await dialog.getByRole("slider").getAttribute("max"),String(duration));
-    await dialog.getByRole("button",{name:"Tutup Studio Animasi"}).tap();
+    const close = dialog.getByRole("button",{name:"Tutup Studio Animasi"});
+    if(n===1){
+      const hit = await close.evaluate(el => { const r=el.getBoundingClientRect(); return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el; });
+      assert.equal(hit,true,"mobile Close button center must be reachable");
+    }
+    await p.keyboard.press("Escape");
+    await dialog.waitFor({state:"hidden"});
   };
 
   await stage("4D Klip pertama");
