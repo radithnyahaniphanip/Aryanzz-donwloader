@@ -56,6 +56,22 @@ assert.match(downloader,/File diserahkan ke Chrome/);
 assert.match(downloader,/publicInfo,audioFormat,progressMeta,audioBitrate/);
 assert.ok(audio.includes("publicAudioUrl")&&audio.includes("audio/mpeg")&&!audio.includes("/api/scrapr/"));
 
+// When only preparation time is known, the progressbar must not invent a percentage.
+// When bytes are known, the value must describe the current transfer phase (not weighted preparation).
+const transferSource=downloader.slice(downloader.indexOf("function updateDownloadProgress("),downloader.indexOf("function duration(",downloader.indexOf("function updateDownloadProgress(")));
+const updateTransfer=runInNewContext(transferSource+"\nupdateDownloadProgress",{
+ sampleDownloadRate:()=>({rate:100}),formatDownloadSize:n=>n+" B",formatDownloadRate:n=>n+" B/s",formatDownloadEta:n=>n+" s"
+});
+const attrs=new Map(),classes=new Set();
+const track={dataset:{titleSearch:"true"},classList:{add:n=>classes.add(n),remove:n=>classes.delete(n)},setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)};
+const bar={parentElement:track,style:{}},status={},detail={};
+updateTransfer(bar,status,detail,{received:25,total:100,base:30,span:50});
+assert.equal(attrs.get("aria-valuenow"),"25");
+assert.match(detail.textContent,/Tahap transfer 25%/);
+updateTransfer(bar,status,detail,{received:10,total:0});
+assert.ok(!attrs.has("aria-valuenow")&&classes.has("is-indeterminate"));
+assert.doesNotMatch(status.textContent,/%/);
+
 // Playlist rows use the same full checker for each YouTube item, not a separate downloader.
 assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"video"))')&&
  playlist.includes('audio.addEventListener("click",()=>openAudio(item))'),
