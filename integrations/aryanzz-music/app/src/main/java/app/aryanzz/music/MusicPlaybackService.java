@@ -20,6 +20,7 @@ import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultShuffleOrder;
 import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
@@ -37,6 +38,9 @@ public final class MusicPlaybackService extends MediaSessionService {
     public static final String EXTRA_SLEEP_TIMER_END_OF_TRACK = "sleep_timer_end_of_track";
     public static final String ACTION_SET_SKIP_SILENCE = "app.aryanzz.music.action.SET_SKIP_SILENCE";
     public static final String EXTRA_SKIP_SILENCE_ENABLED = "skip_silence_enabled";
+    public static final String ACTION_SET_SHUFFLE_ORDER = "app.aryanzz.music.action.SET_SHUFFLE_ORDER";
+    public static final String EXTRA_SHUFFLE_ORDER = "shuffle_order";
+    public static final String EXTRA_SHUFFLE_SEED = "shuffle_seed";
     private static final String PREFS = "aryanzz_music_local_v1";
 
     private static final class RetryRateLimitedLoadErrorPolicy extends DefaultLoadErrorHandlingPolicy {
@@ -207,8 +211,24 @@ public final class MusicPlaybackService extends MediaSessionService {
             if (player != null) {
                 player.setSkipSilenceEnabled(intent.getBooleanExtra(EXTRA_SKIP_SILENCE_ENABLED, false));
             }
+        } else if (ACTION_SET_SHUFFLE_ORDER.equals(intent.getAction())) {
+            int[] order = intent.getIntArrayExtra(EXTRA_SHUFFLE_ORDER);
+            if (player != null && isValidShuffleOrder(order, player.getMediaItemCount())) {
+                long seed = intent.getLongExtra(EXTRA_SHUFFLE_SEED, System.currentTimeMillis());
+                player.setShuffleOrder(new DefaultShuffleOrder(order, seed));
+            }
         }
         return result;
+    }
+
+    private static boolean isValidShuffleOrder(int[] order, int itemCount) {
+        if (order == null || order.length != itemCount) return false;
+        boolean[] seen = new boolean[itemCount];
+        for (int index : order) {
+            if (index < 0 || index >= itemCount || seen[index]) return false;
+            seen[index] = true;
+        }
+        return true;
     }
 
     private void beginStatsFor(MediaItem item) {

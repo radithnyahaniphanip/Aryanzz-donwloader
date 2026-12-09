@@ -738,9 +738,17 @@ assert.ok(queueStore.includes("playback_queue_snapshot_v1")
   && queueStore.includes("currentIndex")
   && queueStore.includes("positionMs")
   && queueStore.includes("shuffleEnabled")
-  && queueStore.includes("repeatMode")
-  && queueStore.includes("MAX_QUEUE_ITEMS"),
-  "Queue snapshots must be versioned, bounded and preserve track position plus shuffle/repeat modes.");
+  && queueStore.includes("shuffleOrder")
+  && queueStore.includes("isValidPermutation")
+  && queueStore.includes("MAX_QUEUE_ITEMS")
+  && main.includes("captureShuffleOrder")
+  && main.includes("getFirstWindowIndex(true)")
+  && main.includes("getNextWindowIndex")
+  && main.includes("remapShuffleOrder")
+  && main.includes("ACTION_SET_SHUFFLE_ORDER")
+  && service.includes("new DefaultShuffleOrder(order, seed)")
+  && service.includes("isValidShuffleOrder"),
+  "Queue snapshots must preserve the exact Media3 shuffle permutation, validate/remap it across filtered tracks, and restore it in the playback service.");
 assert.ok(main.includes("restorePlaybackQueueIfEmpty()")
   && main.includes("persistPlaybackQueue()")
   && main.includes("controller.getMediaItemCount() > 0")

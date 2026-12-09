@@ -61,6 +61,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
@@ -80,6 +81,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -3681,11 +3683,14 @@ public final class MainActivity extends ComponentActivity {
 
         List<MusicTrack> restoredTracks = new ArrayList<>();
         Set<String> restoredKeys = new HashSet<>();
+        int[] oldToNewIndex = new int[snapshot.tracks.size()];
+        Arrays.fill(oldToNewIndex, -1);
         int selectedIndex = -1;
         for (int i = 0; i < snapshot.tracks.size(); i++) {
             MusicTrack track = snapshot.tracks.get(i);
             if (!isNativePlayableTrack(track) || !restoredKeys.add(track.key())) continue;
             trackIndex.put(track.key(), track);
+            oldToNewIndex[i] = restoredTracks.size();
             if (i == snapshot.currentIndex) selectedIndex = restoredTracks.size();
             restoredTracks.add(track);
         }
@@ -3695,6 +3700,8 @@ public final class MainActivity extends ComponentActivity {
         }
         if (selectedIndex < 0) selectedIndex = 0;
 
+        int[] restoredShuffleOrder = remapShuffleOrder(
+                snapshot.shuffleOrder, oldToNewIndex, restoredTracks.size());
         List<MediaItem> mediaItems = new ArrayList<>();
         for (MusicTrack track : restoredTracks) mediaItems.add(track.toMediaItem());
         MusicTrack selectedTrack = restoredTracks.get(selectedIndex);
@@ -3708,12 +3715,14 @@ public final class MainActivity extends ComponentActivity {
         controller.setMediaItems(mediaItems, selectedIndex, positionMs);
         controller.setShuffleModeEnabled(snapshot.shuffleEnabled);
         controller.setRepeatMode(snapshot.repeatMode);
+        applyShuffleOrderToService(restoredShuffleOrder);
         controller.prepare();
         currentTrack = selectedTrack;
         updateMiniPlayer();
         Log.i(TAG, "Restored playback queue items=" + restoredTracks.size()
                 + " index=" + selectedIndex + " shuffle=" + snapshot.shuffleEnabled
-                + " repeat=" + snapshot.repeatMode);
+                + " repeat=" + snapshot.repeatMode
+                + " shuffleOrderItems=" + restoredShuffleOrder.length);
     }
 
     private void persistPlaybackQueue() {
@@ -3726,12 +3735,15 @@ public final class MainActivity extends ComponentActivity {
         }
 
         List<MusicTrack> tracks = new ArrayList<>();
+        int[] mediaToTrackIndex = new int[mediaItemCount];
+        Arrays.fill(mediaToTrackIndex, -1);
         int currentMediaIndex = controller.getCurrentMediaItemIndex();
         int persistedCurrentIndex = -1;
         for (int i = 0; i < mediaItemCount; i++) {
             MediaItem item = controller.getMediaItemAt(i);
             MusicTrack track = item == null ? null : trackIndex.get(item.mediaId);
             if (!isNativePlayableTrack(track)) continue;
+            mediaToTrackIndex[i] = tracks.size();
             if (i == currentMediaIndex) persistedCurrentIndex = tracks.size();
             tracks.add(track);
         }
@@ -3741,10 +3753,67 @@ public final class MainActivity extends ComponentActivity {
         }
         if (persistedCurrentIndex < 0) persistedCurrentIndex = 0;
 
+        int[] shuffleOrder = remapShuffleOrder(
+                captureShuffleOrder(), mediaToTrackIndex, tracks.size());
         long positionMs = controller.getCurrentPosition();
         if (positionMs == C.TIME_UNSET || positionMs < 0L) positionMs = 0L;
         MusicQueueStore.save(preferences, tracks, persistedCurrentIndex, positionMs,
-                controller.getShuffleModeEnabled(), controller.getRepeatMode());
+                controller.getShuffleModeEnabled(), controller.getRepeatMode(), shuffleOrder);
+    }
+
+    private int[] captureShuffleOrder() {
+        if (controller == null) return new int[0];
+        int count = controller.getMediaItemCount();
+        int[] identity = identityShuffleOrder(count);
+        if (count <= 1 || !controller.getShuffleModeEnabled()) return identity;
+
+        Timeline timeline = controller.getCurrentTimeline();
+        if (timeline == null || timeline.getWindowCount() != count) return identity;
+        int[] order = new int[count];
+        boolean[] seen = new boolean[count];
+        int cursor = timeline.getFirstWindowIndex(true);
+        int written = 0;
+        while (cursor != C.INDEX_UNSET && written < count) {
+            if (cursor < 0 || cursor >= count || seen[cursor]) return identity;
+            order[written++] = cursor;
+            seen[cursor] = true;
+            cursor = timeline.getNextWindowIndex(cursor, Player.REPEAT_MODE_OFF, true);
+        }
+        return written == count ? order : identity;
+    }
+
+    private static int[] identityShuffleOrder(int count) {
+        int[] order = new int[Math.max(0, count)];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        return order;
+    }
+
+    private static int[] remapShuffleOrder(int[] order, int[] oldToNewIndex, int newCount) {
+        int[] remapped = new int[Math.max(0, newCount)];
+        boolean[] seen = new boolean[remapped.length];
+        int written = 0;
+        if (order != null && oldToNewIndex != null) {
+            for (int oldIndex : order) {
+                if (oldIndex < 0 || oldIndex >= oldToNewIndex.length) continue;
+                int newIndex = oldToNewIndex[oldIndex];
+                if (newIndex < 0 || newIndex >= seen.length || seen[newIndex]) continue;
+                remapped[written++] = newIndex;
+                seen[newIndex] = true;
+            }
+        }
+        for (int i = 0; i < seen.length; i++) {
+            if (!seen[i]) remapped[written++] = i;
+        }
+        return remapped;
+    }
+
+    private void applyShuffleOrderToService(int[] order) {
+        if (order == null || order.length == 0) return;
+        Intent intent = new Intent(this, MusicPlaybackService.class);
+        intent.setAction(MusicPlaybackService.ACTION_SET_SHUFFLE_ORDER);
+        intent.putExtra(MusicPlaybackService.EXTRA_SHUFFLE_ORDER, order);
+        intent.putExtra(MusicPlaybackService.EXTRA_SHUFFLE_SEED, System.currentTimeMillis());
+        startService(intent);
     }
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
