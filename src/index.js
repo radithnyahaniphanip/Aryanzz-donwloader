@@ -1,3 +1,4 @@
+import { proveCommonsAudio } from "./qa-commons-audio.js";
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
@@ -6712,6 +6713,10 @@ const workerHandler = {async fetch(request,env){
         "Operasi database akun gagal. Periksa log D1 dan migrasi tanpa menghapus akun.":
         "Layanan akun belum menyelesaikan permintaan. Muat ulang dan periksa kode kesalahan; akun lama tidak perlu dihapus."},503);
     }
+  }
+  if(url.pathname==="/api/qa/commons-audio"&&request.method==="GET"){
+    if(socialRateLimited(request))return json({ok:false,error:"QA rate limit"},429);
+    return proveCommonsAudio(request);
   }
   if(url.pathname==="/api/health"&&request.method==="GET"){
     const maintenanceActive=["true","1","on"].includes(String(env.ARYANZZ_MAINTENANCE_MODE||"").trim().toLowerCase());
