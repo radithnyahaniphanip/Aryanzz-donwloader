@@ -7540,7 +7540,7 @@ public final class MainActivity extends ComponentActivity {
                         android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
                 && android.provider.Settings.Global.getFloat(getContentResolver(),
                         android.provider.Settings.Global.TRANSITION_ANIMATION_SCALE, 1f) > 0f
-                && (Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
+                && (android.os.Build.VERSION.SDK_INT < 26 || android.animation.ValueAnimator.areAnimatorsEnabled());
     }
 
     private LinearLayout veloraSurface(LinearLayout parent, int tone, int base, int radius) {
