@@ -2227,7 +2227,7 @@ function socialImageProviderFailure(diagnostics,sourceUrl){
   const retryable=/HTTP\s*429|Free Api Limit|quota|timed.?out|timeout|aborted|HTTP\s*5\d\d|upstream_timeout/i.test(serialized);
   const error=retryable
     ?"Layanan pembaca publik sedang membatasi permintaan atau tidak merespons. Tautan sumber belum bisa diproses sekarang; coba lagi nanti."
-    :"Belum ditemukan file gambar asli pada postingan publik ini. Postingan mungkin berisi video, privat, memerlukan login, atau tidak menyediakan galeri gambar.";
+    :"Foto asli belum dapat diverifikasi dari tautan ini. Tidak ada file foto yang ditawarkan untuk diunduh.";
   return json({ok:false,code:retryable?"PROVIDER_TEMPORARILY_UNAVAILABLE":"PUBLIC_IMAGES_NOT_FOUND",retryable,error,sourceUrl:sourceUrl||null,diagnostics:details},retryable?503:404);
 }
 async function imageExtractV81(request){

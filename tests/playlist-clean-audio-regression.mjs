@@ -33,11 +33,29 @@ assert.ok(downloader.includes('const premiumResolutions=window.ARYANZZMembership
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'),
  "Resolution variants must come from source metadata, not an invented fixed 4K/8K catalog");
 assert.ok(ui.includes('window.ARYANZZMediaIntent={url:dest,mode:requested}')&&ui.includes('const requested=kind==="audio"?"audio":"video"'),"Per-item audio/video inspection uses URL-bound intent");
-assert.ok(downloader.includes("hasPublicMp3Source")&&downloader.includes('const hasAudioSource=hasPublicMp3Source||info.serverMp3Available===true||(info.formats||[]).some(item=>item.mode==="audio"&&(item.url||item.downloadUrl));')&&downloader.includes('const canStart=!isYouTube||(mode.value==="audio"?hasAudioSource:qualityFormats.length>0)')&&downloader.includes('mode.value==="audio"&&audioFormat.value==="mp3"&&hasPublicMp3Source')&&
- downloader.includes('window.ARYANZZAudioMP3.download(url.href,start,mp3Status')&&
- read("public/v674.js").includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")')&&
- read("public/v674.js").includes('window.ARYANZZMediaIntent={url:source.href,mode}'),
- "Playlist audio offers MP3 only for a public source file and keeps the exact source identity");
+const sourceFn=downloader.slice(downloader.indexOf("  function directMediaSourceAvailable"),downloader.indexOf("  async function convertYoutubeAudioStreamToMp3"));
+const sourceAvailable=new Function("safeUrl","location",sourceFn+"; return directMediaSourceAvailable;")(
+ raw=>{try{return new URL(raw)}catch{return null}},
+ {origin:"https://worker.example"}
+);
+assert.equal(sourceAvailable({}, {ext:"mp3",url:"https://bandcamp.com/track/example"}),false,"A recognized catalogue URL is not a downloadable audio file");
+assert.equal(sourceAvailable({}, {ext:"mp3",downloadUrl:"https://provider.example/file.mp3"}),false,"A provider page must not bypass the byte-probe route");
+assert.equal(sourceAvailable({}, {ext:"m4a",downloadUrl:"https://worker.example/api/social-file"}),true,"A same-origin candidate proceeds to the existing media byte validation");
+assert.equal(sourceAvailable({directMedia:true},{ext:"mp3",url:"https://example.test/audio.mp3",verified:false}),false,"Direct source still needs prior confirmation");
+assert.equal(sourceAvailable({directMedia:true},{ext:"mp3",url:"https://example.test/audio.mp3",verified:true}),true,"Verified direct media keeps original-file download support");
+assert.ok(downloader.includes('directMediaSourceAvailable(info,item)')&&
+ downloader.includes('mode.value==="audio"&&!hasAudioSource')&&
+ !downloader.includes('window.ARYANZZAudioMP3.download(url.href,start,mp3Status')&&
+ read("public/v674.js").includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
+ "Playlist audio preserves source identity and only enables the explicit bitrate card for usable audio candidates");
+assert.ok(downloader.includes('audioBitrate.hidden=mode.value!=="audio"||!hasAudioSource')&&
+ downloader.includes('save.dataset.aryMp3ManualSave="true"')&&
+ downloader.includes('save.href=readyUrl;save.download=filename;'),
+ "Verified encoding shows bitrate only when applicable and retains a fallback Chrome save link");
+assert.ok(downloader.includes('if(canSaveOriginalAudio)audioChoices.push(["source-audio","Audio asli · tanpa konversi"])')&&
+ downloader.includes('const audioEncoderFailed=!cancelled')&&
+ downloader.includes('Pilih Audio asli untuk mengunduh format sumber tanpa mengubah bitrate.'),
+ "Expose only an explicit original save on supported source candidates; never claim it has the selected encoded bitrate");
 assert.ok(downloader.includes("function downloadServerMp4")&&downloader.includes("function downloadSelfHostedFile")&&!downloader.includes("/api/scrapr/"),
  "Playlist video handoff uses a verified native stream or the configured same-origin yt-dlp backend; no unverified third-party job is used");
 assert.ok(ui.includes('Periksa MP3 / Audio'),"Playlist audio must use downloader real format validation");

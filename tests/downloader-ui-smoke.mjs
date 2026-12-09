@@ -93,6 +93,13 @@ assert.ok(downloader.includes('mediaKinds?.start(url.href)')&&downloader.include
 assert.ok(!downloader.includes('linkKind.photo')&&
  downloader.includes('imageGalleryAction=make("button","tag","▶ Buat video slideshow (tanpa audio sumber)")'),
  "Photo/Slide output uses real gallery and optional slideshow without pretending thumbnails are MP4");
+const mixedGalleryPredicate=downloader.match(/const galleryHasAudio=(.*?)\n      if\(!hasVideoFormat\&\&!galleryHasAudio\&\&imageGallery\)/s)?.[1]?.replace(/;\s*$/,"");
+assert.ok(mixedGalleryPredicate,"Media with audio plus photo must not return after rendering only its gallery");
+const hasGalleryAudio=new Function("info","isYouTube","directMediaSourceAvailable","return "+mixedGalleryPredicate);
+assert.equal(hasGalleryAudio({formats:[{mode:"audio",ext:"mp3",downloadUrl:"/api/social-file"}]},false,(_,x)=>x.downloadUrl==="/api/social-file"),true);
+assert.equal(hasGalleryAudio({formats:[{mode:"audio",ext:"mp3",url:"https://example.org/some-page"}]},false,()=>false),false);
+assert.ok(downloader.includes("if(showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}"),
+ "Mixed audio shows download controls first but retains its gallery");
 const kindCss=read("../public/downloader.css");
 assert.ok(kindCss.includes('#linkMediaKinds[data-state="success"]')&&kindCss.includes("#linkMediaKinds .ary-link-kinds-text"),
  "Compact status remains legible on Android");
@@ -173,3 +180,20 @@ assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row>#analyze\
   "Periksa must stay in column three both before and after clear is revealed");
 assert.match(downloaderRefresh, /#home #analyze:hover\{filter:brightness\(1\.1\)\}/,
   "Periksa hover must not move its pointer target");
+
+const officialPhotoSource = vm.runInNewContext([
+  downloader.slice(downloader.indexOf("  function safeUrl("),downloader.indexOf("  function platformCatalogEntries(")),
+  downloader.slice(downloader.indexOf("  function verifiedTikTokPhotoSource("),downloader.indexOf("  function normalizeMediaInput(")),
+  "verifiedTikTokPhotoSource"
+].join("\n"),{URL});
+assert.equal(officialPhotoSource("https://www.tiktok.com/@sample/photo/7700245304691461383?tracking=1#media"),
+  "https://www.tiktok.com/@sample/photo/7700245304691461383");
+for(const unverified of [
+  "https://vt.tiktok.com/short/", "https://www.tiktok.com/player/v1/7700245304691461383",
+  "https://www.tiktok.com/@sample/video/7700245304691461383", "https://www.tiktok.com.evil.test/@sample/photo/7700245304691461383",
+  "https://test@www.tiktok.com/@sample/photo/7700245304691461383", "http://www.tiktok.com/@sample/photo/7700245304691461383",
+  "https://www.tiktok.com/@sample/photo/not-an-item-id", undefined
+]) assert.equal(officialPhotoSource(unverified),null,"Only a verified canonical photo post belongs in the official action: "+unverified);
+assert.ok(downloader.includes("verifiedTikTokPhotoSource(info.canonicalUrl)"));
+assert.ok(downloader.includes("Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia"));
+assert.ok(!downloader.includes("Pastikan tautan Photo Mode dapat dibuka tanpa login"));
