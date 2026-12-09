@@ -423,7 +423,7 @@ assert.ok(service.includes("ResolvingDataSource.Factory")
   "The ccMixter Referer header must be scoped only to ccMixter audio file requests.");
 assert.ok(main.includes("MusicAudioUrlVerifier.filterVerified(incoming)")
   && main.includes("MusicAudioUrlVerifier.filterVerified(tracks)")
-  && (main.match(/MusicAudioUrlVerifier.isAccessible\(match\)/g) || []).length === 4,
+  && (main.match(/MusicAudioUrlVerifier.isAccessible\(match\)/g) || []).length >= 7,
   "Search, trending, DJ/remix shelves and chart-to-track resolution must verify the actual audio endpoint before presenting or starting a result.");
 assert.ok(!main.includes("private String httpGet("),
   "Provider HTTP transport must not remain embedded in MainActivity.");
