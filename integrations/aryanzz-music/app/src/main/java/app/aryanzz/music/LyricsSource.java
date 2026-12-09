@@ -328,7 +328,7 @@ public final class LyricsSource {
         }
 
         public boolean allProvidersRestricted() {
-            return !attemptedProviders.isEmpty() && lyrics == null && !timedOut
+            return !attemptedProviders.isEmpty() && lyrics == null && !timedOut && !interrupted
                     && temporaryFailureCount == 0
                     && restrictedCount == attemptedProviders.size();
         }
@@ -402,7 +402,10 @@ public final class LyricsSource {
                     if (attempt.outcome == ProviderOutcome.NO_MATCH) noMatches++;
                     else if (attempt.outcome == ProviderOutcome.RESTRICTED) restricted++;
                     else if (attempt.outcome == ProviderOutcome.TEMPORARY) temporaryFailures++;
-                    else if (attempt.outcome == ProviderOutcome.INTERRUPTED) interrupted = true;
+                    else if (attempt.outcome == ProviderOutcome.INTERRUPTED) {
+                        if (Thread.currentThread().isInterrupted()) interrupted = true;
+                        else temporaryFailures++;
+                    }
 
                     if (attempt.result != null && attempt.result.hasLyrics()) {
                         int quality = lyricsQuality(attempt.result);
