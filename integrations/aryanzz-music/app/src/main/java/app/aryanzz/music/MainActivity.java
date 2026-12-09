@@ -5816,6 +5816,10 @@ public final class MainActivity extends ComponentActivity {
         MusicTrack track = currentTrack;
         String saved = manualLyrics.getOrDefault(track.key(), "");
         if (!saved.trim().isEmpty()) {
+            if (BuildConfig.VELORA_STANDALONE) {
+                openVeloraManualLyrics(track, saved);
+                return;
+            }
             List<LyricsSource.TimedLine> importedLines = LyricsSource.parseSyncedLyrics(saved);
             boolean synchronizedImport = !importedLines.isEmpty();
             LyricsSource.LyricsResult local = new LyricsSource.LyricsResult(
@@ -5830,6 +5834,41 @@ public final class MainActivity extends ComponentActivity {
         }
         if (BuildConfig.VELORA_STANDALONE) startVeloraLyricsLookup(track, true);
         else lookupCatalogLyrics(track, false);
+    }
+
+    private void openVeloraManualLyrics(MusicTrack track, String saved) {
+        // Only the user's already saved recording-scoped import uses this adapter.
+        // Never rewrite the map entry or send it to a lookup provider.
+        VeloraLyricTimeline timeline = VeloraLyricTimeline.select(track.key(), track.durationMs, false,
+                new VeloraLyricTimeline.Input(track.key(), VeloraLyricTimeline.Origin.USER_SUPPLIED,
+                        null, saved, saved));
+        boolean timed = timeline.format == VeloraLyricTimeline.Format.TIMED;
+        List<LyricsSource.TimedLine> display = new ArrayList<>();
+        for (VeloraLyricTimeline.Line line : timeline.lines) {
+            display.add(new LyricsSource.TimedLine(line.startMs, line.text));
+        }
+        LyricsSource.LyricsResult local = new LyricsSource.LyricsResult(
+                track.title, track.artist, timed ? saved : "", timed ? "" : saved, track.durationMs,
+                timed ? "LRC manual di perangkat" : "Lirik manual di perangkat",
+                timed ? "Mengikuti timestamp asli dari LRC yang disimpan." :
+                        "Ditampilkan sebagai teks; tidak ada sinkronisasi buatan.",
+                false, 0, timed ? "manual-lrc" : "plain", 0L, display);
+        showLyricsDialog(track, local, timeline);
+    }
+
+    private boolean veloraManualLyricsPlaybackMatches(MusicTrack track) {
+        if (!isCurrentLyricsRecording(track) || controller == null) return false;
+        androidx.media3.common.MediaItem item = controller.getCurrentMediaItem();
+        return item != null && track.key().equals(item.mediaId);
+    }
+
+    private CharSequence veloraManualLyricWord(VeloraLyricTimeline.Line line, int wordIndex) {
+        if (wordIndex < 0 || wordIndex >= line.words.size()) return line.text;
+        VeloraLyricTimeline.Word word = line.words.get(wordIndex);
+        SpannableString title = new SpannableString(line.text);
+        title.setSpan(new ForegroundColorSpan(accentColor), word.textStart, word.textEnd,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return title;
     }
 
     private static final class VeloraLyricsRequest {
@@ -6844,16 +6883,26 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {
+        showLyricsDialog(track, result, null);
+    }
+
+    private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result,
+                                  VeloraLyricTimeline manualTimeline) {
         if (BuildConfig.VELORA_STANDALONE) {
             cancelVeloraLyricsLookup();
             closeVeloraLyricsScreen();
         }
         Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
         if (BuildConfig.VELORA_STANDALONE) veloraLyricsScreen = dialog;
-        renderLyricsDialog(track, result, dialog);
+        renderLyricsDialog(track, result, dialog, manualTimeline);
     }
 
     private void renderLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result, Dialog dialog) {
+        renderLyricsDialog(track, result, dialog, null);
+    }
+
+    private void renderLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result, Dialog dialog,
+                                    VeloraLyricTimeline manualTimeline) {
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
                 : new ArrayList<>(result.timedLines);
@@ -6906,7 +6955,9 @@ public final class MainActivity extends ComponentActivity {
         artist.setPadding(0, 0, 0, dp(8));
         screen.addView(artist);
         if (BuildConfig.VELORA_STANDALONE) {
-            String modeLabel = aiSnippet ? "Cuplikan bertimestamp"
+            String modeLabel = manualTimeline != null
+                    ? (hasTimedProviderLines ? "LRC manual · mengikuti timestamp" : "Lirik manual · tanpa sinkron")
+                    : aiSnippet ? "Cuplikan bertimestamp"
                     : hasTimedProviderLines ? "Lirik asli · tersinkron"
                     : "Lirik asli · tanpa sinkron";
             TextView timingMode = text(modeLabel, 12, accentColor, true);
@@ -6920,6 +6971,7 @@ public final class MainActivity extends ComponentActivity {
         TextView translateAction = pill("TERJEMAHKAN", PANEL_ALT, TEXT);
         TextView romanizeAction = pill("ROMANISASI", PANEL_ALT, TEXT);
         TextView karaokeAction = pill("KARAOKE", PANEL_ALT, TEXT);
+        if (manualTimeline != null && timedLines.isEmpty()) karaokeAction.setEnabled(false);
         for (TextView action : new TextView[]{translateAction, romanizeAction, karaokeAction}) {
             action.setTextSize(10);
             LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(38), 1);
@@ -6986,6 +7038,7 @@ public final class MainActivity extends ComponentActivity {
                 auxiliaryLyricViews.add(auxiliary);
                 if (lyricsTapToSeek) {
                     lyric.setOnClickListener(v -> {
+                        if (manualTimeline != null && !veloraManualLyricsPlaybackMatches(track)) return;
                         if (line.timeMs != Long.MAX_VALUE && controller != null) {
                             controller.seekTo(line.timeMs);
                         } else {
@@ -7186,25 +7239,32 @@ public final class MainActivity extends ComponentActivity {
                 if (!BuildConfig.VELORA_STANDALONE || !elapsedLabel.contentEquals(elapsed.getText())) {
                     elapsed.setText(elapsedLabel);
                 }
-                int active = -1;
-                long latestTime = -1L;
-                for (int i = 0; i < timedLines.size(); i++) {
-                    long lineTime = timedLines.get(i).timeMs;
-                    if (lineTime != Long.MAX_VALUE && lineTime <= position && lineTime >= latestTime) {
-                        active = i;
-                        latestTime = lineTime;
+                VeloraLyricTimeline.Cursor manualCursor = manualTimeline == null ? null
+                        : manualTimeline.cursorAt(veloraManualLyricsPlaybackMatches(track) ? position : -1L);
+                int active = manualCursor == null ? -1 : manualCursor.lineIndex;
+                if (manualCursor == null) {
+                    long latestTime = -1L;
+                    for (int i = 0; i < timedLines.size(); i++) {
+                        long lineTime = timedLines.get(i).timeMs;
+                        if (lineTime != Long.MAX_VALUE && lineTime <= position && lineTime >= latestTime) {
+                            active = i;
+                            latestTime = lineTime;
+                        }
                     }
                 }
-                int currentWord = active >= 0 && active < timedLines.size()
-                        && lyricsWordHighlightEnabled
-                        ? findActiveLyricsWord(timedLines.get(active), position) : -1;
+                int currentWord = active >= 0 && active < timedLines.size() && lyricsWordHighlightEnabled
+                        ? (manualCursor != null ? manualCursor.wordIndex
+                        : findActiveLyricsWord(timedLines.get(active), position)) : -1;
+                boolean animateManual = manualTimeline == null || veloraMotionEnabled();
                 boolean lineChanged = active != activeLine[0];
                 boolean wordChanged = currentWord != activeWord[0];
                 if (lineChanged) {
                     for (int i = 0; i < lyricViews.size(); i++) {
                         boolean selected = i == active;
                         TextView lineView = lyricViews.get(i);
-                        if (selected && lyricsWordHighlightEnabled && i < timedLines.size()
+                        if (selected && manualCursor != null && i < manualTimeline.lines.size()) {
+                            lineView.setText(veloraManualLyricWord(manualTimeline.lines.get(i), currentWord));
+                        } else if (selected && lyricsWordHighlightEnabled && i < timedLines.size()
                                 && !timedLines.get(i).words.isEmpty()) {
                             lineView.setText(buildWordHighlightedLine(timedLines.get(i), position));
                         } else if (i < timedLines.size()) {
@@ -7215,10 +7275,10 @@ public final class MainActivity extends ComponentActivity {
                                 selected ? Typeface.BOLD : Typeface.NORMAL));
                         lineView.setBackground(null);
                         lineView.animate().cancel();
-                        lineView.setAlpha(selected ? 0.72f : 0.25f);
-                        lineView.setScaleX(selected ? 0.985f : 1f);
-                        lineView.setScaleY(selected ? 0.985f : 1f);
-                        lineView.animate()
+                        lineView.setAlpha(animateManual ? (selected ? 0.72f : 0.25f) : (selected ? 1f : 0.28f));
+                        lineView.setScaleX(animateManual && selected ? 0.985f : 1f);
+                        lineView.setScaleY(animateManual && selected ? 0.985f : 1f);
+                        if (animateManual) lineView.animate()
                                 .alpha(selected ? 1f : 0.28f)
                                 .scaleX(1f).scaleY(1f)
                                 .setDuration(selected ? 240L : 170L)
@@ -7227,16 +7287,21 @@ public final class MainActivity extends ComponentActivity {
                     }
                     if (active >= 0 && lyricsAutoScroll) {
                         TextView activeView = lyricViews.get(active);
-                        scrollLyrics.post(() -> scrollLyrics.smoothScrollTo(
-                                0, Math.max(0, activeView.getTop()
-                                        - (scrollLyrics.getHeight() / 2)
-                                        + (activeView.getHeight() / 2))));
+                        scrollLyrics.post(() -> {
+                            int destination = Math.max(0, activeView.getTop()
+                                    - scrollLyrics.getHeight() / 2 + activeView.getHeight() / 2);
+                            if (animateManual) scrollLyrics.smoothScrollTo(0, destination);
+                            else scrollLyrics.scrollTo(0, destination);
+                        });
                     }
                     activeLine[0] = active;
                     if (karaokeMode[0]) {
                         applyLyricsKaraokeMode(lyricViews, auxiliaryLyricViews, sourceLyricLines,
                                 active, true, activeTransform[0] != 0, lyricsTextSize);
                     }
+                } else if (wordChanged && active >= 0 && manualCursor != null
+                        && active < manualTimeline.lines.size()) {
+                    lyricViews.get(active).setText(veloraManualLyricWord(manualTimeline.lines.get(active), currentWord));
                 } else if (wordChanged && active >= 0 && active < timedLines.size()
                         && lyricsWordHighlightEnabled && !timedLines.get(active).words.isEmpty()) {
                     lyricViews.get(active).setText(buildWordHighlightedLine(timedLines.get(active), position));
@@ -7284,7 +7349,14 @@ public final class MainActivity extends ComponentActivity {
                         nextAiAnalysisAt[0] = position + 1000L;
                     }
                 }
-                main.postDelayed(this, 250);
+                long waitMs = 250L;
+                if (manualCursor != null && manualCursor.nextCueMs > position
+                        && controller != null && controller.isPlaying()) {
+                    float speed = controller.getPlaybackParameters().speed;
+                    waitMs = Math.max(20L, Math.min(waitMs,
+                            (long) ((manualCursor.nextCueMs - position) / Math.max(0.1f, speed))));
+                }
+                main.postDelayed(this, waitMs);
             }
         };
         dialog.setOnDismissListener(ignored -> {
