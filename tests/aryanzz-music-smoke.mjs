@@ -282,7 +282,7 @@ assert.ok(emulatorSmoke.includes("def wait_for_edit_text_value(expected, package
   && emulatorSmoke.includes("wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)")
   && emulatorSmoke.includes('adb("shell", "input", "keyevent", "66")')
   && emulatorSmoke.includes('text_fragment="Pencarian: " + search_query')
-  && emulatorSmoke.includes("TRACK_SEARCH_QUERY = str(TRACK_META.get(\\"searchQuery\\") or \\"\\").strip()")
+  && emulatorSmoke.includes('TRACK_SEARCH_QUERY = str(TRACK_META.get("searchQuery") or "").strip()')
   && audiusLive.includes('base + "/tracks/search"')
   && audiusLive.includes('String(item.id) === String(candidate.id)')
   && audiusLive.includes("searchQuery,"),
