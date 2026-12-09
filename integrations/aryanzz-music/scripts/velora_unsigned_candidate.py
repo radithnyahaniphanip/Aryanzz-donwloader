@@ -25,7 +25,7 @@ def parse_version_codes(current, previous):
 
 
 def check_unsigned_archive(apk):
-    with zipfile.ZipFile(apk) as z:
+    with apk.open("rb") as archive, zipfile.ZipFile(archive) as z:
         names = z.namelist()
         require(len(names) == len(set(names)), "APK contains duplicate ZIP entries.")
         require("AndroidManifest.xml" in names and "classes.dex" in names, "APK manifest or executable missing.")
