@@ -201,6 +201,7 @@ jobs:
           VERSION_CODE="$(printf '%s\n' "$BADGING" | sed -n "s/^package:.*versionCode='\([0-9][0-9]*\)'.*/\1/p")"
           test -n "$VERSION_CODE"
           test "$VERSION_CODE" -gt 1109
+          echo "ARYANZZ_EXPECTED_VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
           echo "- Android version code: $VERSION_CODE" >> "$GITHUB_STEP_SUMMARY"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then
@@ -249,9 +250,21 @@ jobs:
             curl -fL --retry 3 --connect-timeout 10 --max-time 90 -o /tmp/aryanzz-tube-1109.apk "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/aryanzz-tube-1109/aryanzz-tube.apk"
             test -s /tmp/aryanzz-tube-1109.apk
             adb install -r /tmp/aryanzz-tube-1109.apk
-            adb shell dumpsys package app.aryanzz.tube | grep -m1 "versionCode=1109" > build-artifacts/tube-before-update.txt
+            BASE_VERSION_CODE="$(adb shell dumpsys package app.aryanzz.tube | tr -d '\r' | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -n 1)"
+            if [ "$BASE_VERSION_CODE" != "1109" ]; then
+              echo "::error::Expected the legacy Tube APK versionCode 1109, got '${BASE_VERSION_CODE:-missing}'."
+              adb shell dumpsys package app.aryanzz.tube || true
+              exit 1
+            fi
+            printf 'versionCode=%s\n' "$BASE_VERSION_CODE" > build-artifacts/tube-before-update.txt
             if [ "$ARYANZZ_BUILD_VARIANT" = "release" ]; then adb install -r "$APK_PATH"; else adb uninstall app.aryanzz.tube && adb install "$APK_PATH"; fi
-            adb shell dumpsys package app.aryanzz.tube | grep -m1 -E "versionCode=20[0-9]+" > build-artifacts/music-after-update.txt
+            INSTALLED_VERSION_CODE="$(adb shell dumpsys package app.aryanzz.tube | tr -d '\r' | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p' | head -n 1)"
+            printf 'expectedVersionCode=%s\ninstalledVersionCode=%s\n' "$ARYANZZ_EXPECTED_VERSION_CODE" "$INSTALLED_VERSION_CODE" > build-artifacts/music-after-update.txt
+            if [ -z "$INSTALLED_VERSION_CODE" ] || [ "$INSTALLED_VERSION_CODE" != "$ARYANZZ_EXPECTED_VERSION_CODE" ]; then
+              echo "::error::Installed Auralys versionCode does not match the APK built in this workflow. Expected '$ARYANZZ_EXPECTED_VERSION_CODE', got '${INSTALLED_VERSION_CODE:-missing}'."
+              adb shell dumpsys package app.aryanzz.tube || true
+              exit 1
+            fi
             adb shell am start -W -n app.aryanzz.tube/app.aryanzz.music.MainActivity > build-artifacts/launch-result.txt 2>&1
             grep -q "Status: ok" build-artifacts/launch-result.txt
             sleep 15
