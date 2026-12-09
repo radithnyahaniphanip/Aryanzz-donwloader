@@ -10,6 +10,12 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Coordinates provider-specific catalogue queries without owning Android UI state.
@@ -34,6 +40,16 @@ public final class MusicCatalogRepository {
         }
     }
 
+    private static final class FallbackResult {
+        final int priority;
+        final MusicTrack track;
+
+        FallbackResult(int priority, MusicTrack track) {
+            this.priority = priority;
+            this.track = track;
+        }
+    }
+
     // Keep the fallback order aligned with the app's native playback priority.
     // Catalogue-only services are deliberately excluded from this registry.
     private static final List<FallbackProvider> FALLBACK_PROVIDERS = createFallbackProviders();
@@ -55,38 +71,113 @@ public final class MusicCatalogRepository {
      * Every provider is checked against its playback capability, exact title/artist
      * identity, duration when known, and a bounded live media-byte probe.
      */
+    private static final long FALLBACK_SEARCH_BUDGET_MS = 25_000L;
+
+    private static final ExecutorService FALLBACK_EXECUTOR = Executors.newFixedThreadPool(
+            FALLBACK_PROVIDERS.size(), runnable -> {
+                Thread thread = new Thread(runnable, "VeloraProviderFallback");
+                thread.setDaemon(true);
+                return thread;
+            });
+
+    /**
+     * Finds a different, currently playable source for the exact same recording.
+     * Searches all active native providers concurrently within one bounded budget.
+     * Results retain playback-priority order, and a candidate must pass exact
+     * title/artist identity, duration when known, and a live media-byte probe.
+     */
     public static MusicTrack findExactPlayableAlternative(MusicTrack original) {
         if (original == null || original.title.trim().isEmpty()
                 || original.artist.trim().isEmpty()) return null;
         String query = (original.title + " " + original.artist).trim();
 
-        for (FallbackProvider provider : FALLBACK_PROVIDERS) {
-            if (Thread.currentThread().isInterrupted()) return null;
-            if (provider.id.equals(original.source)) continue;
+        CompletionService<FallbackResult> completion =
+                new ExecutorCompletionService<>(FALLBACK_EXECUTOR);
+        List<Future<FallbackResult>> futures = new ArrayList<>();
+        boolean[] active = new boolean[FALLBACK_PROVIDERS.size()];
+        boolean[] completed = new boolean[FALLBACK_PROVIDERS.size()];
 
+        for (int i = 0; i < FALLBACK_PROVIDERS.size(); i++) {
+            if (Thread.currentThread().isInterrupted()) return null;
+            FallbackProvider provider = FALLBACK_PROVIDERS.get(i);
+            if (provider.id.equals(original.source)) continue;
             ProviderPlaybackRegistry.ProviderInfo capability =
                     ProviderPlaybackRegistry.find(provider.id);
             if (capability.mode != ProviderPlaybackRegistry.PlaybackMode.NATIVE_MEDIA3
                     || !capability.isReady()) continue;
 
-            try {
-                List<MusicTrack> candidates = provider.search.search(query);
-                if (candidates == null) continue;
+            final int priority = i;
+            active[i] = true;
+            futures.add(completion.submit(
+                    () -> searchExactInProvider(priority, provider, original, query)));
+        }
+
+        if (futures.isEmpty()) return null;
+        long deadline = System.nanoTime()
+                + TimeUnit.MILLISECONDS.toNanos(FALLBACK_SEARCH_BUDGET_MS);
+        FallbackResult best = null;
+        int finished = 0;
+
+        try {
+            while (finished < futures.size() && !Thread.currentThread().isInterrupted()) {
+                long remaining = deadline - System.nanoTime();
+                if (remaining <= 0L) break;
+                Future<FallbackResult> future = completion.poll(remaining, TimeUnit.NANOSECONDS);
+                if (future == null) break;
+                finished++;
+                try {
+                    FallbackResult result = future.get();
+                    if (result != null) {
+                        completed[result.priority] = true;
+                        if (result.track != null
+                                && (best == null || result.priority < best.priority)) {
+                            best = result;
+                        }
+                    }
+                } catch (java.util.concurrent.ExecutionException error) {
+                    Log.w(TAG, "A provider fallback task failed unexpectedly.", error.getCause());
+                }
+
+                if (best != null) {
+                    boolean higherPriorityPending = false;
+                    for (int i = 0; i < best.priority; i++) {
+                        if (active[i] && !completed[i]) {
+                            higherPriorityPending = true;
+                            break;
+                        }
+                    }
+                    if (!higherPriorityPending) break;
+                }
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            for (Future<FallbackResult> future : futures) {
+                if (!future.isDone()) future.cancel(true);
+            }
+        }
+        return best == null ? null : best.track;
+    }
+
+    private static FallbackResult searchExactInProvider(
+            int priority, FallbackProvider provider, MusicTrack original, String query) {
+        try {
+            List<MusicTrack> candidates = provider.search.search(query);
+            if (candidates != null) {
                 for (MusicTrack candidate : candidates) {
-                    if (Thread.currentThread().isInterrupted()) return null;
+                    if (Thread.currentThread().isInterrupted()) break;
                     if (candidate == null || !provider.id.equals(candidate.source)) continue;
                     if (!MusicProviderFallbackMatcher.matches(original, candidate)) continue;
                     if (!MusicAudioUrlVerifier.isAccessible(candidate)) continue;
-                    return candidate;
+                    return new FallbackResult(priority, candidate);
                 }
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                return null;
-            } catch (Exception error) {
-                Log.w(TAG, "Exact playback fallback provider " + provider.id + " failed.", error);
             }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (Exception error) {
+            Log.w(TAG, "Exact playback fallback provider " + provider.id + " failed.", error);
         }
-        return null;
+        return new FallbackResult(priority, null);
     }
 
     public static List<MusicTrack> searchAudius(String query) throws Exception {
