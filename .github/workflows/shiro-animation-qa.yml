@@ -6,13 +6,14 @@ on:
       - 'public/index.html'
       - 'tests/shiro-animation-browser.mjs'
       - 'tests/shiro-animation-terminal-browser.mjs'
+      - 'tests/shiro-animation-full-touch-browser.mjs'
       - 'public/ai-studio.js'
       - '.github/workflows/shiro-animation-qa.yml'
 permissions:
   contents: read
 jobs:
   shiro-motion-mobile:
-    if: (github.head_ref == 'qa/shiro-motion-studio-20261209' || github.head_ref == 'qa/shiro-motion-webm-20261209' || github.head_ref == 'qa/shiro-motion-scene-plan-20261209' || github.head_ref == 'qa/shiro-motion-final-plan-20261209') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/shiro-motion-studio-20261209' || github.head_ref == 'qa/shiro-motion-webm-20261209' || github.head_ref == 'qa/shiro-motion-scene-plan-20261209' || github.head_ref == 'qa/shiro-motion-final-plan-20261209' || github.head_ref == 'qa/shiro-motion-full-touch-20261209') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -27,3 +28,5 @@ jobs:
       - run: node tests/shiro-animation-browser.mjs
       - if: github.head_ref == 'qa/shiro-motion-final-plan-20261209'
         run: node tests/shiro-animation-terminal-browser.mjs
+      - if: github.head_ref == 'qa/shiro-motion-full-touch-20261209'
+        run: node tests/shiro-animation-full-touch-browser.mjs
