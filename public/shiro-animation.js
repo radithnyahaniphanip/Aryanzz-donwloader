@@ -387,7 +387,9 @@ window.ARYANZZShiroMotionBridge = Object.freeze({
       activateScene(proposal);
       status.textContent = "Pratinjau lokal " + proposal.mode.toUpperCase() + " memakai rencana dari balasan ini.";
       if (!dialog.open) dialog.showModal();
-      el("[data-close]").focus();
+      // The previous visit may have left the input panel scrolled to the bottom.
+      dialog.scrollTop = 0;
+      el("[data-close]").focus({ preventScroll:true });
     });
     actions.append(apply);
   }
