@@ -316,6 +316,7 @@ jobs:
     env:
       VELORA_QA_PACKAGE: app.aryanzz.velora
       VELORA_QA_QUIET_UI: 'true'
+      VELORA_OPEN_QA_CASE: gamelan
     steps:
       - uses: actions/checkout@v4
         with:
@@ -337,6 +338,45 @@ jobs:
           mkdir -p velora-artifact
           cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
       - name: Verify icon microphone consent, optional filter, visible attribution and open audio playback
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  quiet-search-controls-android:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-quiet-search-ui-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora
+      VELORA_QA_QUIET_UI: 'true'
+      VELORA_QA_QUIET_ONLY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build the ephemeral probe APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
+      - name: Keep APK on runner and enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Verify microphone consent and open-license filter independently of live catalog
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
