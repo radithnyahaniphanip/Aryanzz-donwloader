@@ -72,18 +72,17 @@ assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionP
 assert.ok(downloader.includes('const isTikTokShortLink=isTikTokPlatform&&/^(?:vt|vm)\\.tiktok\\.com$/i.test(host)')&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),"TikTok short links must trigger image extraction before canonical URL resolution");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
 const helpers=downloader.slice(downloader.indexOf("  function isDirectImageLink"),downloader.indexOf("  function directMediaSignatureMatches"));
-let openedImage, decoded=true;
-class TestImage{
- set src(value){
-  openedImage=value;
-  this.naturalWidth=decoded?332:0;this.naturalHeight=decoded?332:0;
-  (decoded?this.onload:this.onerror)();
- }
- removeAttribute(){}
-}
+let openedImage,decoded=true,closed=false,previewResponse;
+const jpeg=new Uint8Array([255,216,255,224,0,1,2,3]);
+const validPreview=()=>new Response(jpeg,{headers:{"content-type":"image/jpeg","content-length":String(jpeg.length)}});
+previewResponse=validPreview;
 const origin="https://site.example";
 const {isDirectImageLink,verifyDirectGalleryImage}=vm.runInNewContext(helpers+";({isDirectImageLink,verifyDirectGalleryImage})",{
- location:{origin},safeUrl:raw=>{try{return new URL(raw)}catch{return null}},Image:TestImage,setTimeout,clearTimeout
+ location:{origin},safeUrl:raw=>{try{return new URL(raw)}catch{return null}},
+ downloadTimeoutSignal:ms=>{assert.equal(ms,18000);return AbortSignal.timeout(ms)},
+ fetch:async(url,options)=>{openedImage=url;assert.equal(options.redirect,"error");assert.equal(options.credentials,"same-origin");return previewResponse()},
+ createImageBitmap:async()=>{if(!decoded)throw Error("Unusable image");return {width:332,height:332,close(){closed=true}}},
+
 });
 const known=(url,platform="")=>isDirectImageLink(new URL(url),platform,"Direct Media URL");
 assert.ok(known("https://img.example/Photo.JPG?size=original"));
@@ -93,13 +92,22 @@ assert.equal(known("https://img.example/page?q=photo.jpg"),false);
 assert.equal(known("https://img.example/photo.jpg","instagram"),false);
 assert.equal(known("http://img.example/photo.jpg"),false);
 const picture={previewUrl:origin+"/api/image/file?preview=1",downloadUrl:origin+"/api/image/file"};
-assert.equal(await verifyDirectGalleryImage({...picture,previewUrl:"https://other.example/api/image/file"}),false);
+assert.equal((await verifyDirectGalleryImage({...picture,previewUrl:"https://other.example/api/image/file"})).reason,"metadata");
 assert.equal(openedImage,undefined,"Never load an unexpected proxy origin");
-assert.equal(await verifyDirectGalleryImage(picture),true);
+assert.equal((await verifyDirectGalleryImage(picture)).ok,true);
+assert.equal(closed,true,"Release decoded image resources");
 assert.equal(openedImage,picture.previewUrl);
 decoded=false;
-assert.equal(await verifyDirectGalleryImage(picture),false,"An undecodable response must not appear in the gallery");
-assert.match(downloader,/if\(isDirectImage\)\{[\s\S]{0,200}await verifyDirectGalleryImage\(item\);[\s\S]{0,420}return;/,
+assert.equal((await verifyDirectGalleryImage(picture)).reason,"decode","An undecodable response must not appear in the gallery");
+previewResponse=()=>Response.json({error:"File gambar tidak tersedia (HTTP 403)."},{status:502});
+assert.equal((await verifyDirectGalleryImage(picture)).reason,"denied","Report a confirmed upstream refusal, not a fake malformed link");
+previewResponse=()=>Response.json({error:"File gambar tidak tersedia (HTTP 429)."},{status:502});
+assert.equal((await verifyDirectGalleryImage(picture)).reason,"busy");
+previewResponse=()=>new Response("HTML login challenge",{headers:{"content-type":"text/html"}});
+assert.equal((await verifyDirectGalleryImage(picture)).reason,"format");
+previewResponse=()=>new Response(jpeg,{headers:{"content-type":"image/jpeg","content-length":"26214401"}});
+assert.equal((await verifyDirectGalleryImage(picture)).reason,"too-large");
+assert.match(downloader,/if\(isDirectImage\)\{[\s\S]{0,200}await verifyDirectGalleryImage\(item\)[\s\S]{0,550}if\(!verified\.ok\)[\s\S]{0,350}return;/,
  "Reject invalid files before rendering direct photo results");
 const frameHoldSource=downloader.slice(downloader.indexOf("  async function holdSlideshowFrame"),downloader.indexOf("  async function createPhotoSlideshow"));
 let repeat,finish,cleared=false,repeatedFrames=0;
@@ -119,3 +127,57 @@ assert.match(downloader,/await holdSlideshowFrame\(\(\)=>\{[\s\S]{0,350}track\?\
 assert.match(downloader,/await saveBrowserBlob\(videoBlob,filename[\s\S]{0,350}save.href=readyUrl;save.download=filename;[\s\S]{0,100}container.append\(save\);/,
  "Keep a visible manual export after the automatic browser download attempt.");
 console.log("Automatic video/photo/live/slides detector and compact paste-link UI PASS");
+
+if(process.env.ARYANZZ_PHOTO_PLAYWRIGHT){
+ const {chromium}=await import(process.env.ARYANZZ_PHOTO_PLAYWRIGHT);
+ const {existsSync,statSync}=await import("node:fs");
+ const {fileURLToPath}=await import("node:url");
+ const path=await import("node:path");
+ const root="https://fixture.aryanzz.test";
+ const publicRoot=fileURLToPath(new URL("../public/",import.meta.url));
+ const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4b8wAAANnATNXmcmTAAAAAElFTkSuQmCC","base64");
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{
+  const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+  const page=await ctx.newPage();
+  await ctx.route("**/*",async route=>{
+   const url=new URL(route.request().url());
+   if(url.origin!==root)return route.abort();
+   if(url.pathname==="/api/image/extract"){
+    const source=new URL(url.searchParams.get("url"));
+    const kind=source.pathname.replace(/^\//,"").split(".")[0];
+    const file=root+"/api/image/file?kind="+encodeURIComponent(kind);
+    return route.fulfill({json:{ok:true,title:"Fixture",platform:"Direct image",images:[{
+     previewUrl:file+"&preview=1",downloadUrl:file,filename:"fixture.png",title:"Fixture",platform:"Direct image",sourceUrl:""
+    }]}});
+   }
+   if(url.pathname==="/api/image/file"){
+    const kind=url.searchParams.get("kind");
+    if(kind==="blocked")return route.fulfill({status:502,json:{error:"File gambar tidak tersedia (HTTP 403)."}});
+    return route.fulfill({contentType:"image/png",body:kind==="allowed"?png:Buffer.from("not an actual PNG")});
+   }
+   const file=path.resolve(publicRoot,"."+(url.pathname==="/" ? "/index.html" : url.pathname));
+   if(file.startsWith(publicRoot)&&existsSync(file)&&statSync(file).isFile())return route.fulfill({path:file});
+   return route.fulfill({status:200,json:{ok:true,results:[]}});
+  });
+  await page.goto(root,{waitUntil:"domcontentloaded"});
+  await page.evaluate(async()=>{await window.aryanzzAuthReady;});
+  if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+  const analyze=kind=>page.locator("#url").fill("https://media.example.net/"+kind+".png").then(()=>page.locator("#analyze").tap());
+  const editor=page.getByRole("button",{name:/Edit di Photo Studio/});
+  const slideshow=page.getByRole("button",{name:/Buat video slideshow/});
+  await analyze("blocked");
+  await page.getByText("Server asal menolak akses gambar dari website ini. Tidak ada file yang disimpan.",{exact:true}).waitFor();
+  assert.equal(await editor.count(),0);assert.equal(await slideshow.count(),0);
+  await analyze("corrupt");
+  await page.getByText("File tidak dapat dibuka sebagai gambar. Tidak ada file yang disimpan.",{exact:true}).waitFor();
+  assert.equal(await editor.count(),0);assert.equal(await slideshow.count(),0);
+  await analyze("allowed");
+  await editor.waitFor();await slideshow.waitFor();
+  const shown=page.locator(".aryanzz-inline-image-card img");
+  await shown.waitFor();
+  await page.waitForFunction(()=>document.querySelector(".aryanzz-inline-image-card img")?.naturalWidth===1);
+  assert.equal(page.url(),root+"/","No external navigation");
+  console.log("PASS Android-sized Chromium reports refusal and decode distinctly; verified PNG unlocks photo actions only.");
+ }finally{await browser.close();}
+}

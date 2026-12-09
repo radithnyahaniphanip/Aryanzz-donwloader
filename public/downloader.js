@@ -121,20 +121,51 @@
   }
   async function verifyDirectGalleryImage(item){
     const preview=safeGalleryImageProxy(item?.previewUrl);
-    if(!preview||!safeGalleryImageProxy(item?.downloadUrl))return false;
-    const image=new Image();
-    let timer;
+    if(!preview||!safeGalleryImageProxy(item?.downloadUrl))return {ok:false,reason:"metadata"};
+    const allowed=new Set(["image/jpeg","image/png","image/webp","image/gif","image/avif","image/bmp"]);
+    const limit=25*1024*1024;
+    const signal=downloadTimeoutSignal(18000);
+    let bitmap;
     try{
-      return await new Promise(resolve=>{
-        image.onload=()=>resolve(image.naturalWidth>0&&image.naturalHeight>0);
-        image.onerror=()=>resolve(false);
-        timer=setTimeout(()=>resolve(false),9000);
-        image.src=preview.href;
-      });
-    }finally{
-      clearTimeout(timer);image.onload=null;image.onerror=null;
-      image.removeAttribute("src");
-    }
+      const response=await fetch(preview.href,{credentials:"same-origin",redirect:"error",cache:"no-store",signal});
+      if(!response.ok){
+        // The same-origin proxy may explicitly report the upstream refusal.
+        // Map only the HTTP code, never display arbitrary upstream text.
+        let upstream=0;
+        if(response.status===502&&/^application\/json(?:;|$)/i.test(response.headers.get("content-type")||"")){
+          const failure=await response.json().catch(()=>null);
+          upstream=Number(String(failure?.error||"").match(/^File gambar tidak tersedia \(HTTP (\d{3})\)\.$/)?.[1]||0);
+        }
+        if(response.status===413)return {ok:false,reason:"too-large"};
+        if(response.status===415)return {ok:false,reason:"format"};
+        if([401,403].includes(upstream)||[401,403].includes(response.status))return {ok:false,reason:"denied"};
+        if([429,503].includes(upstream)||[429,503].includes(response.status))return {ok:false,reason:"busy"};
+        return {ok:false,reason:"network"};
+      }
+      const mime=String(response.headers.get("content-type")||"").split(";")[0].toLowerCase();
+      if(!allowed.has(mime))return {ok:false,reason:"format"};
+      if(Number(response.headers.get("content-length")||0)>limit)return {ok:false,reason:"too-large"};
+      const blob=await response.blob();
+      if(!blob.size)return {ok:false,reason:"format"};
+      if(blob.size>limit)return {ok:false,reason:"too-large"};
+      try{bitmap=await createImageBitmap(blob);}
+      catch{return {ok:false,reason:"decode"};}
+      return bitmap.width>0&&bitmap.height>0?{ok:true}:{ok:false,reason:"decode"};
+    }catch(error){
+      return {ok:false,reason:signal.aborted||error?.name==="TimeoutError"?"timeout":"network"};
+    }finally{bitmap?.close?.();}
+  }
+  function directImageVerifyMessage(reason){
+    return ({
+      denied:"Server asal menolak akses gambar dari website ini. Tidak ada file yang disimpan.",
+      busy:"Server asal sedang membatasi permintaan. Coba lagi nanti.",
+      timeout:"Pemeriksaan gambar belum selesai dalam batas waktu. Coba lagi.",
+      network:"File gambar belum bisa diambil dari server asal. Coba lagi nanti.",
+      "too-large":"Gambar melebihi batas 25 MB.",
+      format:"Alamat tidak mengirim format gambar yang didukung.",
+      decode:"File tidak dapat dibuka sebagai gambar. Tidak ada file yang disimpan.",
+      metadata:"Alamat file gambar asli belum ditemukan."
+    })[reason]||"Alamat tidak mengirim gambar yang bisa dibuka. Periksa kembali tautan file asli.";
   }
   function directMediaSignatureMatches(bytes,extension){
     if(!(bytes instanceof Uint8Array)||bytes.length<8)return false;
@@ -2412,12 +2443,13 @@ function socialNetworkPlan(selected=0){
       const imageItems=Array.isArray(imageData.images)?imageData.images.slice(0,35):[];
       if(isDirectImage){
         const item=imageItems[0];
-        const valid=imageResult?.ok&&imageData.ok&&await verifyDirectGalleryImage(item);
+        const verified=imageResult?.ok&&imageData.ok
+          ?await verifyDirectGalleryImage(item):{ok:false,reason:"metadata"};
         if(runId!==analysisRunId)return;
-        if(!valid){
+        if(!verified.ok){
           mediaKinds?.report({info:{},photos:0});
           box.replaceChildren(make("b","","Foto dari tautan belum tersedia"),
-            make("p","warning",imageData.error||"Alamat tidak mengirim gambar yang bisa dibuka. Periksa kembali tautan file asli."));
+            make("p","warning",imageData.error||directImageVerifyMessage(verified.reason)));
           return;
         }
       }

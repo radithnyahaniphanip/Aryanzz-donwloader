@@ -215,6 +215,13 @@ jobs:
           }));
           if(!health.ok||!platforms.ok||!playlistStatus.ok||title.http!==200||!title.count||!image.ok||(youtubePlaylistRequired&&(!youtubePlaylist.ok||!youtubePlaylist.count))||(spotifySearchRequired&&(!spotifyPlaylist.ok||!spotifyPlaylist.count||!spotifyMusic.ok||!spotifyMusic.count))||(!spotifyUnavailableIsHonest)||!spotifyEmbed.ok)process.exitCode=1;
           NODE
+      - name: Verify direct-photo status in Android-sized Chromium
+        if: github.event_name == 'pull_request' && github.head_ref == 'qa/downloader-photo-source-status-20261209'
+        timeout-minutes: 5
+        run: |
+          npm install --prefix /tmp/aryanzz-photo-qa --no-save playwright@1.62.1
+          /tmp/aryanzz-photo-qa/node_modules/.bin/playwright install chromium
+          ARYANZZ_PHOTO_PLAYWRIGHT=/tmp/aryanzz-photo-qa/node_modules/playwright/index.mjs node tests/link-media-auto-detection.mjs
       - name: Probe PR preview ARYANZZ Music web and native player
         if: github.event_name == 'pull_request' && github.head_ref == 'feat/aryanzz-music-web-player-20261207'
         timeout-minutes: 8
