@@ -2,10 +2,12 @@ plugins {
     id "com.android.application" version "8.9.1"
 }
 
-def signingStorePath = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
-def signingStorePassword = System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
-def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
-def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
+// This isolated build target is unsigned by design and never reads or reuses legacy signing inputs.
+def veloraUnsignedReleaseCandidate = providers.gradleProperty("veloraUnsignedReleaseCandidate").orElse("false").get() == "true"
+def signingStorePath = veloraUnsignedReleaseCandidate ? null : System.getenv("ARYANZZ_ANDROID_KEYSTORE_PATH")
+def signingStorePassword = veloraUnsignedReleaseCandidate ? null : System.getenv("ARYANZZ_ANDROID_KEYSTORE_PASSWORD")
+def signingKeyAlias = veloraUnsignedReleaseCandidate ? null : System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
+def signingKeyPassword = veloraUnsignedReleaseCandidate ? null : System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
         .every { it != null && !it.isEmpty() }
 def veloraStandalone = providers.gradleProperty("veloraStandalone").orElse("false").get() == "true"
@@ -16,6 +18,20 @@ if (veloraPreviewNext && !veloraPreview) {
 }
 if (veloraPreview && !veloraStandalone) {
     throw new GradleException("Velora Preview requires the standalone QA variant.")
+}
+if (veloraUnsignedReleaseCandidate && (!veloraStandalone || veloraPreview || veloraPreviewNext)) {
+    throw new GradleException("Unsigned Velora candidate requires standalone mode without either Preview variant.")
+}
+def veloraCandidateVersionCode = null
+def veloraCandidateVersionName = null
+if (veloraUnsignedReleaseCandidate) {
+    def rawVersion = providers.gradleProperty("veloraCandidateVersionCode").orElse("").get()
+    veloraCandidateVersionName = providers.gradleProperty("veloraCandidateVersionName").orElse("").get()
+    if (!(rawVersion ==~ /[1-9][0-9]{0,9}/) || rawVersion.toLong() > 2100000000L
+            || !(veloraCandidateVersionName ==~ /[0-9]{1,4}\.[0-9]{1,4}\.[0-9]{1,6}/)) {
+        throw new GradleException("Unsigned Velora candidate requires explicit valid version code and major.minor.patch.")
+    }
+    veloraCandidateVersionCode = rawVersion.toInteger()
 }
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
@@ -41,14 +57,14 @@ android {
         // Keep the established Tube package so a same-key Music release can replace it in place.
         applicationId "app.aryanzz.tube"
         if (veloraStandalone) {
-            applicationId "app.aryanzz.velora"
+            applicationId(veloraUnsignedReleaseCandidate ? "app.aryanzz.velora.music" : "app.aryanzz.velora")
             manifestPlaceholders = [veloraQaLabel: veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
         }
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         minSdk 24
         targetSdk 35
-        versionCode ciVersionCode
-        versionName "2.0.${ciRunNumber}"
+        versionCode(veloraUnsignedReleaseCandidate ? veloraCandidateVersionCode : ciVersionCode)
+        versionName(veloraUnsignedReleaseCandidate ? veloraCandidateVersionName : "2.0.${ciRunNumber}")
         buildConfigField "String", "MUSIC_API_BASE_URL", '"' + configuredMusicApiBaseUrl + '"'
         buildConfigField "String", "JAMENDO_CLIENT_ID", '"' + escapedJamendoClientId + '"'
     }
@@ -68,6 +84,9 @@ android {
     if (veloraStandalone) {
         sourceSets.debug.manifest.srcFile "src/velora/AndroidManifest.xml"
     }
+    if (veloraUnsignedReleaseCandidate) {
+        sourceSets.release.manifest.srcFile "src/velora/AndroidManifest.xml"
+    }
 
     buildFeatures { buildConfig true }
 
@@ -82,7 +101,8 @@ android {
             minifyEnabled false
         }
         release {
-            if (hasReleaseSigning) signingConfig signingConfigs.release
+            if (hasReleaseSigning && !veloraUnsignedReleaseCandidate) signingConfig signingConfigs.release
+            if (veloraUnsignedReleaseCandidate) debuggable false
             minifyEnabled false
         }
     }
@@ -90,7 +110,10 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (veloraStandalone) variant.enable = false
+        if (veloraStandalone && !veloraUnsignedReleaseCandidate) variant.enable = false
+    }
+    beforeVariants(selector().withBuildType("debug")) { variant ->
+        if (veloraUnsignedReleaseCandidate) variant.enable = false
     }
 }
 
