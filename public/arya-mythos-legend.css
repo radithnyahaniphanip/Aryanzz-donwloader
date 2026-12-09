@@ -37,9 +37,9 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
    animation:aryaDownloadModeEnter .18s ease-out 1;
  }
  /* Only actual title cards get a brief entrance, at most the first two.
-    The result container, loading notices, player and progress states keep
-    their own behavior even when updates arrive during the entrance. */
- html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) #titleSearchResults:not([hidden]) > :is(.v674-search-result.v737-media-result,.v674-audio-inline-result,.ary-curated-sintel):nth-child(-n+2):not([hidden]){
+    A one-shot render marker keeps pagination, loading, progress and
+    existing media controls out of the animation lifecycle. */
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) #titleSearchResults:not([hidden]) > .arya-title-result-enter:not([hidden]){
    animation:aryaTitleResultEnter .2s ease-out 1;
  }
  /* The Photo Studio parent panel stays stable for its canvas and controls.
