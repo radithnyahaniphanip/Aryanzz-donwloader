@@ -116,6 +116,8 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
             // fixture deliberately supplies no remote audio/lyrics and never contacts a provider.
             Field current = MainActivity.class.getDeclaredField("currentTrack");
             current.setAccessible(true);
+            Field trackIndex = MainActivity.class.getDeclaredField("trackIndex");
+            trackIndex.setAccessible(true);
             Field lyricsScreen = MainActivity.class.getDeclaredField("veloraLyricsScreen");
             lyricsScreen.setAccessible(true);
             Field request = MainActivity.class.getDeclaredField("veloraLyricsRequest");
@@ -126,8 +128,15 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
                     "UnverifiedUploaderFixture", "", "", "", "audius", "", 16_000L, false);
             onUi(() -> {
                 controller.pause();
+                // Keep Media3's existing local WAV; supply a synthetic provider credit for
+                // that UI slot only. showPage/updateMiniPlayer reconciles currentTrack from
+                // the Media3 ID and would otherwise restore the preceding plain fixture.
+                @SuppressWarnings("unchecked")
+                Map<String, MusicTrack> indexed = (Map<String, MusicTrack>) trackIndex.get(activity);
+                indexed.put(currentId(controller), unavailable);
                 current.set(activity, unavailable);
                 showPage.invoke(activity, "now");
+                ensure(current.get(activity) == unavailable, "Provider fixture did not reach Now Playing");
                 return null;
             });
             openLyrics();
