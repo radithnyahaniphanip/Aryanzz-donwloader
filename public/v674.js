@@ -779,7 +779,10 @@ function showSintelOriginals(formats){
   try{
    const file=new URL(f.downloadUrl,location.origin);
    const response=await fetch(file.href,{cache:"no-store",credentials:"same-origin",redirect:"error",signal});
-   if(response.status===503)throw Error("Pemeriksaan sedang penuh. Coba lagi sebentar.");
+   if(response.status===503){
+    await response.body?.cancel().catch(()=>{});
+    throw Error("Pemeriksaan sedang penuh. Tunggu sebentar sebelum mengulang.");
+   }
    const mime=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
    if(response.status!==200||response.url!==file.href||mime!=="video/mp4"||
       response.headers.get("content-length")!==String(f.bytes)||
@@ -799,7 +802,7 @@ function showSintelOriginals(formats){
      buffer.set(value,offset);offset+=value.byteLength;
      if(Date.now()-lastUpdate>=120){progress.value=Math.min(99,Math.floor(offset/f.bytes*100));lastUpdate=Date.now();}
     }
-    if(offset!==buffer.length)throw Error("Transfer file belum lengkap. Coba lagi.");
+    if(offset!==buffer.length)throw Error("Transfer file belum lengkap. Ulangi saat koneksi siap.");
     finished=true;
    }finally{
     if(!finished)await reader.cancel().catch(()=>{});
@@ -818,7 +821,7 @@ function showSintelOriginals(formats){
    status.textContent="MP4 asli "+f.height+"p diserahkan ke Chrome. Lihat daftar Unduhan untuk penyimpanan.";
   }catch(error){
    if(!disposed)status.textContent=ctl.signal.aborted?"Unduhan dibatalkan.":
-    signal.aborted?"Waktu pengambilan file habis. Coba lagi.":String(error?.message||"MP4 asli belum tersedia.").slice(0,140);
+    signal.aborted?"Waktu pengambilan file habis. Ulangi saat koneksi siap.":String(error?.message||"MP4 asli belum tersedia.").slice(0,140);
   }finally{
    task=null;
    if(!disposed){select.disabled=false;download.disabled=false;cancel.hidden=true;progress.hidden=true;progress.removeAttribute("value");}
