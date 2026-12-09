@@ -108,9 +108,15 @@ public final class MusicCatalogRepository {
         return results;
     }
 
-    /** Retained for charts/artwork discovery only; never mixed into playable search rows. */
+    /** Apple Music contributes catalogue metadata only; it never supplies a native stream. */
     public static List<MusicTrack> searchAppleCatalog(String query) throws Exception {
         return AppleMusicSource.search(query.trim(), 40);
+    }
+
+    /** YouTube Music contributes song and collection metadata only. */
+    public static YouTubeMusicSource.CatalogResults searchYouTubeCatalog(String query)
+            throws Exception {
+        return YouTubeMusicSource.searchCatalog(query.trim(), 40);
     }
 
     /**
