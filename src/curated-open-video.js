@@ -1,4 +1,4 @@
-// One curated, independently verified open trailer. No URL from a request is
+// Curated, independently verified open originals. No URL from a request is
 // ever passed to fetch, and verified source bytes are neither stored nor changed.
 const ID="sintel-official-trailer";
 const TITLE="Sintel — Official Trailer (Blender Foundation)";
@@ -14,8 +14,35 @@ const assets=Object.freeze({
 });
 const aliases=new Set(["sintel trailer","sintel official trailer","sintel trailer blender foundation",
   "sintel official trailer blender foundation","official sintel trailer","trailer resmi sintel","trailer sintel"]);
+const earthriseId="nasa-earthrise-spacecraft-window-reflection";
+const earthriseSource="https://svs.gsfc.nasa.gov/4593/";
+const earthrisePolicy="https://svs.gsfc.nasa.gov/help/";
+const earthriseAssets=Object.freeze({
+  "360":Object.freeze({width:640,height:360,bytes:813907,sha256:"2b90d1067d34b846346d1c3d80f933bb3e87e3c2577c51459f875ef179f46b46"}),
+  "720":Object.freeze({width:1280,height:720,bytes:2536148,sha256:"4337f73f07923cfe0196cc60c683a3f8e99d2472e4d32f4c04d93f55fd846d9e"}),
+  "1080":Object.freeze({width:1920,height:1080,bytes:4792191,sha256:"287feafc73e50bce70572f129e9b00a76a539900e5ad67220e8405e338c0fdb1"}),
+  "2160":Object.freeze({width:3840,height:2160,bytes:15903698,sha256:"a6f601108a2170fcbc04b62a04566e6ae42536e3b8d78d09776c617e41397adb"})
+});
+const earthrise=Object.freeze({
+  id:earthriseId,title:"Earthrise in 4K — Spacecraft Window Reflection Clip",
+  creator:"NASA’s Scientific Visualization Studio",
+  attribution:"NASA’s Scientific Visualization Studio • Ernie Wright (visualizer). No NASA endorsement.",
+  license:"Public domain (NASA SVS)",licenseUrl:earthrisePolicy,attributionUrl:earthriseSource,sourceUrl:earthriseSource,
+  durationSeconds:20.033333,audioCodec:null,audioChannels:0,
+  aliases:new Set(["earthrise in 4k spacecraft window reflection clip","earthrise spacecraft window reflection",
+    "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa"]),
+  assets:earthriseAssets,
+  outputName:height=>"earthrise-window-reflection-"+height+"p.mp4",
+  source:height=>"https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/refl_"+height+"p30.mp4"
+});
+const sintel=Object.freeze({id:ID,title:TITLE,creator,
+  attribution:"Sintel — Official Trailer © Blender Foundation • CC BY 3.0",
+  license:"CC BY 3.0",licenseUrl,attributionUrl,sourceUrl,durationSeconds:52.208333,
+  audioCodec:"aac",audioChannels:2,aliases,assets,outputName:fileName,source:height=>trailerOrigin+fileName(height)
+});
+const curated=Object.freeze([sintel,earthrise]);
 let activeTransfers=0;
-const maxConcurrentTransfers=2; // At most 29.3 MB of asset buffers per isolate (plus digest/runtime overhead).
+const maxConcurrentTransfers=2; // At most 31.9 MB of asset buffers per isolate (plus digest/runtime overhead).
 const single=(url,name)=>url.searchParams.getAll(name).length===1;
 function json(data,status=200,headers={}){
   return Response.json(data,{status,headers:{"Cache-Control":"no-store",...headers}});
@@ -27,24 +54,26 @@ function normalize(query){
   return query.normalize("NFKC").toLowerCase().replace(/[—–:_-]/g," ").replace(/[()]/g," ").trim().replace(/\s+/g," ");
 }
 function fileName(height){return "sintel_trailer-"+height+"p.mp4";}
-function fileHref(height){return "/api/open-video/file?id="+ID+"&height="+height;}
+function fileHref(id,height){return "/api/open-video/file?id="+id+"&height="+height;}
 export function searchCuratedVideos(request){
   const invalidMethod=onlyGet(request);if(invalidMethod)return invalidMethod;
   const url=new URL(request.url),query=url.searchParams.get("q")||"";
   if(!single(url,"q")||url.searchParams.size!==1||query.length>120)
     return json({ok:false,error:"Masukkan satu judul yang valid."},400);
-  const results=aliases.has(normalize(query))?[{
-    id:ID,title:TITLE,creator,attribution:"Sintel — Official Trailer © Blender Foundation • CC BY 3.0",
-    license:"CC BY 3.0",licenseUrl,attributionUrl,sourceUrl,mediaMode:"video",originalOnly:true,downloadAuthorized:true,
-    durationSeconds:52.208333,formats:Object.values(assets).map(asset=>({
+  const match=curated.find(title=>title.aliases.has(normalize(query)));
+  const results=match?[{
+    id:match.id,title:match.title,creator:match.creator,attribution:match.attribution,
+    license:match.license,licenseUrl:match.licenseUrl,attributionUrl:match.attributionUrl,sourceUrl:match.sourceUrl,
+    mediaMode:"video",originalOnly:true,downloadAuthorized:true,
+    durationSeconds:match.durationSeconds,formats:Object.values(match.assets).map(asset=>({
       ext:"mp4",mimeType:"video/mp4",height:asset.height,width:asset.width,bytes:asset.bytes,sha256:asset.sha256,
-      videoCodec:"h264",audioCodec:"aac",audioChannels:2,downloadUrl:fileHref(asset.height)
+      videoCodec:"h264",audioCodec:match.audioCodec,audioChannels:match.audioChannels,downloadUrl:fileHref(match.id,asset.height)
     }))
   }]:[];
   return json({ok:true,results});
 }
-function rejectSource(){
-  return json({ok:false,error:"MP4 asli Blender belum bisa diverifikasi. File tidak dikirim."},502);
+function rejectSource(title){
+  return json({ok:false,error:"MP4 asli "+(title===sintel?"Blender":"NASA SVS")+" belum bisa diverifikasi. File tidak dikirim."},502);
 }
 async function readExact(response,bytes){
   const reader=response.body.getReader();
@@ -85,13 +114,14 @@ export async function getCuratedVideoFile(request,{fetcher=fetch}={}){
   const invalidMethod=onlyGet(request);if(invalidMethod)return invalidMethod;
   const url=new URL(request.url);
   const height=url.searchParams.get("height")||"";
-  if(url.searchParams.size!==2||!single(url,"id")||!single(url,"height")||url.searchParams.get("id")!==ID||!Object.hasOwn(assets,height))
+  const match=curated.find(title=>title.id===url.searchParams.get("id"));
+  if(url.searchParams.size!==2||!single(url,"id")||!single(url,"height")||!match||!Object.hasOwn(match.assets,height))
     return json({ok:false,error:"Pilihan video asli tidak tersedia."},404);
   if(request.headers.get("sec-fetch-site")==="cross-site")
     return json({ok:false,error:"Buka tombol unduh dari situs ARYANZZ."},403);
   if(activeTransfers>=maxConcurrentTransfers)
     return json({ok:false,error:"Pemeriksaan file penuh. Coba lagi sebentar."},503,{"Retry-After":"10"});
-  const fixed=assets[height],name=fileName(height),source=trailerOrigin+name;
+  const fixed=match.assets[height],name=match.outputName(height),source=match.source(height);
   activeTransfers++;
   let released=false,downstream=false;
   const release=()=>{if(!released){released=true;activeTransfers--;}};
@@ -106,22 +136,22 @@ export async function getCuratedVideoFile(request,{fetcher=fetch}={}){
       upstream.headers.has("content-range")||encoding&&encoding.toLowerCase()!=="identity"||
       size!==null&&size!==String(fixed.bytes)){
       await upstream.body?.cancel().catch(()=>{});
-      return rejectSource();
+      return rejectSource(match);
     }
     const data=await readExact(upstream,fixed.bytes);
-    if(!data||signal.aborted||String.fromCharCode(...data.subarray(4,8))!=="ftyp")return rejectSource();
+    if(!data||signal.aborted||String.fromCharCode(...data.subarray(4,8))!=="ftyp")return rejectSource(match);
     const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",data));
     const sha256=Array.from(digest,byte=>byte.toString(16).padStart(2,"0")).join("");
-    if(signal.aborted||sha256!==fixed.sha256)return rejectSource();
+    if(signal.aborted||sha256!==fixed.sha256)return rejectSource(match);
     const output=new Response(verifiedBody(data,release),{headers:{
       "Content-Type":"video/mp4","Content-Length":String(fixed.bytes),
       "Content-Disposition":'attachment; filename="'+name+'"',
       "Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin",
       "Accept-Ranges":"none","X-ARYANZZ-Media-Verification":"sha256-original",
-      "Link":'<'+licenseUrl+'>; rel="license", <'+attributionUrl+'>; rel="attribution"'
+      "Link":'<'+match.licenseUrl+'>; rel="license", <'+match.attributionUrl+'>; rel="attribution"'
     }});
     downstream=true;
     return output;
-  }catch{return rejectSource();}
+  }catch{return rejectSource(match);}
   finally{if(!downstream)release();}
 }
