@@ -47,11 +47,11 @@ jobs:
         working-directory: integrations/aryanzz-music
         run: |
           if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview.next" ]; then
-            gradle --no-daemon :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewNext=true
+            gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewNext=true
           elif [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
-            gradle --no-daemon :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true
+            gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true
           else
-            gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
+            gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
           fi
       - name: Verify Velora identity and no external installer permission
         shell: bash
@@ -126,3 +126,29 @@ jobs:
             && if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview.next" ]; then
             python3 integrations/aryanzz-music/scripts/velora-coexistence-smoke.py;
             fi
+
+  open-catalog-emulator:
+    if: startsWith(github.head_ref, 'feat/velora-combined-next-open-catalog-')
+    needs: standalone-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: velora-test-apk
+          path: velora-artifact
+      - name: Enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify the exact public Commons recording plays with visible attribution
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py

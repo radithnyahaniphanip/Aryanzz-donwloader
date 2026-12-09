@@ -1394,14 +1394,18 @@ public final class MainActivity extends ComponentActivity {
             return view;
         }
         addSearchScope(view);
-        List<MusicTrack> localMatches = "online".equals(searchScope)
+        boolean openCatalogOnly = BuildConfig.VELORA_STANDALONE && "open".equals(searchScope);
+        List<MusicTrack> localMatches = "online".equals(searchScope) || openCatalogOnly
                 ? Collections.emptyList() : filterLocal(searchQuery);
         List<MusicTrack> displayResults = new ArrayList<>();
         Set<String> displayedKeys = new HashSet<>();
         for (MusicTrack track : localMatches) displayedKeys.add(track.key());
         if (!"local".equals(searchScope)) {
             for (MusicTrack track : searchResults) {
-                if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
+                if (isDisplayableTrack(track)
+                        && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
+                        && !track.license.isEmpty()))
+                        && displayedKeys.add(track.key())) displayResults.add(track);
             }
         }
 
@@ -1416,13 +1420,15 @@ public final class MainActivity extends ComponentActivity {
             addTrackRows(view, localMatches, localMatches.size());
         }
         if (!displayResults.isEmpty()) {
-            addSection(view, searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
+            addSection(view, openCatalogOnly ? "Hasil berlisensi terbuka"
+                    : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
         if (localMatches.isEmpty() && displayResults.isEmpty()) {
             String message = "local".equals(searchScope)
                     ? "Tidak ada lagu tersimpan yang cocok."
                     : searchLoading ? "Mencari audio yang dapat diputar langsung…"
+                    : openCatalogOnly ? "Tidak ada hasil terbuka yang cocok. Coba judul lengkap atau pilih Semua."
                     : "Tidak ada audio yang cocok dan bisa diputar. Coba judul lengkap atau nama artis.";
             view.addView(emptyCard(message));
         }
@@ -1448,6 +1454,20 @@ public final class MainActivity extends ComponentActivity {
             });
         }
         target.addView(filters, new LinearLayout.LayoutParams(-1, -2));
+        if (BuildConfig.VELORA_STANDALONE) {
+            boolean open = "open".equals(searchScope);
+            TextView openOnly = pill("Musik berlisensi terbuka", open ? accentColor : PANEL,
+                    open ? Color.rgb(25, 21, 18) : TEXT);
+            openOnly.setSelected(open);
+            openOnly.setContentDescription("Cakupan pencarian: Musik berlisensi terbuka");
+            LinearLayout.LayoutParams openParams = new LinearLayout.LayoutParams(-1, dp(40));
+            openParams.setMargins(0, 0, 0, dp(5));
+            target.addView(openOnly, openParams);
+            openOnly.setOnClickListener(v -> {
+                searchScope = open ? "all" : "open";
+                refreshCurrentPagePreservingScroll();
+            });
+        }
     }
 
     private void addSearchGenreChips(LinearLayout target) {
@@ -3345,6 +3365,9 @@ public final class MainActivity extends ComponentActivity {
             title.setMaxLines(1);
             String details = track.artist;
             if (track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
+            boolean showOpenAttribution = BuildConfig.VELORA_STANDALONE && "search".equals(page)
+                    && "open".equals(searchScope) && !track.license.isEmpty();
+            if (showOpenAttribution) details += "\n" + track.provider + " · " + track.license;
             if (isDiscoveryMetadataTrack(track)) {
                 details += " · metadata saja · ketuk untuk mencari stream";
             }
@@ -3357,7 +3380,7 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
             TextView artist = text(details, 10, MUTED, false);
-            artist.setMaxLines(isDiscoveryMetadataTrack(track) ? 2 : 1);
+            artist.setMaxLines(showOpenAttribution || isDiscoveryMetadataTrack(track) ? 2 : 1);
             meta.addView(title);
             meta.addView(artist);
             // Track rows stay minimal: artwork, title and artist. Source details live in the Info action.
@@ -3369,7 +3392,8 @@ public final class MainActivity extends ComponentActivity {
             item.setOnClickListener(v -> handleTrackTap(track, queue));
             item.setContentDescription("Lagu: " + track.title + " · Artis: "
                     + track.artist + (isDiscoveryMetadataTrack(track)
-                    ? " · metadata katalog, belum tentu dapat diputar" : ""));
+                    ? " · metadata katalog, belum tentu dapat diputar" : "")
+                    + (showOpenAttribution ? " · Lisensi: " + track.license + " · Sumber: " + track.provider : ""));
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(-1, -2);
             ip.setMargins(0, dp(5), 0, 0);
             target.addView(item, ip);
