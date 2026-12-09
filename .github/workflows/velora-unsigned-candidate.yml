@@ -1,0 +1,66 @@
+name: Velora unsigned candidate (build only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_version_code:
+        description: "New Android versionCode"
+        required: true
+        type: string
+      previous_version_code:
+        description: "Last signed versionCode, or 0 for the first"
+        required: true
+        type: string
+      version_name:
+        description: "Explicit major.minor.patch version name"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build-unsigned:
+    # Unconfigured by default. The owner must review repository and environment protection first.
+    if: ${{ github.ref_name == github.event.repository.default_branch && vars.VELORA_UNSIGNED_BUILD_REVIEWED == 'true' }}
+    environment: velora-unsigned-build-reviewed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CANDIDATE_CODE: ${{ inputs.candidate_version_code }}
+      PREVIOUS_CODE: ${{ inputs.previous_version_code }}
+      CANDIDATE_NAME: ${{ inputs.version_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Run verification fixtures and validate ordering before building
+        working-directory: integrations/aryanzz-music/scripts
+        run: |
+          python3 -B -m unittest test_velora_unsigned_candidate
+          python3 -B -c 'import os; from velora_unsigned_candidate import parse_version_codes; parse_version_codes(os.environ["CANDIDATE_CODE"], os.environ["PREVIOUS_CODE"])'
+      - name: Assemble unsigned isolated candidate (no signing inputs)
+        working-directory: integrations/aryanzz-music
+        run: |
+          gradle --no-daemon :app:assembleRelease \
+            -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
+            "-PveloraCandidateVersionCode=$CANDIDATE_CODE" "-PveloraCandidateVersionName=$CANDIDATE_NAME"
+      - name: Print public verification metadata only
+        run: |
+          set -euo pipefail
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          apk=integrations/aryanzz-music/app/build/outputs/apk/release/app-release-unsigned.apk
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/velora-candidate-badging.txt"
+          python3 -B integrations/aryanzz-music/scripts/velora_unsigned_candidate.py \
+            --apk "$apk" --badging "$RUNNER_TEMP/velora-candidate-badging.txt" \
+            --version-code "$CANDIDATE_CODE" --previous-version-code "$PREVIOUS_CODE" \
+            --version-name "$CANDIDATE_NAME" --commit "$GITHUB_SHA" | tee "$RUNNER_TEMP/velora-unsigned-verification.json"
+      # Do not upload the APK or write a release. The runner is disposable and stores no signing material.
