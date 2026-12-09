@@ -163,3 +163,88 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  picture3-private-emulator:
+    if: github.head_ref == 'qa/velora-picture3-compact-search-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Compile Android and run unit tests
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
+      - name: Keep APK only on the ephemeral runner
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Prepare compact-navigation assertions
+        run: |
+          cat > "$RUNNER_TEMP/velora-picture3-compact.py" <<'PY'
+          import re
+          import subprocess as sp
+          import time
+          import xml.etree.ElementTree as ET
+
+          APP = "app.aryanzz.velora"
+          LAYOUT = "/data/local/tmp/velora-compact-qa.xml"
+          def adb(*args):
+              return sp.check_output(["adb", *args], text=True, timeout=24)
+          def snapshot():
+              adb("shell", "rm", "-f", LAYOUT)
+              adb("shell", "uiautomator", "dump", LAYOUT)
+              return list(ET.fromstring(adb("shell", "cat", LAYOUT)).iter("node"))
+          def wait(predicate, name):
+              for _ in range(9):
+                  try:
+                      nodes = snapshot()
+                      if predicate(nodes):
+                          return nodes
+                  except (sp.SubprocessError, ET.ParseError):
+                      pass
+                  time.sleep(.4)
+              raise AssertionError("Missing compact UI state: " + name)
+          def by_desc(nodes, desc):
+              return next((n for n in nodes if n.get("content-desc") == desc), None)
+          def tap(desc):
+              nodes = wait(lambda n: by_desc(n, desc) is not None, desc)
+              x1, y1, x2, y2 = map(int, re.findall(r"\d+", by_desc(nodes, desc).get("bounds")))
+              adb("shell", "input", "tap", str((x1+x2)//2), str((y1+y2)//2))
+
+          # Lyrics smoke has already verified native WAV playback and leaves its track selected.
+          adb("shell", "wm", "size", "720x1280")
+          time.sleep(1)
+          tap("Beranda")
+          def home(nodes):
+              return (all(by_desc(nodes, label) is not None for label in ["Beranda", "Cari", "Pustaka", "Atur Beranda", "Buka layar sedang diputar"])
+                      and any((n.get("text") or "").startswith("Selamat ") for n in nodes))
+          wait(home, "home greeting, preferences, three tabs and persistent mini-player")
+          tap("Cari")
+          wait(lambda n: by_desc(n, "Buka filter genre dan remix") is not None and by_desc(n, "Tutup filter genre dan remix") is None, "filter collapsed")
+          tap("Buka filter genre dan remix")
+          wait(lambda n: by_desc(n, "Tutup filter genre dan remix") is not None, "filter open")
+          tap("Tutup filter genre dan remix")
+          wait(lambda n: by_desc(n, "Buka filter genre dan remix") is not None, "filter closed again")
+          tap("Pustaka")
+          print("PASS Compact Home, mini-player, three tabs and collapsible Search filter on Android")
+          PY
+      - name: Verify native playback, lyrics and compact design on Android 13
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
+            && python3 "$RUNNER_TEMP/velora-picture3-compact.py"
