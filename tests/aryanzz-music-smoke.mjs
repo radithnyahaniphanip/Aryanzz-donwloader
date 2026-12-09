@@ -975,12 +975,12 @@ assert.ok(statsStore.includes("getRecentlyPlayed")
   && statsStore.includes("lastPlayedAt")
   && statsStore.includes("mediaId"),
   "Played must expose a stable media key, play count and recency for a full in-app played list.");
-assert.ok(main.includes('{"◷", "Played", "history"}')
+assert.ok(main.includes('addHeaderAction(headerActions, "◷", "Played", () -> showPage("history"))')
   && main.includes('"Recently Played"')
   && main.includes('private LinearLayout buildHistoryPage()')
   && main.includes("MusicStatsStore.getRecentlyPlayed(this, 500)")
   && main.includes("500) history.remove"),
-  "Music navigation must include Played, Home must show recently played, and playback history must retain up to 500 unique tracks.");
+  "Played must remain reachable from Home and the profile header, and playback history must retain up to 500 unique tracks.");
 assert.ok(main.includes('"× Played"')
   && main.includes('addTrackRows(view, visible, visible.size(), playedStats)')
   && main.includes("MusicStatsStore.TrackStat playedStat"),
