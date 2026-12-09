@@ -86,6 +86,44 @@ function setSyncStatus(ok){
  if(!syncStatus)return;
  syncStatus.textContent=ok?"Tersinkron · "+new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit"}).format(new Date()):"Menunggu koneksi";
 }
+const localBuild=String(document.querySelector('meta[name="aryanzz-build-id"]')?.content||"");
+let latestUpdate=null,updateState=null;
+const isUpdateAction=item=>item.action?.type==="update-install";
+const formatBytes=bytes=>((Number(bytes)||0)/1048576).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+" MB";
+function newerVersion(a,b){
+ const x=a.split(".").map(Number),y=b.split(".").map(Number);
+ return x.some((n,i)=>n>y[i]&&x.slice(0,i).every((v,j)=>v===y[j]));
+}
+function updateRow(card,button,version){
+ const state=updateState?.version===version?updateState:null;
+ const phase=state?.phase||"available";
+ const busy=["checking-install","download","slow","waiting","ready","held"].includes(phase);
+ button.disabled=busy;
+ button.textContent=busy?"Pembaruan sedang diproses…":
+  ["error","paused","reload-needed"].includes(phase)?"Pasang pembaruan lagi":"Pasang pembaruan";
+ const section=card.querySelector(".ary-notif-update-progress"),bar=section.querySelector("progress");
+ const label=section.querySelector("[role=status]"),size=section.querySelector("small");
+ const value=Number(state?.verifiedBytes)||0,total=Number(latestUpdate?.totalBytes)||0;
+ const determinate=total>0&&["download","slow","waiting","ready","held","current"].includes(phase);
+ if(determinate)bar.value=phase==="current"?100:Math.min(99,Math.floor(value/total*100));
+ else bar.removeAttribute("value");
+ const pct=determinate?" · "+bar.value+"%":"";
+ const prefix=({
+  available:"", "checking-install":"Memeriksa versi terbaru…",
+  download:"Mengunduh dan memeriksa file",slow:"Pemasangan masih berjalan atau koneksi melambat",
+  waiting:"File sudah diperiksa. Menunggu tab lain aman atau ditutup agar versi baru bisa aktif.",
+  ready:"Versi baru siap. Halaman akan dimuat kembali saat aman.",held:"Menunggu unduhan, pemutaran, atau isian selesai sebelum memuat ulang.",
+  paused:"Koneksi terputus. File yang sudah diperiksa akan digunakan kembali.",
+  error:state?.message||"Pemasangan belum selesai. Coba lagi saat koneksi stabil.",
+  "reload-needed":"Versi aktif, tetapi halaman belum berganti. Coba pasang lagi saat koneksi stabil.",
+  current:"Pembaruan selesai."
+ })[phase]||"";
+ if(label.textContent!==prefix+pct)label.textContent=prefix+pct;
+ const extra=state?.downloadedBytes>0?" · Diambil dari jaringan: "+formatBytes(state.downloadedBytes):"";
+ size.textContent=total?"Ukuran rilis: "+formatBytes(total)+(determinate?" · Terverifikasi: "+formatBytes(value):"")+extra:"Ukuran rilis belum diketahui.";
+ bar.hidden=!busy&&phase!=="current";
+ section.hidden=!total&&!busy&&!prefix;
+}
 let filter="all";
 function render(){
  pruneExpired();
@@ -111,18 +149,27 @@ function render(){
    for(const detail of n.details.slice(0,8))ul.append(node("li",detail));
    more.append(ul);card.append(more);
   }
-  if(n.action?.type==="update-install"&&/^\d+\.\d+\.\d+$/.test(String(n.action.version||""))){
+  if(n.action?.type==="update-install"&&latestUpdate?.version===n.action.version&&newerVersion(n.action.version,localBuild)){
    const action=node("button",String(n.action.label||"Pasang pembaruan"));
    action.type="button";action.className="ary-notif-action";
    action.dataset.version=String(n.action.version);
    action.setAttribute("aria-label","Pasang pembaruan ARYANZZ versi "+n.action.version);
    action.addEventListener("click",event=>{
     event.stopPropagation();if(action.disabled)return;
-    action.disabled=true;action.textContent="Memasang pembaruan…";
+    if(latestUpdate?.version!==n.action.version)return;
     if(!n.read){n.read=true;store();card.classList.remove("unread");updateBadge();}
     window.dispatchEvent(new CustomEvent("aryanzz:update-install",{detail:{version:n.action.version}}));
    });
-   card.append(action);
+   const progressSection=node("div");progressSection.className="ary-notif-update-progress";
+   const progressBar=node("progress");progressBar.max=100;progressBar.style.width="100%";progressBar.setAttribute("aria-label","File pembaruan terverifikasi");
+   const status=node("p");status.setAttribute("role","status");
+   progressSection.append(progressBar,status,node("small"));
+   card.append(action,progressSection);updateRow(card,action,n.action.version);
+  }
+  if(String(n.id||"")==="installed-"+localBuild){
+   const done=node("progress");done.max=100;done.value=100;done.style.width="100%";
+   done.setAttribute("aria-label","Pembaruan dipasang 100%");
+   card.append(done,node("small","100% · Versi terverifikasi dan aktif"));
   }
   const kind={update:"Pembaruan",fix:"Perbaikan",feature:"Fitur baru",maintenance:"Maintenance",download:"Unduhan"}[n.type]||"Info";
   card.append(node("small",(n.date||"")+" · "+kind));
@@ -132,7 +179,7 @@ function render(){
    card.tabIndex=0;card.setAttribute("role","button");
    card.setAttribute("aria-label","Tandai dibaca: "+n.title);
    card.addEventListener("click",mark);
-   card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();mark()}});
+   card.addEventListener("keydown",event=>{if(event.target===card&&(event.key==="Enter"||event.key===" ")){event.preventDefault();mark()}});
   }
   list.append(card);
  }
@@ -224,7 +271,7 @@ window.addEventListener("aryanzz:download-failed",e=>{
  add("download","Unduhan gagal",sanitize(d.error||"File belum dapat diproses.")+" · Kamu dapat mencoba tautan atau kualitas lain.");
 });
 function close(){panel.hidden=true;bell.setAttribute("aria-expanded","false")}
-bell.addEventListener("click",()=>{panel.hidden=!panel.hidden;bell.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden){render();void loadReleaseNotes()}});
+bell.addEventListener("click",()=>{panel.hidden=!panel.hidden;bell.setAttribute("aria-expanded",String(!panel.hidden));if(!panel.hidden){render();window.dispatchEvent(new CustomEvent("aryanzz:update-check"));void loadReleaseNotes()}});
 $("aryNotifClose")?.addEventListener("click",close);
 $("aryNotifReadAll")?.addEventListener("click",()=>{items.forEach(n=>n.read=true);store();render()});
 panel.querySelectorAll("[data-notif-filter]").forEach(button=>button.addEventListener("click",()=>{
@@ -249,20 +296,34 @@ window.addEventListener("aryanzz:update-activity",event=>{
  if(!["update","fix","feature","maintenance"].includes(note.type))return;
  add(note.type,note.title,note.body,{id:note.id,date:note.date,details:note.details,action:note.action});
 });
-window.addEventListener("aryanzz:update-install-failed",event=>{
- const version=String(event.detail?.version||"");
- if(!version)return;
+window.addEventListener("aryanzz:update-latest",event=>{
+ const state=event.detail;
+ if(!state?.version)return;
+ const changed=latestUpdate?.version!==state.version;
+ latestUpdate=state;
+ const keep=items.filter(item=>{
+  if(isUpdateAction(item))return item.action.version===state.version&&newerVersion(state.version,localBuild);
+  if(/^installing-/.test(item.id||""))return false;
+  const failure=String(item.id||"").match(/^update-failed-(\d+\.\d+\.\d+)(?:-|$)/);
+  return !failure||(failure[1]===state.version&&newerVersion(state.version,localBuild));
+ });
+ if(keep.length!==items.length){items=keep;store();}
+ if(changed)render();
+});
+window.addEventListener("aryanzz:update-state",event=>{
+ updateState=event.detail;
  list.querySelectorAll(".ary-notif-action").forEach(button=>{
-  if(button.dataset.version!==version)return;
-  button.disabled=false;button.textContent="Coba pasang lagi";
+  if(button.dataset.version===updateState?.version)updateRow(button.closest("article"),button,button.dataset.version);
  });
 });
 window.addEventListener("aryanzz:update-installed",event=>{
  const version=String(event.detail?.version||"");
  if(!version)return;
- const remaining=items.filter(item=>!(item.action?.type==="update-install"&&item.action.version===version));
+ const remaining=items.filter(item=>!(item.action?.type==="update-install"&&item.action.version===version)&&
+  !String(item.id||"").startsWith("update-failed-"+version));
  if(remaining.length!==items.length){items=remaining;store();render();}
 });
+window.dispatchEvent(new CustomEvent("aryanzz:update-state-request"));
 window.ARYANZZNotifications=Object.freeze({add,clear:()=>{items=[];store();render()},reloadReleaseNotes:loadReleaseNotes});
 // Keep the bell current in long-lived Android tabs without reloading the page.
 document.addEventListener("visibilitychange",()=>{

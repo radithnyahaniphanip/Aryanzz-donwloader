@@ -1,219 +1,240 @@
 (()=>{
 "use strict";
-const meta=document.querySelector('meta[name="aryanzz-build-id"]');
-const localVersion=String(meta?.content||"").trim();
-const dismissedKey="aryanzz:update-dismissed-build:v1";
-// Small health endpoint only; no file download until a visitor chooses to update.
+const localVersion=String(document.querySelector('meta[name="aryanzz-build-id"]')?.content||"").trim();
 const CHECK_EVERY_MS=20*60*1000;
-let lastVersionCheck=0;
-let checking=false,updating=false,currentNotice=null,lastProgress=null;
-function rememberDismissedBuild(version){
- let stored=false;
- try{localStorage.setItem(dismissedKey,version);stored=localStorage.getItem(dismissedKey)===version}catch{}
- if(!stored){try{document.cookie="aryanzz_update_dismissed="+encodeURIComponent(version)+"; Max-Age=63072000; Path=/; Secure; SameSite=Lax"}catch{}}
- return stored;
-}
+let SW;try{SW=navigator.serviceWorker}catch{}
+const VALID=/^\d+\.\d+\.\d+$/;
+const RELOAD_KEY="aryanzz:update-reload-target:v2";
+let lastVersionCheck=0,checking=false,install=null,latest=null,phase="",progress=null,refresh=null;
+const emit=(event,detail)=>window.dispatchEvent(new CustomEvent("aryanzz:"+event,{detail}));
 function notifyUpdate(type,title,body,id,details,action){
  try{
   const info={type,title,body,id,date:new Date().toLocaleString("id-ID"),details,action};
   if(window.ARYANZZNotifications?.add)window.ARYANZZNotifications.add(type,title,body,info);
-  else window.dispatchEvent(new CustomEvent("aryanzz:update-activity",{detail:info}));
+  else emit("update-activity",info);
  }catch{}
 }
-function formatMB(bytes){return (Math.max(0,Number(bytes)||0)/1048576).toFixed(2)}
-function setProgress(data){
- if(!currentNotice)return;
- const ui=currentNotice;
- const total=Math.max(0,Number(data.totalBytes)||0);
- const downloaded=Math.max(0,Number(data.downloadedBytes)||0);
- const percent=data.phase==="ready"?100:total?Math.max(0,Math.min(99,Math.round(downloaded/total*100))):0;
- ui.fill.style.width=percent+"%";
- ui.track.setAttribute("aria-valuenow",String(percent));
- ui.percent.textContent=percent+"%";
- ui.size.textContent=formatMB(downloaded)+" MB / "+formatMB(total)+" MB";
- const index=Math.max(0,Number(data.fileIndex)||0),count=Math.max(0,Number(data.totalFiles)||0);
- ui.files.textContent=count?"File "+index+" dari "+count:"Menyiapkan daftar file";
- if(data.currentFile)ui.file.textContent="File: "+String(data.currentFile).split("/").pop();
- if(data.phase==="start")ui.status.textContent="Menyiapkan file pembaruan…";
- else if(data.phase==="download")ui.status.textContent="Mengunduh file website…";
- else if(data.phase==="ready"){ui.status.textContent="Semua file berhasil diunduh. Memuat versi terbaru…";ui.button.textContent="Memperbarui halaman…"}
- else if(data.phase==="error")ui.status.textContent="Pembaruan gagal: "+String(data.error||"Silakan coba lagi.");
+function newer(a,b){
+ if(!VALID.test(a)||!VALID.test(b))return false;
+ const x=a.split(".").map(Number),y=b.split(".").map(Number);
+ return x.some((n,i)=>n>y[i]&&x.slice(0,i).every((v,j)=>v===y[j]));
 }
-function cleanUpdateParameters(){
- const current=new URL(location.href);
- let changed=false;
- for(const key of ["aryanzz_update","aryanzz_attempt","aryanzz_refresh"]){if(current.searchParams.has(key)){current.searchParams.delete(key);changed=true}}
- if(changed)history.replaceState(null,"",current.pathname+current.search+current.hash);
+function publish(next,data={}){
+ phase=next;
+ progress={...progress,...data,phase:next,version:data.version||install?.version||latest?.buildId||"",totalBytes:data.totalBytes??latest?.totalBytes??0};
+ emit("update-state",progress);
 }
-function refreshToVersion(version){
- window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version}}));
- notifyUpdate("update","Pembaruan ARYANZZ selesai","Versi "+version+" berhasil dipasang. Rincian perubahan dan fungsi yang diperbarui tersedia di pusat notifikasi.","installed-"+version,["Website diperbarui tanpa popup yang menutupi beranda.","Unduhan aktif diselesaikan sebelum halaman dimuat ulang."]);
- rememberDismissedBuild(version);
- const next=new URL(location.href);
- for(const key of ["aryanzz_update","aryanzz_attempt","aryanzz_refresh"])next.searchParams.delete(key);
- next.searchParams.set("aryanzz_refresh",String(Date.now()));
- location.replace(next.href);
+function clearLocalUpdateUrl(){
+ const url=new URL(location.href);let dirty=false;
+ for(const k of ["aryanzz_update","aryanzz_attempt","aryanzz_refresh"]){
+  if(url.searchParams.has(k)){url.searchParams.delete(k);dirty=true;}
+ }
+ if(dirty)history.replaceState(null,"",url.pathname+url.search+url.hash);
 }
-function hasActiveDownload(){
+function releaseMarker(next){
+ try{
+  if(next===null){sessionStorage.removeItem(RELOAD_KEY);return "";}
+  if(next!==undefined){sessionStorage.setItem(RELOAD_KEY,next);return next;}
+  return sessionStorage.getItem(RELOAD_KEY)||"";
+ }catch{return "";}
+}
+function protectedActivity(){
  try{
   const state=window.ARYANZZDownloadState;
-  if(typeof state?.isActive==="function"&&state.isActive())return true;
-  if(state?.active===true)return true;
-  return document.documentElement.dataset.aryanzzDownloadActive==="true";
- }catch{return false}
+  if(state?.active||state?.isActive?.()||document.documentElement.dataset.aryanzzDownloadActive==="true")return true;
+  if(Array.from(document.querySelectorAll("audio,video")).some(el=>!el.paused&&!el.ended))return true;
+  if(Array.from(document.querySelectorAll("progress,[role=progressbar],[aria-busy=true]")).some(el=>
+   !el.closest("#aryNotifications")&&el.getClientRects().length>0))return true;
+  // Never reload a live edit, even if it has no enclosing form.
+  return Array.from(dirtyInputs).some(el=>el.isConnected&&changedInput(el));
+ }catch{return true;}
 }
-let waitingRefreshVersion="",waitingRefreshTimer=0;
-function refreshWhenDownloadsFinish(version){
- if(!hasActiveDownload()){
-  window.setTimeout(()=>{if(hasActiveDownload())refreshWhenDownloadsFinish(version);else refreshToVersion(version)},650);
-  return;
- }
- if(waitingRefreshVersion===version)return;
- waitingRefreshVersion=version;
- if(currentNotice){
-  currentNotice.message.textContent="File pembaruan sudah siap. ARYANZZ menunggu unduhan aktif selesai agar browser tidak memutus file yang sedang diunduh.";
-  currentNotice.status.textContent="Unduhan masih berlangsung · halaman akan diperbarui otomatis setelah selesai.";
-  currentNotice.button.textContent="Menunggu unduhan selesai…";
-  currentNotice.button.disabled=true;
- }
- const check=()=>{
-  if(hasActiveDownload())return;
-  window.clearInterval(waitingRefreshTimer);
-  waitingRefreshTimer=0;
-  window.removeEventListener("aryanzz:download-state",check);
-  waitingRefreshVersion="";
-  if(currentNotice)currentNotice.status.textContent="Unduhan selesai. Memuat versi terbaru…";
-  window.setTimeout(()=>{if(!hasActiveDownload())refreshToVersion(version);else refreshWhenDownloadsFinish(version)},650);
- };
- window.addEventListener("aryanzz:download-state",check);
- waitingRefreshTimer=window.setInterval(check,850);
+const dirtyInputs=new Set();
+function changedInput(el){
+ if(el.isContentEditable)return true;
+ if(el.type==="checkbox"||el.type==="radio")return el.checked!==el.defaultChecked;
+ if(el.type==="file")return (el.files?.length||0)>0;
+ if(el.tagName==="SELECT")return Array.from(el.options).some((o,i)=>o.selected!==(o.defaultSelected||(!el.multiple&&i===0&&!Array.from(el.options).some(q=>q.defaultSelected))));
+ return "value" in el&&el.value!==el.defaultValue;
 }
-async function readWorkerVersion(worker){
- if(!worker||typeof MessageChannel==="undefined")return "";
+function protectInput(event){
+ if(!event.isTrusted)return;
+ const el=event.target;
+ if(el?.matches?.("input,textarea,select,[contenteditable]")&&!el.closest("#aryNotifications")){
+  if(changedInput(el))dirtyInputs.add(el);else dirtyInputs.delete(el);
+ }
+}
+document.addEventListener("input",protectInput,true);
+document.addEventListener("change",protectInput,true);
+function workerIsOurs(worker){
+ try{const url=new URL(worker?.scriptURL);return url.origin===location.origin&&url.pathname==="/sw.js";}catch{return false;}
+}
+function readWorker(worker){
+ if(!workerIsOurs(worker)||typeof MessageChannel==="undefined")return Promise.resolve(null);
  return new Promise(resolve=>{
   const channel=new MessageChannel();
-  const timeout=window.setTimeout(()=>{try{channel.port1.close()}catch{}resolve("")},1800);
-  channel.port1.onmessage=event=>{window.clearTimeout(timeout);try{channel.port1.close()}catch{}resolve(String(event.data?.buildId||""))};
-  try{worker.postMessage({type:"ARYANZZ_GET_VERSION"},[channel.port2])}catch{window.clearTimeout(timeout);resolve("")}
+  const finish=data=>{clearTimeout(timer);channel.port1.close();resolve(data?.type==="ARYANZZ_SW_VERSION"?data:null);};
+  const timer=setTimeout(()=>finish(null),2500);
+  channel.port1.onmessage=event=>finish(event.data);
+  try{worker.postMessage({type:"ARYANZZ_GET_VERSION"},[channel.port2]);}catch{finish(null);}
  });
 }
-function handleWorkerMessage(event){
+async function latestManifest(){
+ const response=await fetch("/release-manifest.json?latest="+Date.now(),{cache:"no-store",credentials:"same-origin",redirect:"error",signal:AbortSignal.timeout(12000)});
+ if(!response.ok)throw Error("Versi terbaru belum bisa diperiksa. Periksa koneksi.");
+ const m=await response.json();
+ if(!VALID.test(String(m?.buildId||""))||!Array.isArray(m.files)||!m.files.length||!Number.isSafeInteger(m.totalBytes)||m.totalBytes<=0||
+  m.files.some(f=>!f||!Number.isSafeInteger(f.bytes)||f.bytes<0||typeof f.url!=="string"||!f.url.startsWith("/")||f.url.startsWith("//")||!/^[a-f0-9]{64}$/.test(f.sha256||""))||
+  new Set(m.files.map(f=>f.url)).size!==m.files.length||m.files.reduce((sum,f)=>sum+f.bytes,0)!==m.totalBytes)
+  throw Error("Daftar versi terbaru belum dapat diverifikasi.");
+ return m;
+}
+function confirmLatest(m){
+ const changed=latest?.buildId!==m.buildId;latest=m;
+ if(changed&&!install){progress=null;phase="";}
+ emit("update-latest",{version:m.buildId,localVersion,totalBytes:m.totalBytes});
+}
+function completeCurrent(version){
+ refresh=null;releaseMarker(null);clearLocalUpdateUrl();
+ window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version}}));
+ notifyUpdate("update","Pembaruan ARYANZZ selesai","Versi "+version+" aktif pada halaman ini. Lihat rincian perubahan di pusat notifikasi.","installed-"+version,["Versi halaman dan service worker aktif telah diperiksa."]);
+ publish("current",{version,verifiedBytes:latest?.totalBytes??0});
+}
+async function safeRefresh(version){
+ if(refresh?.version===version)return;
+ if(refresh?.timer)clearTimeout(refresh.timer);
+ const job={version,timer:0};refresh=job;
+ const tick=async()=>{
+  if(refresh!==job)return;
+  if(protectedActivity()||document.visibilityState==="hidden"||navigator.onLine===false){
+   publish("held",{version});job.timer=setTimeout(tick,1800);return;
+  }
+  const active=await readWorker(SW?.controller);
+  if(refresh!==job)return;
+  if(active?.buildId!==version||active.releaseVerified!==true){refresh=null;return;}
+  if(protectedActivity()||document.visibilityState==="hidden"){job.timer=setTimeout(tick,1800);return;}
+  // A second check prevents old waiting workers or a newer deployment replacing this target.
+  try{
+   const now=await latestManifest();confirmLatest(now);
+   if(now.buildId!==version){refresh=null;void showAvailable(now);return;}
+  }catch{job.timer=setTimeout(tick,15000);publish("held",{version});return;}
+  if(refresh!==job)return;
+  if(protectedActivity()||document.visibilityState==="hidden"){job.timer=setTimeout(tick,1800);return;}
+  if(new URL(location.href).searchParams.has("aryanzz_refresh")&&releaseMarker()===version){
+   refresh=null;publish("reload-needed",{version});return;
+  }
+  releaseMarker(version);
+  const next=new URL(location.href);
+  next.searchParams.set("aryanzz_refresh",version);
+  location.replace(next.href);
+ };
+ job.timer=setTimeout(tick,850);
+}
+function stopInstall(){
+ const job=install;install=null;
+ if(job){clearTimeout(job.slowTimer);clearTimeout(job.pollTimer);job.reg?.removeEventListener("updatefound",job.onUpdate);}
+}
+async function acknowledgeActive(version){
+ const active=await readWorker(SW?.controller);
+ if(active?.buildId!==version||active.releaseVerified!==true)return false;
+ if(install?.version===version)stopInstall();
+ if(version===localVersion){
+  if(releaseMarker()===version||phase==="ready"||phase==="held")completeCurrent(version);
+ }else if(newer(version,localVersion)){
+  publish("ready",{version,verifiedBytes:latest?.totalBytes??0});
+  void safeRefresh(version);
+ }
+ return true;
+}
+function failInstall(job,message){
+ if(job!==install)return;
+ stopInstall();
+ const offline=navigator.onLine===false;
+ publish(offline?"paused":"error",{version:job.version,message});
+ if(!offline)notifyUpdate("fix","Pembaruan ARYANZZ belum selesai",message,"update-failed-"+job.version,["Buka kartu versi terbaru untuk memilih Pasang pembaruan lagi."]);
+ emit("update-install-failed",{version:job.version});
+}
+async function followWorker(job){
+ if(job!==install)return;
+ if(await acknowledgeActive(job.version)||job!==install)return;
+ const r=job.reg;
+ const worker=r?.waiting||r?.installing;
+ if(worker){
+  job.seen=worker;
+  if(r.waiting){
+   publish("waiting",{version:job.version});
+   const state=await readWorker(r.waiting);
+   if(state?.buildId===job.version&&state.releaseVerified){try{r.waiting?.postMessage({type:"ARYANZZ_SKIP_WAITING",buildId:job.version});}catch{}}
+  }
+  const snapshot=await readWorker(worker);
+  if(job===install&&snapshot?.buildId===job.version&&snapshot.progress)applyProgress(snapshot.progress,job.version);
+ }
+ if(job!==install)return;
+ if((job.seen?.state==="redundant"||(!job.seen&&Date.now()-job.started>95000))&&!r?.installing&&!r?.waiting){
+  if(await acknowledgeActive(job.version)||job!==install)return;
+  failInstall(job,"Pemasangan terhenti. File yang sudah diperiksa akan digunakan kembali.");return;
+ }
+ job.pollTimer=setTimeout(()=>void followWorker(job),3500);
+}
+function applyProgress(data,version){
+ if(version!==latest?.buildId||!["start","download","staged","ready","error"].includes(data.phase))return;
+ const info={version,verifiedBytes:Math.max(0,Number(data.verifiedBytes)||0),downloadedBytes:Math.max(0,Number(data.downloadedBytes)||0),
+  totalFiles:Number(data.totalFiles)||0,fileIndex:Number(data.fileIndex)||0,currentFile:String(data.currentFile||"").slice(0,100)};
+ if(data.phase==="error"&&install?.version===version){
+  failInstall(install,String(data.error||"Pemasangan belum selesai.").slice(0,160));return;
+ }
+ if(["ready","held","current","reload-needed"].includes(phase))return;
+ if(data.phase==="staged"||data.phase==="ready")publish("waiting",info);
+ else if(data.phase!=="error")publish("download",info);
+}
+SW?.addEventListener("message",event=>{
  const data=event.data||{};
- if(data.type!=="ARYANZZ_UPDATE_PROGRESS")return;
- if(data.buildId&&currentNotice&&data.buildId!==currentNotice.version)return;
- lastProgress=data;
- setProgress(data);
-}
-if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",handleWorkerMessage);
-async function downloadWithProgress(version){
- const manifestResponse=await fetch("/release-manifest.json?update="+encodeURIComponent(version),{cache:"no-store",credentials:"same-origin"});
- if(!manifestResponse.ok)throw new Error("Daftar file pembaruan tidak dapat dibaca (HTTP "+manifestResponse.status+").");
- const manifest=await manifestResponse.json();
- if(String(manifest.buildId||"")!==version||!Array.isArray(manifest.files)||!manifest.files.length)throw new Error("Daftar file pembaruan tidak cocok dengan versi terbaru.");
- const totalBytes=Number(manifest.totalBytes)||manifest.files.reduce((sum,item)=>sum+(Number(item.bytes)||0),0);
- let downloadedBytes=0;
- setProgress({phase:"start",totalBytes,downloadedBytes:0,totalFiles:manifest.files.length,fileIndex:0});
- for(let i=0;i<manifest.files.length;i++){
-  const item=manifest.files[i];
-  const response=await fetch(item.url,{cache:"reload",credentials:"same-origin"});
-  if(!response.ok)throw new Error("Gagal mengunduh "+String(item.name||item.url)+" (HTTP "+response.status+").");
-  let fileBytes=0;
-  if(response.body&&response.body.getReader){
-   const reader=response.body.getReader();
-   while(true){
-    const part=await reader.read();
-    if(part.done)break;
-    fileBytes+=part.value.byteLength;
-    setProgress({phase:"download",totalBytes,downloadedBytes:downloadedBytes+fileBytes,totalFiles:manifest.files.length,fileIndex:i+1,currentFile:item.name||item.url});
-   }
-  }else{
-   fileBytes=(await response.arrayBuffer()).byteLength;
-   setProgress({phase:"download",totalBytes,downloadedBytes:downloadedBytes+fileBytes,totalFiles:manifest.files.length,fileIndex:i+1,currentFile:item.name||item.url});
-  }
-  downloadedBytes+=fileBytes;
+ if(data.type==="ARYANZZ_CAN_ACTIVATE"&&workerIsOurs(event.source)&&event.ports?.[0]){
+  const safe=data.buildId===latest?.buildId&&!protectedActivity();
+  event.ports[0].postMessage({safe,buildId:data.buildId});
+  return;
  }
- setProgress({phase:"ready",totalBytes:Math.max(totalBytes,downloadedBytes),downloadedBytes,totalFiles:manifest.files.length,fileIndex:manifest.files.length});
-}
-async function showReadyAndRefresh(version){
- let totalBytes=Number(lastProgress?.totalBytes)||0,totalFiles=Number(lastProgress?.totalFiles)||0;
+ if(data.type==="ARYANZZ_UPDATE_PROGRESS"&&workerIsOurs(event.source)&&data.buildId===latest?.buildId&&
+  install?.version===data.buildId)applyProgress(data,data.buildId);
+});
+SW?.addEventListener("controllerchange",async()=>{
+ const worker=await readWorker(SW.controller);
+ if(!worker?.releaseVerified||!VALID.test(worker.buildId))return;
  try{
-  const response=await fetch("/release-manifest.json?update="+encodeURIComponent(version),{cache:"no-store",credentials:"same-origin"});
-  if(response.ok){
-   const manifest=await response.json();
-   if(String(manifest.buildId||"")===version){
-    totalBytes=Number(manifest.totalBytes)||totalBytes;
-    totalFiles=Array.isArray(manifest.files)?manifest.files.length:totalFiles;
-   }
-  }
+  const now=await latestManifest();confirmLatest(now);
+  if(worker.buildId===now.buildId)await acknowledgeActive(now.buildId);
  }catch{}
- setProgress({phase:"ready",totalBytes,downloadedBytes:totalBytes,totalFiles,fileIndex:totalFiles});
- refreshWhenDownloadsFinish(version);
-}
-async function startUpdate(version){
- if(updating)return;
- updating=true;
- const ui=currentNotice;
- if(ui){
-  ui.button.disabled=true;
-  if(ui.snoozeButton)ui.snoozeButton.disabled=true;
-  ui.button.textContent="Mengunduh pembaruan…";
-  ui.button.style.opacity=".7";
-  ui.progress.hidden=false;
-  ui.status.textContent="Menghubungi server pembaruan…";
- }
+});
+async function startUpdate(requested){
+ if(install||phase==="checking-install")return;
+ if(phase==="reload-needed"){releaseMarker(null);clearLocalUpdateUrl();}
+ publish("checking-install",{version:requested,message:"",verifiedBytes:0,downloadedBytes:0,fileIndex:0,totalFiles:0});
  try{
-  if("serviceWorker" in navigator){
-   let controllerReadyResolve;
-   const controllerReady=new Promise(resolve=>{controllerReadyResolve=resolve});
-   const onControllerChange=async()=>{
-    const activeVersion=await readWorkerVersion(navigator.serviceWorker.controller);
-    if(activeVersion===version){navigator.serviceWorker.removeEventListener("controllerchange",onControllerChange);controllerReadyResolve(true)}
-   };
-   navigator.serviceWorker.addEventListener("controllerchange",onControllerChange);
-   try{
-    const registration=await navigator.serviceWorker.register("/sw.js?v="+encodeURIComponent(version),{updateViaCache:"none"});
-    const existingVersion=await readWorkerVersion(navigator.serviceWorker.controller||registration.active);
-    if(existingVersion===version){
-     await showReadyAndRefresh(version);
-     return;
-    }
-    await registration.update();
-    if(registration.waiting)registration.waiting.postMessage({type:"ARYANZZ_SKIP_WAITING"});
-    const installingWorker=registration.installing;
-    if(installingWorker)installingWorker.addEventListener("statechange",()=>{
-     if(installingWorker.state==="redundant")controllerReadyResolve(false);
-    });
-    let timeoutId=0;
-    const timeoutPromise=new Promise(resolve=>{timeoutId=window.setTimeout(()=>resolve(false),90000)});
-    const ready=await Promise.race([controllerReady,timeoutPromise]);
-    window.clearTimeout(timeoutId);
-    if(ready){
-     await showReadyAndRefresh(version);
-     return;
-    }
-    navigator.serviceWorker.removeEventListener("controllerchange",onControllerChange);
-    throw new Error("Pemasangan service worker belum selesai. Coba ulangi saat koneksi stabil.");
-   }catch(error){
-    navigator.serviceWorker.removeEventListener("controllerchange",onControllerChange);
-    throw error;
-   }
+  const m=await latestManifest();confirmLatest(m);
+  if(!newer(m.buildId,localVersion)){
+   publish("current",{version:m.buildId,verifiedBytes:0});return;
   }
-  await downloadWithProgress(version);
-  refreshWhenDownloadsFinish(version);
+  if(m.buildId!==requested){void showAvailable(m);return;}
+  if(!SW){publish("error",{version:m.buildId,message:"Browser ini tidak mendukung pemasangan offline."});return;}
+  if(await acknowledgeActive(m.buildId))return;
+  const job={version:m.buildId,started:Date.now(),reg:null,seen:null,slowTimer:0,pollTimer:0,onUpdate:null};install=job;
+  publish("download",{version:job.version,message:"",verifiedBytes:0,downloadedBytes:0,fileIndex:0,totalFiles:m.files.length});
+  job.slowTimer=setTimeout(()=>{
+   if(install===job&&phase!=="waiting")publish("slow",{version:job.version});
+  },90000);
+  const r=await SW.register("/sw.js?v="+encodeURIComponent(job.version),{scope:"/",updateViaCache:"none"});
+  if(job!==install)return;
+  if(new URL(r.scope).href!==new URL("/",location.origin).href){failInstall(job,"Cakupan pemasangan tidak cocok dengan situs.");return;}
+  job.reg=r;job.seen=r.installing||r.waiting;
+  job.onUpdate=()=>{job.seen=r.installing||r.waiting||job.seen;};
+  r.addEventListener("updatefound",job.onUpdate);
+  // register triggers the browser's update algorithm; don't duplicate it
+  // while the same release is already staging.
+  void followWorker(job);
  }catch(error){
-  updating=false;
-  const message=String(error?.message||"Periksa koneksi dan coba lagi.").slice(0,350);
-  notifyUpdate("fix","Pembaruan ARYANZZ gagal dipasang",message,"update-failed-"+version+"-"+Date.now(),["Coba pasang ulang dari tombol di pusat notifikasi."]);
-  window.dispatchEvent(new CustomEvent("aryanzz:update-install-failed",{detail:{version}}));
-  if(ui){
-   ui.bar.hidden=false;
-   ui.bar.style.display="flex";
-   ui.button.disabled=false;
-   if(ui.snoozeButton)ui.snoozeButton.disabled=false;
-   ui.button.textContent="Coba lagi";
-   ui.button.style.opacity="1";
-   ui.status.textContent=message;
-  }
+  const message=String(error?.message||"Hubungkan perangkat lalu coba lagi.").slice(0,160);
+  if(install)failInstall(install,message);
+  else publish(navigator.onLine===false?"paused":"error",{version:latest?.buildId||requested,message});
  }
 }
 async function releaseDetailsForVersion(version){
@@ -257,50 +278,43 @@ function checkMaintenance(data){
   writeMaintenanceState({active:false,id:""});
  }
 }
-async function checkVersion(){
- if(checking||updating||document.visibilityState==="hidden")return;
+async function showAvailable(m){
+ if(m.buildId!==latest?.buildId||!newer(m.buildId,localVersion)||install)return;
+ publish("available",{version:m.buildId,verifiedBytes:0,downloadedBytes:0,fileIndex:0,totalFiles:m.files.length,message:""});
+ const details=await releaseDetailsForVersion(m.buildId);
+ if(m.buildId!==latest?.buildId||install||phase!=="available")return;
+ notifyUpdate("update","Pembaruan ARYANZZ "+m.buildId+" tersedia",
+  "Versi terbaru untuk situs ini. Pasang saat koneksi stabil.",
+  "available-action-"+m.buildId,details.length?details:["Rincian versi tersedia setelah tersinkron."],
+  {type:"update-install",version:m.buildId,label:"Pasang pembaruan"});
+}
+async function checkVersion(force=false){
+ if(checking||install||phase==="checking-install"||document.visibilityState==="hidden")return;
  const now=Date.now();
- if(now-lastVersionCheck<CHECK_EVERY_MS)return;
- lastVersionCheck=now;
- checking=true;
+ if(force!==true&&now-lastVersionCheck<CHECK_EVERY_MS)return;
+ lastVersionCheck=now;checking=true;
  try{
-  const response=await fetch("/api/health?version_check="+now,{cache:"no-store",credentials:"same-origin"});
-  if(!response.ok)return;
-  const data=await response.json();
-  checkMaintenance(data);
-  const latest=String(data?.buildId||"").trim();
-  if(!/^\d+\.\d+\.\d+$/.test(latest))return;
-  if(latest===localVersion){
-   window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version:latest}}));
-   cleanUpdateParameters();return;
-  }
-  const details=await releaseDetailsForVersion(latest);
-  notifyUpdate("update","Pembaruan ARYANZZ "+latest+" tersedia",
-   "Versi baru siap dipasang. Buka pusat notifikasi untuk membaca apa yang diperbaiki, fungsi yang terdampak, lalu pilih Pasang pembaruan.",
-   "available-action-"+latest,
-   details.length?details:["Catatan perubahan dan fungsi yang diperbarui akan ditampilkan di pusat notifikasi."],
-   {type:"update-install",version:latest,label:"Pasang pembaruan"});
-  if(currentNotice)currentNotice.version=latest;
- }catch{}finally{checking=false}
+  const m=await latestManifest();confirmLatest(m);
+  void fetch("/api/health?version_check="+now,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)})
+    .then(r=>r.ok?r.json():null).then(data=>{if(data)checkMaintenance(data);}).catch(()=>{});
+  if(await acknowledgeActive(m.buildId))return;
+  if(newer(m.buildId,localVersion)){
+   if(!["error","paused","reload-needed"].includes(phase))void showAvailable(m);
+  }else if(m.buildId===localVersion&&releaseMarker()!==m.buildId){clearLocalUpdateUrl();}
+ }catch{}finally{checking=false;}
 }
 window.addEventListener("aryanzz:update-install",event=>{
  const version=String(event.detail?.version||"");
- if(!/^\d+\.\d+\.\d+$/.test(version))return;
- if(version===localVersion){
-  window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version}}));
-  return;
- }
- if(updating)return;
- notifyUpdate("update","Pemasangan pembaruan dimulai","Versi "+version+" sedang dipasang. Unduhan yang sedang berjalan akan diselesaikan sebelum halaman dimuat ulang.","installing-"+version,["Pemasangan berlangsung di latar belakang; tidak ada popup yang menutupi halaman."]);
- void startUpdate(version);
+ if(VALID.test(version))void startUpdate(version);
 });
+window.addEventListener("aryanzz:update-check",()=>void checkVersion(true));
+window.addEventListener("aryanzz:update-state-request",()=>{if(latest)emit("update-latest",{version:latest.buildId,localVersion,totalBytes:latest.totalBytes});if(progress)emit("update-state",progress);});
 window.addEventListener("load",checkVersion,{once:true});
 window.addEventListener("focus",checkVersion);
+window.addEventListener("online",()=>void checkVersion(true));
+window.addEventListener("offline",()=>{if(install&&phase!=="waiting")publish("slow",{version:install.version});});
 document.addEventListener("visibilitychange",()=>{
- if(document.visibilityState==="visible")checkVersion();
+ if(document.visibilityState==="visible")void checkVersion();
 });
 window.setInterval(checkVersion,CHECK_EVERY_MS);
-// Pembaruan hanya dicek berkala ketika halaman terlihat; tidak memasang paksa.
-// Pemasangan otomatis dimulai hanya setelah pilihan pengguna.
-// No 90-second polling or forced full-reinstall on page load.
 })();

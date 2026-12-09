@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {createServer} from "node:http";
+import {createHash} from "node:crypto";
+const read=p=>readFileSync(new URL("../public/"+p,import.meta.url),"utf8");
+const sw=read("sw.js"),manager=read("update-manager.js"),notifications=read("notifications.js");
+const shelled=[...sw.match(/const SHELL=\[(.*?)\];/s)[1].matchAll(/"([^"]+)"/g)].map(r=>r[1]);
+assert.equal(new Set(shelled).size,shelled.length,"exact manifest count requires unique release assets");
+assert.ok(sw.includes("matchesReleaseFile(file,bytes)")&&sw.includes("verifiedRelease()"),"staged/active version has actual digest and persistent proof");
+assert.ok(sw.includes("BUILD_CACHE.test(k)")&&sw.includes("after.every(client=>known.has(client.id))"),"application-only cache cleanup and waiting protects unknown sibling tabs");
+assert.ok(manager.includes('const m=await latestManifest();confirmLatest(m);')&&manager.includes('if(m.buildId!==requested)'),"stale action cannot install a version");
+assert.ok(manager.includes('if(active?.buildId!==version||active.releaseVerified!==true)')&&manager.includes('if(version===localVersion)'),"100% only after worker proof and correct page");
+assert.ok(notifications.includes('latestUpdate?.version===n.action.version')&&notifications.includes('Pasang pembaruan lagi'));
+console.log("PASS: exact latest-only, verified staging, safe tab gate, and persistent completion contract");
+
+if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
+ const {chromium}=await import(process.env.ARYANZZ_TAP_PLAYWRIGHT);
+ const scripts={"notifications.js":notifications,"update-manager.js":manager};
+ const versions=["2.0.9010","2.0.9011"];let current=versions[0],corrupt=false,delayMs=0;
+ const transfers=new Map();
+ const status=(res,content,type="application/json",code=200)=>{res.writeHead(code,{"content-type":type,"cache-control":"no-store"});res.end(content);};
+ function asset(path,v){
+  if(path==="/"){return Buffer.from('<!doctype html><html lang="id"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="aryanzz-build-id" content="'+v+'"><title>ARYANZZ update fixture</title>'+
+   '<button id="aryNotifBell">Notifikasi</button><span id="aryNotifBadge" hidden></span><section id="aryNotifications" hidden><div id="aryNotifList"></div></section>'+
+   '<label>Isian aktif <input id="activeDraft"></label><script defer src="/notifications.js?v='+v+'"></script><script defer src="/update-manager.js?v='+v+'"></script></html>');}
+  if(path==="/fixture-delayed.js")return Buffer.from("/* release "+v+" "+("0123456789".repeat(20000))+" */");
+  return Buffer.from(scripts[path.slice(1)]||"");
+ }
+ const paths=["/","/notifications.js","/update-manager.js","/fixture-delayed.js"];
+ const server=createServer((req,res)=>{
+  const url=new URL(req.url,"http://localhost");
+  if(url.pathname==="/release-manifest.json"){
+   const files=paths.map(path=>{
+    const body=asset(path,current);return {url:path+"?v="+current,name:path.slice(1)||"index.html",bytes:body.length,sha256:createHash("sha256").update(body).digest("hex")};
+   });
+   return status(res,JSON.stringify({buildId:current,totalBytes:files.reduce((s,f)=>s+f.bytes,0),files}));
+  }
+  if(url.pathname==="/sw.js"){
+   const script=sw.replace(/const SHELL=\[.*?\];/s,"const SHELL="+JSON.stringify(paths.map(path=>path+"?v="+current))+";").replaceAll("__ARYANZZ_VERSION__",current);
+   return status(res,script,"application/javascript");
+  }
+  if(url.pathname==="/release-notes.json")return status(res,JSON.stringify({notes:[]}));
+  if(url.pathname==="/api/health")return status(res,JSON.stringify({buildId:current}));
+  if(paths.includes(url.pathname)){
+   const v=url.searchParams.get("v")||current;
+   let body=asset(url.pathname,v);
+   if(url.pathname==="/fixture-delayed.js"){
+    transfers.set(v,(transfers.get(v)||0)+1);
+    if(corrupt&&v===current){body=Buffer.from(body);body[14]=body[14]^1;}
+    res.writeHead(200,{"content-type":"application/javascript","cache-control":"no-store"});
+    res.write(body.subarray(0,1024));
+    setTimeout(()=>res.end(body.subarray(1024)),delayMs);return;
+   }
+   return status(res,body,url.pathname==="/"?"text/html; charset=utf-8":"application/javascript");
+  }
+  return status(res,"{}",undefined,404);
+ });
+ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+ const origin="http://127.0.0.1:"+server.address().port;
+ const browser=await chromium.launch({executablePath:process.env.ARYANZZ_TAP_CHROME||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ const versionOf=async page=>page.evaluate(()=>new Promise(resolve=>{
+  const u=navigator.serviceWorker.controller;if(!u){resolve("");return;}
+  const c=new MessageChannel();c.port1.onmessage=e=>resolve(e.data.buildId||"");u.postMessage({type:"ARYANZZ_GET_VERSION"},[c.port2]);
+ }));
+ try{
+  const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
+  const page=await context.newPage();
+  page.on("pageerror",e=>console.error("page error",e));
+  await page.goto(origin+"/");
+  await page.evaluate(async()=>{await caches.open("other-app-cache");await navigator.serviceWorker.register("/sw.js?v=2.0.9010",{scope:"/"});await navigator.serviceWorker.ready;});
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  assert.equal(await versionOf(page),versions[0]);
+  const sibling=await context.newPage();await sibling.goto(origin+"/");
+  await sibling.locator("#activeDraft").fill("Jangan dihapus");
+  await page.evaluate(()=>{
+   const past={id:"available-action-2.0.6753",type:"update",title:"Pembaruan ARYANZZ 2.0.6753 tersedia",createdAt:Date.now(),action:{type:"update-install",version:"2.0.6753",label:"Pasang pembaruan"}};
+   localStorage.setItem("aryanzz-notifications-v2",JSON.stringify([past]));
+   window.dispatchEvent(new StorageEvent("storage",{key:"aryanzz-notifications-v2"}));
+  });
+  current=versions[1];corrupt=true;delayMs=1800;
+  await page.locator("#aryNotifBell").tap();
+  await page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi 2.0.9011/}).waitFor();
+  assert.equal(await page.getByText("Pembaruan ARYANZZ 2.0.6753 tersedia",{exact:true}).count(),0);
+  await page.evaluate(()=>window.dispatchEvent(new CustomEvent("aryanzz:update-install",{detail:{version:"2.0.6753"}})));
+  await page.getByText(/Versi terbaru untuk situs ini/).waitFor();
+  assert.equal(transfers.get(versions[1]),undefined,"stale click must not start installation");
+  const action=page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi 2.0.9011/});
+  await action.tap();
+  await page.getByRole("progressbar",{name:"File pembaruan terverifikasi"}).waitFor();
+  assert.ok(Number(await page.getByRole("progressbar",{name:"File pembaruan terverifikasi"}).getAttribute("value"))<100);
+  await page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi 2.0.9011/}).filter({hasText:"Pasang pembaruan lagi"}).waitFor({timeout:15000}).catch(async e=>{console.error("body",await page.locator("#aryNotifications").innerText(),[...transfers],await page.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return {active:r?.active?.scriptURL,installing:r?.installing?.scriptURL,waiting:r?.waiting?.scriptURL};}));throw e;});
+  assert.equal(await versionOf(page),versions[0],"corrupt asset never replaces prior active worker");
+  assert.equal(await versionOf(sibling),versions[0]);
+  corrupt=false;
+  await sibling.locator("#aryNotifBell").tap(); // learns newest version; draft remains dirty and blocks activation.
+  await sibling.getByText("Pembaruan ARYANZZ 2.0.9011 tersedia",{exact:true}).waitFor();
+  await action.tap();
+  await page.getByText(/Menunggu tab lain aman/).waitFor({timeout:16000});
+  assert.equal(await versionOf(page),versions[0],"a second dirty tab blocks skipWaiting");
+  assert.equal(transfers.get(versions[1]),2,"native stale-script soft check cannot stage extra assets");
+  assert.equal(await sibling.locator("#activeDraft").inputValue(),"Jangan dihapus");
+  await sibling.locator("#activeDraft").fill("");
+  await page.waitForFunction(()=>document.querySelector('meta[name="aryanzz-build-id"]').content==="2.0.9011",{},{timeout:22000});
+  assert.equal(await versionOf(page),versions[1]);
+  assert.ok((await page.evaluate(()=>caches.keys())).includes("other-app-cache"));
+  await page.locator("#aryNotifBell").tap();
+  await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("progressbar",{name:"Pembaruan dipasang 100%"}).getAttribute("value"),"100");
+  assert.equal(await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).count(),1);
+  assert.equal(await page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi/}).count(),0);
+  console.log("PASS Android-sized Chromium: actual notification, stale CTA, partial hash failure, explicit retry, waiting for dirty second tab, active worker acknowledgement and 100% only after latest page.");
+ }finally{await browser.close();server.closeAllConnections();server.close();}
+}
