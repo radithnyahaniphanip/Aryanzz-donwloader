@@ -85,26 +85,49 @@ def assert_no_title(view, title):
     assert all(node.get("text") != title and not node.get("content-desc", "").startswith("Lagu: " + title + " ·")
                for node in view.iter("node")), "Unexpected result: " + title
 
+def media_sample():
+    output = adb("shell", "dumpsys", "media_session").decode(errors="replace")
+    markers = list(re.finditer(r"package=" + re.escape(APP) + r"(?:\s|$)", output))
+    for marker in reversed(markers):
+        selected = output[marker.start():marker.start() + 6000]
+        state = re.search(r"state=PlaybackState\s*\{state=\s*(\w+\(\d+\)|\d+)", selected)
+        if not state:
+            continue
+        position = re.search(r"\bposition=\s*(\d+)", selected[state.end():])
+        if position:
+            return state.group(1), int(position.group(1))
+    return "", -1
+
 def check_playing():
-    deadline = time.monotonic() + 22
-    last_position = None
-    session = ""
+    deadline = time.monotonic() + 18
+    log = ""
     while time.monotonic() < deadline:
-        session = adb("shell", "dumpsys", "media_session").decode(errors="replace")
-        index = session.rfind("package=" + APP)
-        section = session[index:index + 6500] if index >= 0 else ""
-        state = re.search(r"state=PlaybackState \{state=(?:PLAYING\(3\)|3)[^}]*position=(\d+)", section)
-        if state and REMIX in section:
-            position = int(state.group(1))
-            if last_position is not None and position > last_position:
-                print("Verified exact local remix playback position advances", last_position, position, flush=True)
-                return
-            last_position = position
-        time.sleep(.9)
-    raise AssertionError("Exact selected recording did not show advancing app MediaSession playback:\n" + session[-6500:])
+        log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
+        if re.search(r"Media3 playback state=3 mediaId=local:0\b", log):
+            break
+        time.sleep(.5)
+    else:
+        raise AssertionError("Exact remix fixture was not ready in Media3:\n" + log[-3500:])
+    # Pause causes Android to publish an up-to-date position rather than the
+    # last snapshot emitted at PLAYING. This is the actual played WAV.
+    time.sleep(2)
+    adb("shell", "cmd", "media_session", "dispatch", "pause")
+    deadline = time.monotonic() + 12
+    sent_fallback = False
+    while time.monotonic() < deadline:
+        state, position = media_sample()
+        if state in ("PAUSED(2)", "2") and position >= 500:
+            print("Verified exact local remix WAV played to", position, "ms in Velora", flush=True)
+            return
+        if not sent_fallback and time.monotonic() > deadline - 8:
+            adb("shell", "input", "keyevent", "127")
+            sent_fallback = True
+        time.sleep(.5)
+    raise AssertionError("Remix had no advancing app MediaSession playback")
 
 adb("install", "-r", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
 adb("shell", "am", "force-stop", APP)
+adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml.bak")
 seed()
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
@@ -128,5 +151,6 @@ tap(by("content-desc", "Jalankan pencarian musik")[0])
 by("text", "Pencarian: DJ Tabola Bale")
 result, list_view = by("content-desc", "Lagu: " + REMIX + " · Artis: " + ARTIST)
 assert_no_title(list_view, ORIGINAL)
+adb("logcat", "-c")
 tap(result)
 check_playing()
