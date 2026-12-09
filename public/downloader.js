@@ -3471,7 +3471,7 @@ function socialNetworkPlan(selected=0){
           :"Target: "+(mode.value==="audio"?"1 file audio":"1 file video (MP4/WebM)")+" · Chrome mengelola kecepatan unduhan.";
         try {
           const downloadInfo={...info,outputName:safeFilename(outputName.value||info.title||"aryanzz-media")};
-          const selectedHeight=Number(quality.value)||0;
+          const selectedHeight=mode.value==="audio"?(Number(quality.value)||480):(Number(quality.value)||0);
           if(mode.value==="video"&&(!hasVideoTransfer||
             !directMedia&&!unknownOriginalVideo&&!heights.includes(selectedHeight)))
             throw new Error(videoUnavailableMessage);
