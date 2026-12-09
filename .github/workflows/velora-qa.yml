@@ -79,7 +79,7 @@ jobs:
         run: |
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Verify lyrics controls and timestamp labels with local fixtures
+      - name: Verify lyrics, catalog and Home on Android with fixtures
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -92,4 +92,5 @@ jobs:
             python3 integrations/aryanzz-music/scripts/velora-lyrics-emulator-smoke.py
             if [ "$VELORA_QA_PACKAGE" = "app.aryanzz.velora.preview" ]; then
               python3 integrations/aryanzz-music/scripts/velora-catalog-emulator-smoke.py
+              python3 integrations/aryanzz-music/scripts/velora-home-emulator-smoke.py
             fi
