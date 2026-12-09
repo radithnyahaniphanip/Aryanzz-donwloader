@@ -122,14 +122,23 @@ public final class MusicCatalogRepository {
         if (clean.length() < 2 || !MusicSearchRelevance.requestsRemix(clean)) return results;
 
         String core = coreQuery(clean);
-        if (core.isEmpty()) return results;
         Set<String> queries = new LinkedHashSet<>();
-        queries.add(clean);
-        queries.add(core);
-        queries.add(core + " remix");
+        if (MusicSearchRelevance.isBroadRemixQuery(clean)) {
+            queries.add(clean);
+            if ("dj".equals(MusicSearchRelevance.normalize(clean))) {
+                queries.add("DJ remix");
+                queries.add("DJ set");
+            }
+        } else {
+            if (core.isEmpty()) return results;
+            queries.add(clean);
+            queries.add(core);
+            queries.add(core + " remix");
+        }
 
         Set<String> seen = new HashSet<>();
         for (String variant : queries) {
+            if (Thread.currentThread().isInterrupted()) break;
             if (variant.trim().isEmpty()) continue;
             try {
                 String search = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
