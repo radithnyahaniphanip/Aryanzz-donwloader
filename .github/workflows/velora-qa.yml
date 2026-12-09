@@ -653,3 +653,159 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  cari-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-cari-owner-20261209' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.cari
+      VELORA_QA_LABEL: Velora Preview Cari
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: adade05479eef68860af50b972d28e3076209336
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime
+        run: |
+          test "$(git rev-parse HEAD)" = "adade05479eef68860af50b972d28e3076209336"
+          test "$(git rev-parse HEAD^)" = "38b5ccd62ea1876a9d72ccef364388fb71b4e804"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "b67e87d9f11454c83a5a3063b89dcfd4064a65fb"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-manual-lrc-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraManualLyricInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-manual-lrc-runner.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewCari=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify manual lyrics highlighting and tap-to-seek from the actual Media3 clock
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.cari.test/app.aryanzz.music.VeloraManualLyricInstrumentation | tee "$RUNNER_TEMP/velora-manual-lrc.txt"
+            && grep -F "PASS manual LRC matched playback" "$RUNNER_TEMP/velora-manual-lrc.txt"
+            && grep -F "PASS unavailable lyrics hid the uploader" "$RUNNER_TEMP/velora-manual-lrc.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-manual-lrc.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/cari-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/cari-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/cari-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/cari-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/cari-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cari-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/cari-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/cari.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIENTCCAp2gAwIBAgIUR1aHqaFs8argUECL7YdIHoWenBQwDQYJKoZIhvcNAQEL
+          BQAwKjEoMCYGA1UEAwwfVmVsb3JhIENhcmkgc2luZ2xlLXVzZSB0cmFuc2ZlcjAe
+          Fw0yNjEyMDkyMDIyMTJaFw0yNjEyMTEyMDIyMTJaMCoxKDAmBgNVBAMMH1ZlbG9y
+          YSBDYXJpIHNpbmdsZS11c2UgdHJhbnNmZXIwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQDL3o8J+m0NUvPrBFUOPGAhfh74Y1dqygqhkRE82FfgN80aiV5s
+          2Hx0Gm8ucmJUrbddIaR1l9sE7lEnDzdSCX+PGJdz5F70XWNCTPhSWTORw7/YIgXI
+          900v9pELBrk+fNTbfXxYiDxxzmwxKlwN2uTjsvhyl7ZaJH8YfshhdVpLvTd3UTDK
+          qTKHS5xcu1YRb2XekphewWyhjjngyLbQ4QRrbkFQep8ca5EVK3+LlFHi9C+eJL0Z
+          uIpmuUZ98Fv05BjymGHqDAUOxXvVkGaOzn4G7oJcTfXreQRB3l2BB2O46mkaA8C0
+          N2edsGPI0lTjWZidUUQCCO/yu9mfy1dy3tlihcTlz1guqBX3vUomv2QMFpvwjDza
+          5eAA0EFyGUav2BX758xJ+MBekjuLHKpR0Q9sCp45aahAqfBk+VB8rdSzPzIFtuV2
+          jPJkpBKI7ytb1xYRfbKVp0MP3CfzgbBwoPQMSecrBXmrXqNTJdrtNl2q7FwzTiPW
+          jHaIXYoKiVvxJbUCAwEAAaNTMFEwHQYDVR0OBBYEFMW+f1qTRwZt+s1eUtASan6K
+          axFRMB8GA1UdIwQYMBaAFMW+f1qTRwZt+s1eUtASan6KaxFRMA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBAEV/Oie4u6NZfYc7TFh0YhnENWD8p0gv
+          4B6yYHtjh4rjAmefCRtn9KP8uwurKaqJChwcuYDxPoaFXEu1xOjAGBja/U7w8eu/
+          +mNmfw5f5QNpcYMjUmfF0e4W3FAxOZbyJzg+5nZYli2Pe9jBd1LDew5lpYq1oSJ6
+          5SSjhnbDRMd3MEMMt5KWl2xN1MXZd7kPjjZAp11oievXG9qK0MbTv1PxjGUf8wgQ
+          ruVGyNx3BP/SCfYU0h8C7xViwdpRguANDGu4bT/toZ5j+WjnchF6c6nF36qCB6kZ
+          Fo7qL6madhZvOreDN2E1+OT9b8BUoeImzQoYE18Snq8UGvJWNqqvlHvnAcRsq5GY
+          Or55f20lnc8iWI99U5glqU1P7pC8U+0BI55iQcTfpuXiPgik7BZp/4RfX268TNf9
+          VhaIsPmmF6+ngCgyFF3M5nRBdTmA1Lo0/QdVTvicWQy54UYNklB0pcCzz/VfKTb/
+          5qDa7UhOimMiDXvP4D3/ardeRJ0MOsi/mw==
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = '99:D8:10:99:1F:DF:02:76:0E:BC:42:57:91:9D:94:AB:68:32:91:D2:16:98:61:23:CC:47:10:3A:21:54:68:07'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/cari.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'cari-badging.txt').read_text()
+          signer = (temp / 'cari-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.cari'
+          name = 'Velora-Preview-Cari.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='38b5ccd62ea1876a9d72ccef364388fb71b4e804', build_commit='adade05479eef68860af50b972d28e3076209336', debug=True,
+                          device_qa='Android 13 saved LRC and unavailable UI gates on this APK; independent exact runtime Home, Search and native catalog gates')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-cari.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-cari-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-cari.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
