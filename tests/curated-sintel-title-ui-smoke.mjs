@@ -111,7 +111,8 @@ if(process.env.ARYANZZ_SINTEL_TEST_FILES&&process.env.ARYANZZ_TAP_PLAYWRIGHT){
    console.log("PASS Chromium native saved "+name+" "+bytes.length+" exact bytes");
   }
   assert.deepEqual(requests,actual.formats.map(x=>x.downloadUrl),"Exactly one file request per download");
-  assert.equal(page.url(),root+"/","No redirect or new tab");
+  assert.equal(page.url(),root+"/","No redirect");
+  assert.equal(context.pages().length,1,"No alternate browser tab");
   failNext=true;
   let downloadsAfterFailure=0;page.on("download",()=>downloadsAfterFailure++);
   await select.selectOption("480");await card.getByRole("button",{name:"Unduh MP4 asli"}).tap();
