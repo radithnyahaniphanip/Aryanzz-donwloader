@@ -23,13 +23,11 @@ try {
   await p.setContent('<meta name="viewport" content="width=device-width, initial-scale=1"><section id="aiStudio">' + plus
     + '<div id="aryAiComposerPlusMenu" hidden>' + entry + "</div>" + composer + "</section>");
   await p.evaluate(() => {
-    const plus = document.querySelector("#aryAiComposerPlus");
-    const menu = document.querySelector("#aryAiComposerPlusMenu");
-    plus.addEventListener("click", () => { menu.hidden = !menu.hidden; });
     document.querySelector("#aryAiPrompt").addEventListener("input", () => { window.inputEvents = (window.inputEvents || 0) + 1; });
   });
   await p.addStyleTag({ content: await read("public/text-protection.css") });
   await p.addScriptTag({ content: await read("public/text-protection.js") });
+  await p.addScriptTag({ content: await read("public/ai-composer-plus.js") });
   await p.addStyleTag({ content: await read("public/shiro-animation.css") });
   await p.addScriptTag({ content: await read("public/shiro-animation.js") });
   await p.locator("#aryAiComposerPlus").tap();
@@ -96,6 +94,69 @@ try {
   await p.waitForFunction(() => document.querySelector("#shiroMotion video").readyState >= 1);
   assert.match(await video.getAttribute("src"), /^blob:/);
   assert.match(await d.locator("[data-status]").textContent(), /belum dianalisis/);
+  // Cancellation never offers a file, even with a valid selected local reference.
+  const save = d.getByRole("button", { name:"Buat file WebM" });
+  const cancel = d.getByRole("button", { name:"Batalkan pembuatan WebM" });
+  const downloadLink = d.getByRole("link", { name:"Unduh WebM" });
+  const exportNote = d.locator("[data-export-status]");
+  await idea.fill("4D kubus merah berubah bentuk 2 detik");
+  await draw.tap();
+  await save.tap();
+  await cancel.tap();
+  assert.match(await exportNote.textContent(), /dibatalkan/);
+  assert.equal(await downloadLink.count(), 0);
+
+  await save.tap();
+  await downloadLink.waitFor({ timeout:10000 });
+  assert.match(await exportNote.textContent(), /WebM siap/);
+  const downloadPromise = p.waitForEvent("download");
+  await downloadLink.tap();
+  const transfer = await downloadPromise;
+  assert.equal(transfer.suggestedFilename(), "Animasi-Shiro.webm");
+  assert.equal(await transfer.failure(), null);
+  const exported = await readFile(await transfer.path());
+  assert.ok(exported.length > 3000 && exported.length < 12 * 1024 * 1024);
+  assert.equal(exported.subarray(0,4).toString("hex"), "1a45dfa3");
+  const playback = await p.evaluate(async bytes => {
+    const clip = document.createElement("video");
+    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type:"video/webm" }));
+    clip.muted = true; clip.playsInline = true;
+    const timeout = (promise, message) => {
+      let timer;
+      return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), 7000); })]).finally(() => clearTimeout(timer));
+    };
+    const once = name => new Promise(resolve => clip.addEventListener(name, resolve, { once:true }));
+    try {
+      const loaded = once("loadeddata"); clip.src = url; await timeout(loaded, "WebM decode");
+      const c = document.createElement("canvas"); c.width = clip.videoWidth; c.height = clip.videoHeight;
+      const g = c.getContext("2d");
+      const frame = () => { g.drawImage(clip,0,0); return c.toDataURL(); };
+      const first = frame();
+      const look = clip.captureStream ? clip.captureStream() : null;
+      await clip.play();
+      await timeout(new Promise(resolve => { clip.addEventListener("timeupdate", () => { if (clip.currentTime >= 0.55) resolve(); }); }), "WebM real playback");
+      const last = frame();
+      const audio = look?.getAudioTracks().length ?? null;
+      look?.getTracks().forEach(track => track.stop());
+      return { width:c.width, height:c.height, advancing:clip.currentTime >= 0.55, changing:first !== last, audio };
+    } finally {
+      clip.pause(); clip.removeAttribute("src"); clip.load(); URL.revokeObjectURL(url);
+    }
+  }, [...exported]);
+  assert.deepEqual(playback, { width:480, height:270, advancing:true, changing:true, audio:0 });
+  assert.equal(await video.isVisible(), true);
+  assert.match(await video.getAttribute("src"), /^blob:/);
+
+  // Unsupported MediaRecorder support yields a helpful message, keeps preview available, and offers no file.
+  await p.evaluate(() => {
+    window.originalRecorder = window.MediaRecorder;
+    window.MediaRecorder = undefined;
+  });
+  await save.tap();
+  assert.match(await exportNote.textContent(), /belum mendukung ekspor WebM/);
+  assert.equal(await downloadLink.count(), 0);
+  assert.equal(await body.isVisible(), true);
+  await p.evaluate(() => { window.MediaRecorder = window.originalRecorder; });
   await d.getByRole("button", { name: "Isi chat untuk minta storyboard" }).tap();
   assert.equal(await d.isVisible(), false);
   const prompt = await p.locator("#aryAiPrompt").inputValue();
@@ -108,7 +169,7 @@ try {
   assert.equal(await p.evaluate(() => window.inputEvents), 1);
   assert.deepEqual(requests, []);
   assert.deepEqual(errors, []);
-  console.log("PASS Shiro mobile motion presets and time controls; reference stays local; storyboard only fills composer.");
+  console.log("PASS Shiro mobile: decoded 480x270 silent WebM changes frames; cancel/unsupported and local-reference isolation; storyboard only fills composer.");
 } finally {
   await browser.close();
 }
