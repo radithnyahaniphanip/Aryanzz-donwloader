@@ -119,33 +119,72 @@ public final class MusicCatalogRepository {
     public static List<MusicTrack> searchRelatedRemixes(String query) {
         List<MusicTrack> results = new ArrayList<>();
         String clean = query == null ? "" : query.trim();
-        if (clean.length() < 2 || !MusicSearchRelevance.requestsRemix(clean)) return results;
+        if (clean.isEmpty() || !MusicSearchRelevance.requestsRemix(clean)) return results;
 
+        boolean broad = MusicSearchRelevance.isBroadRemixQuery(clean);
         String core = coreQuery(clean);
-        if (core.isEmpty()) return results;
         Set<String> queries = new LinkedHashSet<>();
-        queries.add(clean);
-        queries.add(core);
-        queries.add(core + " remix");
+        if (broad) {
+            // A one-word "DJ" or "remix" query should discover actual mixes,
+            // not stop because there is no title core to extract.
+            queries.add("remix");
+            queries.add("DJ remix");
+            queries.add("DJ mix");
+            queries.add("DJ set");
+            queries.add("DJ mashup");
+        } else {
+            queries.add(clean);
+            if (!core.isEmpty() && !core.equalsIgnoreCase(clean)) {
+                queries.add(core);
+                queries.add(core + " remix");
+            }
+        }
 
         Set<String> seen = new HashSet<>();
         for (String variant : queries) {
-            if (variant.trim().isEmpty()) continue;
+            if (Thread.currentThread().isInterrupted() || results.size() >= 120) break;
+            String encoded = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
             try {
-                String search = URLEncoder.encode(variant, StandardCharsets.UTF_8.name());
-                List<MusicTrack> candidates = AudiusSource.fetch(
-                        "/tracks/search?query=" + search + "&limit=24&sort_method=relevant");
-                for (MusicTrack candidate : candidates) {
-                    if (candidate == null || MusicSearchRelevance.score(clean, candidate.title, candidate.artist) < 0
-                            || !seen.add(candidate.key())) continue;
-                    results.add(candidate);
-                    if (results.size() >= 120) return results;
-                }
+                appendRelatedCandidates(results, seen, clean, AudiusSource.fetch(
+                        "/tracks/search?query=" + encoded + "&limit=40&sort_method=relevant"));
             } catch (Exception error) {
                 Log.w(TAG, "Audius remix variant unavailable.", error);
             }
+            if (results.size() >= 120) break;
+            try {
+                appendRelatedCandidates(results, seen, clean, FunkwhaleSource.search(variant, 20));
+            } catch (Exception error) {
+                Log.w(TAG, "Funkwhale remix variant unavailable.", error);
+            }
+            if (results.size() >= 120) break;
+            if (broad) {
+                try {
+                    appendRelatedCandidates(results, seen, clean, CcMixterSource.search(variant, 20));
+                } catch (Exception error) {
+                    Log.w(TAG, "ccMixter remix variant unavailable.", error);
+                }
+                if (results.size() >= 120) break;
+                if (JamendoSource.isConfigured()) {
+                    try {
+                        appendRelatedCandidates(results, seen, clean, JamendoSource.search(variant, 20));
+                    } catch (Exception error) {
+                        Log.w(TAG, "Jamendo remix variant unavailable.", error);
+                    }
+                }
+            }
         }
         return results;
+    }
+
+    private static void appendRelatedCandidates(List<MusicTrack> destination, Set<String> seen,
+                                                String originalQuery, List<MusicTrack> incoming) {
+        if (incoming == null) return;
+        for (MusicTrack candidate : incoming) {
+            if (candidate == null || destination.size() >= 120) continue;
+            if (MusicSearchRelevance.score(originalQuery, candidate.title, candidate.artist) < 0
+                    || !seen.add(candidate.key())) continue;
+            destination.add(candidate);
+        }
     }
 
     private static List<String> queryVariants(String query, int limit) {
