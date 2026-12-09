@@ -15,6 +15,74 @@ final class MusicSearchRelevance {
             "mashup", "koplo", "funkot", "breakbeat", "nightcore", "bootleg", "slowed", "sped"));
     private MusicSearchRelevance() {}
 
+    private static final String[][] WORLD_GENRES = {
+            {"English Pop", "english pop", "english hits", "english pop hits", "us uk pop", "musik inggris", "lagu inggris"},
+            {"K-Pop", "k pop", "kpop", "korean pop", "korean music", "musik korea", "lagu korea", "케이팝", "한국 음악"},
+            {"J-Pop", "j pop", "jpop", "japanese pop", "japanese music", "musik jepang", "lagu jepang", "日本の音楽"},
+            {"Mandopop", "mandopop", "c pop", "cpop", "mandarin pop", "chinese pop", "musik mandarin", "華語流行音樂", "华语流行音乐"},
+            {"Bollywood / Hindi", "bollywood", "bollywood hindi", "hindi music", "hindi songs", "musik hindi", "lagu india", "बॉलीवुड", "हिंदी गीत"},
+            {"Afrobeats", "afrobeats", "afro beats", "nigerian afrobeats"},
+            {"Amapiano", "amapiano"},
+            {"Latin Pop", "latin pop", "pop latino", "música pop latina"},
+            {"Reggaeton", "reggaeton"},
+            {"Samba", "samba"},
+            {"Arabic Pop", "arabic pop", "arab pop", "musik arab", "بوب عربي"}
+    };
+    static String[][] worldPresets(boolean remix) {
+        String[][] result = new String[WORLD_GENRES.length][2];
+        for (int i = 0; i < result.length; i++) {
+            result[i][0] = WORLD_GENRES[i][0] + (remix ? " DJ" : "");
+            result[i][1] = WORLD_GENRES[i][1] + (remix ? " remix" : "");
+        }
+        return result;
+    }
+
+    static boolean isBroadRemixQuery(String query) {
+        String q = normalize(query);
+        return q.equals("dj") || q.equals("mix") || q.equals("remix") || q.equals("mashup")
+                || q.equals("dj mix") || q.equals("dj remix") || q.equals("dj set") || q.equals("dj mashup");
+    }
+
+    private static String[] worldAliases(String query) {
+        String q = normalize(query);
+        if (q.isEmpty() || isBroadRemixQuery(q)) return null;
+        String genre = requestsRemix(q) ? remixCore(q) : q;
+        for (String[] row : WORLD_GENRES) {
+            for (int i = 1; i < row.length; i++) if (genre.equals(normalize(row[i]))) return row;
+        }
+        return null;
+    }
+
+    static boolean isEvidencePreset(String query) {
+        return isBroadRemixQuery(query) || worldAliases(query) != null;
+    }
+
+    static String providerQuery(String query) {
+        String[] aliases = worldAliases(query);
+        if (aliases == null) return query;
+        if (!requestsRemix(query)) return aliases[1];
+        String normalized = normalize(query);
+        for (String cue : SPECIFIC_CUES) {
+            if (phrase(normalized, cue)) return aliases[1] + " " + cue;
+        }
+        return aliases[1] + " remix";
+    }
+
+    private static int broadRemixScore(String query, String title) {
+        if (query.equals("mashup") || query.equals("dj mashup")) return phrase(title, "mashup") ? 72 : -1;
+        if (query.equals("dj set")) return phrase(title, "set") ? 72 : -1;
+        if (query.equals("mix") || query.equals("dj mix"))
+            return phrase(title, "mix") || phrase(title, "remix") ? 72 : -1;
+        return hasVersionEvidence(title, query.equals("dj")) ? 72 : -1;
+    }
+
+    private static boolean hasVersionEvidence(String title, boolean acceptDjWord) {
+        Set<String> tokens = words(title);
+        for (String cue : REMIX_CUES) if ((acceptDjWord || !"dj".equals(cue)) && tokens.contains(cue)) return true;
+        return tokens.contains("set") || tokens.contains("edit");
+    }
+
+
     static String normalize(String input) {
         if (input == null) return "";
         // Latin accents can be optional for search, but script marks such as
@@ -35,7 +103,7 @@ final class MusicSearchRelevance {
 
     static boolean requestsRemix(String query) {
         String[] terms = normalize(query).split(" ");
-        return terms.length > 1 && (REMIX_CUES.contains(terms[0])
+        return isBroadRemixQuery(query) || terms.length > 1 && (REMIX_CUES.contains(terms[0])
                 || REMIX_CUES.contains(terms[terms.length - 1])
                 || terms[terms.length - 1].equals("up") && terms[terms.length - 2].equals("sped")
                 || terms[terms.length - 1].equals("down") && terms[terms.length - 2].equals("slowed"));
@@ -69,6 +137,22 @@ final class MusicSearchRelevance {
         String t = normalize(title);
         String a = normalize(artist);
         if (q.isEmpty() || t.isEmpty()) return -1;
+        if (isBroadRemixQuery(q)) return broadRemixScore(q, t);
+        String[] aliases = worldAliases(q);
+        if (aliases != null) {
+            boolean strongAlias = false;
+            for (int i = 1; i < aliases.length; i++) {
+                if (phrase(t, normalize(aliases[i]))) { strongAlias = true; break; }
+            }
+            if (!strongAlias || (requestsRemix(q) && !hasVersionEvidence(t, false))) return -1;
+            if (requestsRemix(q)) {
+                String core = remixCore(q);
+                for (String cue : SPECIFIC_CUES) {
+                    if (phrase(q, cue) && !phrase(core, cue) && !phrase(t, cue)) return -1;
+                }
+            }
+            return 88;
+        }
         if (q.equals(t)) return 100;
         // MusicTrack has no verified locale/genre field; these discovery presets
         // can use explicit title evidence only, not a split artist/title guess.

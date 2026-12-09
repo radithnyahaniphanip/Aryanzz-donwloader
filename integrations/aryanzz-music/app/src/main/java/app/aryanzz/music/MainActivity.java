@@ -1671,6 +1671,32 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.setMargins(0, 0, 0, dp(5));
         target.addView(horizontal, params);
+        if (BuildConfig.VELORA_STANDALONE && "search".equals(page)) {
+            addVeloraWorldFilters(target, "Musik dunia & bahasa", MusicSearchRelevance.worldPresets(false));
+            addVeloraWorldFilters(target, "DJ & remix dunia", MusicSearchRelevance.worldPresets(true));
+        }
+    }
+
+    private void addVeloraWorldFilters(LinearLayout target, String heading, String[][] presets) {
+        TextView label = text(heading, 12, MUTED, true);
+        label.setPadding(0, dp(12), 0, dp(6));
+        ViewCompat.setAccessibilityHeading(label, true);
+        target.addView(label);
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout row = row();
+        for (String[] preset : presets) {
+            TextView chip = pill(preset[0], PANEL, TEXT);
+            chip.setGravity(Gravity.CENTER);
+            chip.setBackground(outlined(PANEL, LINE, 15));
+            chip.setContentDescription("Filter musik: " + preset[0]);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-2, dp(48));
+            size.setMargins(0, 0, dp(8), 0);
+            row.addView(chip, size);
+            chip.setOnClickListener(v -> searchPreset(preset[1]));
+        }
+        scroll.addView(row);
+        target.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void searchPreset(String query) {
@@ -3932,7 +3958,8 @@ public final class MainActivity extends ComponentActivity {
     private void searchAllSources(String query, boolean discoveryMode) {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
-        searchDiscoveryMode = discoveryMode;
+        final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
+        searchDiscoveryMode = discoveryMode || foundPreset;
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
@@ -3940,6 +3967,7 @@ public final class MainActivity extends ComponentActivity {
         searchResultsAutoScrolled = false;
         searchLoading = true;
         String normalizedQuery = query.trim();
+        String providerQuery = foundPreset ? MusicSearchRelevance.providerQuery(normalizedQuery) : normalizedQuery;
         if (saveSearchHistory) {
             searchHistory.removeIf(item -> item.equalsIgnoreCase(normalizedQuery));
             searchHistory.add(0, normalizedQuery);
@@ -3956,56 +3984,56 @@ public final class MainActivity extends ComponentActivity {
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchAudius(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Audius search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)); }
+            try { tracks.addAll(MusicCatalogRepository.searchOpenverse(providerQuery, sourceFilter)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Openverse audio search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchInternetArchive(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchInternetArchive(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchWikimedia(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchFunkwhale(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchFunkwhale(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Funkwhale audio search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchCcMixter(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchCcMixter(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "ccMixter audio search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchJamendo(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchJamendo(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Jamendo audio search failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             boolean sourceFailed = false;
-            try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)); }
+            try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Related DJ/remix discovery failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
         }));
@@ -4105,8 +4133,10 @@ public final class MainActivity extends ComponentActivity {
 
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
                                       List<MusicTrack> tracks, int[] completedSources, boolean sourceFailed) {
-        if (!discoveryMode) tracks.removeIf(track -> track == null
-                || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
+        if (!discoveryMode || (BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query))) {
+            tracks.removeIf(track -> track == null
+                    || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
+        }
         List<MusicCollection> collections = Collections.emptyList();
         List<MusicTrack> verifiedTracks = MusicAudioUrlVerifier.filterVerified(tracks);
         main.post(() -> {

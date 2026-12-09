@@ -28,6 +28,19 @@ public final class MusicSearchRelevanceTest {
         check(MusicSearchRelevance.score("दिल", "दल", "Artist") < 0, "preserve Indic vowel signs");
         check(MusicSearchRelevance.remixCore("Tabola Bale sped up").equals("tabola bale"), "version cue is not part of core");
         check(!MusicSearchRelevance.requestsRemix("pop Indonesia"), "do not fan out remix requests for genre queries");
+        check(MusicSearchRelevance.isEvidencePreset("musik korea"), "typed Indonesian language alias");
+        check(MusicSearchRelevance.isEvidencePreset("케이팝"), "typed Hangul");
+        check(MusicSearchRelevance.isEvidencePreset("बॉलीवुड"), "typed Hindi");
+        check(MusicSearchRelevance.isEvidencePreset("بوب عربي"), "typed Arabic");
+        check(MusicSearchRelevance.providerQuery("musik korea").equals("k pop"), "same existing provider query for a language alias");
+        check(MusicSearchRelevance.score("musik korea", "K-Pop Night", "Fixture") >= 0, "genre evidence in title");
+        check(MusicSearchRelevance.score("musik korea", "Night", "K-Pop Artist") < 0, "artist words do not become genre proof");
+        check(MusicSearchRelevance.score("K-pop remix", "K-pop Night", "DJ Fixture") < 0, "original and DJ artist not substitutes");
+        check(MusicSearchRelevance.score("K-pop remix", "K-pop Night Remix", "Fixture") >= 0, "both locale and remix required");
+        check(MusicSearchRelevance.score("DJ set", "Afrobeats mix", "Fixture") < 0, "set demands set evidence");
+        check(MusicSearchRelevance.score("DJ mashup", "Afrobeats remix", "Fixture") < 0, "mashup demands mashup evidence");
+        check(MusicSearchRelevance.score("DJ", "Afrobeats mix", "Fixture") >= 0, "one-word DJ broad discovery");
+        check(MusicSearchRelevance.score("Teh Hijau", "En-us-matcha", "Fixture") < 0, "do not replace with tea pronunciation");
         System.out.println("PASS: title, artist, remix, and unrelated music search matches");
     }
 }

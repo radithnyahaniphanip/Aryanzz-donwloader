@@ -19,6 +19,8 @@ REMIX = "Tabola Bale Remix · Synthetic QA tone"
 ORIGINAL = "Tabola Bale · Synthetic QA tone"
 INDO = "Indonesian Pop · Synthetic QA tone"
 WRONG = "De-Pop-Jeuwre · Synthetic QA tone"
+KPOP = "K-Pop Night · Synthetic QA tone"
+FALSE_KPOP = "Night · Synthetic QA tone"
 MATCHA = "En-us-matcha · Synthetic QA tone"
 
 def adb(*args, payload=None, timeout=25):
@@ -73,7 +75,7 @@ def seed():
     tracks = [dict(id=str(i), title=title, artist=artist, album="Local QA fixtures",
                    streamUrl=storage, source="local", durationMs=36000)
               for i, (title, artist) in enumerate(
-                  [(REMIX, ARTIST), (ORIGINAL, "DJ " + ARTIST), (INDO, ARTIST), (WRONG, "Indonesia"), (MATCHA, ARTIST)])]
+                  [(REMIX, ARTIST), (ORIGINAL, "DJ " + ARTIST), (INDO, ARTIST), (WRONG, "Indonesia"), (MATCHA, ARTIST), (KPOP, ARTIST), (FALSE_KPOP, "K-Pop Artist")])]
     prefs = ET.Element("map")
     ET.SubElement(prefs, "string", name="store").text = json.dumps(dict(library=tracks))
     ET.SubElement(prefs, "boolean", name="lyrics_auto_open", value="false")
@@ -137,11 +139,27 @@ adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml
 seed()
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
+tap(by("content-desc", "Buka filter genre dan remix")[0])
 tap(by("text", "Pop Indonesia")[0])
 tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
 _, list_view = by("text", INDO)
 assert_no_title(list_view, WRONG)
 print("Verified Pop Indonesia local scope keeps relevant fixture and rejects unrelated title", flush=True)
+
+# Exercise the real lazy international filter and strict local genre evidence.
+adb("shell", "am", "force-stop", APP)
+adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+tap(by("content-desc", "Cari")[0])
+_, closed = by("content-desc", "Buka filter genre dan remix")
+assert_no_title(closed, "Musik dunia & bahasa")
+tap(by("content-desc", "Buka filter genre dan remix")[0])
+by("text", "Musik dunia & bahasa")
+by("text", "DJ & remix dunia")
+tap(by("content-desc", "Filter musik: K-Pop")[0])
+tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
+_, world_tree = by("content-desc", "Lagu: " + KPOP + " · Artis: " + ARTIST)
+assert_no_title(world_tree, FALSE_KPOP)
+print("Verified lazy international filter and K-Pop title evidence on Android", flush=True)
 
 # Restart the app between queries. Preview provider callbacks from the first
 # genre request can rebuild the Search view while an IME is editing its field.
@@ -157,7 +175,8 @@ adb("shell", "input", "text", "DJ%sTabola%sBale")
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == "DJ Tabola Bale",
      "typed DJ Tabola Bale")
 tap(by("content-desc", "Jalankan pencarian musik")[0])
-by("text", "Pencarian: DJ Tabola Bale")
+find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == "DJ Tabola Bale",
+     "submitted DJ Tabola Bale remains visible")
 tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
 result, list_view = by("content-desc", "Lagu: " + REMIX + " · Artis: " + ARTIST)
 assert_no_title(list_view, ORIGINAL)
