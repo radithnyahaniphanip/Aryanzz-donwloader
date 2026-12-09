@@ -355,8 +355,17 @@ wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)
 # action instead of tapping a coordinate beside the keyboard, then prove that
 # the app rendered its query-specific results state before looking for a track.
 adb("shell", "input", "keyevent", "66")
-wait_for_node(text_fragment="Pencarian: " + search_query,
-              package_name=APP_PACKAGE, timeout=30)
+try:
+    wait_for_node(text_fragment="Pencarian: " + search_query,
+                  package_name=APP_PACKAGE, timeout=12)
+except RuntimeError:
+    # Some emulator IMEs hide without dispatching IME_ACTION_SEARCH. Fall back
+    # to the app's explicit search control, but only if the query page did not
+    # render after the Enter action.
+    search_button = wait_for_node(**search_selector, timeout=10)
+    tap_node(search_button)
+    wait_for_node(text_fragment="Pencarian: " + search_query,
+                  package_name=APP_PACKAGE, timeout=30)
 wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)
 print("PASS emulator search submitted:", search_query)
 
