@@ -1,7 +1,7 @@
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
-import { searchOpenTitleMedia, resolveOpenTitleMedia, sameOpenArchiveAsset } from "./open-title-media.js";
+import { searchOpenTitleMedia, resolveOpenTitleMedia, sameOpenArchiveAsset, isArchiveMediaHost, archiveMediaSource } from "./open-title-media.js";
 import { handleAIStudio } from "./ai-studio.js";
 import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
@@ -75,6 +75,7 @@ async function getUpstream(parsed,method="HEAD",range=null){
   for(let i=0;i<5;i++){
     const headers={"user-agent":"ARYANZZ/73.7 media fetch"};
     if(method==="GET"&&range&&/^bytes=\d*-\d*(?:,\d*-\d*)*$/.test(range))headers.range=range;
+    if(isArchiveMediaHost(current.url.hostname))throw new Error("File Archive harus diperiksa sebagai audio LibriVox yang diizinkan.");
     let response=await fetch(current.url.toString(),{method,redirect:"manual",headers});
     if(method==="HEAD"&&[403,405,501].includes(response.status)){
       response=await fetch(current.url.toString(),{method:"GET",redirect:"manual",headers:{"user-agent":"ARYANZZ/73.7 media fetch","range":"bytes=0-0"}});
@@ -566,11 +567,18 @@ async function scraprBridgeResolveResponse(request,env){
   let parsed;try{parsed=new URL(raw)}catch{return json({ok:false,error:"Tautan tidak valid."},400)}
   const platformEntry=platformForHost(parsed.hostname);
   if(!platformEntry||!isPlatformLink(parsed.href))return json({ok:false,error:"Domain platform tidak termasuk katalog ARYANZZ."},400);
+  if(isArchiveMediaHost(parsed.hostname))return platformMediaInfo(requestForArchivePlatformInfo(request,parsed.href),env);
   const result=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env);
   if(!result)return json({ok:false,error:"Scrapr belum menemukan file media publik yang dapat diverifikasi untuk tautan ini."},404);
   return result;
 }
 
+function requestForArchivePlatformInfo(request,url){
+  const headers=new Headers(request.headers);
+  headers.set("content-type","application/json");
+  headers.delete("content-length");
+  return new Request(request.url,{method:"POST",headers,signal:request.signal,body:JSON.stringify({url,expectedPlatform:"internetarchive"})});
+}
 async function platformMediaInfo(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const raw=String(body?.url||"").trim();
@@ -589,10 +597,12 @@ async function platformMediaInfo(request,env){
     return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
-  if(body?.openTitleOriginal===true){
-    if(platformEntry.id!=="internetarchive")return json({ok:false,error:"Sumber audio terbuka tidak cocok dengan pilihan."},400);
-    const original=await resolveOpenTitleMedia(parsed.href,{signal:request.signal});
-    if(!original)return json({ok:false,error:"Audio LibriVox asli atau izin publiknya belum dapat dipastikan. Tidak ada unduhan dari sumber lain."},404);
+  if(body?.openTitleOriginal===true&&!isArchiveMediaHost(parsed.hostname))return json({ok:false,error:"Sumber audio terbuka tidak cocok dengan pilihan."},400);
+  if(isArchiveMediaHost(parsed.hostname)){
+    const archive=archiveMediaSource(parsed.href);
+    if(socialRateLimited(request))return json({ok:false,error:"Terlalu banyak pemeriksaan audio Archive. Coba lagi dalam satu menit."},429);
+    const original=archive?await resolveOpenTitleMedia(archive.source,{signal:request.signal}):null;
+    if(!original||(archive.direct&&!sameOpenArchiveAsset(parsed.href,original.mediaUrl)))return json({ok:false,error:"Audio LibriVox asli atau izin publiknya belum dapat dipastikan. Tidak ada unduhan dari sumber lain."},404);
     const proxy=new URL("/api/social-file",request.url);
     proxy.searchParams.set("url",original.mediaUrl);
     proxy.searchParams.set("source",original.sourceUrl);
@@ -1167,7 +1177,7 @@ async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={}){
         const location=response.headers.get("location");
         if(!location){await response.body?.cancel().catch(()=>{});throw new Error("CDN media mengirim pengalihan tanpa alamat tujuan.");}
         const next=safePublicMediaUrl(new URL(location,current).href);
-        if(!next||(options.openArchiveOriginal&&!sameOpenArchiveAsset(next.href,mediaUrl.href))){
+        if(!next||(options.openArchiveOriginal?!sameOpenArchiveAsset(next.href,mediaUrl.href):isArchiveMediaHost(next.hostname))){
           await response.body?.cancel().catch(()=>{});throw new Error("Pengalihan CDN menuju alamat yang tidak aman.");
         }
         await response.body?.cancel().catch(()=>{});
@@ -1232,17 +1242,23 @@ async function socialMediaFile(request){
   if(!["mp4","webm","mov","m4v","avi","3gp","mp3","m4a","aac","opus","ogg","wav","flac"].includes(requestedExt))return json({error:"Ekstensi media tidak didukung."},400);
   const browserRange=request.headers.get("range");
   const rangeToRequest=browserRange||(probe&&probeMode!=="full"?"bytes=0-65535":null);
-  const openArchiveOriginal=u.searchParams.get("openTitleOriginal")==="1";
+  const sourceHost=new URL(source).hostname;
+  const openArchiveOriginal=u.searchParams.get("openTitleOriginal")==="1"||isArchiveMediaHost(sourceHost)||isArchiveMediaHost(mediaUrl.hostname);
   let original=null;
   if(openArchiveOriginal){
-    original=await resolveOpenTitleMedia(source,{signal:request.signal});
-    if(!original||mode!=="audio"||requestedExt!=="mp3"||mediaUrl.href!==original.mediaUrl)
+    const scope=archiveMediaSource(source);
+    const asset=archiveMediaSource(mediaUrl.href);
+    if(!scope||scope.direct||!asset?.direct||scope.source!==asset.source||mode!=="audio"||requestedExt!=="mp3")
+      return json({ok:false,error:"File tidak cocok dengan rekaman LibriVox asli yang diizinkan."},403);
+    if(socialRateLimited(request))return json({ok:false,error:"Terlalu banyak pemeriksaan audio Archive. Coba lagi dalam satu menit."},429);
+    original=await resolveOpenTitleMedia(scope.source,{signal:request.signal,fresh:!probe||probeMode==="full"});
+    if(!original||!sameOpenArchiveAsset(mediaUrl.href,original.mediaUrl))
       return json({ok:false,error:"File tidak cocok dengan rekaman LibriVox asli yang diizinkan."},403);
   }
   const expectedHint=original?.bytes||Math.floor(Number(u.searchParams.get("expected"))||0);
   if(expectedHint<0||expectedHint>500*1024*1024)return json({error:"Ukuran file yang diminta tidak valid."},400);
   let upstream=null,lastError="",lastStatus=0;
-  try{upstream=await fetchSocialUpstream(mediaUrl,source,rangeToRequest,{allowFullFallback:probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1",openArchiveOriginal});}catch(error){lastError=String(error?.message||error).slice(0,420);}
+  try{upstream=await fetchSocialUpstream(original?new URL(original.mediaUrl):mediaUrl,source,rangeToRequest,{allowFullFallback:probe&&probeMode!=="full"&&probeMode!=="1",fastProbe:probeMode==="1",openArchiveOriginal});}catch(error){lastError=String(error?.message||error).slice(0,420);}
   if(!openArchiveOriginal&&(!upstream||![200,206].includes(upstream.status)||!upstream.body)){
     if(upstream?.body)await upstream.body.cancel().catch(()=>{});
     const fallback=new URL("/api/fetch-media",FREE_MEDIA_API);
@@ -1384,6 +1400,13 @@ async function platformBackendRequest(env,path,body,timeout=300000){
 }
 async function proxyPlatform(request,env,path){
   let body;try{body=await request.clone().json()}catch{return json({error:"Body JSON tidak valid."},400)}
+  try{
+    const parsed=new URL(body?.url);
+    if(isArchiveMediaHost(parsed.hostname)){
+      if(path==="/api/info")return platformMediaInfo(requestForArchivePlatformInfo(request,parsed.href),env);
+      return archiveDirectDownload(request,parsed);
+    }
+  }catch{}
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
   if(!platformBackendConfigured(env)){
@@ -3878,11 +3901,19 @@ async function info(request){
     return json({ok:true,title:fileName(final.url,final.ext),filename:fileName(final.url,final.ext),extension:final.ext,type:["mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif"].includes(final.ext)?"audio":"video",size:size||null,mime:response.headers.get("content-type")||null,source:final.url.hostname});
   }catch(e){return json({error:e.message||"Gagal memeriksa file."},502)}
 }
+function archiveDirectDownload(request,parsed){
+  const archive=archiveMediaSource(parsed.href);
+  if(!archive?.direct)return json({ok:false,error:"Periksa sumber LibriVox terlebih dahulu untuk menentukan file yang diizinkan."},403);
+  const url=new URL("/api/social-file",request.url);
+  url.search=new URLSearchParams({source:archive.source,url:parsed.href,mode:"audio",ext:"mp3",filename:fileName(parsed,"mp3")}).toString();
+  return socialMediaFile(new Request(url,{headers:request.headers,signal:request.signal}));
+}
 async function download(request){
   let body;
   if(request.method==="GET")body={url:new URL(request.url).searchParams.get("url")||""};
   else{try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}}
   let parsed;try{parsed=parseMediaUrl(body?.url)}catch(e){return json({error:e.message},400)}
+  if(isArchiveMediaHost(parsed.url.hostname))return archiveDirectDownload(request,parsed.url);
   const range=request.headers.get("range");
   let upstream;
   try{const result=await getUpstream(parsed,"GET",range);upstream=result.response;parsed=result.parsed}

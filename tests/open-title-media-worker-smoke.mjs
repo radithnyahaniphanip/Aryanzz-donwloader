@@ -42,7 +42,7 @@ for(const rate of [192,256,320]){
 
 const originalFetch=globalThis.fetch;
 const calls=[];
-let rejectOriginal=false;
+let rejectOriginal=false, revoked=false;
 globalThis.fetch=async(raw, options={})=>{
   const href=typeof raw==="string"?raw:raw.href||raw.url;
   const url=new URL(href);
@@ -52,7 +52,7 @@ globalThis.fetch=async(raw, options={})=>{
     return Response.json({response:{docs:[{identifier:id}]}});
   }
   if(url.href==="https://archive.org/metadata/"+id){
-    return Response.json(metadata);
+    return Response.json(revoked?{...metadata,metadata:{...metadata.metadata,access_restricted:"true"}}:metadata);
   }
   if(url.href===media){
     if(rejectOriginal)return new Response("source unavailable",{status:403,headers:{"content-type":"text/plain"}});
@@ -104,12 +104,26 @@ try{
   assert.match(file.headers.get("content-disposition"),/^attachment;/);
   assert.equal(file.headers.get("x-aryanzz-media-validation"),"signature-ok");
   assert.deepEqual(Buffer.from(await file.arrayBuffer()),audio);
-  assert.equal(calls.filter(url=>url.includes("/metadata/")).length,1);
+  assert.equal(calls.filter(url=>url.includes("/metadata/")).length,2,"Full transfer freshly checks rights.");
+  assert.equal((await post("/api/platform/info",{url:source})).status,200,"No browser marker is required to apply the rights policy.");
+  const pasted=await call("/api/direct-file?"+new URLSearchParams({url:media}));
+  assert.equal(pasted.status,200);
+  assert.deepEqual(Buffer.from(await pasted.arrayBuffer()),audio,"Explicit authorized pasted file keeps direct download.");
 
   const altered=new URL(download);altered.searchParams.set("url",media.replace(encodeURIComponent(name),"unrelated.mp3"));
+  altered.searchParams.delete("openTitleOriginal");
   const before=calls.length;
   assert.equal((await call(altered)).status,403);
-  assert.equal(calls.length,before,"An unrelated media URL must not even be fetched.");
+  assert.ok(calls.slice(before).every(url=>url.includes("/metadata/")),"An unrelated media URL must not even be fetched.");
+  const unmarked=new URL(download);unmarked.searchParams.delete("openTitleOriginal");
+  const unrelated=new URL(unmarked);unrelated.searchParams.set("source","https://vimeo.com/12345678");
+  const pinned=calls.length;
+  assert.equal((await call(unrelated)).status,403);
+  assert.equal(calls.length,pinned);
+  revoked=true;
+  assert.equal((await call(unmarked)).status,403,"An earlier positive selection never grants a full transfer after revocation.");
+  assert.equal((await call("/api/direct-file?"+new URLSearchParams({url:media}))).status,403,"The generic file entry enforces the same rights.");
+  revoked=false;
   rejectOriginal=true;
   const rejected=await call(download);
   assert.equal(rejected.status,502);

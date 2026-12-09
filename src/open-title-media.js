@@ -134,7 +134,7 @@ export async function searchOpenTitleMedia(query, kind, {fetcher=fetch,signal}={
 
 // Bind a title pick and its later media request to one exact Archive item.
 // The small short-lived cache avoids repeating the official metadata lookup
-// for selection, browser preflight, then the same full download.
+// for selection and short browser preflight. Actual transfers recheck rights.
 const selectedCache = new Map();
 function rememberOriginal(result) {
   if (!result) return;
@@ -144,7 +144,30 @@ function rememberOriginal(result) {
   while(selectedCache.size>32)selectedCache.delete(selectedCache.keys().next().value);
 }
 
-export async function resolveOpenTitleMedia(source, {fetcher=fetch,signal}={}) {
+export function isArchiveMediaHost(hostname) {
+  const host=String(hostname||"").toLowerCase().replace(/\.$/,"");
+  return host==="archive.org"||host.endsWith(".archive.org");
+}
+
+// Match only canonical public Archive /details or /download URLs and documented
+// CDN mirrors. A catalog lookup is required even for a pasted Archive asset.
+export function archiveMediaSource(raw) {
+  try {
+    const url=new URL(raw);
+    if(!isArchiveMediaHost(url.hostname)||url.protocol!=="https:"||url.port||url.username||url.password||url.search||url.hash)return null;
+    const item=url.origin===archiveOrigin?url.pathname.match(/^\/details\/([^/]+)$/):null;
+    const file=item?null:url.pathname.match(/^\/(?:download|(?:\d{1,3}\/)?items)\/([^/]+)\/([^/]+)$/);
+    const id=item?.[1]||file?.[1];
+    if(!id||!safeItem.test(id))return null;
+    if(file){
+      const name=decodeURIComponent(file[2]);
+      if(!safeAudioName.test(name)||name.includes(".."))return null;
+    }
+    return {source:archiveOrigin+"/details/"+id,direct:!!file};
+  }catch{return null;}
+}
+
+export async function resolveOpenTitleMedia(source, {fetcher=fetch,signal,fresh=false}={}) {
   let url;
   try { url=new URL(source); } catch { return null; }
   if(url.origin!==archiveOrigin||url.username||url.password||url.search||url.hash||signal?.aborted)return null;
@@ -153,7 +176,7 @@ export async function resolveOpenTitleMedia(source, {fetcher=fetch,signal}={}) {
   const key=archiveOrigin+"/details/"+id;
   const useCache=fetcher===fetch;
   const cached=useCache?selectedCache.get(key):null;
-  if(cached&&cached.until>Date.now())return {...cached.result};
+  if(!fresh&&cached&&cached.until>Date.now())return {...cached.result};
   if(useCache)selectedCache.delete(key);
   try{
     const timeout=AbortSignal.timeout(4500);
