@@ -14,7 +14,7 @@ for(const via of ["touch","mouse","keyboard"]){
   const pendingListeners=new Map(),b={dataset:{},parentElement:{addEventListener:(k,fn)=>pendingListeners.set(k,fn)}};
   const status={hidden:true,textContent:""};
   const $=id=>id==="downloadTitleMode"?b:id==="aryTitleActivationStatus"?status:null;
-  runInNewContext(markup,{document:{getElementById:$}});
+  runInNewContext(markup,{document:{getElementById:$},window:{addEventListener(){}},setTimeout:()=>1,clearTimeout(){}});
   const click=id=>pendingListeners.get("click")({target:{closest:()=>({id})},pointerType:via});
   click("downloadTitleMode");
   assert.equal(b.dataset.pendingActivation,"true");
@@ -32,6 +32,42 @@ for(const via of ["touch","mouse","keyboard"]){
  }
 }
 console.log("PASS: early title input is consumed once after readiness; later Link/Playlist cancels stale input.");
+
+for(const scenario of ["slow","asset-error-before-click","asset-error-after-click","cancel"]){
+ const events=new Map(),timers=new Map(),controllerNode={},unrelated={};
+ const b={dataset:{},parentElement:{addEventListener:(k,fn)=>events.set(k,fn)}};
+ const status={hidden:true,textContent:""}, input={value:"https://example.test/owned.mp4"}, result={id:"untouched"};
+ const $=id=>({downloadTitleMode:b,aryTitleActivationStatus:status,aryTitleController:controllerNode,url:input,downloadResult:result})[id];
+ let next=0;
+ runInNewContext(markup,{document:{getElementById:$},window:{addEventListener:(k,fn)=>events.set(k,fn)},
+  setTimeout:(fn,delay)=>{assert.equal(delay,8000);timers.set(++next,fn);return next;},clearTimeout:id=>timers.delete(id)});
+ const click=id=>events.get("click")({target:{closest:()=>({id})}});
+ const error=target=>events.get("error")({target});
+ if(scenario==="asset-error-before-click")error(controllerNode);
+ click("downloadTitleMode");
+ click("downloadTitleMode");
+ if(scenario==="slow"){
+  assert.equal(timers.size,1);
+  error(unrelated);assert.equal(status.textContent,"Menyiapkan Cari judul…");
+  timers.get(1)();
+  assert.match(status.textContent,/lebih lama dari biasanya/);
+  let replayed=0;
+  runInNewContext(finish,{b,$,selectTitleMode:()=>{replayed++;}});
+  assert.equal(replayed,1,"Late successful controller still consumes the earlier action once");
+  assert.equal(status.hidden,true);
+ }else if(scenario==="cancel"){
+  click("downloadLinkMode");error(controllerNode);
+  assert.equal(status.hidden,true);assert.equal(status.textContent,"");
+  assert.equal(timers.size,0);assert.equal(b.dataset.pendingActivation,undefined);
+ }else{
+  if(scenario==="asset-error-after-click"){error(unrelated);assert.equal(status.textContent,"Menyiapkan Cari judul…");error(controllerNode);}
+  assert.match(status.textContent,/Cari judul belum bisa dimuat/);
+  assert.equal(timers.size,0);
+ }
+ assert.equal(input.value,"https://example.test/owned.mp4");
+ assert.equal(result.id,"untouched");
+}
+console.log("PASS: bounded notice, exact script failure, unrelated error immunity, late recovery, and untouched media input.");
 
 if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
  // Test-only, offline routing. Supply an existing Playwright installation and Chromium
@@ -82,5 +118,36 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
     console.log("PASS real Chromium delayed-controller "+via);
    }finally{await ctx.close();}
   }
+  const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+  try{
+   const page=await ctx.newPage();
+   let release;
+   const gate=new Promise(resolve=>release=resolve);
+   await ctx.route("**/*",async route=>{
+    const url=new URL(route.request().url());
+    if(url.hostname!=="fixture.aryanzz.test")return route.abort();
+    if(url.pathname==="/v674.js"){await gate;return route.abort("failed");}
+    const file=path.join(assets,url.pathname==="/"?"index.html":url.pathname);
+    if(fs.existsSync(file)&&fs.statSync(file).isFile())return route.fulfill({path:file});
+    return route.fulfill({status:404,contentType:"application/json",body:"{}"});
+   });
+   try{
+    await page.goto("https://fixture.aryanzz.test/",{waitUntil:"commit"});
+    const input=page.locator("#url");
+    const status=page.locator("#aryTitleActivationStatus");
+    await input.fill("https://example.test/owned.mp4");
+    await page.locator("#downloadTitleMode").tap();
+    assert.equal(await status.textContent(),"Menyiapkan Cari judul…");
+    release();
+    await page.getByText("Cari judul belum bisa dimuat.",{exact:false}).waitFor({state:"visible",timeout:5000});
+    assert.equal(await input.inputValue(),"https://example.test/owned.mp4");
+    assert.equal(await page.locator("#downloadTitleMode").getAttribute("aria-selected"),"false");
+    assert.equal(await page.locator("#titleModePanel").isVisible(),false);
+    await page.locator("#downloadLinkMode").tap();
+    assert.equal(await status.isVisible(),false);
+    assert.equal(await input.inputValue(),"https://example.test/owned.mp4");
+    console.log("PASS real Chromium explicit controller failure preserves active link mode and typed input");
+   }finally{release();}
+  }finally{await ctx.close();}
  }finally{await browser.close();}
 }
