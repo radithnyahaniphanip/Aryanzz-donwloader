@@ -10,7 +10,7 @@ This is an isolated build of the repository's own player, not a repack of the Au
 ## Cross-provider playback routing
 
 - Velora keeps a single native Media3 playback engine. Catalogue-only metadata never becomes a playable queue item.
-- Automatic recovery now checks the active native sources in playback-priority order: Audius, Funkwhale, ccMixter, Jamendo (only when configured), Openverse, Internet Archive and Wikimedia Commons.
+- Automatic recovery checks Audius, Funkwhale, ccMixter, Jamendo (only when configured), Openverse, Internet Archive and Wikimedia Commons concurrently within a 25-second budget, while retaining playback-priority order when choosing among verified matches.
 - A replacement must come from a different provider, match the normalized title and artist exactly, and stay within 12 seconds of the original duration when both durations are known.
 - A candidate is accepted only after the existing bounded HTTPS byte-range verifier confirms that the endpoint returns media bytes. No preview, metadata-only row, fuzzy artist substring, different remix/edit, DRM route or external-app handoff is accepted.
 - Apple Music and Shazam rows remain discovery metadata; YouTube Music, SoundCloud, TIDAL and Deezer are not native full-track sources in this build.
