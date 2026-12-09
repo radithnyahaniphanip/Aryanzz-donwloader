@@ -501,7 +501,7 @@ function mountInlinePlayer(container,source,details={}){
    frame.style.cssText="display:block;width:100%;max-width:100%;height:"+embed.height+"px;border:0;border-radius:12px;background:#000";
    stage.append(frame);
    message.textContent=embed.label==="Spotify"
-    ?"Gunakan tombol Play di pemutar Spotify. Durasi dan akses mengikuti akun serta wilayah."
+    ?"Gunakan tombol Play di pemutar resmi Spotify; akses penuh dan durasi mengikuti akun serta wilayah."
     :"Gunakan tombol Play di pemutar resmi "+embed.label+" jika audio tidak mulai otomatis. Ketersediaan mengikuti sumber.";
   }else if(mountPlayer(stage,preview,{...details,platform:details.platform||"Audio asli"})){
    message.textContent="Gunakan kontrol pemutar untuk memulai atau menjeda audio.";
