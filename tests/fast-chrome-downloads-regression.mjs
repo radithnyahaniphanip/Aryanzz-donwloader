@@ -9,7 +9,20 @@ assert.match(worker,/const raceProfiles=async\(requestedRange\)=>[\s\S]*await Pr
  "CDN referer profiles must race instead of waiting through sequential provider failures");
 assert.match(worker,/fastProbe\?5500:11000/,"Provider response timeout must be bounded and parallel");
 assert.match(worker,/body\?\.fast===true\?24000:60000/,"Self-hosted provider must not block the free fallback for 90-120 seconds");
-assert.match(downloader,/check\.extension==="mp4"&&!selected\.videoOnly[\s\S]*canStageExactMp4\(reportedSize,exactHeight\)[\s\S]*Chrome mengunduh stream langsung/);
+const exactSocialStart=downloader.indexOf('if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)');
+const exactSocialEnd=downloader.indexOf('if(mode==="audio"&&requestedAudioFormat!=="mp3")',exactSocialStart);
+assert.ok(exactSocialStart>=0&&exactSocialEnd>exactSocialStart);
+const exactSocial=downloader.slice(exactSocialStart,exactSocialEnd);
+assert.match(downloader,/probeUrl\.searchParams\.delete\("expected"\);\s*probeUrl\.searchParams\.set\("probe","1"\)/,
+ "A cached URL size hint must not become probe evidence");
+assert.match(exactSocial,/const probedSize=check\.rangeSupported\?exactRangeTotal\(check\.contentRange\):reportedSize;/);
+assert.match(exactSocial,/canStageExactMp4\(probedSize,exactHeight\)&&probedSize===reportedSize/,
+ "Stage only a bounded exact quality with a corroborated probe length");
+assert.match(exactSocial,/requireSignature:true,verifyExpectedSize:true,exactHeight/);
+assert.match(exactSocial,/return nativeHandoff\("Tanda awal MP4 terverifikasi\. Chrome mengunduh stream langsung/,
+ "Native fallback promises a verified prefix, not a fully staged file");
+assert.match(downloader,/ARYANZZ tidak dapat melihat progres atau memastikan file tersimpan/,
+ "A browser handoff must not claim that Chrome stored the file");
 const providerDownloadStart=downloader.indexOf("    async function downloadFile(");
 const providerDownloadEnd=downloader.indexOf("\n  function addAudioDiscovery(",providerDownloadStart);
 assert.ok(providerDownloadStart>=0&&providerDownloadEnd>providerDownloadStart,"Locate the provider and original-file download paths");
