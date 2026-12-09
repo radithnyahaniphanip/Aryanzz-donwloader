@@ -18,12 +18,13 @@ const json=(res,value)=>{res.writeHead(200,{"content-type":"application/json"});
 const server=createServer((req,res)=>{
  const u=new URL(req.url,"http://localhost");
  req.resume();
- const media={mode:"video",ext:"mp4",mimeType:"video/mp4",height:1080,width:1920,downloadUrl:origin+"/api/social-file?fixture=authorized",filesize:scenario?.clip.length};
+ const media=[1080,720].map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,width:height===1080?1920:1280,
+  downloadUrl:origin+"/api/social-file?fixture="+height,filesize:height===1080?scenario?.clip.length:wrong.length}));
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
-  return json(res,{ok:true,platform:"tiktok",title,formats:[media],type:"video",duration:2,providerReady:true});
+  return json(res,{ok:true,platform:"tiktok",title,formats:media,type:"video",duration:2,providerReady:true});
  if(u.pathname==="/api/social-file"){
-  const test=scenario, clip=test.clip, n=Math.floor(clip.length/2);
+  const test=scenario, clip=u.searchParams.get("fixture")==="720"?wrong:test.clip,n=Math.floor(clip.length/2);
   if(u.searchParams.get("probe")==="1")
    return json(res,{ok:true,valid:true,mimeType:"video/mp4",extension:"mp4",signature:"valid",bytes:clip.length,rangeSupported:true,contentRange:"bytes 0-63/"+clip.length});
   test.started++;
@@ -84,10 +85,24 @@ try{
     assert.equal(sha(readFileSync(await file.path())),sha(correct));
     assert.equal(downloads.length,1);
     assert.match(await result.locator(".v851-complete-copy").textContent(),/Permintaan simpan diserahkan ke Chrome/);
+    assert.equal(await result.locator("#aryMode").isEnabled(),true);
+    assert.equal(await result.locator("#aryQuality").isEnabled(),true);
+    await result.locator("#aryQuality").selectOption("720");
+    const another=page.waitForEvent("download",{timeout:15000});
+    await result.getByRole("button",{name:"⬇ Unduh lagi",exact:true}).tap();
+    const lower=await another;
+    assert.equal(await lower.failure(),null);
+    assert.equal(sha(readFileSync(await lower.path())),sha(wrong));
+    assert.equal(downloads.length,2,"A deliberately changed quality can be saved from the same result");
    }else{
     await result.getByRole("button",{name:"Coba lagi",exact:true}).waitFor({state:"visible",timeout:12000});
     assert.equal(downloads.length,0,"An invalid full file never gets a browser save request");
     assert.equal(await result.locator(".v851-complete-copy").count(),0);
+    assert.equal(await result.locator("#aryMode").isEnabled(),true);
+    assert.equal(await result.locator("#aryQuality").isEnabled(),true);
+    await result.locator("#aryQuality").selectOption("720");
+    assert.equal(await result.locator("#aryQuality").inputValue(),"720","After a failed exact transfer, another quality is explicitly selectable");
+    assert.equal(downloads.length,0);
    }
    assert.equal(page.url(),origin+"/");
    console.log("PASS Android Chromium "+name+": title → source → exact 1080p, real byte progress, verified native save only");
