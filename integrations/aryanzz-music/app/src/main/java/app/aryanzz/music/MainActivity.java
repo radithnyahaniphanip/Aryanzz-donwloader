@@ -1620,11 +1620,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void setSearchScope(String scope) {
-        boolean switchingOpen = "open".equals(searchScope) != "open".equals(scope);
+        boolean switchingLocal = "local".equals(searchScope) != "local".equals(scope);
         searchScope = scope;
-        if (BuildConfig.VELORA_STANDALONE && switchingOpen
-                && VeloraOpenRecording.optedInMatch(true, searchQuery) != null) {
-            // Standard results and exact/open provider results never substitute for one another.
+        if (BuildConfig.VELORA_STANDALONE && switchingLocal && !searchQuery.isEmpty()) {
+            // Entering device-only cancels outstanding provider work; leaving it refreshes remote sources.
             searchAllSources(searchQuery);
         } else {
             refreshCurrentPagePreservingScroll();
@@ -3570,8 +3569,10 @@ public final class MainActivity extends ComponentActivity {
             String creditedArtist = compactResult ? veloraSearchArtist(track) : track.artist;
             String details = creditedArtist;
             if (!compactResult && track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
-            boolean showOpenAttribution = BuildConfig.VELORA_STANDALONE && "search".equals(page)
-                    && "open".equals(searchScope) && !track.license.isEmpty();
+            VeloraOpenRecording exactCredit = compactResult
+                    ? VeloraOpenRecording.optedInMatch(true, searchQuery) : null;
+            boolean showOpenAttribution = compactResult && !track.license.isEmpty()
+                    && ("open".equals(searchScope) || (exactCredit != null && exactCredit.matches(track)));
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
                     + track.provider + " · " + track.license;
             if (!compactResult && isDiscoveryMetadataTrack(track)) {
@@ -4025,8 +4026,13 @@ public final class MainActivity extends ComponentActivity {
         final int[] completedSources = {0};
         if (BuildConfig.VELORA_STANDALONE) resetVeloraSearchAvailability();
         if ("search".equals(page)) showPage("search");
+        if (BuildConfig.VELORA_STANDALONE && "local".equals(searchScope)) {
+            searchLoading = false;
+            if ("search".equals(page)) refreshCurrentPagePreservingScroll();
+            return;
+        }
         final VeloraOpenRecording openRecording = VeloraOpenRecording.optedInMatch(
-                BuildConfig.VELORA_STANDALONE && "open".equals(searchScope), normalizedQuery);
+                BuildConfig.VELORA_STANDALONE, normalizedQuery);
         if (openRecording != null) {
             searchTasks.add(searchIo.submit(() -> {
                 List<MusicTrack> tracks = new ArrayList<>();
