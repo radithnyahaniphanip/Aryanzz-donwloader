@@ -174,6 +174,29 @@ def input_text(value):
     encoded = value.replace(" ", "%s")
     adb("shell", "input", "text", shlex.quote(encoded), timeout=20)
 
+
+def wait_for_edit_text_value(expected, package_name, timeout=10):
+    expected_value = re.sub(r"\s+", " ", expected).strip().casefold()
+    deadline = time.time() + timeout
+    last_value = ""
+    while time.time() < deadline:
+        root = dump_ui()
+        for node in root.iter("node"):
+            attrs = node.attrib
+            if (attrs.get("class") != "android.widget.EditText"
+                    or attrs.get("package") != package_name):
+                continue
+            last_value = attrs.get("text", "").strip()
+            actual_value = re.sub(r"\s+", " ", last_value).strip().casefold()
+            if actual_value == expected_value:
+                return node
+        time.sleep(0.3)
+    raise RuntimeError(
+        "Android emulator did not enter the search query. Expected "
+        + repr(expected) + "; last EditText value was " + repr(last_value)
+    )
+
+
 def media_session_text():
     return adb("shell", "dumpsys", "media_session", timeout=30)
 
@@ -316,10 +339,15 @@ search_selector = {"exact_description": "Jalankan pencarian musik",
 wait_for_node(**search_selector, timeout=20)
 query_field = wait_for_node(class_name="android.widget.EditText",
                             package_name=APP_PACKAGE, timeout=15)
-tap_node(query_field)
 search_query = re.sub(r"[^A-Za-z0-9 ]+", " ", TRACK_TITLE)
 search_query = re.sub(r"\s+", " ", search_query).strip() or "Audius music"
+tap_node(query_field)
+# Wait for Android to deliver the focus event before injecting text. Without
+# this pause the first input can be dropped by a freshly opened emulator.
+time.sleep(0.6)
 input_text(search_query)
+# Do not confuse a blank-field automation failure with a missing catalogue hit.
+wait_for_edit_text_value(search_query, APP_PACKAGE, timeout=10)
 search_button = wait_for_node(**search_selector, timeout=20)
 tap_node(search_button)
 
