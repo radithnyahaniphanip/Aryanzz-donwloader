@@ -60,29 +60,41 @@ const cut=(start,end)=>{
 };
 const validate=cut("  async function readBrowserChunk(", "  let aryanzzFfmpegPromise");
 const transfer=cut("  async function downloadStreamToBlob(", "  async function downloadSocialRanges(");
-const guards=new Function(validate+";return {canStageExactMp4,inspectExactPreparedMp4};")();
+const progress=downloader.slice(downloader.indexOf("  function updateDownloadProgress("),downloader.indexOf("  function duration("));
+const progressText={},progressMeta={},progressTrack={dataset:{exactPreparation:"true"},classList:{add(){},remove(){}},setAttribute(){}};
+new Function("sampleDownloadRate","formatDownloadSize","formatDownloadRate","formatDownloadEta","bar","text","meta",progress+"updateDownloadProgress(bar,text,meta,{received:5000,total:5000});")(
+ ()=>({rate:1000}),String,String,String,{parentElement:progressTrack,style:{}},progressText,progressMeta);
+assert.match(progressText.textContent,/99%$/,"Last bytes must not claim verified readiness before inspection");
+const guards=new Function(validate+";return {canStageExactMp4,inspectExactPreparedMp4,youtubeExactProbedBytes};")();
 assert.equal(guards.canStageExactMp4(24*1024*1024,1080,2),true);
 assert.equal(guards.canStageExactMp4(24*1024*1024+1,1080,2),false);
 assert.equal(guards.canStageExactMp4(48*1024*1024,1080,4),true);
 assert.equal(guards.canStageExactMp4(48*1024*1024+1,1080,4),false);
 assert.equal(guards.canStageExactMp4(0,1080,4),false);
 assert.equal(guards.canStageExactMp4(5000,0,4),false);
+assert.equal(guards.youtubeExactProbedBytes({status:206,contentRange:"bytes 0-31/5000",totalBytes:5000}),5000);
+assert.equal(guards.youtubeExactProbedBytes({status:206,contentRange:"bytes 3-31/5000",totalBytes:5000}),0);
+assert.equal(guards.youtubeExactProbedBytes({status:206,contentRange:"bytes 0-31/5000",totalBytes:777}),0);
+assert.equal(guards.youtubeExactProbedBytes({status:200,contentLength:5000,totalBytes:5000}),5000);
+assert.equal(guards.youtubeExactProbedBytes({status:200,totalBytes:5000}),0);
 function mp4Box(type,...data){
  const output=Buffer.concat([Buffer.alloc(8),...data]);
  output.writeUInt32BE(output.length);output.write(type,4,4,"ascii");return output;
 }
-function fixture(width,height,handler="vide"){
- const track=Buffer.alloc(84),media=Buffer.alloc(12),movie=Buffer.alloc(20);
+function fixture(width,height,handler="vide",codedHeight=height){
+ const track=Buffer.alloc(84),media=Buffer.alloc(12),movie=Buffer.alloc(20),sample=Buffer.alloc(28),descriptions=Buffer.alloc(8);
+ sample.writeUInt16BE(width,24);sample.writeUInt16BE(codedHeight,26);descriptions.writeUInt32BE(1,4);
  track.writeUInt32BE(width*65536,76);track.writeUInt32BE(height*65536,80);
  movie.writeUInt32BE(1000,12);movie.writeUInt32BE(2000,16);
  media.write(handler,8,4,"ascii");
  return Buffer.concat([mp4Box("ftyp",Buffer.from("isom")),mp4Box("moov",mp4Box("mvhd",movie),
-  mp4Box("trak",mp4Box("tkhd",track),mp4Box("mdia",mp4Box("hdlr",media)))),mp4Box("mdat",Buffer.alloc(1024,0xf7))]);
+  mp4Box("trak",mp4Box("tkhd",track),mp4Box("mdia",mp4Box("hdlr",media),
+   mp4Box("minf",mp4Box("stbl",mp4Box("stsd",descriptions,mp4Box("avc1",sample))))))),mp4Box("mdat",Buffer.alloc(1024,0xf7))]);
 }
 const good=fixture(1920,1080),size=good.length;
 for(const [scenario,body] of Object.entries({good,low:fixture(1280,720),inexact:fixture(1920,1078),
- audio:fixture(1920,1080,"soun"),truncated:good.subarray(0,-8),partial:good,cancel:good})){
- const observed=[],meta={},stage={dataset:{}}, track={hidden:false,classList:{remove(){},add(){}},setAttribute(){},removeAttribute(){}},bar={parentElement:track,style:{}};
+ audio:fixture(1920,1080,"soun"),paddedDisplay:fixture(1920,1080,"vide",720),truncated:good.subarray(0,-8),partial:good,cancel:good})){
+ const observed=[],meta={},stage={dataset:{}}, track={hidden:false,dataset:{},classList:{remove(){},add(){}},setAttribute(){},removeAttribute(){}},bar={parentElement:track,style:{}};
  const active=new AbortController();
  const opts={
   fetch:async()=>{
