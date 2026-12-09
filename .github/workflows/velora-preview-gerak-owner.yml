@@ -63,7 +63,7 @@ jobs:
           grep -Fx 'application-debuggable' "$RUNNER_TEMP/gerak-badging.txt"
           if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/gerak-badging.txt"; then exit 1; fi
           "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/gerak-signer.txt"
-          grep -F 'Signer #1 certificate DN: CN=Android Debug' "$RUNNER_TEMP/gerak-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/gerak-signer.txt"
           mkdir -m 700 velora-artifact
           cp "$apk" velora-artifact/Velora-QA.apk
           sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/gerak.sha256"
@@ -162,7 +162,7 @@ jobs:
           with apk.open('rb') as f:
               digest = hashlib.file_digest(f, 'sha256').hexdigest()
           package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
-          cert_sha, = re.findall(r'^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})
+          cert_sha, = set(re.findall(r'^Signer #1 certificate SHA-256 digest: ([0-9a-f]{64})
           envelope="$transport/velora-gerak.cms"
           openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
           openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
