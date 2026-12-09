@@ -1161,7 +1161,7 @@ const searchResultsUi = main.slice(
 );
 const metadataRouting = main.slice(
   main.indexOf("private void publishSearchResults("),
-  main.indexOf("private int playbackPriority(")
+  main.indexOf("private void publishCatalogResults(")
 );
 const miniPlayerFlow = main.slice(
   main.indexOf("private void updateMiniPlayer("),
@@ -1177,9 +1177,10 @@ assert.ok(metadataRouting.includes("if (!isDisplayableTrack(track)) continue;")
   "Ordinary search must publish only direct-play audio and discard metadata-only provider results.");
 assert.ok(!searchResultsUi.includes("Lihat metadata katalog")
   && !searchResultsUi.includes("Katalog metadata · bukan audio")
-  && !searchResultsUi.includes("metadata saja")
-  && searchResultsUi.includes("addTrackRows(view, displayResults, displayResults.size())"),
-  "The search page must contain playable audio rows only, with no separate metadata catalogue.");
+  && searchResultsUi.includes("addTrackRows(view, displayResults, displayResults.size())")
+  && searchResultsUi.includes("addTrackRows(view, searchMetadataResults, Math.min(80, searchMetadataResults.size()), null, true)")
+  && searchResultsUi.includes("Katalog metadata · Apple Music & YouTube Music"),
+  "The search page must keep direct-play audio and metadata-only catalogue results in separate sections.");
 assert.ok(main.includes("artist.setMaxLines(isDiscoveryMetadataTrack(track) ? 2 : 1)"),
   "Discovery metadata rows must not truncate their source state on narrow screens.");
 assert.ok(miniPlayerFlow.includes("activeItem != null && currentTrack != null")
