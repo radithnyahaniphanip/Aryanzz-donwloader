@@ -28,6 +28,14 @@ public final class MusicSearchRelevanceTest {
         check(MusicSearchRelevance.score("दिल", "दल", "Artist") < 0, "preserve Indic vowel signs");
         check(MusicSearchRelevance.remixCore("Tabola Bale sped up").equals("tabola bale"), "version cue is not part of core");
         check(!MusicSearchRelevance.requestsRemix("pop Indonesia"), "do not fan out remix requests for genre queries");
+        check(MusicSearchRelevance.requestsRemix("DJ"), "single-word DJ search activates broad DJ discovery");
+        check(MusicSearchRelevance.requestsRemix("DJ remix"), "generic DJ remix search activates broad discovery");
+        check(MusicSearchRelevance.score("DJ", "Midnight", "DJ Shadow") >= 0, "broad DJ query matches a DJ artist");
+        check(MusicSearchRelevance.score("DJ remix", "Teh Hijau Remix", "XYZ") >= 0, "generic DJ remix matches an actual remix");
+        check(MusicSearchRelevance.score("DJ remix", "Teh Hijau", "XYZ") < 0, "generic DJ remix does not return an unmodified original");
+        check(MusicSearchRelevance.score("DJ set", "Global Festival Set", "XYZ") >= 0, "broad DJ set matches a set title");
+        check(MusicSearchRelevance.score("K-pop remix", "K-Pop Song Remix", "Fixture artist") >= 0, "international DJ genre search");
+        check(MusicSearchRelevance.score("Afrobeats remix", "Afrobeats Party Remix", "Fixture artist") >= 0, "African remix genre search");
         System.out.println("PASS: title, artist, remix, and unrelated music search matches");
     }
 }
