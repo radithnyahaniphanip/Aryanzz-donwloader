@@ -30,6 +30,11 @@ public final class MusicSearchRelevanceTest {
         check(!MusicSearchRelevance.requestsRemix("pop Indonesia"), "do not fan out remix requests for genre queries");
         check(MusicSearchRelevance.requestsRemix("DJ"), "single-word DJ search activates broad DJ discovery");
         check(MusicSearchRelevance.requestsRemix("DJ remix"), "generic DJ remix search activates broad discovery");
+        check(MusicSearchRelevance.isGenreDiscoveryQuery("K-Pop"), "typed K-pop query activates genre discovery");
+        check(MusicSearchRelevance.isGenreDiscoveryQuery("Bollywood / Hindi"), "typed Bollywood label activates genre discovery");
+        check(MusicSearchRelevance.isGenreDiscoveryQuery("Afrobeats"), "typed Afrobeats query activates genre discovery");
+        check(MusicSearchRelevance.isGenreDiscoveryQuery("Global DJ Set"), "typed global DJ preset activates genre discovery");
+        check(!MusicSearchRelevance.isGenreDiscoveryQuery("Taylor Swift"), "artist searches retain strict relevance");
         check(MusicSearchRelevance.score("DJ", "Midnight", "DJ Shadow") >= 0, "broad DJ query matches a DJ artist");
         check(MusicSearchRelevance.score("DJ remix", "Teh Hijau Remix", "XYZ") >= 0, "generic DJ remix matches an actual remix");
         check(MusicSearchRelevance.score("DJ remix", "Teh Hijau", "XYZ") < 0, "generic DJ remix does not return an unmodified original");
