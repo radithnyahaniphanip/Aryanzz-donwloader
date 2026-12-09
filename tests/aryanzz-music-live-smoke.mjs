@@ -33,7 +33,7 @@ assert.ok(Array.isArray(payload.data), "Audius response must contain a data arra
 assert.ok(payload.data.length > 0, "Audius must return at least one trending track");
 
 function appSearchQuery(title) {
-  return String(title || "").replace(/[^A-Za-z0-9 ]+/g, " ")
+  return String(title || "").replace(/[^\p{L}\p{N} ]+/gu, " ")
     .replace(/\s+/g, " ").trim() || "Audius music";
 }
 
@@ -56,13 +56,17 @@ for (const candidate of payload.data.filter(item =>
     const searchResponse = await requestWithRetry(searchUrl.toString());
     assert.equal(searchResponse.status, 200, "Audius search endpoint must return HTTP 200");
     const searchPayload = await searchResponse.json();
-    const match = (Array.isArray(searchPayload.data) ? searchPayload.data : []).find(item =>
+    const searchResults = Array.isArray(searchPayload.data) ? searchPayload.data : [];
+    const matchIndex = searchResults.findIndex(item =>
       item && String(item.id) === String(candidate.id) &&
       item.is_streamable !== false &&
       item.isStreamable !== false
     );
-    if (match) {
-      selected = { track: match, searchQuery };
+    // The Android app probes only its first 12 Audius candidates for a
+    // verified playable URL. A fixture ranked lower can pass this API test
+    // yet never appear in the app's visible search results.
+    if (matchIndex >= 0 && matchIndex < 12) {
+      selected = { track: searchResults[matchIndex], searchQuery, searchRank: matchIndex + 1 };
       break;
     }
   } catch (error) {
@@ -94,10 +98,12 @@ writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
   title: String(track.title || "Untitled"),
   artist: String(track.user?.name || track.user?.handle || track.artist || "Audius artist"),
   searchQuery,
+  searchRank: selected.searchRank,
   streamUrl: streamUrl.toString()
 }, null, 2) + "\n");
 
 const title = String(track.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80);
 const artist = String(track.user?.name || track.user?.handle || track.artist || "Audius artist").replace(/[\r\n]/g, " ").slice(0, 60);
 console.log("PASS Audius live catalogue, in-app searchable track and stream:", title, "—", artist,
-  "(query:", searchQuery + ", HTTP " + streamResponse.status + ")");
+  "(query:", searchQuery + ", app rank:", selected.searchRank,
+  ", HTTP " + streamResponse.status + ")");
