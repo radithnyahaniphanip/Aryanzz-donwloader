@@ -187,6 +187,7 @@ public final class MainActivity extends ComponentActivity {
     private String openverseSourceFilter = "";
     private String selectedCollectionTitle = "";
     private String libraryFilter = "all";
+    private String libraryGroupParentFilter = "albums";
     private int searchGeneration = 0;
     private View searchResultsAnchor;
     private boolean searchResultsAutoScrolled = false;
@@ -1487,7 +1488,7 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildLibraryPage() {
         LinearLayout view = column();
-        view.addView(serifText("Music", 28, TEXT, true));
+        view.addView(serifText("Pustaka", 28, TEXT, true));
 
         LinearLayout actions = row();
         TextView addMp3 = pill("＋ Tambah musik", accentColor, Color.rgb(25, 21, 18));
@@ -1505,26 +1506,44 @@ public final class MainActivity extends ComponentActivity {
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
 
-        LinearLayout filters = row();
-        TextView all = pill("Semua", "all".equals(libraryFilter) ? accentColor : PANEL,
-                "all".equals(libraryFilter) ? Color.rgb(25, 21, 18) : TEXT);
-        TextView liked = pill("♡ Favorit", "favorites".equals(libraryFilter) ? accentColor : PANEL,
-                "favorites".equals(libraryFilter) ? Color.rgb(25, 21, 18) : TEXT);
-        TextView downloads = pill("↓ Unduhan", "downloads".equals(libraryFilter) ? accentColor : PANEL,
-                "downloads".equals(libraryFilter) ? Color.rgb(25, 21, 18) : TEXT);
-        filters.addView(all, new LinearLayout.LayoutParams(0, dp(41), 1));
-        LinearLayout.LayoutParams likedParams = new LinearLayout.LayoutParams(0, dp(41), 1);
-        likedParams.setMargins(dp(6), 0, 0, 0);
-        filters.addView(liked, likedParams);
-        LinearLayout.LayoutParams downloadsParams = new LinearLayout.LayoutParams(0, dp(41), 1);
-        downloadsParams.setMargins(dp(6), 0, 0, 0);
-        filters.addView(downloads, downloadsParams);
-        LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, -2);
-        filterParams.setMargins(0, 0, 0, dp(14));
-        view.addView(filters, filterParams);
-        all.setOnClickListener(v -> { libraryFilter = "all"; showPage("library"); });
-        liked.setOnClickListener(v -> { libraryFilter = "favorites"; showPage("library"); });
-        downloads.setOnClickListener(v -> { libraryFilter = "downloads"; showPage("library"); });
+        boolean albumDetail = libraryFilter.startsWith("album:");
+        boolean artistDetail = libraryFilter.startsWith("artist:");
+        if (albumDetail || artistDetail) {
+            TextView back = pill(albumDetail ? "← Kembali ke Album" : "← Kembali ke Artis", PANEL, TEXT);
+            back.setBackground(outlined(PANEL, LINE, 15));
+            LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(-1, dp(42));
+            backParams.setMargins(0, 0, 0, dp(12));
+            view.addView(back, backParams);
+            back.setOnClickListener(v -> {
+                libraryFilter = libraryGroupParentFilter;
+                showPage("library");
+            });
+        } else {
+            HorizontalScrollView filterScroll = new HorizontalScrollView(this);
+            filterScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout filters = row();
+            String[][] options = {
+                    {"Lagu", "all"}, {"Album", "albums"}, {"Artis", "artists"},
+                    {"♡ Favorit", "favorites"}, {"↓ Unduhan", "downloads"}
+            };
+            for (String[] option : options) {
+                boolean selected = option[1].equals(libraryFilter);
+                TextView chip = pill(option[0], selected ? accentColor : PANEL,
+                        selected ? Color.rgb(25, 21, 18) : TEXT);
+                if (!selected) chip.setBackground(outlined(PANEL, LINE, 15));
+                LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(41));
+                chipParams.setMargins(0, 0, dp(7), 0);
+                filters.addView(chip, chipParams);
+                chip.setOnClickListener(v -> {
+                    libraryFilter = option[1];
+                    showPage("library");
+                });
+            }
+            filterScroll.addView(filters);
+            LinearLayout.LayoutParams filterParams = new LinearLayout.LayoutParams(-1, dp(45));
+            filterParams.setMargins(0, 0, 0, dp(12));
+            view.addView(filterScroll, filterParams);
+        }
 
         TextView playlistButton = text("♫  Playlist saya   ›", 13, accentColor, true);
         playlistButton.setPadding(dp(2), dp(8), dp(2), dp(12));
@@ -1537,21 +1556,80 @@ public final class MainActivity extends ComponentActivity {
         podcastsButton.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
 
         List<MusicTrack> list = new ArrayList<>();
-        for (MusicTrack t : library) {
-            if (isDisplayableTrack(t)
-                    && ("all".equals(libraryFilter)
-                    || ("favorites".equals(libraryFilter) && favorites.contains(t.key()))
-                    || ("downloads".equals(libraryFilter) && "offline".equals(t.source)))) list.add(t);
+        String selectedAlbum = albumDetail ? libraryFilter.substring("album:".length()) : "";
+        String selectedArtist = artistDetail ? libraryFilter.substring("artist:".length()) : "";
+        for (MusicTrack track : library) {
+            if (!isDisplayableTrack(track)) continue;
+            boolean include = "all".equals(libraryFilter)
+                    || "albums".equals(libraryFilter)
+                    || "artists".equals(libraryFilter)
+                    || ("favorites".equals(libraryFilter) && favorites.contains(track.key()))
+                    || ("downloads".equals(libraryFilter) && "offline".equals(track.source))
+                    || (albumDetail && (track.album == null || track.album.trim().isEmpty()
+                            ? "Single / Tanpa album" : track.album.trim()).equals(selectedAlbum))
+                    || (artistDetail && track.artist.equals(selectedArtist));
+            if (include) list.add(track);
         }
+
         if (list.isEmpty()) {
             String empty = "downloads".equals(libraryFilter) ? "Belum ada unduhan offline."
                     : "favorites".equals(libraryFilter) ? "Belum ada lagu favorit."
+                    : albumDetail ? "Album ini belum memiliki lagu."
+                    : artistDetail ? "Artis ini belum memiliki lagu."
                     : "Pustaka masih kosong.";
             view.addView(emptyCard(empty));
+        } else if ("albums".equals(libraryFilter) || "artists".equals(libraryFilter)) {
+            java.util.Map<String, List<MusicTrack>> groups = new java.util.TreeMap<>();
+            for (MusicTrack track : list) {
+                String key = "albums".equals(libraryFilter)
+                        ? (track.album == null || track.album.trim().isEmpty()
+                                ? "Single / Tanpa album" : track.album.trim())
+                        : track.artist;
+                groups.computeIfAbsent(key, ignored -> new ArrayList<>()).add(track);
+            }
+            addLibraryGroupRows(view, groups, "albums".equals(libraryFilter));
         } else {
             addTrackRows(view, list, list.size());
         }
         return view;
+    }
+
+    private void addLibraryGroupRows(LinearLayout target,
+                                     java.util.Map<String, List<MusicTrack>> groups,
+                                     boolean albums) {
+        for (java.util.Map.Entry<String, List<MusicTrack>> entry : groups.entrySet()) {
+            List<MusicTrack> tracks = entry.getValue();
+            if (tracks == null || tracks.isEmpty()) continue;
+            MusicTrack first = tracks.get(0);
+            LinearLayout card = row();
+            card.setGravity(Gravity.CENTER_VERTICAL);
+            card.setPadding(dp(10), dp(10), dp(12), dp(10));
+            card.setBackground(outlined(PANEL, LINE, 16));
+            ImageView artwork = coverView(58);
+            artwork.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            loadArtwork(artwork, first);
+            card.addView(artwork);
+            LinearLayout meta = column();
+            meta.setPadding(dp(11), 0, dp(5), 0);
+            meta.addView(text(entry.getKey(), 14, TEXT, true));
+            String detail = albums
+                    ? first.artist + " · " + tracks.size() + " lagu"
+                    : tracks.size() + " lagu di pustaka";
+            meta.addView(text(detail, 10, MUTED, false));
+            card.addView(meta, new LinearLayout.LayoutParams(0, -2, 1));
+            card.addView(text("›", 23, MUTED, false));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.setMargins(0, 0, 0, dp(7));
+            target.addView(card, params);
+            card.setContentDescription((albums ? "Album " : "Artis ") + entry.getKey()
+                    + ", " + tracks.size() + " lagu");
+            card.setOnClickListener(v -> {
+                libraryGroupParentFilter = albums ? "albums" : "artists";
+                libraryFilter = (albums ? "album:" : "artist:") + entry.getKey();
+                showPage("library");
+            });
+            installPressFeedback(card);
+        }
     }
 
     private LinearLayout buildHistoryPage() {

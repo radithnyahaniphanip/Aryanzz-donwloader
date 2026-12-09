@@ -797,6 +797,11 @@ assert.ok(service.includes("MEDIA_ITEM_TRANSITION_REASON_AUTO")
   && service.includes("sleepFadeStartVolume * (1f - progress)")
   && service.includes("finishSleepTimer"),
   "Auralys sleep timer must stop after the current track and fade audio before pausing.");
+assert.ok(main.includes('{"Lagu", "all"}, {"Album", "albums"}, {"Artis", "artists"}')
+  && main.includes("addLibraryGroupRows")
+  && main.includes('libraryFilter = (albums ? "album:" : "artist:") + entry.getKey()')
+  && main.includes('private String libraryGroupParentFilter = "albums";'),
+  "Auralys Library must group local tracks by album and artist and open a filtered collection view.");
 assert.ok(main.includes("showVolumeDialog"));
 assert.ok(main.includes("private void showLicenseInfo"));
 assert.ok(updateManager.includes("api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases"));
