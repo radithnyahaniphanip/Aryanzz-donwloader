@@ -120,12 +120,16 @@ if QUIET:
     coords = lambda node: [int(n) for n in re.findall(r"\d+", node.get("bounds", ""))]
     qx, qy, qr, qb = coords(query)
     mx, my, mr, mb = coords(mic)
-    assert mx >= qr and max(qy, my) < min(qb, mb), "Microphone must share the search field row"
+    nav = next(n for n in tree.iter("node") if n.get("content-desc") == "Cari")
+    nx, ny, nr, nb = coords(nav)
+    assert my >= qb and mb <= ny and mx > qr / 2, "Microphone must be docked below the field and above nav"
+    assert len([n for n in tree.iter("node") if n.get("content-desc") ==
+                "Kenali lagu menggunakan mikrofon"]) == 1, "Only one Search mic button allowed"
     tap(mic)
     by("text", "Kenali lagu dari suara sekitar")
     adb("shell", "input", "keyevent", "4")
     query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "return from recognition consent")
-    print("PASS quiet Search mic is icon-only, inline, and opens original consent; no audio captured", flush=True)
+    print("PASS quiet Search mic is a single icon above navigation and opens original consent; no audio captured", flush=True)
 tap(query)
 find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
 adb("shell", "input", "text", QUERY.replace(" ", "%s"))
