@@ -28,6 +28,7 @@ elif CASE == "samba":
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
+FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
 
 def adb(*args, payload=None, timeout=25):
     return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
@@ -108,9 +109,26 @@ def check_playing():
     raise AssertionError("Exact authorized recording had no advancing app MediaSession playback")
 
 adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
+if FIRST_RUN:
+    assert b"Success" in adb("shell", "pm", "clear", APP), "Clean-install state not reset"
 adb("shell", "am", "force-stop", APP)
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
-tap(by("content-desc", "Cari")[0])
+if FIRST_RUN:
+    starter, home = by("content-desc", f"Cari rekaman: {TITLE}")
+    visible_text = [n.get("text") for n in home.iter("node")]
+    assert "Mulai dengarkan" in visible_text
+    assert not any(s in visible_text for s in ("Liked Music", "Playlist kamu",
+                                                "Putar atau tambahkan lagu untuk mengisi Speed dial.",
+                                                "Memuat lagu populer…", "Memuat chart Indonesia…")
+                  )
+    assert any(n.get("content-desc") == "Cari genre Santai" for n in home.iter("node"))
+    tap(by("content-desc", "Cari")[0])
+    by("content-desc", "Cari genre Santai")
+    by("content-desc", "Cari genre Semangat")
+    tap(by("content-desc", "Beranda")[0])
+    tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
+else:
+    tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
 if QUIET:
     mic, tree = by("content-desc", "Kenali lagu menggunakan mikrofon")
@@ -131,17 +149,28 @@ if QUIET:
     adb("shell", "input", "keyevent", "4")
     query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "return from recognition consent")
     print("PASS quiet Search mic is a single icon above navigation and opens original consent; no audio captured", flush=True)
-tap(query)
-find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
-adb("shell", "input", "text", QUERY.replace(" ", "%s"))
-find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
-     "exact typed recording title or curated alias")
-tap(by("content-desc", "Jalankan pencarian musik")[0])
-if ORDINARY:
+if FIRST_RUN:
+    assert query.get("text") == TITLE, "Starter must prefill native Cari"
+    filter_button, tree = by("content-desc", "Buka filter genre dan remix")
+    coords = lambda n: list(map(int, re.findall(r"\d+", n.get("bounds", ""))))
+    qx, qy, qr, qb = coords(query)
+    fx, fy, fr, fb = coords(filter_button)
+    assert filter_button.get("class") == "android.widget.ImageButton" and fx >= qr and qy <= fy < qb
+    assert not any(n.get("content-desc", "").startswith("Cakupan pencarian: ") for n in tree.iter("node"))
+    assert not any((n.get("text") or "").startswith("Memeriksa sumber audio") for n in tree.iter("node"))
+    print("PASS clean-install Home routes to native Cari with one inline Filter and no placeholder stack", flush=True)
+else:
+    tap(query)
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
+    adb("shell", "input", "text", QUERY.replace(" ", "%s"))
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
+         "exact typed recording title or curated alias")
+    tap(by("content-desc", "Jalankan pencarian musik")[0])
+if ORDINARY and not FIRST_RUN:
     all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
     assert all_tab.get("selected") == "true", "Exact matches must use default Search"
     assert not any(n.get("content-desc") == SCOPE for n in tree.iter("node")), "No open filter click allowed"
-else:
+elif not ORDINARY:
     if QUIET:
         _, tree = by("content-desc", "Buka filter genre dan remix")
         assert not any(n.get("content-desc") == SCOPE or n.get("text") ==
@@ -174,9 +203,15 @@ assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
 if ORDINARY:
     assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track"
     print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
+    if FIRST_RUN:
+        tap(by("content-desc", "Buka filter genre dan remix")[0])
+        default_scope, _ = by("content-desc", "Cakupan pencarian: Semua")
+        assert default_scope.get("selected") == "true", "Ordinary native result must come from the default scope"
     tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
     _, local_view = by("text", "Tidak ada lagu tersimpan yang cocok.")
     assert not any(exact_licensed_row(n) for n in local_view.iter("node")), "Remote result leaked into offline scope"
+    if FIRST_RUN:
+        tap(by("content-desc", "Buka filter genre dan remix")[0])
     tap(by("content-desc", "Cakupan pencarian: Online")[0])
     result, view = find(exact_licensed_row, "exact licensed track reloaded via ordinary Online", timeout=60)
     assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate online track"
