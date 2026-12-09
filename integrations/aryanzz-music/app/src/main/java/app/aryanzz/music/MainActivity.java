@@ -191,6 +191,8 @@ public final class MainActivity extends ComponentActivity {
     private String libraryFilter = "all";
     private String libraryGroupParentFilter = "albums";
     private int searchGeneration = 0;
+    private String searchScope = "all";
+    private boolean searchDiscoveryMode = false;
     private View searchResultsAnchor;
     private boolean searchResultsAutoScrolled = false;
     private boolean trendingLoadComplete = false;
@@ -1242,8 +1244,6 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildSearchPage() {
         LinearLayout view = column();
-        view.addView(serifText("Cari", 28, TEXT, true));
-
         LinearLayout searchRow = row();
         EditText query = field("Cari lagu atau artis…");
         query.setSingleLine(true);
@@ -1329,7 +1329,10 @@ public final class MainActivity extends ComponentActivity {
                     LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, dp(40));
                     chipParams.setMargins(0, 0, dp(7), 0);
                     recentSearchRow.addView(chip, chipParams);
-                    chip.setOnClickListener(v -> searchPreset(recentQuery));
+                    chip.setOnClickListener(v -> {
+                        searchQuery = recentQuery;
+                        searchAllSources(searchQuery);
+                    });
                 }
                 recentSearchScroll.addView(recentSearchRow);
                 LinearLayout.LayoutParams recentParams = new LinearLayout.LayoutParams(-1, dp(44));
@@ -1339,30 +1342,60 @@ public final class MainActivity extends ComponentActivity {
             view.addView(emptyCard("Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
-        List<MusicTrack> localMatches = filterLocal(searchQuery);
+        addSearchScope(view);
+        List<MusicTrack> localMatches = "online".equals(searchScope)
+                ? Collections.emptyList() : filterLocal(searchQuery);
         List<MusicTrack> displayResults = new ArrayList<>();
         Set<String> displayedKeys = new HashSet<>();
-        for (MusicTrack track : localMatches) {
-            if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
-        }
-        for (MusicTrack track : searchResults) {
-            if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
+        for (MusicTrack track : localMatches) displayedKeys.add(track.key());
+        if (!"local".equals(searchScope)) {
+            for (MusicTrack track : searchResults) {
+                if (isDisplayableTrack(track) && displayedKeys.add(track.key())) displayResults.add(track);
+            }
         }
 
         TextView onlineHeading = serifText("Audio yang bisa diputar di Auralys", 19, TEXT, true);
         searchResultsAnchor = onlineHeading;
-        onlineHeading.setPadding(0, dp(20), 0, dp(2));
+        onlineHeading.setPadding(0, dp(16), 0, dp(2));
         view.addView(onlineHeading);
-        if (displayResults.isEmpty()) {
-            String message = searchLoading
-                    ? "Mencari audio yang dapat diputar langsung di Auralys…"
-                    : "Belum ditemukan audio langsung yang dapat diputar. Coba judul, artis, atau kata kunci versi DJ/remix lain.";
-            view.addView(emptyCard(message));
-        } else {
+        view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
+        if (!localMatches.isEmpty()) {
+            addSection(view, "Di perangkat", "", null);
+            addTrackRows(view, localMatches, localMatches.size());
+        }
+        if (!displayResults.isEmpty()) {
+            addSection(view, searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
+        }
+        if (localMatches.isEmpty() && displayResults.isEmpty()) {
+            String message = "local".equals(searchScope)
+                    ? "Tidak ada lagu tersimpan yang cocok."
+                    : searchLoading ? "Mencari audio yang dapat diputar langsung…"
+                    : "Tidak ada audio yang cocok dan bisa diputar. Coba judul lengkap atau nama artis.";
+            view.addView(emptyCard(message));
         }
 
         return view;
+    }
+
+    private void addSearchScope(LinearLayout target) {
+        LinearLayout filters = row();
+        String[][] options = {{"Semua", "all"}, {"Di perangkat", "local"}, {"Online", "online"}};
+        for (String[] option : options) {
+            boolean selected = option[1].equals(searchScope);
+            TextView tab = pill(option[0], selected ? accentColor : PANEL,
+                    selected ? Color.rgb(25, 21, 18) : TEXT);
+            tab.setSelected(selected);
+            tab.setContentDescription("Cakupan pencarian: " + option[0]);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, dp(40), 1);
+            params.setMargins(0, 0, dp(6), 0);
+            filters.addView(tab, params);
+            tab.setOnClickListener(v -> {
+                searchScope = option[1];
+                refreshCurrentPagePreservingScroll();
+            });
+        }
+        target.addView(filters, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void addSearchGenreChips(LinearLayout target) {
@@ -1449,8 +1482,8 @@ public final class MainActivity extends ComponentActivity {
         if (query == null || query.trim().isEmpty()) return;
         searchQuery = query.trim();
         openverseSourceFilter = "";
-        showPage("search");
-        searchAllSources(searchQuery);
+        searchAllSources(searchQuery, true);
+        if (!"search".equals(page)) showPage("search");
     }
 
     private void addOpenverseSourceFilters(LinearLayout target) {
@@ -3178,11 +3211,13 @@ public final class MainActivity extends ComponentActivity {
 
     private List<MusicTrack> filterLocal(String query) {
         List<MusicTrack> result = new ArrayList<>();
-        String q = query == null ? "" : query.toLowerCase(Locale.ROOT);
         for (MusicTrack t : library) {
-            if (!isDisplayableTrack(t)) continue;
-            if (q.isEmpty() || (t.title + " " + t.artist).toLowerCase(Locale.ROOT).contains(q)) result.add(t);
+            if (!isDisplayableTrack(t) || !("local".equals(t.source) || "offline".equals(t.source))) continue;
+            if (MusicSearchRelevance.score(query, t.title, t.artist) >= 0) result.add(t);
         }
+        result.sort((a, b) -> Integer.compare(
+                MusicSearchRelevance.score(query, b.title, b.artist),
+                MusicSearchRelevance.score(query, a.title, a.artist)));
         return result;
     }
 
@@ -3522,8 +3557,13 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void searchAllSources(String query) {
+        searchAllSources(query, false);
+    }
+
+    private void searchAllSources(String query, boolean discoveryMode) {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
+        searchDiscoveryMode = discoveryMode;
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
@@ -3547,59 +3587,57 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchAudius(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Audius search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchOpenverse(normalizedQuery, sourceFilter)); }
             catch (Exception error) { Log.w(TAG, "Openverse audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchInternetArchive(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Internet Archive licensed audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchWikimedia(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Wikimedia Commons audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchFunkwhale(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Funkwhale audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchCcMixter(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "ccMixter audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchJamendo(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Jamendo audio search failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
             try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(normalizedQuery)); }
             catch (Exception error) { Log.w(TAG, "Related DJ/remix discovery failed.", error); }
-            publishSearchResults(requestId, tracks, completedSources);
+            publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources);
         }));
     }
 
-    private void publishSearchResults(int requestId, List<MusicTrack> tracks,
-                                       int[] completedSources) {
-        publishSearchResults(requestId, tracks, Collections.emptyList(), completedSources);
-    }
-
-    private void publishSearchResults(int requestId, List<MusicTrack> tracks,
-                                       List<MusicCollection> collections, int[] completedSources) {
+    private void publishSearchResults(int requestId, String query, boolean discoveryMode,
+                                      List<MusicTrack> tracks, int[] completedSources) {
+        if (!discoveryMode) tracks.removeIf(track -> track == null
+                || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
+        List<MusicCollection> collections = Collections.emptyList();
         List<MusicTrack> verifiedTracks = MusicAudioUrlVerifier.filterVerified(tracks);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
@@ -3632,8 +3670,14 @@ public final class MainActivity extends ComponentActivity {
                     if (!exists) collectionResults.add(collection);
                 }
             }
-            Collections.sort(searchResults, (left, right) ->
-                    Integer.compare(playbackPriority(left), playbackPriority(right)));
+            Collections.sort(searchResults, (left, right) -> {
+                if (!discoveryMode) {
+                    int byMatch = Integer.compare(MusicSearchRelevance.score(query, right.title, right.artist),
+                            MusicSearchRelevance.score(query, left.title, left.artist));
+                    if (byMatch != 0) return byMatch;
+                }
+                return Integer.compare(playbackPriority(left), playbackPriority(right));
+            });
             completedSources[0]++;
             if (completedSources[0] >= 8) {
                 searchLoading = false;
