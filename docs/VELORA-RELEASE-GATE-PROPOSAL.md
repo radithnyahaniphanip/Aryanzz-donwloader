@@ -26,3 +26,20 @@ Before any publication, record the last validated version and signing identity, 
 `.github/workflows/velora-release-preflight.yml` is proposed as read-only, manually triggered metadata validation. Its inputs are the proposed durable app ID, distribution channel, candidate and previous Android version codes, and a **public certificate SHA-256 fingerprint**. Never provide a private key. Passing this audit checks format and consistency only: it does not establish package availability, certificate ownership, actual signing, provider entitlements or successful release QA. It never invokes Gradle, emits an APK, creates an Android installation, or uploads/publishes an artifact.
 
 Run the pure regression suite with `node integrations/aryanzz-music/scripts/velora-release-preflight-test.mjs`. Existing Preview builds and legacy QA remain unchanged. The protected signing/build-only workflow must be reviewed separately after the owner confirms the durable ID, authorized destination, and secure signing path; until then the release variant stays off.
+
+
+## Unsigned build-only candidate draft
+
+The separate `velora-unsigned-candidate.yml` workflow is default-off. Pull requests run synthetic verifier tests and list Gradle tasks, **not** a release assembly. A candidate assembly can only be manually dispatched on the default branch after the owner configures the reviewed workflow gate and protected Environment. Do not configure those controls merely to test this draft. No APK or release is uploaded by the workflow; only the unsigned candidate's public verification metadata is printed.
+
+The unsigned Gradle opt-in is separate from all installation Preview builds. The proposed durable ID is `app.aryanzz.velora.music`; releases are disabled in ordinary standalone builds, a candidate cannot be combined with Preview switches, and its debug build and signing are unavailable. It ignores the legacy signing configuration and does not request the legacy APK installer permission.
+
+For an authorized owner-controlled local build after approving the package ID, choose an explicit version code higher than the previous **signed** version and an explicit version name, then in `integrations/aryanzz-music`:
+
+```sh
+gradle --no-daemon :app:assembleRelease -PveloraStandalone=true \
+  -PveloraUnsignedReleaseCandidate=true \
+  -PveloraCandidateVersionCode=42 -PveloraCandidateVersionName=1.0.0
+```
+
+The unsigned APK is **not installable**. The verifier checks package, version, build type, install permission, absence of signature blocks, and SHA-256. It does not confer ownership of an application ID or prove that a later signed artifact has the same content. Before privately sharing an installable final APK in ChatGPT, the owner must approve that durable ID and securely sign with the protected owner-controlled signer outside this workflow. Then validate the signed file's package and pinned certificate, distribution approvals, authentic Android behavior, and update/data retention. No requirement to publish to Play or a public website; private APK delivery is the intended channel.
