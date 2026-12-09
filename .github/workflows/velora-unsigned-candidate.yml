@@ -1,6 +1,11 @@
 name: Velora unsigned candidate (build only)
 
 on:
+  pull_request:
+    paths:
+      - 'integrations/aryanzz-music/app/build.gradle'
+      - 'integrations/aryanzz-music/scripts/*velora_unsigned_candidate.py'
+      - '.github/workflows/velora-unsigned-candidate.yml'
   workflow_dispatch:
     inputs:
       candidate_version_code:
@@ -20,9 +25,52 @@ permissions:
   contents: read
 
 jobs:
+  unsigned-contract:
+    if: ${{ github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Verify synthetic unsigned APK test cases
+        working-directory: integrations/aryanzz-music/scripts
+        run: python3 -B -m unittest test_velora_unsigned_candidate
+      - name: Confirm release task is off by default and debug cannot be used for the candidate
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          gradle --no-daemon :app:tasks --all -PveloraStandalone=true > "$RUNNER_TEMP/velora-default-tasks.txt"
+          grep -q '^assembleDebug\b' "$RUNNER_TEMP/velora-default-tasks.txt"
+          if grep -q '^assembleRelease\b' "$RUNNER_TEMP/velora-default-tasks.txt"; then
+            echo "Velora release must be off by default."
+            exit 1
+          fi
+          gradle --no-daemon :app:tasks --all -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
+            -PveloraCandidateVersionCode=1 -PveloraCandidateVersionName=1.0.0 > "$RUNNER_TEMP/velora-candidate-tasks.txt"
+          grep -q '^assembleRelease\b' "$RUNNER_TEMP/velora-candidate-tasks.txt"
+          if grep -q '^assembleDebug\b' "$RUNNER_TEMP/velora-candidate-tasks.txt"; then
+            echo "The candidate must not expose the debug target."
+            exit 1
+          fi
+          if gradle --no-daemon :app:tasks --all -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
+              -PveloraPreview=true -PveloraCandidateVersionCode=1 -PveloraCandidateVersionName=1.0.0 \
+              > "$RUNNER_TEMP/velora-conflicting-tasks.txt" 2>&1; then
+            echo "Candidate and Preview must be mutually exclusive."
+            exit 1
+          fi
+          grep -q 'requires standalone mode without either Preview' "$RUNNER_TEMP/velora-conflicting-tasks.txt"
+
   build-unsigned:
     # Unconfigured by default. The owner must review repository and environment protection first.
-    if: ${{ github.ref_name == github.event.repository.default_branch && vars.VELORA_UNSIGNED_BUILD_REVIEWED == 'true' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref_name == github.event.repository.default_branch && vars.VELORA_UNSIGNED_BUILD_REVIEWED == 'true' }}
     environment: velora-unsigned-build-reviewed
     runs-on: ubuntu-24.04
     timeout-minutes: 15
