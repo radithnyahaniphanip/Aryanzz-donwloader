@@ -25,11 +25,12 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * YouTube Music metadata-only discovery adapter for Auralys.
+ * Best-effort YouTube Music metadata-only discovery adapter.
  *
- * Search and browse metadata are best-effort. This class never creates a
- * playable stream, opens a provider player, or extracts audio. YouTube Music
- * results are not inserted into the native Media3 playback queue.
+ * The Innertube web endpoint is not a public or stable API and may change or
+ * throttle requests. This class never creates a playable stream, opens a
+ * provider player, or extracts audio. Results require a separate official
+ * embedded-player handoff and never enter the native Media3 audio queue.
  */
 public final class YouTubeMusicSource {
     private static final String ORIGIN = "https://music.youtube.com";
