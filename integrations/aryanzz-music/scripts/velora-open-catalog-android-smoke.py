@@ -117,8 +117,11 @@ if FIRST_RUN:
     starter, home = by("content-desc", f"Cari rekaman: {TITLE}")
     visible_text = [n.get("text") for n in home.iter("node")]
     assert "Mulai dengarkan" in visible_text
-    assert not any(s in visible_text for s in ("Liked Music", "Speed dial", "Playlist kamu",
-                                                "Memuat lagu populer…", "Memuat chart Indonesia…"))
+    assert not any(s in visible_text for s in ("Liked Music", "Playlist kamu",
+                                                "Putar atau tambahkan lagu untuk mengisi Speed dial.",
+                                                "Memuat lagu populer…", "Memuat chart Indonesia…")
+                  )
+    assert any(n.get("content-desc") == "Cari genre Santai" for n in home.iter("node"))
     tap(starter)
 else:
     tap(by("content-desc", "Cari")[0])

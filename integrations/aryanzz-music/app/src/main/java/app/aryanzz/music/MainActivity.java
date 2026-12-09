@@ -1196,22 +1196,27 @@ public final class MainActivity extends ComponentActivity {
 
     private void addVeloraHomeMoods(LinearLayout target) {
         addSection(target, "Mood & Genre", "Jelajahi", () -> showPage("browse"));
-        HorizontalScrollView scroller = new HorizontalScrollView(this);
-        scroller.setHorizontalScrollBarEnabled(false);
-        LinearLayout strip = row();
-        for (String mood : new String[]{"Santai", "Semangat", "Galau", "Pop", "Dangdut", "DJ & Remix"}) {
-            TextView chip = pill(mood, PANEL_ALT, accentColor);
-            chip.setGravity(Gravity.CENTER);
-            chip.setContentDescription("Cari genre " + mood);
-            chip.setFocusable(true);
-            chip.setOnClickListener(v -> searchPreset(mood));
-            installPressFeedback(chip);
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(44));
-            params.setMargins(0, 0, dp(7), 0);
-            strip.addView(chip, params);
+        String[] moods = {"Santai", "Semangat", "Galau", "Pop Indonesia", "Dangdut", "DJ & Remix"};
+        int[] backgrounds = {Color.rgb(41, 91, 99), Color.rgb(133, 64, 49),
+                Color.rgb(92, 65, 112), Color.rgb(137, 52, 78),
+                Color.rgb(115, 72, 43), Color.rgb(47, 76, 123)};
+        for (int i = 0; i < moods.length; i += 2) {
+            LinearLayout tiles = row();
+            for (int j = i; j < i + 2; j++) {
+                String mood = moods[j];
+                TextView tile = pill(mood, backgrounds[j], Color.WHITE);
+                tile.setGravity(Gravity.CENTER_VERTICAL);
+                tile.setTextSize(14);
+                tile.setContentDescription("Cari genre " + mood);
+                tile.setFocusable(true);
+                tile.setOnClickListener(v -> searchPreset(mood));
+                installPressFeedback(tile);
+                LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(0, dp(55), 1f);
+                size.setMargins(0, 0, j == i ? dp(8) : 0, dp(8));
+                tiles.addView(tile, size);
+            }
+            target.addView(tiles, new LinearLayout.LayoutParams(-1, -2));
         }
-        scroller.addView(strip);
-        target.addView(scroller);
     }
 
     private LinearLayout buildBrowsePage() {
