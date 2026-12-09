@@ -11,8 +11,8 @@ permissions:
   actions: read
 
 env:
-  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'app.aryanzz.velora.preview.next' || startsWith(github.head_ref, 'feat/velora-combined-') && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
-  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'Velora Preview Baru' || startsWith(github.head_ref, 'feat/velora-combined-') && 'Velora Preview' || 'Velora' }}
+  VELORA_QA_PACKAGE: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'app.aryanzz.velora.preview.next' || (startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-worldwide-')) && 'app.aryanzz.velora.preview' || 'app.aryanzz.velora' }}
+  VELORA_QA_LABEL: ${{ startsWith(github.head_ref, 'feat/velora-combined-next-') && 'Velora Preview Baru' || (startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-worldwide-')) && 'Velora Preview' || 'Velora' }}
 
 jobs:
   standalone-apk:
@@ -81,7 +81,7 @@ jobs:
           if-no-files-found: error
 
   lyrics-emulator:
-    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-')
+    if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-') || startsWith(github.head_ref, 'feat/velora-worldwide-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 26
@@ -131,7 +131,7 @@ jobs:
             fi
 
   open-catalog-emulator:
-    if: startsWith(github.head_ref, 'feat/velora-combined-next-open-catalog-')
+    if: startsWith(github.head_ref, 'feat/velora-combined-next-open-catalog-') || startsWith(github.head_ref, 'feat/velora-worldwide-')
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20
