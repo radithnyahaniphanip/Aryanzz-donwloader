@@ -20,20 +20,20 @@ def read_ui():
     return E.fromstring(adb("shell", "cat", DUMP))
 
 
-def find(label, checked=None):
+def find(label, checked=None, selected=None):
     failure = "no layout"
     for _ in range(6):
         try:
             tree = read_ui()
             visible = [n for n in tree.iter("node") if (n.get("text") or "").casefold() == label.casefold() or (n.get("content-desc") or "").casefold() == label.casefold()]
             for node in visible:
-                if checked is None or node.get("checked") == checked:
+                if (checked is None or node.get("checked") == checked) and (selected is None or node.get("selected") == selected):
                     return node
             failure = "visible labels: " + str([n.get("text") for n in tree.iter("node") if n.get("text")][:30])
         except (RuntimeError, subprocess.SubprocessError, E.ParseError) as exc:
             failure = str(exc)
         time.sleep(0.5)
-    raise AssertionError(f"Missing {label!r}, expected checked={checked!r}; {failure}")
+    raise AssertionError(f"Missing {label!r}, expected checked={checked!r}, selected={selected!r}; {failure}")
 
 
 def tap(label, checked=None):
@@ -53,6 +53,7 @@ tap("Jelajahi")
 find("Charts · rilisan baru · mood & genre")
 tap("Pengaturan")
 find("Pengaturan Velora")
+find("Jelajahi", selected="true")
 tap("Pemutaran. Audio, keheningan, dan timer tidur")
 find("Kembali ke pengaturan. Semua kategori")
 tap("Lewati keheningan. Nonaktif · pemutaran normal")
