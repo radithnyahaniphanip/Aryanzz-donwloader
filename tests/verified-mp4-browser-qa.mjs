@@ -73,7 +73,10 @@ try{
    }catch(error){
     throw new Error("No visible byte progress: "+JSON.stringify({seen,started:scenario.started,ui:await result.innerText()}),{cause:error});
    }
-   assert.match(await progress.textContent(),/50%/);
+   const liveProgress=await progress.textContent();
+   const visiblePercent=Number(liveProgress.match(/Total (\d+)%/)?.[1]);
+   // Chromium can split the first server half into much smaller reads.
+   assert.ok(visiblePercent>0&&visiblePercent<=50,"Real browser progress stays within sent bytes: "+liveProgress);
    assert.equal(scenario.started,1,"Only one live fixture byte request during preparation");
    assert.equal(downloads.length,0,"No Chrome download before complete transfer and exact validation");
    const pending=name==="valid"?page.waitForEvent("download",{timeout:15000}):null;
