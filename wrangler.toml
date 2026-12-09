@@ -68,6 +68,8 @@ ARYANZZ_APK_BUILD_URL = "https://aryanzz-apk-builder-production.up.railway.app"
 # Login and ID registration use the owner's requested simple flow without a CAPTCHA gate.
 # Server-side rate limits, device protection and password hashing remain active.
 AUTH_LOGIN_CAPTCHA_ENABLED = "true"
+# Public self-service signup is enabled; D1 stores each activated account.
+AUTH_PUBLIC_ACCOUNTS_ENABLED = "true"
 # Keep the public Turnstile widget key available for any non-login challenge flow.
 AUTH_TURNSTILE_SITE_KEY = "0x4AAAAAAF3YBaqlVpejw9CO"
 # Explicitly restore fixed, idempotent schema via the already-bound D1 Worker.
