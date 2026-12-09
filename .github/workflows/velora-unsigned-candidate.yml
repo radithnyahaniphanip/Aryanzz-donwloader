@@ -48,15 +48,15 @@ jobs:
         run: |
           set -euo pipefail
           gradle --no-daemon :app:tasks --all -PveloraStandalone=true > "$RUNNER_TEMP/velora-default-tasks.txt"
-          grep -q '^assembleDebug\b' "$RUNNER_TEMP/velora-default-tasks.txt"
-          if grep -q '^assembleRelease\b' "$RUNNER_TEMP/velora-default-tasks.txt"; then
+          grep -q '^packageDebug\b' "$RUNNER_TEMP/velora-default-tasks.txt"
+          if grep -q '^packageRelease\b' "$RUNNER_TEMP/velora-default-tasks.txt"; then
             echo "Velora release must be off by default."
             exit 1
           fi
           gradle --no-daemon :app:tasks --all -PveloraStandalone=true -PveloraUnsignedReleaseCandidate=true \
             -PveloraCandidateVersionCode=1 -PveloraCandidateVersionName=1.0.0 > "$RUNNER_TEMP/velora-candidate-tasks.txt"
-          grep -q '^assembleRelease\b' "$RUNNER_TEMP/velora-candidate-tasks.txt"
-          if grep -q '^assembleDebug\b' "$RUNNER_TEMP/velora-candidate-tasks.txt"; then
+          grep -q '^packageRelease\b' "$RUNNER_TEMP/velora-candidate-tasks.txt"
+          if grep -q '^packageDebug\b' "$RUNNER_TEMP/velora-candidate-tasks.txt"; then
             echo "The candidate must not expose the debug target."
             exit 1
           fi
