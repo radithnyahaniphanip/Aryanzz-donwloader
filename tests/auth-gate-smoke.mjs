@@ -30,4 +30,34 @@ assert.ok(client.includes("registrationReady")&&client.includes("missingRegistra
 assert.ok(client.includes('window.aryanzzIsDeveloper = isDeveloper'),"Developer UI state must use the existing protected account ID");
 assert.ok(html.includes('id="aryLoginCaptcha"')&&!html.includes('id="aryAuthCaptcha"'),"Login has a dedicated lazy widget, not an old global CAPTCHA");
 assert.ok(!html.includes('id="aryRecoveryCodeDisplay"')&&!html.includes('id="aryResetRecoveryCode"'),"Recovery Code UI must remain absent");
+
+const registrationCode=client.slice(client.indexOf("  function registrationUnavailableMessage"),client.indexOf("  function startOtpResendCooldown"));
+const registerHandler=client.slice(client.indexOf("  async function register(event)"),client.indexOf("  async function verifyRegister(event)"));
+function signupHarness(config, step="aryRegisterForm") {
+  const nodes=new Map(["aryAuthModeHint","aryRegAssignedIdWrap","aryRegisterSubmit"].map(key=>[key,{style:{}}]));
+  let notice="", requests=0;
+  const gate={dataset:{authStep:step}};
+  const factory=new Function("$","gate","config","say","post",`let registrationPending=false; ${registrationCode} ${registerHandler} return { syncRegistrationMode, register, setPending(value) {registrationPending=value;} };`);
+  const flow=factory(key=>nodes.get(key),gate,config,(value)=>{notice=value;},()=>{requests++;});
+  return {flow,nodes,notice:()=>notice,requests:()=>requests};
+}
+const disabledSignup=signupHarness({ready:true,registrationReady:false});
+disabledSignup.flow.syncRegistrationMode();
+assert.equal(disabledSignup.nodes.get("aryRegisterSubmit").disabled,true);
+assert.match(disabledSignup.nodes.get("aryAuthModeHint").textContent,/masih bisa masuk/i);
+await disabledSignup.flow.register({preventDefault(){}});
+assert.match(disabledSignup.notice(),/tidak tersedia/i);
+assert.equal(disabledSignup.requests(),0);
+const enabledSignup=signupHarness({ready:true,registrationReady:true});
+enabledSignup.flow.syncRegistrationMode();
+assert.equal(enabledSignup.nodes.get("aryRegisterSubmit").disabled,false);
+enabledSignup.flow.setPending(true);
+enabledSignup.flow.syncRegistrationMode();
+assert.equal(enabledSignup.nodes.get("aryRegisterSubmit").disabled,true);
+assert.match(enabledSignup.nodes.get("aryRegisterSubmit").textContent,/Membuat akun/);
+const unavailableLogin=signupHarness({ready:false,registrationReady:false},"aryLoginForm");
+unavailableLogin.flow.syncRegistrationMode();
+assert.equal(unavailableLogin.nodes.get("aryAuthModeHint").hidden,true);
+assert.match(unavailableLogin.nodes.get("aryAuthModeHint").textContent,/Server akun belum siap/);
+
 console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
