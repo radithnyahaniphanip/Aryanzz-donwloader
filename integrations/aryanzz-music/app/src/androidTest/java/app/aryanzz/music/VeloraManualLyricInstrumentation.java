@@ -19,7 +19,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -66,7 +65,9 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
             });
             await(() -> onUi(() -> timed.key().equals(currentId(controller)) && controller.isPlaying()
                     ? controller.getCurrentPosition() : null), 16_000, "Timed recording playback");
+            onUi(() -> { controller.pause(); controller.seekTo(0); return null; });
             openLyrics();
+            onUi(() -> { controller.play(); return null; });
             long highlighted = await(() -> onUi(() -> {
                 TextView row = text(FIRST);
                 if (row == null || !row.getTypeface().isBold() || !(row.getText() instanceof Spanned)) return null;
@@ -119,7 +120,7 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
     }
 
     private void openLyrics() throws Exception {
-        clickDesc("Buka lirik lagu yang sedang diputar");
+        clickText("LIRIK");
         await(() -> onUi(() -> text("Lirik · Velora")), 8_000, "Actual Velora lyrics screen");
     }
 
