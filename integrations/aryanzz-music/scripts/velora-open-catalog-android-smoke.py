@@ -25,10 +25,17 @@ elif CASE == "samba":
     LICENSE = "CC BY-SA 3.0"
     PROVIDER = "jamendo"
     STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
+elif CASE == "baksa-kembang":
+    QUERY = "Tari Baksa Kembang"
+    TITLE = "Musik Pengiring Tari Baksa Kembang"
+    ARTIST = "Ardzun"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-132304866"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
+INLINE_FILTER = FIRST_RUN or os.environ.get("VELORA_QA_INLINE_FILTER") == "true"
 
 def adb(*args, payload=None, timeout=25):
     return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
@@ -166,7 +173,7 @@ else:
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
          "exact typed recording title or curated alias")
     tap(by("content-desc", "Jalankan pencarian musik")[0])
-if ORDINARY and not FIRST_RUN:
+if ORDINARY and not INLINE_FILTER:
     all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
     assert all_tab.get("selected") == "true", "Exact matches must use default Search"
     assert not any(n.get("content-desc") == SCOPE for n in tree.iter("node")), "No open filter click allowed"
@@ -203,14 +210,14 @@ assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
 if ORDINARY:
     assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track"
     print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
-    if FIRST_RUN:
+    if INLINE_FILTER:
         tap(by("content-desc", "Buka filter genre dan remix")[0])
         default_scope, _ = by("content-desc", "Cakupan pencarian: Semua")
         assert default_scope.get("selected") == "true", "Ordinary native result must come from the default scope"
     tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
     _, local_view = by("text", "Tidak ada lagu tersimpan yang cocok.")
     assert not any(exact_licensed_row(n) for n in local_view.iter("node")), "Remote result leaked into offline scope"
-    if FIRST_RUN:
+    if INLINE_FILTER:
         tap(by("content-desc", "Buka filter genre dan remix")[0])
     tap(by("content-desc", "Cakupan pencarian: Online")[0])
     result, view = find(exact_licensed_row, "exact licensed track reloaded via ordinary Online", timeout=60)

@@ -609,3 +609,42 @@ jobs:
             && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraSearchProgressInstrumentation | tee "$RUNNER_TEMP/velora-search-progress.txt"
             && grep -F "PASS Velora Search spinner" "$RUNNER_TEMP/velora-search-progress.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-search-progress.txt"'
+
+  baksa-kembang-device:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-baksa-kembang-open-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora
+      VELORA_QA_ORDINARY_EXACT: 'true'
+      VELORA_OPEN_QA_CASE: baksa-kembang
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build the ephemeral probe APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
+      - name: Keep APK on runner and enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Verify ordinary results in Semua and Online, truly local scope, attribution, and advancing audio
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
