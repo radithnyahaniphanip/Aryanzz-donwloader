@@ -49,7 +49,7 @@ class CandidateTest(unittest.TestCase):
             z.writestr("META-INF/TEST.RSA", "test fixture")
         with self.assertRaisesRegex(ValueError, "v1 signature"):
             verify(apk_path=MemoryApk(v1.getvalue()))
-        raw = apk.read_bytes()
+        raw = apk.raw
         central = struct.unpack_from("<I", raw, len(raw) - 6)[0]
         sig = b"APK Sig Block 42"
         replaced = bytearray(raw[:central] + sig + raw[central:])
