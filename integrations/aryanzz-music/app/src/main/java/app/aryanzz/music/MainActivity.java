@@ -217,6 +217,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean indonesiaChartsLoadComplete = false;
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
+    private long veloraSearchStartedAtMs;
+    private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
     private boolean veloraSourceFailed, veloraOfficialLoading, veloraOfficialChecked, veloraOfficialFailed;
     private final List<MusicTrack> veloraOfficialResults = new ArrayList<>();
     private boolean recommendationsLoading = false;
@@ -986,13 +988,16 @@ public final class MainActivity extends ComponentActivity {
             if (BuildConfig.VELORA_STANDALONE) addTrackRows(pageView, recentlyPlayed, 1);
             else addTrackShelf(pageView, recentlyPlayed);
         }
-        if (BuildConfig.VELORA_STANDALONE) addVeloraHomeMoods(pageView);
+        if (BuildConfig.VELORA_STANDALONE) {
+            if (recentlyPlayed.isEmpty() && library.isEmpty()) addVeloraHomeStarters(pageView);
+            addVeloraHomeMoods(pageView);
+        }
 
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
             if (favorites.contains(track.key()) && isDisplayableTrack(track)) likedTracks.add(track);
         }
-        if (showLikedShelf) {
+        if (showLikedShelf && (!BuildConfig.VELORA_STANDALONE || !likedTracks.isEmpty())) {
         addSection(pageView, "Liked Music", "Lihat semua", () -> {
             libraryFilter = "favorites";
             showPage("library");
@@ -1021,6 +1026,7 @@ public final class MainActivity extends ComponentActivity {
             }
             if (speedDial.size() >= 12) break;
         }
+        if (!BuildConfig.VELORA_STANDALONE || !speedDial.isEmpty()) {
         addSection(pageView, "Speed dial", "Putar cepat", () -> {
             if (!speedDial.isEmpty()) playTrack(speedDial.get(0), speedDial);
         });
@@ -1029,12 +1035,13 @@ public final class MainActivity extends ComponentActivity {
         } else {
             addTrackShelf(pageView, speedDial);
         }
+        }
 
         }
 
         if (showRecommendationsShelf) addPersonalRecommendations(pageView);
 
-        if (showPlaylistsShelf) {
+        if (showPlaylistsShelf && (!BuildConfig.VELORA_STANDALONE || !playlists.isEmpty())) {
         addSection(pageView, "Playlist kamu", "Lihat semua", () -> showPage("playlists"));
         if (playlists.isEmpty()) {
             pageView.addView(emptyCard("Buat playlist untuk mengelompokkan lagu pilihanmu."));
@@ -1066,17 +1073,18 @@ public final class MainActivity extends ComponentActivity {
         }
 
         if (showChartsShelf) {
-        addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
         if (!trending.isEmpty()) {
+            addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
             addTrackShelf(pageView, new ArrayList<>(trending.subList(0, Math.min(16, trending.size()))));
-        } else {
+        } else if (!BuildConfig.VELORA_STANDALONE) {
+            addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Lagu populer belum tersedia." : "Memuat lagu populer…"));
         }
         if (!indonesiaCharts.isEmpty()) {
             addSection(pageView, "Top 50 Indonesia", "Lihat semua", this::loadShazamCharts);
             addDiscoveryTrackShelf(pageView, indonesiaCharts, 12);
-        } else if (!indonesiaChartsLoadComplete) {
+        } else if (!BuildConfig.VELORA_STANDALONE && !indonesiaChartsLoadComplete) {
             addSection(pageView, "Top 50 Indonesia", "Charts", this::loadShazamCharts);
             pageView.addView(emptyCard("Memuat chart Indonesia…"));
         }
@@ -1119,7 +1127,7 @@ public final class MainActivity extends ComponentActivity {
 
         }
 
-        if (showDjShelf) {
+        if (showDjShelf && (!BuildConfig.VELORA_STANDALONE || !djMixes.isEmpty())) {
         LinearLayout djHeadingRow = row();
         djHeadingRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView djHeading = serifText("DJ & Remix", 22, TEXT, false);
@@ -1160,6 +1168,30 @@ public final class MainActivity extends ComponentActivity {
         addUrl.setOnClickListener(v -> showAddStreamDialog());
 
         return pageView;
+    }
+
+    private void addVeloraHomeStarters(LinearLayout target) {
+        addSection(target, "Mulai dengarkan", "Cari lagu", () -> showPage("search"));
+        for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
+                VeloraOpenRecording.GAMELAN, VeloraOpenRecording.SAMBA}) {
+            TextView starter = pill("♫    " + recording.title, PANEL_ALT, TEXT);
+            starter.setGravity(Gravity.CENTER_VERTICAL);
+            starter.setSingleLine(true);
+            starter.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            starter.setBackground(outlined(PANEL_ALT, LINE, 15));
+            starter.setContentDescription("Cari rekaman: " + recording.title);
+            starter.setOnClickListener(v -> {
+                searchScope = "all";
+                openverseSourceFilter = "";
+                searchQuery = recording.title;
+                searchAllSources(searchQuery);
+                showPage("search");
+            });
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(49));
+            size.setMargins(0, 0, 0, dp(7));
+            target.addView(starter, size);
+            installPressFeedback(starter);
+        }
     }
 
     private void addVeloraHomeMoods(LinearLayout target) {
@@ -1402,27 +1434,38 @@ public final class MainActivity extends ComponentActivity {
                 });
             });
         }
+        if (compactSearch) {
+            searchRow.setGravity(Gravity.CENTER_VERTICAL);
+            searchRow.setBackground(outlined(PANEL, LINE, 17));
+            query.setBackground(null);
+        }
         searchRow.addView(query, new LinearLayout.LayoutParams(0, dp(51), 1));
-        TextView search = pill("⌕", accentColor, Color.rgb(25, 21, 18));
+        TextView search = pill("⌕", compactSearch ? Color.TRANSPARENT : accentColor,
+                compactSearch ? accentColor : Color.rgb(25, 21, 18));
+        if (compactSearch) {
+            search.setTextSize(23);
+            search.setPadding(0, 0, 0, 0);
+        }
         search.setContentDescription("Jalankan pencarian musik");
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(54), dp(51));
-        sp.setMargins(dp(8), 0, 0, 0);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(compactSearch ? 48 : 54), dp(51));
+        if (!compactSearch) sp.setMargins(dp(8), 0, 0, 0);
         searchRow.addView(search, sp);
         LinearLayout.LayoutParams srp = new LinearLayout.LayoutParams(-1, -2);
         srp.setMargins(0, dp(10), 0, dp(14));
         view.addView(searchRow, srp);
 
         if (compactSearch) {
-            LinearLayout actions = row();
-            TextView filter = pill("Filter", PANEL, TEXT);
-            filter.setBackground(outlined(PANEL, LINE, 15));
+            android.widget.ImageButton filter = new android.widget.ImageButton(this);
+            filter.setImageResource(android.R.drawable.ic_menu_sort_by_size);
+            filter.setImageTintList(android.content.res.ColorStateList.valueOf(
+                    "all".equals(searchScope) ? MUTED : accentColor));
+            filter.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
+            filter.setPadding(dp(13), dp(13), dp(13), dp(13));
+            filter.setBackgroundColor(Color.TRANSPARENT);
             filter.setContentDescription("Buka filter genre dan remix");
-            LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(dp(96), dp(48));
-            filterSize.setMargins(0, 0, dp(8), 0);
-            actions.addView(filter, filterSize);
-            LinearLayout.LayoutParams actionsSize = new LinearLayout.LayoutParams(-1, -2);
-            actionsSize.setMargins(0, 0, 0, dp(8));
-            view.addView(actions, actionsSize);
+            LinearLayout.LayoutParams filterSize = new LinearLayout.LayoutParams(dp(48), dp(48));
+            filterSize.setMargins(0, 0, dp(3), 0);
+            searchRow.addView(filter, filterSize);
             LinearLayout filterPanel = column();
             filterPanel.setVisibility(View.GONE);
             view.addView(filterPanel, new LinearLayout.LayoutParams(-1, -2));
@@ -1439,6 +1482,7 @@ public final class MainActivity extends ComponentActivity {
             filter.setOnClickListener(v -> {
                 boolean expand = filterPanel.getVisibility() != View.VISIBLE;
                 if (expand && filterPanel.getChildCount() == 0) {
+                    addSearchScope(filterPanel);
                     addVeloraOpenScope(filterPanel);
                     addSearchGenreChips(filterPanel);
                 }
@@ -1533,7 +1577,7 @@ public final class MainActivity extends ComponentActivity {
                     : "Pilih genre di atas atau cari judul lagu, artis, DJ, atau remix."));
             return view;
         }
-        addSearchScope(view);
+        if (!compactSearch) addSearchScope(view);
         boolean openCatalogOnly = BuildConfig.VELORA_STANDALONE && "open".equals(searchScope);
         List<MusicTrack> localMatches = "online".equals(searchScope) || openCatalogOnly
                 ? Collections.emptyList() : filterLocal(searchQuery);
@@ -1570,7 +1614,10 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
-        if (localMatches.isEmpty() && displayResults.isEmpty()) {
+        if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
+                && !"local".equals(searchScope)) {
+            addVeloraSearchProgress(view, query, searchGeneration);
+        } else if (localMatches.isEmpty() && displayResults.isEmpty()) {
             String message = "local".equals(searchScope)
                     ? "Tidak ada lagu tersimpan yang cocok."
                     : searchLoading ? "Mencari audio yang dapat diputar langsung…"
@@ -1588,6 +1635,38 @@ public final class MainActivity extends ComponentActivity {
         }
 
         return view;
+    }
+
+    private void addVeloraSearchProgress(LinearLayout target, EditText query, int requestId) {
+        LinearLayout progressRow = row();
+        progressRow.setGravity(Gravity.CENTER_VERTICAL);
+        progressRow.setPadding(dp(10), dp(5), dp(10), dp(5));
+        android.widget.ProgressBar spinner = new android.widget.ProgressBar(this, null,
+                android.R.attr.progressBarStyleSmall);
+        spinner.setIndeterminate(true);
+        spinner.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        spinner.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        progressRow.addView(spinner, new LinearLayout.LayoutParams(dp(22), dp(22)));
+        final long remaining = VELORA_INITIAL_SEARCH_MS - Math.max(0L,
+                android.os.SystemClock.elapsedRealtime() - veloraSearchStartedAtMs);
+        TextView label = text(remaining > 0 ? "Mencari" : "Masih mencari…", 13, MUTED, false);
+        label.setPadding(dp(10), 0, 0, 0);
+        label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        progressRow.addView(label);
+        target.addView(progressRow, new LinearLayout.LayoutParams(-1, dp(42)));
+        final String requestQuery = searchQuery;
+        query.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                progressRow.setVisibility(requestQuery.equals(s.toString().trim())
+                        && searchLoading ? View.VISIBLE : View.GONE);
+            }
+            @Override public void afterTextChanged(android.text.Editable text) {}
+        });
+        if (remaining > 0) main.postDelayed(() -> {
+            if (requestId == searchGeneration && searchLoading && "search".equals(page)
+                    && progressRow.isAttachedToWindow()) label.setText("Masih mencari…");
+        }, remaining);
     }
 
     private void addSearchScope(LinearLayout target) {
@@ -4013,6 +4092,9 @@ public final class MainActivity extends ComponentActivity {
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
+        if (BuildConfig.VELORA_STANDALONE) {
+            veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
+        }
         String normalizedQuery = query.trim();
         String providerQuery = foundPreset ? MusicSearchRelevance.providerQuery(normalizedQuery) : normalizedQuery;
         if (saveSearchHistory) {
@@ -4047,7 +4129,7 @@ public final class MainActivity extends ComponentActivity {
             }));
             return;
         }
-        toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
+        if (!BuildConfig.VELORA_STANDALONE) toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
