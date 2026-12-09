@@ -131,18 +131,18 @@ public final class VeloraManualLyricInstrumentation extends Instrumentation {
                 return null;
             });
             openLyrics();
-            onUi(() -> {
+            await(() -> onUi(() -> {
                 Dialog dialog = (Dialog) lyricsScreen.get(activity);
-                ensure(dialog != null && dialog.isShowing(), "No actual unavailable lyrics dialog");
+                if (dialog == null || !dialog.isShowing() || dialog.getWindow() == null) return null;
                 View root = dialog.getWindow().getDecorView();
-                ensure(find(root, "Lirik belum tersedia", false) != null, "Unavailable state not rendered");
+                if (!root.isAttachedToWindow() || find(root, "Lirik belum tersedia", false) == null) return null;
                 ensure(find(root, "Tambah lirik", false) != null, "Manual lyric action not rendered");
                 ensure(find(root, "UnverifiedUploaderFixture", false) == null, "Unverified uploader leaked");
                 ensure(find(root, "Coba AI Lyrics", false) == null, "Audio capture fallback is still visible");
                 ensure(find(root, "Coba katalog lagi", false) == null, "Unsupported identity offered a catalog retry");
                 ensure(request.get(activity) == null, "Unsupported identity queued a network lookup");
-                return null;
-            });
+                return Boolean.TRUE;
+            }), 8_000, "Actual unavailable lyrics content attached to the latest dialog");
             clickText("Tambah lirik");
             await(() -> onUi(() -> text("IMPOR LRC / TXT")), 6_000,
                     "Manual import remains reachable from the unavailable screen");
