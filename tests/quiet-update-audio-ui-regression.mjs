@@ -18,14 +18,14 @@ const musicMaintenanceJs=read("public/aryanzz-music-maintenance.js");
 const musicMaintenanceCss=read("public/aryanzz-music-maintenance.css");
 assert.ok(home.includes('href="/youtube-app.html"')
  && home.includes('id="aryanzzMusicShortcut"')
- && home.includes("<b>ARYANZZ Music</b>")
+ && home.includes("<b>Auralys Music</b>")
  && home.includes("Aplikasi musik · sedang disempurnakan")
  && !home.includes('<dialog id="aryanzzMusicDialog"')
  && !catalog.includes('id:"aryanzz-tube"')
  && !aiHub.includes('"/youtube-app.html"].includes(item.open)'),
  "The homepage must identify ARYANZZ Music as under development and avoid obsolete app shortcuts");
 assert.ok(tubeLanding.includes('<meta name="robots" content="noindex,nofollow">')
- && tubeLanding.includes("<title>ARYANZZ Music — Private Preview</title>")
+ && tubeLanding.includes("<title>Auralys — Private Preview</title>")
  && tubeLanding.includes("<h1>Dengarkan musik.</h1>")
  && tubeLanding.includes('id="musicSearch"') && tubeLanding.includes('id="musicAudio"')
  && !tubeLanding.includes("downloadButton")
