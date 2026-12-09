@@ -20,6 +20,13 @@ const audioSource=await readFile(new URL("../integrations/scrapr-bridge/youtube-
 assert.match(dockerfile,/yt-dlp-ejs/);
 assert.match(mp4Source,/--js-runtimes","node/);
 assert.match(audioSource,/--js-runtimes","node/);
+const {actualHeights}=await import("../integrations/scrapr-bridge/youtube-mp4.cjs");
+const only360={height:360,ext:"mp4",format_id:"18",vcodec:"h264",acodec:"aac"};
+const with180={height:180,ext:"webm",format_id:"source-180",vcodec:"vp9",acodec:"none"};
+assert.deepEqual(actualHeights({formats:[only360]}),[360],"Do not invent 180p when the source only has 360p");
+assert.deepEqual(actualHeights({formats:[with180]}),[],"Video-only 180p still needs an audio stream");
+assert.deepEqual(actualHeights({formats:[with180,only360]}),[180,360],"Expose 180p only from real source formats");
+
 
 const originalFetch=globalThis.fetch;
 let calls=[];
@@ -28,7 +35,7 @@ globalThis.fetch=async(input,init={})=>{
   const headers=new Headers(init.headers||{});
   calls.push({url:url.href,method:init.method||"GET",authorization:headers.get("authorization"),range:headers.get("range"),body:init.body?JSON.parse(init.body):null});
   if(url.pathname==="/youtube/mp4/qualities"){
-    return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
+    return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[180,360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/audio/health"){
     return new Response(JSON.stringify({ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65}),{status:200,headers:{"content-type":"application/json"}});
@@ -58,7 +65,7 @@ try {
   const info=await scraprYoutubeInfo("https://www.youtube.com/watch?v="+videoId,env);
   assert.equal(info.providerName,"Self-hosted yt-dlp");
   assert.equal(info.providerReady,true);
-  assert.deepEqual(info.serverMp4Heights,[360,720]);
+  assert.deepEqual(info.serverMp4Heights,[180,360,720]);
   assert.equal(info.serverMp3Available,true);
   assert.ok(info.formats.some(item=>item.mode==="video"&&item.height===720&&item.ext==="mp4"));
   assert.ok(info.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"));
@@ -66,11 +73,11 @@ try {
 
   const mp4Start=await handleScraprYoutubeRoute(new Request("https://aryanzz.example/api/youtube/server/mp4/jobs",{
     method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({url:"https://youtu.be/"+videoId,height:720})
+    body:JSON.stringify({url:"https://youtu.be/"+videoId,height:180})
   }),env);
   assert.equal(mp4Start.status,202);
   assert.equal((await mp4Start.json()).id,jobId);
-  assert.deepEqual(calls.at(-1).body,{videoId,height:720});
+  assert.deepEqual(calls.at(-1).body,{videoId,height:180});
 
   const audioStart=await handleScraprYoutubeRoute(new Request("https://aryanzz.example/api/youtube/server/audio/jobs",{
     method:"POST",headers:{"content-type":"application/json"},
