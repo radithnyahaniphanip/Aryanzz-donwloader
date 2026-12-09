@@ -1,6 +1,7 @@
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
+import { exactDownloadOptions, EXACT_VIDEO_HEIGHTS, MP3_TARGET_BITRATES } from "./media-download-options.js";
 import { handleAIStudio } from "./ai-studio.js";
 import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
@@ -598,8 +599,12 @@ async function platformMediaInfo(request,env){
     const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
     if(response&&response.ok){
       const data=await response.json().catch(()=>({}));
-      const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
-      const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
+      const formatsFromBackend=Array.isArray(data.formats)?data.formats:[];
+      const heights=[...new Set(formatsFromBackend
+        .filter(item=>item?.mode==="video"&&item.ext==="mp4")
+        .map(item=>Number(item.height))
+        .filter(height=>EXACT_VIDEO_HEIGHTS.includes(height)))].sort((a,b)=>a-b);
+      const audioAvailable=data.audioAvailable===true||formatsFromBackend.some(item=>item?.mode==="audio");
       if(heights.length||audioAvailable){
         const makeDownloadUrl=(mode,height=0)=>{
           const target=new URL("/api/download",request.url);
@@ -610,7 +615,7 @@ async function platformMediaInfo(request,env){
         };
         const formats=[
           ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p",videoOnly:false,verified:true,url:makeDownloadUrl("video",height),downloadUrl:makeDownloadUrl("video",height)})),
-          ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3",verified:true,url:makeDownloadUrl("audio"),downloadUrl:makeDownloadUrl("audio")}]:[])
+          ...(audioAvailable?[{mode:"audio",ext:"mp3",mimeType:"audio/mpeg",label:"MP3 · bitrate hasil encode",verified:true,url:makeDownloadUrl("audio"),downloadUrl:makeDownloadUrl("audio")}]:[])
         ];
         return json({
           ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
@@ -618,6 +623,7 @@ async function platformMediaInfo(request,env){
           webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",
           providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",providerReady:true,
           serverMp4Heights:heights,serverMp3Available:audioAvailable,formats,
+          mp3TargetBitrates:audioAvailable?MP3_TARGET_BITRATES:[],mp3TargetBitratesDescribeSource:false,
           message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
         });
       }
@@ -1360,6 +1366,10 @@ async function proxyPlatform(request,env,path){
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
+  if(path==="/api/download"){
+    try{exactDownloadOptions(body);}
+    catch(error){return json({ok:false,error:error.message},400);}
+  }
   const response=await platformBackendRequest(env,path,body);
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
   if(path==="/api/info"&&response.ok){
@@ -1367,7 +1377,7 @@ async function proxyPlatform(request,env,path){
     if(data&&typeof data==="object")return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg"});
   }
   const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
-  for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
+  for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified","x-aryanzz-output-bitrate","x-aryanzz-output-height","x-aryanzz-audio-encoding"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
   return new Response(response.body,{status:response.status,headers});
 }
 async function proxyPlatformDownload(request,env){
@@ -1375,13 +1385,13 @@ async function proxyPlatformDownload(request,env){
   if(!isPlatformLink(raw))return null;
   try{parseMediaUrl(raw);return null}catch{}
   if(!platformBackendConfigured(env))return json({error:"Backend yt-dlp + FFmpeg belum terhubung. Unduhan tautan platform belum tersedia melalui jalur server."},503);
-  const mode=url.searchParams.get("mode")==="audio"?"audio":"video";
-  const quality=String(url.searchParams.get("quality")||"720");
+  let choices;
+  try{choices=exactDownloadOptions({mode:url.searchParams.get("mode"),quality:url.searchParams.get("quality"),bitrate:url.searchParams.get("bitrate")});}
+  catch(error){return json({ok:false,error:error.message},400);}
   const title=String(url.searchParams.get("title")||"").slice(0,120);
-  const requestedBitrate=Number(url.searchParams.get("bitrate"));
-  const bitrate=String([128,192,256,320].includes(requestedBitrate)?requestedBitrate:192);
-  const params=new URLSearchParams({url:raw,mode,quality});
-  if(mode==="audio")params.set("bitrate",bitrate);
+  const params=new URLSearchParams({url:raw,mode:choices.mode});
+  if(choices.mode==="audio")params.set("bitrate",String(choices.audioBitrate));
+  else params.set("quality",String(choices.height));
   if(title)params.set("title",title);
   const origin=platformBackendOrigin(env);
   try{
