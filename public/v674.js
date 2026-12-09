@@ -736,7 +736,7 @@ const CURATED_SINTEL_ID="sintel-official-trailer";
 const CURATED_SINTEL_HEIGHTS=new Map([[480,[854,4372373]],[720,[1280,7608204]],[1080,[1920,14621544]]]);
 const CURATED_EARTHRISE_ID="nasa-earthrise-spacecraft-window-reflection";
 const CURATED_EARTHRISE_NAMES=new Set(["earthrise in 4k spacecraft window reflection clip","earthrise spacecraft window reflection",
- "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa"]);
+ "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa","klip earthrise nasa","earthrise nasa clip"]);
 const CURATED_EARTHRISE_HEIGHTS=new Map([
  [360,[640,813907,"2b90d1067d34b846346d1c3d80f933bb3e87e3c2577c51459f875ef179f46b46"]],
  [720,[1280,2536148,"4337f73f07923cfe0196cc60c683a3f8e99d2472e4d32f4c04d93f55fd846d9e"]],
