@@ -1,0 +1,53 @@
+name: Velora release preflight (audit only)
+
+on:
+  workflow_dispatch:
+    inputs:
+      package_id:
+        description: "Proposed durable package ID (not a Preview/legacy ID)"
+        required: true
+        type: string
+      channel:
+        description: "Proposed channel; this workflow does not distribute"
+        required: true
+        type: choice
+        options:
+          - play
+          - direct-apk
+      candidate_version:
+        description: "Proposed Android versionCode"
+        required: true
+        type: string
+      preceding_version:
+        description: "Previous signed versionCode, or 0 for the first"
+        required: true
+        type: string
+      public_cert_sha256:
+        description: "Public signer certificate fingerprint (SHA-256); never paste a private key"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  metadata-preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify fail-closed metadata contract
+        run: node integrations/aryanzz-music/scripts/velora-release-preflight-test.mjs
+      - name: Audit candidate setup without signing, building or publishing
+        env:
+          VELORA_PREFLIGHT_PACKAGE: ${{ inputs.package_id }}
+          VELORA_PREFLIGHT_CHANNEL: ${{ inputs.channel }}
+          VELORA_PREFLIGHT_VERSION: ${{ inputs.candidate_version }}
+          VELORA_PREFLIGHT_PREVIOUS_VERSION: ${{ inputs.preceding_version }}
+          VELORA_PREFLIGHT_PUBLIC_CERT_SHA256: ${{ inputs.public_cert_sha256 }}
+        run: node integrations/aryanzz-music/scripts/velora-release-preflight.mjs

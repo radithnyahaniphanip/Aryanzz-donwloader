@@ -19,3 +19,10 @@ This is a read-only design note, not a release workflow or signing setup. All cu
 ## Rollback and distribution 
 
 Before any publication, record the last validated version and signing identity, document the distribution-specific rollback/roll-forward method, retain user data, and ensure the owner approved the channel and release scope. Do not flip the live legacy Worker flag or adapt its URL as a shortcut. The proposed PR can be reverted without affecting the published website or any installed Android app.
+
+
+## Manual preflight available for review
+
+`.github/workflows/velora-release-preflight.yml` is proposed as read-only, manually triggered metadata validation. Its inputs are the proposed durable app ID, distribution channel, candidate and previous Android version codes, and a **public certificate SHA-256 fingerprint**. Never provide a private key. Passing this audit checks format and consistency only: it does not establish package availability, certificate ownership, actual signing, provider entitlements or successful release QA. It never invokes Gradle, emits an APK, creates an Android installation, or uploads/publishes an artifact.
+
+Run the pure regression suite with `node integrations/aryanzz-music/scripts/velora-release-preflight-test.mjs`. Existing Preview builds and legacy QA remain unchanged. The protected signing/build-only workflow must be reviewed separately after the owner confirms the durable ID, authorized destination, and secure signing path; until then the release variant stays off.
