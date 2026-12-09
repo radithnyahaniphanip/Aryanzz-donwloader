@@ -98,6 +98,6 @@ writeFileSync("build-artifacts/audius-track-meta.json", JSON.stringify({
 }, null, 2) + "\n");
 
 const title = String(track.title || "Untitled").replace(/[\r\n]/g, " ").slice(0, 80);
-const artist = String(track.user?.name || track.user?.handle || "Unknown artist").replace(/[\r\n]/g, " ").slice(0, 60);
+const artist = String(track.user?.name || track.user?.handle || track.artist || "Audius artist").replace(/[\r\n]/g, " ").slice(0, 60);
 console.log("PASS Audius live catalogue, in-app searchable track and stream:", title, "—", artist,
   "(query:", searchQuery + ", HTTP " + streamResponse.status + ")");
