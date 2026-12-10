@@ -619,3 +619,29 @@
 .ary-score-team{min-width:0;margin:0;padding:.55rem;border:1px solid rgba(154,175,205,.35);border-radius:.65rem}
 .ary-score-team .ary-score-value{display:block;font-variant-numeric:tabular-nums;font-size:1.75rem;line-height:1.4;text-align:center}
 .ary-score-team .ary-score-controls button{flex:1 1 2.75rem}
+
+/* Screen-sized inset artwork with verified capability chips, not provider marketing. */
+#toolsArea #allTools .ary-cover-chip-rail{
+  position:absolute;inset:.35rem .42rem auto;display:flex;gap:.23rem;flex-wrap:wrap;
+  overflow:hidden;pointer-events:none;
+}
+#toolsArea #allTools #aryToolCatalog .ary-cover-chip-rail{inset:auto .42rem .4rem;max-height:1.35rem}
+#toolsArea #allTools .ary-cover-chip-rail .ary-cover-chip{
+  position:static;max-width:100%;padding:2px 5px;border-color:#ffffff35;font-size:.61rem;line-height:1.12;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>.ary-tool-cover{
+  aspect-ratio:1.44;border-radius:.63rem;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>.ary-tool-cover svg{
+  inset:0 4%;width:92%;height:89%;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>.ary-catalog-blurb{
+  margin:0 3px .22rem;min-height:2.55em;color:#cbd6e7;font-size:.73rem;line-height:1.3;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile[data-catalog-selected="true"]{
+  border-color:#ffad63;outline:1px solid #ffad63;outline-offset:0;background:#262237;
+}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=route]{--cover-a:#3b5687;--cover-b:#12223d;--cover-ink:#b4d7fc}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=transition]{--cover-a:#4c4275;--cover-b:#1e223b;--cover-ink:#c9bcff}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=alpha]{--cover-a:#3f5268;--cover-b:#1f2e43;--cover-ink:#c0dbfe}
