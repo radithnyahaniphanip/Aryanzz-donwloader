@@ -81,6 +81,8 @@ try{
   assert.equal(await routeReady.getByRole("button").count(),1);
   assert.match(await routeReady.innerText(),/Peta skematis/);
   assert.doesNotMatch(await routeReady.locator(".ary-cover-chip").allTextContents().then(x=>x.join(" ")),/Satelit|MP4/);
+  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
+  assert.equal(await gallerySearch.inputValue(),"");
   await gallerySearch.fill("transisi");
   assert.equal(await gallerySearch.inputValue(),"transisi");
   assert.equal(await gallery.locator(".ary-catalog-card").count(),0);
