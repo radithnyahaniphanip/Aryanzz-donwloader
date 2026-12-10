@@ -828,6 +828,7 @@ function build(){
   for(const item of matches){
     const li=el("li","ary-catalog-card");
     li.dataset.catalogGroup=item.group;
+    li.dataset.catalogSlug=item.slug;
     if(item.extra)li.dataset.catalogExtra="true";
     const ready=isReady(item), detail=ready?cardDetails[item.slug]:null;
     if(ready)li.dataset.catalogReady="true";
@@ -1087,18 +1088,99 @@ function kindFor(title,category){
  if(/\bkata\b|kapitalisasi|subtitle|teks|parafrase/.test(t))return "text";
  return fromCategory[category]||"code";
 }
-function decorate(tile,title,category,badge){
+
+/* Original semantic artwork per ready catalog slug. The subject and detail are
+   separate SVG groups so reduced-motion and animation can be applied safely. */
+const artInk="currentColor", artWarm="#ffd18d", artPaper="#17273e", artAccent="#abdcd0";
+const aPath=(d,stroke=artInk,w=3,fill="none")=>["path",{d,fill,stroke,"stroke-width":w,"stroke-linecap":"round","stroke-linejoin":"round"}];
+const aRect=(x,y,width,height,fill=artPaper,stroke=artInk,rx=7)=>["rect",{x,y,width,height,rx,fill,stroke,"stroke-width":2}];
+const aRound=(cx,cy,r,fill=artPaper,stroke=artInk)=>["circle",{cx,cy,r,fill,stroke,"stroke-width":2}];
+const aText=(x,y,label,size=19,fill=artInk)=>["text",{x,y,fill,"font-size":size,"font-family":"system-ui, sans-serif","font-weight":750,"text-anchor":"middle"},label];
+const aPage=(x=65,y=17,w=68,h=76)=>[
+ aPath("M"+x+" "+y+"h"+(w-16)+"l16 16v"+(h-16)+"h-"+w+"z",artInk,2,artPaper),
+ aPath("M"+(x+w-16)+" "+y+"v16h16",artInk,2)
+];
+const aPhoto=(x=42,y=24)=>[aRect(x,y,110,62),aPath("M"+(x+8)+" "+(y+52)+"l31-24 18 13 15-13 29 24",artInk,3),aRound(x+84,y+17,5,artWarm,artWarm)];
+const aLines=(x,y,lengths,color=artInk)=>lengths.map((w,i)=>aPath("M"+x+" "+(y+10*i)+"h"+w,color,2));
+const aRouteArc="M54 68c20 15 31-9 48-7 17 2 18-20 46-21";
+const toolArt=Object.freeze({
+ "rute-perjalanan":[[aRound(99,55,39,"#142c57"),aPath("M60 55h78m-67-23c14 11 37 11 53 0M71 77c14-11 37-11 53 0m-25-61c-21 24-21 54 0 78 21-24 21-54 0-78",artInk,2),aPath(aRouteArc,artWarm,4),aRound(148,40,4,artWarm,artWarm)],[aRound(54,68,5,"#ff955d",artWarm)],"route-marker"],
+ "kompres-gambar":[[aPhoto(45,24)[0],aRect(76,37,47,35,"#2a6572")],[aPath("M49 37l23 12m-10 3 10-3-4-9m83-3-24 12m9 3-9-3 4-9M49 77l23-12m-10-3 10 3-4 9m83 3-24-12m9-3-9 3 4 9",artWarm)]],
+ "kompres-kb":[[aRound(100,55,34),aPath("M74 66a28 28 0 0 1 52 0m-48-5 5 2m4-18 3 5m20-5-3 5m15 13-5 1",artInk,2),aText(100,82,"KB",13)],[aPath("M100 66l15-17",artWarm,4),aRound(100,66,3,artWarm,artWarm)]],
+ "ubah-ukuran":[[aRect(72,34,58,45,"#3b3757"),aPath("M88 57h25m-12-10v20",artInk,2)],[aPath("M79 41 62 25m0 11V25h11m50 16 17-16m-11 0h11v11m-61 36L62 88m0-11v11h11m50-16 17 16m-11 0h11V77",artWarm)],"resize-arrow"],
+ "konversi-gambar":[[aRect(39,31,44,49),aRect(117,31,44,49,"#534539"),aText(61,62,"JPG",12),aText(139,62,"PNG",12)],[aPath("M79 40h38m-8-7 8 7-8 7m13 24H84m8-7-8 7 8 7",artWarm)]],
+ "watermark-gambar":[[...aPhoto()],[aPath("m63 70 67-23",artWarm,7),aPath("m78 57 18 5",artInk,2)]],
+ "sensor-gambar":[[...aPhoto()],[...Array.from({length:9},(_,i)=>aRect(80+(i%3)*14,36+Math.floor(i/3)*14,12,12,["#314d64","#6599a5","#263a50"][i%3],"none",1))]],
+ "video-ke-mp3":[[aRect(30,30,67,51),aPath("M52 41l25 15-25 15z",artInk,2,artInk),aRect(113,30,57,51)],[aPath("M121 57h6l4-12 7 22 6-19 4 9h13",artWarm),aText(141,78,"MP3",10,artWarm)]],
+ "video-clipper":[[aRect(37,37,126,40),aPath("M47 44h106m-106 24h106m-93-16v8m20-8v8m20-8v8m20-8v8m20-8v8",artInk,2)],[aPath("M62 26H51v11m87-11h11v11M62 88H51V77m87 11h11V77M81 34v45m39-45v45",artWarm)]],
+ "gabung-pdf":[[...aPage(45,28,53,58),...aPage(82,20,55,65)],[aRound(138,70,15,"#4b3d5a"),aPath("M130 70h16m-8-8v16",artWarm,3)],"pdf-page"],
+ "pisah-pdf":[[...aPage(47,25,47,65),...aPage(108,25,47,65)],[aPath("M95 55H77m6-6-6 6 6 6m22-6h18m-6-6 6 6-6 6",artWarm)]],
+ "jpg-ke-pdf":[[aRect(44,35,50,42),aPath("M49 70l13-12 8 8 14-15 6 19",artInk,2)],[...aPage(112,23,46,63),aText(135,63,"A4",13,artWarm),aPath("M92 68h18m-7-6 7 6-7 6",artWarm)],"pdf-page"],
+ "hapus-halaman":[[...aPage(57,21),...aLines(70,49,[39,33,23])],[aRound(130,71,19,"#602f4c"),aPath("M119 71h22",artWarm,4)]],
+ "ekstrak-halaman":[[...aPage(48,22,53,63),aPath("M65 53h22m-22 10h18",artInk,2)],[aRect(118,40,36,45,"#32496a",artWarm),aPath("M91 57h24m-7-7 7 7-7 7",artWarm)]],
+ "susun-halaman":[[aRect(43,28,40,57),aRect(80,25,40,57),aText(62,65,"2",19)],[aRect(116,29,41,57,"#404d71"),aText(136,65,"1",19,artWarm),aPath("M77 92h49m-8-6 8 6-8 6",artWarm)],"pdf-page"],
+ "putar-pdf":[[...aPage(77,22,46,64),aPath("M87 51h25m-25 10h25",artInk,2)],[aPath("M142 76c23-48-36-72-61-50m50 50 11 0 2-12",artWarm,4)]],
+ "nomor-halaman":[[aRect(43,28,39,56),aRect(80,22,39,56),aRect(117,27,39,56)],[aText(62,75,"01",14,artWarm),aText(99,68,"02",14,artWarm),aText(136,75,"03",14,artWarm)]],
+ "tanda-air":[[...aPage(60,17),...aLines(75,49,[35,34,22])],[aPath("m61 75 79-31",artWarm,7),aPath("m84 66 19-8",artInk,2)]],
+ "tanda-tangan":[[...aPage(58,21),aPath("M68 78h46",artInk,2)],[aPath("M70 68q11-16 13-7t8 3 12 2 14-5m8-9 20-20 5 5-20 20-8 3z",artWarm,3)]],
+ "potong-pdf":[[...aPage(70,17,59,76)],[aPath("M85 29v47h54m-47-55v64m-44-48h91m-91 46h91",artWarm,2),aRound(85,37,4,artWarm,artWarm),aRound(130,76,4,artWarm,artWarm)]],
+ "formulir-pdf":[[...aPage(57,18,79,75),aRect(71,44,47,10,"#2c4862",artInk,3),aRect(71,60,12,12,"#2c4862",artInk,2)],[aPath("m73 65 4 4 8-10m5 9h30",artWarm,2)]],
+ "pengacak-kelompok":[[...Array.from({length:3},(_,i)=>aRound(47,33+i*20,6,"#2b5862")),...Array.from({length:3},(_,i)=>aRound(151,33+i*20,6,"#364f77"))],[aPath("M55 33c28 0 28 40 53 40h34m-87-20c26 0 31 0 53-20h34M55 73c28 0 35-20 55-20h32",artWarm,2)]],
+ "bandingkan-teks":[[aRect(39,24,55,66),aRect(106,24,55,66),...aLines(49,38,[31,27,32,19]),...aLines(115,38,[32,22,30,19])],[aPath("M46 60h39m30 0h40",artWarm,3),aText(102,92,"≠",17,artWarm)]],
+ "rapikan-teks":[[...aLines(51,30,[72,88,62,82,52]),aPath("M49 27v58",artInk,2)],[aPath("M62 79h67m-10-7 10 7-10 7",artWarm)]],
+ "lorem-ipsum":[[aRect(47,24,106,64),aText(75,62,"Aa",24),...aLines(91,38,[43,37,44,34])],[aPath("M59 76h77",artWarm)]],
+ "rekap-nilai":[[aRect(49,22,106,67),aPath("M51 42h100m-100 19h100m-68-34v57m35-57v57",artInk,2)],[aPath("m88 54 4 4 7-8m23 26 4 4 7-8",artWarm),aText(65,78,"Σ",15,artWarm)]],
+ "analisis-soal":[[aRect(48,21,102,70),...aLines(63,38,[42,37,47,33])],[aPath("m117 42 4 4 8-9m-12 25 4 4 8-9",artWarm),aRound(123,78,5,"none",artWarm)]],
+ "rekap-kehadiran":[[aRect(54,25,88,59),aPath("M55 43h85m-66-22v11m45-11v11M62 57h72m-72 13h72m-57-24v33m17-33v33m17-33v33",artInk,2)],[aPath("m81 60 4 4 7-8m18 8 4 4 7-8",artWarm)]],
+ "papan-skor":[[aRect(31,29,138,54),aPath("M100 30v51",artInk,2),aText(65,64,"12",25),aText(136,64,"09",25)],[aPath("M56 75h20m50 0h20",artWarm),aRound(100,29,4,artWarm,artWarm)]],
+ "qr-code":[[aRect(65,20,70,70,"#223752"),...[[73,28],[109,28],[73,64]].map(([x,y])=>aRect(x,y,17,17,"none",artInk,2))],[...[[81,36],[117,36],[81,72],[111,60],[124,70],[107,79]].map(([x,y])=>aRect(x,y,5,5,artWarm,"none",0))]],
+ "terbilang":[[aText(56,61,"32",25),aRect(102,32,58,45)],[aText(131,61,"Tiga",15,artWarm),aPath("M78 55h19m-6-5 6 5-6 5",artWarm)]],
+ "penghitung-kata":[[aRect(48,25,104,63),...aLines(59,38,[32,47,37,31])],[aRound(128,65,18,"#4a465a"),aText(128,70,"123",13,artWarm)]],
+ "ubah-huruf":[[aText(61,65,"a",38),aText(137,65,"A",41)],[aPath("M84 54h27m-7-7 7 7-7 7",artWarm)]],
+ "kalkulator-kreator":[[aPath("M46 75 77 62l20 3 34-24 23-8",artInk,4),aPath("M46 30v49h110",artInk,2)],[aText(65,48,"RPM",12,artWarm),aText(126,80,"CPM",12)]],
+ "kalkulator-diskon":[[aPath("M52 33h77l24 22-24 22H52z",artInk,2,"#493e4a"),aRound(136,55,4,artPaper,artInk)],[aText(90,65,"%",28,artWarm)]],
+ "kalkulator-ppn":[[aPath("M67 22h65v65l-8-5-8 5-8-5-8 5-8-5-8 5-8-5-9 5z",artInk,2,artPaper),...aLines(78,61,[38,28])],[aText(99,52,"PPN",18,artWarm)]],
+ "kalkulator-cicilan":[[aRect(42,33,115,53),aPath("M53 72h91",artInk,2)],[aPath("M62 71v-8m22 8V56m22 15V48m22 23V40",artWarm,5)]],
+ "kalkulator-umur":[[aRound(95,55,32),aPath("M95 34v22l18 11",artInk,4)],[aRect(119,63,39,24,"#4b3d5a",artWarm),aText(139,80,"Thn",12,artWarm)]],
+ "kalkulator-margin":[[aPath("M42 77V56h19v21m24 0V45h19v32m23 0V29h19v48",artInk,3),aPath("M38 77h116",artInk,2)],[aPath("M55 48l31-15 27-11m-8-2 8 2-3 7",artWarm,3)]],
+ "pengambil-warna":[[aRound(74,45,18,"#6aaeaf","none"),aRound(106,45,18,"#8468a1","none"),aRound(90,70,18,"#df9773","none")],[aPath("m115 74 20-20 4 4-20 20-7 2z",artWarm,3)]],
+ "crop-putar":[[aPath("M66 22v57h76M49 39h76v55m-42-69h26",artInk,4)],[aPath("M141 56a17 17 0 0 0-17-19m9 0-9 0 1 9",artWarm,3)]],
+ "gambar-base64":[[aRect(40,30,54,53),aPath("M47 75l12-13 10 7 12-14 8 20",artInk,2),aRect(119,33,50,47)],[aText(145,62,"64",19,artWarm),aPath("M93 56h22m-6-6 6 6-6 6",artWarm)]],
+ "favicon":[[aRect(39,29,121,55),aPath("M41 45h117",artInk,2),aRound(50,37,2,artInk,artInk),aRound(58,37,2,artInk,artInk)],[aRect(86,51,31,27,"#344d65",artWarm,4),aPath("m100 56 4 6 6 1-5 4 1 6-6-4-6 4 1-6-5-4 6-1z",artWarm,1,artWarm)]],
+ "konverter-satuan":[[aRect(37,42,126,27,"#243f5a"),aPath("M49 44v12m11-12v7m11-7v12m11-12v7m11-7v12m11-12v7m11-7v12m11-12v7m11-7v12m11-12v7",artInk,2)],[aText(56,84,"cm",13),aText(141,84,"m",13),aPath("M77 79h42m-7-6 7 6-7 6",artWarm,2)]],
+ "konverter-bilangan":[[aRect(31,32,66,49),aRect(108,32,61,49),aText(64,62,"1010",17),aText(138,62,"A/F",18)],[aPath("M96 48h13m-5-5 5 5-5 5m5 11H96m5-5-5 5 5 5",artWarm,2)]],
+ "angka-romawi":[[aRect(40,31,51,52,"#483c61"),aRect(108,31,51,52,"#483c61"),aText(65,66,"IV",26),aText(134,65,"XII",23)],[aPath("M48 39h33m34 36h35",artWarm,2)]],
+ "hitung-karakter":[[aText(63,62,"Aa",29),aPath("M36 70h55",artInk,2),aRect(107,34,52,42,"#31425e",artWarm)],[aText(133,61,"#12",15,artWarm),aPath("M78 63l13 13",artInk,2)]],
+ "format-json":[[aText(46,67,"{",36),aText(154,67,"}",36)],[aPath("M69 35h20m-13 13h40m-40 12h54m-61 13h34",artWarm,3),aRect(104,31,20,6,artInk,"none",2)],"code-lines"],
+ "base64-teks":[[aText(52,66,"T",34),aRect(102,33,58,46)],[aText(132,63,"64",24,artWarm),aPath("M75 55h24m-7-6 7 6-7 6",artWarm)]],
+ "url-encoder":[[aPath("M70 40l8-8a14 14 0 0 1 20 20l-11 11m-6 8-8 8a14 14 0 0 1-20-20l11-11m4 16 17-17",artInk,4),aRect(106,34,54,47)],[aText(134,64,"%20",16,artWarm)]],
+ "generator-slug":[[aText(76,47,"Judul",16),aPath("M49 55h60",artInk,2),aRect(67,61,79,24)],[aText(107,77,"judul-1",13,artWarm),aPath("M119 41l22 11m-3-7 3 7-9 1",artWarm,2)]],
+ "csv-ke-json":[[aRect(30,32,63,50),aPath("M31 47h60m-60 17h60m-39-29v45m19-45v45",artInk,2),aText(132,64,"{ }",27)],[aPath("M92 56h18m-6-6 6 6-6 6",artWarm,2)]],
+ "generator-password":[[aRect(60,47,80,35,"#32485d"),aPath("M80 46V37a20 20 0 0 1 40 0v9",artInk,4)],[aText(100,72,"***",22,artWarm)]],
+});
+function decorate(tile,title,category,badge,slug){
  if(tile.classList.contains("ary-cover-tile"))return;
  const kind=kindFor(title,category), cover=document.createElement("span");
  cover.className="ary-tool-cover";cover.dataset.coverKind=kind;
+ const scene=Object.prototype.hasOwnProperty.call(toolArt,slug)?toolArt[slug]:null;
+ if(scene)cover.dataset.coverScene=slug;
  cover.setAttribute("aria-hidden","true");
  const svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 200 112");svg.setAttribute("focusable","false");
- for(const [tag,attrs] of (scenes[kind]||scenes.code)){
-  const shape=document.createElementNS(ns,tag);
-  for(const [key,value] of Object.entries(attrs))shape.setAttribute(key,value);
-  svg.append(shape);
- }
+ const appendShapes=(parent,shapes)=>{
+  for(const [tag,attrs,label] of shapes){
+   const shape=document.createElementNS(ns,tag);
+   for(const [key,value] of Object.entries(attrs))shape.setAttribute(key,value);
+   if(label)shape.textContent=label;
+   parent.append(shape);
+  }
+ };
+ if(scene){
+  const subject=document.createElementNS(ns,"g"),detail=document.createElementNS(ns,"g");
+  subject.setAttribute("class","ary-cover-subject");subject.setAttribute("data-cover-part","subject");
+  detail.setAttribute("class","ary-cover-detail");detail.setAttribute("data-cover-part",scene[2]||"detail");
+  appendShapes(subject,scene[0]);appendShapes(detail,scene[1]);svg.append(subject,detail);
+ }else{appendShapes(svg,scenes[kind]||scenes.code);}
  cover.append(svg);
  if(badge){
   const pills=Array.isArray(badge)?badge:[badge];
@@ -1122,7 +1204,7 @@ function refresh(){
   for(const tile of list.querySelectorAll(".ary-catalog-card:not(.ary-cover-tile)")){
    const group=tile.dataset.catalogGroup||category;
    const pills=tile.dataset.catalogPills?.split("|")||[];
-   decorate(tile,tile.querySelector("strong")?.textContent,group,pills);
+   decorate(tile,tile.querySelector("strong")?.textContent,group,pills,tile.dataset.catalogSlug);
   }
  }
 }
