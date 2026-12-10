@@ -37,7 +37,9 @@ public final class VeloraLocalRadioInstrumentation extends Instrumentation {
             Field controllerField = MainActivity.class.getDeclaredField("controller");
             Field libraryField = MainActivity.class.getDeclaredField("library");
             Field historyField = MainActivity.class.getDeclaredField("history");
+            Field indexField = MainActivity.class.getDeclaredField("trackIndex");
             controllerField.setAccessible(true); libraryField.setAccessible(true); historyField.setAccessible(true);
+            indexField.setAccessible(true);
             MediaController player = await(() -> onUi(() ->
                     (MediaController) controllerField.get(activity)), 20_000, "Media3");
             MusicTrack prior = fixture("prior", "Earlier track", "Other", "local");
@@ -92,8 +94,14 @@ public final class VeloraLocalRadioInstrumentation extends Instrumentation {
                 for (int i = 0; i < expected.length; i++) {
                     ensure(expected[i].key().equals(player.getMediaItemAt(i).mediaId), "Incorrect radio order at " + i);
                 }
-                ensure("Verified license".equals(offline.license) && !offline.attribution.isEmpty(),
-                        "Offline fixture must carry attribution");
+                @SuppressWarnings("unchecked")
+                java.util.Map<String, MusicTrack> index = (java.util.Map<String, MusicTrack>) indexField.get(activity);
+                MusicTrack originalMetadata = index.get(offline.key());
+                ensure(originalMetadata != null && offline.license.equals(originalMetadata.license)
+                        && offline.attribution.equals(originalMetadata.attribution), "Original attribution was lost");
+                ensure(player.getMediaItemAt(2).mediaMetadata.artworkUri == null,
+                        "A radio item could trigger a remote notification artwork request");
+                ensure(player.getMediaItemAt(1).mediaMetadata.artworkUri != null, "Local cover reference was lost");
                 return Boolean.TRUE;
             }), 6_000, "Replace old queue with finite seed, local library and history only");
             onUi(() -> {
@@ -136,7 +144,8 @@ public final class VeloraLocalRadioInstrumentation extends Instrumentation {
 
     private MusicTrack fixture(String id, String title, String artist, String source) throws Exception {
         MusicTrack wav = localTrack("radio-" + id, title, 450);
-        return new MusicTrack(wav.id, title, artist, "", "file:///nonremote-cover.png",
+        return new MusicTrack(wav.id, title, artist, "",
+                "offline".equals(source) ? "https://example.invalid/fixture-cover.png" : "file:///nonremote-cover.png",
                 wav.streamUrl, source, "", wav.durationMs, false,
                 "offline".equals(source) ? "Fixture source" : "", "offline".equals(source) ? "Verified license" : "",
                 "", "offline".equals(source) ? "Fixture legal credit" : "");
