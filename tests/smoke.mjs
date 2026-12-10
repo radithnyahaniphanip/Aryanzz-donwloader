@@ -593,6 +593,22 @@ const securityHeadersResponse=await worker.fetch(new Request("https://aryanzz.ex
 assert.equal(securityHeadersResponse.headers.get("x-content-type-options"),"nosniff");
 assert.equal(securityHeadersResponse.headers.get("x-frame-options"),"DENY");
 assert.ok(securityHeadersResponse.headers.get("content-security-policy")?.includes("frame-ancestors 'none'"));
+const officialFrameSources = ["'self'","https://challenges.cloudflare.com","https://open.spotify.com","https://platform.twitter.com","https://player.vimeo.com","https://w.soundcloud.com","https://www.dailymotion.com","https://www.instagram.com","https://www.openstreetmap.org","https://www.tiktok.com","https://www.youtube-nocookie.com"];
+const getCspDirective=(csp,name)=>String(csp||"").split(";").map(part=>part.trim().split(/\s+/)).find(part=>part[0]===name)?.slice(1);
+const homeAssetResponse=await worker.fetch(new Request("https://aryanzz.example/"),{
+  ASSETS:{fetch:async()=>new Response(html,{headers:{"content-type":"text/html; charset=utf-8"}})}
+});
+assert.equal(homeAssetResponse.status,200);
+assert.match(homeAssetResponse.headers.get("content-type")||"",/^text\/html/);
+assert.equal(homeAssetResponse.headers.get("x-frame-options"),"DENY");
+assert.equal(homeAssetResponse.headers.get("x-content-type-options"),"nosniff");
+assert.match(homeAssetResponse.headers.get("strict-transport-security")||"",/^max-age=\d+/);
+assert.deepEqual(getCspDirective(homeAssetResponse.headers.get("content-security-policy"),"frame-src"),officialFrameSources);
+assert.deepEqual(getCspDirective(homeAssetResponse.headers.get("content-security-policy"),"frame-ancestors"),["'none'"]);
+const staticCsp=file("../public/_headers").match(/^  Content-Security-Policy: (.+)$/mi)?.[1];
+assert.deepEqual(getCspDirective(staticCsp,"frame-src"),officialFrameSources,"Static Pages/Workers assets use the same explicit official frame sources");
+assert.deepEqual(getCspDirective(staticCsp,"frame-ancestors"),["'none'"]);
+console.log("✔ Worker homepage and static Pages policy restrict iframe sources and reject framing of ARYANZZ");
 assert.ok(securityHeadersResponse.headers.get("strict-transport-security")?.includes("max-age="));
 assert.ok(securityHeadersResponse.headers.get("x-request-id"));
 const crossOriginBlocked=await worker.fetch(new Request("https://aryanzz.example/api/security/status",{headers:{origin:"https://evil.example"}}),{});

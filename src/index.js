@@ -6798,6 +6798,8 @@ function securityRateLimit(request,url){
   }
   return bucket.count>rule.limit;
 }
+// Keep this official iframe allowlist aligned with public/_headers (static and Pages).
+const OFFICIAL_FRAME_SOURCES=["'self'","https://challenges.cloudflare.com","https://open.spotify.com","https://platform.twitter.com","https://player.vimeo.com","https://w.soundcloud.com","https://www.dailymotion.com","https://www.instagram.com","https://www.openstreetmap.org","https://www.tiktok.com","https://www.youtube-nocookie.com"].join(" ");
 function securityHeaders(response,requestId){
   const headers=new Headers(response.headers);
   headers.set("x-content-type-options","nosniff");
@@ -6806,7 +6808,7 @@ function securityHeaders(response,requestId){
   headers.set("permissions-policy","camera=(self), microphone=(self), geolocation=()");
   headers.set("strict-transport-security","max-age=15552000; includeSubDomains");
   headers.set("cross-origin-opener-policy","same-origin");
-  headers.set("content-security-policy","default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'; upgrade-insecure-requests");
+  headers.set("content-security-policy","default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src "+OFFICIAL_FRAME_SOURCES+"; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'; upgrade-insecure-requests");
   headers.set("x-robots-tag",headers.get("x-robots-tag")||"index, follow");
   headers.set("x-request-id",requestId);
   headers.delete("server");

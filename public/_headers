@@ -1,3 +1,9 @@
+/*
+  Content-Security-Policy: frame-src 'self' https://challenges.cloudflare.com https://open.spotify.com https://platform.twitter.com https://player.vimeo.com https://w.soundcloud.com https://www.dailymotion.com https://www.instagram.com https://www.openstreetmap.org https://www.tiktok.com https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; upgrade-insecure-requests
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=15552000; includeSubDomains
+  Referrer-Policy: strict-origin-when-cross-origin
 /
   Cache-Control: no-store, max-age=0, must-revalidate
 /index.html
