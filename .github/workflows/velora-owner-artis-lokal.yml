@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: c72acb61b3ee139527c90a3f92c4c71cd9388e1a
-          fetch-depth: 8
+          fetch-depth: 16
           persist-credentials: false
       - name: Confirm identical tested Android runtime and inherited Radio base
         run: |
