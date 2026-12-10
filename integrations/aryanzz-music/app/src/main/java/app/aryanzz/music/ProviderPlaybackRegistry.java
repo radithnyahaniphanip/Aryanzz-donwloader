@@ -52,6 +52,18 @@ public final class ProviderPlaybackRegistry {
             return readiness == Readiness.ACTIVE;
         }
 
+        public boolean supportsNativeAudio() {
+            return mode == PlaybackMode.NATIVE_MEDIA3 && isReady();
+        }
+
+        public boolean supportsManualLicensedSearch() {
+            return supportsNativeAudio() && ("wikimedia_commons".equals(id) || "openverse".equals(id));
+        }
+
+        public boolean isMetadataReference() {
+            return "apple_catalog".equals(id) || "youtube_music".equals(id);
+        }
+
         public String readinessLabel() {
             if ("jamendo".equals(id) && !JamendoSource.isConfigured()) {
                 return "Client ID belum dikonfigurasi";

@@ -655,7 +655,7 @@ jobs:
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
 
   compact-player-device:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-compact-player-20261209' || (github.head_ref == 'qa/velora-player-next-20261209' || github.head_ref == 'qa/velora-local-source-link-composite-20261210'))
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-compact-player-20261209' || (github.head_ref == 'qa/velora-player-next-20261209' || (github.head_ref == 'qa/velora-local-source-link-composite-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210')))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -705,7 +705,7 @@ jobs:
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-compact-player.txt"'
 
   sleep-timer-device:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-sleep-timer-device-20261209' || (github.head_ref == 'qa/velora-sleep-exact-boundary-20261209' || (github.head_ref == 'qa/velora-player-next-20261209' || github.head_ref == 'qa/velora-local-source-link-composite-20261210'))) }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-sleep-timer-device-20261209' || (github.head_ref == 'qa/velora-sleep-exact-boundary-20261209' || (github.head_ref == 'qa/velora-player-next-20261209' || (github.head_ref == 'qa/velora-local-source-link-composite-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210')))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -798,7 +798,7 @@ jobs:
 
 
   local-home-recommendations:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-local-recommendations-20261210' || github.head_ref == 'qa/velora-local-source-link-composite-20261210') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-local-recommendations-20261210' || (github.head_ref == 'qa/velora-local-source-link-composite-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -846,13 +846,13 @@ jobs:
 
 
   service-link-cari-device:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-service-link-cari-20261210' || github.head_ref == 'qa/velora-local-source-link-composite-20261210')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-service-link-cari-20261210' || (github.head_ref == 'qa/velora-local-source-link-composite-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210'))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        recording: ${{ fromJSON(github.head_ref == 'qa/velora-local-source-link-composite-20261210' && '["link-commons","link-apple","link-invalid","link-jamendo-manual"]' || '["link-commons","link-apple","link-invalid"]') }}
+        recording: ${{ fromJSON((github.head_ref == 'qa/velora-local-source-link-composite-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210') && '["link-commons","link-apple","link-invalid","link-jamendo-manual"]' || '["link-commons","link-apple","link-invalid"]') }}
     env:
       VELORA_QA_PACKAGE: app.aryanzz.velora
       VELORA_QA_ORDINARY_EXACT: 'true'
@@ -928,3 +928,94 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  built-in-provider-device:
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-built-in-provider-capabilities-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        recording: [lir-ilir, link-samba-openverse, link-commons-openverse]
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora
+      VELORA_QA_MANUAL_WIKIMEDIA: ${{ matrix.recording == 'lir-ilir' }}
+      VELORA_OPEN_QA_CASE: ${{ matrix.recording }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build the ephemeral probe APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
+      - name: Keep APK on runner and enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Verify built-in source filter, source-bound links and native playback
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  local-radio-device:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-local-radio-20261210' || github.head_ref == 'qa/velora-built-in-local-radio-composite-20261210') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-radio-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraLocalRadioInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-radio-runner.gradle" :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify finite Radio lokal queue, playback and empty state
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraLocalRadioInstrumentation | tee "$RUNNER_TEMP/velora-radio.txt"
+            && { if [ "$GITHUB_HEAD_REF" = "qa/velora-built-in-local-radio-composite-20261210" ]; then grep -F "PASS integrated radio" "$RUNNER_TEMP/velora-radio.txt"; else true; fi; }
+            && grep -F "PASS local radio" "$RUNNER_TEMP/velora-radio.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
