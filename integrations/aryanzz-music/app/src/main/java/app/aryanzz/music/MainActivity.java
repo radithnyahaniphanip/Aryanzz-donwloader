@@ -877,7 +877,7 @@ public final class MainActivity extends ComponentActivity {
                     : "stats".equals(target) ? "Statistik"
                     : "settings".equals(target) ? "Pengaturan"
                     : "now".equals(target) ? "Sedang diputar" : "Beranda";
-            headerTitle.setText(title);
+            headerTitle.setText(BuildConfig.VELORA_STANDALONE && "home".equals(target) ? "" : title);
         }
         if (bottomNav != null) {
             bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
@@ -2101,11 +2101,11 @@ public final class MainActivity extends ComponentActivity {
 
     private LinearLayout buildLibraryPage() {
         LinearLayout view = column();
-        view.addView(serifText("Pustaka", 28, TEXT, true));
+        if (!BuildConfig.VELORA_STANDALONE) view.addView(serifText("Pustaka", 28, TEXT, true));
 
         LinearLayout actions = row();
         TextView addMp3 = pill("＋ Tambah musik", accentColor, Color.rgb(25, 21, 18));
-        TextView addUrl = pill("URL", PANEL, TEXT);
+        TextView addUrl = pill(BuildConfig.VELORA_STANDALONE ? "Tambah URL" : "URL", PANEL, TEXT);
         addUrl.setBackground(outlined(PANEL, LINE, 16));
         addUrl.setContentDescription("Tambah streaming URL");
         addUrl.setFocusable(true);
@@ -2114,7 +2114,7 @@ public final class MainActivity extends ComponentActivity {
         urlParams.setMargins(dp(9), 0, 0, 0);
         actions.addView(addUrl, urlParams);
         LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(-1, -2);
-        actionParams.setMargins(0, dp(17), 0, dp(15));
+        actionParams.setMargins(0, dp(BuildConfig.VELORA_STANDALONE ? 2 : 17), 0, dp(15));
         view.addView(actions, actionParams);
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
@@ -2136,6 +2136,8 @@ public final class MainActivity extends ComponentActivity {
                 view.addView(serifText(libraryFilter.substring("deviceartist:".length()), 23, TEXT, true));
                 view.addView(text("Lagu di perangkat", 12, MUTED, false));
             }
+        } else if (BuildConfig.VELORA_STANDALONE) {
+            addVeloraLibraryFilters(view);
         } else {
             HorizontalScrollView filterScroll = new HorizontalScrollView(this);
             filterScroll.setHorizontalScrollBarEnabled(false);
@@ -2165,6 +2167,9 @@ public final class MainActivity extends ComponentActivity {
             view.addView(filterScroll, filterParams);
         }
 
+        if (BuildConfig.VELORA_STANDALONE) {
+            if (!albumDetail && !artistDetail && !localArtistDetail) addVeloraLibraryLinks(view);
+        } else {
         TextView playlistButton = text("♫  Playlist saya   ›", 13, accentColor, true);
         playlistButton.setPadding(dp(2), dp(8), dp(2), dp(12));
         view.addView(playlistButton);
@@ -2174,6 +2179,7 @@ public final class MainActivity extends ComponentActivity {
         podcastsButton.setPadding(dp(2), dp(8), dp(2), dp(12));
         view.addView(podcastsButton);
         podcastsButton.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
+        }
 
         List<MusicTrack> list = new ArrayList<>();
         String selectedAlbum = albumDetail ? libraryFilter.substring("album:".length()) : "";
@@ -2201,7 +2207,8 @@ public final class MainActivity extends ComponentActivity {
                     : localArtistDetail ? "Tidak ada lagu artis ini di perangkat."
                     : artistDetail ? "Artis ini belum memiliki lagu."
                     : "Pustaka masih kosong.";
-            view.addView(emptyCard(empty));
+            if (BuildConfig.VELORA_STANDALONE) addVeloraLibraryEmpty(view, empty, albumDetail || artistDetail || localArtistDetail);
+            else view.addView(emptyCard(empty));
         } else if ("albums".equals(libraryFilter) || "artists".equals(libraryFilter)) {
             java.util.Map<String, List<MusicTrack>> groups = new java.util.TreeMap<>();
             for (MusicTrack track : list) {
@@ -2216,6 +2223,92 @@ public final class MainActivity extends ComponentActivity {
             addTrackRows(view, list, list.size());
         }
         return view;
+    }
+
+    private void addVeloraLibraryFilters(LinearLayout target) {
+        String[][][] groups = {
+                {{"Lagu", "all"}, {"Unduhan", "downloads"}, {"Favorit", "favorites"}},
+                {{"Album", "albums"}, {"Artis", "artists"}}
+        };
+        for (String[][] options : groups) {
+            LinearLayout line = row();
+            for (int i = 0; i < options.length; i++) {
+                String label = options[i][0], filter = options[i][1];
+                boolean selected = filter.equals(libraryFilter);
+                TextView chip = pill(label, selected ? accentColor : PANEL,
+                        selected ? Color.rgb(25, 21, 18) : TEXT);
+                chip.setTextSize(13);
+                chip.setPadding(dp(4), 0, dp(4), 0);
+                chip.setContentDescription("downloads".equals(filter) ? "Unduhan offline"
+                        : "favorites".equals(filter) ? "♡ Favorit" : label);
+                chip.setSelected(selected);
+                if (!selected) chip.setBackground(outlined(PANEL, LINE, 14));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(48), 1);
+                if (i > 0) lp.leftMargin = dp(6);
+                line.addView(chip, lp);
+                chip.setOnClickListener(v -> {
+                    libraryFilter = filter;
+                    showPage("library");
+                });
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = dp(6);
+            target.addView(line, lp);
+        }
+    }
+
+    private void addVeloraLibraryLinks(LinearLayout target) {
+        LinearLayout links = row();
+        TextView playlists = pill("Playlist saya   ›", PANEL, TEXT);
+        TextView podcasts = pill("Podcast RSS   ›", PANEL, TEXT);
+        playlists.setBackground(outlined(PANEL, LINE, 14));
+        podcasts.setBackground(outlined(PANEL, LINE, 14));
+        playlists.setPadding(dp(6), 0, dp(6), 0);
+        podcasts.setPadding(dp(6), 0, dp(6), 0);
+        playlists.setContentDescription("Playlist saya");
+        podcasts.setContentDescription("Podcast RSS");
+        links.addView(playlists, new LinearLayout.LayoutParams(0, dp(48), 1));
+        LinearLayout.LayoutParams podcastParams = new LinearLayout.LayoutParams(0, dp(48), 1);
+        podcastParams.leftMargin = dp(6);
+        links.addView(podcasts, podcastParams);
+        LinearLayout.LayoutParams linkParams = new LinearLayout.LayoutParams(-1, -2);
+        linkParams.setMargins(0, dp(7), 0, dp(16));
+        target.addView(links, linkParams);
+        playlists.setOnClickListener(v -> showPage("playlists"));
+        podcasts.setOnClickListener(v -> startActivity(new Intent(this, PodcastActivity.class)));
+    }
+
+    private void addVeloraLibraryEmpty(LinearLayout target, String headline, boolean detail) {
+        boolean downloads = "downloads".equals(libraryFilter);
+        boolean favorite = "favorites".equals(libraryFilter);
+        LinearLayout panel = column();
+        panel.setGravity(Gravity.CENTER_HORIZONTAL);
+        panel.setPadding(dp(16), dp(18), dp(16), dp(16));
+        panel.setBackground(outlined(PANEL, LINE, 22));
+        TextView badge = pill(downloads ? "↓" : favorite ? "♡" : "♫", BG, accentColor);
+        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        panel.addView(badge, new LinearLayout.LayoutParams(dp(48), dp(48)));
+        TextView heading = text(headline, 16, TEXT, true);
+        heading.setGravity(Gravity.CENTER);
+        heading.setPadding(0, dp(10), 0, 0);
+        panel.addView(heading);
+        if (!detail) {
+            String hint = downloads ? "Unduhan akan muncul di sini setelah selesai disimpan."
+                    : favorite ? "Tandai lagu yang kamu suka untuk menemukannya lagi."
+                    : "Tambahkan lagu dari perangkat atau temukan musik di Cari.";
+            TextView subtitle = text(hint, 13, MUTED, false);
+            subtitle.setGravity(Gravity.CENTER);
+            subtitle.setPadding(0, dp(5), 0, dp(12));
+            panel.addView(subtitle);
+            TextView action = pill(downloads || favorite ? "Cari lagu" : "Pilih file audio", BG, TEXT);
+            action.setBackground(outlined(BG, LINE, 14));
+            panel.addView(action, new LinearLayout.LayoutParams(-2, dp(48)));
+            action.setOnClickListener(v -> {
+                if (downloads || favorite) showPage("search");
+                else openAudioPicker();
+            });
+        }
+        target.addView(panel, new LinearLayout.LayoutParams(-1, -2));
     }
 
     private void addLibraryGroupRows(LinearLayout target,
