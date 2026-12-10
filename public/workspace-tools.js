@@ -919,15 +919,26 @@ if(directoryHeading){
  const effectsButton=el("button","","Efek");
  for(const button of [catalogButton,studioButton,effectsButton]) button.type="button";
  catalogButton.setAttribute("aria-controls","aryToolCatalog");
- studioButton.setAttribute("aria-controls","toolGrid");
+ studioButton.setAttribute("aria-controls","aryToolCatalog");
  effectsButton.setAttribute("aria-controls","aryaEffectsControl");
  effectsButton.setAttribute("aria-expanded","false");
  switcher.append(catalogButton,studioButton,effectsButton);
  directoryHeading.after(switcher);
  function setDirectory(next){
   const showingCatalog=next==="catalog";
-  root.dataset.aryaDirectory=next;
-  region.hidden=!showingCatalog;
+  root.dataset.aryaDirectory=showingCatalog?"catalog":"workspace";
+  region.hidden=false;
+  const readyOnly=region.querySelector(".ary-catalog-ready input");
+  if(readyOnly&&readyOnly.checked!==showingCatalog){
+   readyOnly.checked=showingCatalog;
+   readyOnly.dispatchEvent(new Event("change",{bubbles:true}));
+  }
+  const heading=region.querySelector("#aryToolCatalogTitle");
+  if(heading)heading.textContent=showingCatalog?"Katalog Alat":"Ruang Kerja";
+  const note=region.querySelector(".ary-directory-catalog-note");
+  if(note)note.textContent=showingCatalog
+   ?"Gunakan alat yang siap langsung di Aryanzz. Alat yang belum tersedia tidak membuka situs lain."
+   :"Semua 102 alat utama dan 7 alat tambahan tercantum di sini. Pilih alat yang siap; alat lain ditandai belum tersedia sampai fungsinya selesai.";
   catalogButton.setAttribute("aria-pressed",String(showingCatalog));
   studioButton.setAttribute("aria-pressed",String(!showingCatalog));
  }
