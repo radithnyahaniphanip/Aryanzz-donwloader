@@ -820,3 +820,33 @@ jobs:
       - name: Check deferred result invalidation and the closed authorization gate
         working-directory: integrations/aryanzz-music
         run: gradle --no-daemon :app:testDebugUnitTest -PveloraStandalone=true --tests app.aryanzz.music.VeloraDeferredPlaybackTest
+ 
+  provider-catalog-mock-unit:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-provider-adapter-mocks-20261210'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Exercise eight adapter entry points with blocked external transport
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -eu
+          cat > "$RUNNER_TEMP/velora-adapter-test.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.testOptions.unitTests.returnDefaultValues = true
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-adapter-test.gradle" :app:testDebugUnitTest -PveloraStandalone=true -PjamendoClientId=velora-adapter-test-only --tests app.aryanzz.music.VeloraProviderAdapterMockTest
