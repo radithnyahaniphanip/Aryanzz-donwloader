@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   title-controller:
-    if: github.head_ref == 'qa/title-startup-bounded-status' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/title-startup-bounded-status' || github.head_ref == 'qa/title-controller-one-retry') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
