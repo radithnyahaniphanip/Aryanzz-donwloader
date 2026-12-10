@@ -10,7 +10,7 @@ assert.ok(start>=0&&end>start);
 const studio=html.slice(start,end).replace('aria-labelledby="aryAiTitle" hidden','aria-labelledby="aryAiTitle"');
 const styles=[...html.matchAll(/<link\s[^>]*\bhref="(\/[^?"<>]+\.css)(?:\?[^"]*)?"[^>]*>/g)].map(a=>a[1]);
 assert.ok(styles.indexOf("/ai-studio.css")>=0&&styles.indexOf("/ai-chat-modern.css")>styles.indexOf("/ai-studio.css"));
-const scripts=["ai-rich-text.js","ai-file-workspace.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
+const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
 const origin="https://shiro-ui.invalid";
 const browser=await chromium.launch({channel:"chrome"});
 const opened=[];
