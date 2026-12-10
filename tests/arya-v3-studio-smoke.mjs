@@ -48,12 +48,13 @@ for(const [href,file] of required){
  assert.ok(hrefs.includes(href),"Missing homepage destination: "+href);
  assert.ok(existsSync(new URL("../"+file,import.meta.url)),"Missing local target for homepage destination: "+href);
 }
-for(const file of ["download-video.html","download-mp3.html","download-gambar.html","panduan.html","youtube-app.html"]){
+for(const file of ["download-video.html","download-mp3.html","download-gambar.html","panduan.html","youtube-app.html","aryanzz-music-privacy.html","aryanzz-tube-privacy.html"]){
  const page=read("public/"+file);
- assert.ok(page.includes('class="arya-v3-studio"'),file+" must use the same Studio V3 shell.");
+ assert.match(page,/<body[^>]*class="[^"]*arya-v3-studio/,file+" must use the same Studio V3 shell.");
  assert.ok(page.includes('/arya-v3-studio.css?v=__ARYANZZ_VERSION__'),file+" must load the shared Studio V3 stylesheet.");
 }
-assert.ok(css.includes("body.arya-v3-studio .shell")&&css.includes("body.arya-v3-studio .shell :is(.content-section")&&css.includes("body.arya-v3-studio>main"),"Standalone guides and notice pages must also be redesigned.");
+assert.ok(css.includes("body.arya-v3-studio .shell")&&css.includes("body.arya-v3-studio .shell :is(.content-section")&&css.includes("body.arya-v3-music-page>main")&&css.includes("body.arya-v3-studio .wrap .card"),"Standalone guides, music notice and privacy pages must all use the redesigned layout.");
+assert.ok(sw.includes("/aryanzz-tube-privacy.html?v=__ARYANZZ_VERSION__"),"The second privacy page must be cached with the shared visual layer.");
 for(const route of ["/youtube-app.html","/panduan","/download-video","/download-mp3","/download-gambar"])
  assert.ok(worker.includes('"'+route+'"')||worker.includes("'"+route+"'")||worker.includes(route),"The Worker should explicitly route "+route);
 
