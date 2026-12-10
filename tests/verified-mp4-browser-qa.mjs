@@ -21,7 +21,7 @@ const server=createServer((req,res)=>{
  const u=new URL(req.url,"http://localhost");
  req.resume();
  const media=(scenario?.name==="404"?[1080,1080,1080]:[1080,720]).map((height,i)=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,width:height===1080?1920:1280,
-  downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
+  downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,...(scenario?.name==="404"?{url:"https://fixture.invalid/preview-"+i+".mp4"}:{}),filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
  if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
   return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
  if(u.pathname==="/api/direct-file"&&scenario.name==="direct-404"){res.writeHead(404,{"content-type":"text/plain"}).end("Fixture source not found");return;}
