@@ -182,6 +182,9 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
+    // Session-only annotation: radio selection never enables background online lookups.
+    private final Set<String> veloraRadioLocalKeys = new HashSet<>();
+    private int veloraRadioRequest = 0;
     private final List<String> searchHistory = new ArrayList<>();
     private final Map<String, String> manualLyrics = new HashMap<>();
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
@@ -3666,11 +3669,12 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showPlayerMoreDialog() {
-        String[] actions = {"Favorit", "Tambah ke playlist", "Info sumber", "Kecepatan",
-                "Volume", "Equalizer", "Lirik manual", "Lewati keheningan"};
+        List<String> actions = new ArrayList<>(Arrays.asList("Favorit", "Tambah ke playlist",
+                "Info sumber", "Kecepatan", "Volume", "Equalizer", "Lirik manual", "Lewati keheningan"));
+        if (BuildConfig.VELORA_STANDALONE) actions.add("Radio lokal · Putar yang serupa");
         new AlertDialog.Builder(this)
                 .setTitle("Kontrol pemutar")
-                .setItems(actions, (dialog, which) -> {
+                .setItems(actions.toArray(new String[0]), (dialog, which) -> {
                     if (currentTrack == null && which < 3) return;
                     switch (which) {
                         case 0: toggleFavorite(currentTrack); showPage("now"); break;
@@ -3680,10 +3684,136 @@ public final class MainActivity extends ComponentActivity {
                         case 4: showVolumeDialog(); break;
                         case 5: showEqualizer(); break;
                         case 6: showManualLyricsDialog(currentTrack); break;
+                        case 8: proposeVeloraLocalRadio(); break;
                         default: break;
                     }
                 })
                 .show();
+    }
+
+    private void proposeVeloraLocalRadio() {
+        MusicTrack seed = currentTrack;
+        if (seed == null || controller == null || !isNativePlayableTrack(seed)
+                || !isVeloraDeviceTrack(seed) || veloraSearchArtist(seed).isEmpty()) {
+            showVeloraLocalRadioEmpty("Putar lagu dari perangkat dengan nama artis yang jelas.");
+            return;
+        }
+
+        // Ranked by source: same-artist library first, then up to 24 recent listening entries.
+        // No provider/dedicated discovery API, remote metadata or stream URL is consulted.
+        List<MusicTrack> candidates = new ArrayList<>(library.subList(0, Math.min(200, library.size())));
+        candidates.addAll(history.subList(0, Math.min(24, history.size())));
+        int request = ++veloraRadioRequest;
+        String artist = veloraSearchArtist(seed);
+        try {
+            localAudioIo.execute(() -> {
+                List<MusicTrack> related = new ArrayList<>();
+                Set<String> ids = new HashSet<>();
+                Set<String> addresses = new HashSet<>();
+                Set<String> titles = new HashSet<>();
+                ids.add(seed.key());
+                addresses.add(seed.playableUrl());
+                titles.add(seed.title.trim().toLowerCase(Locale.ROOT));
+                if (isReadableVeloraLocalAudio(seed)) {
+                    for (MusicTrack item : candidates) {
+                        if (Thread.currentThread().isInterrupted() || related.size() == 8) break;
+                        if (item == null || !isVeloraDeviceTrack(item) || !isNativePlayableTrack(item)
+                                || !artist.equalsIgnoreCase(veloraSearchArtist(item))
+                                || ids.contains(item.key()) || addresses.contains(item.playableUrl())
+                                || titles.contains(item.title.trim().toLowerCase(Locale.ROOT))
+                                || !isReadableVeloraLocalAudio(item)) continue;
+                        ids.add(item.key());
+                        addresses.add(item.playableUrl());
+                        titles.add(item.title.trim().toLowerCase(Locale.ROOT));
+                        related.add(item);
+                    }
+                }
+                main.post(() -> {
+                    if (request != veloraRadioRequest || !isCurrentVeloraRadioSeed(seed)) return;
+                    if (related.isEmpty()) {
+                        showVeloraLocalRadioEmpty("Belum ada lagu lain dari artis ini yang siap diputar offline.");
+                        return;
+                    }
+                    new AlertDialog.Builder(this).setTitle("Radio lokal")
+                            .setMessage(related.size() + " lagu dari " + artist
+                                    + " tersedia di perangkat. Ganti antrean dengan daftar ini tanpa mengulang lagu yang sedang diputar?")
+                            .setPositiveButton("Mulai radio lokal", (dialog, which) ->
+                                    startVeloraLocalRadio(request, seed, related))
+                            .setNegativeButton("Batal", null).show();
+                });
+            });
+        } catch (RejectedExecutionException unavailable) {
+            toast("Radio lokal tidak dapat dibuka.");
+        }
+    }
+
+    private boolean isCurrentVeloraRadioSeed(MusicTrack seed) {
+        return !activityDestroyed && !isFinishing() && !isDestroyed()
+                && "now".equals(page) && currentTrack != null && currentTrack.key().equals(seed.key())
+                && controller != null && controller.getCurrentMediaItem() != null
+                && seed.key().equals(controller.getCurrentMediaItem().mediaId);
+    }
+
+    private static boolean isVeloraDeviceTrack(MusicTrack track) {
+        return "local".equals(track.source) || "offline".equals(track.source);
+    }
+
+    private boolean isReadableVeloraLocalAudio(MusicTrack track) {
+        try {
+            Uri uri = Uri.parse(track.playableUrl());
+            if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+                File file = new File(uri.getPath());
+                return file.isFile() && file.canRead() && file.length() > 0;
+            }
+            if ("content".equals(uri.getScheme()) && isVeloraDeviceContent(uri)) {
+                try (android.content.res.AssetFileDescriptor descriptor =
+                             getContentResolver().openAssetFileDescriptor(uri, "r")) {
+                    return descriptor != null && descriptor.getLength() != 0;
+                }
+            }
+        } catch (Exception unreadable) {
+            // Stale storage permissions and missing files never become a network fallback.
+        }
+        return false;
+    }
+
+    private static boolean isVeloraDeviceContent(Uri uri) {
+        String authority = uri.getAuthority();
+        String path = uri.getPath();
+        return ("media".equals(authority) || "com.android.externalstorage.documents".equals(authority)
+                || "com.android.providers.downloads.documents".equals(authority))
+                && path != null && !path.contains("/picker");
+    }
+
+    private void showVeloraLocalRadioEmpty(String message) {
+        new AlertDialog.Builder(this).setTitle("Radio lokal")
+                .setMessage(message)
+                .setPositiveButton("Tutup", null).show();
+    }
+
+    private void startVeloraLocalRadio(int request, MusicTrack seed, List<MusicTrack> related) {
+        if (request != veloraRadioRequest || !isCurrentVeloraRadioSeed(seed)) return;
+        if (!controller.isCommandAvailable(Player.COMMAND_CHANGE_MEDIA_ITEMS)) {
+            toast("Pemutar belum mengizinkan perubahan antrean.");
+            return;
+        }
+        int index = controller.getCurrentMediaItemIndex();
+        int count = controller.getMediaItemCount();
+        if (index < 0 || index >= count || related.isEmpty()) return;
+        List<MediaItem> items = new ArrayList<>(related.size());
+        veloraRadioLocalKeys.clear();
+        veloraRadioLocalKeys.add(seed.key());
+        for (MusicTrack track : related) {
+            veloraRadioLocalKeys.add(track.key());
+            trackIndex.put(track.key(), track);
+            items.add(track.toMediaItem());
+        }
+        // Keep the live MediaItem and playhead intact. No prepare/play, timer, repeat,
+        // shuffle, old remote item, or synthetic endless discovery is added.
+        controller.replaceMediaItems(index + 1, count, items);
+        if (index > 0) controller.removeMediaItems(0, index);
+        persistPlaybackQueue();
+        toast("Radio lokal · " + items.size() + " lagu berikutnya");
     }
 
     private void addTrackShelf(LinearLayout target, List<MusicTrack> tracks) {
@@ -4786,6 +4916,8 @@ public final class MainActivity extends ComponentActivity {
                 && VeloraSearchSource.isWikimedia(searchScope)
                 && VeloraSearchSource.accepts(track.source, track.license);
         veloraWikimediaPlaybackQueue.clear();
+        veloraRadioRequest++;
+        veloraRadioLocalKeys.clear();
         List<MediaItem> mediaItems = new ArrayList<>();
         int selected = 0;
         for (int i = 0; i < playQueue.size(); i++) {
@@ -4816,6 +4948,10 @@ public final class MainActivity extends ComponentActivity {
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
+        if (BuildConfig.VELORA_STANDALONE && "offline".equals(failedTrack.source)) {
+            toast("File offline tidak dapat diputar. Sumber tidak diganti.");
+            return;
+        }
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
         if (veloraWikimediaPlaybackQueue.contains(failedMediaId)) {
             toast("Audio dari Wikimedia Commons belum bisa diputar. Sumber tidak diubah.");
@@ -6600,7 +6736,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
         if (BuildConfig.VELORA_STANDALONE) {
-            if (lyricsAutoOpen && track != null && !"podcast".equals(track.source)
+            if (lyricsAutoOpen && track != null && !veloraRadioLocalKeys.contains(track.key())
+                    && !"podcast".equals(track.source)
                     && controller != null && controller.isPlaying() && isNativePlayableTrack(track)
                     && manualLyrics.getOrDefault(track.key(), "").trim().isEmpty()) {
                 startVeloraLyricsLookup(track, false);
@@ -7935,7 +8072,18 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }
-        if (!track.artworkUrl.isEmpty()) {
+        if (BuildConfig.VELORA_STANDALONE && veloraRadioLocalKeys.contains(track.key())) {
+            Bitmap cachedCover = artworkCache.get(track.artworkUrl);
+            if (cachedCover != null) {
+                setArtworkBitmap(target, cachedCover);
+                return;
+            }
+            Uri cover = Uri.parse(track.artworkUrl);
+            if ("file".equals(cover.getScheme())
+                    || "content".equals(cover.getScheme()) && isVeloraDeviceContent(cover)) {
+                loadArtwork(target, track.artworkUrl, generated, requestToken, track);
+            }
+        } else if (!track.artworkUrl.isEmpty()) {
             loadArtwork(target, track.artworkUrl, generated, requestToken, track);
         } else {
             resolveMissingArtwork(target, track, generated, requestToken);
