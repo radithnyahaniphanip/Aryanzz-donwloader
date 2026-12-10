@@ -650,7 +650,7 @@ body.arya-v3-studio .wrap h2{margin:24px 0 7px!important;color:var(--arya-v3-tex
 body.arya-v3-studio .wrap :is(p,li){color:#b4c3b9!important}
 body.arya-v3-studio .wrap a{color:var(--arya-v3-accent)!important}
 body.arya-v3-studio .wrap code{color:#d8f0df!important}
-body.arya-v3-studio:has(>main:not(.app-shell))>main{
+body.arya-v3-music-page>main{
   width:min(100%,600px)!important;padding:clamp(22px,5vw,36px)!important;
   border:1px solid var(--arya-v3-line-strong)!important;border-radius:25px!important;
   background:linear-gradient(145deg,#142019,#0e1711)!important;box-shadow:var(--arya-v3-shadow)!important;
