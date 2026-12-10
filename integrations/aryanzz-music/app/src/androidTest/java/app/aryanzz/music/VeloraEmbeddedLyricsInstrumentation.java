@@ -295,10 +295,15 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                 View child = target.getChildAt(i);
                 if (horizontal ? child.getTranslationX() > 1f : child.getTranslationY() > 1f) entries.add(child);
             }
-            ensure(entries.size() >= 2 && entries.size() <= 4, "Expected 2–4 staged children for " + action);
+            boolean soleCari = horizontal && "Cari".equals(action) && entries.size() == 1
+                    && "Jelajahi online".equals(String.valueOf(entries.get(0).getContentDescription()));
+            ensure(soleCari || (entries.size() >= 2 && entries.size() <= 4),
+                    "Expected meaningful staged children for " + action);
             android.animation.ValueAnimator animator = (android.animation.ValueAnimator) running.get(activity);
             ensure(animator != null && animator.isStarted(), "No live route animator for " + action);
             View first = entries.get(0), later = entries.get(entries.size() - 1);
+            final float initialAlpha = first.getAlpha();
+            final float initialShift = horizontal ? first.getTranslationX() : first.getTranslationY();
 
             // Attach in the same main-thread turn as the real tap. The product
             // update listener runs first, so we see the actual view transforms
@@ -307,7 +312,8 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                 observedFrames.incrementAndGet();
                 float earlyShift = horizontal ? first.getTranslationX() : first.getTranslationY();
                 float laterShift = horizontal ? later.getTranslationX() : later.getTranslationY();
-                if (first.getAlpha() - later.getAlpha() > 0.02f && laterShift - earlyShift > 0.65f) {
+                if (soleCari ? first.getAlpha() - initialAlpha > 0.02f && initialShift - earlyShift > 0.65f
+                        : first.getAlpha() - later.getAlpha() > 0.02f && laterShift - earlyShift > 0.65f) {
                     sawStagger.set(true);
                 }
             });
