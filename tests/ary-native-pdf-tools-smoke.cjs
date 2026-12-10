@@ -166,6 +166,11 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   });
   require("node:vm").runInContext(implementation, context);
   context.window = context;
+  // Mirror the real page: all native readiness modules are registered before
+  // the catalogue computes its ready-only count.
+  for (const relative of ["../public/ary-native-pass-photo.js", "../public/ary-native-route-motion.js"]) {
+    require("node:vm").runInContext(fs.readFileSync(path.join(__dirname, relative), "utf8"), context);
+  }
   const catalogModule = fs.readFileSync(path.join(__dirname, "../public/workspace-tools.js"), "utf8")
     .split("/* Independently implemented Aryanzz tools.")[1].split("/* Original vector covers")[0]
     .replace(/^[\s\S]*?\*\//, "");
