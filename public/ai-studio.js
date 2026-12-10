@@ -920,18 +920,22 @@ function downloadCode(answer=lastAnswer){
 function previewCode(answer=lastAnswer){
  const artifact=codeArtifactFrom(answer);
  if(!artifact||artifact.ext!=="html"){note("Preview hanya untuk HTML/CSS/JavaScript. Kode Java dan Python perlu runtime APK.",true);return;}
- const dialog=$("aryAiCodePreview"),frame=$("aryAiPreviewFrame");
+ const dialog=$("aryAiCodePreview"),frame=$("aryAiPreviewFrame")||document.createElement("iframe");
+ frame.id="aryAiPreviewFrame";
+ frame.title="Preview kode HTML sandbox";
+ frame.referrerPolicy="no-referrer";
  // Move above the SPA layout so a game uses the whole available screen.
  if(dialog.parentElement!==document.body)document.body.append(dialog);
  frame.setAttribute("sandbox","allow-scripts allow-pointer-lock allow-modals allow-forms");
  frame.setAttribute("allow","autoplay; gamepad; fullscreen");
  frame.srcdoc=window.ARYANZZPreviewRuntime?.prepare?.(artifact.code)||artifact.code;
+ if(!frame.isConnected)dialog.querySelector("header").after(frame);
  dialog.hidden=false;
  document.documentElement.classList.add("ary-ai-preview-open");
  note("Preview HTML/game interaktif aktif. Gunakan Tutup untuk kembali ke chat.");
 }
 function closeCodePreview(){
- $("aryAiCodePreview").hidden=true;$("aryAiPreviewFrame").srcdoc="";
+ $("aryAiCodePreview").hidden=true;$("aryAiPreviewFrame")?.remove();
  document.documentElement.classList.remove("ary-ai-preview-open");
 }
 function toCodeToApk(answer=lastAnswer){

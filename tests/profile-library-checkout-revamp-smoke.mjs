@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 const read = file => readFileSync(new URL("../"+file, import.meta.url),"utf8");
 const html=read("public/index.html");
 const profile=read("public/v25.js");
+assert.match(profile,/frame\.id="deviceMapFrame"/);
 const pCss=read("public/auth-profile-v1.css");
 const library=read("public/workspace-library.js");
 const lCss=read("public/workspace-library.css");
 const membership=read("public/membership-ui.js");
 const backend=read("src/membership-store.js");
-for(const id of ["aryAccountOpen","accountLogout","profileName","profileBio","deviceGetLocation","deviceMapPanel","deviceMapFrame","deviceSpecGrid","deviceHistoryList","aryLibraryMediaFilter","aryLibrarySort","aryLibraryClearSearch","aryLibraryExport","aryLibraryImport"]){
+for(const id of ["aryAccountOpen","accountLogout","profileName","profileBio","deviceGetLocation","deviceMapPanel","deviceSpecGrid","deviceHistoryList","aryLibraryMediaFilter","aryLibrarySort","aryLibraryClearSearch","aryLibraryExport","aryLibraryImport"]){
   assert.ok(html.includes('id="'+id+'"'),"The responsive UI must preserve "+id);
 }
 const profileStart=html.indexOf('id="profile">');
@@ -28,7 +29,7 @@ assert.doesNotMatch(legacyFeatureJs,/"queue","history","imageTools"/,
 assert.match(pCss,/#history\.ary-library-panel > \.v677-feature-hero\{display:none!important\}/,
   "Old PWA script leftovers cannot display the duplicate library banner");
 
-assert.ok(profile.includes('navigator.permissions.query({name:"geolocation"})')&&profile.includes('permission.state!=="granted"')&&profile.includes('requestDeviceLocation()'),"Map must auto-load only when geolocation has been granted");
+assert.ok(!profile.includes('navigator.permissions.query({name:"geolocation"})')&&profile.includes('locate?.addEventListener("click",requestDeviceLocation)'),"Previously granted geolocation must not start a background map");
 assert.ok(profile.includes('getCurrentPosition')&&profile.includes('renderLocationMap(item)'),"Manual scan and embedded map must still work");
 assert.ok(library.includes('"aryLibraryMediaFilter"')&&library.includes('"aryLibrarySort"')&&library.includes('"aryLibraryClearSearch"'),"Library filters must remain functional");
 assert.ok(library.includes('function mediaCategory(item)')&&library.includes('sort === "oldest"')&&library.includes('sort === "name"'),"All library filters and sort modes must remain functional");

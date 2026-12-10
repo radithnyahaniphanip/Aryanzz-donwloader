@@ -14,7 +14,7 @@ assert.match(html,/id="aryApkUndoClear"/);
 assert.match(html,/id="aryApkPreviewOverlay"/);
 assert.match(html,/id="aryApkPreviewStage"/);
 assert.doesNotMatch(html,/class="ary-apk-preview-overlay-foot">/);
-assert.match(html,/id="aryApkPreviewFull"/);
+assert.match(js,/isolatedPreviewFrame\("aryApkPreviewFull"/);
 assert.match(html,/id="aryApkClosePreview"/);
 assert.match(html,/id="aryApkBuildHelp"/);
 assert.match(html,/id="aryApkSource"[^>]+ary-copy-allowed/);
