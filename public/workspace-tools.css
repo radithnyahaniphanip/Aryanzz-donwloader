@@ -543,9 +543,12 @@
   display:none!important;
 }
 #toolsArea #allTools[data-arya-directory] .v674-tools-head{
-  padding:2px 0 8px;margin:0;min-height:0;display:flex;align-items:center;
+  padding:.5rem .08rem .7rem!important;margin:0!important;min-height:0!important;height:auto!important;
+  display:flex;align-items:center;border:0!important;background:none!important;box-shadow:none!important;
 }
-#toolsArea #allTools[data-arya-directory] .v674-tools-head :is(p,.section-kicker,.v674-tools-orb){display:none!important}
+#toolsArea #allTools[data-arya-directory] .v674-tools-head :is(p,.section-kicker,.v674-tools-orb),
+#toolsArea #allTools[data-arya-directory] .v674-tools-head::before,
+#toolsArea #allTools[data-arya-directory] .v674-tools-head::after{display:none!important}
 #toolsArea #allTools[data-arya-directory] .v674-tools-head h2{margin:0;font-size:clamp(1.65rem,7vw,2.05rem);letter-spacing:-.03em}
 #toolsArea #allTools[data-arya-directory] .arya-effects-control{margin:10px 0 12px}
 .ary-directory-switcher{
@@ -601,3 +604,9 @@
   #toolsArea #allTools[data-arya-directory]{padding:clamp(.55rem,2.5vw,.8rem)!important}
   #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=compress]{--cover-a:#315569;--cover-b:#122c3e;--cover-ink:#8ce7dd}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=size]{--cover-a:#3b456d;--cover-b:#182741;--cover-ink:#b4c8ff}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=resize]{--cover-a:#514b68;--cover-b:#27253c;--cover-ink:#e0bbfa}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=convert]{--cover-a:#625244;--cover-b:#2c2937;--cover-ink:#ffd0a0}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=watermark]{--cover-a:#4a4161;--cover-b:#302234;--cover-ink:#d8c5fc}
+#toolsArea #allTools .ary-tool-cover[data-cover-kind=redact]{--cover-a:#344a58;--cover-b:#183043;--cover-ink:#a8cedb}
