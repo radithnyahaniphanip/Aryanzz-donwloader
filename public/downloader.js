@@ -1697,10 +1697,11 @@ function socialNetworkPlan(selected=0){
     if(bar)bar.style.width="0%";
     if(track){track.removeAttribute("aria-valuenow");track.hidden=true;}
     progressText.dataset.downloadHandoff="native";
-    progressText.textContent="Diserahkan ke Chrome · "+filename;
+    const videoResult=progressText.closest("[data-download-result-mode]")?.dataset.downloadResultMode==="video";
+    progressText.textContent=videoResult?"Diserahkan ke Chrome":"Diserahkan ke Chrome · "+filename;
     const size=Number(options.size)||0;
     const sizeLabel=size?(options.exact===false?"Perkiraan ukuran: ±":"Ukuran file terdeteksi: ")+formatDownloadSize(size)+" · ":"Ukuran total belum diberikan provider · ";
-    progressMeta.textContent=sizeLabel+(options.reason||"Chrome menangani transfer langsung agar memori perangkat tetap aman.")+" ARYANZZ tidak dapat melihat progres atau memastikan file tersimpan. Cek daftar Unduhan Chrome.";
+    progressMeta.textContent=videoResult?"Cek daftar Unduhan Chrome untuk memastikan file tersimpan.":sizeLabel+(options.reason||"Chrome menangani transfer langsung agar memori perangkat tetap aman.")+" ARYANZZ tidak dapat melihat progres atau memastikan file tersimpan. Cek daftar Unduhan Chrome.";
   }
   async function downloadSocialRanges(downloadUrl,size,filename,mime,mode,lanes,bar,progressText,progressMeta,container){
     const chunkSize=8*1024*1024,count=Math.ceil(size/chunkSize),parts=new Array(count),controllers=new Set();
@@ -1914,8 +1915,10 @@ function socialNetworkPlan(selected=0){
           selectedResult=result;break;
         }
         if(!selectedResult){
-          const details=probeResults.map(result=>result.error).filter(Boolean).slice(0,3).join(" | ");
-          throw new Error("Tidak ada format yang lolos validasi media. "+(lastMuxError?lastMuxError+" · ":"")+(details||"Semua provider mengirim file yang tidak cocok."));
+          const details=[...new Set(probeResults.map(result=>result.error).filter(Boolean))].slice(0,3).join(" | ");
+          const error=new Error("Tidak ada format yang lolos validasi media. "+(lastMuxError?lastMuxError+" · ":"")+(details||"Semua provider mengirim file yang tidak cocok."));
+          if(mode==="video")error.code="VIDEO_SOURCE_UNAVAILABLE";
+          throw error;
         }
         const selected=selectedResult.candidate,ready=selectedResult.candidateUrl,check=selectedResult.check;
         const size=Number(check.bytes)||Number(selected.filesize)||0;
@@ -2897,7 +2900,7 @@ function socialNetworkPlan(selected=0){
         };
         window.addEventListener("message",onPlayerMessage);
         wrap.append(frame);
-        const note=make("p","ary-player-note",info.downloadMessage||"Video dapat diputar melalui pemutar resmi TikTok. File MP4 belum tersedia dari sumber publik untuk tautan ini.");
+        const note=make("p","ary-player-note","Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
         const source=make("a","tag","Buka video di TikTok ↗");
         source.href="https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
         source.target="_blank";source.rel="noopener noreferrer";
@@ -3604,6 +3607,9 @@ function socialNetworkPlan(selected=0){
         box.querySelector("[data-ary-mp3-manual-save]")?.remove();
         box.querySelector(".v851-complete-panel")?.remove();
         box.querySelector(".ary-youtube-source-help")?.remove();
+        box.querySelector(".ary-video-result-details")?.remove();
+        box.querySelector(".ary-video-result-filename")?.remove();
+        box.dataset.downloadResultMode=mode.value;
         box.classList.remove("v851-download-complete");
         resetDownloadRate(progressMeta);
         delete progressText.dataset.downloadHandoff;
@@ -3645,9 +3651,14 @@ function socialNetworkPlan(selected=0){
           // Keep the real byte stats and the final validation or handoff status.
           // A browser click is a request to save, not an OS completion signal.
           const label=progressText.dataset.downloadHandoff==="native"?"Diserahkan ke Chrome":"Permintaan simpan diserahkan ke Chrome";
-          const complete=make("div","v851-complete-panel");
-          complete.append(make("div","v851-complete-copy",label),make("small","",filename));
-          box.insertBefore(complete,actions);
+          if(mode.value==="video"){
+            const name=make("small","ary-video-result-filename",filename);
+            box.insertBefore(name,actions);
+          }else{
+            const complete=make("div","v851-complete-panel");
+            complete.append(make("div","v851-complete-copy",label),make("small","",filename));
+            box.insertBefore(complete,actions);
+          }
           cancel.hidden=true;
         } catch (error) {
           progress.classList.remove("is-indeterminate");progress.classList.add("is-failed");
@@ -3658,11 +3669,17 @@ function socialNetworkPlan(selected=0){
           const audioEncoderFailed=!cancelled&&mode.value==="audio"&&audioFormat.value==="mp3"&&
             (["FFMPEG_LOAD_FAILED","AUDIO_MP3_CONVERSION_FAILED"].includes(error?.code)||/FFmpeg|Encoder MP3/i.test(fullError));
           const deniedYoutubeAudio=isYouTube&&mode.value==="audio"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|expired|signature/i.test(fullError);
-          status(progressText,cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan. ARYANZZ sudah mencoba pembaruan sumber dengan kualitas yang sama.":deniedYoutubeAudio?"Audio sumber ditolak oleh provider. ARYANZZ sudah mencoba pembaruan sumber; tidak ada file MP3 yang dianggap selesai tanpa validasi.":fullError.slice(0,300),!cancelled);
-          progressMeta.textContent=cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":audioEncoderFailed
+          const unavailableVideo=!cancelled&&mode.value==="video"&&error?.code==="VIDEO_SOURCE_UNAVAILABLE";
+          status(progressText,unavailableVideo?"File video belum tersedia dari sumber ini.":cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan. ARYANZZ sudah mencoba pembaruan sumber dengan kualitas yang sama.":deniedYoutubeAudio?"Audio sumber ditolak oleh provider. ARYANZZ sudah mencoba pembaruan sumber; tidak ada file MP3 yang dianggap selesai tanpa validasi.":fullError.slice(0,300),!cancelled);
+          progressMeta.textContent=unavailableVideo?"":cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":audioEncoderFailed
             ?(canSaveOriginalAudio?"Konversi tidak selesai. Pilih Audio asli untuk mengunduh format sumber tanpa mengubah bitrate.":"Konversi tidak selesai. Tidak ada file MP3 hasil yang dikirim.")
             :deniedYoutube?"Tidak ada MP4 valid pada kualitas ini. Pilih kualitas lain yang benar-benar terdeteksi atau gunakan pemutar resmi.":deniedYoutubeAudio?"Tidak ada file audio valid. Coba lagi nanti atau gunakan pemutar resmi YouTube.":(mode.value==="audio"?"Belum ada file audio hasil. Periksa apakah sumber menyediakan file; bitrate lain tidak membuka akses sumber.":"Tidak ada file siap. Coba kualitas lain.");
           start.disabled=false;mode.disabled=false;quality.disabled=mode.value==="audio"||directMedia;audioBitrate.disabled=false;speedSelect.disabled=false;start.textContent="Coba lagi";
+          if(unavailableVideo){
+            const detail=make("details","ary-video-result-details");
+            detail.append(make("summary","","Lihat detail sumber"),make("code","",fullError.slice(0,800)));
+            actions.after(detail);
+          }
           if(deniedYoutube||deniedYoutubeAudio){
             const help=make("div","ary-youtube-source-help");
             help.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;align-items:center";
