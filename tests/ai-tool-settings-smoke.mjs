@@ -102,7 +102,11 @@ assert.equal(saved.status,200);
 const stored=await (await handlePersonalSkills(skillReq("GET"),skillsEnv,guest)).json();
 assert.equal("instruction" in stored.skills[0],false);
 assert.ok(stored.skills.some(skill=>skill.id==="gsap_animation"&&skill.source==="https://github.com/kxwxn/gsap-animation-helper-skill/blob/c4f49100ec10be46d5d4bcae208cda9b25130caf/SKILL.md"),"Skill catalog exposes upstream source without exposing private instructions");
-assert.ok(pluginHub.includes("Sumber GitHub")&&pluginHub.includes("manualOnly"),"Skills UI shows upstream links and manual-only guidance");
+const skillUi=pluginHub.slice(pluginHub.indexOf("function drawSkills"),pluginHub.indexOf("function entry"));
+assert.ok(skillUi.includes("dataset.builtinSkill")&&skillUi.includes('"aria-pressed"')&&skillUi.includes("saveSkills"),
+ "Compact skill UI must expose live account activation and pressed state");
+assert.doesNotMatch(skillUi,/Sumber GitHub|Isi perintah|ary-skill-source/,
+ "Compact skill UI must not add source links or prompt-fill controls");
 assert.deepEqual(stored.state,clean);
 const other=await (await handlePersonalSkills(skillReq("GET"),skillsEnv,owner)).json();
 assert.deepEqual(other.state,{activeSkills:[],customSkills:[]});
