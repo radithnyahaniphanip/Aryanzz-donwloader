@@ -75,7 +75,7 @@ async function chat(message,extra={}){
  const before=calls.length;
  const res=await handleAIStudio(new Request(origin+"/api/ai/chat",{method:"POST",headers:{
   cookie:"aryanzz_session="+cookieValue,origin,"content-type":"application/json","cf-connecting-ip":"192.0.2.8"
- },body:JSON.stringify({message,...extra})}),env);
+ },body:JSON.stringify({message,effort:"low",...extra})}),env);
  const payload=await res.json();assert.equal(res.status,200,JSON.stringify(payload));
  assert.equal(calls.length,before+1,"Only the normal isolated text inference call is allowed.");
  assert.equal(payload.message.content,"Bagi cerita menjadi awal, inti, dan penutup.");
