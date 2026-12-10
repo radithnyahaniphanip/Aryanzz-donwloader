@@ -28,8 +28,6 @@ jobs:
       - run: node tests/shiro-animation-scene-route.mjs
       - run: npm install --no-save --package-lock=false playwright@1.57.0
       - run: npx playwright install --with-deps chromium
-      - run: node tests/shiro-animation-browser.mjs
-      - run: node tests/shiro-animation-terminal-browser.mjs
       - name: Install FFmpeg and verify branded Chrome
         run: |
           if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
@@ -42,3 +40,5 @@ jobs:
         env:
           SHIRO_CHROME_CHANNEL: chrome
           SHIRO_REQUIRE_MP4: "1"
+      - run: node tests/shiro-animation-browser.mjs
+      - run: node tests/shiro-animation-terminal-browser.mjs

@@ -131,9 +131,25 @@ try {
   await activate(dialog.getByRole("button",{name:"Buat pratinjau"}),"draw local preview");
   const mp4 = dialog.getByRole("button",{name:"Buat file MP4"});
   if(process.env.SHIRO_REQUIRE_MP4){
+   await p.evaluate(()=>{
+    const Native=window.MediaRecorder;
+    window.MediaRecorder=class extends Native{
+     constructor(stream,options){
+      super(stream,options);
+      const seen=window.shTestRecorder={requested:options.mimeType,afterConstructor:this.mimeType,chunks:[]};
+      this.addEventListener("start",()=>seen.afterStart=this.mimeType);
+      this.addEventListener("dataavailable",async e=>seen.chunks.push([e.data.size,e.data.type,[...new Uint8Array(await e.data.slice(0,64).arrayBuffer())]]));
+      this.addEventListener("error",e=>seen.error=e.error?.message);
+      this.addEventListener("stop",()=>seen.afterStop=this.mimeType);
+     }
+    };
+   });
    await activate(mp4,"start true MP4 export");
    const link=dialog.getByRole("link",{name:"Unduh MP4"});
-   await link.waitFor({timeout:15000});
+   try{await link.waitFor({timeout:11000});}catch(error){
+    console.error("MP4 fixture diagnostic",await dialog.locator("[data-export-status]").textContent(),await dialog.evaluate(d=>({open:d.open,visibility:document.visibilityState,actual:window.shTestRecorder||null})));
+    throw error;
+   }
    const received=p.waitForEvent("download");
    await activate(link,"download true MP4");
    const transfer=await received;
