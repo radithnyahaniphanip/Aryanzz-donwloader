@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   shiro-imported-skills-scope:
-    if: github.head_ref == 'qa/shiro-github-guides-release-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/shiro-github-guides-release-20261210' || github.head_ref == 'qa/shiro-curated-skill-boundary-20261210') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
