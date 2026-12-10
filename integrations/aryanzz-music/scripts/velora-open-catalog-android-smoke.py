@@ -44,6 +44,18 @@ elif CASE == "acoustic-shuffle":
     ARTIST = "RiverCO"
     LICENSE = "CC BY-SA 3.0"
     STREAM_ID = "wikimedia_commons:commons-7733334"
+elif CASE == "gundhul":
+    QUERY = "Gundul Gundul Pacul"
+    TITLE = "Gundhul-Gundhul Pacul"
+    ARTIST = "Putri Sari Wahyuningsih Sekar Kinanthi Kidung Wening"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-181568036"
+elif CASE == "cublak":
+    QUERY = "Cublak Cublak Suweng"
+    TITLE = "Cublak-Cublak Suweng"
+    ARTIST = "Kinanthi Nugroho Fandy Aprianto Rohman"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-185455337"
 elif CASE == "link-commons":
     QUERY = "https://commons.wikimedia.org/?curid=133449243"
     TITLE = "Gending Lir-Ilir"
