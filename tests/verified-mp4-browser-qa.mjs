@@ -108,6 +108,11 @@ try{
     console.log("PASS official TikTok preview only, no MP4 action or transfer");continue;
    }
    await page.locator("#aryQuality").selectOption("1080",{timeout:10000});
+   if(name==="valid"){
+    const offered=await result.locator("#aryQuality option").evaluateAll(options=>options.map(option=>[option.value,option.textContent]));
+    assert.deepEqual(offered.map(([value])=>value),["720","1080"],"Only the two provider-reported resolutions appear");
+    assert.ok(offered.every(([,label])=>label.includes("uji file saat unduh")),"Neither reported height implies a verified attachment");
+   }
    if(name==="native"){
     await result.locator("#aryOutputName").fill(longFilename);
     const pending=page.waitForEvent("download",{timeout:15000});
