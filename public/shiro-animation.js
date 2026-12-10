@@ -379,14 +379,35 @@ el("[data-ask-plan]").addEventListener("click", () => {
 composer.addEventListener("input", () => {
   if (stagedPlan && composer.value.trim() !== stagedPlan) stagedPlan = "";
 });
+function localPromptIntent(text) {
+  if (typeof text !== "string") return null;
+  const request = text.trim().match(/^(?:(?:tolong|coba|please|bisa(?:kah)?|shiro)[ ,:]+)*(?:buat(?:kan)?|bikin(?:kan)?|render|hasilkan|create|make)\s+(?:(?:saya|aku|me)\s+)?(?:(?:file|klip|video)\s+)?(?:animasi|animation)\s+([234])\s*d\b/i);
+  if (!request) return null;
+  const kind = request[1] + "d";
+  const details = text.trim().slice(request[0].length).trim().toLowerCase();
+  if (text.length > 1200) return { kind, supported: false };
+  const seconds = [...details.matchAll(/\b(\d+)\s*(?:detik|seconds?|secs?)\b/g)];
+  if (seconds.length > 1 || seconds.some(m => Number(m[1]) < 2 || Number(m[1]) > 20))
+    return { kind, supported: false };
+  const remaining = details
+    .replace(/\b(?:tanpa suara|tanpa audio|no audio|without audio|merah muda)\b/g, "")
+    .replace(/\b16\s*:\s*9\b/g, "")
+    .replace(/\b\d+\s*(?:detik|seconds?|secs?)\b/g, "");
+  // Unrecognized subjects, portrait, sound, scene instructions, etc. must
+  // not silently turn into a default shape or fall through to paid video.
+  const tokens = remaining.replace(/[.,!?;:]+/g, " ").trim().split(/\s+/).filter(Boolean);
+  const safe = /^(?:dong|ya|please|sederhana|simple|lokal|local|selama|for|dengan|with|bentuk|shape|warna|color|colour|gerak|ke|to|the|a|mp4|webm|silent|senyap|landscape|horizontal|bulat|lingkaran|circle|bintang|star|kotak|persegi|kubus|cube|square|pink|ungu|purple|violet|biru|blue|merah|red|hijau|green|kuning|yellow|emas|gold|oranye|jingga|orange|berputar|putar|rotate|turn|lompat|pantul|bounce|jump|geser|meluncur|slide|kiri|left|kanan|right)$/;
+  const supported = !/\d[.,]\d/.test(details) && !tokens.some(t => !safe.test(t)) &&
+    (kind === "2d" || !tokens.some(t => /^(?:bulat|lingkaran|circle|bintang|star)$/.test(t)));
+  return { kind, supported };
+}
 function localPromptMode(text) {
-  if (typeof text !== "string" || text.length > 1200) return "";
-  const request = text.trim().match(/^(?:(?:tolong|coba|please|bisa(?:kah)?|shiro)[ ,:]+)*(?:buat(?:kan)?|bikin(?:kan)?|render|hasilkan|create|make)\s+(?:(?:saya|aku|me)\s+)?(?:(?:file|klip)\s+)?(?:animasi|animation)\s+([234])\s*d\b/i);
-  if (!request || /\b(?:generatif|generative|storyboard|tutorial|penjelasan|kode|script|cinematic|sinematik|karakter|character|realistis|realistic|adegan|scene|referensi|reference|upload|unggah|dengan suara|audio|musik|music)\b/i.test(text.slice(request[0].length))) return "";
-  return request[1] + "d";
+  const intent = localPromptIntent(text);
+  return intent?.supported ? intent.kind : "";
 }
 window.ARYANZZShiroMotionBridge = Object.freeze({
   localPromptMode,
+  localPromptIntent,
   openLocalPrompt(text) {
     const kind = localPromptMode(text);
     if (!kind || !ctx) return false;
