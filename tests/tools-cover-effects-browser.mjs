@@ -138,6 +138,8 @@ try{
   assert.equal(await discount.getAttribute("data-catalog-selected"),"false");
   await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
   await category.selectOption("");
+  // Reset the active search/category so the mode switch count covers the full directory.
+  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();await category.selectOption("");
   await controls.getByRole("button",{name:"Ruang kerja",exact:true}).tap();
   assert.equal(await gallery.isVisible(),true,"Ruang Kerja stays in the shared native 109-entry cover gallery.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false,"The legacy grid remains hidden in the shared gallery.");
@@ -146,7 +148,6 @@ try{
   assert.equal(await gallery.isVisible(),true,"Katalog uses the same native gallery with its ready-only filter.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
   assert.equal(await gallery.locator(".ary-catalog-card").count(),54,"Katalog contains only 47 ready baseline tools and seven local tools.");
-  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();await category.selectOption("");
   await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
   const readCover=()=>cover.evaluate(node=>{
