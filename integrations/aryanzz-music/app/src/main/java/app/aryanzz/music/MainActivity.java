@@ -5277,8 +5277,8 @@ public final class MainActivity extends ComponentActivity {
                             break;
                         }
                         if (BuildConfig.VELORA_STANDALONE && current.playableUrl().equals(track.playableUrl())) {
-                            int bySource = Integer.compare(playbackPriority(track), playbackPriority(current));
-                            if (bySource < 0 || bySource == 0 && track.key().compareTo(current.key()) < 0) {
+                            if (VeloraCatalogContinuation.preferDuplicate(track.key(), playbackPriority(track),
+                                    current.key(), playbackPriority(current))) {
                                 searchResults.set(i, track);
                             }
                             exists = true;
