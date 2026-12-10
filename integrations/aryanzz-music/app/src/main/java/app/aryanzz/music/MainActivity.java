@@ -5270,9 +5270,17 @@ public final class MainActivity extends ComponentActivity {
                     if (!isDisplayableTrack(track)) continue;
                     if (BuildConfig.VELORA_STANDALONE) track = veloraWithoutUnlicensedCover(track);
                     boolean exists = false;
-                    for (MusicTrack current : searchResults) {
-                        if (current.key().equals(track.key())
-                                || BuildConfig.VELORA_STANDALONE && current.playableUrl().equals(track.playableUrl())) {
+                    for (int i = 0; i < searchResults.size(); i++) {
+                        MusicTrack current = searchResults.get(i);
+                        if (current.key().equals(track.key())) {
+                            exists = true;
+                            break;
+                        }
+                        if (BuildConfig.VELORA_STANDALONE && current.playableUrl().equals(track.playableUrl())) {
+                            int bySource = Integer.compare(playbackPriority(track), playbackPriority(current));
+                            if (bySource < 0 || bySource == 0 && track.key().compareTo(current.key()) < 0) {
+                                searchResults.set(i, track);
+                            }
                             exists = true;
                             break;
                         }
@@ -5297,9 +5305,7 @@ public final class MainActivity extends ComponentActivity {
                             deviceTitleScore(edition, query, left));
                     if (byMatch != 0) return byMatch;
                 }
-                int bySource = Integer.compare(playbackPriority(left), playbackPriority(right));
-                if (bySource != 0 || !BuildConfig.VELORA_STANDALONE) return bySource;
-                return left.key().compareTo(right.key());
+                return Integer.compare(playbackPriority(left), playbackPriority(right));
             });
             completedSources[0]++;
             if (completedSources[0] >= expectedSources) {
