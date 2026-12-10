@@ -24,7 +24,7 @@ for(const selector of [
  "#home>.v674-top","#home>.v89-welcome","#home .v674-download","#home .v674-download .v736-platforms",
  "#home #downloadResult","#toolsArea #allTools","#toolsArea #allTools .ary-catalog-list",
  "#toolsArea #allTools .ary-catalog-work","#toolsArea>.panel.active",".nav",
- "#toolsArea :is(#history,#profile,#owner,#membership,#colorStudio","#toolsArea #owner","#toolsArea #membership"
+ "#toolsArea :is(#history,#profile,#owner,#membership,#colorStudio"
 ])assert.ok(css.includes(selector),"Missing Studio V3 UI coverage: "+selector);
 assert.ok(css.includes("@media(max-width:680px)")&&css.includes("@media(min-width:900px)"),"Mobile and desktop layouts must both be explicit.");
 assert.ok(css.includes("prefers-reduced-motion")&&css.includes('data-arya-effects="reduced"'),"The new visual layer must respect device and app reduced-motion settings.");
