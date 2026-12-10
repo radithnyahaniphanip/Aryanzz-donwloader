@@ -47,4 +47,15 @@ assert.match(matcher, /MAX_DURATION_DELTA_MS\s*=\s*12_000L/);
 assert.match(tests, /rejectsSubstringArtistMatches/);
 assert.match(tests, /rejectsDifferentRecordingEditOrRemix/);
 assert.match(tests, /rejectsDurationMismatchBeyondTwelveSeconds/);
-console.log("Velora provider routing: seven active native sources, exact recording identity, duration gate, and live audio-byte verification.");
+assert.match(repository, /findExactPlayableAlternative\(MusicTrack original\) \{\s*if \(!hasAuthorizedAutomaticFallback\(original\)\) return null;/);
+for (const route of [chart, fallback]) {
+  assert.match(route, /if \(!MusicCatalogRepository\.hasAuthorizedAutomaticFallback\(/);
+  assert.match(route, /deferredPlayback\.attach\(request, io\.submit/);
+  assert.match(route, /!deferredPlayback\.finish\(request\)/);
+}
+assert.match(fallback, /!controller\.getPlayWhenReady\(\)/);
+assert.match(main, /onPlayWhenReadyChanged\(boolean playWhenReady, int reason\) \{\s*if \(!playWhenReady\) deferredPlayback\.invalidate\(\);/);
+assert.match(main, /onMediaItemTransition\(MediaItem item, int reason\) \{\s*deferredPlayback\.invalidate\(\);/);
+assert.match(method("private void togglePlayback("), /deferredPlayback\.invalidate\(\)/);
+assert.match(method("private void playTrack("), /deferredPlayback\.invalidate\(\)/);
+console.log("Velora provider routing: unverified replacement held, generation checked at playback, and direct routes preserved.");
