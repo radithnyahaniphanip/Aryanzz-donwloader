@@ -21,7 +21,7 @@ assert.ok(theme.includes('midnight:{accent:"#52dfa1",background:"#070c09",surfac
 assert.ok(theme.includes('borderColor:"#355844"')&&theme.includes('bgA:"#101b15"'),"Advanced design defaults must align with the refreshed palette.");
 
 for(const selector of [
- "#home>.v674-top","#home>.v89-welcome","#home .v674-download","#home .v736-platforms",
+ "#home>.v674-top","#home>.v89-welcome","#home .v674-download","#home .v674-download .v736-platforms",
  "#home #downloadResult","#toolsArea #allTools","#toolsArea #allTools .ary-catalog-list",
  "#toolsArea #allTools .ary-catalog-work","#toolsArea>.panel.active",".nav",
  "#toolsArea :is(#history,#profile,#owner,#membership,#colorStudio","#toolsArea #owner","#toolsArea #membership"
