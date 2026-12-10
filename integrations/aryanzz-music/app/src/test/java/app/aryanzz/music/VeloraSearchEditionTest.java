@@ -34,6 +34,25 @@ public final class VeloraSearchEditionTest {
         assertTrue(score("DJ Dandelion Lamp", "DJ Dandelion Lamp", "Artis") < 0);
     }
 
+    @Test public void keepsKnownArtistTitleQueriesFromPassingAsOtherRecordings() {
+        for (String query : new String[] {"alan walker on my way", "On My Way Alan Walker",
+                "Alan Walker – On My Way", "On My Way - Alan Walker"}) {
+            assertTrue(score(query, "On My Way", "Alan Walker, Sabrina Carpenter & Farruko") > 0);
+            assertTrue(score(query, "On My Way", "Via Vallen") < 0);
+            assertTrue(score(query, "On My Way Alan Walker", "Via Vallen") < 0);
+            assertTrue(score(query, "Alan Walker On My Way", "Via Vallen") < 0);
+            assertTrue(score(query, "On My Way", "Alan Walker Tribute") < 0);
+            assertFalse(VeloraSearchEdition.permitsDisplay(VeloraSearchEdition.parse(query), query,
+                    "On My Way Alan Walker", "Via Vallen"));
+        }
+        assertTrue(score("Bunga Kaca - Rima Baru", "Bunga Kaca", "Rima Baru feat. Sahabat") > 0);
+        assertTrue(score("Rima Baru Bunga Kaca", "Bunga Kaca", "Rima Baru") > 0);
+        assertTrue(score("Rima Baru Bunga Kaca", "Bunga Kaca Rima Baru", "Orang Lain") < 0);
+        assertTrue(score("Rima Baru - Bunga Kaca", "Bunga Kaca", "Orang Lain") < 0);
+        assertTrue(score("On My Way", "On My Way", "Unrelated Artist With Same Song Title") > 0);
+        assertTrue(score("On My Way", "On My Way (DJ Remix)", "Alan Walker") < 0);
+    }
+
     @Test public void infoGateUsesExplicitVerifiedEditionData() {
         String dj = "DJ Tabola Bale";
         assertFalse(VeloraSearchEdition.acceptsReference(VeloraSearchEdition.parse(dj), dj,

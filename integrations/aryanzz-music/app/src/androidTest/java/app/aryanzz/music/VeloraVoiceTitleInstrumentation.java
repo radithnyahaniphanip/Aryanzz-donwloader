@@ -46,12 +46,14 @@ public final class VeloraVoiceTitleInstrumentation extends Instrumentation {
                     "Tim remix uji", "", "", sound, "local", "", 8_000L, false);
             Field library = field("library");
             Field engine = field("veloraTitleVoiceEngine");
+            MusicTrack misleadingTitle = new MusicTrack("voice-artist-keyword-fixture",
+                    "On My Way Alan Walker", "Via Vallen", "", "", sound, "local", "", 8_000L, false);
             Field query = field("searchQuery");
             ScriptedEngine fake = new ScriptedEngine();
             ui(() -> {
                 @SuppressWarnings("unchecked") List<MusicTrack> seeds = (List<MusicTrack>) library.get(activity);
                 seeds.add(localMatch); seeds.add(dictated);
-                seeds.add(djFixture); seeds.add(djBrandOnly); seeds.add(unrelatedRemix);
+                seeds.add(djFixture); seeds.add(djBrandOnly); seeds.add(unrelatedRemix); seeds.add(misleadingTitle);
                 engine.set(activity, fake);
                 check(activity.getResources().getConfiguration().screenWidthDp == 360, "Need 360dp compact Android");
                 return null;
@@ -138,9 +140,27 @@ public final class VeloraVoiceTitleInstrumentation extends Instrumentation {
                 return null;
             });
             verifyEditions(controller, djFixture);
+            String original = "Rujukan: On My Way · Alan Walker, Sabrina Carpenter & Farruko"
+                    + " · Versi asli · Belum bisa diputar";
+            for (String typed : new String[] {"alan walker on my way", "on my way alan walker"}) {
+                submitTitle(typed);
+                await(() -> ui(() -> found(original, true)), 12_000, "official original reference, exact artist");
+                ui(() -> {
+                    View ref = found(original, true);
+                    check(ref != null && !ref.isClickable() && !ref.performClick(),
+                            "Official title without native rights must remain metadata only");
+                    check(found("Lagu: On My Way Alan Walker · Artis: Via Vallen", true) == null,
+                            "Another artist's recording matched despite required artist credit");
+                    check(controller.getCurrentMediaItem() != null
+                            && djFixture.key().equals(controller.getCurrentMediaItem().mediaId),
+                            "Search changed prior playback");
+                    return null;
+                });
+            }
             report.putString("stream", "PASS Velora Cari voice: clean UI, one mixed search, on-device-only transcript and typed fallback\n"
                     + "PASS Velora Cari references: exact DJ edition visible but not playable, clickable or redirected\n"
-                    + "PASS Velora Cari editions: exact DJ only, original only, and honest no-DJ\n");
+                    + "PASS Velora Cari editions: exact DJ only, original only, and honest no-DJ\n"
+                    + "PASS Velora Cari artist-qualified: official reference without unrelated audio or autoplay\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable error) {
             report.putString("stream", "FAIL Velora Cari voice: " + android.util.Log.getStackTraceString(error));
