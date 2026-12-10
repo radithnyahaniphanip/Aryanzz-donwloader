@@ -1,0 +1,53 @@
+name: Velora exact Commons folk Android 13 QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - ".github/workflows/velora-folk-native-qa.yml"
+permissions:
+  contents: read
+jobs:
+  cublak-native:
+    if: github.head_ref == 'qa/velora-folk-native-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora
+      VELORA_QA_INLINE_FILTER: "true"
+      VELORA_QA_ORDINARY_EXACT: "true"
+      VELORA_QA_EXACT_PLAYBACK_ONLY: "true"
+      VELORA_OPEN_QA_CASE: cublak
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Compile and unit-test private standalone APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
+      - name: Enable emulator and keep APK only on runner
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          install -d -m 700 velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Search and play the original CC BY-SA recording with native Media3
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1600 && adb shell wm density 320 &&
+            python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py;
+            status=$?; adb logcat -d -s VeloraOpenPin:D; exit $status
