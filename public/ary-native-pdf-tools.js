@@ -3,6 +3,7 @@
   "use strict";
   const modes = Object.freeze({
     "jpg-ke-pdf": ["JPG ke PDF", "Pilih hingga 12 gambar JPEG. Geser urutan dengan tombol Naik/Turun; setiap gambar mendapat satu halaman A4."],
+    "tanda-tangan": ["Tanda tangan visual PDF", "Tempel gambar tanda tangan milikmu pada satu halaman. Ini hanya cap gambar, bukan tanda tangan digital bersertifikat dan tidak memverifikasi identitas."],
     "formulir-pdf": ["Buat formulir PDF", "Tulis satu label per baris. Awali dengan [] untuk kotak centang, misalnya [] Saya setuju. Hasilnya PDF A4 yang dapat diisi di pembaca PDF."],
     "tanda-air": ["Tanda air PDF", "Tambahkan teks transparan di tengah. Kosongkan rentang untuk menandai semua halaman."],
     "potong-pdf": ["Potong tepi PDF", "Pangkas tepi dengan jarak dalam mm. Isi 0 untuk tepi yang tidak dipotong. Pemotongan tidak menghapus isi tersembunyi."],
@@ -98,10 +99,10 @@
       form.updateFieldAppearances(font);
       return [{ bytes: await doc.save(), name: "aryanzz-formulir.pdf", pageCount: doc.getPageCount() }];
     }
-    const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf";
-    const minFiles = merge ? 2 : 1, maxFiles = merge || jpeg ? LIMIT.files : 1;
+    const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf", signature = slug === "tanda-tangan";
+    const minFiles = merge || signature ? 2 : 1, maxFiles = merge || jpeg ? LIMIT.files : signature ? 2 : 1;
     if (!Array.isArray(files) || files.length < minFiles || files.length > maxFiles)
-      throw new Error(jpeg ? "Pilih 1 sampai 12 gambar JPEG." : merge ? "Pilih 2 sampai 12 berkas PDF." : "Pilih satu berkas PDF.");
+      throw new Error(signature ? "Pilih satu PDF dan satu gambar tanda tangan." : jpeg ? "Pilih 1 sampai 12 gambar JPEG." : merge ? "Pilih 2 sampai 12 berkas PDF." : "Pilih satu berkas PDF.");
     let size = 0;
     for (const file of files) {
       if (!file || typeof file.arrayBuffer !== "function" || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > LIMIT.fileBytes)
@@ -134,7 +135,7 @@
     }
     const docs = [];
     let totalPages = 0;
-    for (const file of files) {
+    for (const file of signature ? files.slice(0, 1) : files) {
       let doc;
       try {
         // pdf-lib rejects encrypted PDFs by default; never use ignoreEncryption.
@@ -161,7 +162,50 @@
     async function copy(doc, from, indexes) {
       for (const p of await doc.copyPages(from, indexes)) doc.addPage(p);
     }
-    if (merge) {
+    if (signature) {
+      const pageNumber = String(options.signaturePage ?? "1").trim();
+      if (!/^\d{1,3}$/.test(pageNumber) || +pageNumber < 1 || +pageNumber > count)
+        throw new Error("Pilih nomor halaman dari 1 sampai " + count + ".");
+      const position = options.signaturePosition ?? "right";
+      if (!["left", "center", "right"].includes(position)) throw new Error("Pilih posisi tanda tangan.");
+      const requestedMm = Number(options.signatureWidth ?? 45);
+      if (!Number.isFinite(requestedMm) || requestedMm < 15 || requestedMm > 120)
+        throw new Error("Lebar tanda tangan harus antara 15 dan 120 mm.");
+      const imageFile = files[1];
+      if (imageFile.size > 5 * MiB) throw new Error("Gambar tanda tangan maksimal 5 MB.");
+      const bytes = new Uint8Array(await imageFile.arrayBuffer());
+      const pngMagic = [137, 80, 78, 71, 13, 10, 26, 10];
+      const png = bytes.length >= 33 && pngMagic.every((value, i) => bytes[i] === value);
+      const jpeg = bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+      if (!png && !jpeg) throw new Error("Gunakan gambar PNG atau JPEG yang asli.");
+      const acceptable = (w, h) => w >= 1 && h >= 1 && w <= 4096 && h <= 4096 && w * h <= 5000000;
+      if (png) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        if (view.getUint32(8) !== 13 || view.getUint32(12) !== 0x49484452 ||
+            !acceptable(view.getUint32(16), view.getUint32(20)))
+          throw new Error("Dimensi gambar tidak didukung. Maksimal 5 megapiksel.");
+      }
+      let stamp;
+      try { stamp = png ? await source.embedPng(bytes) : await source.embedJpg(bytes); }
+      catch (_) { throw new Error("Gambar tanda tangan tidak dapat dibaca."); }
+      if (!acceptable(stamp.width, stamp.height)) throw new Error("Dimensi gambar tidak didukung. Maksimal 5 megapiksel.");
+      const page = source.getPage(Number(pageNumber) - 1), box = page.getCropBox();
+      const rotation = (page.getRotation().angle % 360 + 360) % 360;
+      const vertical = rotation === 90 || rotation === 270;
+      const width = vertical ? box.height : box.width, height = vertical ? box.width : box.height;
+      if (![0, 90, 180, 270].includes(rotation) || width < 36 || height < 36)
+        throw new Error("Ukuran atau rotasi halaman tidak mendukung tanda tangan.");
+      const margin = Math.min(28, width / 10, height / 10);
+      const requested = Math.min(requestedMm * 72 / 25.4, width - 2 * margin);
+      const fitted = stamp.scaleToFit(requested, Math.min(height / 3, height - 2 * margin));
+      const x = position === "left" ? margin : position === "center" ? (width - fitted.width) / 2 : width - margin - fitted.width;
+      const y = margin;
+      const [px, py] = rotation === 90 ? [box.width - y, x] :
+        rotation === 180 ? [box.width - x, box.height - y] :
+        rotation === 270 ? [y, box.height - x] : [x, y];
+      page.drawImage(stamp, { x: box.x + px, y: box.y + py, ...fitted, rotate: lib.degrees(rotation) });
+      await save(source, "aryanzz-tanda-tangan-visual.pdf");
+    } else if (merge) {
       const target = await lib.PDFDocument.create();
       for (const doc of docs) await copy(target, doc, all(doc.getPageCount()));
       await save(target, "aryanzz-gabung.pdf");
@@ -271,7 +315,7 @@
   function mount(container, slug) {
     if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
     const [title, hint] = modes[slug];
-    const formCreator = slug === "formulir-pdf";
+    const formCreator = slug === "formulir-pdf", signature = slug === "tanda-tangan";
     const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf", multi = merge || jpeg;
     const node = (tag, value) => {
       const el = document.createElement(tag);
@@ -319,7 +363,7 @@
     if (!formCreator) form.append(fileLabel);
     if (multi) form.append(order);
     const pages = node("input");
-    if (!multi && !formCreator) {
+    if (!multi && !formCreator && !signature) {
       const rangeLabel = node("label", "Nomor/rentang halaman");
       pages.className = "field";
       pages.placeholder = slug === "pisah-pdf" ? "1-3;4-6" : "1,3-5";
@@ -356,6 +400,22 @@
       field("formFields", "Label kolom (satu per baris)", { required: true, maxLength: 1300,
         rows: 6, placeholder: "Nama lengkap\nEmail\n[] Saya setuju" }, "textarea");
     }
+    const stampFile = node("input");
+    if (signature) {
+      const label = node("label", "Gambar tanda tangan (PNG atau JPEG)");
+      stampFile.type = "file"; stampFile.className = "field";
+      stampFile.accept = "image/png,image/jpeg,.png,.jpeg,.jpg"; stampFile.required = true;
+      stampFile.addEventListener("change", clear);
+      label.append(stampFile); form.append(label);
+      field("signaturePage", "Nomor halaman", { type: "number", min: "1", max: "300", step: "1", value: "1", required: true });
+      field("signatureWidth", "Lebar maksimal (mm)", { type: "number", min: "15", max: "120", step: "any", value: "45", required: true });
+      field("signaturePosition", "Posisi di bawah halaman", {}, "select");
+      const select = extra[extra.length - 1][1];
+      for (const [value, text] of [["right", "Kanan"], ["center", "Tengah"], ["left", "Kiri"]]) {
+        const opt = node("option", text); opt.value = value; select.append(opt);
+      }
+      select.value = "right";
+    }
     if (slug === "tanda-air")
       field("mark", "Teks tanda air", { required: true, maxLength: 80, autocomplete: "off" });
     if (slug === "potong-pdf")
@@ -367,10 +427,12 @@
       event.preventDefault();
       if (busy) return;
       clear(); busy = true; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = true;
+      stampFile.disabled = true;
       extra.forEach(([, input]) => { input.disabled = true; });
       showOrder(); status.textContent = "Memproses PDF di perangkat…";
       try {
-        const results = await process(slug, selectedFiles.slice(), { pages: pages.value, angle: angle.value, start: start.value,
+        const inputs = signature ? [...selectedFiles, ...Array.from(stampFile.files)] : selectedFiles.slice();
+        const results = await process(slug, inputs, { pages: pages.value, angle: angle.value, start: start.value,
           ...Object.fromEntries(extra.map(([key, input]) => [key, input.value])) });
         if (!wrap.isConnected) return;
         for (const item of results) {
@@ -382,7 +444,7 @@
         }
         status.textContent = "Selesai. " + results.length + " PDF siap diunduh.";
       } catch (error) { status.textContent = error?.message || "PDF gagal diproses."; }
-      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = false; extra.forEach(([, input]) => { input.disabled = false; }); showOrder(); }
+      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = stampFile.disabled = false; extra.forEach(([, input]) => { input.disabled = false; }); showOrder(); }
     });
     wrap.append(form);
     container.append(wrap);

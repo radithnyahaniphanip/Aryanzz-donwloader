@@ -106,6 +106,35 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   await assert.rejects(go("formulir-pdf", [], { formFields: "🎵" }), /huruf Latin/);
   await assert.rejects(go("formulir-pdf", [], { formFields: "Label\n".repeat(21) }), /1 sampai 20/);
   await assert.rejects(go("formulir-pdf", [one], { formFields: "Nama" }), /tidak memerlukan/);
+  const signed = await go("tanda-tangan", [one, secondJpg], {
+    signaturePage: "1", signaturePosition: "right", signatureWidth: "45"
+  });
+  assert.equal(signed[0].name, "aryanzz-tanda-tangan-visual.pdf");
+  const [signedDoc] = await unpack(signed);
+  const imagesOn = page => {
+    const resources = page.node.Resources();
+    return resources?.lookupMaybe(lib.PDFName.of("XObject"), lib.PDFDict)?.keys().length || 0;
+  };
+  assert.deepEqual(signedDoc.getPages().map(imagesOn), [1, 0, 0], "Stamp only goes on selected page");
+  assert.equal(signedDoc.getPage(0).getRotation().angle, 90);
+  const placement = signedDoc.getPage(0).node.Contents().asArray().map(key => {
+    const stream = signedDoc.context.lookup(key);
+    return Buffer.from(lib.decodePDFRawStream(stream).decode()).toString("latin1");
+  }).join("\n");
+  const translate = placement.match(/1 0 0 1 ([\d.]+) ([\d.]+) cm/);
+  assert.ok(translate, placement);
+  assert.ok(Math.abs(Number(translate[1]) - 90.9) < .001, placement);
+  assert.ok(Math.abs(Number(translate[2]) - 369.7) < .001, placement);
+  assert.match(placement, /0\.0+\d+ 1 -1 /);
+  const pngFixture = new Blob([Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+j88sAAAAASUVORK5CYII=", "base64")]);
+  const [pngSigned] = await unpack(await go("tanda-tangan", [one, pngFixture], { signaturePage: "2" }));
+  assert.deepEqual(pngSigned.getPages().map(imagesOn), [0, 1, 0]);
+  assert.equal(pngSigned.catalog.has(lib.PDFName.of("AcroForm")), false, "No fake certificate or signature field");
+  await assert.rejects(go("tanda-tangan", [one, firstJpg], { signaturePage: "4" }), /1 sampai 3/);
+  await assert.rejects(go("tanda-tangan", [one, one]), /PNG atau JPEG/);
+  const oversizedPng = new Uint8Array(await pngFixture.arrayBuffer());
+  new DataView(oversizedPng.buffer).setUint32(16, 90000);
+  await assert.rejects(go("tanda-tangan", [one, new Blob([oversizedPng])]), /Dimensi gambar/);
   const implementation = fs.readFileSync(path.join(__dirname, "../public/ary-native-pdf-tools.js"), "utf8");
   assert.doesNotMatch(implementation, /fetch\(|XMLHttpRequest|https:\/\/|ignoreEncryption\s*:/);
   // Browser entry-point fixture: create without a file picker, submit, inspect the downloaded Blob, then close.
@@ -124,7 +153,7 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   const flat = el => [el, ...el.children.filter(x => typeof x === "object").flatMap(flat)];
   const grid = node("div");
   const context = require("node:vm").createContext({
-    PDFLib: lib, Blob, document: { createElement: node, createDocumentFragment: () => node("fragment"),
+    PDFLib: lib, Blob, Uint8Array, document: { createElement: node, createDocumentFragment: () => node("fragment"),
       getElementById: id => id === "allTools" ? { querySelector: () => grid } : null,
       head: { append() { assert.fail("Unexpected network dependency"); } } },
     URL: {
@@ -155,5 +184,21 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   assert.equal(downloaded.getForm().getFields().length, 2);
   flat(host).find(x => x.textContent === "Tutup alat").events.click();
   assert.equal(blobs.size, 0);
-  console.log("PASS: eleven offline PDF operations, JPG A4 order, page numbering, watermark, crop and fillable AcroForm, limits and locked PDF rejection.");
+  search.value = "tanda tangani PDF";
+  search.events.input();
+  const signAction = flat(host).find(x => x.attributes["aria-label"] === "Proses PDF di Aryanzz: Tanda tangani PDF");
+  assert.ok(signAction, "Visual signature is available in ready-only catalog");
+  signAction.events.click();
+  const [pdfInput, imageInput] = flat(host).filter(x => x.type === "file");
+  pdfInput.files = [one]; pdfInput.events.change();
+  imageInput.files = [pngFixture]; imageInput.events.change();
+  flat(host).find(x => x.tag === "label" && x.textContent === "Nomor halaman").children[0].value = "3";
+  await flat(host).find(x => x.tag === "form").events.submit({ preventDefault() {} });
+  const signatureDownload = flat(host).find(x => x.download === "aryanzz-tanda-tangan-visual.pdf");
+  assert.ok(signatureDownload, flat(host).filter(x => x.attributes.role === "status").map(x => x.textContent).join(" | "));
+  const signatureResult = await lib.PDFDocument.load(await blobs.get(signatureDownload.href).arrayBuffer());
+  assert.deepEqual(signatureResult.getPages().map(imagesOn), [0, 0, 1]);
+  flat(host).find(x => x.textContent === "Tutup alat").events.click();
+  assert.equal(blobs.size, 0);
+  console.log("PASS: twelve offline PDF operations, JPG A4 order, page numbering, watermark, crop and fillable AcroForm, visual PNG/JPEG signatures, limits and locked PDF rejection.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
