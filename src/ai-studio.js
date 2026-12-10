@@ -888,7 +888,7 @@ export async function handleAIStudio(request,env){
    const effortRank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
    const externalModels=allowed.filter(p=>["groq","gemini","xai","openrouter","openai","anthropic"].includes(p));
    const deepReview=!scenePlan&&!quickTask&&!mergeCode&&!verifiedMath&&effortRank>=2&&externalModels.length>=2;
-   const xaiProviderContext=(provider==="xai"||provider==="ensemble"||deepReview)&&allowed.includes("xai")?
+   const xaiProviderContext=!scenePlan&&(provider==="xai"||provider==="ensemble"||deepReview)&&allowed.includes("xai")?
     await loadXaiProviderContext(db,env,user,thread):null;
    const requestedChatCost=priceForAI(profile,effort,"chat");
    const cost=Math.max(1,securityCommand?requestedChatCost:verifiedMath?1:deepReview?24:provider==="ensemble"?24:requestedChatCost||1);
@@ -1061,7 +1061,7 @@ export async function handleAIStudio(request,env){
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
-   if(model.providerContext)await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);
+   if(!scenePlan){if(model.providerContext)await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);}
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
     localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});

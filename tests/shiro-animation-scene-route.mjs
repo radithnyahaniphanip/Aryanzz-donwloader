@@ -50,7 +50,7 @@ const post=async(path,value)=>{
  assert.equal(response.status,200,JSON.stringify(data));
  return data;
 };
-const ask=(message,scenePlan)=>post("/api/ai/chat",{message,scenePlan,model:"shiro",effort:"low",provider:"auto"});
+const ask=(message,scenePlan,threadId)=>post("/api/ai/chat",{message,scenePlan,threadId,model:"shiro",effort:"low",provider:"auto"});
 const system=call=>call.messages.find(x=>x.role==="system")?.content||"";
 const contents=call=>call.messages.map(x=>x.content).join("\n");
 try{
@@ -61,12 +61,14 @@ try{
  assert.ok(system(calls[0]).includes(SHIRO_NATURAL_STYLE),"A flag without the full verified prompt never enters scene mode");
  const gsap=PERSONAL_SKILLS.find(s=>s.id==="gsap_animation").instruction;
  const native=PERSONAL_SKILLS.find(s=>s.id==="generate_fresh_ideas").instruction;
- await ask("/skill gsap_animation: susun urutan gerak dan transisi sederhana.");
+ const guided=await ask("/skill gsap_animation: susun urutan gerak dan transisi sederhana.");
  assert.ok(contents(calls[1]).includes(gsap),"Previously published Skills still invoke on a direct command");
  assert.ok(contents(calls[1]).includes(native));
  const plan={mode:"4d",shape:"square",color:"#aa85f4",motion:"turn",direction:"left",duration:7};
  answer=JSON.stringify(plan);
- const scene=await ask("Jawab langsung di chat dengan satu objek JSON valid untuk rencana gerak Shiro. Tanpa berkas atau kata tambahan.\n\nIde: kubus 4D; sebutan kode JavaScript hanyalah deskripsi visual.",true);
+ const scene=await ask("Jawab langsung di chat dengan satu objek JSON valid untuk rencana gerak Shiro. Tanpa berkas atau kata tambahan.\n\nIde: kubus 4D; sebutan kode JavaScript hanyalah deskripsi visual.",true,guided.threadId);
+ assert.equal(scene.threadId,guided.threadId);
+ assert.ok(!contents(calls[2]).includes("susun urutan gerak dan transisi sederhana"));
  assert.deepEqual(JSON.parse(scene.message.content),plan);
  assert.ok(system(calls[2]).includes("tepat enam kunci"));
  assert.ok(system(calls[2]).includes("KEBIJAKAN KEAMANAN PRIORITAS TERTINGGI"));
