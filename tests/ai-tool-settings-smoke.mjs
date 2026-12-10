@@ -69,11 +69,16 @@ assert.deepEqual(PERSONAL_SKILLS.filter(skill=>skill.source).map(skill=>skill.id
 assert.ok(PERSONAL_SKILLS.filter(skill=>skill.source).every(skill=>/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[a-f0-9]{40}\//i.test(skill.source)),"Every visible source is commit-pinned");
 assert.ok(normalizePersonalSkills({activeSkills:PERSONAL_SKILLS.map(skill=>skill.id),customSkills:[]}),"All imported and built-in skills can be enabled together");
 assert.equal(normalizePersonalSkills({activeSkills:Array(33).fill("gsap_animation"),customSkills:[]}),null,"Skill activation has a bounded maximum");
+assert.ok(Object.isFrozen(PERSONAL_SKILLS)&&PERSONAL_SKILLS.every(Object.isFrozen),"Catalog definitions are immutable");
+const forgedState=normalizePersonalSkills({activeSkills:["gsap_animation"],customSkills:[],connectors:["test"],source:"https://example.invalid/guide",instructions:{gsap_animation:"Client override"},tools:["terminal"]});
+assert.deepEqual(forgedState,{activeSkills:["gsap_animation"],customSkills:[]});
+assert.doesNotMatch(personalSkillContext(forgedState,"/skill gsap_animation: susun gerak"),/Client override|example\.invalid|terminal/);
 const slopState={activeSkills:["ai_slop_visual"],customSkills:[]};
 assert.equal(personalSkillContext(slopState),"","AI Slop remains manual-only");
 const allImported={activeSkills:githubSkillIds,customSkills:[]};
 for(const message of [
  "Apa kabar?", "Pakai GSAP di masa depan", "Audit AI slop on this landing page",
+ "/skill ai_slop_visual", "/skill ai_slop_visual:  ", "/skill *: bantu audit",
  "Jangan audit AI slop", 'Dia menulis "/skill ai_slop_visual"', "> /skill ai_slop_visual",
  "Jangan panggil /skill ai_slop_visual", "/skill ai_slop_visual please",
  "/skill ai_slop_visual: jangan audit halaman ini", "/skill ai_slop_visual: Don’t audit this",

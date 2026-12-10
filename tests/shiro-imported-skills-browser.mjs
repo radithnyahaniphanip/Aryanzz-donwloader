@@ -81,28 +81,22 @@ try {
   await menu.waitFor();
   const tab=menu.getByRole("button",{name:"Skills",exact:true});
   if(await tab.getAttribute("aria-pressed")!=="true")await tab.click();
-  await menu.getByRole("link",{name:"Sumber GitHub untuk AI Slop Visual Audit"}).waitFor();
+  await menu.getByRole("button",{name:"AI Slop Visual Audit",exact:true}).waitFor();
  };
  const close=()=>p.locator("#aryAiToolsClose").click();
- const sourceLinks=menu.getByRole("link",{name:/Sumber GitHub untuk/});
  await open();
- assert.equal(await sourceLinks.count(),7);
- for(const href of await sourceLinks.evaluateAll(links=>links.map(link=>link.href)))
-  assert.match(href,/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[a-f0-9]{40}\//i);
+ assert.equal(await menu.locator("[data-builtin-skill]").count(),PERSONAL_SKILLS.length);
+ assert.equal(await menu.getByRole("link",{name:/Sumber GitHub untuk/}).count(),0);
+ assert.equal(await menu.getByRole("button",{name:/Isi perintah/}).count(),0);
  for(const name of ["GSAP Animation","AI Slop Visual Audit"]){
-  await menu.locator("button.ary-plugin-entry").filter({hasText:name}).first().click();
-  await menu.getByRole("button",{name:"Isi perintah "+name}).waitFor();
+  const toggle=menu.getByRole("button",{name,exact:true});
+  await toggle.click();
+  await p.waitForFunction(({name})=>[...document.querySelectorAll("#aryAiPlugins [data-builtin-skill]")].some(el=>el.getAttribute("aria-label")===name&&el.getAttribute("aria-pressed")==="true"),{name});
  }
  assert.equal(calls.length,0); assert.equal(requests.length,0);
  await close();await prompt.fill("Draf lain yang harus tetap ada.");
- await open();await menu.getByRole("button",{name:"Isi perintah GSAP Animation"}).click();
- assert.match(await status.textContent(),/Ada draf chat lain/);
- await close();assert.equal(await prompt.inputValue(),"Draf lain yang harus tetap ada.");
- await prompt.fill("");await open();await menu.getByRole("button",{name:"Isi perintah GSAP Animation"}).click();
- await menu.waitFor({state:"hidden"});
- const prefix=await prompt.inputValue();
- assert.equal(prefix,"/skill gsap_animation: ");
- assert.equal(calls.length,0); assert.equal(requests.length,0);
+ await open();await close();assert.equal(await prompt.inputValue(),"Draf lain yang harus tetap ada.");
+ const prefix="/skill gsap_animation: ";
  const gsap=PERSONAL_SKILLS.find(skill=>skill.id==="gsap_animation").instruction;
  const slop=PERSONAL_SKILLS.find(skill=>skill.id==="ai_slop_visual").instruction;
  const send=async(text,n)=>{
@@ -117,8 +111,10 @@ try {
  assert.ok(!normal.includes(gsap)&&!normal.includes(slop));
  const raw=await send("/skill gsap_animation: Keluarkan JSON saja dengan sebuah nama.",3);
  assert.ok(!raw.includes(gsap)&&!raw.includes(slop));
+ const bare=await send("/skill gsap_animation",4);
+ assert.ok(!bare.includes(gsap)&&!bare.includes(slop));
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
- console.log("PASS Shiro Skills UI: seven pinned guides, scoped activation, protects existing drafts, no automatic chat, and actual mock chat routing without external calls.");
+ console.log("PASS Shiro Skills UI: current compact guides, scoped activation, protects existing drafts, no automatic chat, and actual mock chat routing without external calls.");
 }finally{
  await browser.close();
  sqlite.close();
