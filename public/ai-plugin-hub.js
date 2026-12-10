@@ -107,10 +107,31 @@
   const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
   for(const item of skillCatalog.filter(matches)){
    const enabled=personalState.activeSkills.includes(item.id);
-   entry(list,{...item,icon:"✦"},item.description,enabled?"✓":"＋",()=>{
+   const detail=[item.description,item.source?"Pakai /skill "+item.id+": tugas":item.manualOnly?"Hanya dipakai saat diminta eksplisit.":""].filter(Boolean).join(" · ");
+   entry(list,{...item,icon:"✦"},detail,enabled?"✓":"＋",()=>{
     const ids=personalState.activeSkills;
     void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
    });
+   if(typeof item.source==="string"&&/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[a-f0-9]{40}\/[\w./-]+$/i.test(item.source)){
+    const source=document.createElement("a");source.href=item.source;source.target="_blank";source.rel="noopener noreferrer";
+    source.setAttribute("aria-label","Sumber GitHub untuk "+item.name);
+    source.textContent="Sumber GitHub"+(item.sourceLabel?" · "+item.sourceLabel:"");
+    source.className="ary-skill-source";source.style.display="block";source.style.margin="0 0 10px 44px";source.style.fontSize="12px";
+    list.append(source);
+    if(enabled&&/^[a-z0-9_]+$/.test(item.id)){
+     const prepare=document.createElement("button");prepare.type="button";prepare.className="ary-skill-remove";
+     prepare.textContent="Isi perintah "+item.name;
+     prepare.addEventListener("click",()=>{
+      const prompt=$("aryAiPrompt");if(!prompt)return;
+      const command="/skill "+item.id+": ";
+      if(prompt.value.trim()&&prompt.value.trim()!==command.trim()){
+       info("Ada draf chat lain. Kirim atau kosongkan draf itu sebelum mengisi perintah skill.");return;
+      }
+      openNative({name:item.name,mode:"chat",prompt:command});
+     });
+     list.append(prepare);
+    }
+   }
   }
   drawMemory(list,q);
   section(list,"Asisten kustom · pilih satu profil aktif");
