@@ -28,3 +28,31 @@ jobs:
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
       - name: Exercise authorized synthetic 1080p transfer in Android-sized Chromium
         run: node tests/verified-mp4-browser-qa.mjs
+
+  shiro-mobile-compact:
+    if: (github.head_ref == 'qa/shiro-mobile-compact-20261210' || github.head_ref == 'qa/shiro-site-combined-20261210') && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Existing studio, composer, plugin and membership guards
+        run: |
+          node tests/ai-studio-smoke.mjs
+          node tests/ai-unified-chat-plugin-smoke.mjs
+          node tests/ai-composer-plus-smoke.mjs
+          node tests/ai-membership-credit-smoke.mjs
+      - name: Install pinned Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/shiro-mobile-playwright"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Test Shiro at 320px and 393px against signed-in and wallet mocks
+        run: node tests/shiro-mobile-compact-browser.mjs

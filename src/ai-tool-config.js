@@ -178,44 +178,8 @@ export async function handlePersonalSkills(request,env,user){
 }
 
 
-// Shared catalog describes capabilities; it never authorizes an integration.
-const CUSTOMISE_CONNECTORS=Object.freeze([
-  {name:"Gmail",icon:"✉️",group:"Populer",desc:"Baca dan kelola email",need:"Memerlukan integrasi Gmail OAuth dengan persetujuan akun."},
-  {name:"Google Drive",icon:"🗂️",group:"Populer",desc:"Drive, Docs, Sheets dan Slides",need:"Memerlukan integrasi Google Drive OAuth untuk setiap akun."},
-  {name:"Canva",icon:"🎨",group:"Populer",desc:"Desain dan presentasi",need:"Memerlukan integrasi resmi Canva dan persetujuan akun."},
-  {name:"GitHub",icon:"⌘",group:"Populer",desc:"Repository, kode dan pull request",need:"Memerlukan GitHub App / OAuth dan izin repository."},
-  {name:"ElevenLabs",icon:"▥",group:"Baru & patut dicoba",desc:"Voice AI dan audio",need:"Memerlukan API ElevenLabs dan izin layanan terkait."},
-  {name:"iCloud Mail",icon:"📨",group:"Baru & patut dicoba",desc:"Email iCloud",need:"Memerlukan koneksi iCloud Mail yang aman."},
-  {name:"iCloud Calendar",icon:"🗓️",group:"Baru & patut dicoba",desc:"Kalender iCloud",need:"Memerlukan koneksi kalender dengan otorisasi pengguna."},
-  {name:"Dropbox",icon:"📦",group:"Usaha kecil",desc:"Berkas dan folder",need:"Memerlukan OAuth Dropbox."},
-  {name:"HubSpot",icon:"🟠",group:"Usaha kecil",desc:"CRM dan penjualan",need:"Memerlukan OAuth HubSpot."},
-  {name:"Google Calendar",icon:"📅",group:"Populer",desc:"Jadwal dan rapat",need:"Membutuhkan Google Calendar OAuth tiap akun."},
-  {name:"Google Sheets",icon:"▦",group:"Populer",desc:"Spreadsheet cloud",need:"Membutuhkan Google Drive/Sheets OAuth."},
-  {name:"Notion",icon:"📓",group:"Produktivitas",desc:"Catatan dan database tim",need:"Membutuhkan integrasi Notion OAuth."},
-  {name:"Slack",icon:"💬",group:"Produktivitas",desc:"Pesan dan kanal kerja",need:"Membutuhkan instalasi Slack App dan otorisasi workspace."},
-  {name:"Trello",icon:"🗃️",group:"Produktivitas",desc:"Papan tugas",need:"Membutuhkan Trello OAuth."},
-  {name:"Airtable",icon:"▦",group:"Produktivitas",desc:"Database ringan",need:"Membutuhkan API/OAuth Airtable."},
-  {name:"Microsoft OneDrive",icon:"☁️",group:"Produktivitas",desc:"Cloud storage dan Office",need:"Membutuhkan Microsoft OAuth dengan izin berkas."},
-  {name:"Microsoft Outlook",icon:"📧",group:"Produktivitas",desc:"Email dan kalender",need:"Membutuhkan Microsoft Graph OAuth."},
-  {name:"Asana",icon:"✅",group:"Produktivitas",desc:"Proyek tim",need:"Membutuhkan OAuth Asana."},
-  {name:"Figma",icon:"🎛️",group:"Developer",desc:"Desain antarmuka",need:"Membutuhkan token/otorisasi Figma."},
-  {name:"GitLab",icon:"🦊",group:"Developer",desc:"Repository dan CI",need:"Membutuhkan GitLab OAuth dengan izin proyek."},
-  {name:"Jira",icon:"🧩",group:"Developer",desc:"Tiket dan sprint",need:"Membutuhkan Atlassian OAuth."},
-  {name:"Linear",icon:"◈",group:"Developer",desc:"Issue tracker",need:"Membutuhkan integrasi Linear OAuth."},
-  {name:"Vercel",icon:"▲",group:"Developer",desc:"Deploy frontend",need:"Membutuhkan token atau integrasi Vercel."},
-  {name:"Railway",icon:"🚆",group:"Developer",desc:"Deploy aplikasi",need:"Membutuhkan Railway API token proyek yang diizinkan."},
-  {name:"Cloudflare",icon:"☁️",group:"Developer",desc:"Workers dan DNS",need:"Membutuhkan token Cloudflare dengan izin terbatas."},
-  {name:"Zapier",icon:"⚡",group:"Bisnis",desc:"Otomasi workflow",need:"Membutuhkan Zapier OAuth dan koneksi tiap aplikasi."},
-  {name:"Make",icon:"🔁",group:"Bisnis",desc:"Otomasi integrasi",need:"Membutuhkan koneksi scenario/API Make."},
-  {name:"Shopify",icon:"🛍️",group:"Bisnis",desc:"Toko online",need:"Membutuhkan Shopify Admin API / OAuth."},
-  {name:"Stripe",icon:"💳",group:"Bisnis",desc:"Pembayaran",need:"Membutuhkan integrasi Stripe resmi dan izin pembayaran."},
-  {name:"PayPal",icon:"🪙",group:"Bisnis",desc:"Pembayaran",need:"Membutuhkan akun bisnis dan OAuth PayPal."},
-  {name:"Discord",icon:"🎧",group:"Media",desc:"Komunitas",need:"Membutuhkan Discord bot/OAuth dengan izin server."},
-  {name:"Telegram",icon:"✈️",group:"Media",desc:"Bot dan kanal",need:"Membutuhkan bot token dan pemilihan chat oleh pengguna."},
-  {name:"YouTube",icon:"▶️",group:"Media",desc:"Channel dan playlist",need:"Membutuhkan YouTube Data API untuk fitur akun; video publik bisa disematkan tanpa login."},
-  {name:"Google Photos",icon:"🌼",group:"Media",desc:"Album foto",need:"Membutuhkan Google Photos OAuth dan izin media."},
-  {name:"Adobe Express",icon:"🖼️",group:"Media",desc:"Desain dan media",need:"Membutuhkan integrasi Adobe resmi."}
- ]);
+// This directory does not grant permission or represent account links.
+// No external connector execution or authorization is configured.
 export function getCustomiseCatalogPayload(env={}){
- return {capabilities:capabilityCatalog(env),sections:[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}],connectors:CUSTOMISE_CONNECTORS.map(item=>({...item,connected:false,available:false})),skills:PERSONAL_SKILLS.map(({instruction,...item})=>item)};
+ return {capabilities:capabilityCatalog(env),sections:[{id:"discover",label:"Discover"},{id:"connectors",label:"Connectors"},{id:"skills",label:"Skills"}],connectorStatus:"not-configured",connectors:[],skills:PERSONAL_SKILLS.map(({instruction,...item})=>item)};
 }
