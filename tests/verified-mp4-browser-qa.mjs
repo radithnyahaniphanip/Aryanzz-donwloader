@@ -24,6 +24,7 @@ const server=createServer((req,res)=>{
   downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
  if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
   return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
+ if(u.pathname==="/api/direct-file"&&scenario.name==="direct-404"){res.writeHead(404,{"content-type":"text/plain"}).end("Fixture source not found");return;}
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
   return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,author:{nickname:"Fixture Creator"},
@@ -54,7 +55,7 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-404"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
   scenario={name,clip:name==="wrong-dimensions"?wrong:correct,gate,started:0,probes:0};
@@ -69,6 +70,16 @@ try{
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
    if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+   if(name==="direct-404"){
+    const result=page.locator("#downloadResult");
+    await page.locator("#url").fill("https://fixture.invalid/missing.mp4");
+    await page.locator("#analyze").tap();
+    await result.getByText(/HTTP 404|file sumber tidak tersedia/i).first().waitFor({timeout:12000});
+    assert.ok(seen.some(route=>route.startsWith("/api/direct-file?")));
+    assert.equal(await result.getByRole("button",{name:/Unduh.*(MP4|asli)/i}).count(),0);
+    assert.equal(downloads.length,0);
+    console.log("PASS non-TikTok direct MP4 upstream 404, no download action");continue;
+   }
    if(name==="photo-preview"){
     const result=page.locator("#downloadResult");
     await page.locator("#url").fill(photoPost);
