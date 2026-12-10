@@ -1254,3 +1254,35 @@ jobs:
             && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraLyricFileImportInstrumentation | tee "$RUNNER_TEMP/velora-lyric-import.txt"
             && grep -F "PASS local lyric picker imports BOM UTF-16 and rejects invalid text" "$RUNNER_TEMP/velora-lyric-import.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-lyric-import.txt"'
+
+  ranked-indonesian-catalog-emulator:
+    if: github.head_ref == 'feat/velora-wikimedia-ranked-audio-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: standalone-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VELORA_OPEN_QA_CASE: japin-sigam
+      VELORA_QA_ORDINARY_EXACT: 'true'
+      VELORA_QA_INLINE_FILTER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: velora-test-apk
+          path: velora-artifact
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Check offline and online ordinary Android Cari and exact native playback
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
