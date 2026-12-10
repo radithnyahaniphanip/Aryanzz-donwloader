@@ -1706,8 +1706,55 @@ public final class MainActivity extends ComponentActivity {
             }
             view.addView(emptyCard(message));
         }
- 
+        if (compactSearch && !searchLoading && !searchDiscoveryMode
+                && !VeloraServiceLink.looksLikeLink(searchQuery)) {
+            addVeloraReferenceResults(view, searchQuery, localMatches, displayResults);
+        }
         return view;
+    }
+
+    private void addVeloraReferenceResults(LinearLayout target, String title,
+                                           List<MusicTrack> local, List<MusicTrack> online) {
+        List<VeloraTitleDirectory.Reference> references = VeloraTitleDirectory.search(title);
+        if (references.isEmpty()) return;
+        boolean heading = false;
+        for (VeloraTitleDirectory.Reference entry : references) {
+            if (findSameVeloraReference(entry, local) || findSameVeloraReference(entry, online)) continue;
+            if (!heading) {
+                addSection(target, "Ditemukan · belum bisa diputar", "", null);
+                heading = true;
+            }
+            // Metadata is not a MusicTrack: no download, queue action, playback or external navigation.
+            LinearLayout item = column();
+            item.setBackground(outlined(PANEL, LINE, 15));
+            item.setPadding(dp(11), dp(8), dp(11), dp(8));
+            TextView name = text(entry.title, 13, TEXT, true);
+            name.setMaxLines(1);
+            item.addView(name);
+            boolean repeatedVersion = entry.version == null || (" " + MusicSearchRelevance.normalize(entry.artist) + " ")
+                    .contains(" " + MusicSearchRelevance.normalize(entry.version) + " ");
+            String credit = entry.artist + (repeatedVersion ? "" : " · " + entry.version);
+            TextView byline = text(credit, 11, MUTED, false);
+            byline.setMaxLines(3);
+            item.addView(byline);
+            item.setContentDescription("Rujukan: " + entry.title + " · " + credit + " · Belum bisa diputar");
+            item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+            name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            byline.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
+            size.setMargins(0, dp(4), 0, dp(6));
+            target.addView(item, size);
+        }
+    }
+
+    private boolean findSameVeloraReference(VeloraTitleDirectory.Reference reference, List<MusicTrack> tracks) {
+        String artist = MusicSearchRelevance.normalize(reference.artist);
+        String title = MusicSearchRelevance.normalize(reference.title);
+        for (MusicTrack track : tracks) {
+            if (title.equals(MusicSearchRelevance.normalize(track.title))
+                    && artist.equals(MusicSearchRelevance.normalize(track.artist))) return true;
+        }
+        return false;
     }
 
     private void addVeloraOnlineBrowse(LinearLayout target) {

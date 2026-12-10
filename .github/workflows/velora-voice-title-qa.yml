@@ -42,6 +42,7 @@ jobs:
           }
           GRADLE
           gradle --no-daemon -I "$RUNNER_TEMP/velora-voice-runner.gradle" :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          gradle --no-daemon :app:testDebugUnitTest --tests app.aryanzz.music.VeloraTitleDirectoryTest -PveloraStandalone=true
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Verify clean Cari and final title on compact Android
@@ -62,4 +63,5 @@ jobs:
             && adb shell wm density 320
             && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraVoiceTitleInstrumentation | tee "$RUNNER_TEMP/velora-voice.txt"
             && grep -F "PASS Velora Cari voice: clean UI, one mixed search, on-device-only transcript and typed fallback" "$RUNNER_TEMP/velora-voice.txt"
+            && grep -F "PASS Velora Cari references: exact DJ edition visible but not playable, clickable or redirected" "$RUNNER_TEMP/velora-voice.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-voice.txt"'

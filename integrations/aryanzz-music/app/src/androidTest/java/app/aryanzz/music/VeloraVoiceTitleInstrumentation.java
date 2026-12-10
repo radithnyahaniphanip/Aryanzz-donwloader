@@ -114,7 +114,24 @@ public final class VeloraVoiceTitleInstrumentation extends Instrumentation {
                         "A spoken URL was accepted by title-only input");
                 return null;
             });
-            report.putString("stream", "PASS Velora Cari voice: clean UI, one mixed search, on-device-only transcript and typed fallback\n");
+            ui(() -> { editor().setText("dj tabola bale"); return null; });
+            clickDescription("Jalankan pencarian musik");
+            await(() -> ui(() -> found("Ditemukan · belum bisa diputar", false)), 40_000,
+                    "separate title-only reference section");
+            ui(() -> {
+                String label = "Rujukan: Tabola Bale · Silet Open Up feat. Jacson Zeran, Juan Reza & Diva Aurel & DJ Papa"
+                        + " · Belum bisa diputar";
+                View reference = found(label, true);
+                check(reference != null && !reference.isClickable() && !reference.performClick(),
+                        "Metadata reference unexpectedly plays or opens another app");
+                check(found("Cek katalog Apple Music", false) == null
+                        && controller.getCurrentMediaItem() != null
+                        && localMatch.key().equals(controller.getCurrentMediaItem().mediaId),
+                        "Metadata reference changed active playback or showed removed catalog CTA");
+                return null;
+            });
+            report.putString("stream", "PASS Velora Cari voice: clean UI, one mixed search, on-device-only transcript and typed fallback\n"
+                    + "PASS Velora Cari references: exact DJ edition visible but not playable, clickable or redirected\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable error) {
             report.putString("stream", "FAIL Velora Cari voice: " + android.util.Log.getStackTraceString(error));
