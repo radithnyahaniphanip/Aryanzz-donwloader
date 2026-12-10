@@ -24,7 +24,7 @@ for(const selector of [
  "#home>.v674-top","#home>.v89-welcome","#home .v674-download","#home .v736-platforms",
  "#home #downloadResult","#toolsArea #allTools","#toolsArea #allTools .ary-catalog-list",
  "#toolsArea #allTools .ary-catalog-work","#toolsArea>.panel.active",".nav",
- "#toolsArea #profile","#toolsArea #owner","#toolsArea #membership"
+ "#toolsArea :is(#history,#profile,#owner,#membership,#colorStudio","#toolsArea #owner","#toolsArea #membership"
 ])assert.ok(css.includes(selector),"Missing Studio V3 UI coverage: "+selector);
 assert.ok(css.includes("@media(max-width:680px)")&&css.includes("@media(min-width:900px)"),"Mobile and desktop layouts must both be explicit.");
 assert.ok(css.includes("prefers-reduced-motion")&&css.includes('data-arya-effects="reduced"'),"The new visual layer must respect device and app reduced-motion settings.");
@@ -48,6 +48,12 @@ for(const [href,file] of required){
  assert.ok(hrefs.includes(href),"Missing homepage destination: "+href);
  assert.ok(existsSync(new URL("../"+file,import.meta.url)),"Missing local target for homepage destination: "+href);
 }
+for(const file of ["download-video.html","download-mp3.html","download-gambar.html","panduan.html","youtube-app.html"]){
+ const page=read("public/"+file);
+ assert.ok(page.includes('class="arya-v3-studio"'),file+" must use the same Studio V3 shell.");
+ assert.ok(page.includes('/arya-v3-studio.css?v=__ARYANZZ_VERSION__'),file+" must load the shared Studio V3 stylesheet.");
+}
+assert.ok(css.includes("body.arya-v3-studio .shell")&&css.includes("body.arya-v3-studio .content-section")&&css.includes("body.arya-v3-studio>main"),"Standalone guides and notice pages must also be redesigned.");
 for(const route of ["/youtube-app.html","/panduan","/download-video","/download-mp3","/download-gambar"])
  assert.ok(worker.includes('"'+route+'"')||worker.includes("'"+route+"'")||worker.includes(route),"The Worker should explicitly route "+route);
 
