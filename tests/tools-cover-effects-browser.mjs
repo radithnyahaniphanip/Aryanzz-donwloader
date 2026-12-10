@@ -71,8 +71,10 @@ try{
   assert.equal(await unready.count(),1);assert.equal(await unready.getByRole("button").count(),0);
   assert.match(await unready.innerText(),/Belum tersedia/);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
+  await gallerySearch.fill("");
   await category.selectOption("Serbaguna");
-  await gallerySearch.fill("Hitung diskon");
+  await gallerySearch.fill("diskon");
+  console.log("Search/filter after a pending-card check:",{value:await gallerySearch.inputValue(),category:await category.inputValue(),results:await gallery.locator(".ary-directory-status p").innerText()});
   const discount=gallery.locator(".ary-catalog-card").first();
   await discount.scrollIntoViewIfNeeded();
   const tile=await discount.boundingBox();
