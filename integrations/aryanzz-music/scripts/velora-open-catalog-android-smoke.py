@@ -56,8 +56,19 @@ elif CASE == "link-invalid":
     QUERY = "https://youtube.com.example.test/watch?v=jV1vkHv4zq8"
 elif CASE == "link-jamendo-manual":
     QUERY = "https://www.jamendo.com/track/1109748"
+elif CASE == "link-samba-openverse":
+    QUERY = "https://www.jamendo.com/track/1109748"
+    TITLE = "Samba par ici"
+    ARTIST = "Rebonnat Mostha"
+    LICENSE = "CC BY-SA 3.0"
+    PROVIDER = "jamendo"
+    STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
+elif CASE == "link-commons-openverse":
+    QUERY = "https://commons.wikimedia.org/?curid=133449243"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 MANUAL_WIKIMEDIA = os.environ.get("VELORA_QA_MANUAL_WIKIMEDIA") == "true" or CASE == "link-jamendo-manual"
+MANUAL_LABEL = ("Openverse" if CASE in ("link-samba-openverse", "link-commons-openverse")
+                else "Wikimedia Commons" if MANUAL_WIKIMEDIA else "")
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
@@ -201,8 +212,8 @@ if QUIET:
     adb("shell", "input", "keyevent", "4")
     query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "return from recognition consent")
     print("PASS quiet Search mic is a single icon above navigation and opens original consent; no audio captured", flush=True)
-if MANUAL_WIKIMEDIA:
-    label = "Sumber pencarian: Wikimedia Commons"
+if MANUAL_LABEL:
+    label = "Sumber pencarian: " + MANUAL_LABEL
     _, closed = by("content-desc", "Buka filter genre dan remix")
     assert not any(n.get("content-desc") == label for n in closed.iter("node"))
     tap(by("content-desc", "Buka filter genre dan remix")[0])
@@ -211,7 +222,7 @@ if MANUAL_WIKIMEDIA:
     tap(option)
     tap(by("content-desc", "Buka filter genre dan remix")[0])
     find(lambda n: n.get("content-desc") == label and n.get("selected") == "true",
-         "Wikimedia-only scope selected")
+         MANUAL_LABEL + "-only scope selected")
     tap(by("content-desc", "Tutup filter genre dan remix")[0])
     query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "search after source selection")
 if FIRST_RUN:
@@ -232,8 +243,8 @@ else:
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
          "exact typed recording title or curated alias")
     tap(by("content-desc", "Jalankan pencarian musik")[0])
-if MANUAL_WIKIMEDIA:
-    print("Verified explicit Wikimedia Commons choice in native Cari", flush=True)
+if MANUAL_LABEL:
+    print("Verified explicit " + MANUAL_LABEL + " choice in native Cari", flush=True)
 elif ORDINARY and not INLINE_FILTER:
     all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
     assert all_tab.get("selected") == "true", "Exact matches must use default Search"
@@ -256,11 +267,12 @@ elif not ORDINARY:
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
 
-if CASE in ("link-apple", "link-invalid", "link-jamendo-manual"):
+if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-openverse"):
     message = {
         "link-apple": "Apple Music · ID 456 · Referensi saja, tanpa pemutaran di Velora.",
         "link-invalid": "Tautan ini tidak didukung. Tidak ada tautan yang dibuka.",
         "link-jamendo-manual": "Tautan ini bukan rekaman dari sumber Wikimedia Commons yang dipilih.",
+        "link-commons-openverse": "Tautan ini bukan rekaman dari sumber Openverse yang dipilih.",
     }[CASE]
     _, page = by("text", message)
     assert not any(n.get("content-desc", "").startswith("Lagu:") for n in page.iter("node"))

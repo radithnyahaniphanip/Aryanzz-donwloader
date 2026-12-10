@@ -89,7 +89,7 @@ final class VeloraOpenRecording {
         return INDEX.get(MusicSearchRelevance.normalize(query));
     }
 
-    boolean isWikimedia() { return commonsPageId > 0; }
+    boolean belongsTo(String provider) { return source.equals(provider); }
 
     static VeloraOpenRecording forServiceLink(VeloraServiceLink link) {
         if (link == null || link.referenceOnly()) return null;
