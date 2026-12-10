@@ -516,7 +516,7 @@
     pointer-events:none;
     box-shadow:inset 0 0 0 1px var(--arya-cover-glint);
   }
-  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active #toolGrid>.tool:nth-child(-n+4) .ary-tool-cover>svg{
+  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active :is(#toolGrid>.tool,.ary-catalog-list>.ary-catalog-card):nth-child(-n+4) .ary-tool-cover>svg{
     animation:var(--arya-cover-motion) var(--arya-cover-duration) cubic-bezier(.22,.7,.18,1) 1 backwards;
     transform-origin:center;
   }
@@ -533,4 +533,71 @@
   0%{opacity:.45;transform:translateX(-12px) scale(.92)}
   68%{opacity:1;transform:translateX(2px) scale(1.02)}
   100%{opacity:1;transform:none}
+}
+
+/* One cover-first gallery at the actual Menu Alat entry point. */
+#toolsArea #allTools[data-arya-directory] .ary-catalog-entry,
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog :is(#aryToolCatalogTitle,.ary-directory-catalog-note,.ary-directory-close),
+#toolsArea #allTools[data-arya-directory="catalog"] :is(#toolGrid,#toolFilters,#toolSearch,#toolResultsMeta,label[for="toolSearch"]),
+#toolsArea #allTools[data-arya-directory]:not([data-arya-directory-effects="open"]) #aryaEffectsControl{
+  display:none!important;
+}
+#toolsArea #allTools[data-arya-directory] .v674-tools-head{
+  padding:2px 0 8px;margin:0;min-height:0;display:flex;align-items:center;
+}
+#toolsArea #allTools[data-arya-directory] .v674-tools-head :is(p,.section-kicker,.v674-tools-orb){display:none!important}
+#toolsArea #allTools[data-arya-directory] .v674-tools-head h2{margin:0;font-size:clamp(1.65rem,7vw,2.05rem);letter-spacing:-.03em}
+#toolsArea #allTools[data-arya-directory] .arya-effects-control{margin:10px 0 12px}
+.ary-directory-switcher{
+  display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;margin:0 0 .55rem;min-width:0;
+}
+.ary-directory-switcher>button{
+  appearance:none;border:1px solid #46516a;border-radius:.75rem;min-height:40px;
+  padding:.42rem .76rem;background:#1a2234;color:#e8edf8;font:inherit;font-weight:650;cursor:pointer;
+}
+.ary-directory-switcher>button:last-child{margin-inline-start:auto}
+.ary-directory-switcher>button[aria-pressed="true"],
+.ary-directory-switcher>button[aria-expanded="true"]{
+  border-color:#ffad63;background:#403022;color:#ffdebf;
+}
+.ary-directory-switcher>button:focus-visible{outline:2px solid #ffbc84;outline-offset:2px}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog{padding:0;margin:.4rem 0 0;border:0;background:none}
+#toolsArea #allTools[data-arya-directory] .ary-catalog-controls{
+  grid-template-columns:minmax(0,1fr) minmax(0,min(36%,9rem));gap:.5rem;align-items:center;
+}
+#toolsArea #allTools[data-arya-directory] .ary-catalog-controls .field{
+  min-height:44px;padding:.45rem .55rem;font-size:16px;border-radius:.7rem;
+}
+#toolsArea #allTools[data-arya-directory] .ary-catalog-controls select{font-size:.8rem}
+.ary-directory-status{display:flex;justify-content:space-between;align-items:center;gap:.3rem .5rem;flex-wrap:wrap;padding:.2rem 0 .45rem}
+#toolsArea #allTools .ary-directory-status :is(.ary-catalog-ready,.ary-tools-results-meta){margin:0;font-size:.74rem;line-height:1.35;min-height:1.35rem}
+#toolsArea #allTools .ary-directory-status .ary-catalog-ready{margin-inline-start:auto;white-space:normal}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-results{min-inline-size:0}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-list{gap:.58rem}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile{
+  position:relative;padding:.38rem;gap:.38rem;border:1px solid #3c465f;border-radius:.85rem;
+  background:#181f31;color:#eef2fc;min-width:0;min-height:0;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile[data-catalog-ready="true"]:is(:hover,:focus-within,:active){
+  border-color:#ffad63;outline-color:#ffad63;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>.ary-tool-cover{margin:0;width:100%;aspect-ratio:16/10}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>strong{
+  font-size:.83rem;line-height:1.25;padding:0 3px .18rem;min-height:2.1em;overflow-wrap:anywhere;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions{
+ position:absolute;inset:0;padding:0;margin:0;display:block;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions>button{
+  display:block;inline-size:100%;block-size:100%;max-width:none;padding:0;margin:0;border:0;border-radius:inherit;
+  background:none;color:transparent;font-size:0;cursor:pointer;line-height:0;box-shadow:none;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions>button::after{
+  content:"↗";position:absolute;inset:.62rem .65rem auto auto;display:grid;place-items:center;
+  width:1.3rem;height:1.3rem;border-radius:50%;background:#182032;color:#ffdfc5;font-size:.8rem;line-height:1;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card:not([data-catalog-ready]){opacity:.82}
+@media(max-width:500px){
+  #toolsArea #allTools[data-arya-directory]{padding:clamp(.55rem,2.5vw,.8rem)!important}
+  #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
