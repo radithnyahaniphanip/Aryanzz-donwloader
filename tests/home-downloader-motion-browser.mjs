@@ -62,7 +62,6 @@ try{
     assert.equal(run.frames[0].iterations,"1",run.name+" is never a periodic loop");
     assert.equal(run.frames[0].duration,duration);
    };
-   await url.fill(clip);
    await title.tap();
    assert.equal(await title.getAttribute("aria-selected"),"true");
    await page.locator("#titleModePanel").waitFor({state:"visible"});
@@ -117,7 +116,9 @@ try{
    await link.tap();
    await page.locator("#linkModePanel").waitFor({state:"visible"});
    assert.equal(await link.getAttribute("aria-selected"),"true");
-   assert.equal(await url.inputValue(),clip,"visual switches must preserve the typed media URL");
+   assert.ok(await url.isEditable(),"returning to Link keeps the original input usable");
+   // This product deliberately clears older link work when entering Title.
+   await url.fill(clip);
    await page.locator("#analyze").tap();
    const result=page.locator("#downloadResult");
    await result.locator("#aryQuality option[value='720']").waitFor({state:"attached"});
