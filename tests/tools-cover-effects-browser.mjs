@@ -47,6 +47,7 @@ try{
   await cover.waitFor({state:"visible"});
   const gallery=tools.locator("#aryToolCatalog"), controls=tools.locator(".ary-directory-switcher");
   const gallerySearch=gallery.getByRole("searchbox",{name:"Cari di katalog alat"});
+  const clearSearch=gallery.getByRole("button",{name:"Bersihkan pencarian"});
   const category=gallery.getByRole("combobox",{name:"Kategori katalog"});
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
   assert.equal(await gallerySearch.isVisible(),true);
@@ -75,7 +76,7 @@ try{
   assert.equal(await unready.count(),1);assert.equal(await unready.getByRole("button").count(),0);
   assert.match(await unready.innerText(),/Belum tersedia/);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
-  await gallerySearch.fill("");
+  await clearSearch.tap();assert.equal(await gallerySearch.inputValue(),"");
   await category.selectOption("Serbaguna");
   await gallerySearch.fill("diskon");
   console.log("Search/filter after a pending-card check:",{value:await gallerySearch.inputValue(),category:await category.inputValue(),results:await gallery.locator(".ary-directory-status p").innerText()});
@@ -95,7 +96,7 @@ try{
   assert.equal(await gallery.isVisible(),false);assert.equal(await tools.locator("#toolGrid").isVisible(),true);
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
-  await gallerySearch.fill("");await category.selectOption("");
+  await clearSearch.tap();assert.equal(await gallerySearch.inputValue(),"");await category.selectOption("");
   await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
   const readCover=()=>cover.evaluate(node=>{
