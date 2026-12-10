@@ -198,30 +198,28 @@ html[data-ary-home-motion="off"] #home .ary-brand-symbol{animation:none!importan
 @media(min-width:681px) and (max-width:1000px){
   #toolsArea #allTools .v674-tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
-/* Browser starts with body data-motion=off. That old global universal rule accidentally
-   suppressed Home's independent opted-in animations, even when HTML said motion=on. */
+/* Replaying the Home entrance also honors the site's global motion choice. */
 @keyframes aryV1GradientBreathe{
   0%,100%{background-position:0% 50%}50%{background-position:100% 50%}
 }
-html[data-ary-home-motion="on"] body[data-motion="off"] #home>.v89-welcome .ary-v1-hero-line,
 html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v89-welcome .ary-v1-hero-line{
  animation:aryV1WordReveal .9s cubic-bezier(.18,.8,.2,1) both!important
 }
-html[data-ary-home-motion="on"] body #home>.v89-welcome .ary-v1-hero-gradient{
+html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v89-welcome .ary-v1-hero-gradient{
  background-size:200% 100%!important;
  animation:aryV1WordReveal .9s cubic-bezier(.18,.8,.2,1) .18s both,aryV1GradientBreathe .72s ease-in-out .52s 1!important
 }
-html[data-ary-home-motion="on"] body #home>.v89-welcome p{
+html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v89-welcome p{
  animation:aryV1WordReveal .7s ease-out .38s both!important
 }
-html[data-ary-home-motion="on"] body #home>.v674-top .ary-v1-brand-letter{
+html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v674-top .ary-v1-brand-letter{
  animation:aryV1LetterReveal .7s cubic-bezier(.2,.9,.3,1) both!important;
  animation-delay:calc(var(--ary-letter-index,0)*60ms)!important
 }
-html[data-ary-home-motion="on"] body #home>.v89-welcome .v89-welcome-mark svg{
+html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v89-welcome .v89-welcome-mark svg{
  animation:aryV1LogoLift .52s ease-in-out .15s 1!important
 }
-html[data-ary-home-motion="on"] body #home>.v674-top .ary-brand-symbol{
+html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v674-top .ary-brand-symbol{
  animation:aryV1LogoLift .52s ease-in-out .1s 1!important
 }
 @media(prefers-reduced-motion:reduce){
