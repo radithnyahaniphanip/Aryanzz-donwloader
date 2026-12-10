@@ -1813,7 +1813,7 @@ public final class MainActivity extends ComponentActivity {
                 message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
                         openCatalogOnly, veloraSourceFailed);
                 if (edition.needsDj() && !serviceLink) {
-                    message = "Belum ada audio versi DJ yang bisa diputar."
+                    message = "Belum ada audio versi DJ yang bisa diputar.";
                 }
                 if (singleSource) message = veloraSourceFailed
                         ? selectedSource.name + " sedang tidak tersedia. Coba lagi nanti."
