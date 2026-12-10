@@ -214,6 +214,8 @@ if BROWSE_ONLINE:
     adb("shell", "wm", "size", "720x1600")
     adb("shell", "wm", "density", "320")
     assert b"720x1600" in adb("shell", "wm", "size") and b"320" in adb("shell", "wm", "density")
+if CASE == "funkwhale-page2":
+    adb("shell", "wm", "size", "1080x2160")
 adb("shell", "am", "force-stop", APP)
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 if FIRST_RUN:
@@ -476,7 +478,6 @@ if CASE == "funkwhale-page2":
 
     # The Android ScrollView exposes only visible rows. Scan each viewport from
     # the top until the continuation control, proving this recording is not on page 1.
-    adb("shell", "input", "keyevent", "111")
     first_rows = set()
     deadline = time.monotonic() + 80
     while time.monotonic() < deadline:
