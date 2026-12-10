@@ -561,6 +561,7 @@ const extraItems=extraTools.map(([slug,title])=>({group:"Serbaguna",slug,title,e
 const groupItems=[...baselineItems,...extraItems];
 /* Card descriptions describe the available route, not a parity claim. */
 const cardDetails=Object.freeze({
+ "rute-perjalanan":[window.ARYRouteMotion?.canExport()?"Peta skematis|Video lokal":"Peta skematis","Gerakkan penanda antara dua kota."],
  "kompres-gambar":["JPEG|WebP","Kecilkan ukuran file."],
  "kompres-kb":["Target KB","Atur batas ukuran file."],
  "ubah-ukuran":["Piksel","Atur lebar dan tinggi gambar."],
@@ -676,6 +677,15 @@ function build(){
   work.append(back);work.hidden=false;
   work.querySelector('input[type=file]')?.focus();
  }
+ function openRoute(item){
+  const tool=window.ARYRouteMotion;if(!tool?.supports(item.slug))return;
+  hideWork();
+  const back=el("button","tag","Tutup alat");back.type="button";
+  back.addEventListener("click",()=>{hideWork();search.focus();});
+  mountedToolCleanup=tool.mount(work);
+  work.append(back);work.hidden=false;
+  work.querySelector("select")?.focus();
+ }
  function openImage(item,tool){
   hideWork();
   const own=generation;
@@ -777,7 +787,7 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
  function openLocal(item,tool){
   hideWork();
   const form=el("form");
@@ -855,6 +865,12 @@ function build(){
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
      inline(button,()=>openPDF(item));
+    }
+    if(!actions.children.length&&window.ARYRouteMotion?.supports(item.slug)){
+     const button=el("button","tag","Buka animasi rute");
+     button.type="button";
+     button.setAttribute("aria-label","Buka animasi rute: "+item.title);
+     inline(button,()=>openRoute(item));
     }
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;

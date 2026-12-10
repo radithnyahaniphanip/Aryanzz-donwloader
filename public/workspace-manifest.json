@@ -33,7 +33,8 @@
       ],
       "js": [
         "/workspace-tools.js",
-        "/ary-native-pdf-tools.js"
+        "/ary-native-pdf-tools.js",
+        "/ary-native-route-motion.js"
       ],
       "features": [
         "tool search",
