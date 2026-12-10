@@ -135,6 +135,7 @@ const backend=read("src/ai-studio.js");
 const persona=read("src/ai-persona-security.js");
 assert.match(backend,/AI_ACTIVE_ASSESSMENT_DISABLED/);
 assert.doesNotMatch(backend,/runAuthorizedRedTeamCommand|Authorized Red Team/);
+assert.doesNotMatch(read("src/ai-tool-brain.js"),/Authorized Red Team|Active HTTPS assessment/);
 const api=read("src/aryanzz-api-keys.js");
 assert.match(persona,/Jangan membantu membuat atau menyebarkan malware.*menyerang balik; tawarkan respons defensif/);
 assert.ok(backend.includes('import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js"'));
