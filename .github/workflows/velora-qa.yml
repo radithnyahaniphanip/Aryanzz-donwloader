@@ -140,6 +140,52 @@ jobs:
             python3 integrations/aryanzz-music/scripts/velora-coexistence-smoke.py;
             fi
 
+  current-licensed-lyrics-emulator:
+    if: github.head_ref == 'feat/velora-combined-next-spotube-metadata-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 23
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Build QA APK and exact online lyrics instrumentation
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-online-lyrics.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+            p.plugins.withId("com.android.application") {
+              p.androidComponents.finalizeDsl { dsl ->
+                dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraLicensedLyricsInstrumentation"
+              }
+            }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-online-lyrics.gradle" :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewNext=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify online audio, exact lyric synchronization and wrong-version guard
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r "$VELORA_QA_PACKAGE.test/app.aryanzz.music.VeloraLicensedLyricsInstrumentation" | tee "$RUNNER_TEMP/velora-current-licensed.txt"'
+            && grep -F "PASS Velora licensed lyrics:" "$RUNNER_TEMP/velora-current-licensed.txt"
+
   open-catalog-emulator:
     if: startsWith(github.head_ref, 'feat/velora-combined-next-open-catalog-')
     needs: standalone-apk
