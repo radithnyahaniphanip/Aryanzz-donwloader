@@ -137,7 +137,9 @@ try{
  assert.equal(await page.getByRole("combobox",{name:/Mode ARYANZZ/}).count(),0);
  const draft=page.locator("#aryAiPrompt"),send=page.locator("#aryAiSend");
  await draft.fill("Draf penting yang belum dikirim");
- await page.locator("#aryAiToolsToggle").tap();
+ await page.locator("#aryAiComposerPlus").tap();
+ await page.locator("#aryAiPlusPlugin").tap();
+ await page.locator("#aryAiPluginSearch").fill("Voice over MP3");
  const nativeVoice=page.locator("#aryAiPlugins").getByRole("button",{name:/Voice over MP3/});
  const pReject=page.waitForEvent("dialog"), firstTemplate=nativeVoice.tap();
  const replace=await pReject;
