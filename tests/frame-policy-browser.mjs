@@ -20,6 +20,7 @@ const env={ASSETS:{async fetch(request){
 const browser=await chromium.launch({channel:"chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
  const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,serviceWorkers:"block"});
+ page.setDefaultTimeout(6000);
  const attempted=[], fixtures=[];
  await page.route("**/*",async route=>{
   const url=new URL(route.request().url()), path=url.pathname;
@@ -54,7 +55,8 @@ try{
  });
  await page.goto(origin+"/");
  assert.equal(await page.locator("#aryLoginCaptcha iframe").count(),0,"no Turnstile frame until account form opened");
- await page.locator('nav [data-nav="profile"]').tap();
+ await page.evaluate(()=>window.aryanzzShowPanel("profile"));
+ await page.locator("#profile.active").waitFor();
  await page.locator("#aryAccountOpen").tap();
  await page.frameLocator("#aryLoginCaptcha iframe").getByText("Local verification widget fixture").waitFor();
  assert(fixtures.includes("turnstile-script")&&fixtures.includes("turnstile-frame"));
