@@ -113,12 +113,22 @@ const sections=[
  ["Guru",[
   ["rekap-nilai","Rekap nilai siswa"],["analisis-soal","Analisis butir soal"],["rekap-kehadiran","Rekap kehadiran"],["rubrik","Buat rubrik penilaian"],["papan-skor","Papan skor kuis kelas"]]],
  ["Serbaguna",[
-  ["qr-code","Buat atau baca kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["hitung-karakter","Hitung karakter dan kata"],["format-json","Rapikan dan validasi JSON"],["base64-teks","Konversi teks dan Base64"],["url-encoder","Encode dan decode URL"],["generator-slug","Buat slug URL"],["csv-ke-json","Konversi CSV ke JSON"],["generator-password","Buat kata sandi aman"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
+  ["qr-code","Buat atau baca kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
  ["Motion",[
   ["animasi-teks","Animasi teks"],["animasi","Adegan animasi"],["transisi","Transisi animasi"],["aset-transparan","Efek animasi transparan"],["rute-perjalanan","Animasi rute perjalanan"]]],
  ["Ebook",[["ebook-flipbook","Ebook Flipbook 3D"]]],
  ["Khusus",[
   ["cv","Buat CV"],["surat","Buat surat lamaran"],["lamaran","Lacak lamaran kerja"],["lowongan","Cari lowongan"],["mockup","Mockup produk 3D"],["studio","Atur adegan produk 3D"],["dieline","Buat pola kemasan"]]],
+];
+/* Project extras are not part of the original 102 directory targets. */
+const extraTools=[
+ ["hitung-karakter","Hitung karakter dan kata"],
+ ["format-json","Rapikan dan validasi JSON"],
+ ["base64-teks","Konversi teks dan Base64"],
+ ["url-encoder","Encode dan decode URL"],
+ ["generator-slug","Buat slug URL"],
+ ["csv-ke-json","Konversi CSV ke JSON"],
+ ["generator-password","Buat kata sandi aman"]
 ];
 /* Open the existing menu button, never bypass its routing or membership checks.
    These are equivalent workspaces, not a promise of feature-for-feature parity. */
@@ -546,14 +556,16 @@ const native=Object.freeze({
  "pengambil-warna":('[data-v1lt-open="image-palette"]'),
  ...Object.fromEntries(Object.keys(toolboxItems).map(slug=>[slug,toolbox]))
 });
-const groupItems=sections.flatMap(([group,items])=>items.map(([slug,title])=>({group,slug,title})));
+const baselineItems=sections.flatMap(([group,items])=>items.map(([slug,title])=>({group,slug,title})));
+const extraItems=extraTools.map(([slug,title])=>({group:"Serbaguna",slug,title,extra:true}));
+const groupItems=[...baselineItems,...extraItems];
 const el=(tag,cls,label)=>{const node=document.createElement(tag); if(cls)node.className=cls;if(label)node.textContent=label;return node;};
 const entry=el("button","tool ary-catalog-entry");
 entry.type="button";
 entry.dataset.category="utility";
 entry.setAttribute("aria-controls","aryToolCatalog");
 entry.setAttribute("aria-expanded","false");
-entry.append(el("div","ico","☷"),el("b","","Katalog "+groupItems.length+" Alat"),el("small","","Gambar, video, PDF, sekolah, guru, animasi, dan lainnya."),el("span","v674-tool-category","ALAT ARYANZZ"));
+entry.append(el("div","ico","☷"),el("b","","Katalog "+baselineItems.length+" Alat"),el("small","","Gambar, video, PDF, sekolah, guru, animasi, dan lainnya."),el("span","v674-tool-category","ALAT ARYANZZ"));
 grid.prepend(entry);
 let region;
 entry.addEventListener("click",()=>{
@@ -735,6 +747,7 @@ function build(){
   for(const item of matches){
     const li=el("li","ary-catalog-card");
     li.dataset.catalogGroup=item.group;
+    if(item.extra)li.dataset.catalogExtra="true";
     if(isReady(item))li.dataset.catalogReady="true";
     const title=el("strong","",item.title);
     const actions=el("div","ary-catalog-actions");
@@ -785,8 +798,9 @@ function build(){
     li.append(title,actions);list.append(li);
   }
   results.replaceChildren(list);
-  const ready=groupItems.filter(isReady).length;
-  count.textContent=matches.length?(matches.length===ready&&readyOnly.checked?ready+" dari "+groupItems.length+" alat siap":matches.length+" hasil · "+ready+" dari "+groupItems.length+" siap"):"Tidak ada alat yang cocok.";
+  const ready=baselineItems.filter(isReady).length, extras=extraItems.filter(isReady).length;
+  const summary=ready+" dari "+baselineItems.length+" alat siap"+(extras?" · "+extras+" tambahan":"");
+  count.textContent=matches.length?(readyOnly.checked&&matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";
  }
  search.addEventListener("input",draw);category.addEventListener("change",draw);readyOnly.addEventListener("change",draw);
  draw();return box;
