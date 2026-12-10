@@ -1,0 +1,19 @@
+
+#shiroMotion{box-sizing:border-box;width:min(92vw,45rem);max-height:86dvh;padding:1rem;margin:auto;border:1px solid #516c98;border-radius:1rem;background:#13213a;color:#f3f7ff;overflow:auto;overscroll-behavior:contain;font:inherit;line-height:1.4}
+#shiroMotion::backdrop{background:#070c18c9}
+#shiroMotion [hidden]{display:none!important}
+#shiroMotion header,.shiro-motion-row{display:flex;align-items:center;justify-content:space-between;gap:.65rem;flex-wrap:wrap}
+#shiroMotion h2{font-size:1.18rem;margin:.2rem 0}#shiroMotion p{color:#d0e0fa;margin:.65rem 0}
+#shiroMotion label{display:block;margin:.5rem 0;font-weight:650}
+#shiroMotion textarea,#shiroMotion select,#shiroMotion button{font:inherit;color:inherit;border:1px solid #6d87b5;border-radius:.65rem;padding:.55rem .7rem;background:#1e355b}
+#shiroMotion button{min-height:42px;cursor:pointer}
+#shiroMotion textarea,#shiroMotion video,#shiroMotion canvas{box-sizing:border-box;display:block;width:100%;border-radius:.75rem}
+#shiroMotion canvas{margin-top:.6rem;background:#0a1020}
+#shiroMotion video{max-height:30dvh;margin-top:.6rem}
+#shiroMotion input[type=file],#shiroMotion input[type=range]{color:inherit;max-width:100%}
+#shiroMotion [data-status]{min-height:1.2em}
+#shiroMotion :focus-visible{outline:2px solid #83e6ff;outline-offset:2px}
+
+#shiroMotion{position:fixed;inset:0;max-width:calc(100vw - 16px)}
+#shiroMotion header{position:sticky;top:-1rem;z-index:1;background:#13213a;flex-wrap:nowrap}
+#shiroMotion [data-close]{flex:0 0 44px;min-width:44px;min-height:44px}
