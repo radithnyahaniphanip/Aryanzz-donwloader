@@ -1,0 +1,22 @@
+name: Shiro imported skills scope QA
+on:
+  pull_request:
+    paths:
+      - 'src/ai-tool-config.js'
+      - 'tests/ai-tool-settings-smoke.mjs'
+      - '.github/workflows/shiro-imported-skills-scope-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-imported-skills-scope:
+    if: github.head_ref == 'qa/shiro-imported-skill-scope-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/ai-tool-settings-smoke.mjs

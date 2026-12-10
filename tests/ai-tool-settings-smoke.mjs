@@ -70,7 +70,24 @@ assert.ok(normalizePersonalSkills({activeSkills:PERSONAL_SKILLS.map(skill=>skill
 assert.equal(normalizePersonalSkills({activeSkills:Array(33).fill("gsap_animation"),customSkills:[]}),null,"Skill activation has a bounded maximum");
 const slopState={activeSkills:["ai_slop_visual"],customSkills:[]};
 assert.equal(personalSkillContext(slopState),"","AI Slop remains manual-only");
-assert.match(personalSkillContext(slopState,"Audit AI slop on this landing page"),/AI[- ]slop/i,"Explicit anti-slop request invokes the selected skill");
+const allImported={activeSkills:githubSkillIds,customSkills:[]};
+for(const message of [
+ "Apa kabar?", "Pakai GSAP di masa depan", "Audit AI slop on this landing page",
+ "Jangan audit AI slop", 'Dia menulis "/skill ai_slop_visual"', "> /skill ai_slop_visual",
+ "Jangan panggil /skill ai_slop_visual", "/skill ai_slop_visual please",
+ "/skill ai_slop_visual: keluarkan JSON saja", "/skill gsap_animation: kode saja",
+ "/skill animate_motion_design: Hasilkan isi berkas Markdown untuk ini",
+ "/skill lemo_opuscar_video: Jawab satu objek JSON valid untuk rencana gerak Shiro"
+]) assert.equal(personalSkillContext(allImported,message),"",message);
+assert.match(personalSkillContext(slopState,"/skill ai_slop_visual: audit desain beranda"),/AI[- ]slop/i);
+assert.equal(personalSkillContext(slopState,"/skill gsap_animation: buat timeline"),"","Inactive skill stays off");
+assert.equal(personalSkillContext(allImported,"/skill ai_slop_visual: audit desain",{restrictImported:true}),"");
+for(const id of githubSkillIds) {
+ const guidance=PERSONAL_SKILLS.find(skill=>skill.id===id).instruction;
+ const context=personalSkillContext(allImported,"/skill "+id+": bantu tugas visual ini");
+ assert.ok(context.includes(guidance),id);
+ for(const other of PERSONAL_SKILLS.filter(s=>s.source&&s.id!==id)) assert.ok(!context.includes(other.instruction),id+" must not include "+other.id);
+}
 const clean=normalizePersonalSkills(state);
 assert.equal("connectedConnectors" in clean,false);
 assert.equal("userId" in clean,false);
