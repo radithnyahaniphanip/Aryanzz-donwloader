@@ -964,7 +964,7 @@ export async function handleAIStudio(request,env){
    }
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages+(research?"\nRiset publik aktual: "+JSON.stringify(research)+". Bedakan cuplikan pencarian dari halaman yang benar-benar dibaca; jangan menyebut semua sumber telah diverifikasi.\n":"");
    const tools=toolBrainFor(text,await listToolConfig(db).catch(()=>[]));
-   const skillPreferences=personalSkillContext(await readPersonalSkills(db,user.id).catch(()=>null),text);
+   const skillPreferences=personalSkillContext(await readPersonalSkills(db,user.id).catch(()=>null),text,{restrictImported:!!(securityCommand||verifiedMath||isPdf)});
    const importedPdf=isPdf?await readPdfWithGemini(env,file.base64,text):null;
    const actualFileText=importedPdf||file?.content||"";
     const extractedFileAttack=isPdf?classifyProtectedPromptRequest(actualFileText):null;

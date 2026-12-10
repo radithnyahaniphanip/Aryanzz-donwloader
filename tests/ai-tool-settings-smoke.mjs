@@ -50,7 +50,7 @@ res=await handleToolConfig(req("DELETE",{id:"website"}),env,owner);
 assert.equal(res.status,200);
 res=await handleToolConfig(req("GET"),env,owner);
 assert.deepEqual((await res.json()).tools,[]);
-const server=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),editor=read("public/ai-tool-settings.js"),html=read("public/index.html");
+const server=read("src/ai-studio.js"),ui=read("public/ai-studio.js"),editor=read("public/ai-tool-settings.js"),html=read("public/index.html"),pluginHub=read("public/ai-plugin-hub.js");
 assert.ok(server.includes('path==="/api/ai/tools/config"')&&server.includes('path==="/api/ai/capabilities"'));
 assert.ok(server.includes("asksAboutAryanzzModels(text)")&&server.includes("selfKnowledge"));
 assert.ok(ui.includes("aryanzz:tools-updated")&&ui.includes("window.ARYANZZ_TOOL_CONFIG"));
@@ -63,7 +63,33 @@ const personalDb={prepare(sql){return {args:[],bind(...args){this.args=args;retu
 const skillsEnv={AUTH_DB:personalDb};
 const skillReq=(method,body,origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/tools/skills",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
 const state={activeSkills:["generate_fresh_ideas"],customSkills:[{id:"custom-brand",name:"Brand",instruction:"Bahasa modern",enabled:true}],connectedConnectors:["canva"],userId:owner.id};
-assert.equal(PERSONAL_SKILLS.length,6);
+assert.equal(PERSONAL_SKILLS.length,13);
+const githubSkillIds=["job_application_assistant","ai_slop_visual","open_notebook_research","gsap_animation","hyperframes_video","animate_motion_design","lemo_opuscar_video"];
+assert.deepEqual(PERSONAL_SKILLS.filter(skill=>skill.source).map(skill=>skill.id),githubSkillIds);
+assert.ok(PERSONAL_SKILLS.filter(skill=>skill.source).every(skill=>/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[a-f0-9]{40}\//i.test(skill.source)),"Every visible source is commit-pinned");
+assert.ok(normalizePersonalSkills({activeSkills:PERSONAL_SKILLS.map(skill=>skill.id),customSkills:[]}),"All imported and built-in skills can be enabled together");
+assert.equal(normalizePersonalSkills({activeSkills:Array(33).fill("gsap_animation"),customSkills:[]}),null,"Skill activation has a bounded maximum");
+const slopState={activeSkills:["ai_slop_visual"],customSkills:[]};
+assert.equal(personalSkillContext(slopState),"","AI Slop remains manual-only");
+const allImported={activeSkills:githubSkillIds,customSkills:[]};
+for(const message of [
+ "Apa kabar?", "Pakai GSAP di masa depan", "Audit AI slop on this landing page",
+ "Jangan audit AI slop", 'Dia menulis "/skill ai_slop_visual"', "> /skill ai_slop_visual",
+ "Jangan panggil /skill ai_slop_visual", "/skill ai_slop_visual please",
+ "/skill ai_slop_visual: jangan audit halaman ini", "/skill ai_slop_visual: Don’t audit this",
+ "/skill ai_slop_visual: keluarkan JSON saja", "/skill gsap_animation: kode saja",
+ "/skill animate_motion_design: Hasilkan isi berkas Markdown untuk ini",
+ "/skill lemo_opuscar_video: Jawab satu objek JSON valid untuk rencana gerak Shiro"
+]) assert.equal(personalSkillContext(allImported,message),"",message);
+assert.match(personalSkillContext(slopState,"/skill ai_slop_visual: audit desain beranda"),/AI[- ]slop/i);
+assert.equal(personalSkillContext(slopState,"/skill gsap_animation: buat timeline"),"","Inactive skill stays off");
+assert.equal(personalSkillContext(allImported,"/skill ai_slop_visual: audit desain",{restrictImported:true}),"");
+for(const id of githubSkillIds) {
+ const guidance=PERSONAL_SKILLS.find(skill=>skill.id===id).instruction;
+ const context=personalSkillContext(allImported,"/skill "+id+": bantu tugas visual ini");
+ assert.ok(context.includes(guidance),id);
+ for(const other of PERSONAL_SKILLS.filter(s=>s.source&&s.id!==id)) assert.ok(!context.includes(other.instruction),id+" must not include "+other.id);
+}
 const clean=normalizePersonalSkills(state);
 assert.equal("connectedConnectors" in clean,false);
 assert.equal("userId" in clean,false);
@@ -75,6 +101,8 @@ let saved=await handlePersonalSkills(skillReq("POST",state),skillsEnv,guest);
 assert.equal(saved.status,200);
 const stored=await (await handlePersonalSkills(skillReq("GET"),skillsEnv,guest)).json();
 assert.equal("instruction" in stored.skills[0],false);
+assert.ok(stored.skills.some(skill=>skill.id==="gsap_animation"&&skill.source==="https://github.com/kxwxn/gsap-animation-helper-skill/blob/c4f49100ec10be46d5d4bcae208cda9b25130caf/SKILL.md"),"Skill catalog exposes upstream source without exposing private instructions");
+assert.ok(pluginHub.includes("Sumber GitHub")&&pluginHub.includes("manualOnly"),"Skills UI shows upstream links and manual-only guidance");
 assert.deepEqual(stored.state,clean);
 const other=await (await handlePersonalSkills(skillReq("GET"),skillsEnv,owner)).json();
 assert.deepEqual(other.state,{activeSkills:[],customSkills:[]});
