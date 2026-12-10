@@ -1,6 +1,23 @@
 name: ARYANZZ Studio V3 — mobile Chrome and real media downloads
 
 on:
+  push:
+    branches: [feat/aryanzz-avesa-tools-catalog-20261210]
+    paths:
+      - 'public/index.html'
+      - 'public/arya-v3-studio.css'
+      - 'public/workspace-tools.css'
+      - 'public/workspace-tools.js'
+      - 'public/theme-studio.js'
+      - 'public/sw.js'
+      - 'public/workspace-manifest.json'
+      - 'public/manifest.webmanifest'
+      - 'public/downloader.js'
+      - 'public/v674.js'
+      - 'src/index.js'
+      - 'tests/arya-v3-studio-smoke.mjs'
+      - 'tests/arya-home-links-media-downloads-browser.mjs'
+      - '.github/workflows/arya-v3-browser-qa.yml'
   pull_request:
     types: [opened, synchronize, reopened]
     branches: [main]
@@ -19,6 +36,8 @@ on:
       - 'tests/arya-v3-studio-smoke.mjs'
       - 'tests/arya-home-links-media-downloads-browser.mjs'
       - '.github/workflows/arya-v3-browser-qa.yml'
+
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -40,6 +59,25 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Check Studio V3 design, PWA cache, themes and homepage destinations
         run: node tests/arya-v3-studio-smoke.mjs
+      - name: Wait for the current Cloudflare branch preview
+        env:
+          ARYANZZ_PREVIEW_URL: https://feat-aryanzz-avesa-tools-catalog-20261210-aryanzz-donwloader.aryanz.workers.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=0
+          for attempt in $(seq 1 60); do
+            code="$(curl --silent --show-error --output /tmp/aryanzz-preview.html --write-out '%{http_code}' "$ARYANZZ_PREVIEW_URL/" || true)"
+            if [ "$code" = "200" ] && grep -q "arya-v3-studio" /tmp/aryanzz-preview.html; then
+              ready=1
+              break
+            fi
+            sleep 10
+          done
+          if [ "$ready" != "1" ]; then
+            echo "Cloudflare branch preview did not serve the current Studio V3 HTML."
+            exit 1
+          fi
       - name: Test live mobile Chrome UI, every homepage link and real MP4/MP3 files
         env:
           ARYANZZ_PREVIEW_URL: https://feat-aryanzz-avesa-tools-catalog-20261210-aryanzz-donwloader.aryanz.workers.dev
