@@ -94,9 +94,10 @@ console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).path
 
  // Include the two privacy documents in the same visual regression pass.
  for(const pathname of ["/aryanzz-music-privacy.html","/aryanzz-tube-privacy.html"]){
-  await page.goto(origin+pathname,{waitUntil:"domcontentloaded",timeout:60000});
+  const response=await page.goto(origin+pathname,{waitUntil:"domcontentloaded",timeout:60000});
+  assert.equal(response?.status(),200,pathname+" must return HTTP 200.");
   const privacyUi=await page.evaluate(()=>({
-   width:innerWidth,scroll:document.documentElement.scrollWidth,
+   title:document.title,width:innerWidth,scroll:document.documentElement.scrollWidth,
    studio:document.body.classList.contains("arya-v3-studio"),
    css:!!document.querySelector('link[href*="arya-v3-studio.css"]')?.sheet,
    card:!!document.querySelector("main.wrap .card")
@@ -104,7 +105,12 @@ console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).path
   assert.equal(privacyUi.studio,true,pathname+" must use Studio V3.");
   assert.equal(privacyUi.css,true,pathname+" must load the shared stylesheet.");
   assert.equal(privacyUi.card,true,pathname+" must render its privacy document card.");
+  assert.ok(privacyUi.title,pathname+" must retain its page title.");
   assert.ok(privacyUi.scroll<=privacyUi.width,pathname+" must not overflow on mobile.");
+  await page.setViewportSize({width:1280,height:900});
+  const desktopPrivacy=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
+  assert.ok(desktopPrivacy.scroll<=desktopPrivacy.width,pathname+" must not overflow on desktop.");
+  await page.setViewportSize({width:390,height:844});
  }
  console.log("PASS Studio V3 privacy pages: Music and Tube");
 
