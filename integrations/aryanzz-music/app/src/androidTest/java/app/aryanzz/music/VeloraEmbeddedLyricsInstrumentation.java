@@ -272,34 +272,62 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
     }
 
     private void assertLiveRoute(Activity activity, Field host, String action, boolean horizontal) throws Exception {
-        ViewGroup target = onUi(() -> {
+        Field running = MainActivity.class.getDeclaredField("veloraPageMotion");
+        running.setAccessible(true);
+        java.util.concurrent.CountDownLatch finished = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger observedFrames = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.atomic.AtomicBoolean sawStagger = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean sawSettle = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean cancelled = new java.util.concurrent.atomic.AtomicBoolean();
+        onUi(() -> {
             View button = byDescription(action);
             ensure(button != null && button.performClick(), "Missing route action " + action);
-            ViewGroup route = pageView(activity, host);
-            ensure(route.getAlpha() < 0.98f, "No entry frame for " + action);
-            ensure(horizontal ? zero(route.getTranslationY()) : route.getTranslationY() > 2f,
+            ViewGroup target = pageView(activity, host);
+            ensure(target.getAlpha() < 0.98f, "No entry frame for " + action);
+            ensure(horizontal ? zero(target.getTranslationY()) : target.getTranslationY() > 2f,
                     "Wrong route axis for " + action);
-            return route;
-        });
-        List<View> entries = onUi(() -> {
-            List<View> active = new java.util.ArrayList<>();
+            List<View> entries = new java.util.ArrayList<>();
             for (int i = 0; i < target.getChildCount(); i++) {
                 View child = target.getChildAt(i);
-                if (horizontal ? child.getTranslationX() > 1f : child.getTranslationY() > 1f) active.add(child);
+                if (horizontal ? child.getTranslationX() > 1f : child.getTranslationY() > 1f) entries.add(child);
             }
-            return active;
+            ensure(entries.size() >= 2 && entries.size() <= 4, "Expected 2–4 staged children for " + action);
+            android.animation.ValueAnimator animator = (android.animation.ValueAnimator) running.get(activity);
+            ensure(animator != null && animator.isStarted(), "No live route animator for " + action);
+            View first = entries.get(0), later = entries.get(entries.size() - 1);
+
+            // Attach in the same main-thread turn as the real tap. The product
+            // update listener runs first, so we see the actual view transforms
+            // for every produced frame without sampling on an adb/UI polling clock.
+            animator.addUpdateListener(frame -> {
+                observedFrames.incrementAndGet();
+                float earlyShift = horizontal ? first.getTranslationX() : first.getTranslationY();
+                float laterShift = horizontal ? later.getTranslationX() : later.getTranslationY();
+                if (first.getAlpha() - later.getAlpha() > 0.02f && laterShift - earlyShift > 0.65f) {
+                    sawStagger.set(true);
+                }
+            });
+            animator.addListener(new android.animation.AnimatorListenerAdapter() {
+                @Override public void onAnimationCancel(android.animation.Animator animation) { cancelled.set(true); }
+
+                @Override public void onAnimationEnd(android.animation.Animator animation) {
+                    // MainActivity's production onEnd runs first and resets all properties.
+                    boolean settled = unit(target.getAlpha()) && zero(target.getTranslationY());
+                    for (View entry : entries) {
+                        settled &= unit(entry.getAlpha()) && zero(entry.getTranslationX())
+                                && zero(entry.getTranslationY());
+                    }
+                    sawSettle.set(settled);
+                    finished.countDown();
+                }
+            });
+            return null;
         });
-        ensure(entries.size() >= 2 && entries.size() <= 4, "Expected 2–4 staged children for " + action);
-        // Stagger means the first row enters while a later row still lags.
-        await(() -> onUi(() -> entries.get(0).getAlpha() - entries.get(entries.size() - 1).getAlpha() > 0.02f
-                ? Boolean.TRUE : null), 2_000, "observable stagger for " + action);
-        await(() -> onUi(() -> {
-            if (!unit(target.getAlpha()) || !zero(target.getTranslationY())) return null;
-            for (View entry : entries) {
-                if (!unit(entry.getAlpha()) || !zero(entry.getTranslationX()) || !zero(entry.getTranslationY())) return null;
-            }
-            return Boolean.TRUE;
-        }), 3_000, "all transitions settled " + action);
+        ensure(finished.await(4, java.util.concurrent.TimeUnit.SECONDS), "No real animation completion for " + action);
+        ensure(!cancelled.get(), "Route animation was cancelled before completion for " + action);
+        ensure(observedFrames.get() >= 2 && sawStagger.get(), "No real stagger for " + action
+                + " across " + observedFrames.get() + " produced frames");
+        ensure(sawSettle.get(), "Animation did not reset route and card properties for " + action);
     }
 
     private void assertStillRoute(Activity activity, Field host, String action) throws Exception {
