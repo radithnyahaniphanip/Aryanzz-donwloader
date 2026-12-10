@@ -12,21 +12,29 @@ const createClip=height=>execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","
  "-f","lavfi","-i","sine=frequency=440","-t","2","-c:v","libx264","-preset","ultrafast","-c:a","aac","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
 const correct=createClip(1080), wrong=createClip(720), sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 const post="https://www.tiktok.com/@licensefixture/video/1234567890123456789", title="Authorized Transfer Fixture";
+const photoPost="https://www.tiktok.com/@licensefixture/photo/1234567890123456788";
+const longFilename="🦸🏿‍♂️ ".repeat(4)+"#"+ "videoasli".repeat(14);
 const typeByExt={".html":"text/html; charset=utf-8",".js":"application/javascript",".mjs":"application/javascript",".json":"application/json",".css":"text/css",".svg":"image/svg+xml"};
 let scenario;
 const json=(res,value)=>{res.writeHead(200,{"content-type":"application/json"});res.end(JSON.stringify(value));};
 const server=createServer((req,res)=>{
  const u=new URL(req.url,"http://localhost");
  req.resume();
- const media=[1080,720].map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,width:height===1080?1920:1280,
-  downloadUrl:origin+"/api/social-file?fixture="+height,filesize:height===1080?scenario?.clip.length:wrong.length}));
+ const media=(scenario?.name==="404"?[1080,1080,1080]:[1080,720]).map((height,i)=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,width:height===1080?1920:1280,
+  downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
+ if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
+  return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
-  return json(res,{ok:true,platform:"tiktok",title,formats:media,type:"video",duration:2,providerReady:true});
+  return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,
+   ...(scenario.name==="preview"?{embedUrl:"https://www.tiktok.com/player/v1/1234567890123456789",embedId:"1234567890123456789"}:{})});
  if(u.pathname==="/api/social-file"){
   const test=scenario, clip=u.searchParams.get("fixture")==="720"?wrong:test.clip,n=Math.floor(clip.length/2);
-  if(u.searchParams.get("probe")==="1")
-   return json(res,{ok:true,valid:true,mimeType:"video/mp4",extension:"mp4",signature:"valid",bytes:clip.length,rangeSupported:true,contentRange:"bytes 0-63/"+clip.length});
+  if(u.searchParams.get("probe")==="1"){
+   test.probes++;
+   if(test.name==="404"){res.writeHead(404,{"content-type":"application/json"});res.end(JSON.stringify({error:"Provider tidak mengirim file media utuh (HTTP 404)"}));return;}
+   return json(res,{ok:true,valid:true,mimeType:"video/mp4",extension:"mp4",signature:"valid",bytes:test.name==="native"?0:clip.length,rangeSupported:test.name!=="native",contentRange:test.name==="native"?"":"bytes 0-63/"+clip.length});
+  }
   test.started++;
   res.writeHead(200,{"content-type":"video/mp4","content-length":clip.length,"x-aryanzz-media-validation":"signature-ok","connection":"close"});
   res.write(clip.subarray(0,n));
@@ -43,12 +51,12 @@ const server=createServer((req,res)=>{
 });
 await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
-const browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
-  scenario={name,clip:name==="wrong-dimensions"?wrong:correct,gate,started:0};
+  scenario={name,clip:name==="wrong-dimensions"?wrong:correct,gate,started:0,probes:0};
   const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:"block"});
   try{
    await ctx.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -60,13 +68,68 @@ try{
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
    if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+   if(name==="photo-preview"){
+    const result=page.locator("#downloadResult");
+    await page.locator("#url").fill(photoPost);
+    await page.locator("#analyze").tap();
+    await result.getByText("Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.",{exact:true}).waitFor();
+    const frame=result.getByTitle("Pemutar resmi TikTok · TikTok Photo Mode");
+    assert.equal(await frame.getAttribute("src"),"https://www.tiktok.com/player/v1/1234567890123456788?controls=1");
+    assert.equal(await result.getByRole("link",{name:/Buka postingan di TikTok/}).getAttribute("href"),photoPost);
+    assert.equal(await result.getByRole("button",{name:/Unduh|Buat video slideshow/i}).count(),0);
+    assert.ok(seen.some(route=>route.startsWith("/api/image/extract?")));
+    assert.equal(seen.some(route=>route.startsWith("/api/platform/info")),false,"Direct photo mode does not start a second metadata flow");
+    assert.equal(scenario.probes,0);assert.equal(downloads.length,0);
+    console.log("PASS real /photo link entry: official preview with no verified photos/MP4, no transfer");continue;
+   }
    await page.locator("#downloadTitleMode").tap();
    await page.locator("#titleSearch").fill(title);
    await page.locator("#titleSearchBtn").tap();
    await page.getByRole("button",{name:"Periksa tautan & unduh"}).tap({timeout:10000});
-   await page.locator("#aryQuality").selectOption("1080",{timeout:10000});
    const result=page.locator("#downloadResult");
-   await result.getByRole("button",{name:"⬇ Unduh MP4",exact:true}).tap();
+   const start=result.getByRole("button",{name:"⬇ Unduh MP4",exact:true});
+   if(name==="preview"){
+    await result.getByText("Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.",{exact:true}).waitFor();
+    assert.equal(await result.locator("iframe").count(),1);
+    assert.equal(await result.getByRole("link",{name:/Buka video di TikTok/}).count(),1);
+    assert.equal(await start.count(),0);assert.equal(downloads.length,0);assert.equal(scenario.probes,0);
+    console.log("PASS official TikTok preview only, no MP4 action or transfer");continue;
+   }
+   await page.locator("#aryQuality").selectOption("1080",{timeout:10000});
+   if(name==="native"){
+    await result.locator("#aryOutputName").fill(longFilename);
+    const pending=page.waitForEvent("download",{timeout:15000});
+    await start.tap();release();
+    const file=await pending;assert.equal(await file.failure(),null);assert.equal(sha(readFileSync(await file.path())),sha(correct));
+    const status=result.getByText("Diserahkan ke Chrome",{exact:true});
+    const filename=result.locator(".ary-video-result-filename");
+    await filename.waitFor();
+    assert.equal(await result.getByText(/Diserahkan ke Chrome/).count(),1);
+    assert.match(await filename.textContent(),/🦸|videoasli/);
+    // Chromium may replace joiners in emoji sequences when choosing a disk-safe name.
+    const normalizeSuggestedName=name=>name.replace(/[\u200d_](?=♂)/g,"");
+    assert.equal(normalizeSuggestedName(await filename.textContent()),normalizeSuggestedName(file.suggestedFilename()));
+    for(const width of [320,360,393]){
+     await page.setViewportSize({width,height:852});
+     assert.equal(await status.evaluate(el=>{const range=new Range();range.selectNodeContents(el);return range.getClientRects().length}),1,`Unbroken Chrome handoff at ${width}px`);
+     assert.ok(await filename.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Filename stays inside result at ${width}px`);
+    }
+    assert.match(await result.locator(".download-progress-meta").textContent(),/Cek daftar Unduhan Chrome/);
+    assert.equal(await result.locator(".v851-complete-panel").count(),0);
+    console.log("PASS native Chrome handoff, fixture SHA, long filename at 320/360/393px");continue;
+   }
+   await start.tap();
+   if(name==="404"){
+    await result.getByText("File video belum tersedia dari sumber ini.",{exact:true}).waitFor();
+    const details=result.locator(".ary-video-result-details");
+    assert.equal(await details.evaluate(node=>node.open),false);
+    assert.equal((await result.innerText()).includes("HTTP 404"),false);
+    assert.equal(await result.getByRole("button",{name:"Coba lagi",exact:true}).count(),1);
+    await details.locator("summary").tap();
+    assert.equal((await details.innerText()).match(/HTTP 404/g)?.length,1);
+    assert.equal(scenario.probes,3);assert.equal(scenario.started,0);assert.equal(downloads.length,0);
+    console.log("PASS triple controlled HTTP 404: one visible status, one diagnostic, no download");continue;
+   }
    const progress=result.locator(".download-progress-meta");
    try{
     await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:10000});
@@ -87,7 +150,8 @@ try{
     assert.match(file.suggestedFilename(),/\.mp4$/);
     assert.equal(sha(readFileSync(await file.path())),sha(correct));
     assert.equal(downloads.length,1);
-    assert.match(await result.locator(".v851-complete-copy").textContent(),/Permintaan simpan diserahkan ke Chrome/);
+    await result.getByText(/Video siap · permintaan simpan diserahkan ke Chrome/i).waitFor();
+    assert.match(await result.locator(".ary-video-result-filename").textContent(),/\.mp4$/);
     assert.equal(await result.locator("#aryMode").isEnabled(),true);
     assert.equal(await result.locator("#aryQuality").isEnabled(),true);
     await result.locator("#aryQuality").selectOption("720");
