@@ -295,15 +295,25 @@ function startRecording(format) {
       if (recording === run) endRecording(true); else run.cancelled = true;
       exportStatus.textContent = "Gagal membuat " + format + " di browser ini." + (format === "MP4" && recordMime("WebM") ? " Pilih WebM." : "");
     });
-    recorder.addEventListener("stop", () => {
+    recorder.addEventListener("stop", async () => {
+      if (run.cancelled || !dialog.open || recording !== run) return;
+      stream.getTracks().forEach(track => track.stop());
+      const extension = format.toLowerCase();
+      const actual = (recorder.mimeType || "").split(";")[0].trim().toLowerCase();
+      const blob = new Blob(run.parts, { type: "video/" + extension });
+      const verified = actual === blob.type && await verifyContainer(blob, format).catch(() => false);
       if (run.cancelled || !dialog.open || recording !== run) return;
       recording = null;
-      stream.getTracks().forEach(track => track.stop());
-      recordButton.disabled = false; cancelRecord.hidden = true;
-      if (!run.bytes) { exportStatus.textContent = "Browser tidak membuat data WebM."; return; }
-      resultUrl = URL.createObjectURL(new Blob(run.parts, { type:"video/webm" }));
+      recordButton.disabled = mp4Button.disabled = false; cancelRecord.hidden = true;
+      if (!verified) {
+        exportStatus.textContent = "Browser tidak membuat " + format + " yang valid." + (format === "MP4" && recordMime("WebM") ? " Pilih WebM." : "");
+        return;
+      }
+      resultUrl = URL.createObjectURL(blob);
+      download.download = "Animasi-Shiro." + extension;
+      download.textContent = "Unduh " + format;
       download.href = resultUrl; download.hidden = false;
-      exportStatus.textContent = "WebM siap diunduh. File dibuat di perangkat tanpa suara.";
+      exportStatus.textContent = format + " siap diunduh. File dibuat di perangkat tanpa suara.";
     });
     const start = performance.now();
     recorder.start(250);
