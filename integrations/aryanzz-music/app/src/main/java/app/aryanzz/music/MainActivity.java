@@ -232,6 +232,8 @@ public final class MainActivity extends ComponentActivity {
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
     private final VeloraCatalogContinuation veloraCatalogContinuation = new VeloraCatalogContinuation();
+    private WikimediaSource.NextPage veloraCommonsNextPage;
+    private boolean veloraCommonsCursorInvalidated;
     private long veloraSearchStartedAtMs;
     private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
     private String veloraServiceLinkStatus = "";
@@ -1624,6 +1626,16 @@ public final class MainActivity extends ComponentActivity {
             });
         }
         if (compactSearch) {
+            query.addTextChangedListener(new android.text.TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                @Override public void afterTextChanged(android.text.Editable input) {
+                    if (activeVeloraSearchInput == query && !searchQuery.trim().equals(input.toString().trim())) {
+                        veloraCommonsNextPage = null;
+                        veloraCommonsCursorInvalidated = true;
+                    }
+                }
+            });
             searchRow.setGravity(Gravity.CENTER_VERTICAL);
             searchRow.setBackground(outlined(PANEL, LINE, 17));
             query.setBackground(null);
@@ -4991,6 +5003,8 @@ public final class MainActivity extends ComponentActivity {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
         veloraCatalogContinuation.clear();
+        veloraCommonsNextPage = null;
+        veloraCommonsCursorInvalidated = false;
         clearVeloraOnlineBrowse();
         // A new query must honor the chosen device/online/provider scope.
         final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
@@ -5165,8 +5179,19 @@ public final class MainActivity extends ComponentActivity {
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchInternetArchive(providerQuery));
-        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
-                () -> MusicCatalogRepository.searchWikimedia(providerQuery));
+        final String requestScope = searchScope;
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected, () -> {
+            MusicCatalogRepository.WikimediaPage first = MusicCatalogRepository.searchWikimediaFirstPage(providerQuery);
+            if (first.next != null && !Thread.currentThread().isInterrupted()) main.post(() -> {
+                if (!activityDestroyed && !veloraCommonsCursorInvalidated
+                        && veloraCatalogContinuation.available(requestId, searchQuery,
+                        activeVeloraSearchInput == null ? searchQuery : activeVeloraSearchInput.getText().toString(),
+                        requestScope) && requestId == searchGeneration && requestScope.equals(searchScope)) {
+                    veloraCommonsNextPage = first.next;
+                }
+            });
+            return first.tracks;
+        });
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchCcMixter(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
@@ -5189,6 +5214,11 @@ public final class MainActivity extends ComponentActivity {
         List<Callable<List<MusicTrack>>> loaders = new ArrayList<>();
         loaders.add(() -> MusicCatalogRepository.searchCcMixterPage(providerQuery, nextPage));
         loaders.add(() -> MusicCatalogRepository.searchFunkwhalePage(providerQuery, nextPage));
+        loaders.add(() -> MusicCatalogRepository.searchAudiusNextPage(providerQuery));
+        WikimediaSource.NextPage commonsNext = veloraCommonsNextPage;
+        veloraCommonsNextPage = null;
+        if (commonsNext != null)
+            loaders.add(() -> MusicCatalogRepository.searchWikimediaNextPage(providerQuery, commonsNext));
         final int[] completed = {0};
         searchLoading = true;
         veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
