@@ -410,4 +410,4 @@ body[data-motion="off"] .youtube-result .progress-fill{animation:none!important;
   word-break:normal;
 }
 [data-download-result-mode="video"] [data-download-handoff="native"] {word-break:normal;overflow-wrap:normal}
-[data-download-result-mode="video"] .download-progress-meta:empty {display:none}
+#downloadResult [data-download-result-mode="video"] .download-progress-meta:empty {display:none}
