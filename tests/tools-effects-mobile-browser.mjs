@@ -28,6 +28,8 @@ try{
    const page=await ctx.newPage();
    const home=page.locator('[data-nav="home"]').first(), tools=page.locator('[data-nav="allTools"]').first();
    const style=page.locator("#aryaToolsMotionStyle"), orb=page.locator("#allTools .v674-tools-orb");
+   const firstTile=page.locator("#allTools .v674-tool-grid>.tool").first();
+   const tileName=()=>firstTile.evaluate(el=>getComputedStyle(el).animationName);
    const selectedMotion=()=>orb.evaluate(el=>({name:getComputedStyle(el).animationName,iteration:getComputedStyle(el).animationIterationCount,active:el.getAnimations().some(a=>a.playState==="running")}));
    const closeWelcome=async()=>{const close=page.locator("#aryAuthClose");if(await close.isVisible())await close.tap()};
    await page.goto(origin+"/");
@@ -42,6 +44,7 @@ try{
    let motion=await selectedMotion();
    if(reducedMotion==="reduce"){
     assert.doesNotMatch(motion.name,/aryaToolsMythos/);assert.equal(motion.active,false);
+    assert.doesNotMatch(await tileName(),/aryaToolsMythos/);
     await style.selectOption("legends");
     motion=await selectedMotion();
     assert.doesNotMatch(motion.name,/aryaToolsLegends/);assert.equal(motion.active,false);
@@ -49,9 +52,11 @@ try{
     continue;
    }
    assert.deepEqual(motion,{name:"aryaToolsMythos",iteration:"1",active:true});
+   assert.equal(await tileName(),"aryaToolsMythos");
    await StyleUntilIdle();
    await style.selectOption("legends");
    assert.deepEqual(await selectedMotion(),{name:"aryaToolsLegends",iteration:"1",active:true});
+   assert.equal(await tileName(),"aryaToolsLegends");
    await StyleUntilIdle();
    await page.locator("#aryaEffectsToggle").tap();
    assert.doesNotMatch((await selectedMotion()).name,/aryaToolsLegends/);
