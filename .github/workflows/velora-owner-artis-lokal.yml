@@ -1,0 +1,172 @@
+name: Velora Artis Lokal owner-only preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  artis-lokal-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-artis-lokal-owner-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.artislokal
+      VELORA_QA_LABEL: Velora Preview Artis Lokal
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: c72acb61b3ee139527c90a3f92c4c71cd9388e1a
+          fetch-depth: 16
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime and inherited Radio base
+        run: |
+          test "$(git rev-parse HEAD)" = "c72acb61b3ee139527c90a3f92c4c71cd9388e1a"
+          test "$(git rev-parse HEAD^)" = "d031bbed97fb87d3bfde4ad411d8b55a70e93542"
+          git merge-base --is-ancestor 56ad4c093785cec4b05c6e45762d04717177df3a HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "41be3dbf601c3c329d9684fdc153cd14412f2807"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Verify offline lyrics wiring and generate clean fixture audio
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=8 -c:a libmp3lame -id3v2_version 0 -write_xing 0 "$RUNNER_TEMP/lyrics-untagged.mp3"
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-embedded-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-embedded-runner.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewArtisLokal=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify real local ID3 playback, timing and import priority
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && adb shell wm size 720x1600
+            && adb shell wm density 320
+            && adb shell run-as app.aryanzz.velora.preview.artislokal mkdir -p files
+            && adb shell -T "run-as app.aryanzz.velora.preview.artislokal sh -c 'cat > files/lyrics-untagged.mp3'" < "$RUNNER_TEMP/lyrics-untagged.mp3"
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.artislokal.test/app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation | tee "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS embedded local lyrics" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS local artist entry" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-embedded.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/artis-lokal-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE' versionCode='200166' versionName='2.0.166'" "$RUNNER_TEMP/artis-lokal-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/artis-lokal-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/artis-lokal-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/artis-lokal-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/artis-lokal-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/artis-lokal-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/artis-lokal.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOTCCAqGgAwIBAgIUBz2MJ1rXm5y22gqLNrallLe+zdQwDQYJKoZIhvcNAQEL
+          BQAwLDEqMCgGA1UEAwwhVmVsb3JhIEFydGlzIExva2FsIG93bmVyIHRyYW5zZmVy
+          MB4XDTI2MTIxMDA1MDgwMFoXDTI2MTIxMTA1MDgwMFowLDEqMCgGA1UEAwwhVmVs
+          b3JhIEFydGlzIExva2FsIG93bmVyIHRyYW5zZmVyMIIBojANBgkqhkiG9w0BAQEF
+          AAOCAY8AMIIBigKCAYEAtPlhXMRmbUmO5c5mLGyIdmePGyEuTWoeP71UrZatlsiN
+          p/dCPXie9XOxwoYnSVs9HggvlxTf9jykMWZv1Ln44qC3CkRLwb4LiNAZUV8KK5kt
+          x4NGMnNKW8XQ+H/6aXXqzPE73hgHSZ/giNcaYaq1RFf58Q3wGjir3QNxAepxdYT4
+          1VrRkw8nGXDCgEpyYDMQMuba1EOCWrIY7gMsFGYB3pSe/hTxP2G+bSV1m/eKzznr
+          P7lpor0EKKB8IsUyhagT5n5dXSWI1qyZIc9ZKDHRK21SQ3yvNcGkcmoFgtP1K2UU
+          MvierfMrKG/CsM0yyfR3MUVQjIOhqUZ9OVZvebkAqa3wiWkVkDt/TNhblC83NrhU
+          8/dE5GjdiBCImBSCjZPlUNm0pyaDg3VL6drYKvmh0N4lLBRVHhoWsjrmm2bEijSe
+          jK1SfpcEIEbqLs/cLqy2D+b7WG+Gt3eV0zS4Zpw1wG5sigGVhBgPI0GQCJcBilCh
+          60z9XYQzPOsxtXBIvAeBAgMBAAGjUzBRMB0GA1UdDgQWBBQ6wXlXhAu5pV+P40eu
+          gUH3CYGA8jAfBgNVHSMEGDAWgBQ6wXlXhAu5pV+P40eugUH3CYGA8jAPBgNVHRMB
+          Af8EBTADAQH/MA0GCSqGSIb3DQEBCwUAA4IBgQCu51ZY524HVErswe7U66Zm2q0d
+          O94F/DR/+i279/1dmJr0tMKBEWH+EGyi1HJf56WvzJRorXF2OhRx3KcHfqc1mzaE
+          p7dnTFlKBnALCW9rAlWjEESQKLOYS/8jkuszge+nSoCvt/M93dg5cVz1kn543t3A
+          s2RHgOp+tXh5WYNIp/KFVLxtTyZ6EUFisgjza5ddk7VJwh3x/wxZ6Iy4zXv12aj4
+          m9jwzVrTGhMvpb57cxOMwV/1NUudsfsKvayPsCZC5o1lQvUyW7Ce/jQuicXeq5jM
+          x+Ls/pcItDnKw9duBphr12yeQ8LfMGABBKhoyDUih3itpZ6EZ2k9s6rzEoiX8q1w
+          WBJKgp7xzHc7IhBQFK+pbF/cC0pcmOxh/ion2P32vAESATa7Bo7FKR7wfgAgZJRw
+          q8Ic2zspOR9ZiikFI3Cjz5/gf6X0bOTuGg/kYrfzZ1khmqHW6rRZTQYhs46LJeFp
+          4ESiD/NH2uGM2qAgo9osBa7qg8L9EVFFUfgWvmM=
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'DC:6D:46:44:F4:70:83:8E:C2:B0:22:E9:CB:12:AF:A8:4A:66:56:4B:96:24:48:C2:75:7E:DB:79:5B:F4:05:49'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/artis-lokal.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'artis-lokal-badging.txt').read_text()
+          signer = (temp / 'artis-lokal-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.artislokal'
+          name = 'Velora-Preview-Artis-Lokal.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='d031bbed97fb87d3bfde4ad411d8b55a70e93542', build_commit='c72acb61b3ee139527c90a3f92c4c71cd9388e1a', debug=True,
+                          device_qa='Android 13 at 360dp verified local artist entry, local Media3 playback and embedded timed/plain lyrics and imported LRC priority on this exact APK')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-artis-lokal.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-artis-lokal-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-artis-lokal.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
