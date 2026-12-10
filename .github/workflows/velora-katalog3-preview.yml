@@ -70,17 +70,7 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
-          script: >-
-            bash -e -o pipefail -c '
-            adb install -g prior-next/Velora-QA.apk;
-            adb install -g prior-audius/Velora-QA.apk;
-            for recording in japin-sigam english-vocals reviewed-audius; do
-              VELORA_OPEN_QA_CASE="$recording" python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py;
-              adb shell pm path app.aryanzz.velora.preview.next | grep "^package:";
-              adb shell pm path app.aryanzz.velora.preview.audius | grep "^package:";
-              adb shell pm path "$VELORA_QA_PACKAGE" | grep "^package:";
-              if [ "$recording" != reviewed-audius ]; then adb uninstall "$VELORA_QA_PACKAGE" | grep -x Success; fi;
-            done'
+          script: bash integrations/aryanzz-music/scripts/velora-katalog3-coexistence-smoke.sh
       - name: Export only the tested signed APK
         uses: actions/upload-artifact@v4
         with:
