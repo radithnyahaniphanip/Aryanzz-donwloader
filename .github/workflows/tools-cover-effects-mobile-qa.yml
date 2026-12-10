@@ -1,0 +1,24 @@
+name: Menu Alat cover effects — mobile Chromium
+on:
+  pull_request:
+    branches: [main, feat/aryanzz-avesa-tools-catalog-20261210]
+    paths:
+      - 'public/workspace-tools.css'
+      - 'tests/tools-cover-effects-browser.mjs'
+      - '.github/workflows/tools-cover-effects-mobile-qa.yml'
+permissions:
+  contents: read
+jobs:
+  cover-effects:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: google-chrome --version && node tests/tools-cover-effects-browser.mjs
