@@ -20,6 +20,10 @@ try{
  page.setDefaultTimeout(30000);
  page.on("pageerror",error=>pageErrors.push(error.message));
  await page.addInitScript(()=>{
+  // The app intentionally disables local FFmpeg below 2 GiB reported memory.
+  // Exercise the eligible browser path deterministically on the hosted runner.
+  try{Object.defineProperty(Navigator.prototype,"deviceMemory",{configurable:true,get:()=>4});}
+  catch{try{Object.defineProperty(navigator,"deviceMemory",{configurable:true,value:4});}catch{}}
   window.__aryaDownloads=[];
   const original=HTMLAnchorElement.prototype.click;
   HTMLAnchorElement.prototype.click=function(){
@@ -218,9 +222,20 @@ console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).path
  const audioResults=[];
  for(const rate of [128,192,256,320]){
   await rateSelect.selectOption(String(rate));
-  const downloadPromise=page.waitForEvent("download",{timeout:180000});
-  await audioCard.getByRole("button",{name:"Siapkan dan unduh MP3",exact:true}).click();
-  const download=await downloadPromise;
+  const status=audioCard.getByRole("status");
+  const button=audioCard.getByRole("button",{name:"Siapkan dan unduh MP3",exact:true});
+  console.log("Chrome MP3 fixture:",{rate,deviceMemory:await page.evaluate(()=>navigator.deviceMemory),disabled:await button.isDisabled()});
+  const failure=status.filter({hasText:/berbeda|tidak sesuai|belum tersedia|belum berhasil|habis|gagal|tidak tersedia|tidak valid|tidak selesai|tidak menyelesaikan|tidak memiliki|tidak menyelesaikan/});
+  const downloadPromise=Promise.race([
+   page.waitForEvent("download",{timeout:120000}),
+   failure.waitFor({state:"visible",timeout:120000}).then(async()=>{throw new Error("MP3 conversion failed at "+rate+" kbps: "+await status.innerText());})
+  ]);
+  await button.click();
+  let download;
+  try{download=await downloadPromise;}
+  catch(error){
+   throw new Error(error.message+"; MP3 status: "+await status.innerText());
+  }
   assert.equal(await download.failure(),null,"Chrome should accept the "+rate+" kbps MP3 download.");
   const name="sintel_trailer-audio-"+rate+"kbps.mp3";
   assert.equal(download.suggestedFilename(),name);
