@@ -54,16 +54,18 @@ try{
  });
  await page.goto(origin+"/");
  assert.equal(await page.locator("#aryLoginCaptcha iframe").count(),0,"no Turnstile frame until account form opened");
+ await page.locator('nav [data-nav="profile"]').tap();
  await page.locator("#aryAccountOpen").tap();
  await page.frameLocator("#aryLoginCaptcha iframe").getByText("Local verification widget fixture").waitFor();
  assert(fixtures.includes("turnstile-script")&&fixtures.includes("turnstile-frame"));
- await page.keyboard.press("Escape");
- await page.locator("#aryAuthGate").evaluate(el=>{el.hidden=true;});
+ console.log("PASS real sign-in UI initialized the isolated Turnstile widget");
+ await page.locator("#aryAuthClose").tap();
  await page.evaluate(()=>window.aryanzzShowPanel("aiStudio"));
  await page.locator("#aryAiThreads button[title='Fixture preview']").evaluate(el=>el.click());
  await page.getByRole("button",{name:"▶ Preview",exact:true}).tap();
  const shiro=page.frameLocator("#aryAiPreviewFrame");
  await shiro.locator("body[data-ran='1'][data-isolated='1']").getByText("Localized preview").waitFor();
+ console.log("PASS Shiro sandboxed local preview");
  await page.locator("#aryAiPreviewClose").tap();
  await page.evaluate(()=>window.aryanzzShowPanel("codeToApk"));
  await page.locator("#aryApkSource").fill(code);
@@ -71,6 +73,7 @@ try{
  await page.frameLocator("#aryApkPreview").locator("body[data-ran='1'][data-isolated='1']").getByText("Localized preview").waitFor();
  await page.locator("#aryApkExpand").tap();
  await page.frameLocator("#aryApkPreviewFull").locator("body[data-ran='1'][data-isolated='1']").getByText("Localized preview").waitFor();
+ console.log("PASS Code to APK inline and expanded sandbox previews");
  await page.locator("#aryApkClosePreview").tap();
  await page.evaluate(()=>{
   window.framePolicyViolations=[];
