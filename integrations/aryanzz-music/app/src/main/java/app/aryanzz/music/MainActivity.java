@@ -3954,25 +3954,153 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.VELORA_STANDALONE) {
             actions.add("Radio lokal · Putar yang serupa");
             if (canBrowseVeloraDeviceArtist(currentTrack)) actions.add("Buka artis di perangkat");
+            showVeloraPlayerControls(actions);
+            return;
         }
         new AlertDialog.Builder(this)
                 .setTitle("Kontrol pemutar")
-                .setItems(actions.toArray(new String[0]), (dialog, which) -> {
-                    if (currentTrack == null && which < 3) return;
-                    switch (which) {
-                        case 0: toggleFavorite(currentTrack); showPage("now"); break;
-                        case 1: showAddToPlaylistDialog(currentTrack); break;
-                        case 2: showTrackSourceInfo(currentTrack); break;
-                        case 3: showPlaybackSpeedDialog(); break;
-                        case 4: showVolumeDialog(); break;
-                        case 5: showEqualizer(); break;
-                        case 6: showManualLyricsDialog(currentTrack); break;
-                        case 8: proposeVeloraLocalRadio(); break;
-                        case 9: openVeloraDeviceArtist(); break;
-                        default: break;
-                    }
-                })
+                .setItems(actions.toArray(new String[0]), (dialog, which) -> runPlayerControl(which))
                 .show();
+    }
+
+    private void runPlayerControl(int which) {
+        if (currentTrack == null && (which < 3 || which >= 6 && which != 7)) return;
+        switch (which) {
+            case 0: toggleFavorite(currentTrack); showPage("now"); break;
+            case 1: showAddToPlaylistDialog(currentTrack); break;
+            case 2: showTrackSourceInfo(currentTrack); break;
+            case 3: showPlaybackSpeedDialog(); break;
+            case 4: showVolumeDialog(); break;
+            case 5: showEqualizer(); break;
+            case 6: showManualLyricsDialog(currentTrack); break;
+            case 7: showSkipSilenceDialog(); break;
+            case 8: proposeVeloraLocalRadio(); break;
+            case 9: openVeloraDeviceArtist(); break;
+            default: break;
+        }
+    }
+
+    private void showVeloraPlayerControls(List<String> actions) {
+        final ScrollView scroller = new ScrollView(this);
+        scroller.setFillViewport(true);
+        final LinearLayout panel = column();
+        panel.setPadding(dp(16), dp(16), dp(16), dp(12));
+        panel.setBackground(outlined(PANEL, LINE, 24));
+        scroller.addView(panel, new ScrollView.LayoutParams(-1, -2));
+
+        LinearLayout header = row();
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(10), dp(10), dp(10), dp(10));
+        header.setBackground(outlined(PANEL_ALT, LINE, 17));
+        ImageView cover = coverView(52);
+        cover.setClipToOutline(true);
+        cover.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        MusicTrack track = currentTrack;
+        if (track != null && !track.artworkUrl.isEmpty()) {
+            loadArtwork(cover, track);
+        } else {
+            cover.setImageDrawable(getApplicationInfo().loadIcon(getPackageManager()));
+        }
+        header.addView(cover);
+        LinearLayout heading = column();
+        LinearLayout.LayoutParams headingParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        headingParams.leftMargin = dp(11);
+        TextView title = text("Kontrol pemutar", 18, TEXT, true);
+        ViewCompat.setAccessibilityHeading(title, true);
+        heading.addView(title);
+        if (track != null) {
+            TextView trackTitle = text(track.title, 13, MUTED, false);
+            trackTitle.setMaxLines(2);
+            trackTitle.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            heading.addView(trackTitle);
+        }
+        header.addView(heading, headingParams);
+        panel.addView(header, new LinearLayout.LayoutParams(-1, -2));
+
+        final Dialog dialog = new Dialog(this);
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dialog.setContentView(scroller);
+        TextView timerRow = playerControlRow("Timer tidur · Mati");
+        timerRow.setOnClickListener(v -> {
+            dialog.dismiss();
+            showSleepTimerDialog();
+        });
+        LinearLayout.LayoutParams timerParams = new LinearLayout.LayoutParams(-1, -2);
+        timerParams.topMargin = dp(8);
+        panel.addView(timerRow, timerParams);
+        for (int i = 0; i < actions.size(); i++) {
+            final int index = i;
+            TextView entry = playerControlRow(actions.get(i));
+            entry.setOnClickListener(v -> {
+                dialog.dismiss();
+                runPlayerControl(index);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.topMargin = dp(3);
+            panel.addView(entry, params);
+        }
+        TextView close = playerControlRow("Tutup");
+        close.setGravity(Gravity.CENTER);
+        close.setTextColor(accentColor);
+        close.setOnClickListener(v -> dialog.dismiss());
+        LinearLayout.LayoutParams closeParams = new LinearLayout.LayoutParams(-1, -2);
+        closeParams.topMargin = dp(6);
+        panel.addView(close, closeParams);
+
+        Runnable updateTimer = new Runnable() {
+            @Override public void run() {
+                if (!dialog.isShowing() || activityDestroyed || isFinishing()) return;
+                String label = veloraSleepTimerLabel(MusicPlaybackService.getSleepTimerStatus());
+                if (!label.contentEquals(timerRow.getText())) timerRow.setText(label);
+                main.postDelayed(this, 250L);
+            }
+        };
+        dialog.setOnDismissListener(ignored -> {
+            main.removeCallbacks(updateTimer);
+            header.animate().cancel();
+            cover.animate().cancel();
+        });
+        Window window = dialog.getWindow();
+        if (window != null && !veloraMotionEnabled()) window.setWindowAnimations(0);
+        dialog.show();
+        if (window != null) {
+            window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            window.setLayout(Math.min(dp(420), getResources().getDisplayMetrics().widthPixels - dp(28)), -2);
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        }
+        updateTimer.run();
+        if (veloraMotionEnabled()) {
+            header.setAlpha(0.65f);
+            header.setTranslationY(dp(5));
+            header.animate().alpha(1f).translationY(0f).setDuration(200L)
+                    .setInterpolator(new DecelerateInterpolator()).start();
+        }
+    }
+
+    private TextView playerControlRow(String label) {
+        TextView result = text(label, 15, TEXT, false);
+        result.setMinHeight(dp(48));
+        result.setGravity(Gravity.CENTER_VERTICAL);
+        result.setPadding(dp(12), dp(5), dp(12), dp(5));
+        result.setFocusable(true);
+        result.setBackground(outlined(PANEL_ALT, LINE, 13));
+        installPressFeedback(result);
+        ViewCompat.setAccessibilityDelegate(result, new AccessibilityDelegateCompat() {
+            @Override public void onInitializeAccessibilityNodeInfo(View host, AccessibilityNodeInfoCompat info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
+        return result;
+    }
+
+    private static String veloraSleepTimerLabel(MusicPlaybackService.SleepTimerStatus status) {
+        if (status.endOfTrack) return "Timer tidur · Akhir lagu ini";
+        if (status.deadlineMs == 0L) return "Timer tidur · Mati";
+        long seconds = (status.remainingMillis() + 999L) / 1000L;
+        return "Timer tidur · " + (seconds >= 3600L
+                ? String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600L, seconds / 60L % 60L, seconds % 60L)
+                : String.format(Locale.ROOT, "%d:%02d", seconds / 60L, seconds % 60L));
     }
 
     private boolean isVeloraLocalArtistPage() {

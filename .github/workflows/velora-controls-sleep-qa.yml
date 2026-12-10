@@ -1,0 +1,57 @@
+name: Velora controls and actual sleep timer Android 13
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - ".github/workflows/velora-controls-sleep-qa.yml"
+permissions:
+  contents: read
+jobs:
+  player-controls:
+    if: github.head_ref == 'qa/velora-player-controls-r7-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build standalone and player controls instrumentation
+        working-directory: integrations/aryanzz-music
+        run: |
+          cat > "$RUNNER_TEMP/controls.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraPlayerControlsInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/controls.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Open player controls, pick/cancel timer and verify countdown pauses real audio
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1600 && adb shell wm density 320
+            && adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraPlayerControlsInstrumentation | tee "$RUNNER_TEMP/controls.log"
+            && grep -F "PASS Velora player controls:" "$RUNNER_TEMP/controls.log"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/controls.log"'
