@@ -143,7 +143,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean showDjShelf = true;
     private boolean veloraShowRecentShelf = true;
     private String historyFilter = "all";
-    private static final String PREFS = "aryanzz_music_local_v1";
+    static final String PREFS = "aryanzz_music_local_v1";
     private static final String TAG = "Auralys";
     private static final String APP_BRAND = BuildConfig.VELORA_STANDALONE ? "Velora" : "Auralys";
     private static final int AI_LYRICS_SAMPLE_SECONDS = 15;
@@ -268,6 +268,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean microphoneCaptureRunning = false;
     private boolean pinUnlocked = false;
     private AlertDialog pinUnlockDialog;
+    private VeloraPinPrompt veloraPinPrompt;
     private AlertDialog microphoneRecognitionDialog;
     private MusicAudioEffectsController audioEffects;
     private int bassBoostLevel = 0;
@@ -393,6 +394,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (BuildConfig.VELORA_STANDALONE) veloraPinPrompt = new VeloraPinPrompt(this);
         WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -486,7 +488,7 @@ public final class MainActivity extends ComponentActivity {
         loadRecommendations();
         showPage("home");
         main.postDelayed(queuePersistenceTick, 10000L);
-        showPinUnlockIfRequired();
+        if (!BuildConfig.VELORA_STANDALONE) showPinUnlockIfRequired();
         if (!BuildConfig.DEBUG) main.postDelayed(() -> {
             if (!activityDestroyed && !isFinishing() && !isDestroyed()) {
                 checkForMusicUpdate(true);
@@ -504,7 +506,8 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (isPinEnabled() && !pinUnlocked) showPinUnlockIfRequired();
+        if (veloraPinPrompt != null) veloraPinPrompt.showIfRequired();
+        else if (isPinEnabled() && !pinUnlocked) showPinUnlockIfRequired();
         if (pendingMusicUpdateApk != null && MusicUpdateManager.canInstallPackages(this)) {
             File readyApk = pendingMusicUpdateApk;
             pendingMusicUpdateApk = null;
@@ -527,7 +530,7 @@ public final class MainActivity extends ComponentActivity {
             closeVeloraLyricsScreen();
         }
         persistPlaybackQueue();
-        if (isPinEnabled()) pinUnlocked = false;
+        if (!BuildConfig.VELORA_STANDALONE && isPinEnabled()) pinUnlocked = false;
         stopAmbientAnimations();
         stopPlaybackAnimations();
         if (microphoneCaptureRunning) cancelMicrophoneCapture();
@@ -2787,7 +2790,9 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         new AlertDialog.Builder(this).setTitle("Kunci aplikasi")
-                .setMessage("PIN diminta saat Auralys dibuka. PIN tidak mengenkripsi file musik atau data aplikasi.")
+                .setMessage(BuildConfig.VELORA_STANDALONE
+                        ? "PIN diminta saat Velora dibuka kembali setelah keluar. PIN tidak mengenkripsi file musik atau data aplikasi."
+                        : "PIN diminta saat Auralys dibuka. PIN tidak mengenkripsi file musik atau data aplikasi.")
                 .setItems(new String[]{"Ganti PIN", "Matikan PIN"}, (dialog, which) ->
                         verifyCurrentPin(which == 0))
                 .setNegativeButton("Batal", null)
@@ -2823,6 +2828,7 @@ public final class MainActivity extends ComponentActivity {
                         prefs.edit().remove("app_pin_hash").remove("app_pin_salt")
                                 .remove("app_pin_algorithm").apply();
                         pinUnlocked = true;
+                        if (veloraPinPrompt != null) veloraPinPrompt.markUnlocked();
                         toast("Kunci aplikasi dimatikan.");
                         showPage("settings");
                     }
@@ -2869,6 +2875,7 @@ public final class MainActivity extends ComponentActivity {
                                 .putString("app_pin_algorithm", hash.algorithm)
                                 .apply();
                         pinUnlocked = true;
+                        if (veloraPinPrompt != null) veloraPinPrompt.markUnlocked();
                         dialog.dismiss();
                         toast("Kunci aplikasi diaktifkan.");
                         showPage("settings");
