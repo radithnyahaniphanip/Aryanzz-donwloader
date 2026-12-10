@@ -12,6 +12,7 @@ const createClip=height=>execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","
  "-f","lavfi","-i","sine=frequency=440","-t","2","-c:v","libx264","-preset","ultrafast","-c:a","aac","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
 const correct=createClip(1080), wrong=createClip(720), sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 const post="https://www.tiktok.com/@licensefixture/video/1234567890123456789", title="Authorized Transfer Fixture";
+const photoPost="https://www.tiktok.com/@licensefixture/photo/1234567890123456788";
 const longFilename="🦸🏿‍♂️ ".repeat(4)+"#"+ "videoasli".repeat(14);
 const typeByExt={".html":"text/html; charset=utf-8",".js":"application/javascript",".mjs":"application/javascript",".json":"application/json",".css":"text/css",".svg":"image/svg+xml"};
 let scenario;
@@ -21,6 +22,8 @@ const server=createServer((req,res)=>{
  req.resume();
  const media=(scenario?.name==="404"?[1080,1080,1080]:[1080,720]).map((height,i)=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,width:height===1080?1920:1280,
   downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
+ if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
+  return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
   return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,
@@ -50,7 +53,7 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated","404","preview","native"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
   scenario={name,clip:name==="wrong-dimensions"?wrong:correct,gate,started:0,probes:0};
@@ -65,6 +68,20 @@ try{
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
    if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+   if(name==="photo-preview"){
+    const result=page.locator("#downloadResult");
+    await page.locator("#url").fill(photoPost);
+    await page.locator("#analyze").tap();
+    await result.getByText("Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.",{exact:true}).waitFor();
+    const frame=result.getByTitle("Pemutar resmi TikTok · TikTok Photo Mode");
+    assert.equal(await frame.getAttribute("src"),"https://www.tiktok.com/player/v1/1234567890123456788?controls=1");
+    assert.equal(await result.getByRole("link",{name:/Buka postingan di TikTok/}).getAttribute("href"),photoPost);
+    assert.equal(await result.getByRole("button",{name:/Unduh|Buat video slideshow/i}).count(),0);
+    assert.ok(seen.some(route=>route.startsWith("/api/image/extract?")));
+    assert.equal(seen.some(route=>route.startsWith("/api/platform/info")),false,"Direct photo mode does not start a second metadata flow");
+    assert.equal(scenario.probes,0);assert.equal(downloads.length,0);
+    console.log("PASS real /photo link entry: official preview with no verified photos/MP4, no transfer");continue;
+   }
    await page.locator("#downloadTitleMode").tap();
    await page.locator("#titleSearch").fill(title);
    await page.locator("#titleSearchBtn").tap();
