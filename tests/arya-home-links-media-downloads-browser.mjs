@@ -69,7 +69,37 @@ try{
   assert.ok(item.bytes>1000,item.href+" should not be an empty shell.");
   assert.ok(item.title,item.href+" should have a page title.");
  }
- console.log("PASS home links:",links.map(x=>new URL(x.href).pathname+" "+x.status).join(", "));
+console.log("PASS home links:",links.map(x=>new URL(x.href).pathname+" "+x.status).join(", "));
+
+ // Verify every linked standalone page actually loads the shared design layer.
+ for(const item of links){
+  const pathname=new URL(item.href).pathname;
+  if(pathname==="/")continue;
+  await page.goto(item.href,{waitUntil:"domcontentloaded",timeout:60000});
+  const pageUi=await page.evaluate(()=>({
+   pathname:location.pathname,width:innerWidth,scroll:document.documentElement.scrollWidth,
+   studio:document.body.classList.contains("arya-v3-studio"),
+   css:!!document.querySelector('link[href*="arya-v3-studio.css"]')?.sheet,
+   shell:!!document.querySelector(".shell"),
+   hero:!!document.querySelector(".shell .hero"),
+   music:!!document.querySelector("body>main .music-icon")
+  }));
+  assert.equal(pageUi.studio,true,pathname+" must use the shared Studio V3 page shell.");
+  assert.equal(pageUi.css,true,pathname+" must load the shared Studio V3 stylesheet.");
+  assert.ok(pageUi.scroll<=pageUi.width,pathname+" must not overflow horizontally on mobile.");
+  if(pathname==="/youtube-app.html")assert.equal(pageUi.music,true,"The music notice must use the Studio V3 card treatment.");
+  else assert.ok(pageUi.shell&&pageUi.hero,pathname+" must use the shared guide/download page layout.");
+ }
+ console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).pathname).filter(x=>x!=="/").join(", "));
+
+ await page.goto(origin+"/",{waitUntil:"domcontentloaded",timeout:60000});
+ await page.evaluate(()=>window.aryanzzAuthReady);
+ const homeGate=page.locator("#aryAuthGate");
+ if(await homeGate.isVisible().catch(()=>false)){
+  await page.locator("#aryAuthClose").click();
+  await homeGate.waitFor({state:"hidden",timeout:10000});
+ }
+
 
  // Check the shared workspace navigation and the responsive tool catalogue.
  for(const [key,view] of [["allTools","tools"],["history","library"],["owner","owner"],["profile","profile"],["membership","tool"],["home","home"]]){
