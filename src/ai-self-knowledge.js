@@ -44,7 +44,7 @@ export function directCapabilityAnswer(question,env={},options={}){
   return "Aku Shiro ARYANZZ, asisten AI untuk belajar, menulis, dan membantu tugas digital.";
  if(/^(?:(?:apa(?: saja| aja)? )?(?:kelemahan|kekurangan|batas(?:an)?)(?: (?:kamu|shiro|shiro aryanzz))(?: apa(?: saja| aja)?)?|(?:what are your (?:limits|limitations|weaknesses)|what can.t you do))$/.test(q))
   return "Aku bisa keliru, terutama soal informasi terbaru atau konteks yang belum lengkap. Aku tidak bisa mengakses akun atau file perangkatmu sendiri. Pencarian web, analisis lampiran, dan pembuatan media bergantung pada fitur yang aktif dan akses akunmu. Aku hanya menganggap pekerjaan selesai kalau hasilnya sudah ada dan bisa dicek.";
- const files=/^(?:apa )?(?:kamu|shiro)(?: bisa)? (?:bisa )?(?:baca|membaca|analisis|menganalisis|buka|membuka|bikin|buat|membuat) (?:file|lampiran|dokumen|pdf|docx|xlsx|pptx)(?: apa (?:saja|aja))?$/;
+ const files=/^(?:apa )?(?:kamu|shiro) bisa (?:baca|membaca|analisis|menganalisis|buka|membuka|bikin|buat|membuat) (?:file|lampiran|dokumen|pdf|docx|xlsx|pptx)(?: apa (?:saja|aja))?$/;
  if(files.test(q))
   return "Aku bisa membantu membaca lampiran teks yang didukung kalau kamu mengunggahnya. Analisis PDF bergantung pada akses akun dan fitur yang aktif. Aku bisa menyusun isi dokumen; file baru benar-benar dibuat kalau hasil unduhnya muncul.";
  const web=/^(?:apa )?(?:kamu|shiro) bisa (?:(?:buka|membuka|baca|membaca) (?:situs|website|tautan|link|web)|(?:cari|mencari|akses|mengakses|browsing|buka|membuka)(?: informasi)?(?: di)? (?:internet|web|online)|(?:browse|search) (?:the )?web)$/;
