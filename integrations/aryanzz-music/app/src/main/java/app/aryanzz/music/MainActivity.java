@@ -1369,7 +1369,7 @@ public final class MainActivity extends ComponentActivity {
         veloraAddedLoading = true;
         veloraAddedChecked = false;
         VeloraOpenRecording[] additions = {
-                VeloraOpenRecording.CUBLAK_SUWENG, VeloraOpenRecording.GUNDHUL_PACUL
+                VeloraOpenRecording.CUBLAK_SUWENG
         };
         veloraAddedPending = additions.length;
         showPage("browse");
