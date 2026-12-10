@@ -125,11 +125,11 @@ public final class WikimediaSource {
             if (metadata == null) continue;
             String licenseName = metadataValue(metadata, "LicenseShortName");
             String licenseUrl = secureUrl(metadataValue(metadata, "LicenseUrl"));
-            // Commons' template gives this exact public-domain recording no LicenseUrl in imageinfo.
+            // Commons' template gives these exact public-domain recordings no LicenseUrl in imageinfo.
             // Require its original file identity and explicit published CC-PD-Mark metadata instead.
-            boolean pinnedPublicDomain = page.optLong("pageid") == VeloraLicensedLyrics.PAGE_ID
-                    && VeloraLicensedLyrics.SHA1.equals(expectedSha1)
-                    && VeloraLicensedLyrics.AUDIO.equals(mediaUrl)
+            VeloraLicensedLyrics.Recording licensed = VeloraLicensedLyrics.pinned(
+                    page.optLong("pageid"), expectedSha1, mediaUrl);
+            boolean pinnedPublicDomain = licensed != null
                     && "pd".equals(metadataValue(metadata, "License"))
                     && "Public domain".equals(licenseName)
                     && metadataValue(metadata, "Categories").matches("(^|.*\\|)CC-PD-Mark(\\|.*|$)");
@@ -137,11 +137,11 @@ public final class WikimediaSource {
             if (!isOpenLicense(licenseUrl, licenseName)) continue;
 
             String pageTitle = cleanText(page.optString("title", ""));
-            String title = metadataValue(metadata, "ObjectName");
+            String title = pinnedPublicDomain ? licensed.title : metadataValue(metadata, "ObjectName");
             if (title.isEmpty()) title = pageTitle.replaceFirst("(?i)^File:", "").trim();
             if (title.isEmpty()) continue;
 
-            String artist = pinnedPublicDomain ? VeloraLicensedLyrics.ARTIST : metadataValue(metadata, "Artist");
+            String artist = pinnedPublicDomain ? licensed.artist : metadataValue(metadata, "Artist");
             if (artist.isEmpty()) artist = metadataValue(metadata, "Credit");
             if (artist.isEmpty()) artist = "Kontributor Wikimedia Commons";
 
@@ -161,7 +161,7 @@ public final class WikimediaSource {
                     mediaUrl,
                     "wikimedia_commons",
                     sourceUrl,
-                    pinnedPublicDomain ? VeloraLicensedLyrics.DURATION_MS : 0L,
+                    pinnedPublicDomain ? licensed.durationMs : 0L,
                     true,
                     "Wikimedia Commons",
                     licenseName.isEmpty() ? "Creative Commons / Public Domain" : licenseName,

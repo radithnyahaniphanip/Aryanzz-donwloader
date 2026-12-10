@@ -56,6 +56,11 @@ elif CASE == "disco-con-tutti":
     LICENSE = "CC BY 4.0"
     PROVIDER = "Incompetech"
     STREAM_ID = "incompetech:USUAN1200091"
+elif CASE == "tokecang":
+    TITLE = QUERY = "Tokecang"
+    ARTIST = "Duoviotheo"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-75436128"
 elif CASE == "cublak":
     QUERY = "Cublak Cublak Suweng"
     TITLE = "Cublak-Cublak Suweng"
@@ -401,7 +406,7 @@ assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
 if ORDINARY:
     assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track"
     print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
-    if CASE in ("cublak", "gundhul", "disco-con-tutti") and os.environ.get("VELORA_QA_EXACT_PLAYBACK_ONLY") == "true":
+    if CASE in ("cublak", "gundhul", "disco-con-tutti", "tokecang") and os.environ.get("VELORA_QA_EXACT_PLAYBACK_ONLY") == "true":
         # Current Cari has no legacy filter drawer. Play the verified row in-place.
         print(adb("logcat", "-d", "-s", "VeloraOpenPin:D").decode(errors="replace")[-1500:], flush=True)
         adb("logcat", "-c")

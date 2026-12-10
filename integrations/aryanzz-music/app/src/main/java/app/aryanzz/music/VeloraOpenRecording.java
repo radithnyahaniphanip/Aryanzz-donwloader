@@ -43,9 +43,19 @@ final class VeloraOpenRecording {
             VeloraLicensedLyrics.TITLE, VeloraLicensedLyrics.ARTIST, VeloraLicensedLyrics.PAGE_ID,
             VeloraLicensedLyrics.LICENSE, VeloraLicensedLyrics.SHA1);
 
+    static final VeloraOpenRecording DAISY_BELL_1894 = commons(
+            VeloraLicensedLyrics.DAISY_BELL.title, VeloraLicensedLyrics.DAISY_BELL.artist,
+            VeloraLicensedLyrics.DAISY_BELL.pageId, VeloraLicensedLyrics.LICENSE, VeloraLicensedLyrics.DAISY_BELL.sha1);
+
+    // VRT-verified creator recording of the West Java folk song, not a same-name upload.
+    static final VeloraOpenRecording TOKECANG = commons(
+            "Tokecang", "Duoviotheo", 75436128L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "d15098e287f3053c7b6895c77e20bcc8a12a64b9",
+            "Jawa Barat - Tokecang");
+
     private static final VeloraOpenRecording[] RECORDINGS = {
             GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE,
-            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910
+            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910, DAISY_BELL_1894, TOKECANG
     };
     private static final Map<String, VeloraOpenRecording> INDEX = buildIndex();
 
@@ -91,7 +101,9 @@ final class VeloraOpenRecording {
         index(entries, ACOUSTIC_SHUFFLE, "acoustic shuffle");
         index(entries, GUNDHUL_PACUL, "Gundul-Gundul Pacul", GUNDHUL_PACUL.sourceTitle);
         index(entries, CUBLAK_SUWENG, CUBLAK_SUWENG.sourceTitle);
+        index(entries, TOKECANG, TOKECANG.sourceTitle);
         index(entries, AULD_LANG_SYNE_1910, "Auld Lang Syne 1910", "Frank C Stanley Auld Lang Syne");
+        index(entries, DAISY_BELL_1894, "Daisy Bell 1894", "Bicycle Built for Two", "Edward M Favor Daisy Bell");
         return Collections.unmodifiableMap(entries);
     }
 
