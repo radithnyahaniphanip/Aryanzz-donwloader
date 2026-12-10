@@ -37,7 +37,7 @@ public final class AudiusSource {
 
     public static List<MusicTrack> fetch(String path) {
         String separator = path.contains("?") ? "&" : "?";
-        String suffix = separator + "app_name=Auralys";
+        String suffix = separator + "app_name=" + (BuildConfig.VELORA_STANDALONE ? "Velora" : "Auralys");
         Exception lastError = null;
 
         for (String host : DISCOVERY_HOSTS) {
@@ -56,6 +56,11 @@ public final class AudiusSource {
                                 item.optBoolean("isStreamable", true));
                         String id = item.optString("id", item.optString("track_id", ""));
                         if (id.isEmpty() || !streamable) continue;
+                        if (BuildConfig.VELORA_STANDALONE) {
+                            MusicTrack licensed = parseVeloraTrack(item);
+                            if (licensed != null) tracks.add(licensed);
+                            continue;
+                        }
 
                         JSONObject user = item.optJSONObject("user");
                         String artist = user == null
@@ -106,14 +111,50 @@ public final class AudiusSource {
         return new ArrayList<>();
     }
 
+    /** Public, explicitly licensed recordings only. Never requests gated access or a preview clip. */
+    static MusicTrack parseVeloraTrack(JSONObject item) {
+        if (item == null || !item.optBoolean("is_streamable", item.optBoolean("isStreamable", true))
+                || item.optBoolean("is_stream_gated", item.optBoolean("isStreamGated", false))
+                || item.optBoolean("is_unlisted", item.optBoolean("isUnlisted", false))
+                || item.optBoolean("is_private", false)
+                || item.optBoolean("is_delete", false)
+                || item.optBoolean("is_cover", false)
+                || "podcast".equalsIgnoreCase(item.optString("genre", ""))) return null;
+        JSONObject allowed = item.optJSONObject("stream_conditions");
+        JSONArray restrictedKeys = item.optJSONArray("allowed_api_keys");
+        if ((allowed != null && allowed.length() > 0)
+                || (restrictedKeys != null && restrictedKeys.length() > 0)) return null;
+
+        JSONObject user = item.optJSONObject("user");
+        if (user == null || !user.optBoolean("is_verified", false)) return null;
+        String artist = user.optString("name", "").trim();
+        String title = item.optString("title", "").trim();
+        String id = item.optString("id", "");
+        String path = item.optString("permalink", "");
+        long duration = item.optLong("duration", 0L);
+        String licenseUrl = OpenverseMusicContract.reusableLicenseUrl(item.optString("license", ""));
+        if (licenseUrl.isEmpty() || !id.matches("[A-Za-z0-9]{3,24}")
+                || !path.matches("/[A-Za-z0-9_.~-]+/[A-Za-z0-9_.~%/-]+")
+                || artist.isEmpty() || title.isEmpty() || duration <= 0 || duration > 86400) return null;
+        String site = "https://audius.co" + path;
+        JSONObject art = item.optJSONObject("artwork");
+        String artwork = art == null ? "" : art.optString("480x480", art.optString("_480x480", ""));
+        String label = licenseUrl.contains("/publicdomain/zero/") ? "CC0"
+                : licenseUrl.contains("/publicdomain/mark/") ? "Public Domain Mark"
+                : licenseUrl.contains("/by-sa/") ? "CC BY-SA" : "CC BY";
+        return new MusicTrack(id, title, artist, item.optString("album", ""),
+                artwork, "", "audius", site, duration * 1000L, false, "Audius", label, licenseUrl,
+                title + " · " + artist + " · " + site + " · " + licenseUrl);
+    }
+
     private static String httpGet(String address) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
-        connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
-        connection.setReadTimeout(READ_TIMEOUT_MS);
+        connection.setConnectTimeout(BuildConfig.VELORA_STANDALONE ? 4000 : CONNECT_TIMEOUT_MS);
+        connection.setReadTimeout(BuildConfig.VELORA_STANDALONE ? 5000 : READ_TIMEOUT_MS);
         connection.setInstanceFollowRedirects(true);
         connection.setRequestProperty("Accept", "application/json,text/plain,*/*");
-        connection.setRequestProperty("User-Agent", "Auralys/1.0");
+        connection.setRequestProperty("User-Agent", BuildConfig.VELORA_STANDALONE ? "Velora/1.0" : "Auralys/1.0");
 
         try (InputStream input = connection.getInputStream();
              BufferedReader reader = new BufferedReader(

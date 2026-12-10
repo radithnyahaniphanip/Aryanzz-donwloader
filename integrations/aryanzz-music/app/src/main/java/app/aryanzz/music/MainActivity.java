@@ -4714,6 +4714,8 @@ public final class MainActivity extends ComponentActivity {
         if (VeloraIncompetech.SOURCE.equals(source)) {
             return BuildConfig.VELORA_STANDALONE && VeloraIncompetech.match(track) != null;
         }
+        if (BuildConfig.VELORA_STANDALONE && "audius".equals(source)
+                && OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()) return false;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
                 || "url".equals(source) || "audius".equals(source) || "funkwhale".equals(source)
                 || "jamendo".equals(source) || "ccmixter".equals(source)
@@ -5244,7 +5246,7 @@ public final class MainActivity extends ComponentActivity {
                                              boolean discoveryMode, VeloraOpenRecording exact,
                                              VeloraIncompetech exactCreator, int[] completed) {
         final boolean jamendoConfigured = JamendoSource.isConfigured();
-        final int expected = 5 + (jamendoConfigured ? 1 : 0)
+        final int expected = 6 + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
@@ -5256,6 +5258,8 @@ public final class MainActivity extends ComponentActivity {
                 () -> MusicCatalogRepository.searchCcMixter(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchAudius(providerQuery));
         if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchJamendo(providerQuery));
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);

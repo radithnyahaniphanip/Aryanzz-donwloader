@@ -12,7 +12,7 @@ final class OpenverseMusicContract {
     static boolean isOpenCatalogSource(String source) {
         return "openverse".equals(source) || "wikimedia_commons".equals(source)
                 || "internet_archive".equals(source) || "ccmixter".equals(source)
-                || "funkwhale".equals(source) || "jamendo".equals(source);
+                || "funkwhale".equals(source) || "jamendo".equals(source) || "audius".equals(source);
     }
 
     /** Only an explicit canonical per-recording license can qualify an online result. */

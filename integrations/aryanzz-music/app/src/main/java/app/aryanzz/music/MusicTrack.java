@@ -59,7 +59,7 @@ public final class MusicTrack {
     public String playableUrl() {
         if ("audius".equals(source)) {
             return "https://api.audius.co/v1/tracks/" + Uri.encode(id)
-                    + "/stream?app_name=Auralys";
+                    + "/stream?app_name=" + (BuildConfig.VELORA_STANDALONE ? "Velora" : "Auralys");
         }
         // Non-Audius tracks are playable only when their source supplies a direct media URL.
         // MainActivity validates the source type and URL scheme before passing it to Media3.

@@ -30,7 +30,7 @@ public final class OpenverseSourceTest {
         assertTrue(OpenverseMusicContract.isOpenCatalogSource("ccmixter"));
         assertTrue(OpenverseMusicContract.isOpenCatalogSource("funkwhale"));
         assertTrue(OpenverseMusicContract.isOpenCatalogSource("jamendo"));
-        assertFalse(OpenverseMusicContract.isOpenCatalogSource("audius"));
+        assertTrue(OpenverseMusicContract.isOpenCatalogSource("audius"));
         assertFalse(OpenverseMusicContract.isOpenCatalogSource("apple_catalog"));
         assertFalse(OpenverseMusicContract.isOpenCatalogSource(null));
         assertEquals(0L, OpenverseMusicContract.durationMs(Double.POSITIVE_INFINITY));
