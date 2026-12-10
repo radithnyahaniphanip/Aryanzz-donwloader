@@ -70,7 +70,7 @@ try{
    const probe=JSON.parse(execFileSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",path],{encoding:"utf8"}));
    assert.match(probe.format.format_name,expected==="mp4"?/mp4/:/webm/);
    assert.equal(probe.streams.length,1,"Only one silent video stream");
-   const video=probe.streams[0];assert.equal(video.codec_type,"video");assert.equal(video.width,720);assert.equal(video.height,405);
+   const video=probe.streams[0];assert.equal(video.codec_type,"video");assert.equal(video.width,768);assert.equal(video.height,432);
    const duration=Number(probe.format.duration);
    if(Number.isFinite(duration))assert.ok(duration>=2.5&&duration<4.7,"Unexpected duration "+duration);
    const decode=execFileSync("ffmpeg",["-v","error","-xerror","-i",path,"-map","0:v:0","-f","framemd5","-"],{encoding:"utf8"});

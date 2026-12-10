@@ -7,7 +7,8 @@ const cities = Object.freeze([
  ["Seoul",37.57,126.98],["Sydney",-33.87,151.21],["Honolulu",21.31,-157.86],
  ["Dubai",25.20,55.27],["London",51.51,-0.13],["New York",40.71,-74.01]
 ]);
-const W=720,H=405,DURATION=3000,MAX_BYTES=12*1024*1024;
+// 16:9 with even dimensions: AVC encoders may crop an odd frame size.
+const W=768,H=432,DURATION=3000,MAX_BYTES=12*1024*1024;
 const formats = [
  ["video/mp4;codecs=avc1.42001f","mp4","MP4"],
  ["video/mp4","mp4","MP4"],
