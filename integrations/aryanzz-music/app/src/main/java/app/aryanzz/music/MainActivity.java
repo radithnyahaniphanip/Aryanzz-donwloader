@@ -345,6 +345,7 @@ public final class MainActivity extends ComponentActivity {
             updateMiniPlayer();
             updateNowPlayButton();
             updatePlaybackAnimations();
+            if (nowSeek instanceof VeloraProgressSeekBar) updateNowPlayingProgress();
             if (isPlaying) {
                 if (currentTrack != null && (history.isEmpty()
                         || !history.get(0).key().equals(currentTrack.key()))) {
@@ -3741,7 +3742,8 @@ public final class MainActivity extends ComponentActivity {
         }
         // Source and license details remain available from the Info action, not in the player chrome.
 
-        nowSeek = new SeekBar(this);
+        nowSeek = BuildConfig.VELORA_STANDALONE
+                ? new VeloraProgressSeekBar(this, accentColor) : new SeekBar(this);
         if (BuildConfig.VELORA_STANDALONE) nowSeek.setContentDescription("Posisi putar");
         nowSeek.setMax(1000);
         nowSeek.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
@@ -5567,6 +5569,10 @@ public final class MainActivity extends ComponentActivity {
         long position = controller.getCurrentPosition();
         if (BuildConfig.VELORA_STANDALONE) {
             boolean known = duration > 0 && duration != C.TIME_UNSET;
+            if (nowSeek instanceof VeloraProgressSeekBar) {
+                ((VeloraProgressSeekBar) nowSeek).setMotionActive(known && controller.isPlaying()
+                        && veloraMotionEnabled());
+            }
             int progress = known ? (int) Math.max(0, Math.min(1000, position * 1000L / duration)) : 0;
             if (nowSeek.getProgress() != progress) {
                 updatingSeek = true;

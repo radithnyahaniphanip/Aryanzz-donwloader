@@ -1,0 +1,55 @@
+name: Velora playback progress motion Android QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  velora-progress-motion:
+    if: github.head_ref == 'qa/velora-motion-line-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.12.1
+      - name: Build and unit-test exact standalone APK and instrumentation
+        working-directory: integrations/aryanzz-music
+        run: |
+          cat > "$RUNNER_TEMP/velora-progress-motion.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraProgressMotionInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-progress-motion.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify actual compact player sweep, pause, touch and reduced motion
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1600 && adb shell wm density 320
+            && adb shell settings put global animator_duration_scale 1
+            && adb shell settings put global transition_animation_scale 1
+            && adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraProgressMotionInstrumentation | tee "$RUNNER_TEMP/progress-motion.txt"
+            && grep -F "PASS Velora playback progress motion:" "$RUNNER_TEMP/progress-motion.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/progress-motion.txt"'
