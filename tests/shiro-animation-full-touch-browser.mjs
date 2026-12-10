@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
@@ -6,11 +7,12 @@ import { chromium } from "playwright";
 
 const read = name => readFile(new URL("../" + name, import.meta.url), "utf8");
 const html = await read("public/index.html");
-const traffic = [], stream = [];
+const traffic = [], stream = [], writes = [];
 const firstThread = "11111111-1111-1111-1111-111111111111";
 const replyPlan = (duration, mode = "4d") => JSON.stringify({ mode, shape:"square", color:"#a08fed", motion:"slide", direction:"left", duration });
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, "http://localhost").pathname;
+  if(req.method==="POST" && !["/api/auth/guest/bootstrap"].includes(path))writes.push(path);
   const json = body => { res.writeHead(200, { "content-type":"application/json" }); res.end(JSON.stringify({ ok:true, ...body })); };
   if (path === "/") {
     res.writeHead(200, { "content-type":"text/html; charset=utf-8" });
@@ -49,7 +51,7 @@ const server = createServer(async (req, res) => {
 });
 await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
 const origin = "http://127.0.0.1:" + server.address().port;
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.SHIRO_CHROME_CHANNEL ? {channel:process.env.SHIRO_CHROME_CHANNEL} : {});
 try {
   const p = await browser.newPage({ viewport:{width:393,height:852}, isMobile:true, hasTouch:true, reducedMotion:"reduce" });
   const errors = [], offOrigin = [];
@@ -113,6 +115,69 @@ try {
     await activate(close,"close " + n);
     await dialog.waitFor({state:"hidden"});
   };
+
+  // Send the user's exact example through the full composer on a non-member fixture.
+  const exact = "buatkan animasi 2D dong";
+  await composer.fill(exact);
+  assert.match(await p.locator("#aryAiCost").textContent(),/0 Credits · animasi lokal/);
+  await send();
+  await dialog.waitFor();
+  assert.equal(await dialog.getByRole("textbox",{name:"Ide animasi"}).inputValue(),exact);
+  assert.ok(await dialog.locator("canvas").isVisible());
+  assert.equal(await p.locator("#aryAiMessages").getByText(exact,{exact:true}).count(),1);
+  assert.equal(await p.locator("#aryAiMessages").getByText(/membership/i).count(),0);
+  assert.deepEqual(writes,[]);
+  await dialog.getByRole("textbox",{name:"Ide animasi"}).fill("2D bintang biru meluncur 2 detik");
+  await activate(dialog.getByRole("button",{name:"Buat pratinjau"}),"draw local preview");
+  const mp4 = dialog.getByRole("button",{name:"Buat file MP4"});
+  if(process.env.SHIRO_REQUIRE_MP4){
+   await p.evaluate(()=>{
+    const Native=window.MediaRecorder;
+    window.MediaRecorder=class extends Native{
+     constructor(stream,options){
+      super(stream,options);
+      const seen=window.shTestRecorder={requested:options.mimeType,afterConstructor:this.mimeType,chunks:[]};
+      this.addEventListener("start",()=>seen.afterStart=this.mimeType);
+      this.addEventListener("dataavailable",async e=>seen.chunks.push([e.data.size,e.data.type,[...new Uint8Array(await e.data.slice(0,64).arrayBuffer())]]));
+      this.addEventListener("error",e=>seen.error=e.error?.message);
+      this.addEventListener("stop",()=>seen.afterStop=this.mimeType);
+     }
+    };
+   });
+   await activate(mp4,"start true MP4 export");
+   const link=dialog.getByRole("link",{name:"Unduh MP4"});
+   try{await link.waitFor({timeout:11000});}catch(error){
+    console.error("MP4 fixture diagnostic",await dialog.locator("[data-export-status]").textContent(),await dialog.evaluate(d=>({open:d.open,visibility:document.visibilityState,actual:window.shTestRecorder||null})));
+    throw error;
+   }
+   const received=p.waitForEvent("download");
+   await activate(link,"download true MP4");
+   const transfer=await received;
+   assert.equal(transfer.suggestedFilename(),"Animasi-Shiro.mp4");
+   const path=await transfer.path();
+   const probe=JSON.parse(execFileSync("ffprobe",["-v","error","-count_frames","-show_streams","-show_format","-of","json",path],{encoding:"utf8"}));
+   assert.match(probe.format.format_name,/\bmp4\b/);
+   assert.equal(probe.streams.length,1);
+   assert.equal(probe.streams[0].codec_name,"h264");
+   assert.deepEqual([probe.streams[0].width,probe.streams[0].height],[480,270]);
+   assert.ok(Number(probe.streams[0].nb_read_frames)>10);
+   assert.ok(Number(probe.format.duration)>1.4&&Number(probe.format.duration)<3);
+   const frames=execFileSync("ffmpeg",["-v","error","-i",path,"-an","-f","framemd5","-"],{encoding:"utf8"});
+   assert.ok(new Set(frames.split("\n").filter(l=>/^\d/.test(l)).map(l=>l.split(",").at(-1).trim())).size>8);
+   console.log("PASS real mobile UI MP4: 480×270 silent H.264, changed FFmpeg-decoded frames, duration",probe.format.duration);
+  }
+  await p.evaluate(()=>{
+   const native=window.MediaRecorder.isTypeSupported.bind(window.MediaRecorder);
+   window.MediaRecorder.isTypeSupported=type=>!type.startsWith("video/mp4")&&native(type);
+  });
+  await activate(dialog.getByRole("button",{name:"Buat pratinjau"}),"check WebM fallback");
+  assert.equal(await mp4.count(),0);
+  assert.ok(await dialog.getByRole("button",{name:"Buat file WebM"}).isVisible());
+  assert.deepEqual(writes,[]);
+  assert.equal(await p.evaluate(()=>window.ARYANZZShiroMotionBridge.localPromptMode("buatkan video animasi 2D sinematik dengan audio")),"");
+  assert.equal(await p.evaluate(()=>window.ARYANZZShiroMotionBridge.localPromptMode("bagaimana cara buat animasi 2D?")),"");
+  await activate(dialog.getByRole("button",{name:"Tutup Studio Animasi"}),"close direct local result");
+  await dialog.waitFor({state:"hidden"});
 
   await stage("4D Klip pertama");
   assert.equal(traffic.length,0);
