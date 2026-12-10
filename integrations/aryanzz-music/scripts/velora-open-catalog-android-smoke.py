@@ -72,6 +72,7 @@ MANUAL_LABEL = ("Openverse" if CASE in ("link-samba-openverse", "link-commons-op
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
+BROWSE_ONLINE = os.environ.get("VELORA_QA_BROWSE_ONLINE") == "true"
 INLINE_FILTER = FIRST_RUN or os.environ.get("VELORA_QA_INLINE_FILTER") == "true"
 
 def adb(*args, payload=None, timeout=25):
@@ -153,8 +154,12 @@ def check_playing():
     raise AssertionError("Exact authorized recording had no advancing app MediaSession playback")
 
 adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
-if FIRST_RUN:
+if FIRST_RUN or BROWSE_ONLINE:
     assert b"Success" in adb("shell", "pm", "clear", APP), "Clean-install state not reset"
+if BROWSE_ONLINE:
+    adb("shell", "wm", "size", "720x1600")
+    adb("shell", "wm", "density", "320")
+    assert b"720x1600" in adb("shell", "wm", "size") and b"320" in adb("shell", "wm", "density")
 adb("shell", "am", "force-stop", APP)
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 if FIRST_RUN:
@@ -193,6 +198,43 @@ else:
                 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
+if BROWSE_ONLINE:
+    assert not any(n.get("content-desc", "").startswith("Lagu:") for n in search_tree.iter("node"))
+    browse, _ = by("content-desc", "Jelajahi online")
+    try:
+        adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+        adb("shell", "svc", "wifi", "disable")
+        adb("shell", "svc", "data", "disable")
+        time.sleep(2)
+        tap(browse)
+        _, offline = find(lambda n: n.get("text") ==
+                          "Belum ada rekaman yang bisa diputar. Periksa koneksi lalu coba lagi.",
+                          "honest offline browse without playable rows", timeout=55)
+        assert not any(n.get("content-desc", "").startswith("Lagu:") for n in offline.iter("node"))
+    finally:
+        adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+        adb("shell", "svc", "wifi", "enable")
+        adb("shell", "svc", "data", "enable")
+    time.sleep(5)
+    tap(by("content-desc", "Coba lagi jelajah online")[0])
+    _, loaded = by("text", "Gratis · tanpa akun")
+    expected_titles = ("Gending Lir-Ilir", "AcousticShuffle", "Musik Pengiring Tari Baksa Kembang")
+    for label in expected_titles:
+        find(lambda n: n.get("content-desc", "").startswith(f"Lagu: {label} ·")
+             and " · Lisensi: CC " in n.get("content-desc", ""), label + " playable with license", timeout=65)
+    item, online = find(lambda n: n.get("content-desc", "") ==
+                        f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}",
+                        "full exact recording without entering title", timeout=20)
+    in_app = [n for n in online.iter("node") if n.get("package") == APP]
+    assert not any(n.get("text") in ("Masuk", "Login", "Daftar")
+                   or "Samba par ici" in n.get("content-desc", "")
+                   or "Gamelan angka 1 Kraton Ngayogyakarta" in n.get("content-desc", "")
+                   for n in in_app)
+    adb("logcat", "-c")
+    tap(item)
+    check_playing()
+    print("PASS Velora online browse: offline honest; verified full recording played without account at 360dp", flush=True)
+    raise SystemExit(0)
 if QUIET:
     mic, tree = by("content-desc", "Kenali lagu menggunakan mikrofon")
     assert mic.get("class") == "android.widget.ImageButton", "The microphone must be an icon button"

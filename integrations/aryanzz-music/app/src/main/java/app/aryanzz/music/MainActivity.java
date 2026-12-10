@@ -225,6 +225,13 @@ public final class MainActivity extends ComponentActivity {
     private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
     private String veloraServiceLinkStatus = "";
     private boolean veloraSourceFailed;
+    private boolean veloraOnlineBrowse;
+    private int veloraOnlineBrowsePending;
+    private final List<MusicTrack> veloraOnlineBrowseRows = new ArrayList<>();
+    private static final VeloraOpenRecording[] VELORA_BROWSE_RECORDINGS = {
+            VeloraOpenRecording.GENDING_LIR_ILIR, VeloraOpenRecording.ACOUSTIC_SHUFFLE,
+            VeloraOpenRecording.BAKSA_KEMBANG
+    };
     private boolean recommendationsLoading = false;
     private boolean musicUpdateCheckPending = false;
     private String recommendationArtistSeed = "";
@@ -1571,7 +1578,10 @@ public final class MainActivity extends ComponentActivity {
             else {
                 cancelSearchTasks();
                 searchLoading = false;
-                if (BuildConfig.VELORA_STANDALONE) resetVeloraSearchAvailability();
+                if (BuildConfig.VELORA_STANDALONE) {
+                    resetVeloraSearchAvailability();
+                    clearVeloraOnlineBrowse();
+                }
                 searchResults.clear();
                 collectionResults.clear();
                 selectedCollectionTitle = "";
@@ -1613,6 +1623,10 @@ public final class MainActivity extends ComponentActivity {
 
         if (!compactSearch) addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
+            if (compactSearch) {
+                addVeloraOnlineBrowse(view);
+                if (veloraOnlineBrowse) return view;
+            }
             if (!searchHistory.isEmpty()) {
                 addSection(view, "Pencarian terakhir", "Hapus", this::clearSearchHistory);
                 HorizontalScrollView recentSearchScroll = new HorizontalScrollView(this);
@@ -1708,6 +1722,107 @@ public final class MainActivity extends ComponentActivity {
         return view;
     }
 
+    private void addVeloraOnlineBrowse(LinearLayout target) {
+        if (!veloraOnlineBrowse) {
+            TextView open = pill("Jelajahi online  ›", PANEL, TEXT);
+            open.setContentDescription("Jelajahi online");
+            open.setOnClickListener(v -> startVeloraOnlineBrowse());
+            addVeloraBrowseAction(target, open);
+            return;
+        }
+
+        TextView back = pill("← Kembali ke Cari", PANEL, TEXT);
+        back.setContentDescription("Kembali ke Cari");
+        back.setOnClickListener(v -> {
+            cancelSearchTasks();
+            clearVeloraOnlineBrowse();
+            showPage("search");
+        });
+        addVeloraBrowseAction(target, back);
+        addSection(target, "Rekaman terbuka", "", null);
+        target.addView(text("Gratis · tanpa akun", 12, MUTED, false));
+        if (!veloraOnlineBrowseRows.isEmpty()) {
+            addTrackRows(target, veloraOnlineBrowseRows, veloraOnlineBrowseRows.size());
+        }
+        if (veloraOnlineBrowsePending > 0) {
+            target.addView(emptyCard("Memeriksa rekaman yang bisa diputar…"));
+        } else if (veloraOnlineBrowseRows.isEmpty()) {
+            target.addView(emptyCard("Belum ada rekaman yang bisa diputar. Periksa koneksi lalu coba lagi."));
+            TextView retry = pill("Coba lagi", PANEL, TEXT);
+            retry.setContentDescription("Coba lagi jelajah online");
+            retry.setOnClickListener(v -> startVeloraOnlineBrowse());
+            addVeloraBrowseAction(target, retry);
+        }
+    }
+
+    private void addVeloraBrowseAction(LinearLayout target, TextView button) {
+        button.setBackground(outlined(PANEL, LINE, 16));
+        button.setFocusable(true);
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(48));
+        size.setMargins(0, 0, 0, dp(9));
+        target.addView(button, size);
+        installPressFeedback(button);
+    }
+
+    private void clearVeloraOnlineBrowse() {
+        veloraOnlineBrowse = false;
+        veloraOnlineBrowsePending = 0;
+        veloraOnlineBrowseRows.clear();
+    }
+
+    private void startVeloraOnlineBrowse() {
+        if (!BuildConfig.VELORA_STANDALONE || activityDestroyed || searchIo.isShutdown()) return;
+        cancelSearchTasks();
+        clearVeloraOnlineBrowse();
+        searchLoading = false;
+        searchQuery = "";
+        searchScope = "all";
+        openverseSourceFilter = "";
+        veloraOnlineBrowse = true;
+        veloraOnlineBrowsePending = VELORA_BROWSE_RECORDINGS.length;
+        int generation = searchGeneration;
+        showPage("search");
+        // This runs only after an explicit tap. Do not show titles as results
+        // until the exact identity, open license and original audio are checked.
+        for (VeloraOpenRecording recording : VELORA_BROWSE_RECORDINGS) {
+            searchTasks.add(searchIo.submit(() -> {
+                List<MusicTrack> verified = Collections.emptyList();
+                try {
+                    List<MusicTrack> candidate = new ArrayList<>(recording.load());
+                    candidate.removeIf(track -> !isVeloraAuthorizedSearchAudio(track));
+                    verified = MusicAudioUrlVerifier.filterVerified(candidate);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    return;
+                } catch (Exception error) {
+                    Log.w(TAG, "Open recording temporarily unavailable.", error);
+                }
+                if (!Thread.currentThread().isInterrupted()) {
+                    final List<MusicTrack> found = verified;
+                    main.post(() -> publishVeloraOnlineBrowse(generation, found));
+                }
+            }));
+        }
+    }
+
+    private void publishVeloraOnlineBrowse(int generation, List<MusicTrack> verified) {
+        if (!veloraOnlineBrowse || generation != searchGeneration
+                || activityDestroyed || isFinishing() || isDestroyed()) return;
+        for (MusicTrack track : verified) {
+            MusicTrack precise = veloraWithoutUnlicensedCover(track);
+            if (veloraOnlineBrowseRows.stream().noneMatch(row -> row.key().equals(precise.key()))) {
+                veloraOnlineBrowseRows.add(precise);
+                trackIndex.put(precise.key(), precise);
+            }
+        }
+        veloraOnlineBrowseRows.sort((a, b) -> a.title.compareToIgnoreCase(b.title));
+        if (--veloraOnlineBrowsePending <= 0) searchTasks.clear();
+        if ("search".equals(page)) {
+            if (shouldDeferVeloraSearchRender()) veloraSearchRenderDeferred = true;
+            else refreshCurrentPagePreservingScroll();
+        }
+    }
+
     private void addVeloraSearchProgress(LinearLayout target, EditText query, int requestId) {
         LinearLayout progressRow = row();
         progressRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -1786,6 +1901,10 @@ public final class MainActivity extends ComponentActivity {
                 && (VeloraSearchSource.selection(searchScope) != null || VeloraSearchSource.selection(scope) != null);
         boolean switchingLocal = "local".equals(searchScope) != "local".equals(scope);
         searchScope = scope;
+        if (BuildConfig.VELORA_STANDALONE && veloraOnlineBrowse) {
+            cancelSearchTasks();
+            clearVeloraOnlineBrowse();
+        }
         if (BuildConfig.VELORA_STANDALONE && (switchingLocal || switchingProvider) && !searchQuery.isEmpty()) {
             // Entering device-only cancels outstanding provider work; leaving it refreshes remote sources.
             searchAllSources(searchQuery);
@@ -3963,7 +4082,7 @@ public final class MainActivity extends ComponentActivity {
                     ? VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse(searchQuery))
                     : VeloraOpenRecording.optedInMatch(true, searchQuery)) : null;
             boolean showOpenAttribution = compactResult && !track.license.isEmpty()
-                    && ("open".equals(searchScope) || VeloraSearchSource.selection(searchScope) != null
+                    && (veloraOnlineBrowse || "open".equals(searchScope) || VeloraSearchSource.selection(searchScope) != null
                     || (exactCredit != null && exactCredit.matches(track)));
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
                     + track.provider + " · " + track.license;
@@ -4041,6 +4160,14 @@ public final class MainActivity extends ComponentActivity {
         card.setBackground(rounded(PANEL, 15));
         card.addView(text(message, 12, MUTED, false));
         return card;
+    }
+
+    private MusicTrack veloraWithoutUnlicensedCover(MusicTrack track) {
+        if (track.artworkUrl.isEmpty()) return track;
+        // A recording's audio license does not separately license a remote cover.
+        return new MusicTrack(track.id, track.title, track.artist, track.album, "",
+                track.streamUrl, track.source, track.sourceUrl, track.durationMs,
+                track.downloadable, track.provider, track.license, track.licenseUrl, track.attribution);
     }
 
     private boolean isVeloraAuthorizedSearchAudio(MusicTrack track) {
@@ -4429,6 +4556,7 @@ public final class MainActivity extends ComponentActivity {
     private void searchAllSources(String query, boolean discoveryMode) {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
+        clearVeloraOnlineBrowse();
         final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
         searchDiscoveryMode = discoveryMode || foundPreset;
         selectedCollectionTitle = "";
@@ -4655,12 +4783,7 @@ public final class MainActivity extends ComponentActivity {
                 for (MusicTrack track : verifiedTracks) {
                     if (track == null) continue;
                     if (!isDisplayableTrack(track)) continue;
-                    if (BuildConfig.VELORA_STANDALONE && !track.artworkUrl.isEmpty()) {
-                        // A recording's audio license does not separately license a remote cover.
-                        track = new MusicTrack(track.id, track.title, track.artist, track.album, "",
-                                track.streamUrl, track.source, track.sourceUrl, track.durationMs,
-                                track.downloadable, track.provider, track.license, track.licenseUrl, track.attribution);
-                    }
+                    if (BuildConfig.VELORA_STANDALONE) track = veloraWithoutUnlicensedCover(track);
                     boolean exists = false;
                     for (MusicTrack current : searchResults) {
                         if (current.key().equals(track.key())) { exists = true; break; }
