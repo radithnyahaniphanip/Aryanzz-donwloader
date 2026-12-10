@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "purpose": "ARYANZZ V2 Full Release ownership map for workspace UI, styles, scripts, and tool modules.",
+  "purpose": "ARYANZZ V2 Full Release ownership map with the Studio V3 shared interface layer for home, tools, navigation and all workspaces.",
   "rules": [
     "Edit only the workspace module that owns the requested page or feature.",
     "Keep CSS selectors rooted under the workspace root; do not add broad body, html, or generic panel overrides to page modules.",
@@ -126,10 +126,11 @@
     "js": [
       "/workspace-layout.js"
     ],
-    "purpose": "Shared responsive shell: desktop/laptop left navigation, compact workspace width, desktop home composition, and responsive platform toolbar.",
+    "purpose": "Shared responsive shell and ARYANZZ Studio V3 design system: mobile and desktop navigation, cohesive visual hierarchy, forms, result cards, and every internal workspace panel.",
     "css": [
       "/desktop-workspace.css",
-      "/arya-ui-overhaul.css"
+      "/arya-ui-overhaul.css",
+      "/arya-v3-studio.css"
     ]
   },
   "featureModules": [
