@@ -11,6 +11,8 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
@@ -109,10 +111,17 @@ public final class WikimediaSource {
         JSONObject pages = queryObject == null ? null : queryObject.optJSONObject("pages");
         if (pages == null) return tracks;
 
+        List<JSONObject> rankedPages = new ArrayList<>();
         Iterator<String> pageIds = pages.keys();
-        while (pageIds.hasNext() && tracks.size() < MAX_CACHED_TRACKS) {
+        while (pageIds.hasNext()) {
             JSONObject page = pages.optJSONObject(pageIds.next());
-            if (page == null) continue;
+            if (page != null) rankedPages.add(page);
+        }
+        // MediaWiki serializes pages as an object, not in the generator's search order.
+        // Honour its one-based rank before any result cap; direct ID lookups omit this field.
+        Collections.sort(rankedPages, Comparator.comparingInt(WikimediaSource::searchRank));
+        for (JSONObject page : rankedPages) {
+            if (tracks.size() >= MAX_CACHED_TRACKS) break;
             JSONArray imageInfo = page.optJSONArray("imageinfo");
             JSONObject info = imageInfo == null ? null : imageInfo.optJSONObject(0);
             if (info == null || (!expectedSha1.isEmpty()
@@ -170,6 +179,11 @@ public final class WikimediaSource {
             ));
         }
         return tracks;
+    }
+
+    private static int searchRank(JSONObject page) {
+        int rank = page.optInt("index", 0);
+        return rank > 0 ? rank : Integer.MAX_VALUE;
     }
 
     private static List<MusicTrack> limitedCopy(List<MusicTrack> tracks, int limit) {
