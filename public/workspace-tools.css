@@ -610,3 +610,12 @@
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=convert]{--cover-a:#625244;--cover-b:#2c2937;--cover-ink:#ffd0a0}
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=watermark]{--cover-a:#4a4161;--cover-b:#302234;--cover-ink:#d8c5fc}
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=redact]{--cover-a:#344a58;--cover-b:#183043;--cover-ink:#a8cedb}
+
+/* Local classroom scoreboard */
+.ary-score-controls{display:flex;flex-wrap:wrap;align-items:end;gap:.5rem;margin:.5rem 0}
+.ary-score-controls button{min-height:44px}
+.ary-score-controls label{min-width:0;flex:1 1 7rem}
+.ary-score-teams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.6rem}
+.ary-score-team{min-width:0;margin:0;padding:.55rem;border:1px solid rgba(154,175,205,.35);border-radius:.65rem}
+.ary-score-team .ary-score-value{display:block;font-variant-numeric:tabular-nums;font-size:1.75rem;line-height:1.4;text-align:center}
+.ary-score-team .ary-score-controls button{flex:1 1 2.75rem}
