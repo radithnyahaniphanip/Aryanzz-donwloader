@@ -645,3 +645,13 @@
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=route]{--cover-a:#3b5687;--cover-b:#12223d;--cover-ink:#b4d7fc}
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=transition]{--cover-a:#4c4275;--cover-b:#1e223b;--cover-ink:#c9bcff}
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=alpha]{--cover-a:#3f5268;--cover-b:#1f2e43;--cover-ink:#c0dbfe}
+
+#toolsArea #allTools .ary-catalog-search-field{position:relative;min-width:0}
+#toolsArea #allTools .ary-catalog-search-field input{padding-inline-end:2.45rem!important}
+#toolsArea #allTools .ary-catalog-search-clear{
+ position:absolute;inset:0 0 0 auto;inline-size:2.45rem;min-width:0;height:100%;
+ border:0;background:none;color:#ffdfc5;font:inherit;font-size:1.25rem;cursor:pointer;
+}
+#toolsArea #allTools .ary-catalog-search-clear[hidden]{display:none!important}
+#toolsArea #allTools .ary-catalog-search-clear:focus-visible{outline:2px solid #ffad63;outline-offset:-3px;border-radius:.5rem}
+#toolsArea #allTools .ary-catalog-search-field input::-webkit-search-cancel-button{appearance:none}
