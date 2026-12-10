@@ -3,7 +3,9 @@ const fs = require("node:fs"), path = require("node:path");
 const m = { exports: {} };
 const read = name => fs.readFileSync(path.join(__dirname, "../public", name), "utf8");
 new Function("module", "exports", read("vendor/ary-native-pdf/pdf-lib-1.17.1.min.js"))(m, m.exports);
-const lib = m.exports, engine = require("../public/ary-native-pass-photo.js");
+const lib = m.exports;
+require("../public/ary-native-pass-photo.js");
+const engine = globalThis.ARYNativePassPhoto;
 (async () => {
   assert.equal(engine.supports("pas-foto"), true);
   assert.equal(engine.supports("foto-produk"), false);
