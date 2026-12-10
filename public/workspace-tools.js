@@ -628,7 +628,75 @@ function build(){
   });
   form.append(run,download,out,back);work.replaceChildren(title,form);work.hidden=false;file.focus();
  }
- function isReady(item){return !!(localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||native[item.slug]);}
+ function openScoreboard(item){
+  hideWork();
+  const teams=[], history=[];
+  const title=el("h4","",item.title);
+  const note=el("p","muted","Untuk 2–8 tim. Skor minimal 0. Nama dan skor hilang saat alat ditutup atau halaman dimuat ulang.");
+  const controls=el("div","ary-score-controls"), rows=el("div","ary-score-teams");
+  const stepLabel=el("label","","Poin per ketukan");
+  const step=el("select","field");
+  step.setAttribute("aria-label","Poin per ketukan");
+  for(const n of [1,2,5,10]){
+   const choice=el("option","",String(n));choice.value=String(n);step.append(choice);
+  }
+  step.value="1";stepLabel.append(step);
+  const status=el("p","muted");status.setAttribute("role","status");status.setAttribute("aria-atomic","true");
+  const button=(label,onClick)=>{
+   const result=el("button","tag",label);result.type="button";result.addEventListener("click",onClick);return result;
+  };
+  const add=button("Tambah tim",()=>{if(teams.length<8){const team=addTeam();paint();status.textContent=teamName(team)+" ditambahkan.";team.input.focus();}});
+  const undo=button("Urungkan skor",()=>{
+   const prior=history.pop();if(!prior)return;
+   prior.forEach((score,i)=>{teams[i].score=score;});
+   paint();status.textContent="Perubahan skor terakhir diurungkan.";
+  });
+  const reset=button("Nolkan skor",()=>{
+   if(!teams.some(team=>team.score))return;
+   remember();teams.forEach(team=>{team.score=0;});paint();status.textContent="Semua skor kembali ke nol.";
+  });
+  const close=button("Tutup alat",()=>{hideWork();search.focus();});
+  function remember(){
+   history.push(teams.map(team=>team.score));if(history.length>100)history.shift();
+  }
+  function teamName(team){return team.input.value.trim().slice(0,40)||team.fallback;}
+  function points(){const n=Number(step.value);return [1,2,5,10].includes(n)?n:1;}
+  function paint(){
+   const n=points();
+   teams.forEach(({number,score,input,value,plus,minus,fallback})=>{
+    const name=teamName({input,fallback});
+    value.textContent=String(score);
+    value.setAttribute("aria-label","Skor tim "+number+", "+name+": "+score);
+    plus.textContent="+"+n;plus.setAttribute("aria-label","Tambah "+n+" poin untuk tim "+number+", "+name);
+    minus.textContent="−"+n;minus.setAttribute("aria-label","Kurangi hingga "+n+" poin untuk tim "+number+", "+name);
+    plus.disabled=score>=99999;minus.disabled=score===0;
+   });
+   add.disabled=teams.length>=8;undo.disabled=!history.length;reset.disabled=!teams.some(team=>team.score);
+  }
+  function addTeam(){
+   const number=teams.length+1, fallback="Tim "+number;
+   const card=el("fieldset","ary-score-team");
+   const heading=el("legend","",fallback);
+   const nameLabel=el("label","","Nama tim");
+   const input=el("input","field");input.type="text";input.maxLength=40;input.value=fallback;
+   input.setAttribute("aria-label","Nama tim "+number);
+   input.addEventListener("input",paint);nameLabel.append(input);
+   const value=el("strong","ary-score-value","0");
+   const team={number,fallback,input,value,score:0};
+   const adjust=direction=>{
+    const score=Math.max(0,Math.min(99999,team.score+direction*points()));if(score===team.score)return;
+    remember();team.score=score;paint();status.textContent=teamName(team)+": "+score+" poin.";
+   };
+   const actions=el("div","ary-score-controls");
+   team.minus=button("−1",()=>adjust(-1));team.plus=button("+1",()=>adjust(1));
+   actions.append(team.minus,team.plus);
+   card.append(heading,nameLabel,value,actions);rows.append(card);teams.push(team);return team;
+  }
+  addTeam();addTeam();step.addEventListener("change",paint);
+  controls.append(stepLabel,add,undo,reset);
+  work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
+ }
+ function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||native[item.slug]);}
  function openLocal(item,tool){
   hideWork();
   const form=el("form");
@@ -676,6 +744,13 @@ function build(){
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openLocal(item,local));
+     actions.append(button);
+    }
+    if(item.slug==="papan-skor"){
+     const button=el("button","tag","Gunakan di Aryanzz");
+     button.type="button";
+     button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
+     button.addEventListener("click",()=>openScoreboard(item));
      actions.append(button);
     }
     const image=imageTools[item.slug];
