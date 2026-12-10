@@ -346,7 +346,68 @@ function attendanceSummary(input){
   return name+": "+hadir+"/"+total+" hadir ("+(total?convertNumber(hadir*100/total)+"%":"belum ada pertemuan")+")";
  }).join("\n");
 }
+
+const schoolNumber=new Intl.NumberFormat("id-ID",{maximumFractionDigits:2});
+function schoolRows(input,limit){
+ const raw=String(input);
+ if(raw.length>30000)throw Error("Masukan maksimal 30.000 karakter.");
+ const rows=raw.split(/\r\n?|\n/).map((value,index)=>({value:value.trim(),line:index+1})).filter(row=>row.value);
+ if(!rows.length||rows.length>limit)throw Error("Masukkan 1 sampai "+limit+" baris.");
+ return rows;
+}
+function score100(input){
+ const raw=String(input).trim();
+ if(!/^\d+(?:[.,]\d{1,4})?$/.test(raw))return NaN;
+ const number=Number(raw.replace(",","."));
+ return number<=100?number:NaN;
+}
+function gradeRecap(input,minimum){
+ const cutoff=score100(minimum);
+ if(!Number.isFinite(cutoff))throw Error("Nilai ketuntasan harus 0 sampai 100.");
+ const rows=schoolRows(input,300);
+ const seen=new Set();
+ const scores=rows.map(({value,line})=>{
+  const cells=value.split(";").map(s=>s.trim());
+  const [name,...columns]=cells;
+  if(!name||name.length>80||!columns.length||columns.length>20)throw Error("Baris "+line+": isi nama dan 1–20 nilai, dipisahkan titik koma.");
+  const identity=name.normalize("NFKC").toLocaleLowerCase("id-ID");
+  if(seen.has(identity))throw Error("Baris "+line+": gunakan nama atau kode siswa yang berbeda.");
+  seen.add(identity);
+  const numbers=columns.filter(s=>s!=="-").map(score100);
+  if(numbers.some(n=>!Number.isFinite(n)))throw Error("Baris "+line+": nilai harus 0 sampai 100; gunakan - jika belum ada.");
+  const sum=numbers.reduce((total,value)=>total+Math.round(value*10000),0);
+  const mean=numbers.length?sum/numbers.length/10000:null;
+  return {name,mean,passed:numbers.length>0&&sum>=Math.round(cutoff*10000)*numbers.length,missing:columns.length-numbers.length};
+ });
+ const assessed=scores.filter(({mean})=>mean!==null);
+ const complete=assessed.filter(({passed})=>passed);
+ const summary=assessed.length?"Rata-rata kelas: "+schoolNumber.format(assessed.reduce((sum,{mean})=>sum+mean,0)/assessed.length)
+  +" · Tuntas: "+complete.length+"/"+assessed.length:"Belum ada nilai untuk dihitung.";
+ return [summary,...scores.map(({name,mean,passed,missing})=>name+": "+(mean===null?"belum dinilai":
+  schoolNumber.format(mean)+" ("+(passed?"tuntas":"belum tuntas")+")")+(missing?" · "+missing+" nilai kosong":""))].join("\n");
+}
+function itemAnalysis(rawKey,input){
+ const parse=value=>value.toUpperCase().replace(/[\s,;]+/g,"");
+ const key=parse(String(rawKey));
+ if(!/^[A-E]{1,60}$/.test(key))throw Error("Isi 1–60 kunci jawaban (A sampai E).");
+ const rows=schoolRows(input,300);
+ const tallies=Array.from(key,()=>Object.fromEntries(Array.from("ABCDE-",letter=>[letter,0])));
+ for(const {value,line} of rows){
+  const answers=parse(value);
+  if(!/^[A-E-]+$/.test(answers)||answers.length!==key.length)
+   throw Error("Baris jawaban "+line+": isi tepat "+key.length+" pilihan A–E atau - untuk kosong.");
+  for(let i=0;i<key.length;i++)tallies[i][answers[i]]++;
+ }
+ const n=rows.length, fmt=schoolNumber.format.bind(schoolNumber);
+ return [n+" peserta · "+key.length+" soal. Persentase benar dihitung dari semua peserta, termasuk yang tidak menjawab.",
+  ...tallies.map((counts,i)=>(i+1)+". Kunci "+key[i]+" · Benar "+counts[key[i]]+"/"+n+" ("+fmt(100*counts[key[i]]/n)+
+  "%) · "+Array.from("ABCDE",letter=>letter+": "+counts[letter]).join(" · ")+" · Kosong: "+counts["-"])].join("\n");
+}
+
 const localTools=Object.freeze({
+ "rekap-nilai":{fields:[["Satu siswa per baris: nama atau kode;nilai;nilai (gunakan - jika kosong)",null,"textarea"],["Nilai ketuntasan (0–100)"]],note:"Setiap nilai berbobot sama. Nilai kosong tidak dihitung. Masukan diproses di browser ini tanpa unggahan.",run:([r,m])=>gradeRecap(r,m)},
+ "analisis-soal":{fields:[["Kunci jawaban (contoh: A B C)",null,"textarea"],["Satu peserta per baris (contoh: A - C, tanda - berarti kosong)",null,"textarea"]],note:"Masukkan jawaban tanpa nama. Hasil adalah ringkasan kelas ini, bukan penilaian mutu soal.",run:([key,r])=>itemAnalysis(key,r)},
+
  "konverter-satuan":{fields:[["Nilai awal"],["Satuan awal",Object.keys(measures)],["Satuan hasil",Object.keys(measures)]],run:([v,a,b])=>convertUnit(v,a,b)},
  "pengacak-kelompok":{fields:[["Nama siswa (satu per baris)",null,"textarea"],["Jumlah kelompok"]],run:([n,g])=>localShuffle(n,g)},
  "bandingkan-teks":{fields:[["Teks awal",null,"textarea"],["Teks baru",null,"textarea"]],run:([a,b])=>compareLines(a,b)},
@@ -483,7 +544,7 @@ function build(){
    try{out.textContent=tool.run(fields.map(field=>field.value));}
    catch(error){out.textContent=error instanceof Error?error.message:"Masukan tidak dapat dihitung.";}
   });
-  form.append(run,out,back);work.replaceChildren(title,form);work.hidden=false;fields[0].focus();
+  form.append(run,out,back);work.replaceChildren(title,...(tool.note?[el("p","muted",tool.note)]:[]),form);work.hidden=false;fields[0].focus();
  }
  const close=el("button","tag","Tutup katalog");close.type="button";
  close.addEventListener("click",()=>{hideWork();box.hidden=true;entry.setAttribute("aria-expanded","false");entry.focus();});
