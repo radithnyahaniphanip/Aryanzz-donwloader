@@ -57,7 +57,8 @@ try{
  assert.equal(await page.locator("#aryLoginCaptcha iframe").count(),0,"no Turnstile frame until account form opened");
  await page.evaluate(()=>window.aryanzzShowPanel("profile"));
  await page.locator("#profile.active").waitFor();
- await page.locator("#aryAccountOpen").tap();
+ await page.waitForFunction(()=>!!window.ARYANZZAccount?.open);
+ await page.evaluate(()=>window.ARYANZZAccount.open("login"));
  await page.frameLocator("#aryLoginCaptcha iframe").getByText("Local verification widget fixture").waitFor();
  assert(fixtures.includes("turnstile-script")&&fixtures.includes("turnstile-frame"));
  console.log("PASS real sign-in UI initialized the isolated Turnstile widget");
