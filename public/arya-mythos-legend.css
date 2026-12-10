@@ -59,7 +59,8 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
    --arya-tools-enter:aryaToolsLegends;--arya-tools-duration:.52s;
  }
  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active:is([data-arya-tools-motion="mythos"],[data-arya-tools-motion="legends"]) :is(.v674-tools-orb,.v674-tool-grid>.tool:nth-child(-n+4)){
-   animation:var(--arya-tools-enter) var(--arya-tools-duration) cubic-bezier(.22,.68,.22,1) 1 backwards;
+   /* Override the legacy guide tile’s !important entrance inside this preset only. */
+   animation:var(--arya-tools-enter) var(--arya-tools-duration) cubic-bezier(.22,.68,.22,1) 1 backwards!important;
  }
 }
 @keyframes aryaSurfaceEnter{from{opacity:.6;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
