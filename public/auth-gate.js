@@ -264,6 +264,7 @@
     const shellScrollBox = gate?.querySelector(".ary-auth-shell");
     if (mainScrollBox) mainScrollBox.scrollTop = 0;
     if (shellScrollBox) shellScrollBox.scrollTop = 0;
+    if(value==="register")void ensureAssignedId();
   }
   async function post(path, data) {
     const response = await fetch(path, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(data) });
@@ -328,15 +329,36 @@
     paint();
     if(remaining>0)otpResendInterval=setInterval(()=>{remaining--;paint();if(remaining<=0){clearInterval(otpResendInterval);otpResendInterval=null;}},1000);
   }
+  let registrationGuestRequest=null;
+  function restoreRegistrationGuest(){
+    if(!registrationGuestRequest){
+      registrationGuestRequest=Promise.resolve().then(()=>window.ARYANZZGuestAccess?.restoreGuest?.())
+        .finally(()=>{registrationGuestRequest=null;});
+    }
+    return registrationGuestRequest;
+  }
+  function recoverExistingRegistration(error){
+    if(!["ACCOUNT_LOGIN_REQUIRED","ACCOUNT_ALREADY_ACTIVATED","NOT_A_GUEST","PRIMARY_DEVICE_ACCOUNT"].includes(error?.code))return false;
+    // This response says the device already has an account, not which ID
+    // owns it. Do not prefill from a cached or local-only guest identity.
+    if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"){
+      for(const id of ["aryRegAssignedId","aryRegPassword","aryRegPasswordConfirm"]){
+        const input=$(id);if(input)input.value="";
+      }
+      mode("login");
+      say("Perangkat ini sudah terhubung ke akun ARYANZZ. Masuk dengan ID dan password akunmu, atau pilih Lupa password?");
+    }
+    return true;
+  }
   async function ensureAssignedId(){
     if(selectedRegisterMethod()==="email")return;
     const input=$("aryRegAssignedId");
-    if(!input||/^ARY-[A-Z0-9]{10}$/.test(input.value))return;
+    if(!input)return;
     try{
-      const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
-      if(guest?.ok&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user?.id||"")))
+      const guest=await restoreRegistrationGuest();
+      if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"&&guest?.ok&&guest.user?.role==="guest"&&/^ARY-[A-Z0-9]{10}$/.test(String(guest.user?.id||"")))
         input.value=String(guest.user.id);
-    }catch{}
+    }catch(error){recoverExistingRegistration(error);}
   }
   async function register(event){
     event.preventDefault();
@@ -351,9 +373,13 @@
     if(password!==confirm)return say("Konfirmasi password belum sama.",true);
     registrationPending=true;syncRegistrationMode();
     try{
-      const guest=await window.ARYANZZGuestAccess?.restoreGuest?.();
+      const guest=await restoreRegistrationGuest();
+      if(gate?.hidden||gate?.dataset.authStep!=="aryRegisterForm")return;
+      if(guest?.ok&&guest.user?.role&&guest.user.role!=="guest"){
+        recoverExistingRegistration({code:"ACCOUNT_ALREADY_ACTIVATED"});return;
+      }
       if(!guest?.ok||guest.user?.role!=="guest")
-        throw new Error("Sesi ID pengunjung belum siap atau ID sudah aktif. Muat ulang, atau Masuk menggunakan akun lama.");
+        return say("ID pengunjung belum siap. Pastikan koneksi aktif, lalu coba daftar kembali.",true);
       if($("aryRegAssignedId"))$("aryRegAssignedId").value=String(guest.user.id||"");
       const result=await post("/api/auth/guest/claim",{
         fullName,password,passwordConfirm:confirm,deviceHash:await currentDeviceHash()
@@ -362,10 +388,11 @@
       $("aryRegPassword").value="";$("aryRegPasswordConfirm").value="";
       say(result.message||"Akun aktif tanpa OTP. Simpan ID ARYANZZ dan password untuk login.");
     }catch(error){
-      if(["ACCOUNT_ALREADY_ACTIVATED","NOT_A_GUEST","PRIMARY_DEVICE_ACCOUNT"].includes(error.code)){
-        mode("login");return say("Akun di perangkat ini sudah aktif. Silakan masuk dengan ID ARYANZZ dan password.",true);
+      if(recoverExistingRegistration(error))return;
+      if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"){
+        const category=error.code||"UNKNOWN";
+        say(category==="UNKNOWN"?"Pendaftaran belum tersambung. Periksa koneksi, lalu coba lagi.":"Pendaftaran belum berhasil ("+category+"): "+error.message,true);
       }
-      say("Pendaftaran belum berhasil ("+(error.code||"UNKNOWN")+"): "+error.message,true);
     }finally{registrationPending=false;syncRegistrationMode();}
   }
   async function verifyRegister(event) {
@@ -616,7 +643,6 @@
     window.ARYANZZAccountOpen=true;
     if(gate){gate.style.removeProperty("display");gate.hidden=false;gate.setAttribute("aria-hidden","false");}
     mode(initialMode==="register"?"register":"login");
-    if(initialMode==="register")void ensureAssignedId();
     // Do not autofocus a hidden login field when opening registration on
     // Android: this could reopen the keyboard and obscure the active form.
   }
