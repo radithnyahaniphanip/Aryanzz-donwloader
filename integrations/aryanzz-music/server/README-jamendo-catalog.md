@@ -1,0 +1,15 @@
+# Jamendo catalog candidates for standalone Velora (disabled draft)
+
+This isolated **server-side** read adapter has no HTTP route, Android import, deployment or provider credential. Do not place an operator ID in a public APK, commit, URL returned to the app, analytics or logs. The existing Android Gradle configuration can emit the older Jamendo ID into `BuildConfig`; **do not use that path for standalone Velora**. If this is ever approved, keep its separate application ID in a server-side secret, require `VELORA_JAMENDO_CATALOG_ENABLED=1` plus `VELORA_JAMENDO_TERMS_APPROVED=1`, and keep the route disabled until licensed first-party playback has been verified against the operator-authorized service. The terms switch represents a real operator decision, not an automated acceptance.
+
+Adapter behavior:
+- Read mode only: GET official `/v3.0/tracks/`, no user OAuth or accounts, no provider credentials in responses. Use official newest or weekly-popular ordering. `lang=id` / `lang=en` mean returned lyric language, not a national chart or guarantee of local catalog breadth. Unfiltered means all eligible languages, including untagged works; never label it as worldwide coverage.
+- Accept exact positive track and artist IDs, exact Jamendo canonical track-page ID, credited title and artist, and CC BY, BY-SA or CC0 license URLs. Newest uses valid provider release dates; weekly popularity preserves the order of eligible provider records, not a national rank. No user-linked listener data is sent.
+- Accept only identity-bound stream candidates from the documented official storage URL shape, no credentials, downloads, third-party URLs, preview substitution or album art. This release adapter intentionally does not enable download buttons even if the provider offers downloads; the stream and download fields have different meanings. Failure status is sanitized and fail-closed.
+- No candidate may be presented as playable without successful in-app audio verification. Validate the normalized storage URL, streaming terms, redirect/CDN behavior, whole-file vs sample, duplicate identities, rate limits and UI attribution with the approved operator configuration before enabling. Check the operator's permissions and territorial/caching terms for app use; do not assume license metadata alone covers use of the platform service or album art. Don't render third-party charts as native when no authorized candidate is available.
+
+Documentation: [Jamendo app authentication](https://developer.jamendo.com/v3.0/authentication), [Tracks read API](https://developer.jamendo.com/v3.0/tracks), [developer terms entry](https://developer.jamendo.com/v3.0/docs#terms).
+
+During draft validation the public ID documented for read-only testing returned provider status code 11 (application suspended), even on a one-result basic request. No credentials were requested from the operator or persisted for this test. No live tracks or supported language breadth were verified. The local tests are synthetic, not production proof.
+
+Run fixture tests with Node 20+: `node --test integrations/aryanzz-music/server/velora-jamendo-catalog.test.mjs`.
