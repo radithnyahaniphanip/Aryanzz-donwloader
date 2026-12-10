@@ -89,10 +89,39 @@ final class VeloraOpenRecording {
         return INDEX.get(MusicSearchRelevance.normalize(query));
     }
 
+    boolean isWikimedia() { return commonsPageId > 0; }
+
+    static VeloraOpenRecording forServiceLink(VeloraServiceLink link) {
+        if (link == null || link.referenceOnly()) return null;
+        if (link.provider == VeloraServiceLink.Provider.COMMONS) {
+            for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
+                    GAMELAN, BAKSA_KEMBANG, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE}) {
+                if (String.valueOf(recording.commonsPageId).equals(link.id)) return recording;
+            }
+        }
+        if (link.provider == VeloraServiceLink.Provider.JAMENDO
+                && SAMBA.sourceUrl.equals("https://www.jamendo.com/track/" + link.id)) return SAMBA;
+        if (link.provider == VeloraServiceLink.Provider.OPENVERSE && SAMBA.id.equals(link.id)) return SAMBA;
+        return null;
+    }
+
+    static boolean isCuratedTrack(MusicTrack track) {
+        for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
+                GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE}) {
+            if (recording.matches(track)) return true;
+        }
+        return false;
+    }
+
     List<MusicTrack> load() throws Exception {
+        return load(true);
+    }
+
+    List<MusicTrack> load(boolean followRedirects) throws Exception {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         List<MusicTrack> matched = commonsPageId > 0
-                ? WikimediaSource.findByPageId(commonsPageId, commonsSha1) : OpenverseSource.findById(id);
+                ? WikimediaSource.findByPageId(commonsPageId, commonsSha1, followRedirects)
+                : OpenverseSource.findById(id, followRedirects);
         for (MusicTrack t : matched) {
             if (matches(t)) return Collections.singletonList(t);
         }
