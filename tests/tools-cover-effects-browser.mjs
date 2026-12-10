@@ -58,6 +58,10 @@ try{
    assert.ok(layout.scroll<=layout.inner+1,"No document horizontal overflow at "+width+JSON.stringify(layout));
   }
   await page.setViewportSize({width:390,height:844});
+  const heading=await tools.locator(".v674-tools-head").boundingBox();
+  assert.ok(heading&&heading.height<72,"A compact header leaves room for real tool covers: "+JSON.stringify(heading));
+  const kinds=await gallery.locator(".ary-catalog-card:nth-child(-n+4) .ary-tool-cover").evaluateAll(covers=>covers.map(c=>c.dataset.coverKind));
+  assert.equal(new Set(kinds).size,4,"The first four covers communicate distinct operations");
   assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-ready])").count(),0);
   assert.equal(await gallery.locator('a[href^="http"]').count(),0);
   if(process.env.ARYANZZ_TOOLS_PREVIEW_PATH)await page.screenshot({path:process.env.ARYANZZ_TOOLS_PREVIEW_PATH,animations:"disabled"});
