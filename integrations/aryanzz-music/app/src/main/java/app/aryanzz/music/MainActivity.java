@@ -1971,7 +1971,8 @@ public final class MainActivity extends ComponentActivity {
 
         boolean albumDetail = libraryFilter.startsWith("album:");
         boolean artistDetail = libraryFilter.startsWith("artist:");
-        if (albumDetail || artistDetail) {
+        boolean localArtistDetail = isVeloraLocalArtistPage();
+        if (albumDetail || artistDetail || localArtistDetail) {
             TextView back = pill(albumDetail ? "← Kembali ke Album" : "← Kembali ke Artis", PANEL, TEXT);
             back.setBackground(outlined(PANEL, LINE, 15));
             LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(-1, dp(42));
@@ -1981,6 +1982,10 @@ public final class MainActivity extends ComponentActivity {
                 libraryFilter = libraryGroupParentFilter;
                 showPage("library");
             });
+            if (localArtistDetail) {
+                view.addView(serifText(libraryFilter.substring("deviceartist:".length()), 23, TEXT, true));
+                view.addView(text("Lagu di perangkat", 12, MUTED, false));
+            }
         } else {
             HorizontalScrollView filterScroll = new HorizontalScrollView(this);
             filterScroll.setHorizontalScrollBarEnabled(false);
@@ -2022,7 +2027,8 @@ public final class MainActivity extends ComponentActivity {
 
         List<MusicTrack> list = new ArrayList<>();
         String selectedAlbum = albumDetail ? libraryFilter.substring("album:".length()) : "";
-        String selectedArtist = artistDetail ? libraryFilter.substring("artist:".length()) : "";
+        String selectedArtist = artistDetail ? libraryFilter.substring("artist:".length())
+                : localArtistDetail ? libraryFilter.substring("deviceartist:".length()) : "";
         for (MusicTrack track : library) {
             if (!isDisplayableTrack(track)) continue;
             boolean include = "all".equals(libraryFilter)
@@ -2032,7 +2038,9 @@ public final class MainActivity extends ComponentActivity {
                     || ("downloads".equals(libraryFilter) && "offline".equals(track.source))
                     || (albumDetail && (track.album == null || track.album.trim().isEmpty()
                             ? "Single / Tanpa album" : track.album.trim()).equals(selectedAlbum))
-                    || (artistDetail && track.artist.equals(selectedArtist));
+                    || (artistDetail && track.artist.equals(selectedArtist))
+                    || (localArtistDetail && canBrowseVeloraDeviceArtist(track)
+                            && selectedArtist.equalsIgnoreCase(veloraSearchArtist(track)));
             if (include) list.add(track);
         }
 
@@ -2040,6 +2048,7 @@ public final class MainActivity extends ComponentActivity {
             String empty = "downloads".equals(libraryFilter) ? "Belum ada unduhan offline."
                     : "favorites".equals(libraryFilter) ? "Belum ada lagu favorit."
                     : albumDetail ? "Album ini belum memiliki lagu."
+                    : localArtistDetail ? "Tidak ada lagu artis ini di perangkat."
                     : artistDetail ? "Artis ini belum memiliki lagu."
                     : "Pustaka masih kosong.";
             view.addView(emptyCard(empty));
@@ -3676,7 +3685,10 @@ public final class MainActivity extends ComponentActivity {
     private void showPlayerMoreDialog() {
         List<String> actions = new ArrayList<>(Arrays.asList("Favorit", "Tambah ke playlist",
                 "Info sumber", "Kecepatan", "Volume", "Equalizer", "Lirik manual", "Lewati keheningan"));
-        if (BuildConfig.VELORA_STANDALONE) actions.add("Radio lokal · Putar yang serupa");
+        if (BuildConfig.VELORA_STANDALONE) {
+            actions.add("Radio lokal · Putar yang serupa");
+            if (canBrowseVeloraDeviceArtist(currentTrack)) actions.add("Buka artis di perangkat");
+        }
         new AlertDialog.Builder(this)
                 .setTitle("Kontrol pemutar")
                 .setItems(actions.toArray(new String[0]), (dialog, which) -> {
@@ -3690,10 +3702,33 @@ public final class MainActivity extends ComponentActivity {
                         case 5: showEqualizer(); break;
                         case 6: showManualLyricsDialog(currentTrack); break;
                         case 8: proposeVeloraLocalRadio(); break;
+                        case 9: openVeloraDeviceArtist(); break;
                         default: break;
                     }
                 })
                 .show();
+    }
+
+    private boolean isVeloraLocalArtistPage() {
+        return BuildConfig.VELORA_STANDALONE && "library".equals(page)
+                && libraryFilter.startsWith("deviceartist:");
+    }
+
+    private boolean canBrowseVeloraDeviceArtist(MusicTrack track) {
+        if (track == null || !isVeloraDeviceTrack(track) || !isNativePlayableTrack(track)
+                || veloraSearchArtist(track).isEmpty()) return false;
+        Uri address = Uri.parse(track.playableUrl());
+        // A local label is not enough: cloud document providers and picker URLs are not device tracks.
+        return "file".equals(address.getScheme())
+                || "content".equals(address.getScheme()) && isVeloraDeviceContent(address);
+    }
+
+    private void openVeloraDeviceArtist() {
+        MusicTrack track = currentTrack;
+        if (!canBrowseVeloraDeviceArtist(track)) return;
+        libraryGroupParentFilter = "artists";
+        libraryFilter = "deviceartist:" + veloraSearchArtist(track);
+        showPage("library");
     }
 
     private void proposeVeloraLocalRadio() {
@@ -8148,7 +8183,8 @@ public final class MainActivity extends ComponentActivity {
                 }
             }
         }
-        if (BuildConfig.VELORA_STANDALONE && veloraRadioLocalKeys.contains(track.key())) {
+        if (isVeloraLocalArtistPage()
+                || BuildConfig.VELORA_STANDALONE && veloraRadioLocalKeys.contains(track.key())) {
             Bitmap cachedCover = artworkCache.get(track.artworkUrl);
             if (cachedCover != null) {
                 setArtworkBitmap(target, cachedCover);
@@ -8685,7 +8721,10 @@ public final class MainActivity extends ComponentActivity {
     public void onBackPressed() {
         if (BuildConfig.VELORA_STANDALONE && "settings".equals(page)) backFromVeloraSettings();
         else if ("now".equals(page)) showPage("home");
-        else if ("playlists".equals(page) && selectedPlaylist != null) {
+        else if (isVeloraLocalArtistPage()) {
+            libraryFilter = libraryGroupParentFilter;
+            showPage("library");
+        } else if ("playlists".equals(page) && selectedPlaylist != null) {
             selectedPlaylist = null;
             showPage("playlists");
         } else if (!"home".equals(page)) showPage("home");

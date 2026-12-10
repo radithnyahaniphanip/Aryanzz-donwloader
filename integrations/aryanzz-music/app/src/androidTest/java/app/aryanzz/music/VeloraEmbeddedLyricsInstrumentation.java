@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
 import android.widget.TextView;
+import android.widget.ListView;
 import androidx.media3.session.MediaController;
 import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
@@ -98,8 +99,66 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                 ensure(text("Tambah lirik") != null, "Local miss should allow explicit import");
                 return null;
             });
+            clickDesc("Tutup lirik");
+            MusicTrack other = new MusicTrack("artist-neighbour", "Lagu artis yang sama", "fixture artist", "",
+                    "", plain.playableUrl(), "offline", "", 8_000, false);
+            MusicTrack unrelated = new MusicTrack("artist-unrelated", "Lagu artis berbeda", "Artis lain", "",
+                    "", plain.playableUrl(), "local", "", 8_000, false);
+            MusicTrack online = new MusicTrack("artist-online", "Tidak boleh muncul online", "Fixture artist", "",
+                    "", "https://example.invalid/music.mp3", "url", "", 8_000, false);
+            MusicTrack fakeLocal = new MusicTrack("artist-cloud", "Tidak boleh muncul cloud", "Fixture artist", "",
+                    "", "content://example.invalid/audio/123", "local", "", 8_000, false);
+            Field libraryField = MainActivity.class.getDeclaredField("library");
+            libraryField.setAccessible(true);
+            onUi(() -> {
+                @SuppressWarnings("unchecked")
+                List<MusicTrack> items = (List<MusicTrack>) libraryField.get(activity);
+                items.add(none); items.add(other); items.add(unrelated); items.add(online); items.add(fakeLocal);
+                return null;
+            });
+            onUi(() -> { controller.pause(); controller.seekTo(1_000L); return null; });
+            await(() -> onUi(() -> !controller.isPlaying() && controller.getCurrentPosition() >= 950L
+                    ? Boolean.TRUE : null), 7_000, "paused seed at 1s");
+            clickDesc("Kontrol pemutar lainnya");
+            clickDialogItem("Buka artis di perangkat");
+            await(() -> onUi(() -> text("Lagu di perangkat")), 7_000, "artist view through Now Playing");
+            onUi(() -> {
+                ensure(text("Lagu artis yang sama") != null, "Same-artist offline track missing");
+                ensure(text("Lagu artis berbeda") == null && text("Tidak boleh muncul online") == null
+                        && text("Tidak boleh muncul cloud") == null, "The artist view displayed non-device tracks");
+                ensure(none.key().equals(currentId(controller)) && !controller.isPlaying()
+                        && controller.getMediaItemCount() == 1
+                        && controller.getCurrentPosition() >= 950L && controller.getCurrentPosition() <= 1_150L,
+                        "Opening the artist changed playback, position, or queue");
+                return null;
+            });
+            clickText("← Kembali ke Artis");
+            await(() -> onUi(() -> text("Artis")), 7_000, "return to normal artist filter");
+            Field pageField = MainActivity.class.getDeclaredField("page");
+            pageField.setAccessible(true);
+            playTrack(activity, play, controller, none);
+            clickDesc("Kontrol pemutar lainnya");
+            clickDialogItem("Buka artis di perangkat");
+            await(() -> onUi(() -> {
+                TextView label = text("Lagu artis yang sama");
+                if (label == null || label.getParent() == null || !(label.getParent().getParent() instanceof View)) {
+                    return null;
+                }
+                View row = (View) label.getParent().getParent();
+                return row.performClick() ? Boolean.TRUE : null;
+            }), 7_000, "native track row click");
+            await(() -> onUi(() -> other.key().equals(currentId(controller)) && controller.isPlaying()
+                    && controller.getCurrentPosition() >= 300L && "now".equals(pageField.get(activity))
+                    ? Boolean.TRUE : null), 12_000, "same-artist track plays through Media3");
+            onUi(() -> {
+                ensure(controller.getMediaItemCount() == 2, "Only device artist recordings should be queued");
+                ensure(activity.getResources().getConfiguration().screenWidthDp == 360,
+                        "Expected compact 360dp Android device");
+                return null;
+            });
             report.putString("stream", "PASS embedded local lyrics: real SYLT cues at " + first + "/" + second
-                    + " ms; imported sidecar outranked tags; USLT stayed plain; local miss stayed offline\n");
+                    + " ms; imported sidecar outranked tags; USLT stayed plain; local miss stayed offline\n"
+                    + "PASS local artist entry: UI browse preserved paused position and queue, excludes remote/cloud/other artist, local Media3 played at 360dp\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable failure) {
             report.putString("stream", "FAIL embedded local lyrics: " + android.util.Log.getStackTraceString(failure));
@@ -149,6 +208,36 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
 
     private static void writeSynchsafe(DataOutputStream out, int value) throws Exception {
         for (int shift = 21; shift >= 0; shift -= 7) out.writeByte(value >> shift & 127);
+    }
+
+    private void clickDialogItem(String value) throws Exception {
+        await(() -> onUi(() -> {
+            for (View root : WindowInspector.getGlobalWindowViews()) {
+                ListView list = findList(root);
+                if (list == null) continue;
+                for (int i = 0; i < list.getCount(); i++) {
+                    if (!value.equals(list.getItemAtPosition(i))) continue;
+                    View row = list.getChildAt(i - list.getFirstVisiblePosition());
+                    if (row == null) { list.setSelection(i); return null; }
+                    return list.performItemClick(row, i, list.getItemIdAtPosition(i))
+                            ? Boolean.TRUE : null;
+                }
+            }
+            return null;
+        }), 7_000, "Dialog action: " + value);
+    }
+
+    private static ListView findList(View view) {
+        if (!view.isShown()) return null;
+        if (view instanceof ListView) return (ListView) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup container = (ViewGroup) view;
+            for (int i = 0; i < container.getChildCount(); i++) {
+                ListView found = findList(container.getChildAt(i));
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     private void openLyrics() throws Exception {
