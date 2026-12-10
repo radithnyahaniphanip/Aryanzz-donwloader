@@ -95,6 +95,17 @@ def find(condition, label, timeout=28):
         except (subprocess.SubprocessError, ET.ParseError, AssertionError):
             time.sleep(.3)
             continue
+        if BROWSE_ONLINE and any(n.get("package") == "android"
+                and n.get("text") in ("System UI isn't responding", "Pixel Launcher isn't responding")
+                for n in view.iter("node")):
+            # The hosted emulator can raise an unrelated system UI startup ANR.
+            # Wait for that exact OS dialog only; never dismiss or mask Velora errors.
+            wait = next((n for n in view.iter("node") if n.get("package") == "android"
+                         and n.get("text") == "Wait"), None)
+            if wait is not None:
+                tap(wait)
+                time.sleep(1.2)
+                continue
         entry = next((n for n in view.iter("node") if n.get("package") == APP and condition(n)), None)
         if entry is not None:
             return entry, view
@@ -229,8 +240,15 @@ if BROWSE_ONLINE:
             adb("shell", "input", "swipe", "360", "1180", "360", "640", "460")
             return find(matching, label + " licensed playback on scrolled list", timeout=35)
     for label in ("AcousticShuffle", "Club Diver", "Cut and Run", "EDM Detection Mode",
-                  "Gending Lir-Ilir", "Musik Pengiring Tari Baksa Kembang"):
+                  "Gending Lir-Ilir"):
         browse_result(label)
+        print("Verified available browse row:", label, flush=True)
+    # Baksa is a third-party live candidate; omission on outages is expected.
+    # It is never advertised as playable unless the exact file passes verification.
+    visible = dump()
+    print("Optional live Baksa row present:",
+          any(n.get("content-desc", "").startswith("Lagu: Musik Pengiring Tari Baksa Kembang ·")
+              for n in visible.iter("node")), flush=True)
     item, online = browse_result(TITLE,
         f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
     in_app = [n for n in online.iter("node") if n.get("package") == APP]
