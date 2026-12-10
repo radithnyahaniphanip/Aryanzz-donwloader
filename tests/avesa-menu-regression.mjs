@@ -11,8 +11,8 @@ const catalog = source.split("const sections=[")[1].split("const imgTypes=")[0];
 const groups = [...catalog.matchAll(/^ \["([^"]+)",\[/gm)].map(([, group]) => group);
 assert.deepEqual(groups, ["Gambar", "Video", "PDF", "Sekolah", "Guru", "Serbaguna", "Motion", "Ebook", "Khusus"]);
 const slugs = [...catalog.matchAll(/\["([a-z0-9-]+)","[^"]+"\]/g)].map(([, slug]) => slug);
-assert.equal(slugs.length, 102);
-assert.equal(new Set(slugs).size, 102);
+assert.equal(slugs.length, 109);
+assert.equal(new Set(slugs).size, 109);
 assert.ok(["kompres-gambar", "video-ke-mp3", "gabung-pdf", "nomor-halaman", "rekap-nilai", "cv", "dieline"].every(x => slugs.includes(x)));
 for (const [, panel] of source.matchAll(/native[\s\S]*?\[data-panel="([^"]+)"\]/g)) {
   assert.ok(html.includes('data-panel="' + panel + '"'), "Local tool routing remains backed by an existing panel");
