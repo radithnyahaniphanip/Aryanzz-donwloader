@@ -139,13 +139,14 @@ export async function readPersonalSkills(db,userId){
 }
 // Imported guidance is opt-in per turn. A mention is not authorization.
 const importedInvocation=/^\/skill[ \t]+([a-z0-9_]+)(?:[ \t]*:[ \t]*(\S[\s\S]*))?$/;
-const guardedSkillOutput=/(?:rencana gerak shiro|rencana (?:gerak|animasi).{0,60}\bjson\b|\b(?:json|jsonl|ndjson|csv|tsv|xml|yaml|toml)\b|\b(?:file|berkas|artifact|artefak)\s+(?:saja|only|mentah)\b|hasil(?:kan)? isi berkas|\b(?:kode|code)\s+(?:saja|only)\b|\b(?:raw output|machine.readable|structured output|tanpa penjelasan|verbatim)\b)/isu;
+const guardedSkillOutput=/(?:rencana gerak shiro|rencana (?:gerak|animasi).{0,60}\bjson\b|\b(?:json|jsonl|ndjson|csv|tsv|xml|yaml|toml)\b|\b(?:file|berkas|artifact|artefak)\s+(?:saja|only|mentah)\b|hasil(?:kan)? isi berkas|\b(?:kode|code)\s+(?:saja|only)\b|\b(?:raw output|machine.readable|structured output|tanpa penjelasan|single code block|satu blok kode|verbatim)\b)/isu;
 export function personalSkillContext(state,prompt="",{restrictImported=false}={}){
  const clean=normalizePersonalSkills(state);
  if(!clean)return "";
  const queryText=typeof prompt==="string"?prompt.trim():"";
  const command=queryText.match(importedInvocation);
- const importedId=!restrictImported&&command&&!guardedSkillOutput.test(queryText)?command[1]:null;
+ const declinesCommand=/^(?:jangan|bukan|tidak usah|tak perlu|do not|don['’]t|no need to)\b/i.test(command?.[2]||"");
+ const importedId=!restrictImported&&command&&!declinesCommand&&!guardedSkillOutput.test(queryText)?command[1]:null;
  const builtin=PERSONAL_SKILLS.filter(s=>clean.activeSkills.includes(s.id)&&(!s.source||s.id===importedId)).map(s=>s.instruction);
  const custom=clean.customSkills.filter(s=>s.enabled&&(!clean.activeAssistant||s.id===clean.activeAssistant)).map(s=>({name:s.name,instruction:s.instruction}));
  const assistant=clean.customSkills.find(x=>x.enabled&&x.id===clean.activeAssistant);

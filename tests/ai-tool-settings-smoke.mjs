@@ -75,6 +75,7 @@ for(const message of [
  "Apa kabar?", "Pakai GSAP di masa depan", "Audit AI slop on this landing page",
  "Jangan audit AI slop", 'Dia menulis "/skill ai_slop_visual"', "> /skill ai_slop_visual",
  "Jangan panggil /skill ai_slop_visual", "/skill ai_slop_visual please",
+ "/skill ai_slop_visual: jangan audit halaman ini", "/skill ai_slop_visual: Don’t audit this",
  "/skill ai_slop_visual: keluarkan JSON saja", "/skill gsap_animation: kode saja",
  "/skill animate_motion_design: Hasilkan isi berkas Markdown untuk ini",
  "/skill lemo_opuscar_video: Jawab satu objek JSON valid untuk rencana gerak Shiro"
