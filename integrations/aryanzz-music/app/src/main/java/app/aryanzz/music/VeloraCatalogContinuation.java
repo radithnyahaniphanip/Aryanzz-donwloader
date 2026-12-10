@@ -38,5 +38,10 @@ final class VeloraCatalogContinuation {
         return providerQuery;
     }
 
+    static boolean preferDuplicate(String candidateKey, int candidatePriority, String currentKey, int currentPriority) {
+        return candidatePriority < currentPriority
+                || candidatePriority == currentPriority && candidateKey.compareTo(currentKey) < 0;
+    }
+
     private static String clean(String value) { return value == null ? "" : value.trim(); }
 }
