@@ -90,7 +90,24 @@ console.log("PASS home links:",links.map(x=>new URL(x.href).pathname+" "+x.statu
   if(pathname==="/youtube-app.html")assert.equal(pageUi.music,true,"The music notice must use the Studio V3 card treatment.");
   else assert.ok(pageUi.shell&&pageUi.hero,pathname+" must use the shared guide/download page layout.");
  }
- console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).pathname).filter(x=>x!=="/").join(", "));
+console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).pathname).filter(x=>x!=="/").join(", "));
+
+ // Include the two privacy documents in the same visual regression pass.
+ for(const pathname of ["/aryanzz-music-privacy.html","/aryanzz-tube-privacy.html"]){
+  await page.goto(origin+pathname,{waitUntil:"domcontentloaded",timeout:60000});
+  const privacyUi=await page.evaluate(()=>({
+   width:innerWidth,scroll:document.documentElement.scrollWidth,
+   studio:document.body.classList.contains("arya-v3-studio"),
+   css:!!document.querySelector('link[href*="arya-v3-studio.css"]')?.sheet,
+   card:!!document.querySelector("main.wrap .card")
+  }));
+  assert.equal(privacyUi.studio,true,pathname+" must use Studio V3.");
+  assert.equal(privacyUi.css,true,pathname+" must load the shared stylesheet.");
+  assert.equal(privacyUi.card,true,pathname+" must render its privacy document card.");
+  assert.ok(privacyUi.scroll<=privacyUi.width,pathname+" must not overflow on mobile.");
+ }
+ console.log("PASS Studio V3 privacy pages: Music and Tube");
+
 
  await page.goto(origin+"/",{waitUntil:"domcontentloaded",timeout:60000});
  await page.evaluate(()=>window.aryanzzAuthReady);
