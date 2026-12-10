@@ -657,13 +657,21 @@ function build(){
  let activeSlug="", paintedCards=new Map();
  function selectTool(slug){
   activeSlug=slug;
-  // Read from the current rendered list, not a stale card map. This keeps
-  // both the visual selected state and aria-expanded in sync after closing.
-  for(const card of results.querySelectorAll(".ary-catalog-card")){
-   const active=!!slug&&card.dataset.catalogSlug===slug;
+  // Prefer the live DOM so duplicate slugs and rerendered cards are all reset.
+  // Small DOM fixtures fall back to the current card map.
+  if(typeof results.querySelectorAll==="function"){
+   for(const card of results.querySelectorAll(".ary-catalog-card")){
+    const active=!!slug&&card.dataset.catalogSlug===slug;
+    card.dataset.catalogSelected=String(active);
+    const button=card.querySelector("button[aria-controls]");
+    if(button)button.setAttribute("aria-expanded",String(active));
+   }
+   return;
+  }
+  for(const [id,{card,button}] of paintedCards){
+   const active=!!slug&&id===slug;
    card.dataset.catalogSelected=String(active);
-   const button=card.querySelector("button[aria-controls]");
-   if(button)button.setAttribute("aria-expanded",String(active));
+   button.setAttribute("aria-expanded",String(active));
   }
  }
  const clearOutput=()=>{if(activeOutput){URL.revokeObjectURL(activeOutput);activeOutput=null;}};
