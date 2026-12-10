@@ -68,8 +68,10 @@ try{
    if(!await style.isVisible())await tools.tap();
    await style.waitFor();
    assert.equal(await style.inputValue(),"legends");
-   const apify=page.locator('#allTools [data-panel="apifyCatalog"]');
-   await apify.tap();
+   assert.equal(await page.locator('#allTools [data-panel="apifyCatalog"]').count(),0,"No provider card in the Alat directory");
+   assert.equal(api.some(([path])=>path==="/api/apify/store"),false,"Alat does not initialize an unseen provider engine");
+   // Check the existing panel-navigation contract without restoring a public menu card.
+   await page.evaluate(()=>window.aryanzzShowPanel("apifyCatalog"));
    const actor=page.locator("#apifyResults").getByRole("link",{name:"Lihat Actor & Jalankan di Apify"});
    await actor.waitFor();
    assert.equal(await actor.getAttribute("href"),"https://apify.com/fixture/catalog");
