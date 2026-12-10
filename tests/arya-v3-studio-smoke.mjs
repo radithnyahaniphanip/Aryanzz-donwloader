@@ -53,7 +53,7 @@ for(const file of ["download-video.html","download-mp3.html","download-gambar.ht
  assert.ok(page.includes('class="arya-v3-studio"'),file+" must use the same Studio V3 shell.");
  assert.ok(page.includes('/arya-v3-studio.css?v=__ARYANZZ_VERSION__'),file+" must load the shared Studio V3 stylesheet.");
 }
-assert.ok(css.includes("body.arya-v3-studio .shell")&&css.includes("body.arya-v3-studio .content-section")&&css.includes("body.arya-v3-studio>main"),"Standalone guides and notice pages must also be redesigned.");
+assert.ok(css.includes("body.arya-v3-studio .shell")&&css.includes("body.arya-v3-studio .shell :is(.content-section")&&css.includes("body.arya-v3-studio>main"),"Standalone guides and notice pages must also be redesigned.");
 for(const route of ["/youtube-app.html","/panduan","/download-video","/download-mp3","/download-gambar"])
  assert.ok(worker.includes('"'+route+'"')||worker.includes("'"+route+"'")||worker.includes(route),"The Worker should explicitly route "+route);
 
