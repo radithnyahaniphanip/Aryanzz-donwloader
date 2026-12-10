@@ -43,7 +43,8 @@
         "tool category filters and live category counts",
         "109-entry searchable tools directory: 47 of 102 original Avesa tools are implemented natively, plus 7 Aryanzz extras (54 usable actions total); 55 original tools remain pending, alongside the separate 100 Tools Lab and step-by-step tutorials",
         "consistent back navigation for every tool screen",
-        "unified responsive visual system for all internal tool panels"
+        "unified responsive visual system for all internal tool panels",
+        "Ruang Kerja and Katalog share all 109 source-plus-extra entries; Katalog defaults to ready-only, while Ruang Kerja shows pending entries honestly and opens the same native tool modules."
       ]
     },
     "library": {
