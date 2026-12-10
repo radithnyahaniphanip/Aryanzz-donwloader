@@ -70,7 +70,7 @@ assert.ok(normalizePersonalSkills({activeSkills:PERSONAL_SKILLS.map(skill=>skill
 assert.equal(normalizePersonalSkills({activeSkills:Array(33).fill("gsap_animation"),customSkills:[]}),null,"Skill activation has a bounded maximum");
 const slopState={activeSkills:["ai_slop_visual"],customSkills:[]};
 assert.equal(personalSkillContext(slopState),"","AI Slop remains manual-only");
-assert.match(personalSkillContext(slopState,"Audit AI slop on this landing page"),/AI slop/i,"Explicit anti-slop request invokes the selected skill");
+assert.match(personalSkillContext(slopState,"Audit AI slop on this landing page"),/AI[- ]slop/i,"Explicit anti-slop request invokes the selected skill");
 const clean=normalizePersonalSkills(state);
 assert.equal("connectedConnectors" in clean,false);
 assert.equal("userId" in clean,false);
