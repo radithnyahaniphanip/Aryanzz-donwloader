@@ -113,7 +113,7 @@ const sections=[
  ["Guru",[
   ["rekap-nilai","Rekap nilai siswa"],["analisis-soal","Analisis butir soal"],["rekap-kehadiran","Rekap kehadiran"],["rubrik","Buat rubrik penilaian"],["papan-skor","Papan skor kuis kelas"]]],
  ["Serbaguna",[
-  ["qr-code","Buat atau baca kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
+  ["qr-code","Buat atau baca kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["hitung-karakter","Hitung karakter dan kata"],["format-json","Rapikan dan validasi JSON"],["base64-teks","Konversi teks dan Base64"],["url-encoder","Encode dan decode URL"],["generator-slug","Buat slug URL"],["csv-ke-json","Konversi CSV ke JSON"],["generator-password","Buat kata sandi aman"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
  ["Motion",[
   ["animasi-teks","Animasi teks"],["animasi","Adegan animasi"],["transisi","Transisi animasi"],["aset-transparan","Efek animasi transparan"],["rute-perjalanan","Animasi rute perjalanan"]]],
  ["Ebook",[["ebook-flipbook","Ebook Flipbook 3D"]]],
@@ -425,7 +425,90 @@ function estimateCreator(mode,rawVolume,rawRate){
  return mode==="Pendapatan kreator (RPM)"?"Perkiraan pendapatan kreator: "+value:"Perkiraan biaya iklan: "+value+" (bukan pendapatan kreator)";
 }
 
+function formatJson(raw,mode){
+ const text=String(raw);if(text.length>100000)throw Error("JSON maksimal 100.000 karakter.");
+ let value;try{value=JSON.parse(text);}catch(error){throw Error("JSON tidak valid: "+String(error?.message||"periksa tanda kutip dan koma.").slice(0,180));}
+ if(mode==="Validasi")return "JSON valid.";return JSON.stringify(value,null,mode==="Minifikasi"?undefined:2);
+}
+function encodeTextBase64(value){
+ const bytes=new TextEncoder().encode(String(value));let binary="";
+ for(let offset=0;offset<bytes.length;offset+=0x8000)binary+=String.fromCharCode(...bytes.subarray(offset,offset+0x8000));
+ return btoa(binary);
+}
+function decodeTextBase64(value){
+ const raw=String(value).replace(/\s/g,"");
+ if(!raw||raw.length%4!==0||!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(raw))throw Error("Base64 tidak valid atau belum lengkap.");
+ let binary;try{binary=atob(raw);}catch(_){throw Error("Base64 tidak dapat dibaca.");}
+ try{return new TextDecoder("utf-8",{fatal:true}).decode(Uint8Array.from(binary,ch=>ch.charCodeAt(0)));}
+ catch(_){throw Error("Base64 tersebut bukan teks UTF-8 yang valid.");}
+}
+function urlTransform(raw,mode){
+ const value=String(raw);if(value.length>30000)throw Error("Teks maksimal 30.000 karakter.");
+ try{if(mode==="Encode")return encodeURIComponent(value);if(mode==="Decode")return decodeURIComponent(value);throw Error("Pilih Encode atau Decode.");}
+ catch(error){if(error instanceof URIError)throw Error("Format URL-encoded tidak valid.");throw error;}
+}
+function textStatistics(raw){
+ const value=String(raw);if(value.length>30000)throw Error("Teks maksimal 30.000 karakter.");
+ const characters=Array.from(value).length,words=(value.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]).length;
+ const lines=value?value.split(/\r\n|\r|\n/).length:0,bytes=new TextEncoder().encode(value).length;
+ return "Karakter Unicode: "+convertNumber(characters)+" · Kata: "+convertNumber(words)+" · Baris: "+convertNumber(lines)+" · UTF-8: "+convertNumber(bytes)+" byte";
+}
+function makeSlug(raw){
+ const value=String(raw);if(value.length>500)throw Error("Judul maksimal 500 karakter.");
+ const slug=value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu,"-").replace(/^-+|-+$/g,"").slice(0,120).replace(/-+$/g,"");
+ if(!slug)throw Error("Masukkan judul yang berisi huruf atau angka.");return slug;
+}
+function parseCsvRows(raw){
+ const text=String(raw);if(text.length>100000)throw Error("CSV maksimal 100.000 karakter.");
+ const rows=[];let row=[],field="",quoted=false,afterQuote=false;
+ for(let i=0;i<text.length;i++){
+  const ch=text[i];
+  if(quoted){if(ch==='"'){if(text[i+1]==='"'){field+='"';i++;}else{quoted=false;afterQuote=true;}}else field+=ch;continue;}
+  if(afterQuote){
+   if(ch===","){row.push(field);field="";afterQuote=false;continue;}
+   if(ch==="\r"||ch==="\n"){row.push(field);rows.push(row);row=[];field="";afterQuote=false;if(ch==="\r"&&text[i+1]==="\n")i++;continue;}
+   if(ch===" "||ch==="\t")continue;throw Error("Setelah tanda kutip CSV, gunakan koma atau baris baru.");
+  }
+  if(ch==='"'){if(field.length)throw Error("Tanda kutip CSV harus berada di awal kolom.");quoted=true;}
+  else if(ch===","){row.push(field);field="";}
+  else if(ch==="\r"||ch==="\n"){row.push(field);rows.push(row);row=[];field="";if(ch==="\r"&&text[i+1]==="\n")i++;}
+  else field+=ch;
+ }
+ if(quoted)throw Error("Ada tanda kutip CSV yang belum ditutup.");
+ if(afterQuote||field.length||row.length){row.push(field);rows.push(row);}
+ return rows.filter(cells=>cells.some(cell=>cell.trim()!==""));
+}
+function csvToJson(raw){
+ const rows=parseCsvRows(raw);if(!rows.length)throw Error("Masukkan CSV dengan baris header.");
+ const headers=rows[0].map(value=>value.trim());
+ if(headers.length<1||headers.length>100||headers.some(value=>!value||value.length>120))throw Error("Header harus berisi 1–100 nama kolom yang tidak kosong.");
+ const identities=headers.map(value=>value.normalize("NFKC").toLocaleLowerCase("id-ID"));
+ if(new Set(identities).size!==identities.length)throw Error("Nama header CSV tidak boleh berulang.");
+ const data=rows.slice(1);if(data.length>2000)throw Error("CSV maksimal 2.000 baris data.");
+ const objects=data.map((cells,index)=>{if(cells.length!==headers.length)throw Error("Baris "+(index+2)+" memiliki "+cells.length+" kolom; seharusnya "+headers.length+".");return Object.fromEntries(headers.map((header,column)=>[header,cells[column]]));});
+ return JSON.stringify(objects,null,2);
+}
+function secureRandomIndex(max){
+ if(!crypto||typeof crypto.getRandomValues!=="function")throw Error("Generator aman memerlukan Web Crypto di browser.");
+ const buffer=new Uint8Array(1),limit=Math.floor(256/max)*max;do{crypto.getRandomValues(buffer);}while(buffer[0]>=limit);return buffer[0]%max;
+}
+function generatePassword(rawLength,mode){
+ const length=intField(rawLength,8,64),lower="abcdefghijkmnopqrstuvwxyz",upper="ABCDEFGHJKLMNPQRSTUVWXYZ",digits="23456789",symbols="!@#$%^&*()-_=+[]{}:,.?";
+ if(mode!=="Huruf & angka"&&mode!=="Huruf, angka & simbol")throw Error("Pilih jenis karakter kata sandi.");
+ const groups=[lower,upper,digits];if(mode==="Huruf, angka & simbol")groups.push(symbols);
+ const pool=groups.join(""),output=groups.map(group=>group[secureRandomIndex(group.length)]);
+ while(output.length<length)output.push(pool[secureRandomIndex(pool.length)]);
+ for(let i=output.length-1;i>0;i--){const j=secureRandomIndex(i+1);[output[i],output[j]]=[output[j],output[i]];}
+ return output.join("");
+}
 const localTools=Object.freeze({
+  "hitung-karakter":{fields:[["Teks yang akan dihitung",null,"textarea"]],note:"Menghitung karakter Unicode, kata, baris, dan ukuran teks UTF-8. Pemrosesan berlangsung di browser.",run:([raw])=>textStatistics(raw)},
+  "format-json":{fields:[["JSON",null,"textarea"],["Tindakan",["Rapikan","Minifikasi","Validasi"]]],note:"Memvalidasi JSON lalu merapikan atau meminifikasi struktur. Data tidak dikirim ke server.",run:([raw,mode])=>formatJson(raw,mode)},
+  "base64-teks":{fields:[["Teks atau Base64",null,"textarea"],["Arah",["Teks ke Base64","Base64 ke teks"]]],note:"Mengonversi teks UTF-8 ke Base64 atau sebaliknya. Data tetap di perangkat.",run:([raw,mode])=>mode==="Teks ke Base64"?encodeTextBase64(raw):decodeTextBase64(raw)},
+  "url-encoder":{fields:[["Teks atau URL component",null,"textarea"],["Arah",["Encode","Decode"]]],note:"Menggunakan encodeURIComponent/decodeURIComponent untuk satu komponen URL, bukan seluruh URL.",run:([raw,mode])=>urlTransform(raw,mode)},
+  "generator-slug":{fields:[["Judul atau frasa",null,"textarea"]],note:"Menghasilkan slug URL dari judul, menghapus aksen dan mengganti spasi/tanda baca dengan tanda hubung.",run:([raw])=>makeSlug(raw)},
+  "csv-ke-json":{fields:[["CSV (baris pertama sebagai header)",null,"textarea"]],note:"Membaca CSV berkolom koma, termasuk tanda kutip dan koma di dalam nilai. Seluruh konversi berlangsung lokal.",run:([raw])=>csvToJson(raw)},
+  "generator-password":{fields:[["Panjang (8–64)","16"],["Karakter",["Huruf & angka","Huruf, angka & simbol"]]],note:"Kata sandi dibuat dengan Web Crypto di perangkat ini, tidak dikirim atau disimpan oleh Aryanzz.",run:([length,mode])=>generatePassword(length,mode)},
  "kalkulator-cicilan":{fields:[["Pokok pinjaman (rupiah)"],["Bunga nominal tetap per tahun (%)"],["Lama cicilan (bulan)"]],note:"Perkiraan angsuran tetap dengan bunga atas sisa pokok. Tidak termasuk biaya administrasi, asuransi, denda, atau perubahan suku bunga.",run:([p,r,m])=>estimateInstallment(p,r,m)},
  "kalkulator-kreator":{fields:[["Jenis perkiraan",["Pendapatan kreator (RPM)","Biaya iklan (CPM)"]],["Jumlah tayangan video (RPM) atau tayangan iklan (CPM)"],["RPM atau CPM per 1.000 (rupiah)"]],note:"Isi RPM/CPM dari data milikmu. RPM memperkirakan pendapatan per 1.000 tayangan video; CPM di sini memperkirakan biaya pengiklan per 1.000 tayangan iklan. Bukan jaminan pendapatan.",run:([mode,v,r])=>estimateCreator(mode,v,r)},
 
