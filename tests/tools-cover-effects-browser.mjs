@@ -137,9 +137,13 @@ try{
   assert.equal(await discountButton.getAttribute("aria-expanded"),"false");
   assert.equal(await discount.getAttribute("data-catalog-selected"),"false");
   await controls.getByRole("button",{name:"Ruang kerja",exact:true}).tap();
-  assert.equal(await gallery.isVisible(),false);assert.equal(await tools.locator("#toolGrid").isVisible(),true);
+  assert.equal(await gallery.isVisible(),true,"Ruang Kerja stays in the shared native 109-entry cover gallery.");
+  assert.equal(await tools.locator("#toolGrid").isVisible(),false,"The legacy grid remains hidden in the shared gallery.");
+  assert.equal(await gallery.locator(".ary-catalog-card").count(),109,"Ruang Kerja shows all 102 baseline entries plus seven local tools.");
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
+  assert.equal(await gallery.isVisible(),true,"Katalog uses the same native gallery with its ready-only filter.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
+  assert.equal(await gallery.locator(".ary-catalog-card").count(),54,"Katalog contains only 47 ready baseline tools and seven local tools.");
   await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();await category.selectOption("");
   await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
