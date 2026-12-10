@@ -797,3 +797,26 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  deferred-playback-policy-unit:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-deferred-policy-20261210'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Check device entry-point wiring without network or APK publication
+        run: |
+          node integrations/aryanzz-music/scripts/velora-provider-routing-smoke.mjs
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Check deferred result invalidation and the closed authorization gate
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest -PveloraStandalone=true --tests app.aryanzz.music.VeloraDeferredPlaybackTest

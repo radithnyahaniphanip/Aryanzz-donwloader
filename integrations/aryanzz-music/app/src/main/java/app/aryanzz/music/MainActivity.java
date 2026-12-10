@@ -186,6 +186,7 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
+    private final VeloraDeferredPlayback deferredPlayback = new VeloraDeferredPlayback();
     private final Set<String> offlineDownloadsInProgress = new HashSet<>();
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
@@ -274,7 +275,13 @@ public final class MainActivity extends ComponentActivity {
 
     private final Player.Listener playerListener = new Player.Listener() {
         @Override
+        public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+            if (!playWhenReady) deferredPlayback.invalidate();
+        }
+
+        @Override
         public void onMediaItemTransition(MediaItem item, int reason) {
+            deferredPlayback.invalidate();
             if (aiListeningDialog != null || MusicAudioCaptureProcessor.isCaptureSessionActive()) {
                 stopAiLyricsSession(aiLyricsSessionId);
             }
@@ -3448,8 +3455,8 @@ public final class MainActivity extends ComponentActivity {
             previous.setContentDescription("Lagu sebelumnya");
             next.setContentDescription("Lagu berikutnya");
         }
-        previous.setOnClickListener(v -> { if (controller != null) controller.seekToPreviousMediaItem(); });
-        next.setOnClickListener(v -> { if (controller != null) controller.seekToNextMediaItem(); });
+        previous.setOnClickListener(v -> { deferredPlayback.invalidate(); if (controller != null) controller.seekToPreviousMediaItem(); });
+        next.setOnClickListener(v -> { deferredPlayback.invalidate(); if (controller != null) controller.seekToNextMediaItem(); });
         nowPlayButton.setOnClickListener(v -> togglePlayback());
         shuffle.setTextColor(controller != null && controller.getShuffleModeEnabled() ? accentColor : MUTED);
         shuffle.setContentDescription(controller != null && controller.getShuffleModeEnabled()
@@ -3862,12 +3869,19 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
+        deferredPlayback.invalidate();
+        if (!MusicCatalogRepository.hasAuthorizedAutomaticFallback(chartTrack)) {
+            toast("Belum ada sumber putar terverifikasi untuk rekaman ini.");
+            return;
+        }
+        long request = deferredPlayback.begin();
         toast("Mencari stream audio yang cocok di dalam aplikasi…");
         try {
-            io.execute(() -> {
+            deferredPlayback.attach(request, io.submit(() -> {
                 MusicTrack playable = MusicCatalogRepository.findExactPlayableAlternative(chartTrack);
                 main.post(() -> {
-                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    if (!deferredPlayback.finish(request)
+                            || activityDestroyed || isFinishing() || isDestroyed()) return;
                     if (playable != null && isNativePlayableTrack(playable)) {
                         trackIndex.put(playable.key(), playable);
                         playTrack(playable, Collections.singletonList(playable));
@@ -3875,8 +3889,9 @@ public final class MainActivity extends ComponentActivity {
                         toast("Stream audio yang cocok dan dapat diputar belum ditemukan. Tidak ada pengalihan ke aplikasi atau website lain.");
                     }
                 });
-            });
+            }));
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            deferredPlayback.finish(request);
             Log.w(TAG, "Chart resolution skipped because the activity is shutting down.", rejected);
         }
     }
@@ -4566,6 +4581,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        deferredPlayback.invalidate();
         Log.i(TAG, "playTrack invoked source=" + track.source + " key=" + track.key()
                 + " controllerReady=" + (controller != null));
         // A deliberate user retry is a new playback attempt, not a continuation of the old failure.
@@ -4623,16 +4639,23 @@ public final class MainActivity extends ComponentActivity {
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
+        if (!MusicCatalogRepository.hasAuthorizedAutomaticFallback(failedTrack)) {
+            toast("Sumber audio gagal; belum ada pengganti terverifikasi untuk rekaman ini.");
+            return;
+        }
+        if (!controller.getPlayWhenReady()) return;
+        long request = deferredPlayback.begin();
 
         Log.w(TAG, "Online music playback failed for " + failedTrack.source
                 + "; searching every active exact-match provider: " + error.getErrorCodeName(), error);
         toast("Sumber audio bermasalah. Memeriksa penyedia lain untuk rekaman yang sama…");
         try {
-            io.execute(() -> {
+            deferredPlayback.attach(request, io.submit(() -> {
                 MusicTrack fallback = MusicCatalogRepository.findExactPlayableAlternative(failedTrack);
                 main.post(() -> {
-                    if (activityDestroyed || isFinishing() || isDestroyed()
-                            || controller == null || controller.getCurrentMediaItem() == null
+                    if (!deferredPlayback.finish(request) || activityDestroyed || isFinishing() || isDestroyed()
+                            || controller == null || !controller.getPlayWhenReady()
+                            || controller.getCurrentMediaItem() == null
                             || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
                     if (fallback == null || !isNativePlayableTrack(fallback)) {
                         toast("Versi rekaman yang sama belum tersedia dari sumber lain. Pemutar tetap di dalam aplikasi.");
@@ -4658,12 +4681,14 @@ public final class MainActivity extends ComponentActivity {
                     addHistory(fallback);
                     toast("Memutar rekaman yang sama dari " + sourceLabel(fallback.source) + ".");
                 });
-            });
+            }));
         } catch (java.util.concurrent.RejectedExecutionException rejected) {
+            deferredPlayback.finish(request);
             Log.w(TAG, "Playback fallback skipped because the activity is shutting down.", rejected);
         }
     }
     private void togglePlayback() {
+        deferredPlayback.invalidate();
         if (controller == null) return;
         if (controller.getMediaItemCount() == 0) {
             if (currentTrack != null) playTrack(currentTrack, Collections.singletonList(currentTrack));
@@ -5884,9 +5909,9 @@ public final class MainActivity extends ComponentActivity {
         if (dialog != null) dialog.dismiss();
     }
 
-    // Velora and the legacy player share the same saved provider switches and priority order.
+    // Preserve the standalone exact-only route. Legacy switches remain intact for the legacy player.
     private List<String> getVeloraLyricsProviders() {
-        return getEnabledLyricsProviders();
+        return lyricsLrclibEnabled ? Collections.singletonList("LRCLIB") : Collections.emptyList();
     }
 
     private void startVeloraLyricsLookup(MusicTrack track, boolean explicit) {
@@ -5931,17 +5956,13 @@ public final class MainActivity extends ComponentActivity {
                 LyricsSource.LyricsResult result = null;
                 VeloraLyricsState state = VeloraLyricsState.NO_MATCH;
                 try {
-                    LyricsSource.LyricsLookupReport report =
-                            LyricsSource.findWithProvidersDetailed(track, providers, 20000L);
-                    result = report.lyrics;
-                    if (result == null) {
-                        if (report.interrupted || Thread.currentThread().isInterrupted()) return;
-                        if (report.hasTemporaryFailure()) state = VeloraLyricsState.TEMPORARY;
-                        else if (report.allProvidersRestricted()) state = VeloraLyricsState.RESTRICTED;
-                    }
+                    result = LyricsSource.findCatalogLyrics(track, true);
+                } catch (LyricsSource.LyricsException refusalOrTemporary) {
+                    state = refusalOrTemporary.shouldRetry()
+                            ? VeloraLyricsState.TEMPORARY : VeloraLyricsState.RESTRICTED;
                 } catch (Exception failure) {
                     state = VeloraLyricsState.TEMPORARY;
-                    Log.d(TAG, "Velora multi-provider lyrics lookup did not finish normally");
+                    Log.d(TAG, "Velora exact catalogue lyrics lookup did not finish normally");
                 }
                 if (Thread.currentThread().isInterrupted()) return;
                 LyricsSource.LyricsResult completed = result;
@@ -7111,8 +7132,8 @@ public final class MainActivity extends ComponentActivity {
             control.setGravity(Gravity.CENTER);
             control.setMinHeight(dp(46));
         }
-        previous.setOnClickListener(v -> { if (controller != null) controller.seekToPreviousMediaItem(); });
-        next.setOnClickListener(v -> { if (controller != null) controller.seekToNextMediaItem(); });
+        previous.setOnClickListener(v -> { deferredPlayback.invalidate(); if (controller != null) controller.seekToPreviousMediaItem(); });
+        next.setOnClickListener(v -> { deferredPlayback.invalidate(); if (controller != null) controller.seekToNextMediaItem(); });
         play.setOnClickListener(v -> {
             togglePlayback();
             play.setText(controller != null && controller.isPlaying() ? "Ⅱ" : "▶");
@@ -8147,6 +8168,7 @@ public final class MainActivity extends ComponentActivity {
     @Override
     protected void onDestroy() {
         activityDestroyed = true;
+        deferredPlayback.invalidate();
         cancelVeloraLyricsLookup();
         closeVeloraLyricsScreen();
         veloraLyricsIo.shutdownNow();

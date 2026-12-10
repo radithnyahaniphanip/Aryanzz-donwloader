@@ -86,7 +86,14 @@ public final class MusicCatalogRepository {
      * Results retain playback-priority order, and a candidate must pass exact
      * title/artist identity, duration when known, and a live media-byte probe.
      */
+    // No matched recording/permission pairs have been independently approved for automatic
+    // substitution. Matching artist/title/duration and seeing bytes cannot establish that.
+    static boolean hasAuthorizedAutomaticFallback(MusicTrack original) {
+        return false;
+    }
+
     public static MusicTrack findExactPlayableAlternative(MusicTrack original) {
+        if (!hasAuthorizedAutomaticFallback(original)) return null;
         if (original == null || original.title.trim().isEmpty()
                 || original.artist.trim().isEmpty()) return null;
         String query = (original.title + " " + original.artist).trim();
