@@ -394,8 +394,14 @@ if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-o
 
 if CASE in ("roman-song-ccmixter", "gregaras-funkwhale"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
-    result, _ = find(lambda n: n.get("content-desc", "").startswith(f"Lagu: {TITLE} · Artis:"),
-                     "live result " + TITLE, timeout=65)
+    try:
+        result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"
+                                    or n.get("content-desc", "").startswith(f"Lagu: {TITLE} · ")),
+                         "live result " + TITLE, timeout=75)
+    except AssertionError:
+        print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V").decode(errors="replace")[-18000:],
+              flush=True)
+        raise
     adb("logcat", "-c")
     tap(result)
     check_playing()

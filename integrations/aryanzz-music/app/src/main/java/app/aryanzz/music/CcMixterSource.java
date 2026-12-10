@@ -32,9 +32,26 @@ public final class CcMixterSource {
         String clean = query == null ? "" : query.trim();
         if (clean.length() < 2) return tracks;
         int safeLimit = Math.max(1, Math.min(limit, 40));
+        if (BuildConfig.VELORA_STANDALONE && clean.indexOf(' ') >= 0) {
+            try {
+                List<MusicTrack> exact = searchQuery(clean, safeLimit, "match");
+                if (!exact.isEmpty()) return exact;
+            } catch (InterruptedException cancelled) {
+                Thread.currentThread().interrupt();
+                throw cancelled;
+            } catch (Exception exactUnavailable) {
+                if (Thread.currentThread().isInterrupted()) throw exactUnavailable;
+                // Fall back to the documented all-terms search.
+            }
+        }
+        return searchQuery(clean, safeLimit, "all");
+    }
+
+    private static List<MusicTrack> searchQuery(String clean, int safeLimit, String searchType) throws Exception {
+        List<MusicTrack> tracks = new ArrayList<>();
         String address = ENDPOINT
                 + "?f=js"
-                + "&search_type=all"
+                + "&search_type=" + searchType
                 + "&search=" + java.net.URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                 + "&lic=open"
                 + "&limit=" + safeLimit

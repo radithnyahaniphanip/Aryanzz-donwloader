@@ -84,6 +84,11 @@ public final class FunkwhaleSource {
         if (item.has("is_playable") && !item.optBoolean("is_playable", false)) return null;
 
         String artist = artistName(item);
+        if (BuildConfig.VELORA_STANDALONE) {
+            // A pod may return credits as username@open.audio, not as an email address.
+            // Keep the artist credit while not exposing the federation suffix in search.
+            artist = artist.replaceFirst("(?i)^([a-z0-9_.-]+)@open[.]audio$", "$1");
+        }
         JSONObject album = item.optJSONObject("album");
         String albumName = album == null ? "" : album.optString("title", "");
         String artwork = "";
