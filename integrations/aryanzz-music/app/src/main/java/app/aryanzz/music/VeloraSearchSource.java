@@ -41,6 +41,10 @@ final class VeloraSearchSource {
         switch (scope) {
             case WIKIMEDIA: return MusicCatalogRepository.searchWikimedia(query);
             case OPENVERSE: return MusicCatalogRepository.searchOpenverse(query, "");
+            case "internet_archive": return MusicCatalogRepository.searchInternetArchive(query);
+            case "ccmixter": return MusicCatalogRepository.searchCcMixter(query);
+            case "funkwhale": return MusicCatalogRepository.searchFunkwhale(query);
+            case "jamendo": return MusicCatalogRepository.searchJamendo(query);
             default: throw new IllegalArgumentException("No registered audio adapter");
         }
     }

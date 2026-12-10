@@ -4677,8 +4677,7 @@ public final class MainActivity extends ComponentActivity {
         if (!isNativePlayableTrack(track) || !OpenverseMusicContract.isOpenCatalogSource(track.source)
                 || track.license.isEmpty() || track.attribution.isEmpty()
                 || !track.sourceUrl.startsWith("https://")) return false;
-        String license = track.licenseUrl.toLowerCase(Locale.ROOT).replaceFirst("^http://", "https://");
-        if (!license.matches("https://creativecommons[.]org/(?:licenses/(?:by|by-sa)/[1-4][.]0|publicdomain/(?:zero|mark)/1[.]0)(?:/.*)?")) return false;
+        if (OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()) return false;
         Uri audio = Uri.parse(track.playableUrl());
         String host = audio.getHost();
         String path = audio.getPath() == null ? "" : audio.getPath().toLowerCase(Locale.ROOT);
@@ -5055,10 +5054,7 @@ public final class MainActivity extends ComponentActivity {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
         clearVeloraOnlineBrowse();
-        if (BuildConfig.VELORA_STANDALONE) {
-            searchScope = "all";
-            openverseSourceFilter = "";
-        }
+        // A new query must honor the chosen device/online/provider scope.
         final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
         searchDiscoveryMode = discoveryMode || foundPreset;
         selectedCollectionTitle = "";
@@ -5113,7 +5109,14 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (BuildConfig.VELORA_STANDALONE && !isServiceLink) {
-            if (!searchDiscoveryMode) submitVeloraRecordingMetadata(requestId, normalizedQuery);
+            if (!searchDiscoveryMode && selectedSource == null && !"open".equals(searchScope)) {
+                submitVeloraRecordingMetadata(requestId, normalizedQuery);
+            }
+            if (selectedSource != null) {
+                submitVeloraPlayableSource(requestId, normalizedQuery, searchDiscoveryMode,
+                        completedSources, 1, () -> VeloraSearchSource.search(selectedSource.id, providerQuery));
+                return;
+            }
             searchVeloraPlayableSources(requestId, normalizedQuery, providerQuery, discoveryMode,
                     openRecording, VeloraIncompetech.exactTitle(normalizedQuery), completedSources);
             return;
@@ -5240,13 +5243,21 @@ public final class MainActivity extends ComponentActivity {
     private void searchVeloraPlayableSources(int requestId, String query, String providerQuery,
                                              boolean discoveryMode, VeloraOpenRecording exact,
                                              VeloraIncompetech exactCreator, int[] completed) {
-        final int expected = 3 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0);
+        final boolean jamendoConfigured = JamendoSource.isConfigured();
+        final int expected = 5 + (jamendoConfigured ? 1 : 0)
+                + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchInternetArchive(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchWikimedia(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchCcMixter(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
+        if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchJamendo(providerQuery));
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);
         if (exactCreator != null) submitVeloraPlayableSource(requestId, query, false, completed, expected, exactCreator::load);
     }

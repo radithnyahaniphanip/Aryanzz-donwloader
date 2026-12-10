@@ -27,6 +27,9 @@ public final class OpenverseSourceTest {
         assertTrue(OpenverseMusicContract.isOpenCatalogSource("openverse"));
         assertTrue(OpenverseMusicContract.isOpenCatalogSource("wikimedia_commons"));
         assertTrue(OpenverseMusicContract.isOpenCatalogSource("internet_archive"));
+        assertTrue(OpenverseMusicContract.isOpenCatalogSource("ccmixter"));
+        assertTrue(OpenverseMusicContract.isOpenCatalogSource("funkwhale"));
+        assertTrue(OpenverseMusicContract.isOpenCatalogSource("jamendo"));
         assertFalse(OpenverseMusicContract.isOpenCatalogSource("audius"));
         assertFalse(OpenverseMusicContract.isOpenCatalogSource("apple_catalog"));
         assertFalse(OpenverseMusicContract.isOpenCatalogSource(null));
@@ -59,5 +62,17 @@ public final class OpenverseSourceTest {
         assertEquals(0L, result.get(3).durationMs);
         assertEquals("pdm", result.get(4).id);
         assertEquals("Public Domain 1.0", result.get(4).license);
+    }
+    @org.junit.Test
+    public void requiresExplicitReusableTrackLicense() {
+        assertEquals("https://creativecommons.org/licenses/by-sa/4.0/",
+                OpenverseMusicContract.reusableLicenseUrl("http://creativecommons.org/licenses/by-sa/4.0/"));
+        assertEquals("https://creativecommons.org/publicdomain/zero/1.0/",
+                OpenverseMusicContract.reusableLicenseUrl("https://www.creativecommons.org/publicdomain/zero/1.0/"));
+        for (String invalid : new String[]{"", "CC BY", "https://creativecommons.org/licenses/by-nc/4.0/",
+                "https://creativecommons.org/licenses/by-nd/4.0/",
+                "https://creativecommons.org.example/licenses/by/4.0/"}) {
+            assertEquals("", OpenverseMusicContract.reusableLicenseUrl(invalid));
+        }
     }
 }

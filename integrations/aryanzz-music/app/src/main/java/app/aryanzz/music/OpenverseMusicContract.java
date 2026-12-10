@@ -11,7 +11,17 @@ final class OpenverseMusicContract {
     /** These adapters already require an explicit reusable/open license. */
     static boolean isOpenCatalogSource(String source) {
         return "openverse".equals(source) || "wikimedia_commons".equals(source)
-                || "internet_archive".equals(source);
+                || "internet_archive".equals(source) || "ccmixter".equals(source)
+                || "funkwhale".equals(source) || "jamendo".equals(source);
+    }
+
+    /** Only an explicit canonical per-recording license can qualify an online result. */
+    static String reusableLicenseUrl(String raw) {
+        if (raw == null) return "";
+        String url = raw.trim().toLowerCase(java.util.Locale.ROOT)
+                .replaceFirst("^http://", "https://").replaceFirst("^https://www[.]", "https://");
+        return url.matches("https://creativecommons[.]org/(?:licenses/(?:by|by-sa)/[1-4][.]0"
+                + "|publicdomain/(?:zero|mark)/1[.]0)(?:/.*)?") ? url : "";
     }
 
     /** Openverse audio duration is already milliseconds, unlike Audius. */
