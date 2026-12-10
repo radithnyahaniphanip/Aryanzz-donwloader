@@ -78,13 +78,14 @@ jobs:
                           "exact playable Cublak row or honest provider-unavailable state", timeout=65)
           entry, tree = recent_outcome()
           if entry.get("text") == "Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi.":
-              retry, _ = by("content-desc", "Periksa ulang audio katalog")
+              retry, _ = by("text", "Coba lagi")
               assert not any((n.get("content-desc") or "").startswith("Lagu: ")
                              and "CC " in n.get("content-desc", "") for n in tree.iter("node")), "No pretend catalog stream"
               tap(retry)
               entry, tree = recent_outcome()
               if entry.get("text") == "Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi.":
-                  by("content-desc", "Periksa ulang audio katalog")
+                  by("text", "Coba lagi")
+                  by("text", "Periksa ulang audio katalog")
                   assert not any((n.get("content-desc") or "").startswith("Lagu: Cublak-Cublak Suweng")
                                  for n in tree.iter("node")), "Must not show unverified audio"
                   print("PASS Velora Baru di katalog honest source unavailable, native playback not claimed", flush=True)
