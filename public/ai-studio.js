@@ -1794,7 +1794,7 @@ async function createGatewayKey(){
 form.addEventListener("submit",event=>{event.preventDefault();void send(event.isTrusted);});
 document.addEventListener("aryanzz:file-ready",()=>{
  if(busy){note("File siap, tetapi AI masih memproses permintaan sebelumnya. Kirim setelah selesai.",true);return;}
- void send();
+ note("File siap. Tekan Kirim untuk mulai.");
 });
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send(event.isTrusted);}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});

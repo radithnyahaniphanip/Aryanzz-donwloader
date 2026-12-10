@@ -31,10 +31,11 @@ try{
    if(styles.includes(path)||scripts.some(x=>"/"+x===path))
     return route.fulfill({contentType:path.endsWith(".css")?"text/css":"text/javascript",body:read(path.slice(1))});
    if(path.startsWith("/api/")){
-    if(req.method()!=="GET")recorded.push({path,method:req.method()});
+    if(req.method()!=="GET")recorded.push({path,method:req.method(),body:req.postDataJSON()});
     const data=path==="/api/ai/status"?{ready:true,providers:{auto:true,aryanzz:true},...enabled}
      :path==="/api/ai/wallet"?{balance:598,membership:{active:false}}
-     :path==="/api/ai/threads"?{threads:[]}:{};
+     :path==="/api/ai/threads"?{threads:[]}
+     :path==="/api/ai/chat"?{threadId:"test-only",userMessageId:"file-send-1",message:{role:"assistant",id:"file-reply-1",content:"Fixture file received."},credits:598}:{};
     return route.fulfill({json:{ok:true,...data}});
    }
    return route.abort();
@@ -111,7 +112,17 @@ try{
     }
    }
    assert.deepEqual(recorded.filter(x=>x.path.startsWith("/api/ai/")),[],"menu, local animation and test attachments don't submit AI work");
-   console.log("PASS inactive providers shown honestly, local animation without credits, synthetic camera/photo/file pickers and previews");
+   await page.locator("#aryAiPrompt").fill("Ringkas dokumen contoh ini");
+   const submitted=page.waitForRequest(req=>req.url()===origin+"/api/ai/chat"&&req.method()==="POST");
+   await page.locator("#aryAiSend").tap();
+   const request=await submitted;
+   const draft=request.postDataJSON();
+   assert.equal(draft.file.name,"file-fixture.txt");
+   assert.equal(draft.file.content,"Fixture text only");
+   assert.match(draft.message,/Ringkas dokumen contoh ini/);
+   await page.getByText("Fixture file received.",{exact:true}).waitFor({state:"visible"});
+   assert.equal(recorded.filter(x=>x.path==="/api/ai/chat"&&x.method==="POST").length,1,"explicit Kirim submits exactly once");
+   console.log("PASS inactive providers shown honestly, local animation, synthetic camera/gallery/file stage locally, and explicit file Send submits once");
   }
   await page.close();
  }

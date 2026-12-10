@@ -46,12 +46,12 @@
   notify("File "+file.name+" dibuka. Edit bebas, lalu Lampirkan ke chat atau Unduh file hasilnya.");
  }
  function fromUpload(payload){
-  // File picker is the one user action needed: do not launch a manual editor.
+  // Stage the file locally; only the user's separate Send action may submit it.
   if(!payload||!payload.name||!payload.content)throw Error("File tidak bisa dianalisis.");
   buffer={name:payload.name,content:String(payload.content),
    mimeType:payload.mimeType||"text/plain",base64:payload.base64||""};
   input.value=buffer.name;editor.value=buffer.content;attached=true;sync();close();
-  notify("File "+buffer.name+" siap diperiksa AI.");
+  notify("File "+buffer.name+" siap. Tekan Kirim untuk mulai.");
   const prompt=$("aryAiPrompt");
   if(prompt&&!prompt.value.trim())
    prompt.value="Periksa file ini, jelaskan masalahnya dan perbaiki bagian yang diperlukan. Keluarkan isi file hasil revisi secara lengkap, bukan hanya saran.";
