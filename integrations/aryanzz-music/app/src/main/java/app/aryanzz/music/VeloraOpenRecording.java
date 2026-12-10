@@ -89,6 +89,8 @@ final class VeloraOpenRecording {
         return INDEX.get(MusicSearchRelevance.normalize(query));
     }
 
+    boolean isWikimedia() { return commonsPageId > 0; }
+
     List<MusicTrack> load() throws Exception {
         if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
         List<MusicTrack> matched = commonsPageId > 0

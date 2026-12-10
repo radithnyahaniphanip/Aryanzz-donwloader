@@ -44,6 +44,7 @@ elif CASE == "acoustic-shuffle":
     LICENSE = "CC BY-SA 3.0"
     STREAM_ID = "wikimedia_commons:commons-7733334"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
+MANUAL_WIKIMEDIA = os.environ.get("VELORA_QA_MANUAL_WIKIMEDIA") == "true"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
@@ -168,6 +169,19 @@ if QUIET:
     adb("shell", "input", "keyevent", "4")
     query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "return from recognition consent")
     print("PASS quiet Search mic is a single icon above navigation and opens original consent; no audio captured", flush=True)
+if MANUAL_WIKIMEDIA:
+    label = "Sumber pencarian: Wikimedia Commons"
+    _, closed = by("content-desc", "Buka filter genre dan remix")
+    assert not any(n.get("content-desc") == label for n in closed.iter("node"))
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
+    option, _ = by("content-desc", label)
+    assert option.get("selected") != "true"
+    tap(option)
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
+    find(lambda n: n.get("content-desc") == label and n.get("selected") == "true",
+         "Wikimedia-only scope selected")
+    tap(by("content-desc", "Tutup filter genre dan remix")[0])
+    query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "search after source selection")
 if FIRST_RUN:
     assert query.get("text") == TITLE, "Starter must prefill native Cari"
     filter_button, tree = by("content-desc", "Buka filter genre dan remix")
@@ -185,7 +199,9 @@ else:
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
          "exact typed recording title or curated alias")
     tap(by("content-desc", "Jalankan pencarian musik")[0])
-if ORDINARY and not INLINE_FILTER:
+if MANUAL_WIKIMEDIA:
+    print("Verified explicit Wikimedia Commons choice in native Cari", flush=True)
+elif ORDINARY and not INLINE_FILTER:
     all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
     assert all_tab.get("selected") == "true", "Exact matches must use default Search"
     assert not any(n.get("content-desc") == SCOPE for n in tree.iter("node")), "No open filter click allowed"
