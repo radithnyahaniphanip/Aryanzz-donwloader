@@ -1019,3 +1019,57 @@ jobs:
             && { if [ "$GITHUB_HEAD_REF" = "qa/velora-built-in-local-radio-composite-20261210" ]; then grep -F "PASS integrated radio" "$RUNNER_TEMP/velora-radio.txt"; else true; fi; }
             && grep -F "PASS local radio" "$RUNNER_TEMP/velora-radio.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
+
+  embedded-lyrics-device:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-embedded-lyrics-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Verify offline lyrics wiring and generate clean fixture audio
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=8 -c:a libmp3lame -id3v2_version 0 -write_xing 0 "$RUNNER_TEMP/lyrics-untagged.mp3"
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-embedded-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-embedded-runner.gradle" :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify real local ID3 playback, timing and import priority
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && adb shell run-as app.aryanzz.velora mkdir -p files
+            && adb shell -T "run-as app.aryanzz.velora sh -c 'cat > files/lyrics-untagged.mp3'" < "$RUNNER_TEMP/lyrics-untagged.mp3"
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation | tee "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS embedded local lyrics" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-embedded.txt"'
