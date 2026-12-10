@@ -66,6 +66,7 @@ try {
   const terminal = n => p.locator('#aryAiMessages [data-message-id="answer-' + n + '"]');
   const waitStream = async n => {
     for (let i = 0; i < 80 && stream.length < n; i++) await new Promise(resolve => setTimeout(resolve,50));
+    if(stream.length!==n)console.error("SEND FIXTURE",await p.evaluate(()=>({status:document.querySelector("#aryAiStatus").textContent,focused:document.activeElement.id,prompt:document.querySelector("#aryAiPrompt").value.slice(0,75),disabled:document.querySelector("#aryAiSend").disabled})));
     assert.equal(stream.length,n);
     return stream[n-1];
   };
@@ -79,11 +80,12 @@ try {
       await activate(dialog.getByText("Rencana animasi dari chat",{exact:true}));
     await activate(dialog.getByRole("button",{name:"Isi chat untuk minta rencana JSON"}));
     await dialog.waitFor({state:"hidden"});
+    await p.waitForFunction(() => document.activeElement.id === "aryAiPrompt");
     assert.match(await composer.inputValue(),/^Jawab langsung di chat dengan satu objek JSON valid/);
   };
   const send = async () => {
     await p.waitForFunction(() => !document.querySelector("#aryAiSend").disabled);
-    await activate(p.locator("#aryAiSend"));
+    await p.locator("#aryAiSend").click();
   };
   const apply = async (n,duration) => {
     await activate(terminal(n).getByRole("button",{name:"Pakai rencana di Animasi"}));
