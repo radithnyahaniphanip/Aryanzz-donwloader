@@ -5,8 +5,6 @@ const status=$("aryAiStatus"),threadList=$("aryAiThreads"),messages=$("aryAiMess
 const prompt=$("aryAiPrompt"),form=$("aryAiForm"),mode=$("aryAiMode");
 const modelChoice=$("aryAiModel"),effortChoice=$("aryAiEffort");
 const modelPicker=$("aryAiModelPicker"),modelTrigger=$("aryAiModelTrigger"),modelMenu=$("aryAiModelMenu"),modelLabel=$("aryAiModelLabel");
-const modeTrigger=$("aryAiModeTrigger"),modeMenu=$("aryAiModeMenu");
-const MODE_LABELS={chat:"✦ Percakapan",image:"🎨 Buat gambar",video:"🎬 Buat video",voice:"🎙️ Voice-over MP3",music:"🎹 Musik original MP3"};
 const MODEL_PERIOD_LABELS={free:"Berbasis Credits",weekly:"Mingguan",monthly:"Bulanan",yearly:"Tahunan"};
 const MODEL_TIER_LABELS={starter:"Starter",pro:"Pro",ultra:"Ultra",max:"Max"};
 
@@ -108,18 +106,6 @@ function openModelPicker(open){
  modelMenu.hidden=!open;modelTrigger.setAttribute("aria-expanded",String(!!open));
  if(open){renderModelPicker();modelMenu.querySelector('[aria-selected="true"]')?.scrollIntoView?.({block:"nearest"});}
 }
-function syncModeChooser(){
- if(!modeTrigger||!modeMenu)return;
- const label=$("aryAiModeLabel");if(label)label.textContent=MODE_LABELS[mode.value]||MODE_LABELS.chat;
- for(const button of modeMenu.querySelectorAll("[data-ai-mode]"))
-  button.setAttribute("aria-pressed",String(button.dataset.aiMode===mode.value));
-}
-function openModeChooser(open){
- if(!modeTrigger||!modeMenu)return;
- modeMenu.hidden=!open;modeTrigger.setAttribute("aria-expanded",String(!!open));
- if(open)syncModeChooser();
-}
-
 const providerChoice=$("aryAiProvider"),settingsDialog=$("aryAiSettingsDialog");
 let providers={auto:true,aryanzz:true,openai:false,anthropic:false,gemini:false,groq:false,xai:false,openrouter:false,dola:false,ensemble:false},accountProviders=["aryanzz"],ownerGatewayAccess=false,ownerExternalImages=false;
 const videoDuration=$("aryAiVideoDuration"),videoRatio=$("aryAiVideoRatio"),videoStyle=$("aryAiVideoStyle"),videoControls=$("aryAiVideoOptions");
@@ -158,7 +144,7 @@ function videoStylePrompt(text){
  const guide=VIDEO_STYLE_GUIDES[style];
  return (guide?"Visual style direction: "+guide+" Preserve the user's subject, action and setting. ":"")+String(text||"").trim();
 }
-function isVideoReferenceRequest(text){return /(?:referensi|reference|contoh|inspirasi).{0,70}(?:video|klip)|(?:video|klip).{0,70}(?:referensi|reference|contoh)|(?:buat(?:kan)?|bikin(?:kan)?|generate|hasilkan|ciptakan|render|adaptasikan).{0,90}(?:video|klip|animasi)/i.test(String(text||""));}
+function isVideoReferenceRequest(text){return window.ARYANZZChatMediaIntent?.detect(text)?.kind==="video";}
 function videoPromptFromReference(request,analysis){
  const value=String(analysis||"");
  const marked=value.match(/\[VIDEO_PROMPT_START\]([\s\S]*?)\[VIDEO_PROMPT_END\]/i)?.[1]?.trim();
@@ -308,15 +294,10 @@ function buildChoices(){
  ];
  for(const [kind,ready,label,description] of availableMediaModes){
   const option=mode.querySelector('option[value="'+kind+'"]');
-  const button=modeMenu?.querySelector('[data-ai-mode="'+kind+'"]');
   if(option){option.disabled=!ready;option.textContent=ready?label:label+" · belum aktif";}
-  if(button){
-   button.disabled=!ready;
-   const detail=button.querySelector("small");if(detail)detail.textContent=ready?description:"Generator belum aktif";
-  }
  }
  if(availableMediaModes.some(([kind,ready])=>mode.value===kind&&!ready))mode.value="chat";
- syncModeChooser();
+
  // Chat Shiro is credit-only; image, video, voice and music retain their own access rules.
  renderModelPicker();
  updateCost();
@@ -443,6 +424,12 @@ function renderTierGuide(){
  upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
  upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
 }
+function avatarAction(text){
+ const t=String(text||"").trim();
+ const command=/^(?:(?:tolong|coba|mohon)\s+)?(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|tingkatkan|perjelas|tajamkan|enhance|jadikan|terapkan)\s+(?:(?:foto\s+profil|avatar|logo)\s+(?:shiro|aryanzz)|(?:shiro|aryanzz)\s+(?:foto\s+profil|avatar|logo))\b/i.test(t);
+ const negated=/\b(?:jangan|tidak|belum|tanpa)\s+(?:(?:langsung|usah|perlu)\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(t);
+ return {target:command,upgrade:command&&/\b(?:upgrade|perbarui|tingkatkan|perjelas|tajamkan|enhance)\b/i.test(t),apply:command&&!negated&&/^(?:(?:tolong|coba|mohon)\s+)?(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui)\b/i.test(t)};
+}
 function updateCost(){
  // Calculate from the current composer text, not an undefined global variable.
  // The prompt may be incomplete while typing; validation belongs to send().
@@ -451,8 +438,8 @@ function updateCost(){
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
  const vision=photoAttachment?.kind==="images";
  const file=!!window.ARYANZZFileWorkspace?.current?.();
- const motionIntent=(mode.value==="chat"||mode.value==="video")&&!localMedia&&!photoAttachment&&!file&&window.ARYANZZShiroMotionBridge?.localPromptIntent?.(text);
- if(motionIntent&&(mode.value==="chat"||motionIntent.supported||motionIntent.durationInvalid)){
+ const motionIntent=!localMedia&&!photoAttachment&&!file&&window.ARYANZZShiroMotionBridge?.localPromptIntent?.(text);
+ if(motionIntent){
   $("aryAiCost").textContent=motionIntent.supported?"0 Credits · animasi lokal":"Animasi lokal · periksa detail";
   $("aryAiSend").title=motionIntent.supported?"Buat animasi di perangkat":"Periksa permintaan animasi";
   return;
@@ -461,16 +448,12 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
- // Explicit profile/logo requests become image tasks before generic media intent routing.
- const shiroAvatarIntent=!vision&&!file&&!localMedia&&/(?:\b(?:shiro|ai)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)|(?:\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b.{0,70}\b(?:shiro|ai)\b)|(?:\b(?:buat(?:kan)?|bikin(?:kan)?|pasang|upgrade|ganti|perbarui|jadikan|terapkan)\b.{0,70}\b(?:foto\s+profil|photo\s+(?:profil|profile)|avatar|logo)\b)/i.test(text);
- const dontAutoApplyAvatar=/(?:jangan|tidak|belum|tanpa)\s+(?:(?:langsung|usah|perlu)\s+)?(?:pasang|dipasang|terapkan|diterapkan|jadikan|ganti|diganti)/i.test(text);
- const autoApplyShiroAvatar=shiroAvatarIntent&&!dontAutoApplyAvatar&&/(?:pasang|jadikan|terapkan|ganti|upgrade|perbarui|update|langsung|otomatis)/i.test(text);
- const upgradeShiroAvatar=shiroAvatarIntent&&/(?:upgrade|perbarui|tingkatkan|perjelas|tajamkan|enhance)/i.test(text);
+ const {target:shiroAvatarIntent,upgrade:upgradeShiroAvatar}=!vision&&!file&&!localMedia?avatarAction(text):{};
  const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
- const selectedMode=shiroAvatarIntent?"image":videoReferenceIntent?"video":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
+ const selectedMode=shiroAvatarIntent?"image":videoReferenceIntent?"video":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":automatic?.kind||"chat";
  const referenceEdit=upgradeShiroAvatar||!enhanceLocal&&!localMedia&&!window.ARYANZZFileWorkspace?.current?.()&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:photoAttachment?.kind==="images",previous:!!lastImage})===true;
  const image=referenceEdit||selectedMode==="image",video=!referenceEdit&&selectedMode==="video",voice=!referenceEdit&&selectedMode==="voice",music=!referenceEdit&&selectedMode==="music";
- const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
+ const voiceScript=voice?(automatic?.voiceText||""):"";
  const listed=(catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value);
  const externalReady=ownerGatewayAccess||membership.active;
  const anyExternal=accountProviders.some(p=>["openai","anthropic","gemini","groq","openrouter"].includes(p));
@@ -987,7 +970,7 @@ function initTools(){
     toggleTools(false);note(voiceEnabled?"Voice over MP3 memerlukan Credits yang cukup.":"Voice over MP3 belum diaktifkan oleh pemilik melalui provider Cloudflare.",true);return;
    }
    // Native image actions use the same credits and rate limits as the chat composer.
-   mode.value=item.mode||"chat";mode.dispatchEvent(new Event("change"));
+   mode.value="chat";mode.dispatchEvent(new Event("change"));
    prompt.value=item.prompt||"";prompt.focus();
    $("aryAiPlugins").hidden=true;$("aryAiToolsToggle").setAttribute("aria-expanded","false");
    $("aryAiAdvanced").open=false;
@@ -1332,12 +1315,12 @@ async function send(explicit=false){
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  if(sceneDraft&&(initialView!==viewVersion||!motionBridge.matches(text)||prompt.value.trim()!==text))return;
- const motionIntent=!sceneDraft&&(mode.value==="chat"||mode.value==="video")&&!attachment&&!file&&!localMedia&&motionBridge?.localPromptIntent?.(text);
- if(motionIntent&&(mode.value==="chat"||motionIntent.supported||motionIntent.durationInvalid)){
+ const motionIntent=!sceneDraft&&!attachment&&!file&&!localMedia&&motionBridge?.localPromptIntent?.(text);
+ if(motionIntent){
   if(!explicit||initialView!==viewVersion||prompt.value.trim()!==text)return;
   if(!motionIntent.supported){
    if(motionIntent.durationInvalid){note("Draf belum dikirim. Animasi lokal bisa 2–60 detik per file. Buat beberapa klip untuk durasi lebih panjang.",true);return;}
-   note("Draf belum dikirim dan Credits tidak dipotong. Animasi lokal hanya memakai bentuk sederhana, 16:9, dan tanpa suara. Untuk karakter, rasio lain, atau audio, buka menu Video dan cek kemampuan serta biayanya sebelum kirim.",true);
+   note("Draf belum dikirim dan Credits tidak dipotong. Animasi lokal hanya memakai bentuk sederhana, 16:9, dan tanpa suara. Untuk generator lain, awali dengan “buatkan video AI”, lalu periksa akses dan perkiraan biaya sebelum setuju.",true);
    return;
   }
   if(!motionBridge.openLocalPrompt(text)){note("Animasi lokal belum didukung di browser ini. Tidak ada Credits yang dipotong.",true);return;}
@@ -1376,10 +1359,11 @@ async function send(explicit=false){
  // diffusion image model. First solve as text, then render a PNG in-browser.
  const automatic=!sceneDraft&&!formulaPoster&&!vision&&!localMedia&&!file?window.ARYANZZChatMediaIntent?.detect(text):null;
  const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
- const selectedMode=sceneDraft?"chat":videoReferenceIntent?"video":formulaPoster||vision||localMedia||file||outputFormat?"chat":mode.value!=="chat"?mode.value:automatic?.kind||(window.ARYANZZChatMediaIntent?.isConversation?.(text)?"chat":"chat");
- const referenceEdit=!sceneDraft&&!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
+ const {target:shiroAvatarIntent,upgrade:upgradeShiroAvatar,apply:autoApplyShiroAvatar}=!sceneDraft&&!vision&&!file&&!localMedia?avatarAction(text):{};
+ const selectedMode=sceneDraft?"chat":shiroAvatarIntent?"image":videoReferenceIntent?"video":formulaPoster||vision||localMedia||file||outputFormat?"chat":automatic?.kind||"chat";
+ const referenceEdit=upgradeShiroAvatar||!sceneDraft&&!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
  const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
- const voiceScript=voice?(automatic?.voiceText||(mode.value==="voice"&&!isVoiceIdea(text)?text:"")):"";
+ const voiceScript=voice?(automatic?.voiceText||""):"";
  if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if((music||voice)&&freeMediaIntent(text)&&!attachment&&!file&&!localMedia){
   note(music?"Generator musik tanpa kredit belum tersedia. Gunakan penyedia musik AI aktif dan Credits.":"Voice-over MP3 tanpa kredit belum tersedia. Gunakan penyedia voice AI aktif dan Credits.",true);
@@ -1408,6 +1392,18 @@ async function send(explicit=false){
  if(video&&credits<(videoReferenceIntent?15+videoCostNow():videoCostNow())){
   note(videoReferenceIntent?"Video referensi memerlukan 15 Credits untuk analisis frame ditambah "+videoCostNow()+" Credits untuk render MP4. Tambah saldo sebelum mengirim.":"Credits tidak cukup untuk generator video AI. Tambah saldo sebelum membuat video.",true);
   return;
+ }
+ if(image||video||voice||music){
+  if(!explicit||initialView!==viewVersion||prompt.value.trim()!==text)return;
+  const kind=image?"gambar AI":video?"video AI":voice?"voice-over MP3":"musik original MP3";
+  const price=image?((catalog.costs||[]).find(x=>x.model===modelChoice.value&&x.effort===effortChoice.value)?.image??COST.image):
+   video?(videoReferenceIntent?15+videoCostNow():videoCostNow()):voice?(voiceScript?Math.max(8,Math.ceil(voiceScript.length/200)*8):24):60;
+  if(image&&credits<price){note("Draf belum dikirim. Credits tidak cukup untuk gambar AI.",true);return;}
+  const detail=video?" Durasi "+videoRequestedDuration(text)+" detik.":autoApplyShiroAvatar?" Avatar Shiro juga akan diperbarui jika berhasil.":"";
+  if(!window.confirm("Buat "+kind+"? Perkiraan biaya: "+price+" Credits."+detail+" Lanjutkan pemrosesan?")){
+   note("Dibatalkan. Draf tetap ada dan Credits belum dipotong.");
+   return;
+  }
  }
  // Credits and model restrictions are validated on the server for all accounts.
  const requestedView=viewVersion,requestedThread=threadId;
@@ -1805,34 +1801,7 @@ document.addEventListener("aryanzz:file-ready",()=>{
 });
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send(event.isTrusted);}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
-mode.addEventListener("change",()=>{
- buildChoices();syncModeChooser();
- note(mode.value==="chat"?"Chat siap: tanya, unggah foto/file, atau tulis perintah untuk gambar, video, voice-over dan musik.":MODE_LABELS[mode.value]+" dipilih. Pemrosesan media hanya ditagih bila benar-benar berhasil.");
-});
-modeTrigger?.addEventListener("click",()=>openModeChooser(modeMenu?.hidden));
-modeMenu?.addEventListener("click",event=>{
- if(busy)return;
- if(event.target.closest?.("#aryAiModeMotion")){
-  openModeChooser(false);
-  const launch=$("aryAiPlusAnimation");
-  if(launch&&window.ARYANZZShiroMotionBridge)launch.click();
-  else note("Studio Animasi lokal belum siap di browser ini.",true);
-  return;
- }
- const button=event.target.closest?.("[data-ai-mode]");
- if(!button||!modeMenu.contains(button)||button.disabled)return;
- const kind=String(button.dataset.aiMode||"");
- if(!["chat","image","video","voice","music"].includes(kind))return;
- mode.value=kind;mode.dispatchEvent(new Event("change",{bubbles:true}));
- openModeChooser(false);
-});
-document.addEventListener("pointerdown",event=>{
- if(modeMenu&&!modeMenu.hidden&&!$("aryAiModeSwitch")?.contains(event.target))openModeChooser(false);
-});
-document.addEventListener("keydown",event=>{
- if(event.key==="Escape"&&modeMenu&&!modeMenu.hidden){openModeChooser(false);modeTrigger?.focus();}
-});
-syncModeChooser();
+mode.addEventListener("change",()=>{mode.value="chat";buildChoices();});
 videoDuration?.addEventListener("change",updateCost);
 videoRatio?.addEventListener("change",updateCost);
 modelChoice.addEventListener("change",()=>{preferencesLoaded=true;buildChoices();renderModelPicker();updateCredits(credits);updateCost();void saveAiSettings();});

@@ -10,12 +10,12 @@ assert.ok(start>=0&&end>start);
 const studio=html.slice(start,end).replace('aria-labelledby="aryAiTitle" hidden','aria-labelledby="aryAiTitle"');
 const styles=[...html.matchAll(/<link\s[^>]*\bhref="(\/[^?"<>]+\.css)(?:\?[^"]*)?"[^>]*>/g)].map(a=>a[1]);
 assert.ok(styles.indexOf("/ai-studio.css")>=0&&styles.indexOf("/ai-chat-modern.css")>styles.indexOf("/ai-studio.css"));
-const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
+const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-chat-intent.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
 const origin="https://shiro-ui.invalid";
 const browser=await chromium.launch({channel:"chrome"});
 const opened=[];
 try{
- async function fixture(width,scale,ready=false){
+ async function fixture(width,scale,ready=false,member=false){
   const page=await browser.newPage({viewport:{width,height:800},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"reduce"});
   opened.push(page);
   page.setDefaultTimeout(8000);
@@ -33,7 +33,7 @@ try{
    if(path.startsWith("/api/")){
     if(req.method()!=="GET")recorded.push({path,method:req.method(),body:req.postDataJSON()});
     const data=path==="/api/ai/status"?{ready:true,providers:{auto:true,aryanzz:true},...enabled}
-     :path==="/api/ai/wallet"?{balance:598,membership:{active:false}}
+     :path==="/api/ai/wallet"?{balance:598,membership:{active:member,tier:member?"starter":null}}
      :path==="/api/ai/threads"?{threads:[]}
      :path==="/api/ai/chat"?{threadId:"test-only",userMessageId:"file-send-1",message:{role:"assistant",id:"file-reply-1",content:"Fixture file received."},credits:598}:{};
     return route.fulfill({json:{ok:true,...data}});
@@ -69,17 +69,11 @@ try{
  for(const [width,scale] of [[320,100],[360,100],[393,100],[540,100],[360,150],[320,150]]){
   const {page,recorded}=await fixture(width,scale);
   if(width===360&&scale===100){
-   const trigger=page.locator("#aryAiModeTrigger"),menu=page.locator("#aryAiModeMenu");
-   await trigger.tap();
-   await menu.waitFor({state:"visible"});
-   assert.equal(await menu.locator("p").count(),0,"no generic introductory paragraph");
-   assert.equal(await menu.getByText(/anime|trailer game|Semua kemampuan/).count(),0);
-   for(const name of ["video","voice","music"]){
-    const option=menu.locator('[data-ai-mode="'+name+'"]');
-    assert.ok(await option.isDisabled());
-    assert.match(await option.textContent(),/Generator belum aktif/);
-   }
-   await menu.getByRole("button",{name:/Animasi lokal/}).tap();
+   assert.equal(await page.getByRole("button",{name:/Pilih jenis tugas|Percakapan/}).count(),0);
+   assert.equal(await page.locator("#aryAiModeLabel").textContent(),"Percakapan");
+   assert.equal(await page.locator("#aryAiModeTrigger,#aryAiModeMenu").count(),0);
+   await page.locator("#aryAiComposerPlus").tap();
+   await page.locator("#aryAiPlusAnimation").tap();
    const dialog=page.locator("#shiroMotion[open]");
    await dialog.waitFor({state:"visible"});
    await dialog.locator("#shiroMotionPrompt").fill("Bintang biru meluncur 3 detik");
@@ -126,16 +120,57 @@ try{
   }
   await page.close();
  }
- const {page,recorded}=await fixture(393,100,true);
- await page.locator("#aryAiModeTrigger").tap();
- const video=page.locator('#aryAiModeMenu [data-ai-mode="video"]');
- assert.ok(await video.isEnabled());
- assert.match(await video.textContent(),/Dari prompt · Credits/);
- assert.doesNotMatch(await video.textContent(),/2D\/3D|MP4/);
- await video.tap();
- assert.equal(await page.locator("#aryAiMode").inputValue(),"video");
- assert.deepEqual(recorded.filter(x=>x.path.startsWith("/api/ai/")),[]);
- console.log("PASS configured video mode selectable without promising format or sending a paid request");
+ const {page:blocked,recorded:denials}=await fixture(393,100,true);
+ const job="buatkan video AI lorong tua 5 detik";
+ await blocked.locator("#aryAiPrompt").fill(job);
+ await blocked.locator("#aryAiSend").tap();
+ await blocked.locator("#aryAiStatus").filter({hasText:"membership aktif"}).waitFor();
+ assert.equal(await blocked.locator("#aryAiPrompt").inputValue(),job);
+ assert.deepEqual(denials,[]);
+ await blocked.close();
+
+ const {page,recorded}=await fixture(393,100,true,true);
+ assert.equal(await page.getByRole("combobox",{name:/Mode ARYANZZ/}).count(),0);
+ const draft=page.locator("#aryAiPrompt"),send=page.locator("#aryAiSend");
+ for(const ordinary of ["Halo Shiro, apa kabar?", "Apa itu video AI?", "Jangan buatkan video AI", "“buatkan video AI lorong”", "Gimana cara bikin gambar?", "Hai Shiro, jelaskan apa itu avatar Shiro"]){
+  await draft.fill(ordinary);
+  const before=recorded.length;
+  await send.tap();
+
+  await page.waitForFunction(()=>!document.getElementById("aryAiSend").disabled);
+  assert.equal(recorded.length,before+1);
+  assert.equal(recorded.at(-1).path,"/api/ai/chat");
+ }
+ const renderCases=[
+  ["buatkan gambar mercusuar","image",/gambar AI.*5 Credits/],
+  [job,"video",/video AI.*20 Credits.*5 detik/],
+  ["bacakan: Ombak di laut","voice",/voice-over MP3.*8 Credits/],
+  ["buatkan musik instrumental jazz","music",/musik original MP3.*60 Credits/]
+ ];
+ for(const [text,kind,priced] of renderCases){
+  await draft.fill(text);
+  const starting=recorded.length;
+  for(const approved of [false,true]){
+   const appeared=page.waitForEvent("dialog");
+   const tapped=send.tap();
+   const dialog=await appeared;
+   assert.equal(dialog.type(),"confirm");
+   assert.match(dialog.message(),priced);
+   assert.equal(recorded.length,starting);
+   if(approved)await dialog.accept();else await dialog.dismiss();
+   await tapped;
+   if(!approved){
+    await page.locator("#aryAiStatus").filter({hasText:/Dibatalkan/}).waitFor();
+    assert.equal(await draft.inputValue(),text);
+    assert.equal(recorded.length,starting);
+   }
+  }
+  await page.waitForFunction(()=>!document.getElementById("aryAiSend").disabled);
+  assert.equal(recorded.length,starting+1);
+  assert.equal(recorded.at(-1).path,"/api/ai/"+kind);
+  assert.equal(await draft.inputValue(),"");
+ }
+ console.log("PASS single conversation: ordinary or quoted/negated requests remain chat, typed image/video/voice/music require price confirmation; denial preserves draft; no media POST before approval.");
 }finally{
  await browser.close();
 }

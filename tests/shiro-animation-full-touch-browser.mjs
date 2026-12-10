@@ -61,7 +61,7 @@ try {
     return route.continue();
   });
   await p.goto(origin + "/?open=shiro", {waitUntil:"load"});
-  for (const src of ["public/workspace-navigation.js","public/text-protection.js","public/ai-auto-artifacts.js","public/ai-composer-plus.js","public/shiro-animation.js","public/ai-studio.js"]) {
+  for (const src of ["public/workspace-navigation.js","public/text-protection.js","public/ai-auto-artifacts.js","public/ai-chat-intent.js","public/ai-composer-plus.js","public/shiro-animation.js","public/ai-studio.js"]) {
     await p.addScriptTag({content:await read(src)});
   }
   await p.locator("#aiStudio.active").waitFor();
@@ -117,13 +117,7 @@ try {
   };
 
   // Send the user's exact example through the full composer on a non-member fixture.
-  const pickMode=async kind=>{
-   await activate(p.locator("#aryAiModeTrigger"),"open real mode menu");
-   await activate(p.locator('[data-ai-mode="'+kind+'"]'),"select "+kind);
-   assert.equal(await p.locator("#aryAiMode").inputValue(),kind);
-  };
-  await pickMode("video");
-  const paid="buatkan video animasi horror 3D dengan audio";
+  const paid="buatkan video AI animasi horror 3D dengan audio";
   await composer.fill(paid);await send();
   assert.match(await p.locator("#aryAiStatus").textContent(),/Draf belum dikirim.*membership/);
   assert.equal(await composer.inputValue(),paid);
@@ -232,7 +226,6 @@ try {
   await activate(dialog.getByRole("button",{name:"Tutup Studio Animasi"}),"close direct local result");
   await dialog.waitFor({state:"hidden"});
 
-  await pickMode("chat");
   for(const unsupported of [
    "buatkan animasi 2D 9:16 selama 6 detik, harimau berlari dari banjir",
    "buatkan animasi 2D dengan karakter dan suara hujan",

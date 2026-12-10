@@ -1033,20 +1033,8 @@ body #home>.v89-welcome .v89-welcome-mark img{
   </aside>
   <div class="ary-ai-main">
    <div class="ary-ai-toolbar ary-ai-compact-toolbar">
-    <div class="ary-ai-mode-switch" id="aryAiModeSwitch">
-      <button type="button" id="aryAiModeTrigger" class="ary-ai-mode-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="aryAiModeMenu">
-        <span id="aryAiModeLabel">✦ Percakapan</span><span aria-hidden="true">⌄</span>
-      </button>
-      <div id="aryAiModeMenu" class="ary-ai-mode-menu" role="group" aria-label="Pilih jenis tugas Shiro ARYANZZ" hidden>
-        <button type="button" data-ai-mode="chat"><strong>✦ Percakapan</strong><small>Tanya, tambah foto atau file</small></button>
-        <button type="button" data-ai-mode="image"><strong>🎨 Buat gambar</strong><small>Dari deskripsi</small></button>
-        <button type="button" id="aryAiModeMotion"><strong>◇ Animasi lokal</strong><small>Bentuk 2D/3D/4D · tanpa Credits</small></button>
-        <button type="button" data-ai-mode="video" disabled><strong>🎬 Buat video AI</strong><small>Generator belum aktif</small></button>
-        <button type="button" data-ai-mode="voice" disabled><strong>🎙️ Voice-over MP3</strong><small>Generator belum aktif</small></button>
-        <button type="button" data-ai-mode="music" disabled><strong>🎹 Musik original MP3</strong><small>Generator belum aktif</small></button>
-      </div>
-      <select id="aryAiMode" class="ary-ai-mode-native" aria-label="Mode ARYANZZ internal" tabindex="-1" aria-hidden="true"><option value="chat">Percakapan</option><option value="image">Buat gambar</option><option value="video" disabled>Video AI · perlu aktivasi</option><option value="voice" disabled>Voice over MP3</option><option value="music" disabled>Musik original MP3</option></select>
-    </div>
+    <span class="ary-ai-conversation-label" id="aryAiModeLabel">Percakapan</span>
+    <select id="aryAiMode" hidden tabindex="-1" aria-hidden="true"><option value="chat">Percakapan</option></select>
     <button type="button" id="aryAiToolsToggle" aria-expanded="false" aria-controls="aryAiPlugins">Plugin <span aria-hidden="true">⌄</span></button>
     <details id="aryAiAdvanced" class="ary-ai-advanced">
      <summary id="aryAiAdvancedSummary">Shiro ARYANZZ · Otomatis <span aria-hidden="true">⌄</span></summary>
