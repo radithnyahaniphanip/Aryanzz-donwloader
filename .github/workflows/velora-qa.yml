@@ -1019,3 +1019,159 @@ jobs:
             && { if [ "$GITHUB_HEAD_REF" = "qa/velora-built-in-local-radio-composite-20261210" ]; then grep -F "PASS integrated radio" "$RUNNER_TEMP/velora-radio.txt"; else true; fi; }
             && grep -F "PASS local radio" "$RUNNER_TEMP/velora-radio.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
+
+  radio-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-radio-owner-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.radio
+      VELORA_QA_LABEL: Velora Preview Radio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 4107338e0fb7a86e9b8f764810379b6ba93995c7
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime
+        run: |
+          test "$(git rev-parse HEAD)" = "4107338e0fb7a86e9b8f764810379b6ba93995c7"
+          test "$(git rev-parse HEAD^)" = "56ad4c093785cec4b05c6e45762d04717177df3a"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "eb3fbaa2e65eac9df792bafbdec4d4b1ba2847eb"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-radio-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraLocalRadioInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-radio-runner.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewRadio=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify finite Radio lokal queue, playback and empty state
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.radio.test/app.aryanzz.music.VeloraLocalRadioInstrumentation | tee "$RUNNER_TEMP/velora-radio.txt"
+            && grep -F "PASS integrated radio" "$RUNNER_TEMP/velora-radio.txt"
+            && grep -F "PASS local radio" "$RUNNER_TEMP/velora-radio.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/radio-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/radio-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/radio-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/radio-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/radio-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/radio-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/radio-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/radio.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIELTCCApWgAwIBAgIUVMaOxQkpqJZSOb8jJOaO0U528jIwDQYJKoZIhvcNAQEL
+          BQAwJjEkMCIGA1UEAwwbVmVsb3JhIFJhZGlvIG93bmVyIHRyYW5zZmVyMB4XDTI2
+          MTIxMDAyNTQ1N1oXDTI2MTIxMjAyNTQ1N1owJjEkMCIGA1UEAwwbVmVsb3JhIFJh
+          ZGlvIG93bmVyIHRyYW5zZmVyMIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKC
+          AYEA5Bv/u7ybPCjegMJ5dnYwsJudEaJzR2jPYU4l8OVmwDtwREFvzVJuUAPiDZRm
+          L7Xhpm9Pc6z/5wOwk6BYXmPXKfhuantcTJUWzZjB3QCLubl/9XSj193z3yu7QwRU
+          2G21PkmypdRby/LOXLUQJvV3A27RskLNZXYUOI+IXpX3Bz7Jt1sobSB85v0Y3JkW
+          2mDOOpqnr1ej4SWk/8WtU1xrO0nr0tajhIvWPIw6TxEVqDIG1flSqBEJ2pgtwZ+Z
+          TsZNOzgeoUiYObK3/j6FQpAWQStU9YzHL9Zbi0Dc4ewuaVgzieARxWKdJaYsjOwV
+          SGfDS+pUhdy/ig/HczcEV7Q8dLaeIkats38EU57Rfp8u8d5jSva1F9C+gIs9EiOT
+          f/WWV3zHI14g0WSZcn86CVAi9N/njnGMK7gnTeOzLh4bDEroDBo3b9bJ/DhF30Qz
+          MwlU/n9JAsmT0p3Rm/bo/iewFx31Lv91HRu4F7w6DepVn/2gaKnItegOK80TTHEt
+          JTGBAgMBAAGjUzBRMB0GA1UdDgQWBBSiFzZl9JesGxuEE4IsH+htvBQlbDAfBgNV
+          HSMEGDAWgBSiFzZl9JesGxuEE4IsH+htvBQlbDAPBgNVHRMBAf8EBTADAQH/MA0G
+          CSqGSIb3DQEBCwUAA4IBgQA6+0R91Co2DifCRUDFhUCMt6iqXWFWmFpCfoUWE7um
+          2YO77YcjbAuX/GXYrG6OXhsW4avyPqlaeDBZFaE6A0Z3UJ9ZqG8+dKA7W7Wtm2Aa
+          URf3JUG+BOfcbgQAjOoIIxi15wRK/Xpn3RHaIxfh1CpeqfcKCQMAK+Gy/rp5EH7N
+          WESvjvs0JJ0CY6lLTO7/69Jw9t+QGeFtnp3eoHaoXILGDoijozJLpMwL7fiBk7zA
+          2VtJDNNMnmxNgpSqBEUzy3xB6CxUvB+2hxGj62bE8YANPxFMRVrTPNV3j4FU6pln
+          +AnfRblFdvjcd+wCpah/VQMP0+8YomYqj/OVR+fYT7hb4md+thYNdNTRVaNedwM5
+          oU0a3b+K5r5czu2gJEzccy3Nu43St16HBVP03aQgPAYQEoSKmFlUivNuVjYJCt22
+          DnuEl26SLVjCoQC2gdey9iq2wc7BrBQOg6T4QBRxHy61eGLRYcbofbOCtfiBUKbi
+          23AuG8nqTzrYz4jzu+9JR4w=
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'D9:40:E4:F3:0B:2D:FE:C5:BF:B9:58:8B:7E:8C:3E:2F:E5:28:EC:D3:6A:B8:EB:73:A6:91:6B:8A:09:3C:86:88'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/radio.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'radio-badging.txt').read_text()
+          signer = (temp / 'radio-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.radio'
+          name = 'Velora-Preview-Radio.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='56ad4c093785cec4b05c6e45762d04717177df3a', build_commit='4107338e0fb7a86e9b8f764810379b6ba93995c7', debug=True,
+                          device_qa='Android 13 exact APK finite Radio with local/on-device/history WAVs, unchanged scope, remote rejection without requests, timer and pause preservation; 11 Android gates on identical runtime')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-radio.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-radio-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-radio.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
