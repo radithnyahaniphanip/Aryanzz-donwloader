@@ -990,6 +990,7 @@ public final class MainActivity extends ComponentActivity {
         }
         if (BuildConfig.VELORA_STANDALONE) {
             if (recentlyPlayed.isEmpty() && library.isEmpty()) addVeloraHomeStarters(pageView);
+            if (showRecommendationsShelf) addPersonalRecommendations(pageView);
             addVeloraMoodGrid(pageView);
         }
 
@@ -1039,7 +1040,7 @@ public final class MainActivity extends ComponentActivity {
 
         }
 
-        if (showRecommendationsShelf) addPersonalRecommendations(pageView);
+        if (!BuildConfig.VELORA_STANDALONE && showRecommendationsShelf) addPersonalRecommendations(pageView);
 
         if (showPlaylistsShelf && (!BuildConfig.VELORA_STANDALONE || !playlists.isEmpty())) {
         addSection(pageView, "Playlist kamu", "Lihat semua", () -> showPage("playlists"));
@@ -1327,6 +1328,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addPersonalRecommendations(LinearLayout target) {
+        if (BuildConfig.VELORA_STANDALONE) {
+            addVeloraLocalRecommendations(target);
+            return;
+        }
         if (recommendations.isEmpty() && !recommendationsLoading) return;
 
         String seed = recommendationSeedArtist();
@@ -1352,7 +1357,56 @@ public final class MainActivity extends ComponentActivity {
         target.addView(recommendationScroll, params);
     }
 
+    private void addVeloraLocalRecommendations(LinearLayout target) {
+        // Listening-derived data never leaves Velora. Only already imported audio is suggested.
+        Map<String, Integer> artists = new LinkedHashMap<>();
+        Set<String> heard = new HashSet<>();
+        int rank = 0;
+        for (MusicTrack track : history) {
+            if (track == null) continue;
+            heard.add(track.key());
+            if (rank >= 12) continue;
+            String artist = MusicSearchRelevance.normalize(veloraSearchArtist(track));
+            if (artist.isEmpty() || !isNativePlayableTrack(track)) continue;
+            artists.put(artist, artists.getOrDefault(artist, 0) + (12 - rank++));
+        }
+        if (artists.isEmpty()) return;
+
+        List<MusicTrack> selected = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (MusicTrack track : library) {
+            if (track == null || (!"local".equals(track.source) && !"offline".equals(track.source))
+                    || !isNativePlayableTrack(track) || heard.contains(track.key())) continue;
+            Uri audio = Uri.parse(track.playableUrl());
+            if ("file".equals(audio.getScheme())
+                    && (audio.getPath() == null || !new java.io.File(audio.getPath()).isFile())) continue;
+            String artist = MusicSearchRelevance.normalize(veloraSearchArtist(track));
+            if (artists.containsKey(artist) && seen.add(track.key())) selected.add(track);
+        }
+        if (selected.isEmpty()) return;
+        selected.sort((a, b) -> Integer.compare(
+                artists.get(MusicSearchRelevance.normalize(veloraSearchArtist(b))),
+                artists.get(MusicSearchRelevance.normalize(veloraSearchArtist(a)))));
+        List<MusicTrack> queue = new ArrayList<>(selected.subList(0, Math.min(8, selected.size())));
+        TextView heading = serifText("Untukmu", 22, TEXT, true);
+        heading.setPadding(0, dp(16), 0, dp(1));
+        ViewCompat.setAccessibilityHeading(heading, true);
+        target.addView(heading);
+        target.addView(text("Dari pustaka dan riwayat di perangkat", 10, MUTED, false));
+        HorizontalScrollView shelf = new HorizontalScrollView(this);
+        shelf.setHorizontalScrollBarEnabled(false);
+        LinearLayout cards = row();
+        for (MusicTrack track : queue) {
+            LinearLayout card = horizontalTrackCard(track, queue, true);
+            card.setContentDescription("Rekomendasi: " + track.title);
+            cards.addView(card);
+        }
+        shelf.addView(cards);
+        target.addView(shelf);
+    }
+
     private void loadRecommendations() {
+        if (BuildConfig.VELORA_STANDALONE) return;
         if (activityDestroyed || searchIo.isShutdown()) return;
         String seed = recommendationSeedArtist();
         if (seed.isEmpty()) {
@@ -3640,6 +3694,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private LinearLayout horizontalTrackCard(MusicTrack track, List<MusicTrack> queue) {
+        return horizontalTrackCard(track, queue, false);
+    }
+
+    private LinearLayout horizontalTrackCard(MusicTrack track, List<MusicTrack> queue, boolean localArtworkOnly) {
         LinearLayout card = column();
         card.setPadding(dp(9), dp(9), dp(9), dp(9));
         card.setBackground(outlined(PANEL, LINE, 16));
@@ -3647,7 +3705,8 @@ public final class MainActivity extends ComponentActivity {
         ImageView art = coverView(artSize);
         art.setScaleType(ImageView.ScaleType.CENTER_CROP);
         card.addView(art);
-        loadArtwork(art, track);
+        String artScheme = Uri.parse(track.artworkUrl).getScheme();
+        if (!localArtworkOnly || "file".equals(artScheme) || "content".equals(artScheme)) loadArtwork(art, track);
         TextView title = text(track.title, 12, TEXT, true);
         title.setMaxLines(2);
         title.setPadding(0, dp(7), 0, 0);
