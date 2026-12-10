@@ -57,19 +57,27 @@ public final class OpenverseSource {
     }
 
     static List<MusicTrack> findById(String id) throws Exception {
+        return findById(id, true);
+    }
+
+    static List<MusicTrack> findById(String id, boolean followRedirects) throws Exception {
         if (id == null || !id.matches("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}"))
             return new ArrayList<>();
-        JSONObject item = new JSONObject(fetchJson(SEARCH_ENDPOINT + id + "/"));
+        JSONObject item = new JSONObject(fetchJson(SEARCH_ENDPOINT + id + "/", followRedirects));
         if (!id.equals(item.optString("id", ""))) return new ArrayList<>();
         return parseResults(new JSONObject().put("results", new JSONArray().put(item)).toString(), 1);
     }
 
     private static String fetchJson(String address) throws Exception {
+        return fetchJson(address, true);
+    }
+
+    private static String fetchJson(String address, boolean followRedirects) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
         connection.setReadTimeout(READ_TIMEOUT_MS);
-        connection.setInstanceFollowRedirects(true);
+        connection.setInstanceFollowRedirects(followRedirects);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("User-Agent", "Auralys/1.0");
 

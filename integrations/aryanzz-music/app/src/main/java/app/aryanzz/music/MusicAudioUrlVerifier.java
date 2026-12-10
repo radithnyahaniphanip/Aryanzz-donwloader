@@ -52,6 +52,15 @@ public final class MusicAudioUrlVerifier {
     }
 
     public static List<MusicTrack> filterVerified(List<MusicTrack> candidates, int maxCandidates) {
+        return filterVerified(candidates, maxCandidates, true);
+    }
+
+    static List<MusicTrack> filterVerifiedLink(List<MusicTrack> candidates) {
+        return filterVerified(candidates, 1, false);
+    }
+
+    private static List<MusicTrack> filterVerified(List<MusicTrack> candidates, int maxCandidates,
+                                                    boolean followRedirects) {
         List<MusicTrack> verified = new ArrayList<>();
         if (candidates == null || candidates.isEmpty() || Thread.currentThread().isInterrupted()) {
             return verified;
@@ -69,7 +78,7 @@ public final class MusicAudioUrlVerifier {
             final MusicTrack track = candidates.get(i);
             if (track == null) continue;
             try {
-                futures.add(completion.submit(() -> new ProbeResult(index, isAccessible(track))));
+                futures.add(completion.submit(() -> new ProbeResult(index, isAccessible(track, followRedirects))));
             } catch (RuntimeException rejected) {
                 Log.w(TAG, "Audio URL verification queue is unavailable.", rejected);
                 break;
@@ -110,6 +119,10 @@ public final class MusicAudioUrlVerifier {
 
     /** Verify one candidate, used when resolving a chart entry before playback. */
     public static boolean isAccessible(MusicTrack track) {
+        return isAccessible(track, true);
+    }
+
+    private static boolean isAccessible(MusicTrack track, boolean followRedirects) {
         if (track == null || Thread.currentThread().isInterrupted()) return false;
         String address = track.playableUrl();
         if (address == null || address.trim().isEmpty()) return false;
@@ -122,7 +135,7 @@ public final class MusicAudioUrlVerifier {
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
             connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(true);
+            connection.setInstanceFollowRedirects(followRedirects);
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
             connection.setRequestProperty("Accept",

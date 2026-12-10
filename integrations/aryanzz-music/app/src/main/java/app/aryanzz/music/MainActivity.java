@@ -219,6 +219,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean searchLoading = false;
     private long veloraSearchStartedAtMs;
     private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
+    private String veloraServiceLinkStatus = "";
     private boolean veloraSourceFailed, veloraOfficialLoading, veloraOfficialChecked, veloraOfficialFailed;
     private final List<MusicTrack> veloraOfficialResults = new ArrayList<>();
     private boolean recommendationsLoading = false;
@@ -1631,11 +1632,16 @@ public final class MainActivity extends ComponentActivity {
             if (BuildConfig.VELORA_STANDALONE) {
                 message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
                         openCatalogOnly, veloraSourceFailed);
+                if (!"local".equals(searchScope) && !searchLoading
+                        && VeloraServiceLink.looksLikeLink(searchQuery) && !veloraServiceLinkStatus.isEmpty()) {
+                    message = veloraServiceLinkStatus;
+                }
             }
             view.addView(emptyCard(message));
         }
         if (BuildConfig.VELORA_STANDALONE && !openCatalogOnly && !"local".equals(searchScope)
-                && !searchLoading && !searchDiscoveryMode && localMatches.isEmpty() && displayResults.isEmpty()) {
+                && !searchLoading && !searchDiscoveryMode && localMatches.isEmpty() && displayResults.isEmpty()
+                && !VeloraServiceLink.looksLikeLink(searchQuery)) {
             addVeloraOfficialCatalog(view);
         }
 
@@ -3703,7 +3709,9 @@ public final class MainActivity extends ComponentActivity {
             String details = creditedArtist;
             if (!compactResult && track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
             VeloraOpenRecording exactCredit = compactResult
-                    ? VeloraOpenRecording.optedInMatch(true, searchQuery) : null;
+                    ? (VeloraServiceLink.looksLikeLink(searchQuery)
+                    ? VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse(searchQuery))
+                    : VeloraOpenRecording.optedInMatch(true, searchQuery)) : null;
             boolean showOpenAttribution = compactResult && !track.license.isEmpty()
                     && ("open".equals(searchScope) || (exactCredit != null && exactCredit.matches(track)));
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
@@ -4150,8 +4158,10 @@ public final class MainActivity extends ComponentActivity {
             veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
         }
         String normalizedQuery = query.trim();
+        boolean isServiceLink = BuildConfig.VELORA_STANDALONE
+                && VeloraServiceLink.looksLikeLink(normalizedQuery);
         String providerQuery = foundPreset ? MusicSearchRelevance.providerQuery(normalizedQuery) : normalizedQuery;
-        if (saveSearchHistory) {
+        if (saveSearchHistory && !isServiceLink) {
             searchHistory.removeIf(item -> item.equalsIgnoreCase(normalizedQuery));
             searchHistory.add(0, normalizedQuery);
             while (searchHistory.size() > 10) searchHistory.remove(searchHistory.size() - 1);
@@ -4167,18 +4177,35 @@ public final class MainActivity extends ComponentActivity {
             if ("search".equals(page)) refreshCurrentPagePreservingScroll();
             return;
         }
-        final VeloraOpenRecording openRecording = VeloraOpenRecording.optedInMatch(
-                BuildConfig.VELORA_STANDALONE, normalizedQuery);
+        final VeloraServiceLink serviceLink = isServiceLink ? VeloraServiceLink.parse(normalizedQuery) : null;
+        final VeloraOpenRecording openRecording = isServiceLink
+                ? VeloraOpenRecording.forServiceLink(serviceLink)
+                : VeloraOpenRecording.optedInMatch(BuildConfig.VELORA_STANDALONE, normalizedQuery);
+        if (isServiceLink && openRecording == null) {
+            searchLoading = false;
+            if (serviceLink == null) {
+                veloraServiceLinkStatus = "Tautan ini tidak didukung. Tidak ada tautan yang dibuka.";
+            } else if (serviceLink.referenceOnly()) {
+                veloraServiceLinkStatus = serviceLink.provider.displayName + " · ID " + serviceLink.id
+                        + " · Referensi saja, tanpa pemutaran di Velora.";
+            } else {
+                veloraServiceLinkStatus = serviceLink.provider.displayName
+                        + " · Rekaman ini belum terverifikasi untuk diputar di Velora.";
+            }
+            if ("search".equals(page)) refreshCurrentPagePreservingScroll();
+            return;
+        }
         if (openRecording != null) {
+            if (isServiceLink) veloraServiceLinkStatus = "Audio rekaman terverifikasi belum bisa diperiksa saat ini.";
             searchTasks.add(searchIo.submit(() -> {
                 List<MusicTrack> tracks = new ArrayList<>();
                 boolean sourceFailed = false;
-                try { tracks.addAll(openRecording.load()); }
+                try { tracks.addAll(openRecording.load(!isServiceLink)); }
                 catch (InterruptedException cancelled) { Thread.currentThread().interrupt(); return; }
                 catch (Exception error) { sourceFailed = true; Log.w(TAG, "Exact open recording source unavailable.", error); }
                 if (!Thread.currentThread().isInterrupted()) {
                     publishSearchResults(requestId, openRecording.title, false, tracks,
-                            completedSources, sourceFailed, 1);
+                            completedSources, sourceFailed, 1, isServiceLink);
                 }
             }));
             return;
@@ -4244,6 +4271,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void resetVeloraSearchAvailability() {
+        veloraServiceLinkStatus = "";
         veloraSourceFailed = false;
         veloraOfficialLoading = false;
         veloraOfficialChecked = false;
@@ -4376,12 +4404,21 @@ public final class MainActivity extends ComponentActivity {
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
                                       List<MusicTrack> tracks, int[] completedSources,
                                       boolean sourceFailed, int expectedSources) {
+        publishSearchResults(requestId, query, discoveryMode, tracks, completedSources,
+                sourceFailed, expectedSources, false);
+    }
+
+    private void publishSearchResults(int requestId, String query, boolean discoveryMode,
+                                      List<MusicTrack> tracks, int[] completedSources,
+                                      boolean sourceFailed, int expectedSources, boolean verifyServiceLink) {
         if (!discoveryMode || (BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query))) {
             tracks.removeIf(track -> track == null
                     || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         }
         List<MusicCollection> collections = Collections.emptyList();
-        List<MusicTrack> verifiedTracks = MusicAudioUrlVerifier.filterVerified(tracks);
+        List<MusicTrack> verifiedTracks = verifyServiceLink
+                ? MusicAudioUrlVerifier.filterVerifiedLink(tracks)
+                : MusicAudioUrlVerifier.filterVerified(tracks);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
             if (requestId != searchGeneration) return;
@@ -4670,6 +4707,12 @@ public final class MainActivity extends ComponentActivity {
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
+        if (BuildConfig.VELORA_STANDALONE && VeloraOpenRecording.isCuratedTrack(failedTrack)) {
+            // A verified recording (including one reached via a service ID) must never
+            // be replaced by an unverified same-title or similar-artist upload.
+            toast("Sumber rekaman terverifikasi sedang tidak bisa diputar.");
+            return;
+        }
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);

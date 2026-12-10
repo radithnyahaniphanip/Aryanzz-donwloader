@@ -3,6 +3,7 @@
 
 import os
 import re
+import shlex
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -43,6 +44,16 @@ elif CASE == "acoustic-shuffle":
     ARTIST = "RiverCO"
     LICENSE = "CC BY-SA 3.0"
     STREAM_ID = "wikimedia_commons:commons-7733334"
+elif CASE == "link-commons":
+    QUERY = "https://commons.wikimedia.org/?curid=133449243"
+    TITLE = "Gending Lir-Ilir"
+    ARTIST = "Dewinta Sanggar Seni Laras Siwi"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-133449243"
+elif CASE == "link-apple":
+    QUERY = "https://music.apple.com/id/song/fixture/456"
+elif CASE == "link-invalid":
+    QUERY = "https://youtube.com.example.test/watch?v=jV1vkHv4zq8"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
@@ -147,6 +158,25 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
+    if CASE.startswith("link-"):
+        # A slow clean boot can leave the Android launcher ANR dialog over
+        # the activity. Dismiss only that exact system dialog, never app errors.
+        for attempt in range(2):
+            try:
+                by("content-desc", "Cari")
+                break
+            except AssertionError:
+                tree = dump()
+                if not any(n.get("package") == "android"
+                           and n.get("text") == "Pixel Launcher isn't responding"
+                           for n in tree.iter("node")):
+                    raise
+                close = next((n for n in tree.iter("node") if n.get("package") == "android"
+                              and n.get("text") == "Close app"), None)
+                if close is None:
+                    raise
+                tap(close)
+                adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
 if QUIET:
@@ -181,7 +211,8 @@ if FIRST_RUN:
 else:
     tap(query)
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
-    adb("shell", "input", "text", QUERY.replace(" ", "%s"))
+    typed = QUERY.replace(" ", "%s")
+    adb("shell", "input", "text", shlex.quote(typed) if CASE.startswith("link-") else typed)
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
          "exact typed recording title or curated alias")
     tap(by("content-desc", "Jalankan pencarian musik")[0])
@@ -206,6 +237,19 @@ elif not ORDINARY:
     if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
+
+if CASE in ("link-apple", "link-invalid"):
+    message = ("Apple Music · ID 456 · Referensi saja, tanpa pemutaran di Velora."
+               if CASE == "link-apple" else "Tautan ini tidak didukung. Tidak ada tautan yang dibuka.")
+    _, page = by("text", message)
+    assert not any(n.get("content-desc", "").startswith("Lagu:") for n in page.iter("node"))
+    assert not any(n.get("text") == "Cek katalog Apple Music" for n in page.iter("node"))
+    assert not any(n.get("content-desc") == "Buka layar sedang diputar" for n in page.iter("node"))
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
+    tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
+    by("text", "Tidak ada lagu tersimpan yang cocok.")
+    print("Verified service reference/rejection stays in Cari without audio or external navigation", flush=True)
+    raise SystemExit(0)
 
 def exact_licensed_row(node):
     description = node.get("content-desc", "")
