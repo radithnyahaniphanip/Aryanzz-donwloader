@@ -28,6 +28,14 @@ public class VeloraCatalogContinuationTest {
         assertFalse(VeloraCatalogContinuation.validPage(3));
     }
 
+    @Test public void urlDuplicatePrefersTheSameSourceAndTrackRegardlessOfArrivalOrder() {
+        assertTrue(VeloraCatalogContinuation.preferDuplicate("audius:1", 1, "openverse:1", 4));
+        assertFalse(VeloraCatalogContinuation.preferDuplicate("openverse:1", 4, "audius:1", 1));
+        assertTrue(VeloraCatalogContinuation.preferDuplicate("ccmixter:a", 3, "ccmixter:b", 3));
+        assertFalse(VeloraCatalogContinuation.preferDuplicate("ccmixter:b", 3, "ccmixter:a", 3));
+        assertFalse(VeloraCatalogContinuation.preferDuplicate("ccmixter:a", 3, "ccmixter:a", 3));
+    }
+
     @Test public void secondPageMustKeepEditionRules() {
         String originalQuery = "Tema Pesisir";
         String djQuery = "DJ Tema Pesisir";
