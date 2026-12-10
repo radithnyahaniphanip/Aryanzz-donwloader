@@ -5,47 +5,10 @@
 (()=>{
  "use strict";
  const $=id=>document.getElementById(id);
- const OPTIONAL_PLUGINS=Object.freeze([
-  {name:"Gmail",icon:"✉️",group:"Populer",desc:"Baca dan kelola email",need:"Memerlukan integrasi Gmail OAuth dengan persetujuan akun."},
-  {name:"Google Drive",icon:"🗂️",group:"Populer",desc:"Drive, Docs, Sheets dan Slides",need:"Memerlukan integrasi Google Drive OAuth untuk setiap akun."},
-  {name:"Canva",icon:"🎨",group:"Populer",desc:"Desain dan presentasi",need:"Memerlukan integrasi resmi Canva dan persetujuan akun."},
-  {name:"GitHub",icon:"⌘",group:"Populer",desc:"Repository, kode dan pull request",need:"Memerlukan GitHub App / OAuth dan izin repository."},
-  {name:"ElevenLabs",icon:"▥",group:"Baru & patut dicoba",desc:"Voice AI dan audio",need:"Memerlukan API ElevenLabs dan izin layanan terkait."},
-  {name:"iCloud Mail",icon:"📨",group:"Baru & patut dicoba",desc:"Email iCloud",need:"Memerlukan koneksi iCloud Mail yang aman."},
-  {name:"iCloud Calendar",icon:"🗓️",group:"Baru & patut dicoba",desc:"Kalender iCloud",need:"Memerlukan koneksi kalender dengan otorisasi pengguna."},
-  {name:"Dropbox",icon:"📦",group:"Usaha kecil",desc:"Berkas dan folder",need:"Memerlukan OAuth Dropbox."},
-  {name:"HubSpot",icon:"🟠",group:"Usaha kecil",desc:"CRM dan penjualan",need:"Memerlukan OAuth HubSpot."},
-  {name:"Google Calendar",icon:"📅",group:"Populer",desc:"Jadwal dan rapat",need:"Membutuhkan Google Calendar OAuth tiap akun."},
-  {name:"Google Sheets",icon:"▦",group:"Populer",desc:"Spreadsheet cloud",need:"Membutuhkan Google Drive/Sheets OAuth."},
-  {name:"Notion",icon:"📓",group:"Produktivitas",desc:"Catatan dan database tim",need:"Membutuhkan integrasi Notion OAuth."},
-  {name:"Slack",icon:"💬",group:"Produktivitas",desc:"Pesan dan kanal kerja",need:"Membutuhkan instalasi Slack App dan otorisasi workspace."},
-  {name:"Trello",icon:"🗃️",group:"Produktivitas",desc:"Papan tugas",need:"Membutuhkan Trello OAuth."},
-  {name:"Airtable",icon:"▦",group:"Produktivitas",desc:"Database ringan",need:"Membutuhkan API/OAuth Airtable."},
-  {name:"Microsoft OneDrive",icon:"☁️",group:"Produktivitas",desc:"Cloud storage dan Office",need:"Membutuhkan Microsoft OAuth dengan izin berkas."},
-  {name:"Microsoft Outlook",icon:"📧",group:"Produktivitas",desc:"Email dan kalender",need:"Membutuhkan Microsoft Graph OAuth."},
-  {name:"Asana",icon:"✅",group:"Produktivitas",desc:"Proyek tim",need:"Membutuhkan OAuth Asana."},
-  {name:"Figma",icon:"🎛️",group:"Developer",desc:"Desain antarmuka",need:"Membutuhkan token/otorisasi Figma."},
-  {name:"GitLab",icon:"🦊",group:"Developer",desc:"Repository dan CI",need:"Membutuhkan GitLab OAuth dengan izin proyek."},
-  {name:"Jira",icon:"🧩",group:"Developer",desc:"Tiket dan sprint",need:"Membutuhkan Atlassian OAuth."},
-  {name:"Linear",icon:"◈",group:"Developer",desc:"Issue tracker",need:"Membutuhkan integrasi Linear OAuth."},
-  {name:"Vercel",icon:"▲",group:"Developer",desc:"Deploy frontend",need:"Membutuhkan token atau integrasi Vercel."},
-  {name:"Railway",icon:"🚆",group:"Developer",desc:"Deploy aplikasi",need:"Membutuhkan Railway API token proyek yang diizinkan."},
-  {name:"Cloudflare",icon:"☁️",group:"Developer",desc:"Workers dan DNS",need:"Membutuhkan token Cloudflare dengan izin terbatas."},
-  {name:"Zapier",icon:"⚡",group:"Bisnis",desc:"Otomasi workflow",need:"Membutuhkan Zapier OAuth dan koneksi tiap aplikasi."},
-  {name:"Make",icon:"🔁",group:"Bisnis",desc:"Otomasi integrasi",need:"Membutuhkan koneksi scenario/API Make."},
-  {name:"Shopify",icon:"🛍️",group:"Bisnis",desc:"Toko online",need:"Membutuhkan Shopify Admin API / OAuth."},
-  {name:"Stripe",icon:"💳",group:"Bisnis",desc:"Pembayaran",need:"Membutuhkan integrasi Stripe resmi dan izin pembayaran."},
-  {name:"PayPal",icon:"🪙",group:"Bisnis",desc:"Pembayaran",need:"Membutuhkan akun bisnis dan OAuth PayPal."},
-  {name:"Discord",icon:"🎧",group:"Media",desc:"Komunitas",need:"Membutuhkan Discord bot/OAuth dengan izin server."},
-  {name:"Telegram",icon:"✈️",group:"Media",desc:"Bot dan kanal",need:"Membutuhkan bot token dan pemilihan chat oleh pengguna."},
-  {name:"YouTube",icon:"▶️",group:"Media",desc:"Channel dan playlist",need:"Membutuhkan YouTube Data API untuk fitur akun; video publik bisa disematkan tanpa login."},
-  {name:"Google Photos",icon:"🌼",group:"Media",desc:"Album foto",need:"Membutuhkan Google Photos OAuth dan izin media."},
-  {name:"Adobe Express",icon:"🖼️",group:"Media",desc:"Desain dan media",need:"Membutuhkan integrasi Adobe resmi."}
- ]);
  const MODELS=Object.freeze([
   {name:"ARYANZZ AI Terpadu",icon:"✦",id:"auto",desc:"Cloudflare + Groq + Gemini + OpenRouter; pemilihan otomatis dan pemeriksaan silang pada High+"}
  ]);
- let states={aryanzz:true},serverConnectors=null,serverSections=null,serverCapabilities=[];
+ let states={aryanzz:true},serverSections=null,serverCapabilities=[];
  let tab="discover",skillCatalog=[],personalState=null,loadingSkills=false,savingSkills=false,skillEpoch=0;
  const accountKey=()=>String(window.aryanzzAuthUser?.id||"");
  let stateAccount="";
@@ -197,11 +160,32 @@
   toggle(false);$("aryAiPrompt")?.focus({preventScroll:true});
   info("Penyedia "+item.name+" dipilih di percakapan.");
  }
+ function drawConnectors(list,q){
+  // An existing same-origin tool, not an OAuth connection. No URL, input, or
+  // executable action is taken from the catalog or a prompt.
+  if(norm("buka downloader tempel tautan aryanzz mp4").includes(q)){
+   section(list,"Alat bawaan");
+   const tool=document.createElement("a");
+   tool.className="ary-plugin-entry";
+   tool.href="/download-video";
+   tool.target="_blank";tool.rel="noopener noreferrer";
+   tool.setAttribute("aria-label","Buka Downloader ARYANZZ di tab baru");
+   const label=document.createElement("strong");label.textContent="Buka Downloader";
+   const mark=document.createElement("small");mark.textContent="Tersedia";mark.className="ary-plugin-action";
+   tool.append(label,mark);list.append(tool);
+  }
+  section(list,"Akun eksternal");
+  const status=document.createElement("p");
+  status.className="ary-plugin-empty";
+  status.textContent="Belum terhubung. ARYANZZ belum menyediakan sambungan akun eksternal.";
+  list.append(status);
+ }
  function render(){
   const list=$("aryAiToolsList");if(!list)return;
   const q=norm($("aryAiPluginSearch")?.value.trim());
   list.replaceChildren();tabs();
   if(tab==="skills"){drawSkills(list,q);return;}
+  if(tab==="connectors"){drawConnectors(list,q);return;}
   const models=MODELS.filter(x=>norm(x.name+" "+x.desc).includes(q));
   if(tab==="discover"&&models.length){
    section(list,"Mesin AI di ARYANZZ");
@@ -214,7 +198,7 @@
    }
   }
   if(tab==="discover"){
-   const capabilities=serverCapabilities.filter(x=>norm(x.name+" "+x.description).includes(q));
+   const capabilities=serverCapabilities.filter(x=>x.id!=="plugins"&&norm(x.name+" "+x.description).includes(q));
    if(capabilities.length)section(list,"Universal Intelligence · "+serverCapabilities.length+" kelompok");
    const labels={configured:"Terkonfigurasi",implemented:"Modul tersedia",partial:"Sebagian",planned:"Rencana",unconfigured:"Belum dikonfigurasi"};
    for(const item of capabilities)entry(list,{name:item.name,icon:"✦"},item.description+" · "+(labels[item.status]||"Belum diverifikasi"),"›",()=>{
@@ -230,15 +214,6 @@
    for(const item of builtin)entry(list,item,"","✓",()=>openNative(item));
   }
   if(tab==="discover"){section(list,"Personalisasi");entry(list,{name:"Skills",icon:"✦"},"Atur cara AI membantu kamu","›",()=>{tab="skills";render();void loadSkills();});}
-  for(const group of ["Populer","Baru & patut dicoba","Usaha kecil","Produktivitas","Developer","Bisnis","Media"]){
-   const items=(serverConnectors||OPTIONAL_PLUGINS).filter(x=>x.group===group&&norm(x.name+" "+x.desc).includes(q));
-   if(!items.length)continue;
-   section(list,group);
-   for(const item of items)entry(list,item,item.desc+" · Belum terhubung","＋",()=>{
-    info(item.name+": "+item.need+
-      " Saat ini belum ada koneksi akun. Plugin dari akun ChatGPT tidak otomatis terinstal di ARYANZZ. Fitur internal ARYANZZ sudah digunakan melalui percakapan.");
-   });
-  }
   if(!list.children.length){
    const p=document.createElement("p");p.className="ary-plugin-empty";p.textContent="Plugin tidak ditemukan.";list.append(p);
   }
@@ -261,11 +236,10 @@
    if(!res.ok)return;
    const data=await res.json();
    if(!data.ok||!Array.isArray(data.connectors)||!Array.isArray(data.sections))return;
-   serverConnectors=data.connectors;
    serverCapabilities=Array.isArray(data.capabilities)?data.capabilities:[];
    serverSections=data.sections.filter(item=>["discover","connectors","skills"].includes(item.id));
    if(! $("aryAiPlugins")?.hidden)render();
-  }catch{} // Local directory remains visible; no connection is inferred.
+  }catch{} // Never imply an account connection from missing data.
  }
  async function syncModelStatus(){
   try{
