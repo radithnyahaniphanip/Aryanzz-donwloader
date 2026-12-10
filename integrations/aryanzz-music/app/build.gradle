@@ -17,7 +17,11 @@ if (veloraPreviewNext && !veloraPreview) {
 if (veloraPreview && !veloraStandalone) {
     throw new GradleException("Velora Preview requires the standalone QA variant.")
 }
-def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
+def veloraPreviewGerakHalus = providers.gradleProperty("veloraPreviewGerakHalus").orElse("false").get() == "true"
+if (veloraPreviewGerakHalus && (!veloraPreview || veloraPreviewNext)) {
+    throw new GradleException("Gerak Halus requires its distinct Preview package.")
+}
+def ciRunNumber = veloraPreviewGerakHalus ? 172 : (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
 def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
         ?: "https://aryanzz-donwloader.aryanz.workers.dev").toString().trim().replaceAll(/\/+$/, "")
@@ -42,7 +46,7 @@ android {
         applicationId "app.aryanzz.tube"
         if (veloraStandalone) {
             applicationId "app.aryanzz.velora"
-            manifestPlaceholders = [veloraQaLabel: veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
+            manifestPlaceholders = [veloraQaLabel: veloraPreviewGerakHalus ? "Velora Preview Gerak Halus" : veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
         }
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         minSdk 24
@@ -78,7 +82,7 @@ android {
 
     buildTypes {
         debug {
-            if (veloraPreview) applicationIdSuffix(veloraPreviewNext ? ".preview.next" : ".preview")
+            if (veloraPreview) applicationIdSuffix(veloraPreviewGerakHalus ? ".preview.gerakhalus" : veloraPreviewNext ? ".preview.next" : ".preview")
             minifyEnabled false
         }
         release {
