@@ -5,8 +5,16 @@
  const $=id=>document.getElementById(id);
  const results=$("musicYoutubeResults"),status=$("musicYoutubeStatus");
  if(!results||!status)return;
- const frame=$("musicYoutubeFrame"),holder=$("musicYoutubePlayer");
- const spotifyFrame=$("musicSpotifyFrame"),spotifyHolder=$("musicSpotifyPlayer");
+ const holder=$("musicYoutubePlayer"),spotifyHolder=$("musicSpotifyPlayer");
+ function playerFrame(id,parent,title,caps,url,fullscreen=false){
+  const frame=$(id)||document.createElement("iframe");
+  frame.id=id;frame.title=title;frame.loading="lazy";
+  frame.allow=caps;frame.referrerPolicy="strict-origin-when-cross-origin";
+  if(fullscreen)frame.setAttribute("allowfullscreen","");
+  frame.src=url;
+  if(!frame.isConnected)parent.append(frame);
+  return frame;
+ }
  let requestSerial=0;
  function note(s,warning=false){status.textContent=s;status.classList.toggle("is-warning",warning)}
  function youtubeId(url){
@@ -22,8 +30,9 @@
  function playback(id,title){
   if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
   holder.hidden=false;
-  frame.title="YouTube: "+title;
-  frame.src="https://www.youtube-nocookie.com/embed/"+id+"?rel=0&playsinline=1";
+  playerFrame("musicYoutubeFrame",holder,"YouTube: "+title,
+   "autoplay; encrypted-media; picture-in-picture; fullscreen",
+   "https://www.youtube-nocookie.com/embed/"+id+"?rel=0&playsinline=1",true);
   holder.scrollIntoView({behavior:"smooth",block:"nearest"});
  }
  function homeLink(url){
@@ -71,7 +80,7 @@
   const term=String(query||"").trim().replace(/\s+/g," ").slice(0,150);
   if(term.length<3){note("Isi lirik, judul, atau artis untuk mencari video.",true);return}
   const id=++requestSerial;
-  holder.hidden=true;frame.removeAttribute("src");
+  holder.hidden=true;$("musicYoutubeFrame")?.remove();
   results.replaceChildren();note("Mencari video YouTube yang mungkin terkait…");
   try{
    const response=await fetch("/api/search",{
@@ -111,8 +120,10 @@
   const input=$("musicSpotifyLink");
   const url=spotifyEmbed(input?.value);
   const feedback=$("musicSpotifyStatus");
-  if(!url){feedback.textContent="Tempel tautan Spotify resmi, misalnya https://open.spotify.com/track/...";spotifyHolder.hidden=true;spotifyFrame.removeAttribute("src");return}
-  spotifyFrame.src=url;spotifyHolder.hidden=false;
+  if(!url){feedback.textContent="Tempel tautan Spotify resmi, misalnya https://open.spotify.com/track/...";spotifyHolder.hidden=true;$("musicSpotifyFrame")?.remove();return}
+  spotifyHolder.hidden=false;
+  playerFrame("musicSpotifyFrame",spotifyHolder,"Spotify pemutar resmi",
+   "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture",url);
   feedback.textContent="Pemutar resmi Spotify dimuat di ARYANZZ. Pemutaran penuh atau cuplikan ditentukan oleh Spotify dan status login.";
  }
  $("musicSpotifyPlay")?.addEventListener("click",playSpotify);
@@ -120,6 +131,6 @@
    const text=$("musicLyricsInput")?.value||"";
    search(text+($("musicPreferRemix")?.checked?" DJ remix":""));
  });
- $("musicYoutubeClose")?.addEventListener("click",()=>{holder.hidden=true;frame.removeAttribute("src");});
+ $("musicYoutubeClose")?.addEventListener("click",()=>{holder.hidden=true;$("musicYoutubeFrame")?.remove();});
  window.ARYANZZMusicPlayers=Object.freeze({search,youtubeId,spotifyEmbed});
 })();

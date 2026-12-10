@@ -794,7 +794,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <div class="ary-apk-uploadrow"><label class="ary-apk-upload" for="aryApkUpload">＋ Upload source (.html / .js / .css / .java / .py)</label><input id="aryApkUpload" type="file" accept=".html,.htm,.js,.css,.java,.py,.txt" hidden><span id="aryApkFileName">Belum ada file</span></div>
       <div class="ary-apk-preview">
         <div class="ary-apk-section-title"><h3>Preview aplikasi</h3><div class="ary-apk-preview-buttons"><button type="button" id="aryApkPreviewBtn" class="ary-apk-secondary">Jalankan preview</button><button type="button" id="aryApkExpand" class="ary-apk-secondary">Perbesar ↗</button></div></div>
-        <div id="aryApkPreviewStage" class="ary-apk-preview-stage" aria-label="Area preview aplikasi otomatis"><iframe id="aryApkPreview" title="Preview interaktif kode aplikasi" sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms" allow="autoplay; gamepad" referrerpolicy="no-referrer" loading="eager" scrolling="auto"></iframe></div>
+        <div id="aryApkPreviewStage" class="ary-apk-preview-stage" aria-label="Area preview aplikasi otomatis"></div>
         <p id="aryApkPreviewNote">Preview mengikuti HTML, CSS, JavaScript, dan interaksi aplikasi dalam sandbox terpisah.</p>
       </div>
     </section>
@@ -823,7 +823,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 </div>
 <div id="aryApkPreviewOverlay" class="ary-apk-preview-overlay" hidden role="dialog" aria-modal="true" aria-label="Preview aplikasi layar besar">
   <div class="ary-apk-preview-overlay-head"><span>ARYANZZ · PREVIEW INTERAKTIF</span><button type="button" id="aryApkClosePreview" class="ary-apk-secondary" aria-label="Tutup preview layar besar">✕ Tutup</button></div>
-  <iframe id="aryApkPreviewFull" title="Preview aplikasi interaktif layar besar" sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms" allow="autoplay; gamepad" referrerpolicy="no-referrer" loading="eager"></iframe>
+  
 </div>
 <div class="panel card v1lt-panel" id="v1LightTools"><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2</span><h3>Menyiapkan Tools Studio…</h3><p>Modul alat sedang dimuat.</p></div></div>
 <div class="panel card emote-panel" id="emoteStudio" data-membership-min="max" hidden><div class="v1lt-view"><span class="v1lt-kicker">ARYANZZ V2 · CREATIVE LAB</span><h3>Menyiapkan Emote Studio…</h3><p>Modul kreatif sedang dimuat.</p></div></div>
@@ -1157,7 +1157,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
  </div>
  <div id="aryAiCodePreview" class="ary-ai-code-dialog" role="dialog" aria-label="Preview game atau halaman HTML" hidden>
   <header><strong>Preview HTML / Game</strong><button type="button" id="aryAiPreviewClose">✕ Tutup</button></header>
-  <iframe id="aryAiPreviewFrame" title="Preview kode HTML sandbox" sandbox="allow-scripts allow-pointer-lock allow-modals allow-forms" allow="autoplay; gamepad; fullscreen" referrerpolicy="no-referrer"></iframe>
+  
   <p>Preview memakai layar tersedia dan mengikuti ukuran game. Jika game memerlukan file eksternal, sertakan sumbernya dalam kode sebelum menguji. Kode berjalan dalam sandbox terisolasi.</p>
  </div>
  <div class="ary-ai-gateway-settings" id="aryAiSettingsDialog" role="dialog" aria-modal="true" aria-label="Pengaturan Shiro ARYANZZ" hidden>
@@ -1439,7 +1439,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
     <div id="musicYoutubeResults" class="music-youtube-results"></div>
     <div id="musicYoutubePlayer" class="music-inline-player" hidden>
       <div class="music-inline-player-top"><strong>▶ YouTube · Pemutar resmi</strong><button type="button" id="musicYoutubeClose" class="tag">Tutup pemutar</button></div>
-      <iframe id="musicYoutubeFrame" loading="lazy" title="Video YouTube" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+      
     </div>
     <div class="music-spotify-inline">
       <div class="music-card-kicker">04 · SPOTIFY LANGSUNG DI WEBSITE</div>
@@ -1449,7 +1449,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <input id="musicSpotifyLink" class="field" type="url" inputmode="url" autocomplete="off" placeholder="https://open.spotify.com/track/...">
       <button type="button" id="musicSpotifyPlay" class="primary music-action">▶ Putar Spotify di ARYANZZ</button>
       <p id="musicSpotifyStatus" class="music-result-note" role="status">Pemutar belum dimuat, tidak menggunakan kuota streaming sampai tombol diklik.</p>
-      <div id="musicSpotifyPlayer" class="music-inline-player" hidden><iframe id="musicSpotifyFrame" loading="lazy" title="Spotify pemutar resmi" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div id="musicSpotifyPlayer" class="music-inline-player" hidden></div>
     </div>
   </section>
   <div class="music-history-head"><div><span class="section-kicker">HASIL TERSIMPAN</span><h3>Riwayat pencarian</h3></div>
@@ -1917,7 +1917,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
         <button class="ary-profile2-secondary ary-v1-location-remove" id="deviceRemoveLocation" type="button" hidden>Hapus lokasi</button>
       </div>
       <div id="deviceMapPanel" class="ary-v1-map-panel" hidden>
-        <iframe id="deviceMapFrame" title="Peta lokasi perangkat yang dibagikan" loading="lazy" referrerpolicy="no-referrer"></iframe>
+        
         <dl class="ary-v1-map-details" id="deviceLocationDetails">
           <div><dt>Koordinat</dt><dd data-map-detail="coordinates">—</dd></div>
           <div><dt>Akurasi perkiraan</dt><dd data-map-detail="accuracy">—</dd></div>

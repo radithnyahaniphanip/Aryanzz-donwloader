@@ -391,9 +391,16 @@
     mapUrl.searchParams.set("bbox",[west,south,east,north].join(","));
     mapUrl.searchParams.set("layer","mapnik");
     mapUrl.searchParams.set("marker",latitude+","+longitude);
-    const frame=$("deviceMapFrame"),panel=$("deviceMapPanel");
-    if(frame)frame.src=mapUrl.href;
-    if(panel)panel.hidden=false;
+    const panel=$("deviceMapPanel");
+    if(panel){
+      const frame=$("deviceMapFrame")||document.createElement("iframe");
+      frame.id="deviceMapFrame";
+      frame.title="Peta lokasi perangkat yang dibagikan";
+      frame.loading="lazy";frame.referrerPolicy="no-referrer";
+      frame.src=mapUrl.href;
+      if(!frame.isConnected)panel.prepend(frame);
+      panel.hidden=false;
+    }
     const details={
       coordinates:latitude.toFixed(5)+", "+longitude.toFixed(5),
       accuracy:Number.isFinite(Number(item.accuracy))?"±"+Math.round(Math.max(0,Number(item.accuracy)))+" m":"Tidak tersedia",
@@ -406,7 +413,7 @@
   }
   function hideLocationMap(){
     const frame=$("deviceMapFrame"),panel=$("deviceMapPanel");
-    if(frame)frame.removeAttribute("src");
+    frame?.remove();
     if(panel)panel.hidden=true;
   }
   function initDeviceHistory(){
@@ -475,23 +482,7 @@
       },{enableHighAccuracy:false,timeout:12000,maximumAge:120000});
     };
     locate?.addEventListener("click",requestDeviceLocation);
-    // Geolocation is automatic only after the browser has already granted consent.
-    // Do not invoke a new permission prompt without the user's own action.
-    if(navigator.geolocation && navigator.permissions?.query){
-      navigator.permissions.query({name:"geolocation"}).then(permission=>{
-        let lastAutoScan=0;
-        const scanIfAllowed=()=>{
-          if(permission.state!=="granted" || document.visibilityState!=="visible" || locationBusy)return;
-          if(Date.now()-lastAutoScan<30000)return;
-          lastAutoScan=Date.now();
-          requestDeviceLocation();
-        };
-        scanIfAllowed();
-        permission.addEventListener?.("change",scanIfAllowed);
-        window.addEventListener("focus",scanIfAllowed);
-        document.addEventListener("visibilitychange",scanIfAllowed);
-      }).catch(()=>{/* Manual scan remains available. */});
-    }
+    // Only a deliberate action may read coordinates or load the external map.
     remove?.addEventListener("click",()=>{
       try{localStorage.removeItem(LOCATION_KEY);}catch{}
       hideLocationMap();

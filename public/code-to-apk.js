@@ -2,7 +2,17 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const root = $("codeToApk"); if (!root) return;
-const codeBox=$("aryApkSource"),frame=$("aryApkPreview"),fullFrame=$("aryApkPreviewFull"),previewOverlay=$("aryApkPreviewOverlay");
+const codeBox=$("aryApkSource"),previewOverlay=$("aryApkPreviewOverlay");
+function isolatedPreviewFrame(id,title){
+ const element=document.createElement("iframe");
+ element.id=id;element.title=title;
+ element.setAttribute("sandbox","allow-scripts allow-pointer-lock allow-modals allow-forms");
+ element.setAttribute("allow","autoplay; gamepad");
+ element.referrerPolicy="no-referrer";
+ return element;
+}
+const frame=isolatedPreviewFrame("aryApkPreview","Preview interaktif kode aplikasi");
+const fullFrame=isolatedPreviewFrame("aryApkPreviewFull","Preview aplikasi interaktif layar besar");
 const sample='<!doctype html>\n<html lang="id"><meta name="viewport" content="width=device-width,initial-scale=1"><body style="text-align:center;padding:50px;background:#0b1932;color:white;font:18px system-ui"><h1>Halo Android!</h1><button onclick="alert(\'Berhasil!\')">Klik aku</button></body></html>';
 let logoBytes=null,buildAvailable=false,busy=false,supportedLanguages=[],lastClearedSource=null,draftTimer=null,previewTimer=null,previewSource="",brandingRemoved=false;
 const previewStage=$("aryApkPreviewStage");
@@ -78,12 +88,14 @@ const EMPTY_PREVIEW='<!doctype html><html lang="id"><meta name="viewport" conten
 function schedulePreview(immediate=false){
  clearTimeout(previewTimer);
  previewTimer=setTimeout(()=>{
+  if(root.hidden||!root.classList.contains("active"))return;
   const info=sourceInfo();
   if(!info.source.trim()||info.errors.length||info.language!=="html"){
    previewSource="";
    frame.srcdoc=info.errors.length
     ?'<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="background:#15223a;color:#ffb5c1;font:14px/1.6 system-ui;padding:20px"><h3>Preview belum bisa dijalankan</h3><p>'+info.errors.join("; ").replace(/&/g,"&amp;").replace(/</g,"&lt;")+'</p></body></html>'
     :EMPTY_PREVIEW;
+   if(!frame.isConnected)previewStage.append(frame);
    return;
   }
   const next=previewDocument(info.source,{resize:true});
@@ -91,6 +103,7 @@ function schedulePreview(immediate=false){
   previewSource=next;
   setPreviewStageSize(PREVIEW_INITIAL_HEIGHT);
   frame.srcdoc=next;
+  if(!frame.isConnected)previewStage.append(frame);
  },immediate?0:650);
 }
 function isLargeInteractiveApp(source){
@@ -101,7 +114,8 @@ function closePreview(){
  previewOverlay.hidden=true;
  document.documentElement.classList.remove("ary-apk-preview-open");
  document.body.classList.remove("ary-apk-preview-open");
- fullFrame.srcdoc="";
+ fullFrame.remove();
+ fullFrame.removeAttribute("srcdoc");
  $("aryApkExpand").focus({preventScroll:true});
 }
 function openPreview(info){
@@ -112,6 +126,7 @@ function openPreview(info){
  document.documentElement.classList.add("ary-apk-preview-open");
  document.body.classList.add("ary-apk-preview-open");
  fullFrame.srcdoc=previewDocument(info.source);
+ if(!fullFrame.isConnected)previewOverlay.append(fullFrame);
  $("aryApkClosePreview").focus({preventScroll:true});
  status("Preview layar besar aktif. Ketuk Tutup untuk kembali ke editor.");
 }
@@ -170,6 +185,7 @@ function preview(){
  previewSource=updated;
  setPreviewStageSize(PREVIEW_INITIAL_HEIGHT);
  frame.srcdoc=updated;
+ if(!frame.isConnected)previewStage.append(frame);
  status(interactive?"Preview game aktif dan bisa dimainkan. Gunakan Perbesar untuk layar penuh.":"Preview aplikasi aktif dan mengikuti kode.");
 }
 function requirements(info){
@@ -438,7 +454,13 @@ $("aryApkIconInput").addEventListener("change",async event=>{
 $("aryApkPreviewBtn").addEventListener("click",preview);
 $("aryApkExport").addEventListener("click",exportProject);
 $("aryApkBuild").addEventListener("click",build);
-renderLastApkVersion();validate();schedulePreview(true);availability();
+renderLastApkVersion();validate();if(!root.hidden&&root.classList.contains("active"))schedulePreview(true);availability();
+document.addEventListener("aryanzz:panel-opened",event=>{
+ if(event.detail?.panelId==="codeToApk"){schedulePreview(true);return;}
+ clearTimeout(previewTimer);
+ frame.remove();frame.removeAttribute("srcdoc");previewSource="";
+ closePreview();
+});
 // SPA navigation can open this tool after the Android compiler finishes booting.
 // Recheck the real backend on every visit, not only on the first page load.
 document.addEventListener("click",event=>{

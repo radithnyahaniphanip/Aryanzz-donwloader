@@ -102,7 +102,13 @@ console.log("PASS streaming-safe Markdown headings and exact code whitespace, pa
 
 assert.ok(server.includes("model=await bufferedModel(true)")&&server.includes('type:"recovering"'));
 assert.ok(browser.includes('event.type==="recovering"'));
-assert.ok(server.includes("directCapabilityAnswer(text,env)"));
+const selfHelpStart=server.indexOf("const selfCapability=");
+const routedProviders=server.indexOf("const allowed=allowedChatProviders",selfHelpStart);
+assert.ok(selfHelpStart>=0&&routedProviders>selfHelpStart,"Bounded capability help must precede ordinary provider selection.");
+const selfHelp=server.slice(selfHelpStart,server.indexOf("const securityCommand=",selfHelpStart));
+assert.match(selfHelp,/directCapabilityAnswer\(text,env,\{/);
+assert.match(selfHelp,/localReply:true,usingFallback:false,partial:false,spent:0,requestedCost:0/);
+assert.doesNotMatch(selfHelp,/await charge\(|reserveAiRequest\(/);
 console.log("PASS capability reply bypass and bounded stream recovery wiring");
 
 import {schoolSubject,educationalGuidance,requiresCarefulReview} from "../src/ai-study-verification.js";
