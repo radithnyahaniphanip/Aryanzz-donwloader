@@ -850,3 +850,12 @@ jobs:
           }
           GRADLE
           gradle --no-daemon -I "$RUNNER_TEMP/velora-adapter-test.gradle" :app:testDebugUnitTest -PveloraStandalone=true -PjamendoClientId=velora-adapter-test-only --tests app.aryanzz.music.VeloraProviderAdapterMockTest
+          python3 - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          results = Path("app/build/test-results/testDebugUnitTest/TEST-app.aryanzz.music.VeloraProviderAdapterMockTest.xml")
+          suite = ElementTree.parse(results).getroot()
+          assert suite.attrib["tests"] == "4", suite.attrib
+          assert all(suite.attrib.get(key) == "0" for key in ("skipped", "failures", "errors")), suite.attrib
+          print("Four executed, no skipped provider mock tests (8 adapters, 48 matrix cases plus one cancellation).")
+          PY
