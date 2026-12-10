@@ -34,7 +34,7 @@ final class VeloraProgressSeekBar extends SeekBar {
     }
 
     boolean isAccentRunningForDisplay() {
-        return motionActive && isShown() && getWindowVisibility() == View.VISIBLE;
+        return motionActive && isAttachedToWindow() && isShown() && getWindowVisibility() == View.VISIBLE;
     }
 
     @Override protected synchronized void onDraw(Canvas canvas) {
@@ -47,11 +47,19 @@ final class VeloraProgressSeekBar extends SeekBar {
         float played = available * getProgress() / getMax();
         float usable = Math.max(0f, played - 8f * density);
         float y = (getPaddingTop() + getHeight() - getPaddingBottom()) / 2f;
+        float phase = ((SystemClock.uptimeMillis() - startedAt) % SWEEP_MS) / (float) SWEEP_MS;
+        float fade = (float) Math.sin(phase * Math.PI);
+        // A quiet halo makes playback visible even at the start, before a trail fits.
+        float thumbX = rtl ? right - played : left + played;
+        accent.setColor(lightColor);
+        accent.setAlpha(Math.round(40f + 28f * fade));
+        accent.setStrokeWidth(density);
+        accent.setStyle(Paint.Style.STROKE);
+        canvas.drawCircle(thumbX, y, (8.5f + 1.5f * fade) * density, accent);
+        accent.setStyle(Paint.Style.FILL);
         if (usable >= 3f * density) {
-            float duration = ((SystemClock.uptimeMillis() - startedAt) % SWEEP_MS) / (float) SWEEP_MS;
             float band = Math.min(usable, 75f * density);
-            float head = usable - band + band * duration;
-            float fade = (float) Math.sin(duration * Math.PI);
+            float head = usable - band + band * phase;
             int checkpoint = canvas.save();
             if (rtl) {
                 canvas.translate(right, 0f);
