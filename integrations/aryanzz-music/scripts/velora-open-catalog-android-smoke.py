@@ -56,6 +56,9 @@ elif CASE == "disco-con-tutti":
     LICENSE = "CC BY 4.0"
     PROVIDER = "Incompetech"
     STREAM_ID = "incompetech:USUAN1200091"
+elif CASE == "roman-song-ccmixter":
+    TITLE = QUERY = "Roman Song"
+    STREAM_ID = "ccmixter:70943"
 elif CASE == "cublak":
     QUERY = "Cublak Cublak Suweng"
     TITLE = "Cublak-Cublak Suweng"
@@ -206,7 +209,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-"):
+    if CASE.startswith("link-") or CASE == "roman-song-ccmixter":
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -384,6 +387,16 @@ if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-o
     tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
     by("text", "Tidak ada lagu tersimpan yang cocok.")
     print("Verified service reference/rejection stays in Cari without audio or external navigation", flush=True)
+    raise SystemExit(0)
+
+if CASE == "roman-song-ccmixter":
+    # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
+    result, _ = find(lambda n: n.get("content-desc", "").startswith("Lagu: Roman Song · Artis:"),
+                     "live Roman Song result", timeout=65)
+    adb("logcat", "-c")
+    tap(result)
+    check_playing()
+    print("PASS ccMixter authorized audio through ordinary Velora search and native player", flush=True)
     raise SystemExit(0)
 
 def exact_licensed_row(node):
