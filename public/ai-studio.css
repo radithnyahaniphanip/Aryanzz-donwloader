@@ -507,3 +507,29 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 .ary-ai-video-options p{margin:4px 0 0;color:#90a8ca;font-size:10px;line-height:1.55}
 .ary-ai-mode-menu [data-ai-mode="video"]:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:520px){.ary-ai-video-options{padding:11px}}
+
+/* Keep the full Shiro identity separate from balance on narrow phones. */
+#aiStudio .ary-ai-identity>span:last-child{min-width:0}
+#aiStudio .ary-ai-identity:focus-visible,
+#aiStudio .ary-ai-topbar button:focus-visible{outline:2px solid #f5d0a7;outline-offset:2px}
+#aiStudio .ary-ai-avatar-settings{gap:6px;margin:10px 0;padding:10px}
+#aiStudio .ary-ai-avatar-settings label{min-width:0}
+#aiStudio .ary-ai-avatar-settings input{max-width:100%;min-width:0}
+#aiStudio .ary-ai-tier-guide{gap:5px;line-height:1.35}
+#aiStudio #aryAiTierCompare section{margin:6px 0;padding:6px 8px}
+@media(max-width:480px){
+ #aiStudio .ary-ai-topbar{height:auto;min-height:74px;flex:0 0 auto;display:grid;
+  grid-template-columns:44px minmax(0,1fr) 44px 44px;
+  grid-template-areas:"history identity settings compose" ". credit credit .";
+  grid-template-rows:44px minmax(19px,auto);gap:0 4px;padding:4px 7px 5px}
+ #aiStudio #aryAiHistoryToggle{grid-area:history}
+ #aiStudio #aryAiSettingsOpen{grid-area:settings}
+ #aiStudio #aryAiNewTop{grid-area:compose}
+ #aiStudio .ary-ai-topbar .ary-ai-icon-btn{width:44px;min-width:44px;height:44px;box-sizing:border-box}
+ #aiStudio .ary-ai-identity{grid-area:identity;box-sizing:border-box;width:100%;min-height:44px;gap:5px}
+ #aiStudio .ary-ai-identity strong{font-size:13px;white-space:normal;overflow-wrap:normal}
+ #aiStudio .ary-ai-identity .ary-ai-mark{width:31px;height:31px;flex:0 0 31px}
+ #aiStudio .ary-ai-credit-pill{grid-area:credit;justify-self:start;max-width:100%;padding:2px 6px;
+  font-size:11px;border-radius:7px;box-sizing:border-box}
+ #aiStudio .ary-ai-credit-pill strong{overflow:visible;text-overflow:clip}
+}

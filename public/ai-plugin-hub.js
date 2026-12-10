@@ -107,31 +107,19 @@
   const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
   for(const item of skillCatalog.filter(matches)){
    const enabled=personalState.activeSkills.includes(item.id);
-   const detail=[item.description,item.source?"Pakai /skill "+item.id+": tugas":item.manualOnly?"Hanya dipakai saat diminta eksplisit.":""].filter(Boolean).join(" · ");
-   entry(list,{...item,icon:"✦"},detail,enabled?"✓":"＋",()=>{
+   entry(list,{...item,icon:"✦"},"",enabled?"✓":"＋",()=>{
     const ids=personalState.activeSkills;
-    void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
-   });
-   if(typeof item.source==="string"&&/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[a-f0-9]{40}\/[\w./-]+$/i.test(item.source)){
-    const source=document.createElement("a");source.href=item.source;source.target="_blank";source.rel="noopener noreferrer";
-    source.setAttribute("aria-label","Sumber GitHub untuk "+item.name);
-    source.textContent="Sumber GitHub"+(item.sourceLabel?" · "+item.sourceLabel:"");
-    source.className="ary-skill-source";source.style.display="block";source.style.margin="0 0 10px 44px";source.style.fontSize="12px";
-    list.append(source);
-    if(enabled&&/^[a-z0-9_]+$/.test(item.id)){
-     const prepare=document.createElement("button");prepare.type="button";prepare.className="ary-skill-remove";
-     prepare.textContent="Isi perintah "+item.name;
-     prepare.addEventListener("click",()=>{
-      const prompt=$("aryAiPrompt");if(!prompt)return;
-      const command="/skill "+item.id+": ";
-      if(prompt.value.trim()&&prompt.value.trim()!==command.trim()){
-       info("Ada draf chat lain. Kirim atau kosongkan draf itu sebelum mengisi perintah skill.");return;
-      }
-      openNative({name:item.name,mode:"chat",prompt:command});
+    void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]})
+     .then(()=>{
+      if(document.activeElement!==document.body)return;
+      const restored=Array.from(list.querySelectorAll("[data-builtin-skill]")).find(button=>button.dataset.builtinSkill===item.id);
+      restored?.focus({preventScroll:true});
      });
-     list.append(prepare);
-    }
-   }
+   });
+   const activation=list.lastElementChild;
+   activation.dataset.builtinSkill=item.id;
+   activation.setAttribute("aria-pressed",String(enabled));
+   activation.setAttribute("aria-label",item.name);
   }
   drawMemory(list,q);
   section(list,"Asisten kustom · pilih satu profil aktif");
