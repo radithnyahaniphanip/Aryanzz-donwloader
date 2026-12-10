@@ -69,6 +69,7 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
             MusicTrack timed = fixture(input, "tag-timed", "SYLT", rawSync.toByteArray());
             MusicTrack plain = fixture(input, "tag-plain", "USLT", rawPlain.toByteArray());
             MusicTrack none = fixture(input, "tag-none", null, null);
+            verifyMotion(activity, play, controller, none);
             playTrack(activity, play, controller, timed);
             onUi(() -> { controller.pause(); controller.seekTo(0); return null; });
             openLyrics();
@@ -170,13 +171,154 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
             report.putString("stream", "PASS embedded local lyrics: real SYLT cues at " + first + "/" + second
                     + " ms; imported sidecar outranked tags; USLT stayed plain; local miss stayed offline\n"
                     + "PASS local artist entry: UI browse preserved paused position and queue, excludes remote/cloud/other artist, local Media3 played at 360dp\n"
-                    + "PASS playable-only Velora search: clean cold and seeded Home, no Apple fallback, licensed-or-empty title policy, real permitted and neutral cover and local Media3 playback\n");
+                    + "PASS playable-only Velora search: clean cold and seeded Home, no Apple fallback, licensed-or-empty title policy, real permitted and neutral cover and local Media3 playback\n"
+                    + "PASS Velora motion: route and card motion settles; player feedback; app toggle and Android reduced motion respected\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable failure) {
             report.putString("stream", "FAIL embedded local lyrics: " + android.util.Log.getStackTraceString(failure));
             finish(Activity.RESULT_CANCELED, report);
         }
     }
+
+    private void verifyMotion(Activity activity, Method play,
+                              MediaController controller, MusicTrack localTrack) throws Exception {
+        Field hostField = MainActivity.class.getDeclaredField("pageHost");
+        hostField.setAccessible(true);
+        Method motion = MainActivity.class.getDeclaredMethod("veloraMotionEnabled");
+        motion.setAccessible(true);
+        await(() -> onUi(() -> Boolean.TRUE.equals(motion.invoke(activity))
+                ? Boolean.TRUE : null), 4_000, "Android animations and Velora motion enabled");
+
+        assertLiveRoute(activity, hostField, "Cari", true);
+        assertLiveRoute(activity, hostField, "Pustaka", false);
+        assertLiveRoute(activity, hostField, "Beranda", false);
+        playTrack(activity, play, controller, localTrack);
+        await(() -> onUi(() -> {
+            View mini = byDescription("Buka layar sedang diputar");
+            if (mini != null) return null;
+            return byDescription("Kembali ke beranda");
+        }), 4_000, "full player controls");
+        onUi(() -> {
+            View back = byDescription("Kembali ke beranda");
+            ensure(back != null && back.performClick(), "Full player Back did not navigate");
+            View mini = byDescription("Buka layar sedang diputar");
+            ensure(mini != null && mini.getTranslationY() > 4 && mini.getAlpha() < 0.90f,
+                    "Mini player did not make a one-shot entrance");
+            return null;
+        });
+        await(() -> onUi(() -> {
+            View mini = byDescription("Buka layar sedang diputar");
+            return mini != null && unit(mini.getAlpha()) && zero(mini.getTranslationY()) ? Boolean.TRUE : null;
+        }), 3_000, "mini player settled");
+        assertLiveRoute(activity, hostField, "Buka layar sedang diputar", false);
+        clickDesc("Jeda");
+        await(() -> onUi(() -> {
+            View button = byDescription("Putar");
+            return !controller.isPlaying() && button != null && button.getScaleX() < 0.995f
+                    ? Boolean.TRUE : null;
+        }), 3_000, "actual play state pulse");
+        await(() -> onUi(() -> {
+            View button = byDescription("Putar");
+            return button != null && unit(button.getScaleX()) ? Boolean.TRUE : null;
+        }), 3_000, "pause feedback settled");
+
+        clickDesc("Kembali ke beranda");
+        clickDesc("Pengaturan");
+        clickClickableAncestor("Tampilan");
+        clickClickableAncestor("Gerakan antarmuka");
+        clickText("Matikan gerakan");
+        ensure(onUi(() -> Boolean.FALSE.equals(motion.invoke(activity))), "App motion toggle did not persist");
+        assertStillRoute(activity, hostField, "Cari");
+        clickDesc("Pengaturan");
+        clickClickableAncestor("Tampilan");
+        clickClickableAncestor("Gerakan antarmuka");
+        clickText("Aktifkan gerakan");
+        ensure(onUi(() -> Boolean.TRUE.equals(motion.invoke(activity))), "App motion did not turn back on");
+
+        try {
+            writeAnimatorScale("0");
+            await(() -> onUi(() -> Boolean.FALSE.equals(motion.invoke(activity))
+                    ? Boolean.TRUE : null), 4_000, "Android reduced motion active");
+            assertStillRoute(activity, hostField, "Pustaka");
+        } finally {
+            writeAnimatorScale("1");
+        }
+        await(() -> onUi(() -> Boolean.TRUE.equals(motion.invoke(activity))
+                ? Boolean.TRUE : null), 4_000, "Android default motion restored");
+        ensure(onUi(() -> activity.getResources().getConfiguration().screenWidthDp == 360), "Motion test needs 360dp");
+    }
+
+    private void writeAnimatorScale(String value) throws Exception {
+        android.os.ParcelFileDescriptor output = getUiAutomation().executeShellCommand(
+                "settings put global animator_duration_scale " + value);
+        try (java.io.InputStream input = new android.os.ParcelFileDescriptor.AutoCloseInputStream(output)) {
+            while (input.read() != -1) { /* wait for the shell to finish */ }
+        }
+    }
+
+    private void clickClickableAncestor(String label) throws Exception {
+        await(() -> onUi(() -> {
+            View candidate = text(label);
+            while (candidate != null) {
+                if (candidate.isClickable() && candidate.performClick()) return Boolean.TRUE;
+                candidate = candidate.getParent() instanceof View ? (View) candidate.getParent() : null;
+            }
+            return null;
+        }), 6_000, "settings action " + label);
+    }
+
+    private ViewGroup pageView(Activity activity, Field host) throws Exception {
+        return (ViewGroup) ((ViewGroup) host.get(activity)).getChildAt(0);
+    }
+
+    private void assertLiveRoute(Activity activity, Field host, String action, boolean horizontal) throws Exception {
+        ViewGroup target = onUi(() -> {
+            View button = byDescription(action);
+            ensure(button != null && button.performClick(), "Missing route action " + action);
+            ViewGroup route = pageView(activity, host);
+            ensure(route.getAlpha() < 0.98f, "No entry frame for " + action);
+            ensure(horizontal ? zero(route.getTranslationY()) : route.getTranslationY() > 2f,
+                    "Wrong route axis for " + action);
+            return route;
+        });
+        List<View> entries = onUi(() -> {
+            List<View> active = new java.util.ArrayList<>();
+            for (int i = 0; i < target.getChildCount(); i++) {
+                View child = target.getChildAt(i);
+                if (horizontal ? child.getTranslationX() > 1f : child.getTranslationY() > 1f) active.add(child);
+            }
+            return active;
+        });
+        ensure(entries.size() >= 2 && entries.size() <= 4, "Expected 2–4 staged children for " + action);
+        // Stagger means the first row enters while a later row still lags.
+        await(() -> onUi(() -> entries.get(0).getAlpha() - entries.get(entries.size() - 1).getAlpha() > 0.02f
+                ? Boolean.TRUE : null), 2_000, "observable stagger for " + action);
+        await(() -> onUi(() -> {
+            if (!unit(target.getAlpha()) || !zero(target.getTranslationY())) return null;
+            for (View entry : entries) {
+                if (!unit(entry.getAlpha()) || !zero(entry.getTranslationX()) || !zero(entry.getTranslationY())) return null;
+            }
+            return Boolean.TRUE;
+        }), 3_000, "all transitions settled " + action);
+    }
+
+    private void assertStillRoute(Activity activity, Field host, String action) throws Exception {
+        onUi(() -> {
+            View button = byDescription(action);
+            ensure(button != null && button.performClick(), "Missing reduced-motion route action");
+            ViewGroup target = pageView(activity, host);
+            ensure(unit(target.getAlpha()) && zero(target.getTranslationY()), "Reduced motion still moved route");
+            for (int i = 0; i < target.getChildCount(); i++) {
+                View child = target.getChildAt(i);
+                ensure(unit(child.getAlpha()) && zero(child.getTranslationX()) && zero(child.getTranslationY()),
+                        "Reduced motion still moved a card");
+            }
+            return null;
+        });
+    }
+
+    private static boolean unit(float value) { return Math.abs(value - 1f) < 0.005f; }
+    private static boolean zero(float value) { return Math.abs(value) < 0.05f; }
 
     private void verifyPlayableOnlyBrowse(Activity activity, Method play,
                                           MediaController controller, Field libraryField, File input) throws Exception {

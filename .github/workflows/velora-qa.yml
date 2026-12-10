@@ -1021,7 +1021,7 @@ jobs:
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
 
   embedded-lyrics-device:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-embedded-lyrics-20261210' || github.head_ref == 'qa/velora-local-artist-entry-20261210' || github.head_ref == 'qa/velora-playable-title-home-20261210') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-embedded-lyrics-20261210' || github.head_ref == 'qa/velora-local-artist-entry-20261210' || github.head_ref == 'qa/velora-playable-title-home-20261210' || github.head_ref == 'qa/velora-interface-motion-20261210') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1072,10 +1072,13 @@ jobs:
             && adb shell -T "run-as app.aryanzz.velora sh -c 'cat > files/lyrics-untagged.mp3'" < "$RUNNER_TEMP/lyrics-untagged.mp3"
             && adb shell wm size 720x1600
             && adb shell wm density 320
+            && adb shell settings put global animator_duration_scale 1
+            && adb shell settings put global transition_animation_scale 1
             && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation | tee "$RUNNER_TEMP/velora-embedded.txt"
             && grep -F "PASS embedded local lyrics" "$RUNNER_TEMP/velora-embedded.txt"
             && grep -F "PASS local artist entry" "$RUNNER_TEMP/velora-embedded.txt"
             && grep -F "PASS playable-only Velora search" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS Velora motion: route and card motion settles; player feedback; app toggle and Android reduced motion respected" "$RUNNER_TEMP/velora-embedded.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-embedded.txt"'
 
 
