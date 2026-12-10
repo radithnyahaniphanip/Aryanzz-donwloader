@@ -4,6 +4,7 @@ const BUILD_VERSION = "__ARYANZZ_VERSION__";
 import { PLATFORM_CATALOG, PLATFORM_DOMAINS, PLATFORM_CATALOG_BY_ID, platformForHost } from "./platform-catalog.js";
 import { handleAuthRequest, moderationGate, publicAuthFailureClass } from "./auth.js";
 import { handleAIStudio } from "./ai-studio.js";
+import { AI_CHAT_BODY_LIMIT, AI_VISION_BODY_LIMIT } from "./ai-upload-validation.js";
 import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
@@ -6853,7 +6854,11 @@ async function securityFetch(request,env){
         return securityError("Jenis konten permintaan tidak diizinkan.",415,requestId);
       }
       const length=Number(request.headers.get("content-length")||0);
-      const maxBytes=contentType.startsWith("application/json")?2*1024*1024:105*1024*1024;
+      // Only these two authenticated handlers independently cap stream bytes
+      // before parsing. Share their JSON limits to allow bounded base64 data.
+      const jsonMaxBytes=url.pathname==="/api/ai/chat"?AI_CHAT_BODY_LIMIT:
+        url.pathname==="/api/ai/vision"?AI_VISION_BODY_LIMIT:2*1024*1024;
+      const maxBytes=contentType.startsWith("application/json")?jsonMaxBytes:105*1024*1024;
       if(Number.isFinite(length)&&length>maxBytes){
         SECURITY_EVENTS.oversizedRequest++;
         return securityError("Ukuran permintaan melebihi batas keamanan.",413,requestId);
