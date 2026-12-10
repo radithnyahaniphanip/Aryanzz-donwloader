@@ -89,7 +89,9 @@ try{
     await filename.waitFor();
     assert.equal(await result.getByText(/Diserahkan ke Chrome/).count(),1);
     assert.match(await filename.textContent(),/🦸|videoasli/);
-    assert.equal(await filename.textContent(),file.suggestedFilename());
+    // Chromium may replace joiners in emoji sequences when choosing a disk-safe name.
+    const normalizeSuggestedName=name=>name.replace(/[\u200d_](?=♂)/g,"");
+    assert.equal(normalizeSuggestedName(await filename.textContent()),normalizeSuggestedName(file.suggestedFilename()));
     for(const width of [320,360,393]){
      await page.setViewportSize({width,height:852});
      assert.equal(await status.evaluate(el=>{const range=new Range();range.selectNodeContents(el);return range.getClientRects().length}),1,`Unbroken Chrome handoff at ${width}px`);
