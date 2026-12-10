@@ -291,8 +291,10 @@ async function recoverPending(m,{offerRetry=true}={}){
  const hadIntent=remembered?.version===m.buildId;
  const r=await SW?.getRegistration("/").catch(()=>null);
  if(install||latest?.buildId!==m.buildId)return !!install;
- const worker=ownsRegistration(r)&&[r.waiting,r.installing].find(w=>workerTargets(w,m.buildId));
- if(worker){
+ const owns=ownsRegistration(r);
+ const worker=owns&&[r.waiting,r.installing].find(w=>workerTargets(w,m.buildId));
+ const incumbent=owns&&workerIsOurs(r.active)&&!workerTargets(r.active,m.buildId);
+ if(worker&&(hadIntent||incumbent)){
   // A matching registration allows observation, not completion. Wait for
   // the worker's verified staging proof before showing 99%.
   const started=hadIntent?remembered.started:Date.now();

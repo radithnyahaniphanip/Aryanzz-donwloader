@@ -89,9 +89,15 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true});
   const page=await context.newPage();
   page.on("pageerror",e=>console.error("page error",e));
+  delayMs=1800;
   await page.goto(origin+"/");
-  await page.evaluate(async()=>{await caches.open("other-app-cache");await navigator.serviceWorker.register("/sw.js?v=2.0.9010",{scope:"/"});await navigator.serviceWorker.ready;});
-  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await page.evaluate(async()=>{await caches.open("other-app-cache");await navigator.serviceWorker.register("/sw.js?v=2.0.9010",{scope:"/"});});
+  await page.locator("#aryNotifBell").tap();
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==="activated");
+  assert.equal(await page.getByText(/Pembaruan ARYANZZ (?:selesai|2\.0\.9010 tersedia)/).count(),0,
+   "first-ever background setup must not impersonate an update");
+  await page.locator("#aryNotifBell").tap();
+  delayMs=0;
   assert.equal(await versionOf(page),versions[0]);
   // Invalid storage must neither claim completion nor trigger registration.
   await page.evaluate(()=>localStorage.setItem("aryanzz:update-pending:v1",JSON.stringify({version:"2.0.9010",started:"invalid"})));
