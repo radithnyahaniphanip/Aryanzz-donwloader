@@ -374,7 +374,7 @@ const toolboxItems=Object.freeze({"penghitung-kata":"word-count","ubah-huruf":"u
 const native=Object.freeze({
  "sensor-gambar":('[data-v1lt-open="image-blur"]'),
  "video-ke-mp3":('[data-panel="audioStudio"]'),"video-clipper":('[data-panel="editor"]'),
- "jpg-ke-pdf":('[data-panel="pdfTools"]'),"qr-code":('[data-panel="qrTools"]'),
+ "qr-code":('[data-panel="qrTools"]'),
  "pengambil-warna":('[data-v1lt-open="image-palette"]'),
  ...Object.fromEntries(Object.keys(toolboxItems).map(slug=>[slug,toolbox]))
 });

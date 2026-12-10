@@ -38,7 +38,37 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   await assert.rejects(go("putar-pdf", [bad], { angle: 90 }), /bukan PDF/);
   const fakeEncrypted = { PDFDocument: { load: async () => { const e = new Error("encrypted PDF"); e.name = "EncryptedPDFError"; throw e; } } };
   await assert.rejects(engine.process("putar-pdf", [one], { angle: 90 }, fakeEncrypted), /terkunci/);
+  const imageFile = value => new Blob([Buffer.from(value, "base64")], { type: "image/jpeg" });
+  const firstJpg = imageFile("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAKABADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDyyiiivzo/ss//2Q==");
+  const secondJpg = imageFile("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4ICA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh7/wAARCAAPAAkDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5hooor+yz50//2Q==");
+  const imagePdfs = await go("jpg-ke-pdf", [secondJpg, firstJpg]);
+  const [imageDoc] = await unpack(imagePdfs);
+  assert.equal(imageDoc.getPageCount(), 2);
+  for (const page of imageDoc.getPages()) assert.deepEqual([page.getWidth(), page.getHeight()], lib.PageSizes.A4);
+  const imageSizes = imageDoc.getPages().map(page => {
+    const objects = page.node.Resources().lookup(lib.PDFName.of("XObject"), lib.PDFDict);
+    const stream = objects.lookup(objects.keys()[0], lib.PDFRawStream);
+    return [stream.dict.lookup(lib.PDFName.of("Width"), lib.PDFNumber).asNumber(),
+      stream.dict.lookup(lib.PDFName.of("Height"), lib.PDFNumber).asNumber()];
+  });
+  assert.deepEqual(imageSizes, [[9, 15], [16, 10]], "Input image order preserved");
+  const added = await go("gabung-pdf", [two, new Blob([imagePdfs[0].bytes])]);
+  const numbered = await go("nomor-halaman", [new Blob([added[0].bytes])], { pages: "3,1", start: "7" });
+  const [numberedDoc] = await unpack(numbered);
+  const labels = numberedDoc.getPages().map(page => {
+    const streams = page.node.Contents();
+    if (!(streams instanceof lib.PDFArray)) return [];
+    return streams.asArray().flatMap(key => {
+      const stream = numberedDoc.context.lookup(key);
+      if (!(stream instanceof lib.PDFRawStream)) return [];
+      const body = Buffer.from(lib.decodePDFRawStream(stream).decode()).toString("latin1");
+      return [...body.matchAll(/<([0-9A-F]+)> Tj/g)].map(match => Buffer.from(match[1], "hex").toString());
+    });
+  });
+  assert.deepEqual(labels.map(page => page.filter(x => /^[0-9]+$/.test(x))), [["7"], [], ["8"]]);
+  await assert.rejects(go("jpg-ke-pdf", [one]), /gambar JPEG/);
+  await assert.rejects(go("nomor-halaman", [one], { start: "1.5" }), /bilangan bulat/);
   const implementation = fs.readFileSync(path.join(__dirname, "../public/ary-native-pdf-tools.js"), "utf8");
   assert.doesNotMatch(implementation, /fetch\(|XMLHttpRequest|https:\/\/|ignoreEncryption\s*:/);
-  console.log("PASS: six offline PDF operations, reversed ranges, output content/order, limits and locked PDF rejection.");
+  console.log("PASS: eight offline PDF operations, JPG A4 order, page numbering, limits and locked PDF rejection.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

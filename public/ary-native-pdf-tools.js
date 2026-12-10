@@ -2,6 +2,8 @@
 (function (g) {
   "use strict";
   const modes = Object.freeze({
+    "jpg-ke-pdf": ["JPG ke PDF", "Pilih hingga 12 gambar JPEG. Geser urutan dengan tombol Naik/Turun; setiap gambar mendapat satu halaman A4."],
+    "nomor-halaman": ["Nomori halaman PDF", "Tulis nomor awal. Kosongkan rentang untuk menomori seluruh halaman, di tengah bawah."],
     "gabung-pdf": ["Gabung PDF", "Pilih dua atau lebih PDF, lalu atur urutan berkas."],
     "pisah-pdf": ["Pisah PDF", "Kosongkan rentang untuk memisahkan setiap halaman. Gunakan titik koma untuk beberapa keluaran."],
     "ekstrak-halaman": ["Ekstrak halaman", "Misalnya 1,3-5. Urutan yang ditulis menjadi urutan PDF baru."],
@@ -46,17 +48,40 @@
   }
   async function process(slug, files, options = {}, provided) {
     if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
-    const merge = slug === "gabung-pdf";
-    if (!Array.isArray(files) || (merge ? files.length < 2 || files.length > LIMIT.files : files.length !== 1))
-      throw new Error(merge ? "Pilih 2 sampai 12 berkas PDF." : "Pilih satu berkas PDF.");
+    const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf";
+    const minFiles = merge ? 2 : 1, maxFiles = merge || jpeg ? LIMIT.files : 1;
+    if (!Array.isArray(files) || files.length < minFiles || files.length > maxFiles)
+      throw new Error(jpeg ? "Pilih 1 sampai 12 gambar JPEG." : merge ? "Pilih 2 sampai 12 berkas PDF." : "Pilih satu berkas PDF.");
     let size = 0;
     for (const file of files) {
       if (!file || typeof file.arrayBuffer !== "function" || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > LIMIT.fileBytes)
-        throw new Error("Gunakan PDF yang tidak kosong, maksimal 30 MB per berkas.");
+        throw new Error("Gunakan berkas yang tidak kosong, maksimal 30 MB per berkas.");
       size += file.size;
     }
     if (size > LIMIT.totalBytes) throw new Error("Total berkas maksimal 45 MB.");
     const lib = provided || await pdfLib();
+    if (jpeg) {
+      const target = await lib.PDFDocument.create();
+      for (const file of files) {
+        const data = new Uint8Array(await file.arrayBuffer());
+        if (data.length < 4 || data[0] !== 255 || data[1] !== 216 || data[2] !== 255)
+          throw new Error("Setiap berkas harus berupa gambar JPEG yang asli.");
+        let image;
+        try { image = await target.embedJpg(data); }
+        catch (_) { throw new Error("Salah satu gambar JPEG rusak atau tidak dapat dibaca."); }
+        if (image.width < 1 || image.height < 1 || image.width * image.height > 40000000)
+          throw new Error("Gambar tidak valid atau melebihi batas 40 megapiksel.");
+        const [width, height] = lib.PageSizes.A4;
+        const margin = 24;
+        const fitted = image.scaleToFit(width - 2 * margin, height - 2 * margin);
+        target.addPage([width, height]).drawImage(image, {
+          x: (width - fitted.width) / 2, y: (height - fitted.height) / 2, ...fitted
+        });
+      }
+      const bytes = await target.save();
+      if (bytes.length > LIMIT.outputBytes) throw new Error("Ukuran keluaran melebihi 100 MB.");
+      return [{ bytes, name: "aryanzz-jpg-ke-pdf.pdf", pageCount: files.length }];
+    }
     const docs = [];
     let totalPages = 0;
     for (const file of files) {
@@ -99,6 +124,32 @@
         await copy(target, source, indexes);
         await save(target, "aryanzz-bagian-" + (i + 1) + ".pdf");
       }
+    } else if (slug === "nomor-halaman") {
+      const first = Number(String(options.start ?? "").trim() || "1");
+      const selected = (spec ? pageIndices(spec, count) : all(count)).sort((a, b) => a - b);
+      if (!Number.isSafeInteger(first) || first < 1 || first + selected.length - 1 > 999999)
+        throw new Error("Nomor halaman harus berupa bilangan bulat dari 1 sampai 999999.");
+      const font = await source.embedFont(lib.StandardFonts.Helvetica);
+      selected.forEach((i, index) => {
+        const page = source.getPage(i);
+        const box = page.getCropBox();
+        const rotation = (page.getRotation().angle % 360 + 360) % 360;
+        const vertical = rotation === 90 || rotation === 270;
+        const width = vertical ? box.height : box.width;
+        const height = vertical ? box.width : box.height;
+        if (![0, 90, 180, 270].includes(rotation) || width < 20 || height < 16)
+          throw new Error("Ukuran atau rotasi salah satu halaman tidak mendukung penomoran.");
+        const label = String(first + index);
+        const size = Math.min(10, width / 12, height / 7);
+        const x = (width - font.widthOfTextAtSize(label, size)) / 2;
+        const y = Math.min(18, height / 5);
+        const [pageX, pageY] = rotation === 90 ? [box.width - y, x] :
+          rotation === 180 ? [box.width - x, box.height - y] :
+          rotation === 270 ? [y, box.height - x] : [x, y];
+        page.drawText(label, { x: box.x + pageX, y: box.y + pageY, size, font,
+          rotate: lib.degrees(rotation), color: lib.rgb(0, 0, 0) });
+      });
+      await save(source, "aryanzz-nomor-halaman.pdf");
     } else if (slug === "putar-pdf") {
       const angle = Number(options.angle);
       if (![90, 180, 270].includes(angle)) throw new Error("Pilih putaran 90°, 180°, atau 270°.");
@@ -122,7 +173,7 @@
   function mount(container, slug) {
     if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
     const [title, hint] = modes[slug];
-    const merge = slug === "gabung-pdf";
+    const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf", multi = merge || jpeg;
     const node = (tag, value) => {
       const el = document.createElement(tag);
       if (value) el.textContent = value;
@@ -133,13 +184,13 @@
     wrap.className = "ary-native-pdf";
     const form = node("form");
     form.append(node("h4", title), node("p", hint), node("p", "Berkas diproses di perangkat ini, tanpa akun dan tanpa unggah. PDF terkunci tidak diproses."));
-    const fileLabel = node("label", "Berkas PDF");
+    const fileLabel = node("label", jpeg ? "Gambar JPEG" : "Berkas PDF");
     const files = node("input");
-    files.type = "file"; files.accept = "application/pdf,.pdf"; files.className = "field";
-    files.multiple = merge; files.required = true;
+    files.type = "file"; files.accept = jpeg ? "image/jpeg,.jpg,.jpeg" : "application/pdf,.pdf"; files.className = "field";
+    files.multiple = multi; files.required = true;
     fileLabel.append(files);
     const order = node("ol");
-    if (merge) order.setAttribute("aria-label", "Urutan berkas yang akan digabung");
+    if (multi) order.setAttribute("aria-label", "Urutan berkas keluaran");
     let selectedFiles = [];
     let busy = false;
     const status = node("p");
@@ -149,7 +200,7 @@
     function clear() { while (urls.length) URL.revokeObjectURL(urls.pop()); links.replaceChildren(); }
     function showOrder() {
       order.replaceChildren();
-      if (!merge) return;
+      if (!multi) return;
       selectedFiles.forEach((file, i) => {
         const row = node("li", file.name);
         for (const [shift, label] of [[-1, "Naik"], [1, "Turun"]]) {
@@ -167,13 +218,13 @@
     }
     files.addEventListener("change", () => { selectedFiles = Array.from(files.files); clear(); showOrder(); });
     form.append(fileLabel);
-    if (merge) form.append(order);
+    if (multi) form.append(order);
     const pages = node("input");
-    if (!merge) {
+    if (!multi) {
       const rangeLabel = node("label", "Nomor/rentang halaman");
       pages.className = "field";
       pages.placeholder = slug === "pisah-pdf" ? "1-3;4-6" : "1,3-5";
-      pages.required = !["pisah-pdf", "putar-pdf"].includes(slug);
+      pages.required = !["pisah-pdf", "putar-pdf", "nomor-halaman"].includes(slug);
       pages.maxLength = 2400; pages.autocomplete = "off";
       rangeLabel.append(pages); form.append(rangeLabel);
     }
@@ -186,15 +237,22 @@
       }
       angleLabel.append(angle); form.append(angleLabel);
     }
+    const start = node("input");
+    if (slug === "nomor-halaman") {
+      const label = node("label", "Nomor awal");
+      start.className = "field"; start.type = "number"; start.min = "1";
+      start.max = "999999"; start.step = "1"; start.value = "1";
+      label.append(start); form.append(label);
+    }
     const submit = button("Proses PDF"); submit.type = "submit";
     form.append(submit, status, links);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (busy) return;
-      clear(); busy = true; submit.disabled = files.disabled = pages.disabled = angle.disabled = true;
+      clear(); busy = true; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = true;
       showOrder(); status.textContent = "Memproses PDF di perangkat…";
       try {
-        const results = await process(slug, selectedFiles.slice(), { pages: pages.value, angle: angle.value });
+        const results = await process(slug, selectedFiles.slice(), { pages: pages.value, angle: angle.value, start: start.value });
         if (!wrap.isConnected) return;
         for (const item of results) {
           const url = URL.createObjectURL(new Blob([item.bytes], { type: "application/pdf" }));
@@ -205,7 +263,7 @@
         }
         status.textContent = "Selesai. " + results.length + " PDF siap diunduh.";
       } catch (error) { status.textContent = error?.message || "PDF gagal diproses."; }
-      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = false; showOrder(); }
+      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = false; showOrder(); }
     });
     wrap.append(form);
     container.append(wrap);
