@@ -49,6 +49,7 @@ try{
   const gallerySearch=gallery.getByRole("searchbox",{name:"Cari di katalog alat"});
   const clearSearch=gallery.getByRole("button",{name:"Bersihkan pencarian"});
   const category=gallery.getByRole("combobox",{name:"Kategori katalog"});
+  assert.equal(await clearSearch.isVisible(),false,"The clear control stays hidden for an empty search.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
   assert.equal(await gallerySearch.isVisible(),true);
   const first=gallery.locator(".ary-catalog-card").first(), second=gallery.locator(".ary-catalog-card").nth(1);
@@ -70,6 +71,7 @@ try{
   assert.ok(await gallery.locator(".ary-catalog-card[data-catalog-group='PDF']").count()>1);
   assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-group='PDF'])").count(),0);
   await gallerySearch.fill("Halaman PDF ke JPG");
+  assert.equal(await clearSearch.isVisible(),true,"The clear control appears when a query is entered.");
   assert.equal(await gallery.locator(".ary-catalog-card").count(),0);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).uncheck();
   const unready=gallery.locator(".ary-catalog-card");
@@ -77,8 +79,10 @@ try{
   assert.match(await unready.innerText(),/Belum tersedia/);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
   await clearSearch.tap();assert.equal(await gallerySearch.inputValue(),"");
+  assert.equal(await clearSearch.isVisible(),false,"Clearing resets the query and hides the control.");
   await category.selectOption("Serbaguna");
   await gallerySearch.fill("diskon");
+  assert.equal(await clearSearch.isVisible(),true);
   console.log("Search/filter after a pending-card check:",{value:await gallerySearch.inputValue(),category:await category.inputValue(),results:await gallery.locator(".ary-directory-status p").innerText()});
   const discount=gallery.locator(".ary-catalog-card").first();
   await discount.scrollIntoViewIfNeeded();
@@ -96,7 +100,7 @@ try{
   assert.equal(await gallery.isVisible(),false);assert.equal(await tools.locator("#toolGrid").isVisible(),true);
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
-  await clearSearch.tap();assert.equal(await gallerySearch.inputValue(),"");await category.selectOption("");
+  await clearSearch.tap();assert.equal(await gallerySearch.inputValue(),"");assert.equal(await clearSearch.isVisible(),false);await category.selectOption("");
   await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
   const readCover=()=>cover.evaluate(node=>{
