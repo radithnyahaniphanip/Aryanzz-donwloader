@@ -1,0 +1,26 @@
+name: Inner tool cover motion — mobile Chromium
+on:
+  pull_request:
+    branches: [main, feat/aryanzz-avesa-tools-catalog-20261210]
+    paths:
+      - 'public/workspace-tools.js'
+      - 'public/workspace-tools.css'
+      - 'public/ary-tool-cover-motion.js'
+      - 'tests/tools-inner-cover-motion-browser.mjs'
+      - '.github/workflows/tools-inner-cover-motion-qa.yml'
+permissions:
+  contents: read
+jobs:
+  cover-inner-motion:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: node tests/tools-inner-cover-motion-browser.mjs
