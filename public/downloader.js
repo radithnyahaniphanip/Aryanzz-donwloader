@@ -3040,7 +3040,9 @@ function socialNetworkPlan(selected=0){
       const details = make("div", "youtube-details");
       details.append(make("b", "youtube-title", info.title || info.filename || "Media siap diunduh"));
       const detectedKindLabel=updateLinkKindEvidence(imageGallery?imageGallery.childElementCount:0)?.label||"";
-      const mediaMetaLine=make("small","muted",[info.extractor||info.sourceLabel||platformName(url),info.uploader||info.author||"",detectedKindLabel,info.width&&info.height?Number(info.width)+" × "+Number(info.height)+" px":"",info.isLiveArchive?"Arsip siaran langsung":"",duration(info.duration),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · "));
+      const authorLabel=[info.uploader,info.author].flatMap(author=>typeof author==="string"?[author]:[author?.nickname,author?.name,author?.uniqueId])
+        .find(value=>typeof value==="string"&&value.trim())||"";
+      const mediaMetaLine=make("small","muted",[info.extractor||info.sourceLabel||platformName(url),authorLabel,detectedKindLabel,info.width&&info.height?Number(info.width)+" × "+Number(info.height)+" px":"",info.isLiveArchive?"Arsip siaran langsung":"",duration(info.duration),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · "));
       details.append(mediaMetaLine);
       if(info.isLive)details.append(make("small","warning","● Siaran LIVE terdeteksi · unduhan file aktif tidak tersedia."));
       else if(info.isUpcoming)details.append(make("small","muted","◷ Siaran belum dimulai."));
@@ -3205,7 +3207,7 @@ function socialNetworkPlan(selected=0){
             };
             window.addEventListener("message",onPlayerMessage);
             previewWrap.replaceChildren(frame);
-            previewStatus.textContent="Video dibuka melalui pemutar resmi TikTok. File MP4 belum tersedia dari sumber publik untuk tautan ini.";
+            previewStatus.textContent="Pratinjau memakai pemutar resmi TikTok. Ketersediaan file MP4 diperiksa terpisah saat kamu memilih Unduh.";
             previewStatus.className="ary-player-status";
             return true;
           };
@@ -3260,7 +3262,7 @@ function socialNetworkPlan(selected=0){
              clearPreviewWatchdog();
              applyIntrinsicRatio();
              const actual=Number(preview.duration),expected=Number(info.duration)||0;
-             if(Number.isFinite(actual)&&actual>0){const mm=Math.floor(actual/60),ss=Math.floor(actual%60),dimensions=preview.videoWidth&&preview.videoHeight?preview.videoWidth+" × "+preview.videoHeight+" px":"";mediaMetaLine.textContent=[info.extractor||platformName(url),info.uploader||info.author||"",dimensions,mm+":"+String(ss).padStart(2,"0"),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · ");}
+             if(Number.isFinite(actual)&&actual>0){const mm=Math.floor(actual/60),ss=Math.floor(actual%60),dimensions=preview.videoWidth&&preview.videoHeight?preview.videoWidth+" × "+preview.videoHeight+" px":"";mediaMetaLine.textContent=[info.extractor||platformName(url),authorLabel,dimensions,mm+":"+String(ss).padStart(2,"0"),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · ");}
              if(expected>0&&Number.isFinite(actual)&&Math.abs(actual-expected)>Math.max(3,expected*0.12)){
                previewStatus.textContent+=" · Periksa durasi: sumber "+expected.toFixed(1)+" detik";
                previewStatus.className="warning";
@@ -3441,7 +3443,7 @@ function socialNetworkPlan(selected=0){
               const best=candidates.slice().sort((a,b)=>(a.videoOnly?1:0)-(b.videoOnly?1:0)||(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
               const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
               const size=estimate.bytes?" · "+(estimate.exact?"":"±")+formatDownloadSize(estimate.bytes):"";
-              return [value,labelQuality(value)+" · tersedia"+size+(best?.videoOnly?" · gabung audio":"")];
+              return [value,labelQuality(value)+(hasProviderDownloadFormats?" · uji file saat unduh":" · tersedia")+size+(best?.videoOnly?" · gabung audio":"")];
             });
           qualityOptions.forEach(([value,label]) => {
             const option = make("option", "", label);
@@ -3478,7 +3480,7 @@ function socialNetworkPlan(selected=0){
           const best=candidates.slice().sort((a,b)=>(Number(b.bitrate)||0)-(Number(a.bitrate)||0))[0];
           const estimate=best?estimateFormatBytes(best,info.duration):{bytes:0,exact:false};
           const size=estimate.bytes?(estimate.exact?"Ukuran sumber: ":"Perkiraan ukuran: ±")+formatDownloadSize(estimate.bytes)+". ":"";
-          qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah memerlukan penggabungan. ":"Resolusi progresif asli dari sumber. ")+size+(premiumResolutions?"Akses Tahunan Ultra/Max: hingga 8K bila sumber benar-benar menyediakan file.":"Kualitas di atas 1080p memerlukan Tahunan Ultra/Max.");
+          qualityHint.textContent=(best?.videoOnly?"Video "+height+"p dan audio terpisah memerlukan penggabungan. ":hasProviderDownloadFormats?"Resolusi dilaporkan sumber; file belum diperiksa. ":"Resolusi progresif asli dari sumber. ")+size+(premiumResolutions?"Akses Tahunan Ultra/Max: hingga 8K bila sumber benar-benar menyediakan file.":"Kualitas di atas 1080p memerlukan Tahunan Ultra/Max.");
           return;
         }
         const direct=qualityFormats.filter(item=>Number(item.height)===height).sort((a,b)=>(youtubeRequiresLocalMux(a)?1:0)-(youtubeRequiresLocalMux(b)?1:0))[0];
