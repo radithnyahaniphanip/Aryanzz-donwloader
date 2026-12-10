@@ -1,0 +1,46 @@
+name: Velora playable discovery Android QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - ".github/workflows/velora-discovery-r7-qa.yml"
+permissions:
+  contents: read
+jobs:
+  playable-discovery:
+    if: github.head_ref == 'qa/velora-playable-discovery-r7-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Test compilation and build private Android 13 preview
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true
+      - name: Enable emulator and retain APK only for this job
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          install -d -m 700 velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Play tracks through actual Jelajahi entry point
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            python3 integrations/aryanzz-music/scripts/velora-playable-discovery-android-smoke.py
