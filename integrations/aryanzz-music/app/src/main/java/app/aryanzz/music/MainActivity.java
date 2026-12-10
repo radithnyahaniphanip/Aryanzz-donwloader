@@ -6960,42 +6960,52 @@ public final class MainActivity extends ComponentActivity {
         pendingLyricsImportTrackKey = trackKey == null ? "" : trackKey;
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
+        // Android document providers may label valid .lrc files application/octet-stream.
+        // Let the user pick one, then validate both its name and bounded actual text.
         intent.setType("*/*");
-        intent.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"text/plain", "application/x-subrip"});
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        lyricsImportLauncher.launch(intent);
+        try {
+            lyricsImportLauncher.launch(intent);
+        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+            pendingLyricsImportTrackKey = "";
+            toast("Pemilih file tidak tersedia. Kamu masih bisa menempel lirik manual.");
+        }
+    }
+
+    private String lyricsImportDisplayName(Uri uri) {
+        String name = uri.getLastPathSegment();
+        if ("content".equals(uri.getScheme())) {
+            String column = android.provider.OpenableColumns.DISPLAY_NAME;
+            try (android.database.Cursor row = getContentResolver().query(uri,
+                    new String[] {column}, null, null, null)) {
+                if (row != null && row.moveToFirst()) {
+                    int index = row.getColumnIndex(column);
+                    if (index >= 0 && !row.isNull(index)) name = row.getString(index);
+                }
+            } catch (RuntimeException nameUnavailable) {
+                // Fall back to the selected URI's final name when a provider omits display name.
+            }
+        }
+        return name;
     }
 
     private void importLyricsFromUri(Uri uri) {
         String trackKey = pendingLyricsImportTrackKey;
         pendingLyricsImportTrackKey = "";
         if (trackKey == null || trackKey.trim().isEmpty() || uri == null) return;
-        try (InputStream input = getContentResolver().openInputStream(uri);
-             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            if (input == null) throw new java.io.IOException("File lirik tidak dapat dibuka.");
-            byte[] buffer = new byte[8192];
-            int total = 0;
-            int count;
-            while ((count = input.read(buffer)) != -1) {
-                total += count;
-                if (total > 1024 * 1024) throw new java.io.IOException("File lirik terlalu besar (maksimum 1 MB).");
-                output.write(buffer, 0, count);
-            }
-            String imported = new String(output.toByteArray(), StandardCharsets.UTF_8)
-                    .replace(String.valueOf((char) 0xFEFF), "").trim();
-            if (imported.isEmpty() || imported.indexOf(0) >= 0) {
-                throw new java.io.IOException("File lirik kosong atau bukan teks UTF-8 yang valid.");
-            }
-            List<LyricsSource.TimedLine> timed = LyricsSource.parseSyncedLyrics(imported);
+        try (InputStream input = getContentResolver().openInputStream(uri)) {
+            String imported = VeloraLyricImport.read(lyricsImportDisplayName(uri), input);
             manualLyrics.put(trackKey, imported);
             persistStore();
             if (currentTrack != null && trackKey.equals(currentTrack.key())) {
                 showLyrics();
             } else {
-                toast(timed.isEmpty() ? "Lirik TXT diimpor tanpa timestamp." : "Lirik LRC diimpor beserta timestamp.");
+                toast("Lirik disimpan untuk rekaman yang dipilih.");
             }
-        } catch (Exception error) {
-            toast("Impor lirik gagal: " + error.getMessage());
+        } catch (VeloraLyricImport.InvalidFile invalid) {
+            toast(invalid.getMessage());
+        } catch (Exception unreadable) {
+            toast("File lirik tidak dapat dibaca. Simpan di perangkat lalu pilih lagi.");
         }
     }
 
