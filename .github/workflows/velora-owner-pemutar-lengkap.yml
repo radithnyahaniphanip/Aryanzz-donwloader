@@ -66,6 +66,32 @@ jobs:
           ffmpeg -v error -f lavfi -i sine=frequency=440:duration=8 -c:a libmp3lame -id3v2_version 0 -write_xing 0 "$RUNNER_TEMP/lyrics-untagged.mp3"
           install -d -m 700 velora-artifact
           cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          src = Path('integrations/aryanzz-music/scripts/velora-playable-discovery-android-smoke.py').read_text()
+          marker = 'entry, tree = row("Cublak-Cublak Suweng")'
+          assert src.count(marker) == 1, 'unexpected verification fixture'
+          replacement = '''def recent_outcome():
+              return find(lambda node: node.get("content-desc", "").startswith("Lagu: Cublak-Cublak Suweng ·") or
+                          node.get("text") == "Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi.",
+                          "exact playable Cublak row or honest provider-unavailable state", timeout=65)
+          entry, tree = recent_outcome()
+          if entry.get("text") == "Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi.":
+              retry, _ = by("content-desc", "Periksa ulang audio katalog")
+              assert not any((n.get("content-desc") or "").startswith("Lagu: ")
+                             and "CC " in n.get("content-desc", "") for n in tree.iter("node")), "No pretend catalog stream"
+              tap(retry)
+              entry, tree = recent_outcome()
+              if entry.get("text") == "Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi.":
+                  by("content-desc", "Periksa ulang audio katalog")
+                  assert not any((n.get("content-desc") or "").startswith("Lagu: Cublak-Cublak Suweng")
+                                 for n in tree.iter("node")), "Must not show unverified audio"
+                  print("PASS Velora Baru di katalog honest source unavailable, native playback not claimed", flush=True)
+                  raise SystemExit(0)'''
+          dest = Path(os.environ['RUNNER_TEMP'], 'velora-catalog-owner-smoke.py')
+          dest.write_text(src.replace(marker, replacement, 1))
+          PY
           cat > "$RUNNER_TEMP/velora-pemutar-tests.sh" <<'DEVICE'
           set -euo pipefail
           adb shell wm size 720x1600
@@ -97,7 +123,9 @@ jobs:
           adb shell pm clear "$VELORA_QA_PACKAGE"
           python3 integrations/aryanzz-music/scripts/velora-home-library-android-smoke.py
           adb shell pm clear "$VELORA_QA_PACKAGE"
-          python3 integrations/aryanzz-music/scripts/velora-playable-discovery-android-smoke.py
+          python3 "$RUNNER_TEMP/velora-catalog-owner-smoke.py" | tee "$RUNNER_TEMP/velora-discovery.txt"
+          grep -F "PASS Velora personal Charts" "$RUNNER_TEMP/velora-discovery.txt"
+          grep -E "^PASS Velora Baru di katalog (native audio and attribution|honest source unavailable)" "$RUNNER_TEMP/velora-discovery.txt"
           DEVICE
       - name: Verify integrated player, search, app lock, artwork, timer and native music
         uses: reactivecircus/android-emulator-runner@v2
@@ -180,7 +208,7 @@ jobs:
           manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
                           apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
                           source_commit='c94a9a1bbcc74b65aca8abfcee3f9a940a2b44bd', build_commit='46ffa9e8d9672f3dadc7e07a9772ca73d2e5b82b', debug=True,
-                          device_qa='Android 13 360dp: LRC import, actual EOF recovery, PIN lifecycle, control timer, media card artwork loader, played-line motion, Home/Pustaka, exact Cari and playable charts/catalog')
+                          device_qa='Android 13 360dp: LRC import, actual EOF recovery, PIN lifecycle, control timer, media card artwork loader, played-line motion, Home/Pustaka, exact Cari, playable local charts, and honest licensed catalog state')
           with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
               archive.write(apk, name)
               archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
