@@ -24,12 +24,12 @@ try{
   await page.route("**/*",async route=>{
    const req=route.request(),url=new URL(req.url()),path=url.pathname;
    if(url.origin!==origin)return route.abort();
-   if(path==="/fixture")return route.fulfill({contentType:"text/html",body:
-    '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">'+styles.map(href=>'<link rel="stylesheet" href="'+href+'">').join("")+
+   if(path==="/fixture")return route.fulfill({contentType:"text/html; charset=utf-8",body:
+    '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+styles.map(href=>'<link rel="stylesheet" href="'+href+'">').join("")+
     '<style>html{font-size:'+scale+'% !important}body{margin:0}</style>'+studio+
     '<script>window.aryanzzAuthUser={id:"fixture-signed-in",role:"member"};</script>'+scripts.map(n=>'<script defer src="/'+n+'"></script>').join("")});
    if(styles.includes(path)||scripts.some(x=>"/"+x===path))
-    return route.fulfill({contentType:path.endsWith(".css")?"text/css":"text/javascript",body:read(path.slice(1))});
+    return route.fulfill({contentType:path.endsWith(".css")?"text/css; charset=utf-8":"text/javascript; charset=utf-8",body:read(path.slice(1))});
    if(path.startsWith("/api/")){
     if(req.method()!=="GET")recorded.push({path,method:req.method(),body:req.postDataJSON()});
     const data=path==="/api/ai/status"?{ready:true,providers:{auto:true,aryanzz:true},...enabled}
