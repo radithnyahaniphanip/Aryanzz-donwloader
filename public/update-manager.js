@@ -4,6 +4,24 @@ const localVersion=String(document.querySelector('meta[name="aryanzz-build-id"]'
 const CHECK_EVERY_MS=20*60*1000;
 let SW;try{SW=navigator.serviceWorker}catch{}
 const VALID=/^\d+\.\d+\.\d+$/;
+const PENDING_KEY="aryanzz:update-pending:v1",PENDING_TTL=24*60*60*1000;
+let pendingUi="";
+function readPending(){
+ try{
+  const raw=localStorage.getItem(PENDING_KEY);
+  if(!raw||raw.length>200)return null;
+  const x=JSON.parse(raw),now=Date.now();
+  if(!x||typeof x.version!=="string"||x.version.length>44||!VALID.test(x.version)||
+   !Number.isSafeInteger(x.started)||x.started>now+5000||x.started<now-PENDING_TTL)return null;
+  return {version:x.version,started:x.started};
+ }catch{return null;}
+}
+function savePending(version,started=Date.now()){
+ try{localStorage.setItem(PENDING_KEY,JSON.stringify({version,started}));}catch{}
+}
+function clearPending(version){
+ try{if(readPending()?.version===version)localStorage.removeItem(PENDING_KEY);}catch{}
+}
 const RELOAD_KEY="aryanzz:update-reload-target:v2";
 let lastVersionCheck=0,checking=false,install=null,latest=null,phase="",progress=null,refresh=null;
 const emit=(event,detail)=>window.dispatchEvent(new CustomEvent("aryanzz:"+event,{detail}));
@@ -77,6 +95,12 @@ document.addEventListener("change",protectInput,true);
 function workerIsOurs(worker){
  try{const url=new URL(worker?.scriptURL);return url.origin===location.origin&&url.pathname==="/sw.js";}catch{return false;}
 }
+function workerTargets(worker,version){
+ return workerIsOurs(worker)&&new URL(worker.scriptURL).searchParams.get("v")===version;
+}
+function ownsRegistration(reg){
+ try{return new URL(reg.scope).href===new URL("/",location.origin).href;}catch{return false;}
+}
 function readWorker(worker){
  if(!workerIsOurs(worker)||typeof MessageChannel==="undefined")return Promise.resolve(null);
  return new Promise(resolve=>{
@@ -97,13 +121,19 @@ async function latestManifest(){
   throw Error("Daftar versi terbaru belum dapat diverifikasi.");
  return m;
 }
+function announceLatest(){
+ if(latest)emit("update-latest",{version:latest.buildId,localVersion,totalBytes:latest.totalBytes,pendingVersion:pendingUi});
+}
+function setPendingUi(version){
+ if(pendingUi!==version){pendingUi=version;announceLatest();}
+}
 function confirmLatest(m){
  const changed=latest?.buildId!==m.buildId;latest=m;
- if(changed&&!install){progress=null;phase="";}
- emit("update-latest",{version:m.buildId,localVersion,totalBytes:m.totalBytes});
+ if(changed&&!install){progress=null;phase="";pendingUi="";}
+ announceLatest();
 }
 function completeCurrent(version){
- refresh=null;releaseMarker(null);clearLocalUpdateUrl();
+ refresh=null;clearPending(version);setPendingUi("");releaseMarker(null);clearLocalUpdateUrl();
  window.dispatchEvent(new CustomEvent("aryanzz:update-installed",{detail:{version}}));
  notifyUpdate("update","Pembaruan ARYANZZ selesai","Versi "+version+" aktif pada halaman ini. Lihat rincian perubahan di pusat notifikasi.","installed-"+version,["Versi halaman dan service worker aktif telah diperiksa."]);
  publish("current",{version,verifiedBytes:latest?.totalBytes??0});
@@ -143,11 +173,13 @@ function stopInstall(){
  if(job){clearTimeout(job.slowTimer);clearTimeout(job.pollTimer);job.reg?.removeEventListener("updatefound",job.onUpdate);}
 }
 async function acknowledgeActive(version){
- const active=await readWorker(SW?.controller);
- if(active?.buildId!==version||active.releaseVerified!==true)return false;
+ const controller=SW?.controller;
+ if(controller?.state!=="activated"||!workerTargets(controller,version))return false;
+ const active=await readWorker(controller);
+ if(active?.buildId!==version||active.releaseVerified!==true||SW.controller!==controller)return false;
  if(install?.version===version)stopInstall();
  if(version===localVersion){
-  if(releaseMarker()===version||new URL(location.href).searchParams.get("aryanzz_refresh")===version||phase==="ready"||phase==="held")completeCurrent(version);
+  if(readPending()?.version===version||pendingUi===version||releaseMarker()===version||new URL(location.href).searchParams.get("aryanzz_refresh")===version||phase==="ready"||phase==="held")completeCurrent(version);
  }else if(newer(version,localVersion)){
   publish("ready",{version,verifiedBytes:latest?.totalBytes??0});
   void safeRefresh(version);
@@ -166,11 +198,10 @@ async function followWorker(job){
  if(job!==install)return;
  if(await acknowledgeActive(job.version)||job!==install)return;
  const r=job.reg;
- const worker=r?.waiting||r?.installing;
+ const worker=[r?.waiting,r?.installing].find(w=>workerTargets(w,job.version));
  if(worker){
   job.seen=worker;
-  if(r.waiting){
-   publish("waiting",{version:job.version});
+  if(workerTargets(r.waiting,job.version)){
    if(Date.now()-job.waitingChecked>=20000){
     job.waitingChecked=Date.now();
     try{
@@ -180,13 +211,17 @@ async function followWorker(job){
     }catch{}
    }
    const state=await readWorker(r.waiting);
-   if(state?.buildId===job.version&&state.releaseVerified){try{r.waiting?.postMessage({type:"ARYANZZ_SKIP_WAITING",buildId:job.version});}catch{}}
+   if(job!==install)return;
+   if(state?.buildId===job.version&&state.releaseVerified===true){
+    publish("waiting",{version:job.version,verifiedBytes:latest.totalBytes});
+    if(!protectedActivity())try{r.waiting?.postMessage({type:"ARYANZZ_SKIP_WAITING",buildId:job.version});}catch{}
+   }
   }
   const snapshot=await readWorker(worker);
   if(job===install&&snapshot?.buildId===job.version&&snapshot.progress)applyProgress(snapshot.progress,job.version);
  }
  if(job!==install)return;
- if((job.seen?.state==="redundant"||(!job.seen&&Date.now()-job.started>95000))&&!r?.installing&&!r?.waiting){
+ if((job.seen?.state==="redundant"||Date.now()-job.started>95000)&&!worker){
   if(await acknowledgeActive(job.version)||job!==install)return;
   failInstall(job,"Pemasangan terhenti. File yang sudah diperiksa akan digunakan kembali.");return;
  }
@@ -213,40 +248,94 @@ SW?.addEventListener("message",event=>{
  if(data.type==="ARYANZZ_UPDATE_PROGRESS"&&workerIsOurs(event.source)&&data.buildId===latest?.buildId&&
   install?.version===data.buildId)applyProgress(data,data.buildId);
 });
-SW?.addEventListener("controllerchange",async()=>{
- const worker=await readWorker(SW.controller);
- if(!worker?.releaseVerified||!VALID.test(worker.buildId))return;
- try{
-  const now=await latestManifest();confirmLatest(now);
-  if(worker.buildId===now.buildId)await acknowledgeActive(now.buildId);
- }catch{}
+SW?.addEventListener("controllerchange",()=>{
+ const controller=SW.controller;
+ if(!workerIsOurs(controller))return;
+ const confirm=async()=>{
+  if(SW.controller!==controller||controller.state!=="activated")return;
+  const worker=await readWorker(controller);
+  if(!worker?.releaseVerified||!VALID.test(worker.buildId))return;
+  try{
+   const now=await latestManifest();confirmLatest(now);
+   if(worker.buildId===now.buildId)await acknowledgeActive(now.buildId);
+  }catch{}
+ };
+ if(controller.state==="activated")void confirm();
+ else controller.addEventListener("statechange",confirm,{once:true});
 });
+function pendingNotice(m){
+ setPendingUi(m.buildId);
+ notifyUpdate("update","Pembaruan ARYANZZ "+m.buildId+" tersedia",
+  "Lanjutkan pemasangan versi terbaru. Tab yang masih dipakai tidak akan dimuat ulang.",
+  "available-action-"+m.buildId,["Status pemasangan ini tetap bisa diperiksa setelah halaman dimuat ulang."],
+  {type:"update-install",version:m.buildId,label:"Pasang pembaruan"});
+}
+function newInstall(version,started=Date.now()){
+ const job={version,started,reg:null,seen:null,slowTimer:0,pollTimer:0,waitingChecked:0,onUpdate:null};
+ install=job;
+ job.slowTimer=setTimeout(()=>{
+  if(install===job&&phase!=="waiting")publish("slow",{version});
+ },90000);
+ return job;
+}
+function attachInstall(job,r){
+ job.reg=r;
+ job.seen=[r.waiting,r.installing].find(w=>workerTargets(w,job.version));
+ job.onUpdate=()=>{job.seen=[r.waiting,r.installing].find(w=>workerTargets(w,job.version))||job.seen;};
+ r.addEventListener("updatefound",job.onUpdate);
+ void followWorker(job);
+}
+async function recoverPending(m,{offerRetry=true}={}){
+ if(install||!(m.buildId===localVersion||newer(m.buildId,localVersion)))return false;
+ const remembered=readPending();
+ const hadIntent=remembered?.version===m.buildId;
+ const r=await SW?.getRegistration("/").catch(()=>null);
+ if(install||latest?.buildId!==m.buildId)return !!install;
+ const owns=ownsRegistration(r);
+ const worker=owns&&[r.waiting,r.installing].find(w=>workerTargets(w,m.buildId));
+ const incumbent=owns&&workerIsOurs(r.active)&&!workerTargets(r.active,m.buildId);
+ if(worker&&(hadIntent||incumbent)){
+  // A matching registration allows observation, not completion. Wait for
+  // the worker's verified staging proof before showing 99%.
+  const started=hadIntent?remembered.started:Date.now();
+  savePending(m.buildId,started);
+  const job=newInstall(m.buildId,started);
+  pendingNotice(m);
+  publish("download",{version:m.buildId,verifiedBytes:0,downloadedBytes:0,totalFiles:m.files.length});
+  attachInstall(job,r);return true;
+ }
+ if(hadIntent&&offerRetry){
+  if(await acknowledgeActive(m.buildId))return true;
+  pendingNotice(m);
+  publish("paused",{version:m.buildId,verifiedBytes:0,downloadedBytes:0,message:"Pemasangan sebelumnya belum selesai. Coba lagi saat tidak sedang mengunduh, memutar, atau mengisi formulir."});
+  return true;
+ }
+ return false;
+}
 async function startUpdate(requested){
  if(install||phase==="checking-install")return;
  if(phase==="reload-needed"){releaseMarker(null);clearLocalUpdateUrl();}
  publish("checking-install",{version:requested,message:"",verifiedBytes:0,downloadedBytes:0,fileIndex:0,totalFiles:0});
  try{
   const m=await latestManifest();confirmLatest(m);
-  if(!newer(m.buildId,localVersion)){
-   publish("current",{version:m.buildId,verifiedBytes:0});return;
-  }
-  if(m.buildId!==requested){void showAvailable(m);return;}
+  if(m.buildId!==requested){phase="";void showAvailable(m);return;}
   if(!SW){publish("error",{version:m.buildId,message:"Browser ini tidak mendukung pemasangan offline."});return;}
   if(await acknowledgeActive(m.buildId))return;
-  const job={version:m.buildId,started:Date.now(),reg:null,seen:null,slowTimer:0,pollTimer:0,waitingChecked:0,onUpdate:null};install=job;
+  if(await recoverPending(m,{offerRetry:false}))return;
+  const hadIntent=readPending()?.version===m.buildId;
+  if(!newer(m.buildId,localVersion)&&!(m.buildId===localVersion&&hadIntent)){phase="";return;}
+  if(hadIntent&&protectedActivity()){
+   pendingNotice(m);
+   publish("paused",{version:m.buildId,message:"Selesaikan unduhan, pemutaran, atau isian sebelum mencoba lagi."});return;
+  }
+  savePending(m.buildId);
+  const job=newInstall(m.buildId);
+  pendingNotice(m);
   publish("download",{version:job.version,message:"",verifiedBytes:0,downloadedBytes:0,fileIndex:0,totalFiles:m.files.length});
-  job.slowTimer=setTimeout(()=>{
-   if(install===job&&phase!=="waiting")publish("slow",{version:job.version});
-  },90000);
   const r=await SW.register("/sw.js?v="+encodeURIComponent(job.version),{scope:"/",updateViaCache:"none"});
   if(job!==install)return;
-  if(new URL(r.scope).href!==new URL("/",location.origin).href){failInstall(job,"Cakupan pemasangan tidak cocok dengan situs.");return;}
-  job.reg=r;job.seen=r.installing||r.waiting;
-  job.onUpdate=()=>{job.seen=r.installing||r.waiting||job.seen;};
-  r.addEventListener("updatefound",job.onUpdate);
-  // register triggers the browser's update algorithm; don't duplicate it
-  // while the same release is already staging.
-  void followWorker(job);
+  if(!ownsRegistration(r)){failInstall(job,"Cakupan pemasangan tidak cocok dengan situs.");return;}
+  attachInstall(job,r);
  }catch(error){
   const message=String(error?.message||"Hubungkan perangkat lalu coba lagi.").slice(0,160);
   if(install)failInstall(install,message);
@@ -313,7 +402,7 @@ async function checkVersion(force=false){
   const m=await latestManifest();confirmLatest(m);
   void fetch("/api/health?version_check="+now,{cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(8000)})
     .then(r=>r.ok?r.json():null).then(data=>{if(data)checkMaintenance(data);}).catch(()=>{});
-  if(await acknowledgeActive(m.buildId))return;
+  if(await acknowledgeActive(m.buildId)||await recoverPending(m))return;
   if(newer(m.buildId,localVersion)){
    if(!["error","paused","reload-needed"].includes(phase))void showAvailable(m);
   }else if(m.buildId===localVersion&&releaseMarker()!==m.buildId){clearLocalUpdateUrl();}
@@ -324,7 +413,7 @@ window.addEventListener("aryanzz:update-install",event=>{
  if(VALID.test(version))void startUpdate(version);
 });
 window.addEventListener("aryanzz:update-check",()=>void checkVersion(true));
-window.addEventListener("aryanzz:update-state-request",()=>{if(latest)emit("update-latest",{version:latest.buildId,localVersion,totalBytes:latest.totalBytes});if(progress)emit("update-state",progress);});
+window.addEventListener("aryanzz:update-state-request",()=>{announceLatest();if(progress)emit("update-state",progress);});
 window.addEventListener("load",checkVersion,{once:true});
 window.addEventListener("focus",checkVersion);
 window.addEventListener("online",()=>void checkVersion(true));

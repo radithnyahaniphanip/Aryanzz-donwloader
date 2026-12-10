@@ -1,0 +1,33 @@
+name: Pending PWA recovery — Android Chromium QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+    branches: [main]
+    paths:
+      - '.github/workflows/pwa-pending-recovery-pr-qa.yml'
+      - 'public/update-manager.js'
+      - 'public/notifications.js'
+      - 'public/sw.js'
+      - 'tests/pwa-update-lifecycle.mjs'
+permissions:
+  contents: read
+jobs:
+  pending-pwa-recovery:
+    if: github.head_ref == 'dot/recover-pending-pwa' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Prepare Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/aryanzz-pwa-recovery"
+          npm install --prefix "$dir" --ignore-scripts --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Reload through a real 99-percent wait with another tab editing
+        run: node tests/pwa-update-lifecycle.mjs
