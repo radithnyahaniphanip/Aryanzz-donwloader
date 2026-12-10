@@ -562,6 +562,7 @@ const groupItems=[...baselineItems,...extraItems];
 /* Card descriptions describe the available route, not a parity claim. */
 const cardDetails=Object.freeze({
  "rute-perjalanan":[window.ARYRouteMotion?.canExport()?"Peta skematis|Video lokal":"Peta skematis","Gerakkan penanda antara dua kota."],
+ "pas-foto":["2×3 · 3×4 · 4×6 cm","Atur fokus foto dan unduh JPG, PNG, atau lembar A4."],
  "kompres-gambar":["JPEG|WebP","Kecilkan ukuran file."],
  "kompres-kb":["Target KB","Atur batas ukuran file."],
  "ubah-ukuran":["Piksel","Atur lebar dan tinggi gambar."],
@@ -667,8 +668,7 @@ function build(){
   generation++;clearOutput();if(mountedToolCleanup){mountedToolCleanup();mountedToolCleanup=null;}
   work.hidden=true;work.replaceChildren();selectTool("");
  }
- function openPDF(item){
-  const pdf=window.ARYNativePDF;
+ function openNativeFile(item,pdf){
   if(!pdf?.supports(item.slug))return;
   hideWork();
   const back=el("button","tag","Tutup alat");back.type="button";
@@ -787,7 +787,7 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
  function openLocal(item,tool){
   hideWork();
   const form=el("form");
@@ -861,11 +861,17 @@ function build(){
      button.setAttribute("aria-label","Proses di Aryanzz: "+item.title);
      inline(button,()=>openImage(item,image));
     }
+    if(!actions.children.length&&window.ARYNativePassPhoto?.supports(item.slug)){
+     const button=el("button","tag","Buka pas foto");
+     button.type="button";
+     button.setAttribute("aria-label","Buka alat: "+item.title);
+     inline(button,()=>openNativeFile(item,window.ARYNativePassPhoto));
+    }
     if(!actions.children.length&&window.ARYNativePDF?.supports(item.slug)){
      const button=el("button","tag","Proses PDF di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
-     inline(button,()=>openPDF(item));
+     inline(button,()=>openNativeFile(item,window.ARYNativePDF));
     }
     if(!actions.children.length&&window.ARYRouteMotion?.supports(item.slug)){
      const button=el("button","tag","Buka animasi rute");
@@ -1104,6 +1110,7 @@ const aPhoto=(x=42,y=24)=>[aRect(x,y,110,62),aPath("M"+(x+8)+" "+(y+52)+"l31-24 
 const aLines=(x,y,lengths,color=artInk)=>lengths.map((w,i)=>aPath("M"+x+" "+(y+10*i)+"h"+w,color,2));
 const aRouteArc="M54 68c20 15 31-9 48-7 17 2 18-20 46-21";
 const toolArt=Object.freeze({
+ "pas-foto":[[aRect(64,13,72,86,"#193547"),aRect(77,24,46,60,"#405576"),aRound(100,44,10,artWarm),aPath("M83 73c1-18 33-18 34 0z",artAccent,2,artAccent)],[aPath("M78 34v-9h9m26 0h9v9m0 41v9h-9m-26 0h-9v-9",artWarm,2),aText(100,94,"3×4",9,artWarm)]],
  "rute-perjalanan":[[aRound(99,55,39,"#142c57"),aPath("M60 55h78m-67-23c14 11 37 11 53 0M71 77c14-11 37-11 53 0m-25-61c-21 24-21 54 0 78 21-24 21-54 0-78",artInk,2),aPath(aRouteArc,artWarm,4),aRound(148,40,4,artWarm,artWarm)],[aRound(54,68,5,"#ff955d",artWarm)],"route-marker"],
  "kompres-gambar":[[aPhoto(45,24)[0],aRect(76,37,47,35,"#2a6572")],[aPath("M49 37l23 12m-10 3 10-3-4-9m83-3-24 12m9 3-9-3 4-9M49 77l23-12m-10-3 10 3-4 9m83 3-24-12m9-3-9 3 4 9",artWarm)]],
  "kompres-kb":[[aRound(100,55,34),aPath("M74 66a28 28 0 0 1 52 0m-48-5 5 2m4-18 3 5m20-5-3 5m15 13-5 1",artInk,2),aText(100,82,"KB",13)],[aPath("M100 66l15-17",artWarm,4),aRound(100,66,3,artWarm,artWarm)]],
