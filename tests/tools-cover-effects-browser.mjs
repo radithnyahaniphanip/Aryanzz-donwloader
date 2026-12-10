@@ -85,9 +85,13 @@ try{
   assert.equal(await routePlan.locator(".ary-cover-chip").count(),0,"No capabilities promised for an unimplemented route tool");
   assert.match(await routePlan.innerText(),/Belum tersedia/);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
-  await gallerySearch.fill("");
+  await gallerySearch.press("ControlOrMeta+a");
+  await gallerySearch.press("Backspace");
+  assert.equal(await gallerySearch.inputValue(),"","Clearing the search control removes the prior Motion term");
   await category.selectOption("PDF");
-  assert.ok(await gallery.locator(".ary-catalog-card[data-catalog-group='PDF']").count()>1);
+  const pdfCards=gallery.locator(".ary-catalog-card[data-catalog-group='PDF']");
+  await pdfCards.nth(1).waitFor({state:"visible"});
+  assert.ok(await pdfCards.count()>1);
   assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-group='PDF'])").count(),0);
   await gallerySearch.fill("Halaman PDF ke JPG");
   assert.equal(await gallery.locator(".ary-catalog-card").count(),0);
