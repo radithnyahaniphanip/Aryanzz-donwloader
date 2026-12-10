@@ -398,3 +398,16 @@ body[data-motion="off"] .youtube-result .progress-fill{animation:none!important;
 @media(prefers-reduced-motion:reduce){#linkMediaKinds[data-state="loading"] .ary-link-kinds-mark{animation:none}}
 #downloadResult .ary-link-kind-result{padding:9px 11px;border:1px solid #34566d;background:#11273a;border-radius:10px;color:#d5ebf4;font-size:12px;line-height:1.5;margin:0 0 10px}
 #downloadResult .ary-link-kind-result.warning{border-color:#a36b38;color:#ffe2ba;background:#382916}
+
+/* Keep the video result message independent of long emoji/hashtag titles. */
+[data-download-result-mode="video"] .ary-video-result-filename,
+[data-download-result-mode="video"] .ary-video-result-details {
+  display:block;
+  min-inline-size:0;
+  max-inline-size:100%;
+  margin-block:.5rem;
+  overflow-wrap:anywhere;
+  word-break:normal;
+}
+[data-download-result-mode="video"] [data-download-handoff="native"] {word-break:normal;overflow-wrap:normal}
+#downloadResult [data-download-result-mode="video"] .download-progress-meta:empty {display:none}
