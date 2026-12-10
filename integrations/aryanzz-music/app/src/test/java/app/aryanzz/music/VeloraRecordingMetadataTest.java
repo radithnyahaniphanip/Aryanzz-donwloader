@@ -8,20 +8,20 @@ import org.json.JSONObject;
 import org.junit.Test;
 
 public class VeloraRecordingMetadataTest {
-    private static JSONObject recording(String suffix, String title, String artist) {
+    private static JSONObject recording(String suffix, String title, String artist) throws org.json.JSONException {
         return new JSONObject().put("id", "00000000-0000-0000-0000-00000000000" + suffix)
                 .put("title", title)
                 .put("artist-credit", new JSONArray().put(new JSONObject().put("name", artist)))
                 .put("audio_url", "https://ignored.example/never.mp3");
     }
 
-    private static JSONObject response(JSONObject... records) {
+    private static JSONObject response(JSONObject... records) throws org.json.JSONException {
         JSONArray list = new JSONArray();
         for (JSONObject record : records) list.put(record);
         return new JSONObject().put("recordings", list);
     }
 
-    @Test public void discoversNewTitleWithoutAddingAnAudioSource() {
+    @Test public void discoversNewTitleWithoutAddingAnAudioSource() throws org.json.JSONException {
         List<VeloraTitleDirectory.Reference> r = VeloraRecordingMetadata.parse("Senja Kota",
                 response(recording("1", "Senja Kota", "Bintang"),
                         recording("2", "Senja Kota", "Bintang"),
@@ -33,7 +33,7 @@ public class VeloraRecordingMetadataTest {
                 r.get(0).referenceUrl);
     }
 
-    @Test public void strictDjSearchNeverTurnsOriginalIntoRemix() {
+    @Test public void strictDjSearchNeverTurnsOriginalIntoRemix() throws org.json.JSONException {
         JSONObject data = response(recording("1", "Senja Kota", "Bintang"),
                 recording("2", "Senja Kota (DJ Mix)", "Malam"));
         List<VeloraTitleDirectory.Reference> remixes = VeloraRecordingMetadata.parse("DJ Senja Kota", data);
@@ -43,7 +43,7 @@ public class VeloraRecordingMetadataTest {
         assertEquals(1, VeloraRecordingMetadata.parse("Senja Kota", data).size());
     }
 
-    @Test public void artistQualifierRejectsSameTitleBySomeoneElse() {
+    @Test public void artistQualifierRejectsSameTitleBySomeoneElse() throws org.json.JSONException {
         JSONObject data = response(recording("1", "Senja Kota", "Bintang"),
                 recording("2", "Senja Kota", "Malam"));
         List<VeloraTitleDirectory.Reference> hits = VeloraRecordingMetadata.parse("Bintang - Senja Kota", data);
@@ -51,7 +51,7 @@ public class VeloraRecordingMetadataTest {
         assertEquals("Bintang", hits.get(0).artist);
     }
 
-    @Test public void rejectsInvalidLinksAndSanitizesProviderQuery() {
+    @Test public void rejectsInvalidLinksAndSanitizesProviderQuery() throws org.json.JSONException {
         JSONObject forged = recording("1", "Senja Kota", "Bintang").put("id", "https://ignored.example");
         assertTrue(VeloraRecordingMetadata.parse("Senja Kota", response(forged)).isEmpty());
         assertFalse(VeloraRecordingMetadata.providerQuery("foo:bar*").contains("foo:bar"));
