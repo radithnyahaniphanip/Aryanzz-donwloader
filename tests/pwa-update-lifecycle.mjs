@@ -12,7 +12,7 @@ assert.ok(sw.includes("matchesReleaseFile(file,bytes)")&&sw.includes("verifiedRe
 assert.ok(sw.includes("BUILD_CACHE.test(k)")&&sw.includes("getReleaseProof(previous)")&&sw.includes("after.every(client=>known.has(client.id))"),"application-only cache cleanup and waiting protects unknown sibling tabs");
 assert.ok(manager.includes('const m=await latestManifest();confirmLatest(m);')&&manager.includes('if(m.buildId!==requested)'),"stale action cannot install a version");
 assert.ok(manager.includes('if(active?.buildId!==version||active.releaseVerified!==true)')&&manager.includes('if(version===localVersion)'),"100% only after worker proof and correct page");
-assert.ok(notifications.includes('latestUpdate?.version===n.action.version')&&notifications.includes('Pasang pembaruan lagi'));
+assert.ok(notifications.includes('canShowAction(n.action.version)')&&notifications.includes('Pasang pembaruan lagi'));
 // Stage/consent may finish after another deploy. Even all consenting
 // windows must not make an old candidate explicitly claim the origin.
 const activation=sw.slice(sw.indexOf("let lastActivationCheck="),sw.indexOf('self.addEventListener("message"'));
@@ -93,6 +93,11 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   await page.evaluate(async()=>{await caches.open("other-app-cache");await navigator.serviceWorker.register("/sw.js?v=2.0.9010",{scope:"/"});await navigator.serviceWorker.ready;});
   await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
   assert.equal(await versionOf(page),versions[0]);
+  // Invalid storage must neither claim completion nor trigger registration.
+  await page.evaluate(()=>localStorage.setItem("aryanzz:update-pending:v1",JSON.stringify({version:"2.0.9010",started:"invalid"})));
+  await page.locator("#aryNotifBell").tap();
+  assert.equal(await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).count(),0);
+  await page.locator("#aryNotifBell").tap();
   const sibling=await context.newPage();await sibling.goto(origin+"/");
   await sibling.locator("#activeDraft").fill("Jangan dihapus");
   await page.evaluate(()=>{
@@ -129,6 +134,27 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   assert.equal(transfers.get(versions[1]),2,"native stale-script soft check cannot stage extra assets");
   assert.equal(unwantedRedirects,0,"packaged static alias is fetched directly; no HTTP redirect is followed");
   assert.equal(await sibling.locator("#activeDraft").inputValue(),"Jangan dihapus");
+  assert.equal(await page.getByRole("progressbar",{name:"File pembaruan terverifikasi"}).getAttribute("value"),"99");
+  // Network-first HTML can already be current while the previous worker
+  // still controls a cold page. Recovery must adopt, not reinstall.
+  await page.reload();
+  await page.locator("#aryNotifBell").tap();
+  assert.equal(await page.locator('meta[name="aryanzz-build-id"]').getAttribute("content"),versions[1]);
+  await page.getByText(/Menunggu tab lain aman/).waitFor({timeout:10000});
+  assert.equal(await page.getByRole("progressbar",{name:"File pembaruan terverifikasi"}).getAttribute("value"),"99");
+  assert.equal(await versionOf(page),versions[0],"latest HTML alone is never 100% completion");
+  assert.equal(await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).count(),0);
+  assert.equal(transfers.get(versions[1]),2,"refresh must not download a staged update again");
+  // A legacy update that never wrote a marker must also be recovered from
+  // actual registration; rebuilding state cannot depend on local storage.
+  await page.evaluate(()=>localStorage.setItem("aryanzz:update-pending:v1","{malformed"));
+  await page.reload();
+  await page.locator("#aryNotifBell").tap();
+  await page.getByText(/Menunggu tab lain aman/).waitFor({timeout:10000});
+  assert.equal(await page.getByRole("progressbar",{name:"File pembaruan terverifikasi"}).getAttribute("value"),"99");
+  assert.equal(await versionOf(page),versions[0]);
+  assert.equal(transfers.get(versions[1]),2);
+  assert.equal(await sibling.locator("#activeDraft").inputValue(),"Jangan dihapus");
   await sibling.evaluate(()=>document.getElementById("fixtureActive").setAttribute("aria-busy","true"));
   await sibling.locator("#activeDraft").fill("");
   // Check linger beyond one SW activation-consent interval.
@@ -148,7 +174,7 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   assert.equal(await versionOf(page),versions[0],"curated transfer in hidden workspace is still active");
   await sibling.evaluate(()=>{document.getElementById("hiddenTransfer").hidden=true;});
   // The idle/terminal bars remain visible and must not block.
-  await page.waitForFunction(()=>document.querySelector('meta[name="aryanzz-build-id"]').content==="2.0.9011",{},{timeout:22000});
+  await page.waitForFunction(()=>navigator.serviceWorker.controller?.state==='activated'&&navigator.serviceWorker.controller.scriptURL.endsWith('?v=2.0.9011'),{},{timeout:22000});
   assert.equal(await versionOf(page),versions[1]);
   const names=await page.evaluate(()=>caches.keys());
   assert.ok(names.includes("other-app-cache"));
@@ -158,11 +184,11 @@ if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
   await context.setOffline(true);
   assert.equal(await page.evaluate(()=>fetch("/partial-only.txt").then(r=>r.ok).catch(()=>false)),false,"partial cache never satisfies offline fallback");
   await context.setOffline(false);
-  await page.locator("#aryNotifBell").tap();
+  if(!await page.locator("#aryNotifications").isVisible())await page.locator("#aryNotifBell").tap();
   await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).waitFor();
   assert.equal(await page.getByRole("progressbar",{name:"Pembaruan dipasang 100%"}).getAttribute("value"),"100");
   assert.equal(await page.getByText("Pembaruan ARYANZZ selesai",{exact:true}).count(),1);
   assert.equal(await page.getByRole("button",{name:/Pasang pembaruan ARYANZZ versi/}).count(),0);
-  console.log("PASS Android-sized Chromium: actual notification, stale CTA, partial hash failure, explicit retry, waiting for dirty second tab, active worker acknowledgement and 100% only after latest page.");
+  console.log("PASS Android-sized Chromium: actual notification, stale CTA, partial hash failure, explicit retry, 99% survives current-HTML cold refresh under old active worker, dirty second tab untouched, active worker acknowledgement and 100% only after latest page.");
  }finally{await browser.close();server.closeAllConnections();server.close();}
 }

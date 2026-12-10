@@ -94,6 +94,9 @@ function newerVersion(a,b){
  const x=a.split(".").map(Number),y=b.split(".").map(Number);
  return x.some((n,i)=>n>y[i]&&x.slice(0,i).every((v,j)=>v===y[j]));
 }
+function canShowAction(version,state=latestUpdate){
+ return state?.version===version&&(newerVersion(version,localBuild)||state.pendingVersion===version&&version===localBuild);
+}
 function updateRow(card,button,version){
  const state=updateState?.version===version?updateState:null;
  const phase=state?.phase||"available";
@@ -113,7 +116,7 @@ function updateRow(card,button,version){
   download:"Mengunduh dan memeriksa file",slow:"Pemasangan masih berjalan atau koneksi melambat",
   waiting:"File sudah diperiksa. Menunggu tab lain aman atau ditutup agar versi baru bisa aktif.",
   ready:"Versi baru siap. Halaman akan dimuat kembali saat aman.",held:"Menunggu unduhan, pemutaran, atau isian selesai sebelum memuat ulang.",
-  paused:"Koneksi terputus. File yang sudah diperiksa akan digunakan kembali.",
+  paused:state?.message||"Koneksi terputus. File yang sudah diperiksa akan digunakan kembali.",
   error:state?.message||"Pemasangan belum selesai. Coba lagi saat koneksi stabil.",
   "reload-needed":"Versi aktif, tetapi halaman belum berganti. Coba pasang lagi saat koneksi stabil.",
   current:"Pembaruan selesai."
@@ -149,7 +152,7 @@ function render(){
    for(const detail of n.details.slice(0,8))ul.append(node("li",detail));
    more.append(ul);card.append(more);
   }
-  if(n.action?.type==="update-install"&&latestUpdate?.version===n.action.version&&newerVersion(n.action.version,localBuild)){
+  if(n.action?.type==="update-install"&&canShowAction(n.action.version)){
    const action=node("button",String(n.action.label||"Pasang pembaruan"));
    action.type="button";action.className="ary-notif-action";
    action.dataset.version=String(n.action.version);
@@ -299,15 +302,15 @@ window.addEventListener("aryanzz:update-activity",event=>{
 window.addEventListener("aryanzz:update-latest",event=>{
  const state=event.detail;
  if(!state?.version)return;
- const changed=latestUpdate?.version!==state.version;
+ const changed=latestUpdate?.version!==state.version||latestUpdate?.pendingVersion!==state.pendingVersion;
  latestUpdate=state;
  let failureSaved=false,pruned=false;
  const keep=items.flatMap(item=>{
   const failure=String(item.id||"").match(/^update-failed-(\d+\.\d+\.\d+)(?:-|$)/);
-  if(isUpdateAction(item)&&!(item.action.version===state.version&&newerVersion(state.version,localBuild)))return [];
+  if(isUpdateAction(item)&&!canShowAction(item.action.version,state))return [];
   if(/^installing-/.test(item.id||""))return [];
   if(!failure)return [item];
-  if(failureSaved||failure[1]!==state.version||!newerVersion(state.version,localBuild))return [];
+  if(failureSaved||!canShowAction(failure[1],state))return [];
   failureSaved=true;
   const id="update-failed-"+state.version;
   if(item.id===id)return [item];
