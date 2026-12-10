@@ -85,8 +85,7 @@ try{
   assert.equal(await routePlan.locator(".ary-cover-chip").count(),0,"No capabilities promised for an unimplemented route tool");
   assert.match(await routePlan.innerText(),/Belum tersedia/);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
-  await gallerySearch.press("ControlOrMeta+a");
-  await gallerySearch.press("Backspace");
+  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
   assert.equal(await gallerySearch.inputValue(),"","Clearing the search control removes the prior Motion term");
   await category.selectOption("PDF");
   const pdfCards=gallery.locator(".ary-catalog-card[data-catalog-group='PDF']");
@@ -100,7 +99,7 @@ try{
   assert.equal(await unready.count(),1);assert.equal(await unready.getByRole("button").count(),0);
   assert.match(await unready.innerText(),/Belum tersedia/);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
-  await gallerySearch.fill("");
+  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
   await category.selectOption("Serbaguna");
   await gallerySearch.fill("diskon");
   console.log("Search/filter after a pending-card check:",{value:await gallerySearch.inputValue(),category:await category.inputValue(),results:await gallery.locator(".ary-directory-status p").innerText()});
@@ -126,7 +125,7 @@ try{
   assert.equal(await gallery.isVisible(),false);assert.equal(await tools.locator("#toolGrid").isVisible(),true);
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
-  await gallerySearch.fill("");await category.selectOption("");
+  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();await category.selectOption("");
   await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
   const readCover=()=>cover.evaluate(node=>{
