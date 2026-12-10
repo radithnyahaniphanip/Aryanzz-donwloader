@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Searches Wikimedia Commons for audio files with reusable open-license metadata.
@@ -29,6 +30,8 @@ public final class WikimediaSource {
     private static final int READ_TIMEOUT_MS = 15000;
     private static final int MAX_BODY_CHARS = 2_000_000;
     private static final int MAX_CACHED_TRACKS = 20;
+    private static final int GENERATOR_BATCH_SIZE = 40;
+    private static final String SEARCH_CONTINUATION = "gsroffset||";
     private static final long CACHE_TTL_MS = 10L * 60L * 1000L;
     private static final long REQUEST_INTERVAL_MS = 2500L;
     private static final long DEFAULT_RATE_LIMIT_BACKOFF_MS = 60L * 1000L;
@@ -40,48 +43,112 @@ public final class WikimediaSource {
     private static final class CacheEntry {
         final long expiresAtMs;
         final List<MusicTrack> tracks;
-        CacheEntry(long expiresAtMs, List<MusicTrack> tracks) {
+        final boolean hasNext;
+        final String safeQuery;
+        CacheEntry(long expiresAtMs, List<MusicTrack> tracks, boolean hasNext, String safeQuery) {
             this.expiresAtMs = expiresAtMs;
             this.tracks = new ArrayList<>(tracks);
+            this.hasNext = hasNext;
+            this.safeQuery = safeQuery;
+        }
+        SearchPage copyPage(int limit) {
+            return new SearchPage(limitedCopy(tracks, limit),
+                    hasNext ? new NextPage(safeQuery, expiresAtMs) : null);
+        }
+    }
+
+    /** One-use capability tied to the original normalized query, never a provider URL. */
+    static final class NextPage {
+        private final String safeQuery;
+        private final long expiresAtMs;
+        private final AtomicBoolean requested = new AtomicBoolean();
+        private NextPage(String safeQuery, long expiresAtMs) {
+            this.safeQuery = safeQuery;
+            this.expiresAtMs = expiresAtMs;
+        }
+    }
+
+    static final class SearchPage {
+        final List<MusicTrack> tracks;
+        final NextPage next;
+        private SearchPage(List<MusicTrack> tracks, NextPage next) {
+            this.tracks = Collections.unmodifiableList(tracks);
+            this.next = next;
         }
     }
 
     private WikimediaSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
-        String clean = query == null ? "" : query.trim();
-        List<MusicTrack> tracks = new ArrayList<>();
-        if (clean.isEmpty()) return tracks;
+        return new ArrayList<>(searchFirstPage(query, limit).tracks);
+    }
 
-        String safeQuery = clean.replaceAll("[^\\p{L}\\p{N} _-]", " ")
+    static SearchPage searchFirstPage(String query, int limit) throws Exception {
+        String safeQuery = (query == null ? "" : query.trim()).replaceAll("[^\\p{L}\\p{N} _-]", " ")
                 .replaceAll("\\s+", " ").trim();
-        if (safeQuery.isEmpty()) return tracks;
-
-        int safeLimit = Math.max(1, Math.min(limit, 20));
+        if (safeQuery.isEmpty()) return new SearchPage(Collections.emptyList(), null);
+        int safeLimit = Math.max(1, Math.min(limit, MAX_CACHED_TRACKS));
         String cacheKey = safeQuery.toLowerCase(Locale.ROOT);
         CacheEntry cached = CACHE.get(cacheKey);
         long now = System.currentTimeMillis();
-        if (cached != null && cached.expiresAtMs > now) {
-            return limitedCopy(cached.tracks, safeLimit);
-        }
+        if (cached != null && cached.expiresAtMs > now) return cached.copyPage(safeLimit);
         if (cached != null) CACHE.remove(cacheKey, cached);
-        if (!awaitRequestSlot()) return tracks;
+        if (!awaitRequestSlot()) return new SearchPage(Collections.emptyList(), null);
 
-        String address = API_ENDPOINT
-                + "?action=query"
-                + "&format=json"
-                + "&origin=*"
-                + "&generator=search"
-                + "&gsrsearch=" + encode("filetype:audio " + safeQuery)
-                + "&gsrnamespace=6"
-                + "&gsrlimit=40"
-                + "&prop=imageinfo"
-                + "&iiprop=url%7Cextmetadata";
-
-        tracks = parseTrackPages(get(address));
+        String response = get(searchAddress(safeQuery), false);
+        CacheEntry result = new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS,
+                parseTrackPages(response), supportsNextBatch(response), safeQuery);
         if (CACHE.size() > 64) CACHE.clear();
-        CACHE.put(cacheKey, new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS, tracks));
-        return limitedCopy(tracks, safeLimit);
+        CACHE.put(cacheKey, result);
+        return result.copyPage(safeLimit);
+    }
+
+    /** No further cursor is produced: only one continuation per first page. */
+    static List<MusicTrack> searchNextPage(NextPage next, int limit) throws Exception {
+        if (next == null || next.expiresAtMs <= System.currentTimeMillis()
+                || !next.requested.compareAndSet(false, true)) return new ArrayList<>();
+        if (!awaitRequestSlot()) throw new java.io.IOException("Wikimedia Commons open-catalog request is rate-limited.");
+        if (next.expiresAtMs <= System.currentTimeMillis()) return new ArrayList<>();
+        String response = get(searchAddress(next.safeQuery) + "&continue=" + encode(SEARCH_CONTINUATION)
+                + "&gsroffset=" + GENERATOR_BATCH_SIZE, false);
+        return limitedCopy(parseNextTrackPages(response), Math.max(1, Math.min(limit, MAX_CACHED_TRACKS)));
+    }
+
+    static List<MusicTrack> parseNextTrackPages(String body) throws Exception {
+        List<MusicTrack> tracks = parseTrackPages(body);
+        tracks.removeIf(track -> !isCommonsUpload(track.playableUrl()));
+        return tracks;
+    }
+
+    private static boolean isCommonsUpload(String value) {
+        try {
+            URL url = new URL(value);
+            return "https".equalsIgnoreCase(url.getProtocol())
+                    && "upload.wikimedia.org".equalsIgnoreCase(url.getHost())
+                    && url.getUserInfo() == null && (url.getPort() == -1 || url.getPort() == 443)
+                    && url.getPath().startsWith("/wikipedia/commons/");
+        } catch (java.net.MalformedURLException ignored) {
+            return false;
+        }
+    }
+
+    private static String searchAddress(String safeQuery) throws Exception {
+        return API_ENDPOINT + "?action=query&format=json&origin=*&generator=search"
+                + "&gsrsearch=" + encode("filetype:audio " + safeQuery)
+                + "&gsrnamespace=6&gsrlimit=" + GENERATOR_BATCH_SIZE
+                + "&prop=imageinfo&iiprop=url%7Cextmetadata";
+    }
+
+    // No imageinfo continuation or arbitrary keys: they can repeat IDs from the initial batch.
+    static boolean supportsNextBatch(String body) throws Exception {
+        JSONObject payload = new JSONObject(body);
+        JSONObject query = payload.optJSONObject("query");
+        JSONObject pages = query == null ? null : query.optJSONObject("pages");
+        JSONObject cursor = payload.optJSONObject("continue");
+        return !payload.has("error") && payload.has("batchcomplete")
+                && pages != null && pages.length() > 0 && cursor != null && cursor.length() == 2
+                && SEARCH_CONTINUATION.equals(cursor.optString("continue", ""))
+                && String.valueOf(GENERATOR_BATCH_SIZE).equals(cursor.optString("gsroffset", ""));
     }
 
     static List<MusicTrack> findByPageId(long pageId) throws Exception {
