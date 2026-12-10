@@ -607,6 +607,15 @@ function build(){
   work.append(back);work.hidden=false;
   work.querySelector('input[type=file]')?.focus();
  }
+ function openRoute(item){
+  const tool=window.ARYRouteMotion;if(!tool?.supports(item.slug))return;
+  hideWork();
+  const back=el("button","tag","Tutup alat");back.type="button";
+  back.addEventListener("click",()=>{hideWork();search.focus();});
+  mountedToolCleanup=tool.mount(work);
+  work.append(back);work.hidden=false;
+  work.querySelector("select")?.focus();
+ }
  function openImage(item,tool){
   hideWork();
   const own=generation;
@@ -708,7 +717,7 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
  function openLocal(item,tool){
   hideWork();
   const form=el("form");
@@ -779,6 +788,13 @@ function build(){
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openPDF(item));
+     actions.append(button);
+    }
+    if(!actions.children.length&&window.ARYRouteMotion?.supports(item.slug)){
+     const button=el("button","tag","Buka animasi rute");
+     button.type="button";
+     button.setAttribute("aria-label","Buka animasi rute: "+item.title);
+     button.addEventListener("click",()=>openRoute(item));
      actions.append(button);
     }
     const selector=native[item.slug];
