@@ -546,7 +546,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
  const retry=document.getElementById("aryTitleRetry");
  if(!title||!status||!retry)return;
  const waitMs=8000;
- let waitTimer=null,assetFailed=false,retryStarted=false,retryLoading=false;
+ let waitTimer=null,retryTimer=null,assetFailed=false,retryStarted=false,retryLoading=false;
  const pending=()=>title.dataset.controlReady!=="true"&&title.dataset.pendingActivation==="true";
  const clearWait=()=>{if(waitTimer!==null){clearTimeout(waitTimer);waitTimer=null;}};
  const showRecovery=()=>{
@@ -579,7 +579,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
   const script=document.createElement("script");
   script.src=source.href;
   const settled=()=>{
-   clearWait();retryLoading=false;
+   clearWait();clearTimeout(retryTimer);retryLoading=false;
    if(title.dataset.controlReady==="true"){retry.hidden=true;return;}
    delete title.dataset.recoveringActivation;
    showRecovery();
@@ -587,7 +587,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
   script.addEventListener("load",settled,{once:true});
   script.addEventListener("error",settled,{once:true});
   document.head.append(script);
-  waitTimer=setTimeout(()=>{
+  retryTimer=setTimeout(()=>{
    if(!retryLoading)return;
    retryLoading=false;
    showRecovery();
