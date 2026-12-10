@@ -55,20 +55,38 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   const added = await go("gabung-pdf", [two, new Blob([imagePdfs[0].bytes])]);
   const numbered = await go("nomor-halaman", [new Blob([added[0].bytes])], { pages: "3,1", start: "7" });
   const [numberedDoc] = await unpack(numbered);
-  const labels = numberedDoc.getPages().map(page => {
+  const textByPage = doc => doc.getPages().map(page => {
     const streams = page.node.Contents();
     if (!(streams instanceof lib.PDFArray)) return [];
     return streams.asArray().flatMap(key => {
-      const stream = numberedDoc.context.lookup(key);
+      const stream = doc.context.lookup(key);
       if (!(stream instanceof lib.PDFRawStream)) return [];
       const body = Buffer.from(lib.decodePDFRawStream(stream).decode()).toString("latin1");
       return [...body.matchAll(/<([0-9A-F]+)> Tj/g)].map(match => Buffer.from(match[1], "hex").toString());
     });
   });
-  assert.deepEqual(labels.map(page => page.filter(x => /^[0-9]+$/.test(x))), [["7"], [], ["8"]]);
+  assert.deepEqual(textByPage(numberedDoc).map(page => page.filter(x => /^[0-9]+$/.test(x))), [["7"], [], ["8"]]);
   await assert.rejects(go("jpg-ke-pdf", [one]), /gambar JPEG/);
   await assert.rejects(go("nomor-halaman", [one], { start: "1.5" }), /bilangan bulat/);
+  const [marked] = await unpack(await go("tanda-air", [one], { mark: "DRAF 2026", pages: "1,3" }));
+  assert.deepEqual(textByPage(marked), [["DRAF 2026"], [], ["DRAF 2026"]]);
+  for (const i of [0, 2]) {
+    const state = marked.getPage(i).node.Resources().lookup(lib.PDFName.of("ExtGState"), lib.PDFDict);
+    const alpha = state.lookup(state.keys()[0], lib.PDFDict).lookup(lib.PDFName.of("ca"), lib.PDFNumber);
+    assert.equal(alpha.asNumber(), .35);
+  }
+  await assert.rejects(go("tanda-air", [one], { mark: "🎵" }), /huruf Latin/);
+  const [cropped] = await unpack(await go("potong-pdf", [one], { left: "12.7", top: "6.35", pages: "1,2" }));
+  assert.deepEqual(cropped.getPages().map(p => p.getCropBox()), [
+    { x: 18, y: 36, width: 83, height: 364 },
+    { x: 36, y: 0, width: 166, height: 382 },
+    { x: 0, y: 0, width: 303, height: 400 }
+  ]);
+  assert.deepEqual(cropped.getPages().map(p => p.getWidth()), [101, 202, 303], "MediaBox preserved");
+  await assert.rejects(go("potong-pdf", [one], { left: "1000" }), /terlalu besar/);
+  await assert.rejects(go("potong-pdf", [one], { left: "-1" }), /0 sampai 1000/);
+  await assert.rejects(go("potong-pdf"), /minimal satu/);
   const implementation = fs.readFileSync(path.join(__dirname, "../public/ary-native-pdf-tools.js"), "utf8");
   assert.doesNotMatch(implementation, /fetch\(|XMLHttpRequest|https:\/\/|ignoreEncryption\s*:/);
-  console.log("PASS: eight offline PDF operations, JPG A4 order, page numbering, limits and locked PDF rejection.");
+  console.log("PASS: ten offline PDF operations, JPG A4 order, page numbering, watermark and crop, limits and locked PDF rejection.");
 })().catch(error => { console.error(error); process.exitCode = 1; });

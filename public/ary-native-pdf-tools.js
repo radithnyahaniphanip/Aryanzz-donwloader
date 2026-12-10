@@ -3,6 +3,8 @@
   "use strict";
   const modes = Object.freeze({
     "jpg-ke-pdf": ["JPG ke PDF", "Pilih hingga 12 gambar JPEG. Geser urutan dengan tombol Naik/Turun; setiap gambar mendapat satu halaman A4."],
+    "tanda-air": ["Tanda air PDF", "Tambahkan teks transparan di tengah. Kosongkan rentang untuk menandai semua halaman."],
+    "potong-pdf": ["Potong tepi PDF", "Pangkas tepi dengan jarak dalam mm. Isi 0 untuk tepi yang tidak dipotong. Pemotongan tidak menghapus isi tersembunyi."],
     "nomor-halaman": ["Nomori halaman PDF", "Tulis nomor awal. Kosongkan rentang untuk menomori seluruh halaman, di tengah bawah."],
     "gabung-pdf": ["Gabung PDF", "Pilih dua atau lebih PDF, lalu atur urutan berkas."],
     "pisah-pdf": ["Pisah PDF", "Kosongkan rentang untuk memisahkan setiap halaman. Gunakan titik koma untuk beberapa keluaran."],
@@ -124,6 +126,54 @@
         await copy(target, source, indexes);
         await save(target, "aryanzz-bagian-" + (i + 1) + ".pdf");
       }
+    } else if (slug === "tanda-air" || slug === "potong-pdf") {
+      const selected = spec ? pageIndices(spec, count) : all(count);
+      if (slug === "tanda-air") {
+        const mark = String(options.mark ?? "").trim();
+        if (!mark || mark.length > 80 || /[\r\n\x00-\x1f]/.test(mark))
+          throw new Error("Masukkan teks tanda air satu baris, maksimal 80 karakter.");
+        const font = await source.embedFont(lib.StandardFonts.HelveticaBold);
+        let unitWidth;
+        try { unitWidth = font.widthOfTextAtSize(mark, 1); }
+        catch (_) { throw new Error("Tanda air mendukung huruf Latin, angka, dan tanda baca umum."); }
+        for (const i of selected) {
+          const page = source.getPage(i), box = page.getCropBox();
+          const rotation = (page.getRotation().angle % 360 + 360) % 360;
+          const vertical = rotation === 90 || rotation === 270;
+          const width = vertical ? box.height : box.width, height = vertical ? box.width : box.height;
+          if (![0, 90, 180, 270].includes(rotation) || width < 20 || height < 20)
+            throw new Error("Ukuran atau rotasi salah satu halaman tidak mendukung tanda air.");
+          const size = Math.min(48, width * .78 / unitWidth, height * .2);
+          const x = (width - unitWidth * size) / 2, y = (height - size * .7) / 2;
+          const [px, py] = rotation === 90 ? [box.width - y, x] :
+            rotation === 180 ? [box.width - x, box.height - y] :
+            rotation === 270 ? [y, box.height - x] : [x, y];
+          page.drawText(mark, { x: box.x + px, y: box.y + py, font, size,
+            rotate: lib.degrees(rotation), color: lib.rgb(.46, .46, .46), opacity: .35 });
+        }
+      } else {
+        const viewMargins = ["left", "right", "top", "bottom"].map(key => {
+          const value = Number(String(options[key] ?? "").trim());
+          if (!Number.isFinite(value) || value < 0 || value > 1000)
+            throw new Error("Gunakan jarak potong dari 0 sampai 1000 mm per tepi.");
+          return value * 72 / 25.4;
+        });
+        if (!viewMargins.some(Boolean)) throw new Error("Isi jarak potong pada minimal satu tepi.");
+        const [left, right, top, bottom] = viewMargins;
+        for (const i of selected) {
+          const page = source.getPage(i), box = page.getCropBox();
+          const rotation = (page.getRotation().angle % 360 + 360) % 360;
+          if (![0, 90, 180, 270].includes(rotation)) throw new Error("Rotasi salah satu halaman tidak didukung.");
+          const [l, r, t, b] = rotation === 90 ? [top, bottom, right, left] :
+            rotation === 180 ? [right, left, bottom, top] :
+            rotation === 270 ? [bottom, top, left, right] : viewMargins;
+          const width = box.width - l - r, height = box.height - t - b;
+          if (width < 10 || height < 10)
+            throw new Error("Jarak potong terlalu besar untuk salah satu halaman terpilih.");
+          page.setCropBox(box.x + l, box.y + b, width, height);
+        }
+      }
+      await save(source, "aryanzz-" + slug + ".pdf");
     } else if (slug === "nomor-halaman") {
       const first = Number(String(options.start ?? "").trim() || "1");
       const selected = (spec ? pageIndices(spec, count) : all(count)).sort((a, b) => a - b);
@@ -224,7 +274,7 @@
       const rangeLabel = node("label", "Nomor/rentang halaman");
       pages.className = "field";
       pages.placeholder = slug === "pisah-pdf" ? "1-3;4-6" : "1,3-5";
-      pages.required = !["pisah-pdf", "putar-pdf", "nomor-halaman"].includes(slug);
+      pages.required = !["pisah-pdf", "putar-pdf", "nomor-halaman", "tanda-air", "potong-pdf"].includes(slug);
       pages.maxLength = 2400; pages.autocomplete = "off";
       rangeLabel.append(pages); form.append(rangeLabel);
     }
@@ -244,15 +294,30 @@
       start.max = "999999"; start.step = "1"; start.value = "1";
       label.append(start); form.append(label);
     }
+    const extra = [];
+    function field(key, title, config) {
+      const label = node("label", title), input = node("input");
+      input.className = "field";
+      Object.assign(input, config);
+      label.append(input); form.append(label);
+      extra.push([key, input]);
+    }
+    if (slug === "tanda-air")
+      field("mark", "Teks tanda air", { required: true, maxLength: 80, autocomplete: "off" });
+    if (slug === "potong-pdf")
+      for (const [key, label] of [["left", "Kiri"], ["right", "Kanan"], ["top", "Atas"], ["bottom", "Bawah"]])
+        field(key, label + " (mm)", { type: "number", min: "0", max: "1000", step: "any", value: "0" });
     const submit = button("Proses PDF"); submit.type = "submit";
     form.append(submit, status, links);
     form.addEventListener("submit", async event => {
       event.preventDefault();
       if (busy) return;
       clear(); busy = true; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = true;
+      extra.forEach(([, input]) => { input.disabled = true; });
       showOrder(); status.textContent = "Memproses PDF di perangkat…";
       try {
-        const results = await process(slug, selectedFiles.slice(), { pages: pages.value, angle: angle.value, start: start.value });
+        const results = await process(slug, selectedFiles.slice(), { pages: pages.value, angle: angle.value, start: start.value,
+          ...Object.fromEntries(extra.map(([key, input]) => [key, input.value])) });
         if (!wrap.isConnected) return;
         for (const item of results) {
           const url = URL.createObjectURL(new Blob([item.bytes], { type: "application/pdf" }));
@@ -263,7 +328,7 @@
         }
         status.textContent = "Selesai. " + results.length + " PDF siap diunduh.";
       } catch (error) { status.textContent = error?.message || "PDF gagal diproses."; }
-      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = false; showOrder(); }
+      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = start.disabled = false; extra.forEach(([, input]) => { input.disabled = false; }); showOrder(); }
     });
     wrap.append(form);
     container.append(wrap);
