@@ -814,7 +814,8 @@ export async function handleAIStudio(request,env){
   // It changes text routing only, never account access, provider configuration or security gates.
   const scenePlan=body?.scenePlan===true&&!file&&text.startsWith("Jawab langsung di chat dengan satu objek JSON valid untuk rencana gerak Shiro. ")&&text.includes("\n\nIde: ");
   const taskText=!file&&!scenePlan?contextualTaskText(text,prior):text;
-  const codeTask=!scenePlan&&(isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name));
+  let codeTask=isCodingTask(text)||isCodingTask(taskText)||!!file&&/\.(?:js|ts|py|html|css|java|sql)$/i.test(file.name);
+  if(scenePlan)codeTask=false; // A structured visual brief is not a request to generate executable code.
   const mergeCode=codeTask&&isCodeMergeRequest(text),separateCode=codeTask&&isSeparateCodeRequest(text);
   const verifiedMath=!scenePlan&&!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null;
   const membership=await memberForMode(db,user,body);
