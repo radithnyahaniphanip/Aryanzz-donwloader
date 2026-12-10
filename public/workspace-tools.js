@@ -581,9 +581,12 @@ function build(){
  const heading=el("h3","","Katalog Alat");heading.id="aryToolCatalogTitle";
  const note=el("p","muted ary-directory-catalog-note","Gunakan alat yang siap langsung di Aryanzz. Alat yang belum tersedia tidak membuka situs lain.");
  const search=el("input","field");search.type="search";search.placeholder="Cari alat…";search.setAttribute("aria-label","Cari di katalog alat");
+ const clearSearch=el("button","tag ary-catalog-search-clear","Bersihkan pencarian");clearSearch.type="button";clearSearch.hidden=true;
+ const searchWrap=el("div","ary-catalog-search-wrap");searchWrap.append(search,clearSearch);
  const category=el("select","field");category.setAttribute("aria-label","Kategori katalog");
  ["Semua",...sections.map(([name])=>name)].forEach((name,i)=>{const option=el("option","",name);option.value=i?name:"";category.append(option);});
- const controls=el("div","ary-catalog-controls");controls.append(search,category);
+ const controls=el("div","ary-catalog-controls");controls.append(searchWrap,category);
+ clearSearch.addEventListener("click",()=>{search.value="";draw();search.focus();});
  const readyOnly=el("input");readyOnly.type="checkbox";readyOnly.checked=true;
  const mode=el("label","ary-catalog-ready","Hanya yang siap");
  mode.prepend(readyOnly);
@@ -750,6 +753,7 @@ function build(){
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
  function draw(){
   const terms=normalize(search.value).split(" ").filter(Boolean);
+  clearSearch.hidden=search.value.length===0;
   const selected=category.value;
   const matches=groupItems.filter(item=>(!readyOnly.checked||isReady(item))&&(!selected||item.group===selected)&&terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term)));
   const list=el("ul","ary-catalog-list");
