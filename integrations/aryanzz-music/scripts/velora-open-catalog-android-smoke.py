@@ -397,6 +397,7 @@ if ORDINARY:
     print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
     if CASE in ("cublak", "gundhul") and os.environ.get("VELORA_QA_EXACT_PLAYBACK_ONLY") == "true":
         # Current Cari has no legacy filter drawer. Play the verified row in-place.
+        print(adb("logcat", "-d", "-s", "VeloraOpenPin:D").decode(errors="replace")[-1500:], flush=True)
         adb("logcat", "-c")
         tap(result)
         check_playing()
