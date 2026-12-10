@@ -161,23 +161,29 @@ if os.environ.get("VELORA_QA_COMPACT_NO_FILTER") == "true":
     tap(result)
     check_playing()
     print("PASS compact Search plays the exact DJ fixture without its original or an obsolete drawer", flush=True)
-    # Remove test-local audio before checking that references never start playback.
+    # Remove the synthetic WAV. The exact titles below do not have authorized
+    # native audio in this test and must not render an unplayable title or link.
     assert b"Success" in adb("shell", "pm", "clear", APP)
-    for typed, title, credit in (("Tabola Bale", "Tabola Bale", "Versi asli"),
-                                 ("DJ Papa Tabola Bale", "Tabola Bale", "DJ Papa"),
-                                 ("Teh Hijau", "Teh Hijau", "Tulus")):
+    empty_messages = (
+        "Belum ada audio versi DJ yang bisa diputar.",
+        "Tidak ada rekaman yang cocok dan bisa diputar dari sumber Velora saat ini.",
+        "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.",
+    )
+    for typed, title in (("Tabola Bale", "Tabola Bale"),
+                         ("DJ Papa Tabola Bale", "Tabola Bale"),
+                         ("Teh Hijau", "Teh Hijau")):
         adb("shell", "am", "force-stop", APP)
         adb("shell", "am", "start", "-W", "-n", ACTIVITY)
         tap(by("content-desc", "Cari")[0])
         submit_compact_query(typed)
-        _, tree = find(lambda n: n.get("content-desc", "").startswith("Rujukan: " + title + " · ")
-                       and credit in n.get("content-desc", "") and "Belum bisa diputar" in n.get("content-desc", ""),
-                       "exact non-playing reference for " + typed, timeout=45)
-        assert not any(n.get("content-desc", "") == "Lagu: " + title
-                       or n.get("content-desc", "").startswith("Lagu: " + title + " ·")
-                       for n in tree.iter("node")), "Unverified exact title got an audio row"
-        assert media_sample()[0] not in ("PLAYING(3)", "3"), "Metadata started audio"
-        print("PASS exact commercial reference is not native audio:", typed, flush=True)
+        _, tree = find(lambda n: n.get("text", "") in empty_messages,
+                       "settled no-audio state for " + typed, timeout=90)
+        labels = [n.get("content-desc", "") for n in tree.iter("node")]
+        assert not any(x.startswith("Rujukan:") for x in labels), "Metadata-only row leaked into Cari"
+        assert not any(x == "Lagu: " + title or x.startswith("Lagu: " + title + " ·")
+                       for x in labels), "Unverified exact title got an audio row"
+        assert media_sample()[0] not in ("PLAYING(3)", "3"), "Search started audio on its own"
+        print("PASS unavailable exact title has no playable or reference row:", typed, flush=True)
     raise SystemExit(0)
 tap(by("content-desc", "Buka filter genre dan remix")[0])
 tap(by("text", "Pop Indonesia")[0])

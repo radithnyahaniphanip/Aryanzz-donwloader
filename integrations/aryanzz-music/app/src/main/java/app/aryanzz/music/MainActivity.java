@@ -223,7 +223,6 @@ public final class MainActivity extends ComponentActivity {
     private String libraryFilter = "all";
     private String libraryGroupParentFilter = "albums";
     private int searchGeneration = 0;
-    private List<VeloraTitleDirectory.Reference> veloraRecordingMetadata = Collections.emptyList();
     private String searchScope = "all";
     private boolean searchDiscoveryMode = false;
     private View searchResultsAnchor;
@@ -958,7 +957,6 @@ public final class MainActivity extends ComponentActivity {
 
     private void cancelSearchTasks() {
         searchGeneration++;
-        veloraRecordingMetadata = Collections.emptyList();
         for (Future<?> task : searchTasks) {
             if (task != null) task.cancel(true);
         }
@@ -1802,13 +1800,10 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
-        List<VeloraTitleDirectory.Reference> references = compactSearch && !"local".equals(searchScope)
-                && !openCatalogOnly && !singleSource && !searchDiscoveryMode && !serviceLink
-                ? veloraEditionReferences(searchQuery, edition) : Collections.emptyList();
         if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
             addVeloraSearchProgress(view, query, searchGeneration);
-        } else if (localMatches.isEmpty() && displayResults.isEmpty() && references.isEmpty()) {
+        } else if (localMatches.isEmpty() && displayResults.isEmpty()) {
             String message = "local".equals(searchScope)
                     ? "Tidak ada lagu tersimpan yang cocok."
                     : searchLoading ? "Mencari audio yang dapat diputar langsung…"
@@ -1818,8 +1813,7 @@ public final class MainActivity extends ComponentActivity {
                 message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
                         openCatalogOnly, veloraSourceFailed);
                 if (edition.needsDj() && !serviceLink) {
-                    message = references.isEmpty() ? "Belum ditemukan versi DJ."
-                            : "Belum ada audio versi DJ yang bisa diputar.";
+                    message = "Belum ada audio versi DJ yang bisa diputar."
                 }
                 if (singleSource) message = veloraSourceFailed
                         ? selectedSource.name + " sedang tidak tersedia. Coba lagi nanti."
@@ -1831,74 +1825,7 @@ public final class MainActivity extends ComponentActivity {
             }
             view.addView(emptyCard(message));
         }
-        addVeloraReferenceResults(view, references, localMatches, displayResults);
         return view;
-    }
-
-    private List<VeloraTitleDirectory.Reference> veloraEditionReferences(String query,
-                                                                         VeloraSearchEdition.Search edition) {
-        List<VeloraTitleDirectory.Reference> references = new ArrayList<>();
-        for (VeloraTitleDirectory.Reference ref : VeloraTitleDirectory.search(query)) {
-            if (VeloraSearchEdition.acceptsReference(edition, query, ref.title, ref.artist, ref.version)) {
-                references.add(ref);
-            }
-        }
-        for (VeloraTitleDirectory.Reference entry : veloraRecordingMetadata) {
-            boolean duplicate = false;
-            for (VeloraTitleDirectory.Reference verified : references) {
-                if (MusicSearchRelevance.normalize(verified.title).equals(MusicSearchRelevance.normalize(entry.title))
-                        && MusicSearchRelevance.normalize(verified.artist).equals(
-                                MusicSearchRelevance.normalize(entry.artist))) {
-                    duplicate = true;
-                    break;
-                }
-            }
-            if (!duplicate) references.add(entry);
-        }
-        return references;
-    }
-
-    private void addVeloraReferenceResults(LinearLayout target, List<VeloraTitleDirectory.Reference> references,
-                                           List<MusicTrack> local, List<MusicTrack> online) {
-        if (references.isEmpty()) return;
-        boolean heading = false;
-        for (VeloraTitleDirectory.Reference entry : references) {
-            if (findSameVeloraReference(entry, local) || findSameVeloraReference(entry, online)) continue;
-            if (!heading) {
-                addSection(target, "Ditemukan · belum bisa diputar", "", null);
-                heading = true;
-            }
-            // Metadata is not a MusicTrack: no download, queue action, playback or external navigation.
-            LinearLayout item = column();
-            item.setBackground(outlined(PANEL, LINE, 15));
-            item.setPadding(dp(11), dp(8), dp(11), dp(8));
-            TextView name = text(entry.title, 13, TEXT, true);
-            name.setMaxLines(1);
-            item.addView(name);
-            boolean repeatedVersion = entry.version == null || (" " + MusicSearchRelevance.normalize(entry.artist) + " ")
-                    .contains(" " + MusicSearchRelevance.normalize(entry.version) + " ");
-            String credit = entry.artist + (repeatedVersion ? "" : " · " + entry.version);
-            TextView byline = text(credit, 11, MUTED, false);
-            byline.setMaxLines(3);
-            item.addView(byline);
-            item.setContentDescription("Rujukan: " + entry.title + " · " + credit + " · Belum bisa diputar");
-            item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            byline.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
-            size.setMargins(0, dp(4), 0, dp(6));
-            target.addView(item, size);
-        }
-    }
-
-    private boolean findSameVeloraReference(VeloraTitleDirectory.Reference reference, List<MusicTrack> tracks) {
-        String artist = MusicSearchRelevance.normalize(reference.artist);
-        String title = MusicSearchRelevance.normalize(reference.title);
-        for (MusicTrack track : tracks) {
-            if (title.equals(MusicSearchRelevance.normalize(track.title))
-                    && artist.equals(MusicSearchRelevance.normalize(track.artist))) return true;
-        }
-        return false;
     }
 
     private void addVeloraOnlineBrowse(LinearLayout target) {
@@ -5111,9 +5038,6 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (BuildConfig.VELORA_STANDALONE && !isServiceLink) {
-            if (!searchDiscoveryMode && selectedSource == null && !"open".equals(searchScope)) {
-                submitVeloraRecordingMetadata(requestId, normalizedQuery);
-            }
             if (selectedSource != null) {
                 submitVeloraPlayableSource(requestId, normalizedQuery, searchDiscoveryMode,
                         completedSources, 1, () -> VeloraSearchSource.search(selectedSource.id, providerQuery));
@@ -5218,27 +5142,6 @@ public final class MainActivity extends ComponentActivity {
             try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Related DJ/remix discovery failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
-        }));
-    }
-
-    private void submitVeloraRecordingMetadata(int requestId, String query) {
-        searchTasks.add(searchIo.submit(() -> {
-            try {
-                List<VeloraTitleDirectory.Reference> matches = VeloraRecordingMetadata.search(query);
-                if (matches.isEmpty() || Thread.currentThread().isInterrupted()) return;
-                main.post(() -> {
-                    if (activityDestroyed || isFinishing() || isDestroyed() || requestId != searchGeneration
-                            || !query.equals(searchQuery)) return;
-                    veloraRecordingMetadata = matches;
-                    if ("search".equals(page) && !shouldDeferVeloraSearchRender()) {
-                        refreshCurrentPagePreservingScroll();
-                    }
-                });
-            } catch (InterruptedException cancelled) {
-                Thread.currentThread().interrupt();
-            } catch (Exception unavailable) {
-                Log.d(TAG, "Recording metadata unavailable; playable search continues.");
-            }
         }));
     }
 
