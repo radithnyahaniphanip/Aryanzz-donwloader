@@ -1,0 +1,79 @@
+name: Velora Katalog 3 consolidated preview
+on: [pull_request]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  katalog3-coexistence:
+    if: github.head_ref == 'qa/velora-katalog3-coexistence-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.katalog3
+      VELORA_QA_ORDINARY_EXACT: 'true'
+      VELORA_QA_INLINE_FILTER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Download exact delivered Preview Baru
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48548192164
+          name: velora-test-apk
+          path: prior-next
+      - name: Download exact delivered Preview Audius
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48641910003
+          name: velora-audius-coexistence-apk
+          path: prior-audius
+      - name: Verify prior hashes and build signed consolidated APK
+        run: |
+          set -euo pipefail
+          echo '2f4e15cf3b54010f47ec52a749fff45b7d3a1c9923ed0fdbfca5c6ae6f0d19c4  prior-next/Velora-QA.apk' | sha256sum -c -
+          echo '3ed77153437ade55fc8d4d598361d6d27346ac475e6e9f8f37a04f1c7b8049f2  prior-audius/Velora-QA.apk' | sha256sum -c -
+          gradle -p integrations/aryanzz-music --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewKatalog3=true
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          apksigner="$(dirname "$aapt")/apksigner"
+          "$aapt" dump badging prior-next/Velora-QA.apk > "$RUNNER_TEMP/next-badging"
+          "$aapt" dump badging prior-audius/Velora-QA.apk > "$RUNNER_TEMP/audius-badging"
+          "$aapt" dump badging velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/katalog3-badging"
+          grep -E "package: name='app[.]aryanzz[.]velora[.]preview[.]next'.*versionName='2[.]0[.]238'" "$RUNNER_TEMP/next-badging"
+          grep -E "package: name='app[.]aryanzz[.]velora[.]preview[.]audius'.*versionName='2[.]0[.]1'" "$RUNNER_TEMP/audius-badging"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/katalog3-badging"
+          grep -F "application-label:'Velora Preview Katalog'" "$RUNNER_TEMP/katalog3-badging"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/katalog3-badging"; then exit 1; fi
+          "$apksigner" verify --print-certs prior-next/Velora-QA.apk | grep -iF 'ff04432d378d7c0c9b36bb2fc432238741b239ccc1ecd6a141feff38e010af9d'
+          "$apksigner" verify --print-certs prior-audius/Velora-QA.apk | grep -iF '0c83b420b8d19018d121778296ccc09d89fef10ac19eb8f4355910972f6459eb'
+          "$apksigner" verify --print-certs velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify two previous APKs coexist and all three exact recordings play natively
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: bash integrations/aryanzz-music/scripts/velora-katalog3-coexistence-smoke.sh
+      - name: Export only the tested signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: velora-katalog3-coexistence-apk
+          path: velora-artifact/Velora-QA.apk
+          if-no-files-found: error

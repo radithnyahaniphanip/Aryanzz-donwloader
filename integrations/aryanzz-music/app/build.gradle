@@ -11,6 +11,10 @@ def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias
 def veloraStandalone = providers.gradleProperty("veloraStandalone").orElse("false").get() == "true"
 def veloraPreview = providers.gradleProperty("veloraPreview").orElse("false").get() == "true"
 def veloraPreviewNext = providers.gradleProperty("veloraPreviewNext").orElse("false").get() == "true"
+def veloraPreviewKatalog3 = providers.gradleProperty("veloraPreviewKatalog3").orElse("false").get() == "true"
+if (veloraPreviewKatalog3 && (!veloraPreview || veloraPreviewNext)) {
+    throw new GradleException("Velora Preview Katalog requires the preview variant, without Preview Baru.")
+}
 if (veloraPreviewNext && !veloraPreview) {
     throw new GradleException("Velora Preview Baru requires Velora Preview.")
 }
@@ -42,7 +46,7 @@ android {
         applicationId "app.aryanzz.tube"
         if (veloraStandalone) {
             applicationId "app.aryanzz.velora"
-            manifestPlaceholders = [veloraQaLabel: veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
+            manifestPlaceholders = [veloraQaLabel: veloraPreviewKatalog3 ? "Velora Preview Katalog" : veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
         }
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         minSdk 24
@@ -78,7 +82,7 @@ android {
 
     buildTypes {
         debug {
-            if (veloraPreview) applicationIdSuffix(veloraPreviewNext ? ".preview.next" : ".preview")
+            if (veloraPreview) applicationIdSuffix(veloraPreviewKatalog3 ? ".preview.katalog3" : (veloraPreviewNext ? ".preview.next" : ".preview"))
             minifyEnabled false
         }
         release {
