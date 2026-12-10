@@ -285,3 +285,130 @@ function build(){
  draw();return box;
 }
 })();
+
+/* Original vector covers for the Menu Alat. No borrowed artwork or requests. */
+(()=>{
+"use strict";
+const root=document.getElementById("allTools"), grid=root?.querySelector("#toolGrid");
+if(!grid)return;
+grid.classList.add("ary-cover-grid");
+const ns="http://www.w3.org/2000/svg";
+const scenes={
+ catalog:[
+  ["rect",{x:48,y:22,width:104,height:72,rx:10,fill:"#283347",stroke:"currentColor","stroke-width":2}],
+  ["rect",{x:59,y:32,width:35,height:20,rx:5,fill:"currentColor",opacity:".7"}],
+  ["rect",{x:107,y:32,width:35,height:20,rx:5,fill:"#ffbd79"}],
+  ["rect",{x:59,y:62,width:35,height:20,rx:5,fill:"#88d0c5"}],
+  ["rect",{x:107,y:62,width:35,height:20,rx:5,fill:"currentColor",opacity:".55"}]
+ ],
+ avatar:[
+  ["circle",{cx:100,cy:57,r:41,fill:"#462d56",stroke:"currentColor","stroke-width":2}],
+  ["circle",{cx:100,cy:47,r:13,fill:"currentColor"}],
+  ["path",{d:"M77 78a23 19 0 0 1 46 0",fill:"currentColor"}]
+ ],
+ kinetic:[
+  ["rect",{x:37,y:25,width:126,height:67,rx:10,fill:"#422740"}],
+  ["path",{d:"M59 47h78M59 61h63m-63 14h39",fill:"none",stroke:"currentColor","stroke-width":6,"stroke-linecap":"round"}],
+  ["path",{d:"M146 41v16m-8-8h16M130 70l12 8 12-8",fill:"none",stroke:"#ffd081","stroke-width":3,"stroke-linecap":"round"}]
+ ],
+ photo:[
+  ["rect",{x:39,y:25,width:122,height:68,rx:10,fill:"#16283d"}],
+  ["path",{d:"M45 84 83 52l24 20 16-13 33 25z",fill:"currentColor",opacity:".68"}],
+  ["circle",{cx:125,cy:46,r:8,fill:"#ffe3a0"}]
+ ],
+ video:[
+  ["rect",{x:38,y:24,width:124,height:70,rx:12,fill:"#241d3c"}],
+  ["circle",{cx:101,cy:54,r:24,fill:"currentColor",opacity:".22"}],
+  ["path",{d:"m95 41 20 13-20 13z",fill:"currentColor"}],
+  ["path",{d:"M50 84h92m-72 0h37",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round"}]
+ ],
+ audio:[
+  ["rect",{x:30,y:29,width:140,height:56,rx:12,fill:"#102939"}],
+  ["path",{d:"M45 58h10l7-14 8 27 9-42 11 52 9-38 9 30 10-21 8 9h26",fill:"none",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ pdf:[
+  ["path",{d:"M67 17h49l20 20v59H67z",fill:"#31304c",stroke:"currentColor","stroke-width":2}],
+  ["path",{d:"M115 18v21h21M80 57h42M80 67h42M80 77h28",fill:"none",stroke:"currentColor","stroke-width":3,"stroke-linecap":"round"}]
+ ],
+ archive:[
+  ["path",{d:"M45 42h110v52H45zM40 27h120v19H40z",fill:"#293733",stroke:"currentColor","stroke-width":3,"stroke-linejoin":"round"}],
+  ["path",{d:"M88 59h24m-19 15h14",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round"}]
+ ],
+ motion:[
+  ["circle",{cx:100,cy:58,r:41,fill:"#23365a",stroke:"currentColor","stroke-width":2}],
+  ["path",{d:"M59 58h82M70 36c13 11 47 11 60 0M70 80c13-11 47-11 60 0M100 18c-24 22-24 58 0 80 24-22 24-58 0-80z",fill:"none",stroke:"currentColor",opacity:".6","stroke-width":2}],
+  ["path",{d:"M57 80q29-68 97-43",fill:"none",stroke:"#ffd081","stroke-width":3,"stroke-dasharray":"6 4","stroke-linecap":"round"}],
+  ["circle",{cx:57,cy:80,r:5,fill:"#ffd081"}],["circle",{cx:154,cy:37,r:5,fill:"#ffd081"}]
+ ],
+ text:[
+  ["rect",{x:43,y:27,width:114,height:66,rx:10,fill:"#302440"}],
+  ["path",{d:"m66 74 16-35 16 35m-26-11h20m19-13h25m-25 12h25m-25 12h16",fill:"none",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ school:[
+  ["path",{d:"M47 36q28-9 53 9 25-18 53-9v51q-27-8-53 7-26-15-53-7z",fill:"#223b35",stroke:"currentColor","stroke-width":3,"stroke-linejoin":"round"}],
+  ["path",{d:"M100 45v48M58 48q18-3 31 5m-31 8q17-3 31 5m22-13q14-8 31-5m-31 18q14-8 31-5",fill:"none",stroke:"currentColor","stroke-width":3,"stroke-linecap":"round"}]
+ ],
+ calc:[
+  ["rect",{x:74,y:19,width:52,height:82,rx:10,fill:"#273148",stroke:"currentColor","stroke-width":3}],
+  ["rect",{x:84,y:28,width:32,height:13,rx:3,fill:"currentColor",opacity:".6"}],
+  ["path",{d:"M85 55h6m8 0h5m8 0h4M85 68h6m8 0h5m8 0h4M85 81h6m8 0h5m8 0h4",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round"}]
+ ],
+ code:[
+  ["rect",{x:40,y:26,width:120,height:67,rx:11,fill:"#23303f"}],
+  ["path",{d:"M78 47 64 59l14 13m44-25 14 12-14 13m-15-25-14 24",fill:"none",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ sparkle:[
+  ["circle",{cx:100,cy:56,r:40,fill:"#3a254d"}],
+  ["path",{d:"M100 20q5 29 34 36-29 7-34 36-6-29-34-36 28-7 34-36zm39 46q2 13 15 16-13 3-15 16-3-13-16-16 13-3 16-16z",fill:"currentColor"}]
+ ],
+};
+const fromCategory={image:"photo",video:"video",media:"audio",file:"archive",guide:"school",creative:"sparkle",utility:"code",personal:"school",
+ Gambar:"photo",Video:"video",PDF:"pdf",Sekolah:"school",Guru:"school",Serbaguna:"code",Motion:"motion",Ebook:"school",Khusus:"sparkle"};
+function kindFor(title,category){
+ const t=(title||"").toLowerCase();
+ if(/katalog/.test(t))return "catalog";
+ if(/avatar|profil|anggota/.test(t))return "avatar";
+ if(/animasi teks|transisi/.test(t))return "kinetic";
+ if(/rute|motion|animasi/.test(t))return "motion";
+ if(/mp3|narasi|audio|musik|lagu/.test(t))return "audio";
+ if(/pdf|ocr|tanda tangan/.test(t))return "pdf";
+ if(/arsip|zip|rename|file|duplikat/.test(t))return "archive";
+ if(/harga|ppn|kalkulator|diskon|konversi satuan|margin|terbilang|hitung/.test(t))return "calc";
+ if(/foto|gambar|stiker|warna|svg/.test(t))return "photo";
+ if(/\bkata\b|kapitalisasi|subtitle|teks|parafrase/.test(t))return "text";
+ return fromCategory[category]||"code";
+}
+function decorate(tile,title,category,badge){
+ if(tile.classList.contains("ary-cover-tile"))return;
+ const kind=kindFor(title,category), cover=document.createElement("span");
+ cover.className="ary-tool-cover";cover.dataset.coverKind=kind;
+ cover.setAttribute("aria-hidden","true");
+ const svg=document.createElementNS(ns,"svg");
+ svg.setAttribute("viewBox","0 0 200 112");svg.setAttribute("focusable","false");
+ for(const [tag,attrs] of scenes[kind]){
+  const shape=document.createElementNS(ns,tag);
+  for(const [key,value] of Object.entries(attrs))shape.setAttribute(key,value);
+  svg.append(shape);
+ }
+ cover.append(svg);
+ if(badge){const chip=document.createElement("span");chip.className="ary-cover-chip";chip.textContent=badge;cover.append(chip);}
+ tile.classList.add("ary-cover-tile");
+ tile.prepend(cover);
+}
+const names={image:"Gambar",media:"Media",video:"Video",file:"Dokumen",creative:"Kreatif",utility:"Alat",personal:"Akun",guide:"Panduan"};
+function refresh(){
+ for(const tile of grid.querySelectorAll(".tool:not(.ary-cover-tile)")){
+  const category=tile.dataset.category||"utility";
+  decorate(tile,tile.querySelector("b")?.textContent,category,names[category]);
+ }
+ for(const list of root.querySelectorAll(".ary-catalog-list")){
+  const category=list.previousElementSibling?.textContent||"";
+  for(const tile of list.querySelectorAll(".ary-catalog-card:not(.ary-cover-tile)")){
+   decorate(tile,tile.querySelector("strong")?.textContent,category,category);
+  }
+ }
+}
+const observer=new MutationObserver(refresh);
+observer.observe(root,{subtree:true,childList:true});
+refresh();
+})();

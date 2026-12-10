@@ -31,3 +31,10 @@ assert.match(local["kalkulator-ppn"].run(["110000", "10", "Sudah termasuk PPN"])
 assert.match(local["kalkulator-margin"].run(["80000", "100000"]), /Margin: 20%/);
 assert.throws(() => local["kalkulator-diskon"].run(["10", "101"]), /0% dan 100%/);
 console.log("PASS Avesa directory: 102 unique entries, nine sections, fixed links and four working local tools");
+
+assert.match(source, /Original vector covers for the Menu Alat/);
+assert.match(source, /createElementNS\(ns,"svg"\)/);
+assert.match(source, /svg\.setAttribute\("viewBox","0 0 200 112"\)/);
+assert.match(css, /\.v674-tool-grid\.ary-cover-grid\{[\s\S]*?repeat\(2,minmax\(0,1fr\)\)/);
+assert.match(css, /\.tool\.ary-cover-tile:focus-visible/);
+console.log("PASS cover gallery: original inline SVG, mobile grid and visible keyboard focus");
