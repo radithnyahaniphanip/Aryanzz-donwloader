@@ -130,6 +130,8 @@ public final class MainActivity extends ComponentActivity {
     private int lyricsLookupGeneration = 0;
     private AlertDialog lyricsLookupDialog;
     private boolean miniWaveformEnabled = true;
+    private boolean veloraInterfaceMotion = true;
+    private android.animation.ValueAnimator veloraPageMotion;
     private String renderedVeloraRoute = "";
     private int gridCellSize = 1;
     private float displayScale = 1.0f;
@@ -737,6 +739,7 @@ public final class MainActivity extends ComponentActivity {
         reverbLevel = Math.max(0, Math.min(100, prefs.getInt("audio_reverb", 0)));
         equalizerPreset = prefs.getString("audio_eq_preset", "Flat");
         miniWaveformEnabled = prefs.getBoolean("mini_waveform", !BuildConfig.VELORA_STANDALONE);
+        veloraInterfaceMotion = prefs.getBoolean("velora_interface_motion", true);
         gridCellSize = Math.max(0, Math.min(2, prefs.getInt("grid_cell_size", 1)));
         displayScale = Math.max(0.9f, Math.min(1.1f, prefs.getFloat("display_scale", 1.0f)));
         showLikedShelf = prefs.getBoolean("home_show_liked", true);
@@ -776,6 +779,7 @@ public final class MainActivity extends ComponentActivity {
                 .putInt("audio_reverb", reverbLevel)
                 .putString("audio_eq_preset", equalizerPreset)
                 .putBoolean("mini_waveform", miniWaveformEnabled)
+                .putBoolean("velora_interface_motion", veloraInterfaceMotion)
                 .putInt("grid_cell_size", gridCellSize)
                 .putFloat("display_scale", displayScale)
                 .putBoolean("home_show_liked", showLikedShelf)
@@ -854,7 +858,10 @@ public final class MainActivity extends ComponentActivity {
 
     private void showPage(String target) {
         if (activityDestroyed || isFinishing() || isDestroyed() || pageHost == null) return;
-        final String route = "settings".equals(target) ? target + "/" + veloraSettingsGroup : target;
+        final String route = "settings".equals(target) ? target + "/" + veloraSettingsGroup
+                : "library".equals(target) && BuildConfig.VELORA_STANDALONE ? target + "/" + libraryFilter
+                : "search".equals(target) && BuildConfig.VELORA_STANDALONE && veloraOnlineBrowse
+                        ? target + "/online-browse" : target;
         final boolean routeChanged = !renderedVeloraRoute.equals(route);
         renderedVeloraRoute = route;
         page = target;
@@ -878,6 +885,7 @@ public final class MainActivity extends ComponentActivity {
         if (bottomNav != null) {
             bottomNav.setVisibility("now".equals(target) ? View.GONE : View.VISIBLE);
         }
+        stopVeloraPageMotion();
         stopPlaybackAnimations();
         stopAmbientAnimations();
         ambientAnimations.clear();
@@ -2582,6 +2590,9 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "Aa", "Font & Tipografi", "Atur font aplikasi", this::showFontDialog);
                 veloraSettingsAction(view, "▦", "Tata letak", "Ukuran sel grid · skala tampilan",
                         this::showDisplaySettingsDialog);
+                veloraSettingsAction(view, "↗", "Gerakan antarmuka",
+                        veloraInterfaceMotion ? "Aktif · mengikuti sistem Android" : "Mati",
+                        this::showVeloraMotionSettingsDialog);
                 veloraSettingsAction(view, "◉", "Pemutar mini", "Animasi equalizer",
                         this::showMiniPlayerSettingsDialog);
                 break;
@@ -3343,6 +3354,19 @@ public final class MainActivity extends ComponentActivity {
                 .show();
     }
 
+    private void showVeloraMotionSettingsDialog() {
+        new AlertDialog.Builder(this).setTitle("Gerakan antarmuka")
+                .setMessage("Animasi layar dan pemutar mengikuti pengaturan Android dan berhenti saat Hemat Baterai.")
+                .setPositiveButton(veloraInterfaceMotion ? "Matikan gerakan" : "Aktifkan gerakan", (dialog, which) -> {
+                    veloraInterfaceMotion = !veloraInterfaceMotion;
+                    persistAppearance();
+                    stopVeloraPageMotion();
+                    showPage("settings");
+                })
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
     private void showMiniPlayerSettingsDialog() {
         boolean[] checked = {miniWaveformEnabled};
         new AlertDialog.Builder(this).setTitle("Dynamic Island")
@@ -3576,6 +3600,7 @@ public final class MainActivity extends ComponentActivity {
         visualizerAnimations.add(artworkPulseY);
         }
 
+        if (!BuildConfig.VELORA_STANDALONE) {
         LinearLayout visualizer = row();
         visualizer.setGravity(Gravity.CENTER);
         visualizer.setPadding(0, dp(9), 0, dp(7));
@@ -3593,7 +3618,8 @@ public final class MainActivity extends ComponentActivity {
             pulse.setInterpolator(new LinearInterpolator());
             visualizerAnimations.add(pulse);
         }
-        if (!BuildConfig.VELORA_STANDALONE) view.addView(visualizer);
+        view.addView(visualizer);
+        }
         // Source and license details remain available from the Info action, not in the player chrome.
 
         nowSeek = new SeekBar(this);
@@ -5307,7 +5333,8 @@ public final class MainActivity extends ComponentActivity {
             miniArtist.setVisibility(BuildConfig.VELORA_STANDALONE && creditedArtist.isEmpty()
                     ? View.GONE : View.VISIBLE);
             String miniPlayLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
-            if (!miniPlayLabel.equals(miniPlay.getText().toString())) pulseControl(miniPlay);
+            if (!miniPlayLabel.equals(miniPlay.getText().toString())
+                    && (!BuildConfig.VELORA_STANDALONE || show)) pulseControl(miniPlay);
             miniPlay.setText(miniPlayLabel);
             if (BuildConfig.VELORA_STANDALONE) {
                 miniPlay.setContentDescription("▶".equals(miniPlayLabel) ? "Putar" : "Jeda");
@@ -5333,9 +5360,20 @@ public final class MainActivity extends ComponentActivity {
         for (int i = 0; i < bottomNav.getChildCount(); i++) {
             LinearLayout cell = (LinearLayout) bottomNav.getChildAt(i);
             boolean selected = pages[i].equals(active);
-            if (BuildConfig.VELORA_STANDALONE) cell.setSelected(selected);
             if (BuildConfig.VELORA_STANDALONE) {
+                boolean selectionChanged = cell.isSelected() != selected;
+                cell.setSelected(selected);
                 cell.setBackground(selected ? outlined(PANEL_ALT, accentColor, 16) : null);
+                View icon = cell.getChildAt(0);
+                if (selectionChanged) {
+                    icon.animate().cancel();
+                    icon.setTranslationY(0f);
+                    if (selected && bottomNav.isShown() && veloraMotionEnabled()) {
+                        icon.setTranslationY(dp(4));
+                        icon.animate().translationY(0f).setDuration(160L)
+                                .setInterpolator(new DecelerateInterpolator()).start();
+                    }
+                }
                 cell.setScaleX(1f);
                 cell.setScaleY(1f);
             } else {
@@ -5390,6 +5428,9 @@ public final class MainActivity extends ComponentActivity {
             String playLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
             if (!playLabel.equals(nowPlayButton.getText().toString())) pulseControl(nowPlayButton);
             nowPlayButton.setText(playLabel);
+            if (BuildConfig.VELORA_STANDALONE) {
+                nowPlayButton.setContentDescription("▶".equals(playLabel) ? "Putar" : "Jeda");
+            }
         }
     }
 
@@ -8491,11 +8532,13 @@ public final class MainActivity extends ComponentActivity {
     private void pulseControl(View target) {
         if (target == null || (BuildConfig.VELORA_STANDALONE && !veloraMotionEnabled())) return;
         target.animate().cancel();
-        target.setScaleX(BuildConfig.VELORA_STANDALONE ? 0.96f : 0.88f);
-        target.setScaleY(BuildConfig.VELORA_STANDALONE ? 0.96f : 0.88f);
+        float start = BuildConfig.VELORA_STANDALONE ? 0.91f : 0.88f;
+        target.setScaleX(start);
+        target.setScaleY(start);
         target.animate().scaleX(1f).scaleY(1f)
-                .setDuration(220L)
-                .setInterpolator(new OvershootInterpolator(1.45f))
+                .setDuration(BuildConfig.VELORA_STANDALONE ? 185L : 220L)
+                .setInterpolator(BuildConfig.VELORA_STANDALONE
+                        ? new DecelerateInterpolator(1.65f) : new OvershootInterpolator(1.45f))
                 .start();
     }
 
@@ -8595,7 +8638,8 @@ public final class MainActivity extends ComponentActivity {
 
     private boolean veloraMotionEnabled() {
         android.os.PowerManager power = (android.os.PowerManager) getSystemService(POWER_SERVICE);
-        return (power == null || !power.isPowerSaveMode())
+        return (!BuildConfig.VELORA_STANDALONE || veloraInterfaceMotion)
+                && (power == null || !power.isPowerSaveMode())
                 && android.provider.Settings.Global.getFloat(getContentResolver(),
                         android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
                 && android.provider.Settings.Global.getFloat(getContentResolver(),
@@ -8620,14 +8664,79 @@ public final class MainActivity extends ComponentActivity {
         host.addView(eyebrow);
     }
 
+    private void stopVeloraPageMotion() {
+        android.animation.ValueAnimator motion = veloraPageMotion;
+        if (motion != null) {
+            veloraPageMotion = null;
+            motion.cancel();
+        }
+    }
+
     private void animateVeloraRoute(View target, String route) {
         final boolean animate = veloraMotionEnabled();
         if (BuildConfig.DEBUG) Log.d("VeloraMotion", "route=" + route + " motion=" + animate);
         if (!animate) return;
-        target.setAlpha(0.85f);
-        target.setTranslationY(dp("now".equals(route) ? 10 : 5));
-        target.animate().alpha(1f).translationY(0f).setDuration("now".equals(route) ? 220L : 160L)
-                .setInterpolator(new DecelerateInterpolator()).start();
+
+        // One finite animator per transition, with at most four staged children.
+        // Do not replay on title results, covers, or playhead refreshes in the same route.
+        boolean player = "now".equals(route);
+        boolean horizontal = "search".equals(route);
+        final List<View> entries = new ArrayList<>(4);
+        if (target instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) target;
+            for (int i = 0; i < group.getChildCount() && entries.size() < 4; i++) {
+                View child = group.getChildAt(i);
+                if (child.getVisibility() != View.VISIBLE) continue;
+                // The Search editor remains stationary as the content beneath enters.
+                if (horizontal && i == 0) continue;
+                entries.add(child);
+            }
+        }
+        int lead = dp(player ? 10 : "library".equals(route) ? 6 : 5);
+        int lag = dp(player ? 11 : 8);
+        final Runnable settle = () -> {
+            target.setAlpha(1f);
+            target.setTranslationY(0f);
+            for (View item : entries) {
+                item.setAlpha(1f);
+                item.setTranslationX(0f);
+                item.setTranslationY(0f);
+            }
+        };
+        target.setAlpha(0.94f);
+        if (!horizontal) target.setTranslationY(lead);
+        for (View item : entries) {
+            item.setAlpha(0.80f);
+            if (horizontal) item.setTranslationX(lag);
+            else item.setTranslationY(lag);
+        }
+
+        android.animation.ValueAnimator motion = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        veloraPageMotion = motion;
+        motion.setDuration(player ? 300L : 270L);
+        motion.setInterpolator(new LinearInterpolator());
+        DecelerateInterpolator easing = new DecelerateInterpolator(1.35f);
+        motion.addUpdateListener(value -> {
+            float fraction = (Float) value.getAnimatedValue();
+            float progress = easing.getInterpolation(Math.min(1f, fraction / 0.72f));
+            target.setAlpha(0.94f + 0.06f * progress);
+            if (!horizontal) target.setTranslationY(lead * (1f - progress));
+            for (int i = 0; i < entries.size(); i++) {
+                float phase = Math.max(0f, Math.min(1f, (fraction - i * 0.10f) / 0.66f));
+                float step = easing.getInterpolation(phase);
+                View item = entries.get(i);
+                item.setAlpha(0.80f + 0.20f * step);
+                if (horizontal) item.setTranslationX(lag * (1f - step));
+                else item.setTranslationY(lag * (1f - step));
+            }
+        });
+        motion.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                settle.run();
+                if (veloraPageMotion == motion) veloraPageMotion = null;
+            }
+        });
+        motion.start();
     }
 
     private void animateShellEntrance(View target, long delayMs) {
@@ -8637,9 +8746,9 @@ public final class MainActivity extends ComponentActivity {
             target.setAlpha(1f);
             target.setTranslationY(0f);
             if (target == miniPlayer && veloraMotionEnabled()) {
-                target.setTranslationY(dp(6));
-                target.setAlpha(0.85f);
-                target.animate().translationY(0f).alpha(1f).setDuration(160L)
+                target.setTranslationY(dp(9));
+                target.setAlpha(0.84f);
+                target.animate().translationY(0f).alpha(1f).setDuration(210L)
                         .setInterpolator(new DecelerateInterpolator()).start();
             }
             return;
@@ -8834,6 +8943,7 @@ public final class MainActivity extends ComponentActivity {
         MusicAudioCaptureProcessor.stopCaptureSession();
         stopPlaybackAnimations();
         stopAmbientAnimations();
+        stopVeloraPageMotion();
         cancelAnimationsRecursively(root);
         nowPlayingArtwork = null;
         visualizerAnimations.clear();
