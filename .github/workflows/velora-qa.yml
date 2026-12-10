@@ -753,13 +753,13 @@ jobs:
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-timer.txt"'
 
   indexed-open-cari-device:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-indexed-open-cari-20261209' || (github.head_ref == 'qa/velora-player-next-20261209' || github.head_ref == 'qa/velora-local-source-link-composite-20261210'))
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-indexed-open-cari-20261209' || github.head_ref == 'qa/velora-playable-title-home-20261210' || (github.head_ref == 'qa/velora-player-next-20261209' || github.head_ref == 'qa/velora-local-source-link-composite-20261210'))
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     strategy:
       fail-fast: false
       matrix:
-        recording: ${{ fromJSON((github.head_ref == 'qa/velora-player-next-20261209' || github.head_ref == 'qa/velora-local-source-link-composite-20261210') && '["lir-ilir","acoustic-shuffle","samba","baksa-kembang"]' || '["lir-ilir","acoustic-shuffle","samba"]') }}
+        recording: ${{ fromJSON(github.head_ref == 'qa/velora-playable-title-home-20261210' && '["lir-ilir"]' || (github.head_ref == 'qa/velora-player-next-20261209' || github.head_ref == 'qa/velora-local-source-link-composite-20261210') && '["lir-ilir","acoustic-shuffle","samba","baksa-kembang"]' || '["lir-ilir","acoustic-shuffle","samba"]') }}
     env:
       VELORA_QA_PACKAGE: app.aryanzz.velora
       VELORA_QA_ORDINARY_EXACT: 'true'
@@ -1021,7 +1021,7 @@ jobs:
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
 
   embedded-lyrics-device:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-embedded-lyrics-20261210' || github.head_ref == 'qa/velora-local-artist-entry-20261210') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-embedded-lyrics-20261210' || github.head_ref == 'qa/velora-local-artist-entry-20261210' || github.head_ref == 'qa/velora-playable-title-home-20261210') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -1075,4 +1075,5 @@ jobs:
             && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation | tee "$RUNNER_TEMP/velora-embedded.txt"
             && grep -F "PASS embedded local lyrics" "$RUNNER_TEMP/velora-embedded.txt"
             && grep -F "PASS local artist entry" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS playable-only Velora search" "$RUNNER_TEMP/velora-embedded.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-embedded.txt"'

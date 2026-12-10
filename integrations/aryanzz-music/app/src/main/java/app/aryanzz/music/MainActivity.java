@@ -224,8 +224,7 @@ public final class MainActivity extends ComponentActivity {
     private long veloraSearchStartedAtMs;
     private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
     private String veloraServiceLinkStatus = "";
-    private boolean veloraSourceFailed, veloraOfficialLoading, veloraOfficialChecked, veloraOfficialFailed;
-    private final List<MusicTrack> veloraOfficialResults = new ArrayList<>();
+    private boolean veloraSourceFailed;
     private boolean recommendationsLoading = false;
     private boolean musicUpdateCheckPending = false;
     private String recommendationArtistSeed = "";
@@ -983,7 +982,7 @@ public final class MainActivity extends ComponentActivity {
 
         List<MusicTrack> recentlyPlayed = new ArrayList<>();
         for (MusicTrack track : history) {
-            if (isNativePlayableTrack(track) && recentlyPlayed.size() < 12) {
+            if (canShowVeloraHomeTrack(track) && isNativePlayableTrack(track) && recentlyPlayed.size() < 12) {
                 recentlyPlayed.add(track);
             }
         }
@@ -994,14 +993,17 @@ public final class MainActivity extends ComponentActivity {
             else addTrackShelf(pageView, recentlyPlayed);
         }
         if (BuildConfig.VELORA_STANDALONE) {
-            if (recentlyPlayed.isEmpty() && library.isEmpty()) addVeloraHomeStarters(pageView);
+            if (recentlyPlayed.isEmpty() && library.isEmpty()) {
+                addSection(pageView, "Mulai dengarkan", "Cari lagu", () -> showPage("search"));
+            }
             if (showRecommendationsShelf) addPersonalRecommendations(pageView);
             addVeloraMoodGrid(pageView);
         }
 
         List<MusicTrack> likedTracks = new ArrayList<>();
         for (MusicTrack track : library) {
-            if (favorites.contains(track.key()) && isDisplayableTrack(track)) likedTracks.add(track);
+            if (canShowVeloraHomeTrack(track) && favorites.contains(track.key())
+                    && isDisplayableTrack(track)) likedTracks.add(track);
         }
         if (showLikedShelf && (!BuildConfig.VELORA_STANDALONE || !likedTracks.isEmpty())) {
         addSection(pageView, "Liked Music", "Lihat semua", () -> {
@@ -1027,7 +1029,8 @@ public final class MainActivity extends ComponentActivity {
         speedSources.add(library);
         for (List<MusicTrack> source : speedSources) {
             for (MusicTrack track : source) {
-                if (isNativePlayableTrack(track) && seen.add(track.key())) speedDial.add(track);
+                if (canShowVeloraHomeTrack(track) && isNativePlayableTrack(track)
+                        && seen.add(track.key())) speedDial.add(track);
                 if (speedDial.size() >= 12) break;
             }
             if (speedDial.size() >= 12) break;
@@ -1078,18 +1081,21 @@ public final class MainActivity extends ComponentActivity {
 
         }
 
+        List<MusicTrack> homeTrending = veloraHomeTracks(trending);
+        List<MusicTrack> homeCharts = veloraHomeTracks(indonesiaCharts);
+        List<MusicTrack> homeDj = veloraHomeTracks(djMixes);
         if (showChartsShelf) {
-        if (!trending.isEmpty()) {
+        if (!homeTrending.isEmpty()) {
             addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
-            addTrackShelf(pageView, new ArrayList<>(trending.subList(0, Math.min(16, trending.size()))));
+            addTrackShelf(pageView, new ArrayList<>(homeTrending.subList(0, Math.min(16, homeTrending.size()))));
         } else if (!BuildConfig.VELORA_STANDALONE) {
             addSection(pageView, "Lagu populer", "Charts", this::loadShazamCharts);
             pageView.addView(emptyCard(trendingLoadComplete
                     ? "Lagu populer belum tersedia." : "Memuat lagu populer…"));
         }
-        if (!indonesiaCharts.isEmpty()) {
+        if (!homeCharts.isEmpty()) {
             addSection(pageView, "Top 50 Indonesia", "Lihat semua", this::loadShazamCharts);
-            addDiscoveryTrackShelf(pageView, indonesiaCharts, 12);
+            addDiscoveryTrackShelf(pageView, homeCharts, 12);
         } else if (!BuildConfig.VELORA_STANDALONE && !indonesiaChartsLoadComplete) {
             addSection(pageView, "Top 50 Indonesia", "Charts", this::loadShazamCharts);
             pageView.addView(emptyCard("Memuat chart Indonesia…"));
@@ -1133,7 +1139,7 @@ public final class MainActivity extends ComponentActivity {
 
         }
 
-        if (showDjShelf && (!BuildConfig.VELORA_STANDALONE || !djMixes.isEmpty())) {
+        if (showDjShelf && (!BuildConfig.VELORA_STANDALONE || !homeDj.isEmpty())) {
         LinearLayout djHeadingRow = row();
         djHeadingRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView djHeading = serifText("DJ & Remix", 22, TEXT, false);
@@ -1145,16 +1151,16 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(djHeadingRow, djHeadingParams);
         djMore.setOnClickListener(v -> {
             collectionTracks.clear();
-            collectionTracks.addAll(djMixes);
-            selectedCollectionTitle = "DJ & Remix · " + djMixes.size() + " track";
+            collectionTracks.addAll(homeDj);
+            selectedCollectionTitle = "DJ & Remix · " + homeDj.size() + " track";
             showPage("search");
         });
-        if (djMixes.isEmpty()) {
+        if (homeDj.isEmpty()) {
             pageView.addView(emptyCard(djMixesLoadComplete
                     ? "Belum ada DJ mix dengan audio langsung yang tersedia."
                     : "Memuat DJ mix dan remix…"));
         } else {
-            addTrackShelf(pageView, new ArrayList<>(djMixes.subList(0, Math.min(20, djMixes.size()))));
+            addTrackShelf(pageView, new ArrayList<>(homeDj.subList(0, Math.min(20, homeDj.size()))));
         }
 
         }
@@ -1176,28 +1182,18 @@ public final class MainActivity extends ComponentActivity {
         return pageView;
     }
 
-    private void addVeloraHomeStarters(LinearLayout target) {
-        addSection(target, "Mulai dengarkan", "Cari lagu", () -> showPage("search"));
-        for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
-                VeloraOpenRecording.GAMELAN, VeloraOpenRecording.SAMBA}) {
-            TextView starter = pill("♫    " + recording.title, PANEL_ALT, TEXT);
-            starter.setGravity(Gravity.CENTER_VERTICAL);
-            starter.setSingleLine(true);
-            starter.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            starter.setBackground(outlined(PANEL_ALT, LINE, 15));
-            starter.setContentDescription("Cari rekaman: " + recording.title);
-            starter.setOnClickListener(v -> {
-                searchScope = "all";
-                openverseSourceFilter = "";
-                searchQuery = recording.title;
-                searchAllSources(searchQuery);
-                showPage("search");
-            });
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(49));
-            size.setMargins(0, 0, 0, dp(7));
-            target.addView(starter, size);
-            installPressFeedback(starter);
-        }
+    private boolean canShowVeloraHomeTrack(MusicTrack track) {
+        if (track == null || !BuildConfig.VELORA_STANDALONE) return true;
+        String title = MusicSearchRelevance.normalize(track.title);
+        return !title.equals(MusicSearchRelevance.normalize(VeloraOpenRecording.GAMELAN.title))
+                && !title.equals(MusicSearchRelevance.normalize(VeloraOpenRecording.SAMBA.title));
+    }
+
+    private List<MusicTrack> veloraHomeTracks(List<MusicTrack> source) {
+        if (!BuildConfig.VELORA_STANDALONE) return source;
+        List<MusicTrack> allowed = new ArrayList<>();
+        for (MusicTrack track : source) if (canShowVeloraHomeTrack(track)) allowed.add(track);
+        return allowed;
     }
 
     private void addVeloraMoodGrid(LinearLayout target) {
@@ -1370,6 +1366,7 @@ public final class MainActivity extends ComponentActivity {
         for (MusicTrack track : history) {
             if (track == null) continue;
             heard.add(track.key());
+            if ("home".equals(page) && !canShowVeloraHomeTrack(track)) continue;
             if (rank >= 12) continue;
             String artist = MusicSearchRelevance.normalize(veloraSearchArtist(track));
             if (artist.isEmpty() || !isNativePlayableTrack(track)) continue;
@@ -1381,7 +1378,8 @@ public final class MainActivity extends ComponentActivity {
         Set<String> seen = new HashSet<>();
         for (MusicTrack track : library) {
             if (track == null || (!"local".equals(track.source) && !"offline".equals(track.source))
-                    || !isNativePlayableTrack(track) || heard.contains(track.key())) continue;
+                    || !isNativePlayableTrack(track) || heard.contains(track.key())
+                    || "home".equals(page) && !canShowVeloraHomeTrack(track)) continue;
             Uri audio = Uri.parse(track.playableUrl());
             if ("file".equals(audio.getScheme())
                     && (audio.getPath() == null || !new java.io.File(audio.getPath()).isFile())) continue;
@@ -1655,6 +1653,7 @@ public final class MainActivity extends ComponentActivity {
         if (!"local".equals(searchScope)) {
             for (MusicTrack track : searchResults) {
                 if (isDisplayableTrack(track)
+                        && (!compactSearch || isVeloraAuthorizedSearchAudio(track))
                         && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
                         && !track.license.isEmpty()))
@@ -1705,12 +1704,7 @@ public final class MainActivity extends ComponentActivity {
             }
             view.addView(emptyCard(message));
         }
-        if (BuildConfig.VELORA_STANDALONE && !openCatalogOnly && !singleSource && !"local".equals(searchScope)
-                && !searchLoading && !searchDiscoveryMode && localMatches.isEmpty() && displayResults.isEmpty()
-                && !VeloraServiceLink.looksLikeLink(searchQuery)) {
-            addVeloraOfficialCatalog(view);
-        }
-
+ 
         return view;
     }
 
@@ -4049,16 +4043,48 @@ public final class MainActivity extends ComponentActivity {
         return card;
     }
 
+    private boolean isVeloraAuthorizedSearchAudio(MusicTrack track) {
+        if (!isNativePlayableTrack(track) || !OpenverseMusicContract.isOpenCatalogSource(track.source)
+                || track.license.isEmpty() || track.attribution.isEmpty()
+                || !track.sourceUrl.startsWith("https://")) return false;
+        String license = track.licenseUrl.toLowerCase(Locale.ROOT).replaceFirst("^http://", "https://");
+        if (!license.matches("https://creativecommons[.]org/(?:licenses/(?:by|by-sa)/[1-4][.]0|publicdomain/(?:zero|mark)/1[.]0)(?:/.*)?")) return false;
+        Uri audio = Uri.parse(track.playableUrl());
+        String host = audio.getHost();
+        String path = audio.getPath() == null ? "" : audio.getPath().toLowerCase(Locale.ROOT);
+        return "https".equals(audio.getScheme()) && audio.getUserInfo() == null
+                && (audio.getPort() < 0 || audio.getPort() == 443) && host != null
+                && !host.toLowerCase(Locale.ROOT).contains("preview")
+                && !path.matches(".*/(?:preview|previews|sample|samples|clip|clips|snippet|snippets)(?:/|[.].*|$).*");
+    }
+
     private List<MusicTrack> filterLocal(String query) {
         List<MusicTrack> result = new ArrayList<>();
         for (MusicTrack t : library) {
             if (!isDisplayableTrack(t) || !("local".equals(t.source) || "offline".equals(t.source))) continue;
-            if (MusicSearchRelevance.score(query, t.title, t.artist) >= 0) result.add(t);
+            if (BuildConfig.VELORA_STANDALONE) {
+                Uri address = Uri.parse(t.playableUrl());
+                if ("file".equals(address.getScheme()) && (address.getPath() == null
+                        || !new File(address.getPath()).isFile())) continue;
+            }
+            if (deviceTitleScore(query, t) >= 0) result.add(t);
         }
-        result.sort((a, b) -> Integer.compare(
-                MusicSearchRelevance.score(query, b.title, b.artist),
-                MusicSearchRelevance.score(query, a.title, a.artist)));
+        result.sort((a, b) -> Integer.compare(deviceTitleScore(query, b), deviceTitleScore(query, a)));
         return result;
+    }
+
+    private int deviceTitleScore(String query, MusicTrack track) {
+        int score = MusicSearchRelevance.score(query, track.title, track.artist);
+        if (score >= 0 || !BuildConfig.VELORA_STANDALONE) return score;
+        String title = MusicSearchRelevance.normalize(track.title);
+        String typed = MusicSearchRelevance.normalize(query);
+        // Exact local title + a separately credited DJ. Do not apply this
+        // fallback to online uploads or infer specific edit styles (koplo, etc.).
+        if (!title.isEmpty() && (typed.equals("dj " + title) || typed.equals(title + " dj"))
+                && (" " + MusicSearchRelevance.normalize(veloraSearchArtist(track)) + " ").contains(" dj ")) {
+            return 87;
+        }
+        return score;
     }
 
     private boolean isNativePlayableTrack(MusicTrack track) {
@@ -4494,7 +4520,31 @@ public final class MainActivity extends ComponentActivity {
             }));
             return;
         }
-        if (!BuildConfig.VELORA_STANDALONE) toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
+        if (BuildConfig.VELORA_STANDALONE) {
+            // Title search uses only adapters that attest an open license and serve original audio.
+            for (String source : new String[]{"openverse", "internet_archive", "wikimedia_commons"}) {
+                searchTasks.add(searchIo.submit(() -> {
+                    List<MusicTrack> tracks = new ArrayList<>();
+                    boolean failed = false;
+                    try {
+                        switch (source) {
+                            case "openverse": tracks.addAll(MusicCatalogRepository.searchOpenverse(providerQuery, sourceFilter)); break;
+                            case "internet_archive": tracks.addAll(MusicCatalogRepository.searchInternetArchive(providerQuery)); break;
+                            case "wikimedia_commons": tracks.addAll(MusicCatalogRepository.searchWikimedia(providerQuery)); break;
+                            default: break;
+                        }
+                    } catch (Exception error) {
+                        failed = true;
+                        Log.w(TAG, "Licensed title source unavailable: " + source, error);
+                    }
+                    if (!Thread.currentThread().isInterrupted()) {
+                        publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, failed, 3);
+                    }
+                }));
+            }
+            return;
+        }
+        toast("Mencari audio yang bisa diputar dan versi DJ/remix…");
 
         searchTasks.add(searchIo.submit(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -4557,121 +4607,6 @@ public final class MainActivity extends ComponentActivity {
     private void resetVeloraSearchAvailability() {
         veloraServiceLinkStatus = "";
         veloraSourceFailed = false;
-        veloraOfficialLoading = false;
-        veloraOfficialChecked = false;
-        veloraOfficialFailed = false;
-        veloraOfficialResults.clear();
-    }
-
-    private void addVeloraOfficialCatalog(LinearLayout view) {
-        if (!veloraOfficialLoading && (!veloraOfficialChecked || veloraOfficialFailed)) {
-            addProfileAction(view, "↗", "Cek katalog Apple Music",
-                    "Tautan saja, tanpa audio.",
-                    this::searchVeloraOfficialCatalog);
-        }
-        if (veloraOfficialLoading) {
-            view.addView(emptyCard("Memeriksa katalog resmi Apple Music…"));
-        } else if (veloraOfficialFailed) {
-            view.addView(emptyCard("Katalog Apple Music belum bisa dihubungi. Coba lagi nanti."));
-        } else if (veloraOfficialChecked && veloraOfficialResults.isEmpty()) {
-            view.addView(emptyCard("Belum ada judul yang cocok di katalog Apple Music yang diperiksa."));
-        } else if (!veloraOfficialResults.isEmpty()) {
-            addSection(view, "Ditemukan di katalog resmi", "", null);
-
-            for (MusicTrack track : veloraOfficialResults) {
-                String link = VeloraSearchAvailability.appleStoreUrl(track.sourceUrl, track.id);
-                if (link.isEmpty()) continue;
-                boolean requestedVersion = !MusicSearchRelevance.requestsRemix(searchQuery)
-                        || MusicSearchRelevance.score(searchQuery, track.title, "") >= 0;
-                String artist = veloraSearchArtist(track);
-                String catalogDetail = requestedVersion ? artist
-                        : (artist.isEmpty() ? "" : artist + " · ") + "Versi remix belum cocok";
-                addVeloraCatalogOnlyRow(view, track.title, catalogDetail, link);
-            }
-        }
-    }
-
-    private void addVeloraCatalogOnlyRow(LinearLayout target, String title, String detail, String link) {
-        LinearLayout row = row();
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setMinimumHeight(dp(54));
-        row.setPadding(dp(12), dp(6), dp(5), dp(6));
-        row.setBackground(outlined(PANEL, LINE, 15));
-        LinearLayout meta = column();
-        TextView name = text(title, 13, TEXT, true);
-        name.setMaxLines(1);
-        meta.addView(name);
-        if (!detail.isEmpty()) {
-            TextView byline = text(detail, 10, MUTED, false);
-            byline.setMaxLines(1);
-            meta.addView(byline);
-        }
-        meta.setContentDescription(title + (detail.isEmpty() ? "" : " · " + detail)
-                + " · Belum bisa diputar di Velora");
-        meta.setFocusable(true);
-        meta.setOnClickListener(v -> toast("Belum bisa diputar di Velora."));
-        row.addView(meta, new LinearLayout.LayoutParams(0, dp(48), 1));
-        TextView more = text("⋮", 22, MUTED, true);
-        more.setGravity(Gravity.CENTER);
-        more.setFocusable(true);
-        more.setContentDescription("Opsi katalog: " + title);
-        more.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle(title)
-                .setItems(new String[]{"Buka tautan resmi di luar Velora"}, (dialog, which) -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))); }
-                    catch (android.content.ActivityNotFoundException noBrowser) {
-                        toast("Tidak ada aplikasi untuk membuka tautan resmi.");
-                    }
-                }).setNegativeButton("Batal", null).show());
-        row.addView(more, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-        params.setMargins(0, dp(5), 0, 0);
-        target.addView(row, params);
-    }
-
-    private void searchVeloraOfficialCatalog() {
-        if (searchLoading || veloraOfficialLoading || searchQuery.isEmpty()) return;
-        final int requestedGeneration = searchGeneration;
-        final String requestedQuery = searchQuery;
-        final String core = MusicSearchRelevance.remixCore(requestedQuery);
-        final String catalogQuery = MusicSearchRelevance.requestsRemix(requestedQuery) && !core.isEmpty()
-                ? core : requestedQuery;
-        veloraOfficialLoading = true;
-        veloraOfficialFailed = false;
-        refreshCurrentPagePreservingScroll();
-        searchTasks.add(searchIo.submit(() -> {
-            List<MusicTrack> matching = new ArrayList<>();
-            boolean providerFailed = false;
-            try {
-                for (MusicTrack track : MusicCatalogRepository.searchAppleCatalog(catalogQuery)) {
-                    if (track != null && "apple_catalog".equals(track.source)
-                            && VeloraSearchAvailability.matchesCatalogTitle(requestedQuery, track.title)
-                            && !VeloraSearchAvailability.appleStoreUrl(track.sourceUrl, track.id).isEmpty()) {
-                        matching.add(track);
-                        if (matching.size() == 24) break;
-                    }
-                }
-            } catch (Exception error) {
-                providerFailed = true;
-                Log.w(TAG, "Apple Music metadata lookup unavailable.", error);
-            }
-            matching.sort((left, right) -> Integer.compare(
-                    MusicSearchRelevance.score(requestedQuery, right.title, ""),
-                    MusicSearchRelevance.score(requestedQuery, left.title, "")));
-            final boolean failed = providerFailed;
-            main.post(() -> {
-                if (requestedGeneration != searchGeneration || activityDestroyed
-                        || isFinishing() || isDestroyed()) return;
-                veloraOfficialLoading = false;
-                veloraOfficialChecked = true;
-                veloraOfficialFailed = failed;
-                veloraOfficialResults.clear();
-                veloraOfficialResults.addAll(matching.subList(0, Math.min(4, matching.size())));
-                if ("search".equals(page)) {
-                    if (shouldDeferVeloraSearchRender()) veloraSearchRenderDeferred = true;
-                    else refreshCurrentPagePreservingScroll();
-                }
-            });
-        }));
     }
 
     private boolean shouldDeferVeloraSearchRender() {
@@ -4699,6 +4634,7 @@ public final class MainActivity extends ComponentActivity {
             tracks.removeIf(track -> track == null
                     || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         }
+        if (BuildConfig.VELORA_STANDALONE) tracks.removeIf(track -> !isVeloraAuthorizedSearchAudio(track));
         List<MusicCollection> collections = Collections.emptyList();
         List<MusicTrack> verifiedTracks = verifyServiceLink
                 ? MusicAudioUrlVerifier.filterVerifiedLink(tracks)
@@ -4719,6 +4655,12 @@ public final class MainActivity extends ComponentActivity {
                 for (MusicTrack track : verifiedTracks) {
                     if (track == null) continue;
                     if (!isDisplayableTrack(track)) continue;
+                    if (BuildConfig.VELORA_STANDALONE && !track.artworkUrl.isEmpty()) {
+                        // A recording's audio license does not separately license a remote cover.
+                        track = new MusicTrack(track.id, track.title, track.artist, track.album, "",
+                                track.streamUrl, track.source, track.sourceUrl, track.durationMs,
+                                track.downloadable, track.provider, track.license, track.licenseUrl, track.attribution);
+                    }
                     boolean exists = false;
                     for (MusicTrack current : searchResults) {
                         if (current.key().equals(track.key())) { exists = true; break; }
@@ -5207,7 +5149,8 @@ public final class MainActivity extends ComponentActivity {
         }
         if (miniPlayer == null) return;
         // A discovery-only row or stale previous selection must never masquerade as active playback.
-        boolean show = activeItem != null && currentTrack != null && !"now".equals(page);
+        boolean show = activeItem != null && currentTrack != null && !"now".equals(page)
+                && (!"home".equals(page) || canShowVeloraHomeTrack(currentTrack));
         boolean wasVisible = miniPlayer.getVisibility() == View.VISIBLE;
         miniPlayer.setVisibility(show ? LinearLayout.VISIBLE : LinearLayout.GONE);
         if (show && !wasVisible) animateShellEntrance(miniPlayer, 0L);
@@ -8196,6 +8139,10 @@ public final class MainActivity extends ComponentActivity {
                 loadArtwork(target, track.artworkUrl, generated, requestToken, track);
             }
         } else if (!track.artworkUrl.isEmpty()) {
+            Uri cover = Uri.parse(track.artworkUrl);
+            if (BuildConfig.VELORA_STANDALONE && "search".equals(page)
+                    && !("file".equals(cover.getScheme())
+                         || "content".equals(cover.getScheme()) && isVeloraDeviceContent(cover))) return;
             loadArtwork(target, track.artworkUrl, generated, requestToken, track);
         } else {
             resolveMissingArtwork(target, track, generated, requestToken);
@@ -8204,10 +8151,9 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveMissingArtwork(ImageView target, MusicTrack track,
                                        Bitmap fallback, String requestToken) {
-        if (target == null || track == null || activityDestroyed || artworkIo.isShutdown()) return;
-        if (BuildConfig.VELORA_STANDALONE
-                && (("search".equals(page) && VeloraSearchSource.accepts(searchScope, track.source, track.license))
-                || veloraSelectedSourceQueue.contains(track.key()))) return;
+        // Velora never queries Apple for substitute artwork; a neutral generated cover is already queued.
+        if (BuildConfig.VELORA_STANDALONE || target == null || track == null
+                || activityDestroyed || artworkIo.isShutdown()) return;
         String cached = artworkLookupCache.get(track.key());
         if (cached != null) {
             if (!cached.isEmpty() && !cached.equals(track.artworkUrl)) {
