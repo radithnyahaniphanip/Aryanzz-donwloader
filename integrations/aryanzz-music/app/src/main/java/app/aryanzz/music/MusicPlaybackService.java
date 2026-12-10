@@ -194,7 +194,11 @@ public final class MusicPlaybackService extends MediaSessionService {
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
         audioSessionId = player.getAudioSessionId();
-        mediaSession = new MediaSession.Builder(this, player).build();
+        MediaSession.Builder session = new MediaSession.Builder(this, player);
+        if (BuildConfig.VELORA_STANDALONE) {
+            session.setBitmapLoader(new VeloraMediaCardArtwork(this));
+        }
+        mediaSession = session.build();
     }
 
     @Override
