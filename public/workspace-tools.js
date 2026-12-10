@@ -485,9 +485,9 @@ function build(){
  box.setAttribute("aria-labelledby","aryToolCatalogTitle");
  const heading=el("h3","","Katalog Alat");heading.id="aryToolCatalogTitle";
  const note=el("p","muted ary-directory-catalog-note","Gunakan alat yang siap langsung di Aryanzz. Alat yang belum tersedia tidak membuka situs lain.");
- const search=el("input","field");search.type="search";search.placeholder="Cari alat, misalnya kompres PDF";search.setAttribute("aria-label","Cari di katalog alat");
+ const search=el("input","field");search.type="search";search.placeholder="Cari alat…";search.setAttribute("aria-label","Cari di katalog alat");
  const category=el("select","field");category.setAttribute("aria-label","Kategori katalog");
- ["Semua kategori",...sections.map(([name])=>name)].forEach((name,i)=>{const option=el("option","",name);option.value=i?name:"";category.append(option);});
+ ["Semua",...sections.map(([name])=>name)].forEach((name,i)=>{const option=el("option","",name);option.value=i?name:"";category.append(option);});
  const controls=el("div","ary-catalog-controls");controls.append(search,category);
  const readyOnly=el("input");readyOnly.type="checkbox";readyOnly.checked=true;
  const mode=el("label","ary-catalog-ready","Hanya yang siap");
@@ -698,6 +698,38 @@ const scenes={
   ["path",{d:"M59 47h78M59 61h63m-63 14h39",fill:"none",stroke:"currentColor","stroke-width":6,"stroke-linecap":"round"}],
   ["path",{d:"M146 41v16m-8-8h16M130 70l12 8 12-8",fill:"none",stroke:"#ffd081","stroke-width":3,"stroke-linecap":"round"}]
  ],
+
+ compress:[
+   ["rect",{x:72,y:34,width:56,height:44,rx:8,fill:"currentColor",opacity:".30"}],
+   ["path",{d:"M39 33h22v20m100-20h-22v20M39 79h22V59m100 20h-22V59M43 37l18 16m96-16-18 16M43 75l18-16m96 16-18-16",fill:"none",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ size:[
+   ["rect",{x:46,y:23,width:108,height:66,rx:9,fill:"none",stroke:"currentColor","stroke-dasharray":"5 4","stroke-width":3}],
+   ["rect",{x:60,y:36,width:72,height:45,rx:6,fill:"currentColor",opacity:".28"}],
+   ["path",{d:"m99 63 29-17m-8 1 8-1-3 8M95 69 70 83m6-8-6 8 9-1",fill:"none",stroke:"currentColor","stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ resize:[
+   ["rect",{x:70,y:34,width:62,height:45,rx:6,fill:"currentColor",opacity:".24"}],
+   ["path",{d:"M73 49V35h15m43 14V35h-15M73 64v13h15m43-13v13h-15m-42-29L57 33m-2 10V31h12m62 18 18-17m-1 12V31h-11M75 64 57 79m-2-10v12h12m62-17 18 17m-1-12v13h-11",fill:"none",stroke:"currentColor","stroke-width":3,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ convert:[
+   ["rect",{x:35,y:26,width:51,height:53,rx:6,fill:"currentColor",opacity:".2"}],
+   ["rect",{x:114,y:32,width:51,height:53,rx:6,fill:"currentColor",opacity:".32"}],
+   ["path",{d:"m44 69 12-15 9 8 10-11",fill:"none",stroke:"currentColor","stroke-width":3}],
+   ["path",{d:"M79 42h32m-7-7 7 7-7 7m17 25H88m7 7-7-7 7-7",fill:"none",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ watermark:[
+   ["rect",{x:42,y:26,width:116,height:60,rx:9,fill:"currentColor",opacity:".22"}],
+   ["path",{d:"M48 79 88 51l25 18 14-11 24 21",fill:"none",stroke:"currentColor","stroke-width":3}],
+   ["path",{d:"m74 65 54-19",stroke:"#ffcf9f","stroke-width":7,"stroke-linecap":"round"}],
+   ["circle",{cx:126,cy:41,r:5,fill:"#ffcf9f"}]
+ ],
+ redact:[
+   ["rect",{x:42,y:26,width:116,height:60,rx:9,fill:"currentColor",opacity:".21"}],
+   ["path",{d:"M48 79 83 55l24 17 17-12 26 19",fill:"none",stroke:"currentColor","stroke-width":3}],
+   ["rect",{x:83,y:39,width:39,height:34,rx:6,fill:"currentColor",opacity:".74"}],
+   ["path",{d:"M91 47h23m-23 8h23m-23 8h23m-16-18v20m8-20v20",stroke:"#26394c","stroke-width":2}]
+ ],
  photo:[
   ["rect",{x:39,y:25,width:122,height:68,rx:10,fill:"#16283d"}],
   ["path",{d:"M45 84 83 52l24 20 16-13 33 25z",fill:"currentColor",opacity:".68"}],
@@ -761,6 +793,12 @@ function kindFor(title,category){
  if(/pdf|ocr|tanda tangan/.test(t))return "pdf";
  if(/arsip|zip|rename|file|duplikat/.test(t))return "archive";
  if(/harga|ppn|kalkulator|diskon|konversi satuan|margin|terbilang|hitung/.test(t))return "calc";
+ if(/ukuran gambar dalam kb/.test(t))return "size";
+ if(/kompres gambar/.test(t))return "compress";
+ if(/ubah ukuran/.test(t))return "resize";
+ if(/konversi format gambar/.test(t))return "convert";
+ if(/tanda air gambar/.test(t))return "watermark";
+ if(/sensor|privacy blur/.test(t))return "redact";
  if(/foto|gambar|stiker|warna|svg/.test(t))return "photo";
  if(/\bkata\b|kapitalisasi|subtitle|teks|parafrase/.test(t))return "text";
  return fromCategory[category]||"code";
