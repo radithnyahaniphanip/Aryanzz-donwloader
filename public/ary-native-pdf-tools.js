@@ -1,0 +1,218 @@
+/* Offline Aryanzz PDF page editor. See vendor/ary-native-pdf/README.md. */
+(function (g) {
+  "use strict";
+  const modes = Object.freeze({
+    "gabung-pdf": ["Gabung PDF", "Pilih dua atau lebih PDF, lalu atur urutan berkas."],
+    "pisah-pdf": ["Pisah PDF", "Kosongkan rentang untuk memisahkan setiap halaman. Gunakan titik koma untuk beberapa keluaran."],
+    "ekstrak-halaman": ["Ekstrak halaman", "Misalnya 1,3-5. Urutan yang ditulis menjadi urutan PDF baru."],
+    "susun-halaman": ["Susun ulang halaman", "Tulis seluruh nomor halaman dalam urutan baru, misalnya 3,1,2."],
+    "putar-pdf": ["Putar halaman PDF", "Kosongkan rentang untuk memutar semua halaman."],
+    "hapus-halaman": ["Hapus halaman PDF", "Pilih nomor halaman yang hendak dibuang, misalnya 1,3-5."]
+  });
+  const MiB = 1024 * 1024;
+  const LIMIT = Object.freeze({ fileBytes: 30 * MiB, totalBytes: 45 * MiB, files: 12, pages: 300, outputs: 50, outputBytes: 100 * MiB });
+  let loading;
+  function supports(slug) { return Object.prototype.hasOwnProperty.call(modes, slug); }
+  function pdfLib() {
+    if (g.PDFLib && g.PDFLib.PDFDocument) return Promise.resolve(g.PDFLib);
+    if (loading) return loading;
+    loading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js";
+      script.onload = () => g.PDFLib?.PDFDocument ? resolve(g.PDFLib) : reject(new Error("Mesin PDF tidak ditemukan."));
+      script.onerror = () => { script.remove(); reject(new Error("Mesin PDF belum termuat. Segarkan halaman dan coba lagi.")); };
+      document.head.append(script);
+    }).catch(error => { loading = undefined; throw error; });
+    return loading;
+  }
+  function all(n) { return Array.from({ length: n }, (_, i) => i); }
+  function pageIndices(spec, count) {
+    const selected = [];
+    const seen = new Set();
+    for (const raw of String(spec).trim().split(",")) {
+      const match = /^(\d{1,4})(?:\s*-\s*(\d{1,4}))?$/.exec(raw.trim());
+      if (!match) throw new Error("Gunakan nomor dan rentang halaman, misalnya 1,3-5.");
+      const begin = Number(match[1]), end = Number(match[2] || match[1]);
+      if (begin < 1 || begin > count || end < 1 || end > count) throw new Error("Nomor halaman harus antara 1 dan " + count + ".");
+      const step = begin <= end ? 1 : -1;
+      for (let i = begin; ; i += step) {
+        if (seen.has(i)) throw new Error("Nomor halaman tidak boleh berulang dalam satu PDF.");
+        seen.add(i);
+        selected.push(i - 1);
+        if (i === end) break;
+      }
+    }
+    return selected;
+  }
+  async function process(slug, files, options = {}, provided) {
+    if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
+    const merge = slug === "gabung-pdf";
+    if (!Array.isArray(files) || (merge ? files.length < 2 || files.length > LIMIT.files : files.length !== 1))
+      throw new Error(merge ? "Pilih 2 sampai 12 berkas PDF." : "Pilih satu berkas PDF.");
+    let size = 0;
+    for (const file of files) {
+      if (!file || typeof file.arrayBuffer !== "function" || !Number.isSafeInteger(file.size) || file.size < 1 || file.size > LIMIT.fileBytes)
+        throw new Error("Gunakan PDF yang tidak kosong, maksimal 30 MB per berkas.");
+      size += file.size;
+    }
+    if (size > LIMIT.totalBytes) throw new Error("Total berkas maksimal 45 MB.");
+    const lib = provided || await pdfLib();
+    const docs = [];
+    let totalPages = 0;
+    for (const file of files) {
+      let doc;
+      try {
+        // pdf-lib rejects encrypted PDFs by default; never use ignoreEncryption.
+        doc = await lib.PDFDocument.load(await file.arrayBuffer(), { updateMetadata: false });
+      } catch (error) {
+        if (error?.name === "EncryptedPDFError" || /encrypt/i.test(String(error?.message)))
+          throw new Error("PDF terkunci tidak diproses. Gunakan salinan yang sudah dibuka secara sah.");
+        throw new Error("Berkas bukan PDF yang dapat dibaca atau berkas rusak.");
+      }
+      const count = doc.getPageCount();
+      totalPages += count;
+      if (!count || totalPages > LIMIT.pages) throw new Error("Gunakan PDF yang memiliki halaman, maksimal 300 halaman total.");
+      docs.push(doc);
+    }
+    const source = docs[0], count = source.getPageCount(), spec = String(options.pages || "").trim();
+    const outputs = [];
+    let outputBytes = 0;
+    async function save(doc, name) {
+      const bytes = await doc.save();
+      outputBytes += bytes.length;
+      if (outputBytes > LIMIT.outputBytes) throw new Error("Ukuran keluaran melebihi 100 MB. Pilih rentang atau berkas lebih kecil.");
+      outputs.push({ bytes, name, pageCount: doc.getPageCount() });
+    }
+    async function copy(doc, from, indexes) {
+      for (const p of await doc.copyPages(from, indexes)) doc.addPage(p);
+    }
+    if (merge) {
+      const target = await lib.PDFDocument.create();
+      for (const doc of docs) await copy(target, doc, all(doc.getPageCount()));
+      await save(target, "aryanzz-gabung.pdf");
+    } else if (slug === "pisah-pdf") {
+      const chunks = spec ? spec.split(";").map(raw => pageIndices(raw, count)) : all(count).map(i => [i]);
+      if (chunks.length > LIMIT.outputs) throw new Error("Maksimal 50 PDF keluaran. Gunakan beberapa rentang.");
+      if (chunks.reduce((sum, group) => sum + group.length, 0) > LIMIT.pages) throw new Error("Maksimal 300 halaman keluaran.");
+      for (const [i, indexes] of chunks.entries()) {
+        const target = await lib.PDFDocument.create();
+        await copy(target, source, indexes);
+        await save(target, "aryanzz-bagian-" + (i + 1) + ".pdf");
+      }
+    } else if (slug === "putar-pdf") {
+      const angle = Number(options.angle);
+      if (![90, 180, 270].includes(angle)) throw new Error("Pilih putaran 90°, 180°, atau 270°.");
+      for (const i of spec ? pageIndices(spec, count) : all(count)) {
+        const page = source.getPage(i);
+        page.setRotation(lib.degrees((page.getRotation().angle + angle) % 360));
+      }
+      await save(source, "aryanzz-putar.pdf");
+    } else {
+      const selected = pageIndices(spec, count);
+      if (slug === "susun-halaman" && selected.length !== count) throw new Error("Susunan harus memuat seluruh " + count + " halaman tepat satu kali.");
+      const removed = new Set(selected);
+      const indexes = slug === "hapus-halaman" ? all(count).filter(i => !removed.has(i)) : selected;
+      if (!indexes.length) throw new Error("PDF hasil harus memiliki setidaknya satu halaman.");
+      const target = await lib.PDFDocument.create();
+      await copy(target, source, indexes);
+      await save(target, "aryanzz-" + slug + ".pdf");
+    }
+    return outputs;
+  }
+  function mount(container, slug) {
+    if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
+    const [title, hint] = modes[slug];
+    const merge = slug === "gabung-pdf";
+    const node = (tag, value) => {
+      const el = document.createElement(tag);
+      if (value) el.textContent = value;
+      return el;
+    };
+    const button = label => { const b = node("button", label); b.type = "button"; b.className = "tag"; return b; };
+    const wrap = node("div");
+    wrap.className = "ary-native-pdf";
+    const form = node("form");
+    form.append(node("h4", title), node("p", hint), node("p", "Berkas diproses di perangkat ini, tanpa akun dan tanpa unggah. PDF terkunci tidak diproses."));
+    const fileLabel = node("label", "Berkas PDF");
+    const files = node("input");
+    files.type = "file"; files.accept = "application/pdf,.pdf"; files.className = "field";
+    files.multiple = merge; files.required = true;
+    fileLabel.append(files);
+    const order = node("ol");
+    if (merge) order.setAttribute("aria-label", "Urutan berkas yang akan digabung");
+    let selectedFiles = [];
+    let busy = false;
+    const status = node("p");
+    status.setAttribute("role", "status");
+    const links = node("ul");
+    const urls = [];
+    function clear() { while (urls.length) URL.revokeObjectURL(urls.pop()); links.replaceChildren(); }
+    function showOrder() {
+      order.replaceChildren();
+      if (!merge) return;
+      selectedFiles.forEach((file, i) => {
+        const row = node("li", file.name);
+        for (const [shift, label] of [[-1, "Naik"], [1, "Turun"]]) {
+          const move = button(label);
+          move.disabled = busy || i + shift < 0 || i + shift >= selectedFiles.length;
+          move.setAttribute("aria-label", label + ": " + file.name);
+          move.addEventListener("click", () => {
+            [selectedFiles[i], selectedFiles[i + shift]] = [selectedFiles[i + shift], selectedFiles[i]];
+            clear(); showOrder();
+          });
+          row.append(" ", move);
+        }
+        order.append(row);
+      });
+    }
+    files.addEventListener("change", () => { selectedFiles = Array.from(files.files); clear(); showOrder(); });
+    form.append(fileLabel);
+    if (merge) form.append(order);
+    const pages = node("input");
+    if (!merge) {
+      const rangeLabel = node("label", "Nomor/rentang halaman");
+      pages.className = "field";
+      pages.placeholder = slug === "pisah-pdf" ? "1-3;4-6" : "1,3-5";
+      pages.required = !["pisah-pdf", "putar-pdf"].includes(slug);
+      pages.maxLength = 2400; pages.autocomplete = "off";
+      rangeLabel.append(pages); form.append(rangeLabel);
+    }
+    const angle = node("select");
+    if (slug === "putar-pdf") {
+      const angleLabel = node("label", "Sudut searah jarum jam");
+      angle.className = "field";
+      for (const degrees of [90, 180, 270]) {
+        const opt = node("option", degrees + "°"); opt.value = String(degrees); angle.append(opt);
+      }
+      angleLabel.append(angle); form.append(angleLabel);
+    }
+    const submit = button("Proses PDF"); submit.type = "submit";
+    form.append(submit, status, links);
+    form.addEventListener("submit", async event => {
+      event.preventDefault();
+      if (busy) return;
+      clear(); busy = true; submit.disabled = files.disabled = pages.disabled = angle.disabled = true;
+      showOrder(); status.textContent = "Memproses PDF di perangkat…";
+      try {
+        const results = await process(slug, selectedFiles.slice(), { pages: pages.value, angle: angle.value });
+        if (!wrap.isConnected) return;
+        for (const item of results) {
+          const url = URL.createObjectURL(new Blob([item.bytes], { type: "application/pdf" }));
+          urls.push(url);
+          const a = node("a", "Unduh " + item.name + " (" + item.pageCount + " halaman)");
+          a.href = url; a.download = item.name;
+          const li = node("li"); li.append(a); links.append(li);
+        }
+        status.textContent = "Selesai. " + results.length + " PDF siap diunduh.";
+      } catch (error) { status.textContent = error?.message || "PDF gagal diproses."; }
+      finally { busy = false; submit.disabled = files.disabled = pages.disabled = angle.disabled = false; showOrder(); }
+    });
+    wrap.append(form);
+    container.append(wrap);
+    // Call when leaving the tool to revoke local download handles.
+    return () => { clear(); wrap.remove(); };
+  }
+  const api = Object.freeze({ supports, mount, process, pageIndices });
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else g.ARYNativePDF = api;
+})(globalThis);
