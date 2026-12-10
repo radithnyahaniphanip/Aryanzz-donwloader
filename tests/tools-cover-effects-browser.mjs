@@ -136,6 +136,8 @@ try{
   assert.equal(await form.isVisible(),false);
   assert.equal(await discountButton.getAttribute("aria-expanded"),"false");
   assert.equal(await discount.getAttribute("data-catalog-selected"),"false");
+  await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
+  await category.selectOption("");
   await controls.getByRole("button",{name:"Ruang kerja",exact:true}).tap();
   assert.equal(await gallery.isVisible(),true,"Ruang Kerja stays in the shared native 109-entry cover gallery.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false,"The legacy grid remains hidden in the shared gallery.");
