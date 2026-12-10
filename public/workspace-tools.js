@@ -1002,6 +1002,22 @@ const scenes={
   ["path",{d:"M57 80q29-68 97-43",fill:"none",stroke:"#ffd081","stroke-width":3,"stroke-dasharray":"6 4","stroke-linecap":"round"}],
   ["circle",{cx:57,cy:80,r:5,fill:"#ffd081"}],["circle",{cx:154,cy:37,r:5,fill:"#ffd081"}]
  ],
+ route:[
+  ["circle",{cx:98,cy:55,r:39,fill:"#142c57",stroke:"currentColor","stroke-width":2}],
+  ["path",{d:"M60 55h77m-66-23c14 11 37 11 53 0M71 77c14-11 37-11 53 0m-26-61c-21 24-21 54 0 78 21-24 21-54 0-78",fill:"none",stroke:"currentColor","stroke-width":2,opacity:".50"}],
+  ["path",{d:"M54 68c20 15 31-9 48-7 17 2 18-20 46-21",fill:"none",stroke:"#ffd08c","stroke-width":4,"stroke-linecap":"round"}],
+  ["circle",{cx:54,cy:68,r:5,fill:"#ffa460"}],["circle",{cx:148,cy:40,r:5,fill:"#ffd08c"}]
+ ],
+ transition:[
+  ["rect",{x:45,y:31,width:65,height:48,rx:8,fill:"currentColor",opacity:".35"}],
+  ["rect",{x:92,y:21,width:65,height:48,rx:8,fill:"none",stroke:"currentColor","stroke-width":2}],
+  ["path",{d:"M71 64h60m-11-10 11 10-11 10",fill:"none",stroke:"#ffd08c","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
+ ],
+ alpha:[
+  ["rect",{x:53,y:24,width:94,height:63,rx:8,fill:"#283449",stroke:"currentColor","stroke-width":2}],
+  ["path",{d:"M60 31h26v16H60zm26 16h26v16H86zm26 16h27v17h-27zm0-32h27v16h-27zM60 63h26v17H60z",fill:"currentColor",opacity:".26"}],
+  ["circle",{cx:100,cy:56,r:22,fill:"#e2c8fe",opacity:".62"}]
+ ],
  text:[
   ["rect",{x:43,y:27,width:114,height:66,rx:10,fill:"#302440"}],
   ["path",{d:"m66 74 16-35 16 35m-26-11h20m19-13h25m-25 12h25m-25 12h16",fill:"none",stroke:"currentColor","stroke-width":4,"stroke-linecap":"round","stroke-linejoin":"round"}]
@@ -1056,7 +1072,7 @@ function decorate(tile,title,category,badge){
  cover.setAttribute("aria-hidden","true");
  const svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 200 112");svg.setAttribute("focusable","false");
- for(const [tag,attrs] of scenes[kind]){
+ for(const [tag,attrs] of (scenes[kind]||scenes.code)){
   const shape=document.createElementNS(ns,tag);
   for(const [key,value] of Object.entries(attrs))shape.setAttribute(key,value);
   svg.append(shape);
