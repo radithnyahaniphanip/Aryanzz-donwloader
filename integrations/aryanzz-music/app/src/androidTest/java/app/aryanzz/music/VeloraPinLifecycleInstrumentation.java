@@ -1,6 +1,8 @@
 package app.aryanzz.music;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Application;
 import android.app.Instrumentation;
 import android.content.ComponentName;
 import android.content.Context;
@@ -30,6 +32,7 @@ import java.util.concurrent.FutureTask;
 
 public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
     private static final String FIXTURE_PIN = "4627";
+    private volatile Activity foreground;
 
     @Override public void onCreate(Bundle args) { super.onCreate(args); start(); }
 
@@ -37,6 +40,18 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
         Bundle report = new Bundle();
         try {
             Context context = getTargetContext();
+            ((Application) context.getApplicationContext()).registerActivityLifecycleCallbacks(
+                    new Application.ActivityLifecycleCallbacks() {
+                @Override public void onActivityResumed(Activity activity) { foreground = activity; }
+                @Override public void onActivityStopped(Activity activity) {
+                    if (foreground == activity) foreground = null;
+                }
+                @Override public void onActivityCreated(Activity activity, Bundle state) { }
+                @Override public void onActivityStarted(Activity activity) { }
+                @Override public void onActivityPaused(Activity activity) { }
+                @Override public void onActivitySaveInstanceState(Activity activity, Bundle state) { }
+                @Override public void onActivityDestroyed(Activity activity) { }
+            });
             SharedPreferences prefs = context.getSharedPreferences(MainActivity.PREFS, Context.MODE_PRIVATE);
             MusicPinManager.PinHash fixture = MusicPinManager.create(FIXTURE_PIN);
             check(prefs.edit().putString("app_pin_salt", fixture.salt)
@@ -47,7 +62,8 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
                     .setComponent(new ComponentName(pkg, MainActivity.class.getName()))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             Activity main = startActivitySync(launcher);
-            waitFor(() -> locked(), "cold-start PIN");
+            check(main.getResources().getConfiguration().screenWidthDp == 360, "Need 360dp compact Android");
+            waitFor(() -> foreground == main && locked(), "cold-start PIN");
             enterPin("4628");
             waitFor(() -> locked(), "incorrect PIN cannot unlock");
             unlock();
@@ -70,13 +86,14 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
             clickDescription("Kembali ke beranda");
             clickDescription("Pustaka");
             assertRoute(main, "library");
-            clickText("♫  Podcast RSS   ›");
-            waitFor(() -> visibleWithFocus("Podcast"), "Podcast activity");
+            if (view("Podcast RSS", true) != null) clickDescription("Podcast RSS");
+            else clickText("♫  Podcast RSS   ›");
+            waitFor(() -> foreground instanceof PodcastActivity, "Podcast activity");
             check(!locked(), "Podcast should share visible Velora PIN session");
             homeAndResume(pkg, "Podcast");
             unlock();
             clickDescription("Kembali");
-            waitFor(() -> view("Pustaka", true) != null, "return to library");
+            waitFor(() -> foreground == main && view("Pustaka", true) != null, "return to library");
             check(!locked(), "returning from Podcast must not relock MainActivity");
             clickDescription("Cari");
             assertRoute(main, "search");
@@ -95,15 +112,12 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
 
     private void homeAndResume(String pkg, String top) throws Exception {
         shell("input keyevent KEYCODE_HOME");
-        waitFor(() -> !ui(() -> WindowInspector.getGlobalWindowViews().stream()
-                .anyMatch(View::hasWindowFocus)), "app no longer focused after Home");
-        // Allow onStop to finish before the real launcher-style task resume.
-        SystemClock.sleep(1100);
+        waitFor(() -> foreground == null, "all Velora activity stopped after Home");
         shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER"
                 + " -f 0x10200000 -n " + pkg + "/app.aryanzz.music.MainActivity");
         waitFor(() -> locked(), top + " task reopen PIN");
         if ("Podcast".equals(top)) {
-            check(view("Podcast", false) != null, "launcher did not restore the nested Podcast screen");
+            check(foreground instanceof PodcastActivity, "launcher did not restore the nested Podcast screen");
         }
     }
 
@@ -131,11 +145,14 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
 
     private void enterPin(String pin) throws Exception {
         ui(() -> {
-            View e = find("Masukkan PIN", false, true);
+            AlertDialog active = pinDialog();
+            check(active != null && active.isShowing(), "PIN dialog visible");
+            View e = scan(active.getWindow().getDecorView(), "Masukkan PIN", false, true);
             check(e instanceof EditText, "PIN field");
             ((EditText) e).setText(pin);
-            View b = find("Buka", false, false);
-            check(b != null && b.performClick(), "PIN unlock control");
+            View b = active.getButton(AlertDialog.BUTTON_POSITIVE);
+            check(b instanceof TextView && "Buka".contentEquals(((TextView) b).getText())
+                    && b.performClick(), "PIN unlock control");
             return null;
         });
         waitForIdleSync();
@@ -154,13 +171,24 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
         return file;
     }
 
-    private boolean locked() throws Exception { return visibleWithFocus("Velora terkunci"); }
-    private boolean visibleWithFocus(String label) throws Exception {
+    private boolean locked() throws Exception {
         return ui(() -> {
-            for (View root : WindowInspector.getGlobalWindowViews())
-                if (root.hasWindowFocus() && scan(root, label, false, false) != null) return true;
-            return false;
+            AlertDialog current = pinDialog();
+            return current != null && current.isShowing();
         });
+    }
+
+    // Look at the actual visible secure dialog, not whether an emulator OS window briefly stole focus.
+    private AlertDialog pinDialog() throws Exception {
+        Activity active = foreground;
+        if (active == null) return null;
+        Field prompt = active.getClass().getDeclaredField("veloraPinPrompt");
+        prompt.setAccessible(true);
+        Object gate = prompt.get(active);
+        check(gate != null, "Velora PIN gate was not constructed");
+        Field current = VeloraPinPrompt.class.getDeclaredField("current");
+        current.setAccessible(true);
+        return (AlertDialog) current.get(gate);
     }
     private View view(String label, boolean description) throws Exception {
         return ui(() -> find(label, description, false));
