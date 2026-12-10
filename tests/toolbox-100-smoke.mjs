@@ -55,3 +55,5 @@ assert.ok(sw.includes("/toolbox-100.js?v=__ARYANZZ_VERSION__") && sw.includes("/
 assert.ok(manifest.featureModules.some(x => x.root === "#toolbox100" && x.js.includes("/toolbox-100.js")), "module ownership is recorded");
 assert.ok(!source.includes("fetch("), "100 Tools Lab performs its transformations locally without remote API calls");
 console.log("ARYANZZ 100 Tools Lab smoke test passed: 100 unique tools, ten categories, local operations and integration.");
+
+await import("./avesa-menu-regression.mjs");

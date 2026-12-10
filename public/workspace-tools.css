@@ -381,3 +381,16 @@
   #toolsArea #v1LightTools .v1lt-tool-card,
   #toolsArea #toolbox100 .t100-card{animation:none!important;transition:none!important}
 }
+
+/* Avesa reference directory, visually part of the existing Aryanzz tools workspace. */
+.ary-catalog-panel{padding:1rem;border:1px solid rgba(154,175,205,.25);border-radius:1rem;margin:1rem 0}
+.ary-catalog-panel[hidden]{display:none!important}
+.ary-catalog-panel h3,.ary-catalog-panel h4{margin:.65rem 0}
+.ary-catalog-panel .muted{font-size:.875rem;margin:.45rem 0 .9rem}
+.ary-catalog-controls{display:grid;grid-template-columns:minmax(0,2fr) minmax(9rem,1fr);gap:.65rem}
+.ary-catalog-controls .field{margin:0;min-width:0;width:100%;box-sizing:border-box}
+.ary-catalog-list{list-style:none;padding:0;margin:0 0 .9rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.55rem}
+.ary-catalog-card{padding:.65rem .8rem;min-width:0;border:1px solid rgba(154,175,205,.23);border-radius:.65rem;display:flex;flex-direction:column;gap:.45rem;overflow-wrap:anywhere}
+.ary-catalog-actions{display:flex;align-items:center;gap:.35rem .7rem;flex-wrap:wrap;font-size:.83rem}
+.ary-catalog-actions a{text-decoration:underline;text-underline-offset:2px}
+@media(max-width:540px){.ary-catalog-controls{grid-template-columns:minmax(0,1fr)}}

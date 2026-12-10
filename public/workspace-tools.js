@@ -95,3 +95,117 @@ gridObserver.observe(grid,{childList:true,subtree:true});
 window.ARYANZZToolsWorkspace=Object.freeze({apply,syncBackbar});
 apply();
 })();
+/* Independently rendered index of the public Avesa tool directory.
+   No Avesa scripts, assets, iframes, forms, or authentication are loaded. */
+(()=>{
+"use strict";
+const root=document.getElementById("allTools");
+const grid=root?.querySelector("#toolGrid");
+if(!root||!grid)return;
+const sections=[
+ ["Gambar",[
+  ["hapus-background","Hapus latar gambar"],["kompres-gambar","Kompres gambar"],["kompres-kb","Atur ukuran gambar dalam KB"],["ubah-ukuran","Ubah ukuran gambar"],["upscale-image","Perbesar resolusi"],["konversi-gambar","Konversi format gambar"],["pas-foto","Pas foto siap cetak"],["ganti-background","Ganti latar foto"],["hapus-objek","Hapus objek foto"],["gambar-ke-teks","Ekstrak teks dari foto (OCR)"],["watermark-gambar","Tanda air gambar"],["sensor-gambar","Blur dan sensor foto"],["trace-vektor","Gambar ke vektor"],["svg-ke-xml","Konversi SVG ke XML"],["foto-produk","Foto produk marketplace"]]],
+ ["Video",[
+  ["kompres-video","Kompres video"],["video-ke-mp3","Video ke MP3"],["konversi-video","Konversi format video"],["video-clipper","Potong klip video"],["subtitle-otomatis","Buat subtitle otomatis"],["hapus-bg-video","Hapus latar video"],["video-ke-gif","Video ke GIF"]]],
+ ["PDF",[
+  ["gabung-pdf","Gabung beberapa PDF"],["pisah-pdf","Pisah PDF"],["kompres-pdf","Kompres PDF"],["pdf-ke-word","PDF ke Word"],["word-ke-pdf","Word ke PDF"],["jpg-ke-pdf","Gambar JPG ke PDF"],["pdf-ke-jpg","Halaman PDF ke JPG"],["excel-ke-pdf","Excel ke PDF"],["pdf-ke-excel","Ekstrak tabel PDF ke Excel"],["ppt-ke-pdf","PowerPoint ke PDF"],["pdf-ke-ppt","PDF ke PowerPoint"],["hapus-halaman","Hapus halaman PDF"],["ekstrak-halaman","Ambil halaman PDF"],["susun-halaman","Susun ulang halaman PDF"],["putar-pdf","Putar halaman PDF"],["perbaiki-pdf","Perbaiki PDF rusak"],["ocr-pdf","OCR PDF pindaian"],["pdf-ke-pdfa","PDF ke PDF/A"],["pdf-ke-markdown","PDF ke Markdown"],["nomor-halaman","Nomori halaman PDF"],["tanda-air","Tanda air PDF"],["tanda-tangan","Tanda tangani PDF"],["edit-pdf","Sunting PDF"],["potong-pdf","Potong tepi halaman PDF"],["formulir-pdf","Buat formulir PDF"],["bandingkan-pdf","Bandingkan dua PDF"],["kunci-pdf","Lindungi PDF dengan sandi"],["buka-kunci-pdf","Buka PDF milik sendiri dengan sandi"],["samarkan-pdf","Redaksi data dalam PDF"],["terjemahkan-pdf","Terjemahkan PDF"],["ringkas-pdf","Ringkas isi PDF"]]],
+ ["Sekolah",[
+  ["cover-makalah","Sampul makalah"],["laporan-pkl","Templat laporan PKL"],["template-ppt","Templat presentasi sekolah"],["pengacak-kelompok","Undi kelompok"],["parafrase","Parafrase kalimat"],["bandingkan-teks","Bandingkan dua teks"],["rapikan-teks","Bersihkan spasi dan baris teks"],["lorem-ipsum","Teks contoh Lorem Ipsum"]]],
+ ["Guru",[
+  ["rekap-nilai","Rekap nilai siswa"],["analisis-soal","Analisis butir soal"],["rekap-kehadiran","Rekap kehadiran"],["rubrik","Buat rubrik penilaian"],["papan-skor","Papan skor kuis kelas"]]],
+ ["Serbaguna",[
+  ["qr-code","Buat atau baca kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
+ ["Motion",[
+  ["animasi-teks","Animasi teks"],["animasi","Adegan animasi"],["transisi","Transisi animasi"],["aset-transparan","Efek animasi transparan"],["rute-perjalanan","Animasi rute perjalanan"]]],
+ ["Ebook",[["ebook-flipbook","Ebook Flipbook 3D"]]],
+ ["Khusus",[
+  ["cv","Buat CV"],["surat","Buat surat lamaran"],["lamaran","Lacak lamaran kerja"],["lowongan","Cari lowongan"],["mockup","Mockup produk 3D"],["studio","Atur adegan produk 3D"],["dieline","Buat pola kemasan"]]],
+];
+/* Open the existing menu button, never bypass its routing or membership checks.
+   These are equivalent workspaces, not a promise of feature-for-feature parity. */
+const toolbox='[data-panel="toolbox100"]';
+const toolboxItems=Object.freeze({"penghitung-kata":"word-count","ubah-huruf":"uppercase","rapikan-teks":"trim-lines","lorem-ipsum":"lorem-generator","kalkulator-umur":"age-calculator","konverter-bilangan":"base-converter","angka-romawi":"roman-numeral","kalkulator-diskon":"percentage-calc"});
+const native=Object.freeze({
+ "kompres-gambar":('[data-panel="imageTools"]'),"ubah-ukuran":('[data-panel="imageTools"]'),
+ "konversi-gambar":('[data-panel="imageTools"]'),"sensor-gambar":('[data-v1lt-open="image-blur"]'),
+ "video-ke-mp3":('[data-panel="audioStudio"]'),"video-clipper":('[data-panel="editor"]'),
+ "jpg-ke-pdf":('[data-panel="pdfTools"]'),"qr-code":('[data-panel="qrTools"]'),
+ "pengambil-warna":('[data-v1lt-open="image-palette"]'),"crop-putar":('[data-panel="imageTools"]'),
+ ...Object.fromEntries(Object.keys(toolboxItems).map(slug=>[slug,toolbox]))
+});
+const groupItems=sections.flatMap(([group,items])=>items.map(([slug,title])=>({group,slug,title})));
+const el=(tag,cls,label)=>{const node=document.createElement(tag); if(cls)node.className=cls;if(label)node.textContent=label;return node;};
+const entry=el("button","tool ary-catalog-entry");
+entry.type="button";
+entry.dataset.category="utility";
+entry.setAttribute("aria-controls","aryToolCatalog");
+entry.setAttribute("aria-expanded","false");
+entry.append(el("div","ico","☷"),el("b","","Katalog "+groupItems.length+" Alat"),el("small","","Gambar, video, PDF, sekolah, guru, animasi, dan lainnya."),el("span","v674-tool-category","PADANAN ARYANZZ + AVESA"));
+grid.prepend(entry);
+let region;
+entry.addEventListener("click",()=>{
+ if(!region)region=build();
+ region.hidden=!region.hidden;
+ entry.setAttribute("aria-expanded",String(!region.hidden));
+ if(!region.hidden)region.querySelector("input").focus();
+});
+function build(){
+ const box=el("section","ary-catalog-panel");
+ box.id="aryToolCatalog";box.hidden=true;
+ box.setAttribute("aria-labelledby","aryToolCatalogTitle");
+ const heading=el("h3","","Katalog Alat");heading.id="aryToolCatalogTitle";
+ const note=el("p","muted","Padanan dibuka di Aryanzz. Tautan Avesa membuka situs lain dan mungkin meminta akun Google atau paket PRO.");
+ const search=el("input","field");search.type="search";search.placeholder="Cari alat, misalnya kompres PDF";search.setAttribute("aria-label","Cari di katalog alat");
+ const category=el("select","field");category.setAttribute("aria-label","Kategori katalog");
+ ["Semua kategori",...sections.map(([name])=>name)].forEach((name,i)=>{const option=el("option","",name);option.value=i?name:"";category.append(option);});
+ const controls=el("div","ary-catalog-controls");controls.append(search,category);
+ const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
+ const results=el("div","ary-catalog-results");
+ const close=el("button","tag","Tutup katalog");close.type="button";
+ close.addEventListener("click",()=>{box.hidden=true;entry.setAttribute("aria-expanded","false");entry.focus();});
+ box.append(heading,note,controls,count,results,close);
+ grid.after(box);
+ const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+ function draw(){
+  const terms=normalize(search.value).split(" ").filter(Boolean);
+  const selected=category.value;
+  const matches=groupItems.filter(item=>(!selected||item.group===selected)&&terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term)));
+  const chunk=document.createDocumentFragment();
+  for(const [label] of sections){
+   const items=matches.filter(item=>item.group===label);
+   if(!items.length)continue;
+   const heading=el("h4","",label);
+   const list=el("ul","ary-catalog-list");
+   for(const item of items){
+    const li=el("li","ary-catalog-card");
+    const title=el("strong","",item.title);
+    const actions=el("div","ary-catalog-actions");
+    const selector=native[item.slug];
+    const original=selector?grid.querySelector(selector):null;
+    if(original){
+     const button=el("button","tag","Buka padanan Aryanzz");
+     button.type="button";
+     button.setAttribute("aria-label","Buka padanan Aryanzz: "+item.title);
+     button.addEventListener("click",()=>{
+      original.click();
+      const id=toolboxItems[item.slug];
+      if(id)document.querySelector('#toolbox100 [data-tool-id="'+id+'"]')?.click();
+     });
+     actions.append(button);
+    }
+    const link=el("a","",label==="Khusus"?"Avesa PRO ↗":"Buka Avesa ↗");
+    link.href=item.slug==="ebook-flipbook"?"https://avesastudio.dev/#/ebook":"https://avesastudio.dev/alat/"+encodeURIComponent(item.slug);
+    link.target="_blank";link.rel="noopener noreferrer";
+    link.setAttribute("aria-label","Buka di Avesa Studio: "+item.title+(label==="Khusus"?" (PRO)":""));
+    actions.append(link);
+    li.append(title,actions);list.append(li);
+   }
+   chunk.append(heading,list);
+  }
+  results.replaceChildren(chunk);
+  count.textContent=matches.length?matches.length+" dari "+groupItems.length+" alat":"Tidak ada alat yang cocok.";
+ }
+ search.addEventListener("input",draw);category.addEventListener("change",draw);
+ draw();return box;
+}
+})();
