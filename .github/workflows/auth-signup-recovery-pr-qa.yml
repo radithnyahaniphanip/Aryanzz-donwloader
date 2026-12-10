@@ -1,0 +1,30 @@
+name: Account signup recovery — Android Chromium QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'public/auth-gate.js'
+      - 'public/guest-access.js'
+      - 'src/auth.js'
+      - 'tests/auth-signup-recovery-browser.mjs'
+      - '.github/workflows/auth-signup-recovery-pr-qa.yml'
+permissions:
+  contents: read
+jobs:
+  account-recovery-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned Chromium harness
+        run: |
+          dir="$RUNNER_TEMP/aryanzz-signup-playwright"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Verify signup, recovery and login against isolated D1 data
+        run: node tests/auth-signup-recovery-browser.mjs
