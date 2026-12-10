@@ -107,10 +107,17 @@
   const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
   for(const item of skillCatalog.filter(matches)){
    const enabled=personalState.activeSkills.includes(item.id);
-   entry(list,{...item,icon:"✦"},item.description,enabled?"✓":"＋",()=>{
+   const detail=[item.description,item.manualOnly?"Hanya dipakai saat diminta eksplisit.":""].filter(Boolean).join(" · ");
+   entry(list,{...item,icon:"✦"},detail,enabled?"✓":"＋",()=>{
     const ids=personalState.activeSkills;
     void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
    });
+   if(item.source){
+    const source=document.createElement("a");source.href=item.source;source.target="_blank";source.rel="noopener noreferrer";
+    source.textContent="Sumber GitHub"+(item.sourceLabel?" · "+item.sourceLabel:"");
+    source.className="ary-skill-source";source.style.display="block";source.style.margin="0 0 10px 44px";source.style.fontSize="12px";
+    list.append(source);
+   }
   }
   drawMemory(list,q);
   section(list,"Asisten kustom · pilih satu profil aktif");
