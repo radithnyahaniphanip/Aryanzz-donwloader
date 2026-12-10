@@ -111,7 +111,25 @@ public final class WikimediaSource {
         if (next.expiresAtMs <= System.currentTimeMillis()) return new ArrayList<>();
         String response = get(searchAddress(next.safeQuery) + "&continue=" + encode(SEARCH_CONTINUATION)
                 + "&gsroffset=" + GENERATOR_BATCH_SIZE, false);
-        return limitedCopy(parseTrackPages(response), Math.max(1, Math.min(limit, MAX_CACHED_TRACKS)));
+        return limitedCopy(parseNextTrackPages(response), Math.max(1, Math.min(limit, MAX_CACHED_TRACKS)));
+    }
+
+    static List<MusicTrack> parseNextTrackPages(String body) throws Exception {
+        List<MusicTrack> tracks = parseTrackPages(body);
+        tracks.removeIf(track -> !isCommonsUpload(track.playableUrl()));
+        return tracks;
+    }
+
+    private static boolean isCommonsUpload(String value) {
+        try {
+            URL url = new URL(value);
+            return "https".equalsIgnoreCase(url.getProtocol())
+                    && "upload.wikimedia.org".equalsIgnoreCase(url.getHost())
+                    && url.getUserInfo() == null && (url.getPort() == -1 || url.getPort() == 443)
+                    && url.getPath().startsWith("/wikipedia/commons/");
+        } catch (java.net.MalformedURLException ignored) {
+            return false;
+        }
     }
 
     private static String searchAddress(String safeQuery) throws Exception {
