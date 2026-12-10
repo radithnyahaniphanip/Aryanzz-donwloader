@@ -62,8 +62,12 @@ public final class VeloraPinLifecycleInstrumentation extends Instrumentation {
             Method play = MainActivity.class.getDeclaredMethod("playTrack", MusicTrack.class, List.class);
             play.setAccessible(true);
             ui(() -> { play.invoke(main, song, Collections.singletonList(song)); return null; });
+            assertRoute(main, "now");
+            clickDescription("Kembali ke beranda");
+            assertRoute(main, "home");
             clickDescription("Buka layar sedang diputar");
             assertRoute(main, "now");
+            clickDescription("Kembali ke beranda");
             clickDescription("Pustaka");
             assertRoute(main, "library");
             clickText("♫  Podcast RSS   ›");
