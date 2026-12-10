@@ -113,7 +113,7 @@ const sections=[
  ["Guru",[
   ["rekap-nilai","Rekap nilai siswa"],["analisis-soal","Analisis butir soal"],["rekap-kehadiran","Rekap kehadiran"],["rubrik","Buat rubrik penilaian"],["papan-skor","Papan skor kuis kelas"]]],
  ["Serbaguna",[
-  ["qr-code","Buat atau baca kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
+  ["qr-code","Buat kode QR"],["terbilang","Angka ke terbilang"],["penghitung-kata","Hitung kata dan waktu baca"],["ubah-huruf","Ubah kapitalisasi teks"],["srt-vtt","Konversi subtitle SRT dan VTT"],["thumbnail-youtube","Lihat thumbnail YouTube"],["unduh-tiktok","Unduh banyak video TikTok yang diizinkan"],["cek-hak-cipta","Cek hak cipta lagu"],["voiceover","Narasi suara dari teks"],["undangan-digital","Buat undangan digital"],["kalkulator-kreator","Perkiraan RPM dan CPM YouTube"],["kalkulator-diskon","Hitung diskon dan persen"],["kalkulator-ppn","Kalkulator PPN"],["kalkulator-cicilan","Hitung cicilan dan KPR"],["kalkulator-umur","Hitung umur dan ulang tahun"],["kalkulator-margin","Hitung margin dan laba"],["pengambil-warna","Ambil palet warna foto"],["crop-putar","Potong, putar, dan balik foto"],["gambar-base64","Konversi gambar dan Base64"],["favicon","Buat ikon situs (favicon)"],["konverter-satuan","Konversi satuan"],["konverter-bilangan","Konversi biner, oktal, desimal, dan hex"],["angka-romawi","Konversi angka Romawi"]]],
  ["Motion",[
   ["animasi-teks","Animasi teks"],["animasi","Adegan animasi"],["transisi","Transisi animasi"],["aset-transparan","Efek animasi transparan"],["rute-perjalanan","Animasi rute perjalanan"]]],
  ["Ebook",[["ebook-flipbook","Ebook Flipbook 3D"]]],
@@ -559,6 +559,61 @@ const native=Object.freeze({
 const baselineItems=sections.flatMap(([group,items])=>items.map(([slug,title])=>({group,slug,title})));
 const extraItems=extraTools.map(([slug,title])=>({group:"Serbaguna",slug,title,extra:true}));
 const groupItems=[...baselineItems,...extraItems];
+/* Card descriptions describe the available route, not a parity claim. */
+const cardDetails=Object.freeze({
+ "kompres-gambar":["JPEG|WebP","Kecilkan ukuran file."],
+ "kompres-kb":["Target KB","Atur batas ukuran file."],
+ "ubah-ukuran":["Piksel","Atur lebar dan tinggi gambar."],
+ "konversi-gambar":["3 format","Ubah format gambar."],
+ "watermark-gambar":["Teks","Tambahkan tanda air pada foto."],
+ "sensor-gambar":["Blur","Samarkan bagian foto."],
+ "video-ke-mp3":["Studio audio","Buka pengolahan audio."],
+ "video-clipper":["Studio video","Atur awal dan akhir klip."],
+ "gabung-pdf":["PDF","Satukan beberapa dokumen."],
+ "pisah-pdf":["PDF","Pisahkan dokumen per halaman."],
+ "jpg-ke-pdf":["JPEG|A4","Urutkan foto jadi PDF A4."],
+ "hapus-halaman":["PDF","Buang halaman yang dipilih."],
+ "ekstrak-halaman":["PDF","Simpan halaman pilihan."],
+ "susun-halaman":["PDF","Atur urutan halaman."],
+ "putar-pdf":["PDF","Putar halaman pilihan."],
+ "nomor-halaman":["PDF","Beri nomor pada halaman."],
+ "tanda-air":["PDF|Teks","Tambahkan tanda air teks."],
+ "tanda-tangan":["PNG|JPEG","Tempel gambar tanda tangan."],
+ "potong-pdf":["PDF","Pangkas tepi tanpa redaksi."],
+ "formulir-pdf":["PDF|Isian","Buat kolom dan kotak centang."],
+ "pengacak-kelompok":["Acak","Bagi daftar nama secara acak."],
+ "bandingkan-teks":["Teks","Lihat baris yang berbeda."],
+ "rapikan-teks":["Teks","Bersihkan spasi dan baris."],
+ "lorem-ipsum":["Teks","Buat teks pengisi desain."],
+ "rekap-nilai":["Nilai","Hitung rata-rata dan ketuntasan."],
+ "analisis-soal":["Pilihan ganda","Periksa sebaran jawaban siswa."],
+ "rekap-kehadiran":["Kelas","Ringkas kehadiran siswa."],
+ "papan-skor":["2–8 tim","Ubah dan urungkan skor."],
+ "qr-code":["QR","Buat QR dari teks atau tautan."],
+ "terbilang":["Angka","Eja angka dalam bahasa Indonesia."],
+ "penghitung-kata":["Teks","Hitung kata dan waktu baca."],
+ "ubah-huruf":["Teks","Ubah teks ke huruf besar."],
+ "kalkulator-kreator":["RPM|CPM","Perkirakan pendapatan atau biaya."],
+ "kalkulator-diskon":["Rupiah","Hitung harga setelah diskon."],
+ "kalkulator-ppn":["Persen","Hitung PPN dari tarif masukan."],
+ "kalkulator-cicilan":["Bulanan","Perkirakan angsuran tetap."],
+ "kalkulator-umur":["Tanggal","Hitung umur dari tanggal lahir."],
+ "kalkulator-margin":["Persen","Hitung laba dan margin."],
+ "pengambil-warna":["Palet","Ambil warna utama dari foto."],
+ "crop-putar":["Foto","Potong, putar, atau balik gambar."],
+ "gambar-base64":["Base64","Ubah gambar dan kode Base64."],
+ "favicon":["ICO","Buat ikon kecil untuk situs."],
+ "konverter-satuan":["Satuan","Ubah nilai ke satuan lain."],
+ "konverter-bilangan":["Biner|Hex","Konversi basis bilangan."],
+ "angka-romawi":["Angka","Ubah bilangan ke angka Romawi."],
+ "hitung-karakter":["Teks","Hitung karakter dan kata."],
+ "format-json":["JSON","Format dan validasi JSON."],
+ "base64-teks":["Base64","Konversi teks UTF-8."],
+ "url-encoder":["URL","Enkode atau dekode teks URL."],
+ "generator-slug":["URL","Buat nama pendek untuk URL."],
+ "csv-ke-json":["CSV|JSON","Ubah isi tabel menjadi JSON."],
+ "generator-password":["Lokal","Buat kata sandi acak."]
+});
 const el=(tag,cls,label)=>{const node=document.createElement(tag); if(cls)node.className=cls;if(label)node.textContent=label;return node;};
 const entry=el("button","tool ary-catalog-entry");
 entry.type="button";
@@ -590,12 +645,21 @@ function build(){
  const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
  const stats=el("div","ary-directory-status");stats.append(count,mode);
  const results=el("div","ary-catalog-results");
- const work=el("div","ary-catalog-work");work.hidden=true;
+ const work=el("div","ary-catalog-work");work.hidden=true;work.id="aryDirectoryWork";
  let activeOutput=null, mountedToolCleanup=null, generation=0;
+ let activeSlug="", paintedCards=new Map();
+ function selectTool(slug){
+  activeSlug=slug;
+  for(const [id,{card,button}] of paintedCards){
+   const active=id===slug;
+   card.dataset.catalogSelected=String(active);
+   button.setAttribute("aria-expanded",String(active));
+  }
+ }
  const clearOutput=()=>{if(activeOutput){URL.revokeObjectURL(activeOutput);activeOutput=null;}};
  function hideWork(){
   generation++;clearOutput();if(mountedToolCleanup){mountedToolCleanup();mountedToolCleanup=null;}
-  work.hidden=true;work.replaceChildren();
+  work.hidden=true;work.replaceChildren();selectTool("");
  }
  function openPDF(item){
   const pdf=window.ARYNativePDF;
@@ -725,7 +789,7 @@ function build(){
   const run=el("button","tag","Jalankan alat");run.type="submit";
   const out=el("p");out.setAttribute("role","status");
   const back=el("button","tag","Tutup alat");back.type="button";
-  const closeWork=()=>{work.hidden=true;work.replaceChildren();search.focus();};
+  const closeWork=()=>{hideWork();search.focus();};
   back.addEventListener("click",closeWork);
   form.addEventListener("submit",event=>{
    event.preventDefault();
@@ -744,42 +808,47 @@ function build(){
   const selected=category.value;
   const matches=groupItems.filter(item=>(!readyOnly.checked||isReady(item))&&(!selected||item.group===selected)&&terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term)));
   const list=el("ul","ary-catalog-list");
+  paintedCards=new Map();
   for(const item of matches){
     const li=el("li","ary-catalog-card");
     li.dataset.catalogGroup=item.group;
     if(item.extra)li.dataset.catalogExtra="true";
-    if(isReady(item))li.dataset.catalogReady="true";
+    const ready=isReady(item), detail=ready?cardDetails[item.slug]:null;
+    if(ready)li.dataset.catalogReady="true";
+    if(detail)li.dataset.catalogPills=detail[0];
     const title=el("strong","",item.title);
     const actions=el("div","ary-catalog-actions");
+    const inline=(button,open)=>{
+     paintedCards.set(item.slug,{card:li,button});
+     button.setAttribute("aria-controls",work.id);
+     button.addEventListener("click",()=>{open();if(!work.hidden)selectTool(item.slug);});
+     actions.append(button);
+    };
     const local=localTools[item.slug];
     if(local){
      const button=el("button","tag","Gunakan di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
-     button.addEventListener("click",()=>openLocal(item,local));
-     actions.append(button);
+     inline(button,()=>openLocal(item,local));
     }
     if(item.slug==="papan-skor"){
      const button=el("button","tag","Gunakan di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
-     button.addEventListener("click",()=>openScoreboard(item));
-     actions.append(button);
+     inline(button,()=>openScoreboard(item));
     }
     const image=imageTools[item.slug];
     if(!actions.children.length&&image){
      const button=el("button","tag","Proses di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Proses di Aryanzz: "+item.title);
-     button.addEventListener("click",()=>openImage(item,image));
-     actions.append(button);
+     inline(button,()=>openImage(item,image));
     }
     if(!actions.children.length&&window.ARYNativePDF?.supports(item.slug)){
      const button=el("button","tag","Proses PDF di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
-     button.addEventListener("click",()=>openPDF(item));
-     actions.append(button);
+     inline(button,()=>openPDF(item));
     }
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;
@@ -794,10 +863,12 @@ function build(){
      });
      actions.append(button);
     }
-    if(!isReady(item))actions.append(el("span","ary-catalog-pending","Belum tersedia"));
-    li.append(title,actions);list.append(li);
+    if(!ready)actions.append(el("span","ary-catalog-pending","Belum tersedia"));
+    li.append(title);if(detail)li.append(el("small","ary-catalog-blurb",detail[1]));
+    li.append(actions);list.append(li);
   }
   results.replaceChildren(list);
+  selectTool(activeSlug);
   const ready=baselineItems.filter(isReady).length, extras=extraItems.filter(isReady).length;
   const summary=ready+" dari "+baselineItems.length+" alat siap"+(extras?" · "+extras+" tambahan":"");
   count.textContent=matches.length?(readyOnly.checked&&matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";
@@ -959,7 +1030,10 @@ function kindFor(title,category){
  const t=(title||"").toLowerCase();
  if(/katalog/.test(t))return "catalog";
  if(/avatar|profil|anggota/.test(t))return "avatar";
- if(/animasi teks|transisi/.test(t))return "kinetic";
+ if(/rute perjalanan/.test(t))return "route";
+ if(/transisi/.test(t))return "transition";
+ if(/animasi transparan/.test(t))return "alpha";
+ if(/animasi teks/.test(t))return "kinetic";
  if(/rute|motion|animasi/.test(t))return "motion";
  if(/mp3|narasi|audio|musik|lagu/.test(t))return "audio";
  if(/pdf|ocr|tanda tangan/.test(t))return "pdf";
@@ -988,7 +1062,14 @@ function decorate(tile,title,category,badge){
   svg.append(shape);
  }
  cover.append(svg);
- if(badge){const chip=document.createElement("span");chip.className="ary-cover-chip";chip.textContent=badge;cover.append(chip);}
+ if(badge){
+  const pills=Array.isArray(badge)?badge:[badge];
+  const rail=document.createElement("span");rail.className="ary-cover-chip-rail";
+  for(const label of pills){
+   const chip=document.createElement("span");chip.className="ary-cover-chip";chip.textContent=label;rail.append(chip);
+  }
+  cover.append(rail);
+ }
  tile.classList.add("ary-cover-tile");
  tile.prepend(cover);
 }
@@ -1002,7 +1083,8 @@ function refresh(){
   const category=list.previousElementSibling?.textContent||"";
   for(const tile of list.querySelectorAll(".ary-catalog-card:not(.ary-cover-tile)")){
    const group=tile.dataset.catalogGroup||category;
-   decorate(tile,tile.querySelector("strong")?.textContent,group,group);
+   const pills=tile.dataset.catalogPills?.split("|")||[];
+   decorate(tile,tile.querySelector("strong")?.textContent,group,pills);
   }
  }
 }
