@@ -389,8 +389,10 @@
       say(result.message||"Akun aktif tanpa OTP. Simpan ID ARYANZZ dan password untuk login.");
     }catch(error){
       if(recoverExistingRegistration(error))return;
-      if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm")
-        say(error.code?error.message:"Pendaftaran belum tersambung. Periksa koneksi, lalu coba lagi.",true);
+      if(!gate?.hidden&&gate?.dataset.authStep==="aryRegisterForm"){
+        const category=error.code||"UNKNOWN";
+        say(category==="UNKNOWN"?"Pendaftaran belum tersambung. Periksa koneksi, lalu coba lagi.":"Pendaftaran belum berhasil ("+category+"): "+error.message,true);
+      }
     }finally{registrationPending=false;syncRegistrationMode();}
   }
   async function verifyRegister(event) {
