@@ -404,7 +404,31 @@ function itemAnalysis(rawKey,input){
   "%) · "+Array.from("ABCDE",letter=>letter+": "+counts[letter]).join(" · ")+" · Kosong: "+counts["-"])].join("\n");
 }
 
+
+function estimateInstallment(rawPrincipal,rawRate,rawMonths){
+ const principal=numeric(rawPrincipal), rate=numeric(rawRate), months=numeric(rawMonths);
+ if(!principal)throw Error("Pokok pinjaman harus lebih dari nol.");
+ if(rate>100)throw Error("Bunga tahunan harus antara 0% dan 100%.");
+ if(!Number.isInteger(months)||months<1||months>600)throw Error("Lama cicilan harus 1–600 bulan bulat.");
+ const monthlyRate=rate/1200;
+ const monthly=monthlyRate===0?principal/months:principal/(-Math.expm1(-months*Math.log1p(monthlyRate))/monthlyRate);
+ const total=monthly*months;
+ const interest=Math.max(0,total-principal);
+ return "Perkiraan per bulan: "+rupiahValue(monthly)+"\nTotal bunga: "+rupiahValue(interest)+"\nTotal pembayaran: "+rupiahValue(total);
+}
+function estimateCreator(mode,rawVolume,rawRate){
+ const volume=numeric(rawVolume), rate=numeric(rawRate);
+ if(!Number.isInteger(volume)||volume>1e12)throw Error("Masukkan jumlah bulat sampai satu triliun.");
+ if(rate>1e9)throw Error("Nilai per 1.000 harus paling banyak Rp1 miliar.");
+ if(!["Pendapatan kreator (RPM)","Biaya iklan (CPM)"].includes(mode))throw Error("Pilih RPM atau CPM.");
+ const value=rupiahValue(volume/1000*rate);
+ return mode==="Pendapatan kreator (RPM)"?"Perkiraan pendapatan kreator: "+value:"Perkiraan biaya iklan: "+value+" (bukan pendapatan kreator)";
+}
+
 const localTools=Object.freeze({
+ "kalkulator-cicilan":{fields:[["Pokok pinjaman (rupiah)"],["Bunga nominal tetap per tahun (%)"],["Lama cicilan (bulan)"]],note:"Perkiraan angsuran tetap dengan bunga atas sisa pokok. Tidak termasuk biaya administrasi, asuransi, denda, atau perubahan suku bunga.",run:([p,r,m])=>estimateInstallment(p,r,m)},
+ "kalkulator-kreator":{fields:[["Jenis perkiraan",["Pendapatan kreator (RPM)","Biaya iklan (CPM)"]],["Jumlah tayangan video (RPM) atau tayangan iklan (CPM)"],["RPM atau CPM per 1.000 (rupiah)"]],note:"Isi RPM/CPM dari data milikmu. RPM memperkirakan pendapatan per 1.000 tayangan video; CPM di sini memperkirakan biaya pengiklan per 1.000 tayangan iklan. Bukan jaminan pendapatan.",run:([mode,v,r])=>estimateCreator(mode,v,r)},
+
  "rekap-nilai":{fields:[["Satu siswa per baris: nama atau kode;nilai;nilai (gunakan - jika kosong)",null,"textarea"],["Nilai ketuntasan (0–100)"]],note:"Setiap nilai berbobot sama. Nilai kosong tidak dihitung. Masukan diproses di browser ini tanpa unggahan.",run:([r,m])=>gradeRecap(r,m)},
  "analisis-soal":{fields:[["Kunci jawaban (contoh: A B C)",null,"textarea"],["Satu peserta per baris (contoh: A - C, tanda - berarti kosong)",null,"textarea"]],note:"Masukkan jawaban tanpa nama. Hasil adalah ringkasan kelas ini, bukan penilaian mutu soal.",run:([key,r])=>itemAnalysis(key,r)},
 
