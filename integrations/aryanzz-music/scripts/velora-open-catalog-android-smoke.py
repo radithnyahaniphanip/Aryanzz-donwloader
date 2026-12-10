@@ -44,6 +44,18 @@ elif CASE == "acoustic-shuffle":
     ARTIST = "RiverCO"
     LICENSE = "CC BY-SA 3.0"
     STREAM_ID = "wikimedia_commons:commons-7733334"
+elif CASE == "gundhul":
+    QUERY = "Gundul Gundul Pacul"
+    TITLE = "Gundhul-Gundhul Pacul"
+    ARTIST = "Putri Sari Wahyuningsih Sekar Kinanthi Kidung Wening"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-181568036"
+elif CASE == "cublak":
+    QUERY = "Cublak Cublak Suweng"
+    TITLE = "Cublak-Cublak Suweng"
+    ARTIST = "Kinanthi Nugroho Fandy Aprianto Rohman"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-185455337"
 elif CASE == "link-commons":
     QUERY = "https://commons.wikimedia.org/?curid=133449243"
     TITLE = "Gending Lir-Ilir"
@@ -375,7 +387,7 @@ def exact_licensed_row(node):
 try:
     result, view = find(exact_licensed_row, "exact curated title + artist + license + source", timeout=60)
 except AssertionError:
-    print(adb("logcat", "-d", "-s", "Auralys:V").decode(errors="replace")[-12000:], flush=True)
+    print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V", "VeloraOpenPin:D").decode(errors="replace")[-18000:], flush=True)
     raise
 assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
            and node.get("bounds", "") not in ("", "[0,0][0,0]") for node in view.iter("node")), \
@@ -383,6 +395,13 @@ assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
 if ORDINARY:
     assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track"
     print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
+    if CASE in ("cublak", "gundhul") and os.environ.get("VELORA_QA_EXACT_PLAYBACK_ONLY") == "true":
+        # Current Cari has no legacy filter drawer. Play the verified row in-place.
+        print(adb("logcat", "-d", "-s", "VeloraOpenPin:D").decode(errors="replace")[-1500:], flush=True)
+        adb("logcat", "-c")
+        tap(result)
+        check_playing()
+        raise SystemExit(0)
     if INLINE_FILTER:
         tap(by("content-desc", "Buka filter genre dan remix")[0])
         default_scope, _ = by("content-desc", "Cakupan pencarian: Semua")

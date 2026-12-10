@@ -1,5 +1,7 @@
 package app.aryanzz.music;
 
+import android.util.Log;
+
 import java.net.URI;
 import java.util.Collections;
 import java.util.HashMap;
@@ -18,7 +20,7 @@ final class VeloraOpenRecording {
     static final VeloraOpenRecording SAMBA = new VeloraOpenRecording(
             "Samba par ici", "Rebonnat Mostha", "openverse",
             "87bcf176-a2d4-457e-aba6-a667a113bf29", "https://www.jamendo.com/track/1109748",
-            "https://creativecommons.org/licenses/by-sa/3.0", 0L, "");
+            "https://creativecommons.org/licenses/by-sa/3.0", 0L, "", "");
     static final VeloraOpenRecording GENDING_LIR_ILIR = commons(
             "Gending Lir-Ilir", "Dewinta Sanggar Seni Laras Siwi", 133449243L,
             "https://creativecommons.org/licenses/by-sa/4.0", "29ae77a6ebd90c3fa7d8064ab665b9e0b071c27f");
@@ -26,18 +28,34 @@ final class VeloraOpenRecording {
             "AcousticShuffle", "RiverCO", 7733334L,
             "https://creativecommons.org/licenses/by-sa/3.0", "1fe6a481fbd7835b9bd824352ca7ffe1b612d38f");
 
+    // Commons supplies these exact originals with Javanese ObjectNames and two creator credits.
+    // Keep those source identities distinct from the Latin names used to find them in Velora.
+    static final VeloraOpenRecording GUNDHUL_PACUL = commons(
+            "Gundhul-Gundhul Pacul", "Putri Sari Wahyuningsih Sekar Kinanthi Kidung Wening", 181568036L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "d6b1302407a8ae9dbca10a002d942e5b5945e932",
+            "ꦒꦸꦤ꧀ꦝꦸꦭ꧀ꦒꦸꦤ꧀ꦝꦸꦭ꧀ꦥꦕꦸꦭ꧀");
+    static final VeloraOpenRecording CUBLAK_SUWENG = commons(
+            "Cublak-Cublak Suweng", "Kinanthi Nugroho Fandy Aprianto Rohman", 185455337L,
+            "https://creativecommons.org/licenses/by-sa/4.0", "8aba5a0b39f909da6e45e2e13f89a30f3720deb6",
+            "ꦕꦸꦧ꧀ꦭꦏ꧀ꦕꦸꦧ꧀ꦭꦏ꧀ꦱꦸꦮꦼꦁ");
+
+    private static final VeloraOpenRecording[] RECORDINGS = {
+            GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE,
+            GUNDHUL_PACUL, CUBLAK_SUWENG
+    };
     private static final Map<String, VeloraOpenRecording> INDEX = buildIndex();
 
     final String title;
     private final long commonsPageId;
-    private final String artist, source, id, sourceUrl, licenseUrl, commonsSha1;
+    private final String artist, source, id, sourceUrl, licenseUrl, commonsSha1, sourceTitle;
 
     private VeloraOpenRecording(String title, String artist, String source, String id,
                                String sourceUrl, String licenseUrl, long commonsPageId,
-                               String commonsSha1) {
+                               String commonsSha1, String sourceTitle) {
         this.title = title;
         this.commonsPageId = commonsPageId;
         this.commonsSha1 = commonsSha1;
+        this.sourceTitle = sourceTitle;
         this.artist = artist;
         this.source = source;
         this.id = id;
@@ -51,8 +69,13 @@ final class VeloraOpenRecording {
 
     private static VeloraOpenRecording commons(String title, String artist, long pageId,
                                                String licenseUrl, String sha1) {
+        return commons(title, artist, pageId, licenseUrl, sha1, "");
+    }
+
+    private static VeloraOpenRecording commons(String title, String artist, long pageId,
+                                               String licenseUrl, String sha1, String sourceTitle) {
         return new VeloraOpenRecording(title, artist, "wikimedia_commons", "commons-" + pageId,
-                "https://commons.wikimedia.org/?curid=" + pageId, licenseUrl, pageId, sha1);
+                "https://commons.wikimedia.org/?curid=" + pageId, licenseUrl, pageId, sha1, sourceTitle);
     }
 
     private static Map<String, VeloraOpenRecording> buildIndex() {
@@ -62,6 +85,8 @@ final class VeloraOpenRecording {
         index(entries, SAMBA);
         index(entries, GENDING_LIR_ILIR);
         index(entries, ACOUSTIC_SHUFFLE, "acoustic shuffle");
+        index(entries, GUNDHUL_PACUL, "Gundul-Gundul Pacul", GUNDHUL_PACUL.sourceTitle);
+        index(entries, CUBLAK_SUWENG, CUBLAK_SUWENG.sourceTitle);
         return Collections.unmodifiableMap(entries);
     }
 
@@ -94,9 +119,8 @@ final class VeloraOpenRecording {
     static VeloraOpenRecording forServiceLink(VeloraServiceLink link) {
         if (link == null || link.referenceOnly()) return null;
         if (link.provider == VeloraServiceLink.Provider.COMMONS) {
-            for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
-                    GAMELAN, BAKSA_KEMBANG, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE}) {
-                if (String.valueOf(recording.commonsPageId).equals(link.id)) return recording;
+            for (VeloraOpenRecording recording : RECORDINGS) {
+                if (recording.commonsPageId > 0 && String.valueOf(recording.commonsPageId).equals(link.id)) return recording;
             }
         }
         if (link.provider == VeloraServiceLink.Provider.JAMENDO
@@ -106,8 +130,7 @@ final class VeloraOpenRecording {
     }
 
     static boolean isCuratedTrack(MusicTrack track) {
-        for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
-                GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE}) {
+        for (VeloraOpenRecording recording : RECORDINGS) {
             if (recording.matches(track)) return true;
         }
         return false;
@@ -122,10 +145,29 @@ final class VeloraOpenRecording {
         List<MusicTrack> matched = commonsPageId > 0
                 ? WikimediaSource.findByPageId(commonsPageId, commonsSha1, followRedirects)
                 : OpenverseSource.findById(id, followRedirects);
+        if (!sourceTitle.isEmpty()) Log.d("VeloraOpenPin", "Commons page=" + commonsPageId
+                + " version and open-license parse count=" + matched.size());
         for (MusicTrack t : matched) {
-            if (matches(t)) return Collections.singletonList(t);
+            MusicTrack verified = verifiedDisplayTrack(t);
+            if (verified != null) {
+                if (!sourceTitle.isEmpty()) Log.d("VeloraOpenPin", "Commons page=" + commonsPageId
+                        + " exact recording identity accepted");
+                return Collections.singletonList(verified);
+            }
         }
+        if (!sourceTitle.isEmpty()) Log.d("VeloraOpenPin", "Commons page=" + commonsPageId
+                + " no match before audio probe");
         return Collections.emptyList();
+    }
+
+    // Called only after the provider parser verifies the pinned Commons file version.
+    // Relabel only the exact native title/artist/source, without changing the audio or license.
+    MusicTrack verifiedDisplayTrack(MusicTrack t) {
+        if (!matches(t) || (!sourceTitle.isEmpty() && !sourceTitle.equals(t.title))) return null;
+        if (sourceTitle.isEmpty()) return t;
+        return new MusicTrack(t.id, title, t.artist, t.album, t.artworkUrl, t.streamUrl,
+                t.source, t.sourceUrl, t.durationMs, t.downloadable, t.provider, t.license,
+                t.licenseUrl, t.artist + ". " + t.attribution);
     }
 
     boolean matches(MusicTrack t) {
@@ -135,7 +177,8 @@ final class VeloraOpenRecording {
         String currentLicense = t.licenseUrl.endsWith("/")
                 ? t.licenseUrl.substring(0, t.licenseUrl.length() - 1) : t.licenseUrl;
         return licenseUrl.equals(currentLicense)
-                && MusicSearchRelevance.normalize(title).equals(MusicSearchRelevance.normalize(t.title))
+                && ((!sourceTitle.isEmpty() && sourceTitle.equals(t.title))
+                || MusicSearchRelevance.normalize(title).equals(MusicSearchRelevance.normalize(t.title)))
                 && MusicSearchRelevance.normalize(artist).equals(MusicSearchRelevance.normalize(t.artist));
     }
 
