@@ -15,6 +15,7 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
   + '<label for="shiroMotionPrompt">Ide animasi</label><textarea id="shiroMotionPrompt" maxlength="1200" rows="3" placeholder="Contoh: kubus ungu berputar ke kiri selama 6 detik"></textarea>'
   + '<div class="shiro-motion-row"><label for="shiroMotionMode">Ruang gerak <select id="shiroMotionMode"><option value="2d">2D · bidang datar</option><option value="3d">3D · kedalaman</option><option value="4d">4D · bentuk berubah seiring waktu</option></select></label><button type="button" data-build>Buat pratinjau</button></div>'
   + '<canvas width="480" height="270" role="img" aria-label="Pratinjau pola gerak animasi" hidden></canvas>'
+  + '<label data-duration-row hidden for="shiroMotionDuration">Durasi klip <select id="shiroMotionDuration" aria-describedby="shiroDurationHint"><option value="">Dari ide</option><option value="15">15 detik</option><option value="30">30 detik</option><option value="60">60 detik</option></select><small id="shiroDurationHint">Maks. 60 detik per file. Buat beberapa klip untuk video lebih panjang.</small></label>'
   + '<div class="shiro-motion-row" data-controls hidden><button type="button" data-play>Putar</button><label for="shiroMotionTime">Garis waktu <input id="shiroMotionTime" type="range" min="0" max="6" step=".01" value="0"></label><output for="shiroMotionTime"></output></div>'
   + '<p>Studio ini memakai prompt teks. Video referensi tidak dipilih, diproses, atau dikirim.</p>'
   + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>'
@@ -24,6 +25,7 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
 
 const el = selector => dialog.querySelector(selector);
 const idea = byId("shiroMotionPrompt"), mode = byId("shiroMotionMode"), timeline = byId("shiroMotionTime");
+const durationSelect = byId("shiroMotionDuration"), durationRow = el("[data-duration-row]");
 const status = el("[data-status]"), canvas = el("canvas");
 const controls = el("[data-controls]"), play = el("[data-play]"), time = el("output");
 const ctx = canvas.getContext("2d");
@@ -36,6 +38,8 @@ let stagedPlan = "";
 const planClaims = new WeakSet();
 let recording = null, resultUrl = null;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+const MAX_LOCAL_SECONDS = 60;
+let originalScene = null;
 let scene = null, position = 0, epoch = null, raf = 0, playing = false, returnToChat = false;
 const colors = [
   [/\b(?:pink|merah muda)\b/i, "#ff95d0"],
@@ -46,7 +50,7 @@ const colors = [
 ];
 function plan(text, kind) {
   const seconds = text.match(/\b(\d{1,3})(?:[.,]\d+)?\s*(?:detik|seconds?|secs?)\b/i);
-  const duration = seconds ? Math.max(2, Math.min(20, Number(seconds[1]))) : 6;
+  const duration = seconds ? Math.max(2, Math.min(MAX_LOCAL_SECONDS, Number(seconds[1]))) : 6;
   const color = colors.find(([rule]) => rule.test(text))?.[1] || "#60d9f6";
   const shape = /\b(?:bintang|star)\b/i.test(text) ? "star"
     : /\b(?:kotak|persegi|kubus|cube|square)\b/i.test(text) ? "square" : "circle";
@@ -131,6 +135,21 @@ function horrorHall(ctx, position) {
       const x=side*1.74;
       poly([p(x,1.18,z),p(x,-1.15,z),p(x,-1.15,z+.32),p(x,1.18,z+.32)],"#56384d","#674c62");
     }
+    // World-space seams, boards and damaged plaster slide with the camera.
+    // Skip distant subpixel detail so long mobile recordings keep a small paint budget.
+    if(i<6) {
+      for(const side of [-1,1]) {
+        const x=side*1.738, zg=z+.38;
+        const tone=i%2?"#382737":"#412e41";
+        poly([p(x,-.74,zg),p(x,-.70,zg+.24),p(x,-.39,zg+.95),p(x,-.33,zg+.43)],tone);
+        for(const row of [-.37,.12,.58]) {
+          poly([p(x,row,zg),p(x,row,zg+1.25),p(x,row+.017,zg+1.25),p(x,row+.017,zg)],"#221a2b");
+        }
+      }
+      for(const x of [-.88,0,.88]) {
+        poly([p(x,1.184,z+.07),p(x,1.184,z+1.55),p(x+.023,1.184,z+1.55),p(x+.023,1.184,z+.07)],"#3e3143");
+      }
+    }
     const [lx,ly]=p(0,-1.06,z), beam=175/z;
     const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,beam*.8);
     glow.addColorStop(0,"rgba(225,49,67,"+(.16+Math.sin(t*2.1+i)*.035)+")");
@@ -138,8 +157,18 @@ function horrorHall(ctx, position) {
     ctx.fillStyle=glow;ctx.fillRect(lx-beam,ly-beam,beam*2,beam*2);
     poly([p(-.38,-1.16,z),p(.38,-1.16,z),p(.38,-1.16,z+.24),p(-.38,-1.16,z+.24)],"#d96165");
   }
+  // Simple projected 3D prop geometry: a crate against the moving wall.
+  for(let i=4;i>=0;i--){
+  const crateZ=.57+i*3-((t*.72)%3);
+  if(crateZ<near)continue;
+  const c=(x,y,z)=>p(x,y,z+crateZ);
+  poly([c(1.06,.75,0),c(1.54,.75,0),c(1.54,.75,.43),c(1.06,.75,.43)],"#674951","#8e6269");
+  poly([c(1.06,.75,0),c(1.06,.75,.43),c(1.06,1.19,.43),c(1.06,1.19,0)],"#442e40");
+  poly([c(1.06,.75,0),c(1.54,.75,0),c(1.54,1.19,0),c(1.06,1.19,0)],"#533846","#795364");
+  poly([c(1.08,.8,-.002),c(1.51,1.13,-.002),c(1.51,1.17,-.002),c(1.08,.84,-.002)],"#78535a");
+  }
   // A moving silhouette with alternating stride, independent of the camera.
-  const z=5.1-t*.105, x=.68*Math.sin(t*.92), gait=Math.sin(t*5.1), y=.03*Math.cos(t*10.2);
+  const z=4.6+.55*Math.cos(t*.41), x=.68*Math.sin(t*.92), gait=Math.sin(t*5.1), y=.03*Math.cos(t*10.2);
   const limb=(a,b,width)=>{
     const from=p(...a),to=p(...b);
     ctx.strokeStyle="#0d0911";ctx.lineWidth=width*175/z;ctx.lineCap="round";
@@ -230,7 +259,7 @@ el("[data-build]").addEventListener("click", () => {
   if (!ctx) { status.textContent = "Pratinjau tidak didukung browser ini."; return; }
   const special=horrorIntent(idea.value);
   if(special&&mode.value==="3d"){
-    if(!special.supported){status.textContent="Preset horor menerima 2–20 detik, tanpa suara. Ubah draf atau pilih bentuk lain.";return;}
+    if(!special.supported){status.textContent="Preset horor menerima 2–60 detik, tanpa suara. Ubah draf atau pilih bentuk lain.";return;}
     activateScene(special);
     status.textContent="Lorong horor 3D siap. Kamera maju dan bayangan berjalan. Pratinjau lokal, tanpa suara.";
     return;
@@ -240,7 +269,19 @@ el("[data-build]").addEventListener("click", () => {
     ? "Pola lokal 2D siap. Prompt bisa menetapkan warna, bentuk, gerakan, dan durasi."
     : "Pola lokal " + scene.mode.toUpperCase() + " siap. Pratinjau ruang memakai bentuk kubus.";
 });
-function activateScene(value) {
+durationSelect.addEventListener("change", () => {
+  if (!originalScene) return;
+  const requested = Number(durationSelect.value);
+  if (durationSelect.value && ![15,30,60].includes(requested)) return;
+  activateScene({ ...originalScene, duration:requested || originalScene.duration }, true);
+});
+function activateScene(value, keepDuration = false) {
+  if (!keepDuration) {
+    originalScene = value;
+    durationSelect.value = "";
+    durationSelect.options[0].textContent = "Dari ide (" + value.duration + " detik)";
+  }
+  durationRow.hidden = false;
   endRecording(true); clearExport();
   scene = value;
   canvas.hidden = controls.hidden = exportControls.hidden = false;
@@ -290,7 +331,7 @@ function endRecording(cancelled) {
   cancelAnimationFrame(current.frame);
   if (current.recorder.state !== "inactive") current.recorder.stop();
   current.stream.getTracks().forEach(track => track.stop());
-  recordButton.disabled = mp4Button.disabled = false; cancelRecord.hidden = true;
+  recordButton.disabled = mp4Button.disabled = durationSelect.disabled = false; cancelRecord.hidden = true;
 }
 cancelRecord.addEventListener("click", () => {
   if (!recording) return;
@@ -343,12 +384,12 @@ function startRecording(format) {
   try {
     drawScene(target, snapshot, 0);
     stream = buffer.captureStream(24);
-    const recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:1200000 });
+    const recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:snapshot.duration > 20 ? 850000 : 1200000 });
     const run = { recorder, stream, frame:0, cancelled:false, parts:[], bytes:0, format };
     recording = run;
-    recordButton.disabled = mp4Button.disabled = true; cancelRecord.hidden = false;
+    recordButton.disabled = mp4Button.disabled = durationSelect.disabled = true; cancelRecord.hidden = false;
     cancelRecord.textContent = "Batalkan pembuatan " + format;
-    exportStatus.textContent = "Membuat " + format + " dari pola gerak saja, tanpa suara…";
+    exportStatus.textContent = "Membuat " + format + " · 0 / " + snapshot.duration + " dtk. Jangan tutup tab.";
     recorder.addEventListener("dataavailable", e => {
       if (!e.data.size || run.cancelled) return;
       run.bytes += e.data.size;
@@ -372,7 +413,7 @@ function startRecording(format) {
       const verified = actual === blob.type && await verifyContainer(blob, format).catch(() => false);
       if (run.cancelled || !dialog.open || recording !== run) return;
       recording = null;
-      recordButton.disabled = mp4Button.disabled = false; cancelRecord.hidden = true;
+      recordButton.disabled = mp4Button.disabled = durationSelect.disabled = false; cancelRecord.hidden = true;
       if (!verified) {
         exportStatus.textContent = "Browser tidak membuat " + format + " yang valid." + (format === "MP4" && recordMime("WebM") ? " Pilih WebM." : "");
         return;
@@ -385,10 +426,16 @@ function startRecording(format) {
     });
     const start = performance.now();
     recorder.start(250);
+    let displayedSeconds = 0;
     const render = now => {
       if (recording !== run || run.cancelled) return;
       const elapsed = Math.max(0, (now - start) / 1000);
       drawScene(target, snapshot, Math.min(snapshot.duration, elapsed));
+      const seconds = Math.min(snapshot.duration, Math.floor(elapsed));
+      if (seconds !== displayedSeconds && (seconds % 5 === 0 || seconds === snapshot.duration)) {
+        displayedSeconds = seconds;
+        exportStatus.textContent = "Membuat " + format + " · " + seconds + " / " + snapshot.duration + " dtk. Jangan tutup tab.";
+      }
       if (elapsed >= snapshot.duration) {
         recorder.stop(); // Keep tracks alive until onstop flushes encoded data.
       } else run.frame = requestAnimationFrame(render);
@@ -451,9 +498,10 @@ function horrorIntent(text) {
   const m=text.trim().match(/^(?:(?:tolong|coba|shiro)[ ,:]+)*(?:buat(?:kan)?|bikin(?:kan)?|render|hasilkan)\s+(?:(?:video|klip)\s+)?animasi\s+(?:(?:horror|horor)\s+3\s*d\b|3\s*d\s+(?:horror|horor)\b)([\s\S]*)$/i);
   if(!m)return null;
   const details=m[1].trim();
-  const tail=details.match(/^(?:(?:selama\s+)?(\d+)\s+detik\s*)?(?:(?:tanpa suara|mp4|webm|dong|ya)\s*)?[.!?]?$/i);
+  const tail=details.match(/^(?:(?:(?:selama|durasi)\s+)?(\d+)\s+detik\s*)?(?:(?:tanpa suara|mp4|webm|dong|ya)\s*)?[.!?]?$/i);
   const duration=tail?.[1]?Number(tail[1]):6;
-  return {kind:"3d",supported:Boolean(tail)&&duration>=2&&duration<=20,preset:"horror-hall",duration};
+  const durationInvalid=Boolean(tail)&&(duration<2||duration>MAX_LOCAL_SECONDS);
+  return {kind:"3d",supported:Boolean(tail)&&!durationInvalid,durationInvalid,preset:"horror-hall",duration};
 }
 function localPromptIntent(text) {
   if (typeof text !== "string") return null;
@@ -467,8 +515,8 @@ function localPromptIntent(text) {
   const details = text.trim().slice(request[0].length).trim().toLowerCase();
   if (text.length > 1200) return { kind, supported: false };
   const seconds = [...details.matchAll(/\b(\d+)\s*(?:detik|seconds?|secs?)\b/g)];
-  if (seconds.length > 1 || seconds.some(m => Number(m[1]) < 2 || Number(m[1]) > 20))
-    return { kind, supported: false };
+  if (seconds.length > 1 || seconds.some(m => Number(m[1]) < 2 || Number(m[1]) > MAX_LOCAL_SECONDS))
+    return { kind, supported: false, durationInvalid:true };
   const remaining = details
     .replace(/\b(?:tanpa suara|tanpa audio|no audio|without audio|merah muda)\b/g, "")
     .replace(/\b16\s*:\s*9\b/g, "")
@@ -476,7 +524,7 @@ function localPromptIntent(text) {
   // Unrecognized subjects, portrait, sound, scene instructions, etc. must
   // not silently turn into a default shape or fall through to paid video.
   const tokens = remaining.replace(/[.,!?;:]+/g, " ").trim().split(/\s+/).filter(Boolean);
-  const safe = /^(?:dong|ya|please|sederhana|simple|lokal|local|selama|for|dengan|with|bentuk|shape|warna|color|colour|gerak|ke|to|the|a|mp4|webm|silent|senyap|landscape|horizontal|bulat|lingkaran|circle|bintang|star|kotak|persegi|kubus|cube|square|pink|ungu|purple|violet|biru|blue|merah|red|hijau|green|kuning|yellow|emas|gold|oranye|jingga|orange|berputar|putar|rotate|turn|lompat|pantul|bounce|jump|geser|meluncur|slide|kiri|left|kanan|right)$/;
+  const safe = /^(?:dong|ya|please|sederhana|simple|lokal|local|selama|durasi|for|dengan|with|bentuk|shape|warna|color|colour|gerak|ke|to|the|a|mp4|webm|silent|senyap|landscape|horizontal|bulat|lingkaran|circle|bintang|star|kotak|persegi|kubus|cube|square|pink|ungu|purple|violet|biru|blue|merah|red|hijau|green|kuning|yellow|emas|gold|oranye|jingga|orange|berputar|putar|rotate|turn|lompat|pantul|bounce|jump|geser|meluncur|slide|kiri|left|kanan|right)$/;
   const supported = !/\d[.,]\d/.test(details) && !tokens.some(t => !safe.test(t)) &&
     (kind === "2d" || !tokens.some(t => /^(?:bulat|lingkaran|circle|bintang|star)$/.test(t)));
   return { kind, supported };
