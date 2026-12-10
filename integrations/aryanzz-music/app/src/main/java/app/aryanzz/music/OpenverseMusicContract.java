@@ -24,6 +24,18 @@ final class OpenverseMusicContract {
                 + "|publicdomain/(?:zero|mark)/1[.]0)(?:/.*)?") ? url : "";
     }
 
+    /** Funkwhale API v2 returns license identifiers, not necessarily full URLs. */
+    static String funkwhaleTrackLicenseUrl(String raw) {
+        String url = reusableLicenseUrl(raw);
+        if (!url.isEmpty() || raw == null) return url;
+        String id = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        if ("cc0-1.0".equals(id)) return "https://creativecommons.org/publicdomain/zero/1.0/";
+        java.util.regex.Matcher grant = java.util.regex.Pattern
+                .compile("cc-(by|by-sa)-([1-4][.]0|2[.]5)").matcher(id);
+        return grant.matches() ? "https://creativecommons.org/licenses/" + grant.group(1)
+                + "/" + grant.group(2) + "/" : "";
+    }
+
     /** Openverse audio duration is already milliseconds, unlike Audius. */
     static long durationMs(double providerDuration) {
         if (!Double.isFinite(providerDuration) || providerDuration < 0 || providerDuration >= Long.MAX_VALUE) return 0L;

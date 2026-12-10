@@ -108,10 +108,11 @@ public final class FunkwhaleSource {
                 ? Math.max(0L, (long) (durationSeconds * 1000.0)) : 0L;
         String license = item.optString("license", "");
         JSONObject trackLicense = item.optJSONObject("license");
-        String explicitTrackLicense = OpenverseMusicContract.reusableLicenseUrl(trackLicense == null
+        String explicitTrackLicense = OpenverseMusicContract.funkwhaleTrackLicenseUrl(trackLicense == null
                 ? license : firstNonEmpty(trackLicense.optString("url", ""),
-                        trackLicense.optString("reference", "")));
-        if (BuildConfig.VELORA_STANDALONE && explicitTrackLicense.isEmpty()) return null;
+                        trackLicense.optString("reference", ""), trackLicense.optString("id", "")));
+        if (BuildConfig.VELORA_STANDALONE && (explicitTrackLicense.isEmpty()
+                || !"music".equalsIgnoreCase(item.optString("content_category", "")))) return null;
         if (license.isEmpty() && album != null) license = album.optString("license", "");
         String sourceUrl = PUBLIC_INSTANCE + "/library/tracks/" + id;
 

@@ -64,6 +64,18 @@ public final class OpenverseSourceTest {
         assertEquals("Public Domain 1.0", result.get(4).license);
     }
     @org.junit.Test
+    public void recognizesOnlyFunkwhaleTrackLicenseIdentifiersThatPermitReuse() {
+        assertEquals("https://creativecommons.org/publicdomain/zero/1.0/",
+                OpenverseMusicContract.funkwhaleTrackLicenseUrl("cc0-1.0"));
+        assertEquals("https://creativecommons.org/licenses/by-sa/4.0/",
+                OpenverseMusicContract.funkwhaleTrackLicenseUrl("cc-by-sa-4.0"));
+        for (String unsupported : new String[]{null, "", "cc-by-nc-4.0", "cc-by-nd-4.0",
+                "unknown", "all-rights-reserved"}) {
+            assertEquals("", OpenverseMusicContract.funkwhaleTrackLicenseUrl(unsupported));
+        }
+    }
+
+    @org.junit.Test
     public void requiresExplicitReusableTrackLicense() {
         assertEquals("https://creativecommons.org/licenses/by-sa/4.0/",
                 OpenverseMusicContract.reusableLicenseUrl("http://creativecommons.org/licenses/by-sa/4.0/"));
