@@ -51,21 +51,27 @@ try{
    assert.ok(r.width>=44&&r.height>=44,width+" touch targets are at least 44px");
    assert.ok(r.left>=dimensions.head.left&&r.right<=dimensions.head.right,width+" control stays in header");
   }
-  await page.locator("#aryAiToolsToggle").tap();
+  await page.locator("#aryAiComposerPlus").tap();
+  await page.locator("#aryAiPlusPlugin").tap();
   await page.getByRole("button",{name:"Skills",exact:true}).first().tap();
   const rows=page.locator("[data-builtin-skill]");
   await rows.nth(6).waitFor({state:"visible"});
   assert.equal(await rows.count(),7);
   assert.equal(await page.locator(".ary-skill-source").count(),0);
   assert.equal(await page.getByText(/Isi perintah/).count(),0);
-  await rows.nth(0).tap();
-  await page.locator('[data-builtin-skill="fixture_0"][aria-pressed="true"]').waitFor();
-  assert.deepEqual(state.activeSkills,["fixture_0"]);
-  await rows.nth(0).focus();
-  await page.keyboard.press("Enter");
-  await page.locator('[data-builtin-skill="fixture_0"][aria-pressed="false"]').waitFor();
-  assert.deepEqual(state.activeSkills,[]);
-  assert.equal(writes,2);
+  for(let index=0;index<7;index++){
+   const id="fixture_"+index;
+   await rows.nth(index).tap();
+   await page.locator('[data-builtin-skill="'+id+'"][aria-pressed="true"]').waitFor();
+   assert.deepEqual(state.activeSkills,[id]);
+   if(index===0){
+    await rows.nth(index).focus();
+    await page.keyboard.press("Enter");
+   }else await rows.nth(index).tap();
+   await page.locator('[data-builtin-skill="'+id+'"][aria-pressed="false"]').waitFor();
+   assert.deepEqual(state.activeSkills,[]);
+  }
+  assert.equal(writes,14);
   await page.locator("#aryAiToolsClose").tap();
   await page.locator("#aryAiComposerPlus").tap();
   await page.locator("#aryAiPlusThink").tap();
