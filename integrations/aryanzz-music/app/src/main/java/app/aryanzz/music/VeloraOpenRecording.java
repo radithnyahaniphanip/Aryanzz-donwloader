@@ -39,9 +39,13 @@ final class VeloraOpenRecording {
             "https://creativecommons.org/licenses/by-sa/4.0", "8aba5a0b39f909da6e45e2e13f89a30f3720deb6",
             "ꦕꦸꦧ꧀ꦭꦏ꧀ꦕꦸꦧ꧀ꦭꦏ꧀ꦱꦸꦮꦼꦁ");
 
+    static final VeloraOpenRecording AULD_LANG_SYNE_1910 = commons(
+            VeloraLicensedLyrics.TITLE, VeloraLicensedLyrics.ARTIST, VeloraLicensedLyrics.PAGE_ID,
+            VeloraLicensedLyrics.LICENSE, VeloraLicensedLyrics.SHA1);
+
     private static final VeloraOpenRecording[] RECORDINGS = {
             GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE,
-            GUNDHUL_PACUL, CUBLAK_SUWENG
+            GUNDHUL_PACUL, CUBLAK_SUWENG, AULD_LANG_SYNE_1910
     };
     private static final Map<String, VeloraOpenRecording> INDEX = buildIndex();
 
@@ -87,6 +91,7 @@ final class VeloraOpenRecording {
         index(entries, ACOUSTIC_SHUFFLE, "acoustic shuffle");
         index(entries, GUNDHUL_PACUL, "Gundul-Gundul Pacul", GUNDHUL_PACUL.sourceTitle);
         index(entries, CUBLAK_SUWENG, CUBLAK_SUWENG.sourceTitle);
+        index(entries, AULD_LANG_SYNE_1910, "Auld Lang Syne 1910", "Frank C Stanley Auld Lang Syne");
         return Collections.unmodifiableMap(entries);
     }
 

@@ -125,6 +125,15 @@ public final class WikimediaSource {
             if (metadata == null) continue;
             String licenseName = metadataValue(metadata, "LicenseShortName");
             String licenseUrl = secureUrl(metadataValue(metadata, "LicenseUrl"));
+            // Commons' template gives this exact public-domain recording no LicenseUrl in imageinfo.
+            // Require its original file identity and explicit published CC-PD-Mark metadata instead.
+            boolean pinnedPublicDomain = page.optLong("pageid") == VeloraLicensedLyrics.PAGE_ID
+                    && VeloraLicensedLyrics.SHA1.equals(expectedSha1)
+                    && VeloraLicensedLyrics.AUDIO.equals(mediaUrl)
+                    && "pd".equals(metadataValue(metadata, "License"))
+                    && "Public domain".equals(licenseName)
+                    && metadataValue(metadata, "Categories").matches("(^|.*\\|)CC-PD-Mark(\\|.*|$)");
+            if (pinnedPublicDomain) licenseUrl = VeloraLicensedLyrics.LICENSE;
             if (!isOpenLicense(licenseUrl, licenseName)) continue;
 
             String pageTitle = cleanText(page.optString("title", ""));
@@ -132,7 +141,7 @@ public final class WikimediaSource {
             if (title.isEmpty()) title = pageTitle.replaceFirst("(?i)^File:", "").trim();
             if (title.isEmpty()) continue;
 
-            String artist = metadataValue(metadata, "Artist");
+            String artist = pinnedPublicDomain ? VeloraLicensedLyrics.ARTIST : metadataValue(metadata, "Artist");
             if (artist.isEmpty()) artist = metadataValue(metadata, "Credit");
             if (artist.isEmpty()) artist = "Kontributor Wikimedia Commons";
 
@@ -152,7 +161,7 @@ public final class WikimediaSource {
                     mediaUrl,
                     "wikimedia_commons",
                     sourceUrl,
-                    0L,
+                    pinnedPublicDomain ? VeloraLicensedLyrics.DURATION_MS : 0L,
                     true,
                     "Wikimedia Commons",
                     licenseName.isEmpty() ? "Creative Commons / Public Domain" : licenseName,
