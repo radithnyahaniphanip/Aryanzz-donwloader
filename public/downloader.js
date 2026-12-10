@@ -1697,7 +1697,7 @@ function socialNetworkPlan(selected=0){
     if(bar)bar.style.width="0%";
     if(track){track.removeAttribute("aria-valuenow");track.hidden=true;}
     progressText.dataset.downloadHandoff="native";
-    const videoResult=progressText.closest("[data-download-result-mode]")?.dataset.downloadResultMode==="video";
+    const videoResult=progressText.closest?.("[data-download-result-mode]")?.dataset.downloadResultMode==="video";
     progressText.textContent=videoResult?"Diserahkan ke Chrome":"Diserahkan ke Chrome · "+filename;
     const size=Number(options.size)||0;
     const sizeLabel=size?(options.exact===false?"Perkiraan ukuran: ±":"Ukuran file terdeteksi: ")+formatDownloadSize(size)+" · ":"Ukuran total belum diberikan provider · ";
