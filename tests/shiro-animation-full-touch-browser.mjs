@@ -179,6 +179,29 @@ try {
   await activate(dialog.getByRole("button",{name:"Tutup Studio Animasi"}),"close direct local result");
   await dialog.waitFor({state:"hidden"});
 
+  for(const unsupported of [
+   "buatkan animasi 2D 9:16 selama 6 detik, harimau berlari dari banjir",
+   "buatkan animasi 2D dengan karakter dan suara hujan",
+   "buatkan animasi 2D kucing lari"
+  ]){
+   await composer.fill(unsupported);
+   assert.match(await p.locator("#aryAiCost").textContent(),/periksa detail/);
+   await send();
+   await p.locator("#aryAiStatus").filter({hasText:/Draf belum dikirim/}).waitFor({state:"visible"});
+   assert.equal(await composer.inputValue(),unsupported);
+   assert.equal(await dialog.isVisible(),false);
+   assert.equal(await p.locator("#aryAiMessages").getByText(unsupported,{exact:true}).count(),0);
+   assert.deepEqual(writes,[]);
+   assert.equal(traffic.length,0);
+  }
+  await composer.fill("buatkan animasi 2D: bintang biru meluncur ke kiri selama 6 detik");
+  await send();
+  await dialog.waitFor();
+  assert.equal(await dialog.getByRole("slider").getAttribute("max"),"6");
+  await activate(dialog.getByRole("button",{name:"Tutup Studio Animasi"}),"close explicit shape preview");
+  await dialog.waitFor({state:"hidden"});
+  console.log("PASS unsupported animation briefs retain original draft and do not open renderer or charge; simple explicit shape still renders.");
+
   await stage("4D Klip pertama");
   assert.equal(traffic.length,0);
   await form.evaluate(node => node.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true})));
