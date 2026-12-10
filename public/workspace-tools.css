@@ -640,7 +640,8 @@
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
 }
 #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile[data-catalog-selected="true"]{
-  border-color:#ffad63;outline:1px solid #ffad63;outline-offset:0;background:#262237;
+  border-color:#ffad63!important;outline:1px solid #ffad63!important;outline-offset:0!important;
+  box-shadow:0 0 0 1px rgba(255,173,99,.22)!important;background:#262237;
 }
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=route]{--cover-a:#3b5687;--cover-b:#12223d;--cover-ink:#b4d7fc}
 #toolsArea #allTools .ary-tool-cover[data-cover-kind=transition]{--cover-a:#4c4275;--cover-b:#1e223b;--cover-ink:#c9bcff}
