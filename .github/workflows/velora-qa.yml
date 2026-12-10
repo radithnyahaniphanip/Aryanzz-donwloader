@@ -1286,3 +1286,34 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  bounded-live-playable-pages:
+    if: github.head_ref == 'feat/velora-bounded-provider-pages-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    needs: standalone-apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VELORA_OPEN_QA_CASE: funkwhale-page2
+      VELORA_QA_ORDINARY_EXACT: 'true'
+      VELORA_QA_INLINE_FILTER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: velora-test-apk
+          path: velora-artifact
+      - run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify normal Cari, distinct second-page remix and exact native audio
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
