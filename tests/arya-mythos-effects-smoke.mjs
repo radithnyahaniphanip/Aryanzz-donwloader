@@ -27,7 +27,7 @@ console.log("PASS: Mythos/Legends visual layer, reduced-effects toggle, safe PWA
 
 function checkMotionSettings({systemReduced=false, initial={}}={}){
   const events={}, mediaEvents={}, winEvents={}, store=new Map(Object.entries(initial));
-  const nodes={};
+  const nodes={},dispatched=[];
   function node(tag){
     const el={tag,nodeType:1,dataset:{},attrs:{},handlers:{},children:[],classList:{toggle(){}},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,fn){this.handlers[k]=fn},append(...kids){this.children.push(...kids)},after(child){this.children.push(child)}};
     Object.defineProperty(el,"id",{get(){return this._id},set(id){this._id=id;nodes[id]=this}});
@@ -38,9 +38,9 @@ function checkMotionSettings({systemReduced=false, initial={}}={}){
   const switchNode=node("input");switchNode.id="aryMotionToggle";
   const label=node("span");label.id="aryMotionState";
   const media={matches:systemReduced,addEventListener(n,fn){mediaEvents[n]=fn}};
-  const context={window:{matchMedia:()=>media,addEventListener(n,fn){winEvents[n]=fn}},document:{readyState:"complete",documentElement:root,body,getElementById:id=>nodes[id],createElement:node,addEventListener(n,fn){events[n]=fn}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
+  const context={Event:class {constructor(type){this.type=type}},window:{matchMedia:()=>media,addEventListener(n,fn){winEvents[n]=fn},dispatchEvent(event){dispatched.push(event.type);return true}},document:{readyState:"complete",documentElement:root,body,getElementById:id=>nodes[id],createElement:node,addEventListener(n,fn){events[n]=fn}},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
   runInNewContext(effects,context);
-  return {root,body,switchNode,label,store,events,media,mediaEvents,winEvents,nodes};
+  return {root,body,switchNode,label,store,events,media,mediaEvents,winEvents,nodes,dispatched};
 }
 const moving=checkMotionSettings({initial:{"aryanzz.motion.enabled.v3":"0"}});
 assert.equal(moving.root.dataset.aryaEffects,"reduced");
@@ -48,6 +48,7 @@ assert.equal(moving.body.dataset.motion,"off");
 moving.nodes.aryaEffectsToggle.handlers.click();
 assert.equal(moving.root.dataset.aryaEffects,"full");
 assert.equal(moving.body.dataset.motion,"on");
+assert.equal(moving.dispatched.at(-1),"aryanzz:visual-effects-changed");
 assert.equal(moving.switchNode.checked,true);
 assert.equal(moving.store.get("aryanzz.motion.enabled.v3"),"1");
 moving.switchNode.checked=false;
