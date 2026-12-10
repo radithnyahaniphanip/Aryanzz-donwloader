@@ -81,12 +81,13 @@ try{
   assert.equal(await routeReady.getByRole("button").count(),1);
   assert.match(await routeReady.innerText(),/Peta skematis/);
   assert.doesNotMatch(await routeReady.locator(".ary-cover-chip").allTextContents().then(x=>x.join(" ")),/Satelit|MP4/);
-  await gallerySearch.fill("Transisi animasi");
+  await gallerySearch.fill("transisi");
+  assert.equal(await gallerySearch.inputValue(),"transisi");
   assert.equal(await gallery.locator(".ary-catalog-card").count(),0);
   await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).uncheck();
   const routePlan=gallery.locator(".ary-catalog-card");
-  assert.equal(await routePlan.count(),1);
   await routePlan.locator(".ary-tool-cover[data-cover-kind='transition']").waitFor({state:"visible"});
+  assert.equal(await routePlan.count(),1);
   assert.equal(await routePlan.getByRole("button").count(),0);
   assert.equal(await routePlan.locator(".ary-cover-chip").count(),0,"No capabilities promised for an unimplemented transition tool");
   assert.match(await routePlan.innerText(),/Belum tersedia/);
