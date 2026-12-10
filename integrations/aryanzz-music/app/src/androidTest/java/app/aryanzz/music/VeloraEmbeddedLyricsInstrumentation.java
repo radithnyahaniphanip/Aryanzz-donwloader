@@ -11,6 +11,11 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.inspector.WindowInspector;
 import android.widget.TextView;
+import android.widget.EditText;
+import android.widget.ImageView;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.BitmapDrawable;
 import android.widget.ListView;
 import androidx.media3.session.MediaController;
 import java.io.ByteArrayOutputStream;
@@ -43,6 +48,11 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
             field.setAccessible(true); manual.setAccessible(true); request.setAccessible(true);
             MediaController controller = await(() -> onUi(() ->
                     (MediaController) field.get(activity)), 20_000, "Media3");
+            onUi(() -> {
+                ensure(text("Mulai dengarkan") != null, "Fresh anonymous Home not loaded");
+                assertHomeDemosAbsent();
+                return null;
+            });
             Method play = MainActivity.class.getDeclaredMethod("playTrack", MusicTrack.class, List.class);
             play.setAccessible(true);
             File input = new File(getTargetContext().getFilesDir(), "lyrics-untagged.mp3");
@@ -156,14 +166,179 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                         "Expected compact 360dp Android device");
                 return null;
             });
+            verifyPlayableOnlyBrowse(activity, play, controller, libraryField, input);
             report.putString("stream", "PASS embedded local lyrics: real SYLT cues at " + first + "/" + second
                     + " ms; imported sidecar outranked tags; USLT stayed plain; local miss stayed offline\n"
-                    + "PASS local artist entry: UI browse preserved paused position and queue, excludes remote/cloud/other artist, local Media3 played at 360dp\n");
+                    + "PASS local artist entry: UI browse preserved paused position and queue, excludes remote/cloud/other artist, local Media3 played at 360dp\n"
+                    + "PASS playable-only Velora search: clean cold and seeded Home, no Apple fallback, licensed-or-empty title policy, real permitted and neutral cover and local Media3 playback\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable failure) {
             report.putString("stream", "FAIL embedded local lyrics: " + android.util.Log.getStackTraceString(failure));
             finish(Activity.RESULT_CANCELED, report);
         }
+    }
+
+    private void verifyPlayableOnlyBrowse(Activity activity, Method play,
+                                          MediaController controller, Field libraryField, File input) throws Exception {
+        String sound = Uri.fromFile(input).toString();
+        File art = new File(getTargetContext().getFilesDir(), "test-owned-cover.png");
+        Bitmap cover = Bitmap.createBitmap(16, 16, Bitmap.Config.ARGB_8888);
+        cover.eraseColor(Color.MAGENTA);
+        try (FileOutputStream output = new FileOutputStream(art)) {
+            ensure(cover.compress(Bitmap.CompressFormat.PNG, 100, output), "Synthetic local cover did not encode");
+        } finally { cover.recycle(); }
+        MusicTrack gamelan = new MusicTrack("fixture-home-a", "Gamelan angka 1 Kraton Ngayogyakarta",
+                "Fixture credit", "", "", sound, "local", "", 8_000, false);
+        MusicTrack samba = new MusicTrack("fixture-home-b", "Samba par ici", "Fixture credit",
+                "", "", sound, "offline", "", 8_000, false);
+        MusicTrack owned = new MusicTrack("fixture-direct-owned", "Velora Zinnia Fixture", "DJ Fixture credit",
+                "", Uri.fromFile(art).toString(), sound, "local", "", 8_000, false);
+        MusicTrack blank = new MusicTrack("fixture-direct-blank", "Velora Zinnia Fixture", "Kredit lain",
+                "", "", sound, "local", "", 8_000, false);
+        Method eligible = MainActivity.class.getDeclaredMethod("isVeloraAuthorizedSearchAudio", MusicTrack.class);
+        eligible.setAccessible(true);
+        MusicTrack metadata = new MusicTrack("metadata-only", "DJ Tabola Bale", "Fixture artist", "",
+                "", "", "apple_catalog", "https://music.apple.com/id/song/test/123", 0L, false);
+        MusicTrack preview = new MusicTrack("preview", "DJ Tabola Bale", "Fixture artist", "",
+                "", "https://audio.example.invalid/preview/sample.mp3", "openverse", "https://example.invalid/authorized",
+                30_000, false, "Fixture catalog", "CC BY", "https://creativecommons.org/licenses/by/4.0/", "Fixture artist");
+        MusicTrack missingLicense = new MusicTrack("unlicensed", "DJ Tabola Bale", "Fixture artist", "",
+                "", "https://audio.example.invalid/original.mp3", "openverse", "https://example.invalid/authorized",
+                180_000, false, "Fixture catalog", "", "", "");
+        onUi(() -> {
+            ensure(Boolean.FALSE.equals(eligible.invoke(activity, metadata))
+                    && Boolean.FALSE.equals(eligible.invoke(activity, preview))
+                    && Boolean.FALSE.equals(eligible.invoke(activity, missingLicense)),
+                    "Non-playable or unlicensed title candidate passed the admission rule");
+            @SuppressWarnings("unchecked")
+            List<MusicTrack> items = (List<MusicTrack>) libraryField.get(activity);
+            items.add(gamelan); items.add(samba); items.add(owned); items.add(blank);
+            Field favorites = MainActivity.class.getDeclaredField("favorites");
+            favorites.setAccessible(true);
+            @SuppressWarnings("unchecked")
+            java.util.Set<String> likes = (java.util.Set<String>) favorites.get(activity);
+            likes.add(gamelan.key()); likes.add(owned.key());
+            return null;
+        });
+        playTrack(activity, play, controller, gamelan);
+        onUi(() -> {
+            activity.onBackPressed();
+            assertHomeDemosAbsent();
+            ensure(gamelan.key().equals(currentId(controller)), "Home filter stopped active audio");
+            return null;
+        });
+        clickViewDesc("Cari");
+        runTitleSearch("dj tabola bale");
+        await(() -> onUi(() -> anyTextContaining("Belum ada hasil yang bisa diputar")
+                || anyTextContaining("Tidak ada rekaman yang cocok dan bisa diputar") ? Boolean.TRUE : null),
+                45_000, "honest ordinary DJ title empty screen");
+        onUi(() -> {
+            ensure(!anyTextContaining("Apple Music") && !anyTextContaining("Ditemukan di katalog"),
+                    "Apple catalogue action or metadata appeared in ordinary search");
+            return null;
+        });
+
+        runTitleSearch("Velora Zinnia Fixture");
+        String ownedRow = "Lagu: Velora Zinnia Fixture · Artis: DJ Fixture credit";
+        String blankRow = "Lagu: Velora Zinnia Fixture · Artis: Kredit lain";
+        await(() -> onUi(() -> {
+            View a = byDescription(ownedRow), b = byDescription(blankRow);
+            Integer real = coverCenter(a), placeholder = coverCenter(b);
+            return real != null && real == Color.MAGENTA && placeholder != null
+                    && placeholder != Color.MAGENTA ? Boolean.TRUE : null;
+        }), 12_000, "permitted local cover and generated neutral fallback");
+        runTitleSearch("dj velora zinnia fixture");
+        await(() -> onUi(() -> byDescription(ownedRow) != null && byDescription(blankRow) == null
+                ? Boolean.TRUE : null), 7_000, "DJ in artist credit matches only exact local title");
+        clickViewDesc(ownedRow);
+        await(() -> onUi(() -> owned.key().equals(currentId(controller))
+                && controller.isPlaying() && controller.getCurrentPosition() >= 600L
+                && controller.getDuration() >= 7_900L ? Boolean.TRUE : null),
+                12_000, "ordinary result starts full device audio in Media3");
+    }
+
+    private void runTitleSearch(String value) throws Exception {
+        await(() -> onUi(() -> {
+            TextView input = lookup("Cari lagu, album, artis…", false);
+            EditText field = input instanceof EditText ? (EditText) input : firstEditText();
+            if (field == null) return null;
+            field.setText(value);
+            return Boolean.TRUE;
+        }), 7_000, "real title input");
+        clickDesc("Jalankan pencarian musik");
+    }
+
+    private static EditText firstEditText() {
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            EditText match = findEdit(root);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private static EditText findEdit(View view) {
+        if (!view.isShown()) return null;
+        if (view instanceof EditText) return (EditText) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup children = (ViewGroup) view;
+            for (int i = 0; i < children.getChildCount(); i++) {
+                EditText match = findEdit(children.getChildAt(i));
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    private void clickViewDesc(String value) throws Exception {
+        await(() -> onUi(() -> {
+            View view = byDescription(value);
+            return view != null && view.performClick() ? Boolean.TRUE : null;
+        }), 7_000, "visible action " + value);
+    }
+
+    private static View byDescription(String value) {
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            View match = findAny(root, value, true);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private static boolean anyTextContaining(String value) {
+        for (View root : WindowInspector.getGlobalWindowViews()) {
+            if (findAny(root, value, false) != null) return true;
+        }
+        return false;
+    }
+
+    private static View findAny(View view, String value, boolean description) {
+        if (!view.isShown()) return null;
+        CharSequence current = description ? view.getContentDescription()
+                : view instanceof TextView ? ((TextView) view).getText() : null;
+        if (current != null && (description ? value.contentEquals(current) : current.toString().contains(value))) {
+            return view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                View match = findAny(group.getChildAt(i), value, description);
+                if (match != null) return match;
+            }
+        }
+        return null;
+    }
+
+    private static void assertHomeDemosAbsent() {
+        ensure(!anyTextContaining("Gamelan angka 1 Kraton Ngayogyakarta")
+                && !anyTextContaining("Samba par ici"), "Removed demo is still shown on Home");
+    }
+
+    private static Integer coverCenter(View row) {
+        if (!(row instanceof ViewGroup)) return null;
+        View child = ((ViewGroup) row).getChildAt(0);
+        if (!(child instanceof ImageView) || !(((ImageView) child).getDrawable() instanceof BitmapDrawable)) return null;
+        Bitmap bitmap = ((BitmapDrawable) ((ImageView) child).getDrawable()).getBitmap();
+        return bitmap == null ? null : bitmap.getPixel(bitmap.getWidth() / 2, bitmap.getHeight() / 2);
     }
 
     private void playTrack(Activity activity, Method play, MediaController controller, MusicTrack track) throws Exception {
