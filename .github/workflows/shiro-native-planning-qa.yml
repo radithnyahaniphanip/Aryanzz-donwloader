@@ -1,0 +1,23 @@
+name: Shiro native creative planning QA
+on:
+  pull_request:
+    paths:
+      - 'src/shiro-native-planning.js'
+      - 'src/ai-studio.js'
+      - 'tests/shiro-native-planning.mjs'
+      - '.github/workflows/shiro-native-planning-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-native-planning:
+    if: github.head_ref == 'qa/shiro-native-planning-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/shiro-native-planning.mjs
