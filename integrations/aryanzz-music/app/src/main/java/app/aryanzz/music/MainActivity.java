@@ -3806,7 +3806,16 @@ public final class MainActivity extends ComponentActivity {
         for (MusicTrack track : related) {
             veloraRadioLocalKeys.add(track.key());
             trackIndex.put(track.key(), track);
-            items.add(track.toMediaItem());
+            MediaItem item = track.toMediaItem();
+            Uri cover = item.mediaMetadata.artworkUri;
+            if (cover != null && !"file".equals(cover.getScheme())
+                    && !("content".equals(cover.getScheme()) && isVeloraDeviceContent(cover))) {
+                // Preserve the original Library metadata; do not allow the platform's
+                // notification artwork loader to fetch a new remote cover for a radio item.
+                item = item.buildUpon().setMediaMetadata(
+                        item.mediaMetadata.buildUpon().setArtworkUri(null).build()).build();
+            }
+            items.add(item);
         }
         // Keep the live MediaItem and playhead intact. No prepare/play, timer, repeat,
         // shuffle, old remote item, or synthetic endless discovery is added.
