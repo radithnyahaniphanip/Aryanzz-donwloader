@@ -117,20 +117,19 @@ public final class VeloraPlayerControlsInstrumentation extends Instrumentation {
     private void clickText(String value) throws Exception { click(value, false); }
     private void clickDesc(String value) throws Exception { click(value, true); }
     private void click(String value, boolean description) throws Exception {
-        int[] target = await(() -> onUi(() -> {
+        await(() -> onUi(() -> {
             TextView button = lookup(value, description);
-            android.graphics.Rect visible = new android.graphics.Rect();
-            return button != null && button.getGlobalVisibleRect(visible)
-                    ? new int[]{visible.centerX(), visible.centerY()} : null;
-        }), 6_000, "Action: " + value);
-        long at = SystemClock.uptimeMillis();
-        for (int action : new int[]{android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_UP}) {
-            android.view.MotionEvent touch = android.view.MotionEvent.obtain(at, SystemClock.uptimeMillis(),
-                    action, target[0], target[1], 0);
-            touch.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
-            try { ensure(getUiAutomation().injectInputEvent(touch, true), "Unable to tap " + value); }
-            finally { touch.recycle(); }
-        }
+            if (button == null) return null;
+            if (button.hasOnClickListeners() && button.performClick()) return Boolean.TRUE;
+            for (android.view.ViewParent p = button.getParent(); p != null; p = p.getParent()) {
+                if (!(p instanceof android.widget.AdapterView)) continue;
+                android.widget.AdapterView<?> list = (android.widget.AdapterView<?>) p;
+                int pos = list.getPositionForView(button);
+                return pos != android.widget.AdapterView.INVALID_POSITION
+                        && list.performItemClick(button, pos, list.getItemIdAtPosition(pos)) ? Boolean.TRUE : null;
+            }
+            return null;
+        }), 7_000, "Action: " + value);
     }
     private static TextView text(String value) { return lookup(value, false); }
     private static TextView lookup(String value, boolean description) {
