@@ -59,10 +59,14 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
             ensure(input.isFile() && input.length() > 0, "Missing generated MP3");
             ByteArrayOutputStream rawSync = framePrefix(true);
             try (DataOutputStream out = new DataOutputStream(rawSync)) {
-                out.write("Embedded green".getBytes(StandardCharsets.UTF_8));
-                out.writeByte(0); out.writeInt(500);
-                out.write("\nEmbedded blue".getBytes(StandardCharsets.UTF_8));
-                out.writeByte(0); out.writeInt(2_600);
+                // ID3 SYLT permits each event to be a syllable or word. These
+                // timestamps must sync full lines, not fall back to plain text.
+                syncFragment(out, "Em", 500);
+                syncFragment(out, "bedded", 700);
+                syncFragment(out, " green", 1_100);
+                syncFragment(out, "\nEm", 2_600);
+                syncFragment(out, "bedded", 2_850);
+                syncFragment(out, " blue", 3_300);
             }
             ByteArrayOutputStream rawPlain = framePrefix(false);
             rawPlain.write("Embedded plain test".getBytes(StandardCharsets.UTF_8));
@@ -168,7 +172,7 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                 return null;
             });
             verifyPlayableOnlyBrowse(activity, play, controller, libraryField, input);
-            report.putString("stream", "PASS embedded local lyrics: real SYLT cues at " + first + "/" + second
+            report.putString("stream", "PASS embedded local lyrics: fragmented SYLT lines at " + first + "/" + second
                     + " ms; imported sidecar outranked tags; USLT stayed plain; local miss stayed offline\n"
                     + "PASS local artist entry: UI browse preserved paused position and queue, excludes remote/cloud/other artist, local Media3 played at 360dp\n"
                     + "PASS playable-only Velora search: clean cold and seeded Home, no Apple fallback, licensed-or-empty title policy, real permitted and neutral cover and local Media3 playback\n"
@@ -524,6 +528,12 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
             return row != null && row.getTypeface().isBold() && controller.isPlaying()
                     && ms >= minimum && ms < maximum ? ms : null;
         }), 7_000, "Active timed line " + line);
+    }
+
+    private static void syncFragment(DataOutputStream out, String fragment, int timestamp) throws Exception {
+        out.write(fragment.getBytes(StandardCharsets.UTF_8));
+        out.writeByte(0);
+        out.writeInt(timestamp);
     }
 
     private static ByteArrayOutputStream framePrefix(boolean timed) {
