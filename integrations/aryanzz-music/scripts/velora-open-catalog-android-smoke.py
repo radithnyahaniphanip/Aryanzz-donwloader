@@ -82,7 +82,8 @@ MANUAL_WIKIMEDIA = os.environ.get("VELORA_QA_MANUAL_WIKIMEDIA") == "true" or CAS
 MANUAL_LABEL = ("Openverse" if CASE in ("link-samba-openverse", "link-commons-openverse")
                 else "Wikimedia Commons" if MANUAL_WIKIMEDIA else "")
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
-ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
+ONE_SEARCH = os.environ.get("VELORA_QA_ONE_SEARCH") == "true"
+ORDINARY = ONE_SEARCH or os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
 BROWSE_ONLINE = os.environ.get("VELORA_QA_BROWSE_ONLINE") == "true"
 INLINE_FILTER = FIRST_RUN or os.environ.get("VELORA_QA_INLINE_FILTER") == "true"
@@ -341,6 +342,10 @@ else:
     tap(by("content-desc", "Jalankan pencarian musik")[0])
 if MANUAL_LABEL:
     print("Verified explicit " + MANUAL_LABEL + " choice in native Cari", flush=True)
+elif ONE_SEARCH:
+    assert not any(n.get("content-desc", "").startswith("Cakupan pencarian: ")
+                   or n.get("content-desc", "") == "Buka filter genre dan remix"
+                   for n in search_tree.iter("node")), "One search must not expose the old drawer"
 elif ORDINARY and not INLINE_FILTER:
     all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
     assert all_tab.get("selected") == "true", "Exact matches must use default Search"
@@ -392,7 +397,10 @@ except AssertionError:
 assert any(PROVIDER + " · " + LICENSE in node.get("text", "")
            and node.get("bounds", "") not in ("", "[0,0][0,0]") for node in view.iter("node")), \
        "Verified attribution must be visible, not merely in accessibility metadata"
-if ORDINARY:
+if ONE_SEARCH:
+    assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track in unified search"
+    print("Verified one native Cari query finds exactly one authorized recording with no filter", flush=True)
+elif ORDINARY:
     assert sum(exact_licensed_row(n) for n in view.iter("node")) == 1, "Duplicate exact track"
     print("Verified ordinary Semua presents exactly one licensed recording without opening Filter", flush=True)
     if INLINE_FILTER:
