@@ -3709,7 +3709,9 @@ public final class MainActivity extends ComponentActivity {
             String details = creditedArtist;
             if (!compactResult && track.durationMs > 0) details += " · " + formatDuration(track.durationMs);
             VeloraOpenRecording exactCredit = compactResult
-                    ? VeloraOpenRecording.optedInMatch(true, searchQuery) : null;
+                    ? (VeloraServiceLink.looksLikeLink(searchQuery)
+                    ? VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse(searchQuery))
+                    : VeloraOpenRecording.optedInMatch(true, searchQuery)) : null;
             boolean showOpenAttribution = compactResult && !track.license.isEmpty()
                     && ("open".equals(searchScope) || (exactCredit != null && exactCredit.matches(track)));
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
@@ -4705,6 +4707,12 @@ public final class MainActivity extends ComponentActivity {
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
+        if (BuildConfig.VELORA_STANDALONE && VeloraOpenRecording.isCuratedTrack(failedTrack)) {
+            // A verified recording (including one reached via a service ID) must never
+            // be replaced by an unverified same-title or similar-artist upload.
+            toast("Sumber rekaman terverifikasi sedang tidak bisa diputar.");
+            return;
+        }
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
 
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);

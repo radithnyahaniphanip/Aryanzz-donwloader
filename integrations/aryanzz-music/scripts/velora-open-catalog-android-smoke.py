@@ -158,6 +158,25 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
+    if CASE.startswith("link-"):
+        # A slow clean boot can leave the Android launcher ANR dialog over
+        # the activity. Dismiss only that exact system dialog, never app errors.
+        for attempt in range(2):
+            try:
+                by("content-desc", "Cari")
+                break
+            except AssertionError:
+                tree = dump()
+                if not any(n.get("package") == "android"
+                           and n.get("text") == "Pixel Launcher isn't responding"
+                           for n in tree.iter("node")):
+                    raise
+                close = next((n for n in tree.iter("node") if n.get("package") == "android"
+                              and n.get("text") == "Close app"), None)
+                if close is None:
+                    raise
+                tap(close)
+                adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
 if QUIET:

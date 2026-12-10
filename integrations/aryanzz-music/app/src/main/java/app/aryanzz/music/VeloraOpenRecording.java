@@ -103,6 +103,14 @@ final class VeloraOpenRecording {
         return null;
     }
 
+    static boolean isCuratedTrack(MusicTrack track) {
+        for (VeloraOpenRecording recording : new VeloraOpenRecording[]{
+                GAMELAN, BAKSA_KEMBANG, SAMBA, GENDING_LIR_ILIR, ACOUSTIC_SHUFFLE}) {
+            if (recording.matches(track)) return true;
+        }
+        return false;
+    }
+
     List<MusicTrack> load() throws Exception {
         return load(true);
     }
