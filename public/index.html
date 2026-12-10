@@ -538,30 +538,61 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <div class="v674-download-heading"><div><span class="section-kicker">RUANG MEDIA</span><h2 id="aryWorkspaceHeadline">Tempel tautan, mulai berkarya</h2></div><span class="v674-download-mark">↗</span></div>
 <div class="v674-mode-switch" role="tablist"><button id="downloadLinkMode" class="active" type="button" role="tab" aria-selected="true">↗ Tempel tautan</button><button id="downloadTitleMode" type="button" role="tab" aria-selected="false">⌕ Cari judul</button><button id="downloadPlaylistMode" type="button" role="tab" aria-selected="false">♫ Daftar Putar</button></div>
 <p id="aryTitleActivationStatus" class="muted" role="status" hidden></p>
+<button id="aryTitleRetry" class="tag" type="button" hidden>Coba muat Cari judul sekali lagi</button>
 <script id="aryTitleEarlyActivation">
 (()=>{
  const title=document.getElementById("downloadTitleMode");
  const status=document.getElementById("aryTitleActivationStatus");
- if(!title||!status)return;
+ const retry=document.getElementById("aryTitleRetry");
+ if(!title||!status||!retry)return;
  const waitMs=8000;
- let waitTimer=null,assetFailed=false;
+ let waitTimer=null,assetFailed=false,retryStarted=false,retryLoading=false;
  const pending=()=>title.dataset.controlReady!=="true"&&title.dataset.pendingActivation==="true";
  const clearWait=()=>{if(waitTimer!==null){clearTimeout(waitTimer);waitTimer=null;}};
  const showRecovery=()=>{
   clearWait();
-  if(!pending())return;
+  if(!pending()){retry.hidden=true;return;}
   status.hidden=false;
-  status.textContent=assetFailed
+  status.textContent=retryLoading?"Mencoba memuat Cari judul lagi…":assetFailed
    ?"Cari judul belum bisa dimuat. Tempel tautan tetap bisa digunakan. Simpan pekerjaanmu sebelum memuat ulang halaman."
    :"Cari judul lebih lama dari biasanya. Kamu bisa menunggu atau memakai Tempel tautan. Simpan pekerjaanmu jika ingin memuat ulang halaman.";
+  retry.hidden=!assetFailed||retryStarted;
  };
- // Only a failed request for this page's exact title controller triggers early recovery.
+ // Only a failed request for this page's exact title controller permits retry.
  window.addEventListener("error",event=>{
   const controller=document.getElementById("aryTitleController");
   if(!controller||event.target!==controller)return;
   assetFailed=true;
   showRecovery();
  },true);
+ retry.addEventListener("click",()=>{
+  if(!pending()||!assetFailed||retryStarted)return;
+  const original=document.getElementById("aryTitleController");
+  if(!original)return;
+  let source;
+  try{source=new URL(original.getAttribute("src"),location.href);}catch{return;}
+  if(source.origin!==location.origin||source.pathname!=="/v674.js"||!source.searchParams.get("v")||source.searchParams.size!==1)return;
+  retryStarted=true;
+  retryLoading=true;
+  title.dataset.recoveringActivation="true";
+  showRecovery();
+  const script=document.createElement("script");
+  script.src=source.href;
+  const settled=()=>{
+   clearWait();retryLoading=false;
+   if(title.dataset.controlReady==="true"){retry.hidden=true;return;}
+   delete title.dataset.recoveringActivation;
+   showRecovery();
+  };
+  script.addEventListener("load",settled,{once:true});
+  script.addEventListener("error",settled,{once:true});
+  document.head.append(script);
+  waitTimer=setTimeout(()=>{
+   if(!retryLoading)return;
+   retryLoading=false;
+   showRecovery();
+  },waitMs);
+ });
  title.parentElement.addEventListener("click",event=>{
   if(title.dataset.controlReady==="true")return;
   const id=event.target.closest?.("button")?.id;
@@ -575,6 +606,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
   }else if(id==="downloadLinkMode"||id==="downloadPlaylistMode"){
    clearWait();
    delete title.dataset.pendingActivation;
+   retry.hidden=true;
    status.hidden=true;
    status.textContent="";
   }
