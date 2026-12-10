@@ -1,7 +1,8 @@
 // Optional real Chromium smoke: PLAYWRIGHT_MODULE=/path/to/playwright CHROMIUM_PATH=/usr/bin/chromium node tests/ary-native-pass-photo-browser.cjs
 const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE || "playwright");
-const engine = require("../public/ary-native-pass-photo.js");
+require("../public/ary-native-pass-photo.js");
+const engine = globalThis.ARYNativePassPhoto;
 const read = name => fs.readFileSync(path.join(__dirname, "../public", name), "utf8");
 const m = { exports: {} };
 const libSrc = read("vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
