@@ -16,6 +16,7 @@ import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,
 import {schoolSubject,educationalGuidance,domainTaskGuidance,requiresCarefulReview,contextualTaskText,verifyDisplayedSPLDV,learningDepthGuidance} from "./ai-study-verification.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL,parseImageReferences} from "./ai-image-providers.js";
 import {readPdfWithGemini} from "./ai-pdf-extract.js";
+import {AI_CHAT_BODY_LIMIT,AI_VISION_BODY_LIMIT,AI_PHOTO_BATCH_LIMIT,readAiUploadJson,validateAiChatDocument,isAiPhotoDataUrl} from "./ai-upload-validation.js";
 import {musicLookupIntent,mediaActionIntent} from "./ai-media-intent.js";
 import {verifyAiInput,aiModerationState,ensureAiModeration} from "./ai-content-moderation.js";
 import {classifyShiroProfileContent,recordShiroProfileViolation,shiroProfileState,classifyShiroAvatarAssessment} from "./shiro-profile-moderation.js";
@@ -620,19 +621,17 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/vision"&&request.method==="POST"){
   if(!env.AI?.run&&!(env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&env.GEMINI_API_KEY))
   return reply({ok:false,code:"AI_VISION_NOT_READY",error:"Analisis foto memerlukan Workers AI atau Gemini Vision yang diaktifkan di server."},503);
-  const length=Number(request.headers.get("content-length")||0);
-  if(length>8500000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Lampiran terlalu besar."},413);
-  const raw=await request.text();
-  if(raw.length>8500000)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Lampiran terlalu besar."},413);
-  let body;try{body=JSON.parse(raw);}catch{return reply({ok:false,error:"Berkas foto tidak terbaca."},400);}
+  const upload=await readAiUploadJson(request,AI_VISION_BODY_LIMIT);
+  if(upload.tooLarge)return reply({ok:false,code:"AI_IMAGE_TOO_LARGE",error:"Lampiran terlalu besar."},413);
+  const body=upload.body;
+  if(!body)return reply({ok:false,error:"Berkas foto tidak terbaca."},400);
   const images=Array.isArray(body?.images)?body.images:
    typeof body?.image==="string"?[body.image]:[];
   const prompt=String(body?.message||"Jelaskan isi lampiran ini.").trim().slice(0,1000);
   const media=body?.media??null;
   if(media&&(!providerStatus(env).gemini||images.length||typeof media.data!=="string"||media.data.length>8*1024*1024||!/^[A-Za-z0-9+/]+={0,2}$/.test(media.data)||!/^(?:video\/(?:mp4|webm|quicktime)|audio\/(?:mpeg|wav|mp4|aac|ogg|flac|webm))$/.test(media.mimeType||"")))return reply({ok:false,code:"AI_MEDIA_INVALID",error:"Analisis audio/video memerlukan Gemini aktif dan file MP4, WebM, MOV atau audio yang didukung hingga 6 MB."},422);
-  if(!media&&(raw.length>2850000||!images.length||images.length>10||images.some(image=>
-   typeof image!=="string"||!/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(image)||image.length>460000)))
-   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Pilih 1–10 foto JPG/PNG/WebP, maksimal sekitar 330 KB per foto setelah dikompresi dan total 2,85 MB."},400);
+  if(!media&&(upload.bytes>AI_PHOTO_BATCH_LIMIT||!images.length||images.length>10||images.some(image=>!isAiPhotoDataUrl(image))))
+   return reply({ok:false,code:"AI_IMAGE_INVALID",error:"Pilih 1–10 foto JPG/PNG/WebP yang valid, maksimal sekitar 330 KB per foto setelah dikompresi."},400);
   const moderationError=await enforceContent(prompt);
   if(moderationError)return moderationError;
   let thread=null;
@@ -780,20 +779,17 @@ export async function handleAIStudio(request,env){
   }
  }
  if(path==="/api/ai/chat"&&request.method==="POST"){
-  const body=await bodyOf(request,{maxBytes:4*1024*1024}),text=String(body?.message||"").trim(),rawId=body?.threadId;
+  const upload=await readAiUploadJson(request,AI_CHAT_BODY_LIMIT);
+  if(upload.tooLarge)return reply({ok:false,code:"AI_FILE_TOO_LARGE",error:"Permintaan terlalu besar. Kurangi ukuran lampiran."},413);
+  const body=upload.body,text=String(body?.message||"").trim(),rawId=body?.threadId;
   if(!text||text.length>MAX_MESSAGE)return reply({ok:false,error:"Pesan harus 1–4.500 karakter."},400);
-  // File data belongs to THIS request only, never sent to D1 or browser logs.
-  // The browser editor keeps the editable original locally until user downloads it.
+  // The model receives a text snapshot, or one bounded PDF, for this request.
+  // Do not store original bytes or execute any uploaded files.
   const file=body?.file??null;
-  const isPdf=String(file?.mimeType||"")==="application/pdf"&&/\.pdf$/i.test(String(file?.name||""));
-  if(file!==null&&(!file||typeof file!=="object"||
-   !/^[^\\/\\x00-\\x1f]{1,120}\.(?:txt|md|csv|json|js|ts|py|java|html|css|xml|sql|log|ya?ml|docx|xlsx|pptx|odt|ods|odp|pdf)$/i.test(String(file.name||""))||
-   typeof file.content!=="string"||file.content.length>12000||
-   (!isPdf&&file.content.length<1)||
-   (isPdf&&(!String(file.base64||"").startsWith("JVBERi0")||
-    String(file.base64||"").length>3*1024*1024))))
-   return reply({ok:false,code:"AI_FILE_INVALID",
-    error:"Lampiran tidak didukung atau terlalu besar. File teks hingga 12.000 karakter; PDF hingga 2 MB."},400);
+  const document=file===null?null:validateAiChatDocument(file);
+  const isPdf=document?.isPdf===true;
+  if(document&&!document.valid)return reply({ok:false,code:"AI_FILE_INVALID",
+   error:"Pilih file teks/dokumen yang didukung hingga 12.000 karakter gabungan, atau satu PDF hingga 2 MB."},400);
   const moderationError=await enforceContent(text);
   if(moderationError)return moderationError;
   if(/^\/redteam(?:\s|$)/i.test(text))
