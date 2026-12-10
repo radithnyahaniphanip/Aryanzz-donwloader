@@ -4,6 +4,12 @@ on:
     branches: [main, feat/aryanzz-avesa-tools-catalog-20261210]
     paths:
       - 'public/workspace-tools.css'
+      - 'public/workspace-tools.js'
+      - 'public/workspace-manifest.json'
+      - 'public/ary-native-pdf-tools.js'
+      - 'public/vendor/ary-native-pdf/**'
+      - 'tests/avesa-menu-regression.mjs'
+      - 'tests/ary-native-pdf-tools-smoke.cjs'
       - 'tests/tools-cover-effects-browser.mjs'
       - '.github/workflows/tools-cover-effects-mobile-qa.yml'
 permissions:
@@ -21,7 +27,8 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --package-lock=false playwright@1.57.0
-      - run: node tests/avesa-menu-regression.mjs
+      - name: Verify 109-entry catalog, 19 local tools and offline PDF operations
+        run: node tests/avesa-menu-regression.mjs && node tests/ary-native-pdf-tools-smoke.cjs
       - run: google-chrome --version && node tests/tools-cover-effects-browser.mjs
         env:
           ARYANZZ_TOOLS_PREVIEW_PATH: menu-alat-390.png
