@@ -112,6 +112,12 @@ try{
   const discountButton=discount.getByRole("button");
   assert.equal(await discountButton.getAttribute("aria-expanded"),"true");
   assert.equal(await discount.getAttribute("data-catalog-selected"),"true");
+  await page.waitForFunction(()=>{
+   const tile=document.querySelector(".ary-catalog-card[data-catalog-selected='true']");
+   if(!tile)return false;
+   const style=getComputedStyle(tile);
+   return style.borderTopColor==="rgb(255, 173, 99)"&&style.outlineColor==="rgb(255, 173, 99)";
+  });
   assert.equal(await discount.evaluate(el=>getComputedStyle(el).borderTopColor),"rgb(255, 173, 99)");
   await form.getByRole("spinbutton",{name:"Harga awal"}).fill("100000");
   await form.getByRole("spinbutton",{name:"Diskon (%)"}).fill("20");
