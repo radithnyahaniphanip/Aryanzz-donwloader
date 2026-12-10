@@ -1,7 +1,14 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path");
-const engine = require("../public/ary-native-pdf-tools.js");
-const lib = require("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
+// Execute the pinned browser-compatible bundles as CommonJS in the test only.
+function loadBundle(relative) {
+  const module = { exports: {} };
+  const source = fs.readFileSync(path.join(__dirname, relative), "utf8");
+  new Function("module", "exports", source)(module, module.exports);
+  return module.exports;
+}
+const engine = loadBundle("../public/ary-native-pdf-tools.js");
+const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
 
 (async () => {
   const source = await lib.PDFDocument.create();

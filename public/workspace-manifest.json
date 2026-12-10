@@ -32,7 +32,8 @@
         "/workspace-tools.css"
       ],
       "js": [
-        "/workspace-tools.js"
+        "/workspace-tools.js",
+        "/ary-native-pdf-tools.js"
       ],
       "features": [
         "tool search",

@@ -57,3 +57,5 @@ assert.ok(!source.includes("fetch("), "100 Tools Lab performs its transformation
 console.log("ARYANZZ 100 Tools Lab smoke test passed: 100 unique tools, ten categories, local operations and integration.");
 
 await import("./avesa-menu-regression.mjs");
+
+await import("./ary-native-pdf-tools-smoke.cjs");

@@ -483,3 +483,9 @@
 #toolsArea #allTools .v674-tool-grid.ary-cover-grid>.tool.ary-cover-tile>:is(b,small),
 #toolsArea #allTools .ary-catalog-list>.ary-catalog-card.ary-cover-tile>strong{text-align:left!important;align-self:stretch!important}
 #toolsArea #allTools .v674-tool-grid.ary-cover-grid>.tool.ary-cover-tile:active{border-color:#ffad63!important}
+.ary-catalog-ready{display:flex;align-items:center;gap:.45rem;white-space:nowrap;font-size:.8rem}
+.ary-catalog-ready input{width:1rem;height:1rem;accent-color:#ffad63}
+.ary-catalog-pending{color:#aab6c2;font-size:.75rem}
+.ary-catalog-work a[hidden]{display:none!important}
+.ary-catalog-work textarea{display:block;width:100%;max-width:100%;margin:.25rem 0 0}
+.ary-catalog-work [role="status"]{white-space:pre-wrap;overflow-wrap:anywhere}
