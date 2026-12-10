@@ -18,12 +18,17 @@
    const mark=document.createElement("span");mark.className="ary-ai-access-mark";mark.textContent="✦";
    const heading=document.createElement("h3");heading.textContent="Daftar akun untuk menggunakan ARYANZZ AI";
    const description=document.createElement("p");
-   description.textContent="Pengunjung tetap dapat memakai alat publik ARYANZZ. Percakapan AI, gambar, video, musik, file, dan API key memerlukan akun terdaftar yang aktif.";
+   description.textContent="Chat AI dan analisis lampiran memerlukan akun. Buat TXT atau CSV di perangkatmu tanpa akun.";
    const register=document.createElement("button");register.type="button";register.textContent="Daftar akun";
    register.addEventListener("click",()=>window.ARYANZZAccount?.open?.("register"));
    const login=document.createElement("button");login.type="button";login.className="ary-ai-gate-login";login.textContent="Sudah punya akun? Masuk";
    login.addEventListener("click",()=>window.ARYANZZAccount?.open?.("login"));
-   card.append(mark,heading,description,register,login);gate.append(card);root.append(gate);
+   const local=document.createElement("button");
+   local.type="button";local.className="ary-ai-gate-login";local.textContent="Buat file lokal";
+   local.disabled=typeof window.ARYANZZFileWorkspace?.openLocal!=="function";
+   if(local.disabled)document.addEventListener("aryanzz:local-file-ready",()=>{local.disabled=false;},{once:true});
+   local.addEventListener("click",()=>window.ARYANZZFileWorkspace?.openLocal?.());
+   card.append(mark,heading,description,register,login,local);gate.append(card);root.append(gate);
   }
   gate.hidden=registered();
   root.classList.toggle("ary-ai-registration-required",!registered());

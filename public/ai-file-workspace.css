@@ -16,3 +16,15 @@
 #aryAiFileWorkspace #aryAiFileStatus{font:12px/1.5 system-ui;color:#cad5e6;margin:0;overflow-wrap:anywhere}
 #aryAiFileWorkspace #aryAiFileStatus[data-error="true"]{color:#ffbcaf}
 @media(max-width:480px){#aryAiFileWorkspace{padding:0}#aryAiFileWorkspace .ary-file-editor{height:100dvh;border-radius:0;padding:12px}#aryAiFileWorkspace .ary-file-actions button{flex:1 1 42%}}
+
+#aryAiLocalFileWorkspace{width:min(100% - 24px,620px);max-height:calc(100dvh - 20px);color:#f8faff;background:#181c27;border:1px solid #586074;border-radius:16px;padding:16px}
+#aryAiLocalFileWorkspace::backdrop{background:rgba(7,10,17,.88)}
+#aryAiLocalFileWorkspace[open]{display:flex;flex-direction:column;gap:8px}
+#aryAiLocalFileWorkspace header,#aryAiLocalFileWorkspace footer,.ary-ai-local-file-formats{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#aryAiLocalFileWorkspace header{justify-content:space-between}
+#aryAiLocalFileWorkspace h2{font-size:18px;margin:0}
+#aryAiLocalFileWorkspace button{min-height:44px;padding:8px 12px;border:1px solid #65718c;background:#293147;color:#fff;border-radius:9px}
+#aryAiLocalFileWorkspace button[aria-pressed="true"],#aryAiLocalFileWorkspace footer button{background:#445ac4;border-color:#8293ff}
+#aryAiLocalFileWorkspace input,#aryAiLocalFileWorkspace textarea{width:100%;border:1px solid #535b70;border-radius:9px;background:#0d1420;color:#f4f4f7;padding:10px;font-size:16px}
+#aryAiLocalFileWorkspace textarea{min-height:100px;height:min(31dvh,260px);resize:vertical}
+#aryAiLocalFileWorkspace p{font-size:13px;margin:0;color:#c6d2e8;overflow-wrap:anywhere}

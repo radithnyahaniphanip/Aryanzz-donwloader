@@ -1,0 +1,26 @@
+name: Shiro local TXT and CSV downloads — Android Chromium
+on:
+  pull_request:
+    paths:
+      - 'public/ai-file-workspace.js'
+      - 'public/ai-file-workspace.css'
+      - 'public/ai-registration-gate.js'
+      - 'tests/shiro-local-file-browser.mjs'
+      - '.github/workflows/shiro-local-file-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-local-file-android:
+    if: github.head_ref == 'qa/shiro-local-file-export-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/shiro-local-file-browser.mjs
