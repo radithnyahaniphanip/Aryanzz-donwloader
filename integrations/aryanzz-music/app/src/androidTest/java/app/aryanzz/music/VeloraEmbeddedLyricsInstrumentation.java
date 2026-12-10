@@ -375,6 +375,8 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                 "", Uri.fromFile(art).toString(), sound, "local", "", 8_000, false);
         MusicTrack blank = new MusicTrack("fixture-direct-blank", "Velora Zinnia Fixture", "Kredit lain",
                 "", "", sound, "local", "", 8_000, false);
+        MusicTrack remix = new MusicTrack("fixture-direct-remix", "Velora Zinnia Fixture",
+                "DJ Fixture credit (remix)", "", "", sound, "local", "", 8_000, false);
         Method eligible = MainActivity.class.getDeclaredMethod("isVeloraAuthorizedSearchAudio", MusicTrack.class);
         eligible.setAccessible(true);
         MusicTrack metadata = new MusicTrack("metadata-only", "DJ Tabola Bale", "Fixture artist", "",
@@ -392,7 +394,7 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                     "Non-playable or unlicensed title candidate passed the admission rule");
             @SuppressWarnings("unchecked")
             List<MusicTrack> items = (List<MusicTrack>) libraryField.get(activity);
-            items.add(gamelan); items.add(samba); items.add(owned); items.add(blank);
+            items.add(gamelan); items.add(samba); items.add(owned); items.add(blank); items.add(remix);
             Field favorites = MainActivity.class.getDeclaredField("favorites");
             favorites.setAccessible(true);
             @SuppressWarnings("unchecked")
@@ -410,7 +412,8 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
         clickViewDesc("Cari");
         runTitleSearch("dj tabola bale");
         await(() -> onUi(() -> anyTextContaining("Belum ada hasil yang bisa diputar")
-                || anyTextContaining("Tidak ada rekaman yang cocok dan bisa diputar") ? Boolean.TRUE : null),
+                || anyTextContaining("Tidak ada rekaman yang cocok dan bisa diputar")
+                || anyTextContaining("Belum ada audio versi DJ yang bisa diputar.") ? Boolean.TRUE : null),
                 45_000, "honest ordinary DJ title empty screen");
         onUi(() -> {
             ensure(!anyTextContaining("Apple Music") && !anyTextContaining("Ditemukan di katalog"),
@@ -428,10 +431,11 @@ public final class VeloraEmbeddedLyricsInstrumentation extends Instrumentation {
                     && placeholder != Color.MAGENTA ? Boolean.TRUE : null;
         }), 12_000, "permitted local cover and generated neutral fallback");
         runTitleSearch("dj velora zinnia fixture");
-        await(() -> onUi(() -> byDescription(ownedRow) != null && byDescription(blankRow) == null
-                ? Boolean.TRUE : null), 7_000, "DJ in artist credit matches only exact local title");
-        clickViewDesc(ownedRow);
-        await(() -> onUi(() -> owned.key().equals(currentId(controller))
+        String remixRow = "Lagu: Velora Zinnia Fixture · Artis: DJ Fixture credit (remix)";
+        await(() -> onUi(() -> byDescription(remixRow) != null && byDescription(ownedRow) == null
+                && byDescription(blankRow) == null ? Boolean.TRUE : null), 7_000, "explicit remix credit and exact local title");
+        clickViewDesc(remixRow);
+        await(() -> onUi(() -> remix.key().equals(currentId(controller))
                 && controller.isPlaying() && controller.getCurrentPosition() >= 600L
                 && controller.getDuration() >= 7_900L ? Boolean.TRUE : null),
                 12_000, "ordinary result starts full device audio in Media3");

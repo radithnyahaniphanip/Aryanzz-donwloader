@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   concise-cari-voice:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-voice-title-20261210'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-voice-title-20261210' || github.head_ref == 'qa/velora-search-editions-20261210')
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -42,7 +42,7 @@ jobs:
           }
           GRADLE
           gradle --no-daemon -I "$RUNNER_TEMP/velora-voice-runner.gradle" :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
-          gradle --no-daemon :app:testDebugUnitTest --tests app.aryanzz.music.VeloraTitleDirectoryTest -PveloraStandalone=true
+          gradle --no-daemon :app:testDebugUnitTest --tests app.aryanzz.music.VeloraTitleDirectoryTest --tests app.aryanzz.music.VeloraSearchEditionTest -PveloraStandalone=true
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
       - name: Verify clean Cari and final title on compact Android
@@ -64,4 +64,5 @@ jobs:
             && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraVoiceTitleInstrumentation | tee "$RUNNER_TEMP/velora-voice.txt"
             && grep -F "PASS Velora Cari voice: clean UI, one mixed search, on-device-only transcript and typed fallback" "$RUNNER_TEMP/velora-voice.txt"
             && grep -F "PASS Velora Cari references: exact DJ edition visible but not playable, clickable or redirected" "$RUNNER_TEMP/velora-voice.txt"
+            && grep -F "PASS Velora Cari editions: exact DJ only, original only, and honest no-DJ" "$RUNNER_TEMP/velora-voice.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-voice.txt"'
