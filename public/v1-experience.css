@@ -52,8 +52,8 @@ html[data-ary-home-motion="on"] #home>.v674-top .ary-v1-brand-letter{
   animation:aryV1LetterReveal .55s cubic-bezier(.2,.9,.3,1) both;
   animation-delay:calc(var(--ary-letter-index,0)*45ms);
 }
-html[data-ary-home-motion="on"] #home>.v89-welcome .v89-welcome-mark svg{animation:aryV1LogoLift 4.5s ease-in-out .8s infinite}
-html[data-ary-home-motion="on"] #home>.v674-top .ary-brand-symbol{animation:aryV1LogoLift 5s ease-in-out 1s infinite}
+html[data-ary-home-motion="on"] #home>.v89-welcome .v89-welcome-mark svg{animation:aryV1LogoLift 4.5s ease-in-out .8s 1}
+html[data-ary-home-motion="on"] #home>.v674-top .ary-brand-symbol{animation:aryV1LogoLift 5s ease-in-out 1s 1}
 /* Device studio: CSS-drawn phone, actual browser specs, local history and inline map. */
 #profile.ary-profile-v2 .ary-v1-device-studio{overflow:hidden}
 #profile.ary-profile-v2 .ary-v1-device-studio .ary-profile2-device-grid{
@@ -209,7 +209,7 @@ html[data-ary-home-motion="on"] body[data-motion="on"] #home>.v89-welcome .ary-v
 }
 html[data-ary-home-motion="on"] body #home>.v89-welcome .ary-v1-hero-gradient{
  background-size:200% 100%!important;
- animation:aryV1WordReveal .9s cubic-bezier(.18,.8,.2,1) .18s both,aryV1GradientBreathe 7s ease-in-out 1.3s infinite!important
+ animation:aryV1WordReveal .9s cubic-bezier(.18,.8,.2,1) .18s both,aryV1GradientBreathe .72s ease-in-out .52s 1!important
 }
 html[data-ary-home-motion="on"] body #home>.v89-welcome p{
  animation:aryV1WordReveal .7s ease-out .38s both!important
@@ -219,10 +219,10 @@ html[data-ary-home-motion="on"] body #home>.v674-top .ary-v1-brand-letter{
  animation-delay:calc(var(--ary-letter-index,0)*60ms)!important
 }
 html[data-ary-home-motion="on"] body #home>.v89-welcome .v89-welcome-mark svg{
- animation:aryV1LogoLift 3.2s ease-in-out .8s infinite!important
+ animation:aryV1LogoLift .52s ease-in-out .15s 1!important
 }
 html[data-ary-home-motion="on"] body #home>.v674-top .ary-brand-symbol{
- animation:aryV1LogoLift 4s ease-in-out .5s infinite!important
+ animation:aryV1LogoLift .52s ease-in-out .1s 1!important
 }
 @media(prefers-reduced-motion:reduce){
  html[data-ary-home-motion] body #home .ary-v1-hero-line,

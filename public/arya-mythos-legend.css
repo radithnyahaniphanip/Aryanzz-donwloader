@@ -22,7 +22,7 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
 @media(prefers-reduced-motion:reduce){html:not([data-arya-effects="full"]) *,html:not([data-arya-effects="full"]) *::before,html:not([data-arya-effects="full"]) *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
 /* Full mode animates page surfaces, not just hoverable buttons. Touch devices
-   get the same finite entrances. Only the decorative header accent loops. */
+   get the same finite entrances. */
 @media(prefers-reduced-motion:no-preference){
  html[data-arya-effects="full"] body:not([data-motion="off"]) :is(#home:not([hidden]) .v89-welcome,#home:not([hidden]) .v674-download,#toolsArea:not([hidden]) .v674-tools-head,#downloadResult:not([hidden]) > :is(.youtube-result,.aryanzz-result-card)){
    animation:aryaSurfaceEnter .47s cubic-bezier(.2,.75,.2,1) backwards;
@@ -77,3 +77,38 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
 
 .arya-effects-style{display:grid;gap:4px;min-inline-size:0;color:#cbd8ed;font-size:11px}
 .arya-effects-style select{min-height:38px;max-inline-size:100%;padding:4px 8px;border:1px solid rgba(151,183,220,.35);border-radius:10px;background:#172b45;color:#eaf4ff;font:inherit}
+
+/* A stable tab rail survives either reduced-motion setting. It never
+   occupies layout space or intercepts a press. */
+#home .v674-mode-switch [role="tab"]{position:relative}
+#home .v674-mode-switch [role="tab"][aria-selected="true"]::after{
+ content:"";position:absolute;inset-inline:24%;inset-block-end:5px;
+ height:2px;border-radius:999px;pointer-events:none;
+ background:linear-gradient(90deg,#63dce8,#a99aff);transform-origin:50% 50%;
+}
+/* Retire looping legacy landing ornaments; preserve the resting artwork,
+   tool animations and short operation/loading progress. */
+html body[data-view="home"]::before,
+html body #home>.v674-top::after,
+html body #home>.v674-top .v674-logo::before,
+html body #home>.v89-welcome::before,
+html body #home>.v89-welcome #aryHeroReplay,
+html body #home .v674-download::before,
+html body #home .v674-download :is(.v736-platform-search-label,.v736-platform-total){
+ animation:none!important;
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) .v674-mode-switch [role="tab"][aria-selected="true"]::after{
+  animation:aryaDownloadTabRail .22s cubic-bezier(.2,.7,.24,1) 1;
+ }
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) .home-shortcuts[data-arya-intro-visible="true"]>.shortcut:nth-child(-n+2){
+  animation:aryaShortcutSettle .26s ease-out 1 backwards;
+ }
+ html[data-arya-effects="full"] body[data-motion="on"] #home:not([hidden]) .home-shortcuts[data-arya-intro-visible="true"]>.shortcut:nth-child(2){animation-delay:40ms}
+ html[data-arya-effects="full"][data-ary-home-motion="on"] body[data-motion="on"] #home:not([hidden])>.v89-welcome #aryHeroReplay{
+  animation:aryaHomeMarkSettle .52s cubic-bezier(.22,.73,.26,1) 1!important;
+ }
+}
+@keyframes aryaDownloadTabRail{from{opacity:.42;transform:scaleX(.28)}to{opacity:1;transform:scaleX(1)}}
+@keyframes aryaShortcutSettle{from{opacity:.9;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@keyframes aryaHomeMarkSettle{from{opacity:.82;transform:translateY(4px) scale(.93)}to{opacity:1;transform:none}}

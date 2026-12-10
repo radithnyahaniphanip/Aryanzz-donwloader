@@ -48,32 +48,42 @@ function initHomeEntrance(){
    word.replaceChild(letters,textNode);
   }
  }
+ const replay=document.getElementById("aryHeroReplay");
+ const reducedQuery=window.matchMedia?.("(prefers-reduced-motion: reduce)");
+ const motionRestricted=()=>reducedQuery?.matches===true||
+   document.documentElement.dataset.aryaEffects==="reduced"||document.body.dataset.motion==="off";
  const applyMotion=()=>{
   let saved="";try{saved=localStorage.getItem("aryanzz.motion.v75")||""}catch{}
-  const prefersReduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
-  document.documentElement.dataset.aryHomeMotion=saved==="off"||(!saved&&prefersReduced)?"off":"on";
+  const restricted=motionRestricted();
+  document.documentElement.dataset.aryHomeMotion=restricted||saved==="off"?"off":"on";
+  if(replay){
+   replay.disabled=restricted;
+   replay.title=restricted?"Animasi dibatasi oleh Mode Ringan atau pengaturan perangkat":"Putar ulang animasi";
+   replay.setAttribute("aria-label",restricted?"Animasi nonaktif":"Putar ulang animasi logo dan judul");
+  }
  };
  applyMotion();
  window.addEventListener("aryanzz:motion-changed",applyMotion);
- const replay=document.getElementById("aryHeroReplay");
- if(replay){
-  const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches===true;
-  if(reduced){
-   replay.disabled=true;
-   replay.title="Animasi dinonaktifkan oleh pengaturan aksesibilitas perangkat";
-   replay.setAttribute("aria-label","Animasi nonaktif mengikuti pengaturan perangkat");
-  }else{
-   replay.addEventListener("click",()=>{
-    try{localStorage.setItem("aryanzz.motion.v75","on")}catch{}
-    document.documentElement.dataset.aryHomeMotion="off";
-    void welcome?.offsetWidth;
-    document.documentElement.dataset.aryHomeMotion="on";
-    window.dispatchEvent(new Event("aryanzz:motion-changed"));
-   });
-  }
- }
+ window.addEventListener("aryanzz:visual-effects-changed",applyMotion);
+ reducedQuery?.addEventListener?.("change",applyMotion);
+ replay?.addEventListener("click",()=>{
+  if(motionRestricted())return;
+  try{localStorage.setItem("aryanzz.motion.v75","on")}catch{}
+  document.documentElement.dataset.aryHomeMotion="off";
+  void welcome?.offsetWidth;
+  applyMotion();
+ });
 }
 initHomeEntrance();
+const shortcuts=home.querySelector(".home-shortcuts");
+if(shortcuts&&typeof IntersectionObserver==="function"){
+ const observer=new IntersectionObserver(entries=>{
+  if(!entries.some(entry=>entry.isIntersecting))return;
+  shortcuts.dataset.aryaIntroVisible="true";
+  observer.disconnect();
+ },{threshold:.15});
+ observer.observe(shortcuts);
+}
 
 initSecurityIndicator();
 })();

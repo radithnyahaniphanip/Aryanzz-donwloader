@@ -32,6 +32,7 @@
     const motionToggle=$("aryMotionToggle"),motionState=$("aryMotionState");
     if(motionToggle)motionToggle.checked=!reduced;
     if(motionState)motionState.textContent=active?"Aktif":reduced?"Nonaktif":"Dibatasi perangkat";
+    window.dispatchEvent(new Event("aryanzz:visual-effects-changed"));
   }
   function changePreference(next){
     reduced=!!next;
