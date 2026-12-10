@@ -507,3 +507,29 @@ body.arya-v3-studio>main a{
   body.arya-v3-studio .lead{font-size:16px!important}
   body.arya-v3-studio .content-section,body.arya-v3-studio .faq{padding:17px!important}
 }
+
+
+/* Katalog and Ruang Kerja now use the same complete 109-entry directory.
+   Workspace mode reveals pending tools without pretending they are usable. */
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] :is(#toolGrid,#toolFilters,#toolSearch,#toolResultsMeta,label[for="toolSearch"]){
+  display:none!important;
+}
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] #aryToolCatalog #aryToolCatalogTitle,
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] #aryToolCatalog .ary-directory-catalog-note{
+  display:block!important;
+}
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] #aryToolCatalogTitle{
+  margin:0 0 5px!important;color:var(--arya-v3-text)!important;font-size:23px!important;
+}
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] .ary-directory-catalog-note{
+  margin:0 0 14px!important;color:var(--arya-v3-muted)!important;font-size:13px!important;line-height:1.55!important;
+}
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] .ary-catalog-pending{
+  display:inline-flex!important;align-items:center!important;justify-content:center!important;
+  min-height:34px!important;padding:6px 9px!important;border:1px solid rgba(220,171,98,.28)!important;
+  border-radius:9px!important;background:rgba(220,171,98,.09)!important;color:#e8c58f!important;
+  font-size:10px!important;font-weight:800!important;
+}
+body.arya-v3-studio #toolsArea #allTools[data-arya-directory="workspace"] .ary-directory-switcher>button[aria-pressed="true"]{
+  background:var(--arya-v3-accent-soft)!important;border-color:var(--arya-v3-accent-line)!important;color:#eafff1!important;
+}
