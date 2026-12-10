@@ -235,6 +235,11 @@ public final class MainActivity extends ComponentActivity {
     private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
     private String veloraServiceLinkStatus = "";
     private boolean veloraSourceFailed;
+    private String veloraDiscoveryPanel = "";
+    private boolean veloraAddedLoading;
+    private boolean veloraAddedChecked;
+    private int veloraAddedPending;
+    private final List<MusicTrack> veloraAddedRows = new ArrayList<>();
     private boolean veloraOnlineBrowse;
     private int veloraOnlineBrowsePending;
     private final List<MusicTrack> veloraOnlineBrowseRows = new ArrayList<>();
@@ -1235,6 +1240,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private LinearLayout buildBrowsePage() {
+        if (BuildConfig.VELORA_STANDALONE) return buildVeloraDiscoveryPage();
         LinearLayout pageView = column();
         pageView.addView(serifText("Jelajahi", 28, TEXT, false));
         pageView.addView(text("Charts · rilisan baru · mood & genre", 12, MUTED, false));
@@ -1299,6 +1305,107 @@ public final class MainActivity extends ComponentActivity {
 
         addPersonalRecommendations(pageView);
         return pageView;
+    }
+
+    private LinearLayout buildVeloraDiscoveryPage() {
+        LinearLayout target = column();
+        target.addView(serifText("Jelajahi", 28, TEXT, false));
+        LinearLayout panels = row();
+        addBrowseTile(panels, "Charts", "Paling sering kamu putar", () -> {
+            veloraDiscoveryPanel = "chart";
+            showPage("browse");
+        });
+        addBrowseTile(panels, "Baru di Velora", "Tambahan katalog", () -> {
+            veloraDiscoveryPanel = "added";
+            if (!veloraAddedChecked && !veloraAddedLoading) loadVeloraNewCatalogEntries();
+            else showPage("browse");
+        });
+        target.addView(panels);
+        if ("chart".equals(veloraDiscoveryPanel)) {
+            addSection(target, "Charts perangkat", "", null);
+            List<MusicStatsStore.TrackStat> ranked = new ArrayList<>(
+                    MusicStatsStore.getRecentlyPlayed(this, 1_000));
+            ranked.sort((a, b) -> {
+                int plays = Integer.compare(b.plays, a.plays);
+                if (plays != 0) return plays;
+                int time = Long.compare(b.listenedMs, a.listenedMs);
+                return time == 0 ? Long.compare(b.lastPlayedAt, a.lastPlayedAt) : time;
+            });
+            List<MusicTrack> tracks = new ArrayList<>();
+            Map<String, MusicStatsStore.TrackStat> counts = new HashMap<>();
+            for (MusicStatsStore.TrackStat stat : ranked) {
+                if (stat == null || stat.plays <= 0) continue;
+                MusicTrack track = trackIndex.get(stat.mediaId);
+                // Personal local ranking, not a commercial chart or a list of dead metadata.
+                if (!isVeloraDeviceTrack(track) || !isNativePlayableTrack(track)) continue;
+                Uri address = Uri.parse(track.playableUrl());
+                if ("file".equals(address.getScheme())
+                        && (address.getPath() == null || !new File(address.getPath()).isFile())) continue;
+                if (counts.put(track.key(), stat) != null) continue;
+                tracks.add(track);
+                if (tracks.size() >= 12) break;
+            }
+            if (tracks.isEmpty()) target.addView(emptyCard("Putar lagu dari perangkat untuk mengisi chart ini."));
+            else addTrackRows(target, tracks, tracks.size(), counts);
+        } else if ("added".equals(veloraDiscoveryPanel)) {
+            addSection(target, "Baru di katalog Velora", "", null);
+            if (!veloraAddedRows.isEmpty()) addTrackRows(target, veloraAddedRows, veloraAddedRows.size());
+            if (veloraAddedLoading) target.addView(emptyCard("Memeriksa audio…"));
+            else if (veloraAddedRows.isEmpty()) {
+                target.addView(emptyCard("Audio belum bisa diperiksa. Periksa koneksi lalu coba lagi."));
+                LinearLayout actions = row();
+                addBrowseTile(actions, "Coba lagi", "Periksa ulang audio katalog", this::loadVeloraNewCatalogEntries);
+                target.addView(actions);
+            }
+        } else {
+            addVeloraMoodGrid(target);
+        }
+        return target;
+    }
+
+    private void loadVeloraNewCatalogEntries() {
+        if (activityDestroyed || searchIo.isShutdown() || veloraAddedLoading) return;
+        veloraAddedRows.clear();
+        veloraAddedLoading = true;
+        veloraAddedChecked = false;
+        VeloraOpenRecording[] additions = {
+                VeloraOpenRecording.CUBLAK_SUWENG, VeloraOpenRecording.GUNDHUL_PACUL
+        };
+        veloraAddedPending = additions.length;
+        showPage("browse");
+        for (VeloraOpenRecording recording : additions) {
+            searchIo.submit(() -> {
+                List<MusicTrack> verified = Collections.emptyList();
+                try {
+                    List<MusicTrack> candidates = new ArrayList<>(recording.load());
+                    candidates.removeIf(track -> !recording.matches(track)
+                            || !isVeloraAuthorizedSearchAudio(track));
+                    verified = MusicAudioUrlVerifier.filterVerified(candidates);
+                } catch (InterruptedException canceled) {
+                    Thread.currentThread().interrupt();
+                } catch (Exception error) {
+                    Log.w(TAG, "New catalog addition unavailable.", error);
+                }
+                List<MusicTrack> result = verified;
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed()) return;
+                    for (MusicTrack track : result) {
+                        MusicTrack credited = veloraWithoutUnlicensedCover(track);
+                        if (veloraAddedRows.stream().noneMatch(row -> row.key().equals(credited.key()))) {
+                            veloraAddedRows.add(credited);
+                        }
+                    }
+                    veloraAddedRows.sort((a, b) -> a.title.compareToIgnoreCase(b.title));
+                    if (--veloraAddedPending == 0) {
+                        veloraAddedLoading = false;
+                        veloraAddedChecked = true;
+                    }
+                    if ("browse".equals(page) && "added".equals(veloraDiscoveryPanel)) {
+                        refreshCurrentPagePreservingScroll();
+                    }
+                });
+            });
+        }
     }
 
     private void addBrowseTile(LinearLayout target, String title, String subtitle, Runnable action) {
@@ -4234,9 +4341,12 @@ public final class MainActivity extends ComponentActivity {
                     ? (VeloraServiceLink.looksLikeLink(searchQuery)
                     ? VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse(searchQuery))
                     : VeloraOpenRecording.optedInMatch(true, searchQuery)) : null;
-            boolean showOpenAttribution = compactResult && !track.license.isEmpty()
-                    && (veloraOnlineBrowse || "open".equals(searchScope) || VeloraSearchSource.selection(searchScope) != null
-                    || VeloraIncompetech.match(track) != null || (exactCredit != null && exactCredit.matches(track)));
+            boolean showOpenAttribution = !track.license.isEmpty()
+                    && ((compactResult && (veloraOnlineBrowse || "open".equals(searchScope)
+                    || VeloraSearchSource.selection(searchScope) != null || VeloraIncompetech.match(track) != null
+                    || (exactCredit != null && exactCredit.matches(track))))
+                    || (BuildConfig.VELORA_STANDALONE && "browse".equals(page)
+                    && "added".equals(veloraDiscoveryPanel)));
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
                     + track.provider + " · " + track.license;
             if (!compactResult && isDiscoveryMetadataTrack(track)) {
