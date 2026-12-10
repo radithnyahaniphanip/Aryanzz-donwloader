@@ -23,9 +23,7 @@
    register.addEventListener("click",()=>window.ARYANZZAccount?.open?.("register"));
    const login=document.createElement("button");login.type="button";login.className="ary-ai-gate-login";login.textContent="Sudah punya akun? Masuk";
    login.addEventListener("click",()=>window.ARYANZZAccount?.open?.("login"));
-   const guides=document.createElement("a");guides.href="/shiro-skills.html";guides.className="ary-ai-gate-skills";
-   guides.textContent="Lihat 7 Skills Shiro tanpa login";
-   card.append(mark,heading,description,register,login,guides);gate.append(card);root.append(gate);
+   card.append(mark,heading,description,register,login);gate.append(card);root.append(gate);
   }
   gate.hidden=registered();
   root.classList.toggle("ary-ai-registration-required",!registered());

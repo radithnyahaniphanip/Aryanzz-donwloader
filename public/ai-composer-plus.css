@@ -297,5 +297,3 @@
 #aiStudio .ary-ai-file-progress.is-error .ary-ai-file-progress-fill{background:#ed7187}
 @keyframes ary-ai-file-progress-sweep{from{transform:translateX(-45%)}to{transform:translateX(190%)}}
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-file-progress-fill{transition:none!important;animation:none!important}}
-#aiStudio .ary-ai-plus-skill-link{display:flex;gap:.5rem;align-items:center;min-height:42px;padding:7px 10px;border-radius:9px;color:#b2dcff;text-decoration:none}
-#aiStudio .ary-ai-plus-skill-link:hover,#aiStudio .ary-ai-plus-skill-link:focus-visible{background:#35343b;text-decoration:underline}
