@@ -489,3 +489,48 @@
 .ary-catalog-work a[hidden]{display:none!important}
 .ary-catalog-work textarea{display:block;width:100%;max-width:100%;margin:.25rem 0 0}
 .ary-catalog-work [role="status"]{white-space:pre-wrap;overflow-wrap:anywhere}
+
+/* Full effects animate the artwork, not just the settings switch or a hover state.
+   Leave a small resting accent so the setting stays visible after motion ends. */
+@media(prefers-reduced-motion:no-preference){
+  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active{
+    --arya-cover-glint:rgba(110,228,255,.55);
+    --arya-cover-motion:aryaCoverStandard;
+    --arya-cover-duration:540ms;
+  }
+  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active[data-arya-tools-motion="mythos"]{
+    --arya-cover-glint:rgba(181,150,255,.65);
+    --arya-cover-motion:aryaCoverMythos;
+    --arya-cover-duration:600ms;
+  }
+  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active[data-arya-tools-motion="legends"]{
+    --arya-cover-glint:rgba(255,179,102,.65);
+    --arya-cover-motion:aryaCoverLegends;
+    --arya-cover-duration:660ms;
+  }
+  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active .ary-tool-cover::after{
+    content:"";
+    position:absolute;
+    inset:0;
+    border-radius:inherit;
+    pointer-events:none;
+    box-shadow:inset 0 0 0 1px var(--arya-cover-glint);
+  }
+  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active #toolGrid>.tool:nth-child(-n+4) .ary-tool-cover>svg{
+    animation:var(--arya-cover-motion) var(--arya-cover-duration) cubic-bezier(.22,.7,.18,1) 1 backwards;
+    transform-origin:center;
+  }
+}
+@keyframes aryaCoverStandard{
+  from{opacity:.48;transform:translateY(9px) scale(.93)}
+  to{opacity:1;transform:none}
+}
+@keyframes aryaCoverMythos{
+  from{opacity:.5;transform:perspective(340px) translateY(7px) rotateX(15deg) scale(.95)}
+  to{opacity:1;transform:none}
+}
+@keyframes aryaCoverLegends{
+  0%{opacity:.45;transform:translateX(-12px) scale(.92)}
+  68%{opacity:1;transform:translateX(2px) scale(1.02)}
+  100%{opacity:1;transform:none}
+}
