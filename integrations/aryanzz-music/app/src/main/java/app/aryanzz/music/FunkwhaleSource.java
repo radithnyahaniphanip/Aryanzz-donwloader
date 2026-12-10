@@ -31,6 +31,11 @@ public final class FunkwhaleSource {
     private FunkwhaleSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return searchPage(query, limit, 1);
+    }
+
+    static List<MusicTrack> searchPage(String query, int limit, int page) throws Exception {
+        if (!VeloraCatalogContinuation.validPage(page)) return new ArrayList<>();
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> empty = new ArrayList<>();
         if (clean.length() < 2) return empty;
@@ -43,6 +48,7 @@ public final class FunkwhaleSource {
                 String address = PUBLIC_INSTANCE + "/api/" + version + "/tracks/?q="
                         + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                         + "&playable=true&page_size=" + safeLimit
+                        + (page == 1 ? "" : "&page=" + page)
                         + "&ordering=-creation_date";
                 JSONObject payload = new JSONObject(get(address));
                 JSONArray results = payload.optJSONArray("results");

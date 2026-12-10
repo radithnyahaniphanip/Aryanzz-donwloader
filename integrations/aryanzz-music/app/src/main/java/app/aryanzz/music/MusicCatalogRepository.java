@@ -62,11 +62,16 @@ public final class MusicCatalogRepository {
     }
 
     public static List<MusicTrack> searchFunkwhale(String query) throws Exception {
+        return searchFunkwhalePage(query, 1);
+    }
+
+    static List<MusicTrack> searchFunkwhalePage(String query, int page) throws Exception {
+        if (!VeloraCatalogContinuation.validPage(page)) return new ArrayList<>();
         List<MusicTrack> results = new ArrayList<>();
         Exception lastError = null;
         for (String variant : queryVariants(query, 2)) {
             try {
-                addUnique(results, FunkwhaleSource.search(variant, 20), 40);
+                addUnique(results, FunkwhaleSource.searchPage(variant, 20, page), 40);
             } catch (Exception error) {
                 lastError = error;
                 Log.w(TAG, "Funkwhale query variant failed.", error);
@@ -77,11 +82,16 @@ public final class MusicCatalogRepository {
     }
 
     public static List<MusicTrack> searchCcMixter(String query) throws Exception {
+        return searchCcMixterPage(query, 1);
+    }
+
+    static List<MusicTrack> searchCcMixterPage(String query, int page) throws Exception {
+        if (!VeloraCatalogContinuation.validPage(page)) return new ArrayList<>();
         List<MusicTrack> results = new ArrayList<>();
         Exception lastError = null;
         for (String variant : queryVariants(query, 2)) {
             try {
-                addUnique(results, CcMixterSource.search(variant, 30), 50);
+                addUnique(results, CcMixterSource.searchPage(variant, 30, page), 50);
             } catch (Exception error) {
                 lastError = error;
                 Log.w(TAG, "ccMixter query variant failed.", error);

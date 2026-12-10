@@ -231,6 +231,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean indonesiaChartsLoadComplete = false;
     private boolean djMixesLoadComplete = false;
     private boolean searchLoading = false;
+    private final VeloraCatalogContinuation veloraCatalogContinuation = new VeloraCatalogContinuation();
     private long veloraSearchStartedAtMs;
     private static final long VELORA_INITIAL_SEARCH_MS = 2_000L;
     private String veloraServiceLinkStatus = "";
@@ -1799,6 +1800,13 @@ public final class MainActivity extends ComponentActivity {
             addSection(view, singleSource ? selectedSource.name : openCatalogOnly ? "Hasil berlisensi terbuka"
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
+        }
+        if (compactSearch && !searchLoading
+                && veloraCatalogContinuation.available(searchGeneration, searchQuery, query.getText().toString(), searchScope)) {
+            TextView more = pill("Muat lebih banyak", PANEL, accentColor);
+            more.setContentDescription("Muat lebih banyak");
+            more.setOnClickListener(v -> loadVeloraCatalogContinuation(query.getText().toString()));
+            view.addView(more, new LinearLayout.LayoutParams(-1, dp(46)));
         }
         if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
@@ -4982,6 +4990,7 @@ public final class MainActivity extends ComponentActivity {
     private void searchAllSources(String query, boolean discoveryMode) {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
+        veloraCatalogContinuation.clear();
         clearVeloraOnlineBrowse();
         // A new query must honor the chosen device/online/provider scope.
         final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
@@ -5043,6 +5052,7 @@ public final class MainActivity extends ComponentActivity {
                         completedSources, 1, () -> VeloraSearchSource.search(selectedSource.id, providerQuery));
                 return;
             }
+            veloraCatalogContinuation.open(requestId, normalizedQuery, providerQuery, searchScope);
             searchVeloraPlayableSources(requestId, normalizedQuery, providerQuery, discoveryMode,
                     openRecording, VeloraIncompetech.exactTitle(normalizedQuery), completedSources);
             return;
@@ -5169,6 +5179,24 @@ public final class MainActivity extends ComponentActivity {
         if (exactCreator != null) submitVeloraPlayableSource(requestId, query, false, completed, expected, exactCreator::load);
     }
 
+    private void loadVeloraCatalogContinuation(String editedQuery) {
+        if (!BuildConfig.VELORA_STANDALONE || searchLoading || !"search".equals(page)) return;
+        final int requestId = searchGeneration;
+        final String providerQuery = veloraCatalogContinuation.take(requestId, searchQuery, editedQuery, searchScope);
+        if (providerQuery.isEmpty()) return;
+        final String query = searchQuery;
+        final int nextPage = VeloraCatalogContinuation.ADDITIONAL_PAGE;
+        List<Callable<List<MusicTrack>>> loaders = new ArrayList<>();
+        loaders.add(() -> MusicCatalogRepository.searchCcMixterPage(providerQuery, nextPage));
+        loaders.add(() -> MusicCatalogRepository.searchFunkwhalePage(providerQuery, nextPage));
+        final int[] completed = {0};
+        searchLoading = true;
+        veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
+        refreshCurrentPagePreservingScroll();
+        for (Callable<List<MusicTrack>> loader : loaders)
+            submitVeloraPlayableSource(requestId, query, searchDiscoveryMode, completed, loaders.size(), loader);
+    }
+
     private void submitVeloraPlayableSource(int requestId, String query, boolean discoveryMode, int[] completed,
                                             int expected, Callable<List<MusicTrack>> fetch) {
         searchTasks.add(searchIo.submit(() -> {
@@ -5242,9 +5270,17 @@ public final class MainActivity extends ComponentActivity {
                     if (!isDisplayableTrack(track)) continue;
                     if (BuildConfig.VELORA_STANDALONE) track = veloraWithoutUnlicensedCover(track);
                     boolean exists = false;
-                    for (MusicTrack current : searchResults) {
-                        if (current.key().equals(track.key())
-                                || BuildConfig.VELORA_STANDALONE && current.playableUrl().equals(track.playableUrl())) {
+                    for (int i = 0; i < searchResults.size(); i++) {
+                        MusicTrack current = searchResults.get(i);
+                        if (current.key().equals(track.key())) {
+                            exists = true;
+                            break;
+                        }
+                        if (BuildConfig.VELORA_STANDALONE && current.playableUrl().equals(track.playableUrl())) {
+                            if (VeloraCatalogContinuation.preferDuplicate(track.key(), playbackPriority(track),
+                                    current.key(), playbackPriority(current))) {
+                                searchResults.set(i, track);
+                            }
                             exists = true;
                             break;
                         }
