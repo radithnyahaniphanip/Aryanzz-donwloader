@@ -40,7 +40,9 @@ assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_pr
 assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
 const context={window:{}};runInNewContext(read("public/ai-chat-intent.js"),context);
 const intent=context.window.ARYANZZChatMediaIntent;
-assert.ok(client.includes('mode.value!=="chat"?mode.value:automatic?.kind'),"A user-selected media mode must take priority over automatic intent detection.");
+assert.ok(html.includes('id="aryAiModeLabel">Percakapan')&&!html.includes('id="aryAiModeMenu"'),"Only one public conversation; no forced media selection.");
+assert.equal(intent.detect("Jangan buatkan gambar kucing"),null);
+assert.equal(intent.detect("“Buat video kucing 10 detik”"),null);
 for(const [message,kind] of [
  ["Aku mau buat gambar kucing","image"],
  ["Tolong buatkan gambar rumah tanpa manusia","image"],
@@ -65,8 +67,10 @@ assert.ok(html.indexOf('/ai-chat-intent.js')<html.indexOf('/ai-studio.js'),
  "Intent detection must load before AI Studio");
 assert.ok(client.includes('window.ARYANZZChatMediaIntent?.detect(text)')&&
  client.includes('const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text)')&&
- client.includes('const selectedMode=shiroAvatarIntent?"image":videoReferenceIntent?"video":formulaPoster||localMedia||photoAttachment||documentIntent?"chat":mode.value!=="chat"?mode.value:automatic?.kind||'),
- "Chat mode must dispatch media commands through the existing authorized API routes, including video-reference rendering");
+ client.includes('const selectedMode=sceneDraft?"chat":shiroAvatarIntent?"image":videoReferenceIntent?"video":formulaPoster||vision||localMedia||file||outputFormat?"chat":automatic?.kind||"chat"'),
+ "Typed explicit media still reaches existing authorized routes, including video-reference rendering; plans and attachments keep their distinct routes.");
+assert.ok(client.indexOf('window.confirm("Buat "+kind+')<client.indexOf("const requestedView=viewVersion,requestedThread=threadId;"),"Paid render confirmation precedes progress and dispatch.");
+assert.ok(client.includes('if(!explicit||initialView!==viewVersion||prompt.value.trim()!==text)return;'));
 assert.ok(client.includes('duration:videoRequestedDuration(text)'),
  "Natural-language video duration must reach the actual video endpoint");
 assert.ok(client.includes('text:voiceScript')&&client.includes("voiceText"),
