@@ -26,7 +26,7 @@
  }
  function detect(message){
   const original=String(message||"").trim();
-  if(!original||original.length>4500)return null;
+  if(!original||original.length>4500||isConversation(original)||/^(?:["“‘'`>]|(?:(?:tolong|coba|mohon|please)\s+)?(?:jangan(?:lah)?|tidak(?:\s+usah)?|bukan|do\s+not|don['’]t)\b)/i.test(original))return null;
   const directVoice=voiceStart.exec(original);
   if(directVoice)return {kind:"voice",text:original,voiceText:voiceText(original)||directVoice[1].replace(/^\s*[:：-]\s*/,"").trim(),automatic:true};
   // Covers natural commands like "Tolong jadikan teks ini voice over MP3: ..."

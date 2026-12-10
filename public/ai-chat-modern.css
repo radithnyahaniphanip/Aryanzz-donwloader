@@ -144,3 +144,6 @@
  #aiStudio .ary-ai-rich-heading{font-size:14px}
  #aiStudio .ary-ai-formula-image img{max-height:430px}
 }
+
+#aiStudio .ary-ai-conversation-label{flex:0 1 auto;min-width:0;color:#dbe9fa;font-size:.78rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#aiStudio #aryAiMode[hidden]{display:none!important}

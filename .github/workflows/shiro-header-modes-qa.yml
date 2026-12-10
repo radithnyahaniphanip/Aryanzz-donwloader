@@ -7,6 +7,7 @@ on:
       - 'public/ai-studio.css'
       - 'public/ai-chat-modern.css'
       - 'public/ai-studio.js'
+      - 'public/ai-chat-intent.js'
       - 'tests/shiro-header-modes-browser.mjs'
       - '.github/workflows/shiro-header-modes-qa.yml'
 permissions:
