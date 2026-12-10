@@ -61,9 +61,25 @@ public final class VeloraLyricTimeline {
     public final String text;
     public final List<Line> lines;
     private final long durationMs;
+    private final long[] cueEnds;
     private VeloraLyricTimeline(Format format, String text, List<Line> lines, long duration) {
+        this(format, text, lines, duration, null);
+    }
+
+    private VeloraLyricTimeline(Format format, String text, List<Line> lines, long duration, long[] ends) {
         this.format = format; this.text = text;
         this.lines = Collections.unmodifiableList(new ArrayList<>(lines)); durationMs = duration;
+        cueEnds = ends == null ? null : ends.clone();
+    }
+
+    /** Explicit caption end times leave instrumental gaps unhighlighted. */
+    VeloraLyricTimeline withCueEnds(long[] ends) {
+        if (format != Format.TIMED || ends == null || ends.length != lines.size()) return null;
+        for (int i = 0; i < ends.length; i++) {
+            long bound = i + 1 < lines.size() ? lines.get(i + 1).startMs : durationMs;
+            if (ends[i] <= lines.get(i).startMs || ends[i] > bound) return null;
+        }
+        return new VeloraLyricTimeline(format, text, lines, durationMs, ends);
     }
 
     /** User import wins. An instrumental/no-vocals assertion must come from trusted metadata,
@@ -196,6 +212,10 @@ public final class VeloraLyricTimeline {
         if (low == 0) return new Cursor(-1, -1, lines.get(0).startMs);
         int active = low - 1;
         long next = low < lines.size() ? lines.get(low).startMs : durationMs > 0 ? durationMs : Long.MAX_VALUE;
+        if (cueEnds != null) {
+            if (positionMs >= cueEnds[active]) return new Cursor(-1, -1, next);
+            next = Math.min(next, cueEnds[active]);
+        }
         int wordIndex = -1;
         Line line = lines.get(active);
         for (int i = 0; i < line.words.size(); i++) {

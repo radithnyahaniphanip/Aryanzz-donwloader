@@ -16,7 +16,9 @@ final class VeloraIncompetech {
     private static final List<VeloraIncompetech> RECORDINGS = Collections.unmodifiableList(Arrays.asList(
             new VeloraIncompetech("EDM Detection Mode", "USUAN1500026", 365_688L, 11_704_283L),
             new VeloraIncompetech("Cut and Run", "USUAN1100851", 214_831L, 8_595_361L),
-            new VeloraIncompetech("Club Diver", "USUAN1200020", 145_685L, 5_829_600L)
+            new VeloraIncompetech("Club Diver", "USUAN1200020", 145_685L, 5_829_600L),
+            // Verified official catalog filename and full MP3; no user upload, preview, or cover.
+            new VeloraIncompetech("Disco con Tutti", "USUAN1200091", 236_352L, 9_456_279L)
     ));
 
     private final String title, id, audio, page, credit;

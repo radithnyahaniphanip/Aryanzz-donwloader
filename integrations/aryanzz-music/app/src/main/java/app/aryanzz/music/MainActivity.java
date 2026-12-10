@@ -6973,7 +6973,9 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (BuildConfig.VELORA_STANDALONE) {
-            if (isVeloraDeviceTrack(track)) openVeloraEmbeddedLyrics(track);
+            VeloraLyricTimeline licensed = VeloraLicensedLyrics.forTrack(track);
+            if (licensed != null && isCurrentLyricsRecording(track)) openVeloraLicensedLyrics(track, licensed);
+            else if (isVeloraDeviceTrack(track)) openVeloraEmbeddedLyrics(track);
             else startVeloraLyricsLookup(track, true);
         } else lookupCatalogLyrics(track, false);
     }
@@ -7047,6 +7049,16 @@ public final class MainActivity extends ComponentActivity {
                         : "Ditampilkan sebagai teks; tidak ada sinkronisasi buatan.",
                 false, 0, embedded ? "embedded" : timed ? "manual-lrc" : "plain", 0L, display);
         showLyricsDialog(track, local, timeline);
+    }
+
+    private void openVeloraLicensedLyrics(MusicTrack track, VeloraLyricTimeline timeline) {
+        List<LyricsSource.TimedLine> cues = new ArrayList<>();
+        for (VeloraLyricTimeline.Line line : timeline.lines) {
+            cues.add(new LyricsSource.TimedLine(line.startMs, line.text));
+        }
+        showLyricsDialog(track, new LyricsSource.LyricsResult(track.title, track.artist, "", "",
+                track.durationMs, "Wikimedia Commons · rekaman 1910",
+                VeloraLicensedLyrics.CREDIT, true, 0, "licensed-timed", 0L, cues), timeline);
     }
 
     private boolean veloraManualLyricsPlaybackMatches(MusicTrack track) {
@@ -8187,7 +8199,8 @@ public final class MainActivity extends ComponentActivity {
         }
         if (BuildConfig.VELORA_STANDALONE) {
             String modeLabel = manualTimeline != null
-                    ? ("embedded".equals(result.syncMode)
+                    ? ("licensed-timed".equals(result.syncMode) ? "Lirik rekaman ini · tersinkron"
+                    : "embedded".equals(result.syncMode)
                     ? (hasTimedProviderLines ? "Lirik di file · mengikuti timestamp" : "Lirik di file · tanpa sinkron")
                     : (hasTimedProviderLines ? "LRC manual · mengikuti timestamp" : "Lirik manual · tanpa sinkron"))
                     : aiSnippet ? "Cuplikan bertimestamp"
