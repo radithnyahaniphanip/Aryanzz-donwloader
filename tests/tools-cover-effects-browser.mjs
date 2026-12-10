@@ -63,8 +63,29 @@ try{
   const kinds=await gallery.locator(".ary-catalog-card:nth-child(-n+4) .ary-tool-cover").evaluateAll(covers=>covers.map(c=>c.dataset.coverKind));
   assert.equal(new Set(kinds).size,4,"The first four covers communicate distinct operations");
   assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-ready])").count(),0);
+  const ready=gallery.locator(".ary-catalog-card[data-catalog-ready='true']");
+  const details=await ready.evaluateAll(cards=>cards.map(card=>({
+   pills:[...card.querySelectorAll(".ary-cover-chip")].map(pill=>pill.textContent),
+   description:card.querySelector(".ary-catalog-blurb")?.textContent
+  })));
+  assert.ok(details.length>=52);
+  assert.ok(details.every(({pills,description})=>pills.length>=1&&pills.length<=2&&description&&description.length<=56));
+  assert.deepEqual(details[0].pills,["JPEG","WebP"]);
+  assert.deepEqual(details[1].pills,["Target KB"]);
   assert.equal(await gallery.locator('a[href^="http"]').count(),0);
   if(process.env.ARYANZZ_TOOLS_PREVIEW_PATH)await page.screenshot({path:process.env.ARYANZZ_TOOLS_PREVIEW_PATH,animations:"disabled"});
+  await category.selectOption("Motion");
+  await gallerySearch.fill("Animasi rute perjalanan");
+  assert.equal(await gallery.locator(".ary-catalog-card").count(),0);
+  await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).uncheck();
+  const routePlan=gallery.locator(".ary-catalog-card");
+  assert.equal(await routePlan.count(),1);
+  await routePlan.locator(".ary-tool-cover[data-cover-kind='route']").waitFor({state:"visible"});
+  assert.equal(await routePlan.getByRole("button").count(),0);
+  assert.equal(await routePlan.locator(".ary-cover-chip").count(),0,"No capabilities promised for an unimplemented route tool");
+  assert.match(await routePlan.innerText(),/Belum tersedia/);
+  await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
+  await gallerySearch.fill("");
   await category.selectOption("PDF");
   assert.ok(await gallery.locator(".ary-catalog-card[data-catalog-group='PDF']").count()>1);
   assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-group='PDF'])").count(),0);
@@ -85,12 +106,18 @@ try{
   assert.ok(tile);
   await page.touchscreen.tap(tile.x+tile.width/2,tile.y+tile.height/3);
   const form=gallery.locator(".ary-catalog-work");
+  const discountButton=discount.getByRole("button");
+  assert.equal(await discountButton.getAttribute("aria-expanded"),"true");
+  assert.equal(await discount.getAttribute("data-catalog-selected"),"true");
+  assert.equal(await discount.evaluate(el=>getComputedStyle(el).borderTopColor),"rgb(255, 173, 99)");
   await form.getByRole("spinbutton",{name:"Harga awal"}).fill("100000");
   await form.getByRole("spinbutton",{name:"Diskon (%)"}).fill("20");
   await form.getByRole("button",{name:"Jalankan alat"}).tap();
   assert.match(await form.getByRole("status").innerText(),/Bayar: Rp\s*80\.000/);
   await form.getByRole("button",{name:"Tutup alat"}).tap();
   assert.equal(await form.isVisible(),false);
+  assert.equal(await discountButton.getAttribute("aria-expanded"),"false");
+  assert.equal(await discount.getAttribute("data-catalog-selected"),"false");
   await controls.getByRole("button",{name:"Ruang kerja",exact:true}).tap();
   assert.equal(await gallery.isVisible(),false);assert.equal(await tools.locator("#toolGrid").isVisible(),true);
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
