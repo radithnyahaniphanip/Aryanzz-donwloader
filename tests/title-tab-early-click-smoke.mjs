@@ -73,6 +73,33 @@ for(const scenario of ["slow","asset-error-before-click","asset-error-after-clic
 }
 console.log("PASS: bounded notice, exact script failure, unrelated error immunity, late recovery, and untouched media input.");
 
+
+{
+ const events=new Map(),timers=new Map(),scripts=[];
+ const title={dataset:{},parentElement:{addEventListener:(type,fn)=>events.set("tab:"+type,fn)}};
+ const status={hidden:true,textContent:""},retry={hidden:true,addEventListener:(type,fn)=>events.set("retry:"+type,fn)};
+ const v674={getAttribute:()=>"/v674.js?v=2.0.7521"};
+ const $=id=>({downloadTitleMode:title,aryTitleActivationStatus:status,aryTitleRetry:retry,aryTitleController:v674})[id];
+ let i=0;
+ runInNewContext(markup,{
+  document:{getElementById:$,createElement:()=>({addEventListener(){}}),head:{append:script=>scripts.push(script)}},
+  window:{addEventListener:(type,fn)=>events.set(type,fn)},location:{href:"https://aryanzz.test/",origin:"https://aryanzz.test"},URL,
+  setTimeout:fn=>{timers.set(++i,fn);return i;},clearTimeout:id=>timers.delete(id)
+ });
+ const tab=id=>events.get("tab:click")({target:{closest:()=>({id})}});
+ tab("downloadTitleMode");events.get("error")({target:v674});
+ assert.equal(retry.hidden,false);
+ events.get("retry:click")();
+ assert.equal(scripts.length,1);assert.equal(scripts[0].src,"https://aryanzz.test/v674.js?v=2.0.7521");
+ assert.equal(retry.hidden,true);
+ tab("downloadLinkMode");tab("downloadTitleMode");
+ assert.equal(timers.size,1,"A hanging retry remains bounded across tab changes");
+ [...timers.values()][0]();
+ assert.match(status.textContent,/Cari judul belum bisa dimuat/);
+ events.get("retry:click")();
+ assert.equal(scripts.length,1,"Switching tabs cannot reset the one-retry limit");
+}
+
 if(process.env.ARYANZZ_TAP_PLAYWRIGHT){
  // Test-only, offline routing. Supply an existing Playwright installation and Chromium
  // binary; the fixture holds the controller resource until after the trusted event.
