@@ -6277,16 +6277,68 @@ public final class MainActivity extends ComponentActivity {
             showLyricsDialog(track, local);
             return;
         }
-        if (BuildConfig.VELORA_STANDALONE) startVeloraLyricsLookup(track, true);
-        else lookupCatalogLyrics(track, false);
+        if (BuildConfig.VELORA_STANDALONE) {
+            if (isVeloraDeviceTrack(track)) openVeloraEmbeddedLyrics(track);
+            else startVeloraLyricsLookup(track, true);
+        } else lookupCatalogLyrics(track, false);
+    }
+
+    private void openVeloraEmbeddedLyrics(MusicTrack track) {
+        if (!isCurrentLyricsRecording(track)) return;
+        cancelVeloraLyricsLookup();
+        closeVeloraLyricsScreen();
+        Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
+        veloraLyricsScreen = dialog;
+        dialog.setOnDismissListener(ignored -> {
+            if (veloraLyricsScreen == dialog) veloraLyricsScreen = null;
+        });
+        showVeloraLyricsStatus(dialog, track, VeloraLyricsState.LOCAL_LOADING);
+        try {
+            localAudioIo.execute(() -> {
+                VeloraEmbeddedLyrics.Tag found = null;
+                Uri uri = Uri.parse(track.playableUrl());
+                try {
+                    if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
+                        try (InputStream input = new java.io.FileInputStream(uri.getPath())) {
+                            found = VeloraEmbeddedLyrics.read(input);
+                        }
+                    } else if ("content".equals(uri.getScheme()) && isVeloraDeviceContent(uri)) {
+                        try (InputStream input = getContentResolver().openInputStream(uri)) {
+                            if (input != null) found = VeloraEmbeddedLyrics.read(input);
+                        }
+                    }
+                } catch (Exception unreadableOrUnsupported) {
+                    // Absent/unreadable tags are a local miss, never an online retry.
+                }
+                VeloraEmbeddedLyrics.Tag tag = found;
+                main.post(() -> {
+                    if (veloraLyricsScreen != dialog || !dialog.isShowing()) return;
+                    if (!isCurrentLyricsRecording(track)) {
+                        closeVeloraLyricsScreen();
+                        return;
+                    }
+                    // An imported sidecar always outranks the embedded tag.
+                    String saved = manualLyrics.getOrDefault(track.key(), "");
+                    if (!saved.trim().isEmpty()) openVeloraManualLyrics(track, saved);
+                    else if (tag != null) openVeloraFileLyrics(track, tag.text, tag.useFileTimestamps, true);
+                    else showVeloraLyricsStatus(dialog, track, VeloraLyricsState.LOCAL_MISS);
+                });
+            });
+        } catch (RejectedExecutionException closed) {
+            showVeloraLyricsStatus(dialog, track, VeloraLyricsState.LOCAL_MISS);
+        }
     }
 
     private void openVeloraManualLyrics(MusicTrack track, String saved) {
-        // Only the user's already saved recording-scoped import uses this adapter.
-        // Never rewrite the map entry or send it to a lookup provider.
+        openVeloraFileLyrics(track, saved, true, false);
+    }
+
+    private void openVeloraFileLyrics(MusicTrack track, String saved, boolean readTiming, boolean embedded) {
+        // These exact-recording sources are read locally. Never persist an embedded tag
+        // as a user's import, rewrite the import map, or send tags to a lookup provider.
         VeloraLyricTimeline timeline = VeloraLyricTimeline.select(track.key(), track.durationMs, false,
                 new VeloraLyricTimeline.Input(track.key(), VeloraLyricTimeline.Origin.USER_SUPPLIED,
-                        null, saved, saved));
+                        null, readTiming ? saved : "", saved));
         boolean timed = timeline.format == VeloraLyricTimeline.Format.TIMED;
         List<LyricsSource.TimedLine> display = new ArrayList<>();
         for (VeloraLyricTimeline.Line line : timeline.lines) {
@@ -6294,10 +6346,11 @@ public final class MainActivity extends ComponentActivity {
         }
         LyricsSource.LyricsResult local = new LyricsSource.LyricsResult(
                 track.title, track.artist, timed ? saved : "", timed ? "" : saved, track.durationMs,
-                timed ? "LRC manual di perangkat" : "Lirik manual di perangkat",
-                timed ? "Mengikuti timestamp asli dari LRC yang disimpan." :
-                        "Ditampilkan sebagai teks; tidak ada sinkronisasi buatan.",
-                false, 0, timed ? "manual-lrc" : "plain", 0L, display);
+                embedded ? "Tag lirik di file audio" : timed ? "LRC manual di perangkat" : "Lirik manual di perangkat",
+                timed ? (embedded ? "Mengikuti timestamp asli dari file audio."
+                        : "Mengikuti timestamp asli dari LRC yang disimpan.")
+                        : "Ditampilkan sebagai teks; tidak ada sinkronisasi buatan.",
+                false, 0, embedded ? "embedded" : timed ? "manual-lrc" : "plain", 0L, display);
         showLyricsDialog(track, local, timeline);
     }
 
@@ -6368,7 +6421,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void startVeloraLyricsLookup(MusicTrack track, boolean explicit) {
-        if (!isCurrentLyricsRecording(track)) return;
+        if (!isCurrentLyricsRecording(track) || isVeloraDeviceTrack(track)) return;
         List<String> providers = getVeloraLyricsProviders();
         boolean supported = !track.title.trim().isEmpty() && !veloraSearchArtist(track).isEmpty()
                 && !"podcast".equals(track.source);
@@ -6457,6 +6510,8 @@ public final class MainActivity extends ComponentActivity {
 
     private enum VeloraLyricsState {
         LOADING("Mencari lirik…", "Mencari lirik yang cocok dengan rekaman ini."),
+        LOCAL_LOADING("Memeriksa lirik…", "Hanya memeriksa file audio di perangkat."),
+        LOCAL_MISS("Lirik belum tersedia", "File ini belum punya tag lirik yang didukung. Kamu bisa impor LRC/TXT."),
         DISABLED("Katalog lirik nonaktif", "Kamu tetap bisa memakai lirik dari perangkat."),
         UNTRUSTED("Lirik belum tersedia", "Artis untuk rekaman ini belum terverifikasi."),
         NO_MATCH("Lirik belum tersedia", "Belum ada lirik yang cocok dengan rekaman ini."),
@@ -6498,7 +6553,8 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout content = column();
         content.setGravity(Gravity.CENTER);
         content.setPadding(dp(16), dp(12), dp(16), dp(12));
-        if (state == VeloraLyricsState.LOADING) content.addView(new android.widget.ProgressBar(this),
+        boolean loading = state == VeloraLyricsState.LOADING || state == VeloraLyricsState.LOCAL_LOADING;
+        if (loading) content.addView(new android.widget.ProgressBar(this),
                 new LinearLayout.LayoutParams(dp(36), dp(36)));
         TextView heading = serifText(state.title, 22, TEXT, false);
         heading.setGravity(Gravity.CENTER);
@@ -6508,7 +6564,7 @@ public final class MainActivity extends ComponentActivity {
         body.setGravity(Gravity.CENTER);
         body.setPadding(0, dp(12), 0, dp(18));
         content.addView(body, new LinearLayout.LayoutParams(-1, -2));
-        if (state != VeloraLyricsState.LOADING) {
+        if (!loading) {
             TextView manual = pill("Tambah lirik", PANEL, accentColor);
             manual.setOnClickListener(v -> {
                 if (!isCurrentLyricsRecording(track)) return;
@@ -6753,7 +6809,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
         if (BuildConfig.VELORA_STANDALONE) {
-            if (lyricsAutoOpen && track != null && !veloraRadioLocalKeys.contains(track.key())
+            if (lyricsAutoOpen && track != null && !isVeloraDeviceTrack(track)
+                    && !veloraRadioLocalKeys.contains(track.key())
                     && !"podcast".equals(track.source)
                     && controller != null && controller.isPlaying() && isNativePlayableTrack(track)
                     && manualLyrics.getOrDefault(track.key(), "").trim().isEmpty()) {
@@ -7425,7 +7482,9 @@ public final class MainActivity extends ComponentActivity {
         }
         if (BuildConfig.VELORA_STANDALONE) {
             String modeLabel = manualTimeline != null
-                    ? (hasTimedProviderLines ? "LRC manual · mengikuti timestamp" : "Lirik manual · tanpa sinkron")
+                    ? ("embedded".equals(result.syncMode)
+                    ? (hasTimedProviderLines ? "Lirik di file · mengikuti timestamp" : "Lirik di file · tanpa sinkron")
+                    : (hasTimedProviderLines ? "LRC manual · mengikuti timestamp" : "Lirik manual · tanpa sinkron"))
                     : aiSnippet ? "Cuplikan bertimestamp"
                     : hasTimedProviderLines ? "Lirik asli · tersinkron"
                     : "Lirik asli · tanpa sinkron";

@@ -162,4 +162,4 @@ with tempfile.TemporaryFile() as tone:
 
 verify_case("[offset:+250]\n[00:00.00]Fixture timing line", "LRC manual · mengikuti timestamp", "Fixture timing line")
 verify_case("Fixture plain line", "Lirik manual · tanpa sinkron", "Fixture plain line")
-verify_case("", "Katalog lirik nonaktif")
+verify_case("", "Lirik belum tersedia")
