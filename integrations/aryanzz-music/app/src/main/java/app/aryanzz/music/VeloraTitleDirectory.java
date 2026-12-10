@@ -37,6 +37,10 @@ public final class VeloraTitleDirectory {
     private static final Reference TEH_HIJAU = new Reference(
             "Teh Hijau", "Tulus", null, "zyLmavBAY7k");
 
+    // Official recording credit and video from Alan Walker's own artist channel.
+    private static final Reference ON_MY_WAY = new Reference(
+            "On My Way", "Alan Walker, Sabrina Carpenter & Farruko", "Versi asli", "dhYOPzcsbGM");
+
     /** Returns a reference only for a verified title/version or exact performer alias. */
     public static List<Reference> search(String query) {
         if (query == null || query.length() > 128) return Collections.emptyList();
@@ -69,6 +73,14 @@ public final class VeloraTitleDirectory {
             case "teh hijau tulus":
             case "tulus teh hijau":
                 return Collections.singletonList(TEH_HIJAU);
+            case "on my way":
+            case "on my way alan walker":
+            case "alan walker on my way":
+            case "on my way sabrina carpenter":
+            case "sabrina carpenter on my way":
+            case "on my way farruko":
+            case "farruko on my way":
+                return Collections.singletonList(ON_MY_WAY);
             default:
                 return Collections.emptyList();
         }

@@ -47,6 +47,7 @@ public final class PodcastActivity extends Activity {
     private MediaController controller;
     private ListenableFuture<MediaController> controllerFuture;
     private int generation = 0;
+    private VeloraPinPrompt veloraPinPrompt;
 
     private static final class FeedResult {
         final String url;
@@ -62,6 +63,7 @@ public final class PodcastActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (BuildConfig.VELORA_STANDALONE) veloraPinPrompt = new VeloraPinPrompt(this);
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
 
@@ -113,6 +115,11 @@ public final class PodcastActivity extends Activity {
 
         connectPlayback();
         refreshFeeds();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (veloraPinPrompt != null) veloraPinPrompt.showIfRequired();
     }
 
     private void connectPlayback() {

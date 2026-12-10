@@ -23,6 +23,18 @@ public final class VeloraTitleDirectoryTest {
         assertEquals("https://www.youtube.com/watch?v=eHBuwc6IzDg", desa.referenceUrl);
     }
 
+    @Test public void exactArtistQualifiedOnMyWayIsOnlyAnOfficialReference() {
+        for (String query : new String[] {"Alan Walker On My Way", "On My Way - Alan Walker",
+                "On My Way Sabrina Carpenter", "Farruko On My Way"}) {
+            VeloraTitleDirectory.Reference ref = VeloraTitleDirectory.search(query).get(0);
+            assertEquals("On My Way", ref.title);
+            assertEquals("Alan Walker, Sabrina Carpenter & Farruko", ref.artist);
+            assertEquals("https://www.youtube.com/watch?v=dhYOPzcsbGM", ref.referenceUrl);
+        }
+        assertTrue(VeloraTitleDirectory.search("dj alan walker on my way").isEmpty());
+        assertTrue(VeloraTitleDirectory.search("via vallen on my way").isEmpty());
+    }
+
     @Test public void keepsTulusAndDoesNotMakeTeaOrRemixFalseMatches() {
         VeloraTitleDirectory.Reference ref = VeloraTitleDirectory.search("tulus teh hijau").get(0);
         assertEquals("Teh Hijau", ref.title);

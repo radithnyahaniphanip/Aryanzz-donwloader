@@ -67,6 +67,32 @@ public final class MusicPlaybackService extends MediaSessionService {
         }
     }
 
+    // Activity and service are in the same process. One immutable snapshot prevents
+    // the UI from manufacturing a second, drifting sleep timer of its own.
+    static final class SleepTimerStatus {
+        final long deadlineMs;
+        final boolean endOfTrack;
+        final boolean fading;
+
+        private SleepTimerStatus(long deadlineMs, boolean endOfTrack, boolean fading) {
+            this.deadlineMs = deadlineMs;
+            this.endOfTrack = endOfTrack;
+            this.fading = fading;
+        }
+
+        long remainingMillis() {
+            long now = fading ? SystemClock.elapsedRealtime() : SystemClock.uptimeMillis();
+            return Math.max(0L, deadlineMs - now);
+        }
+    }
+
+    private static final SleepTimerStatus TIMER_OFF = new SleepTimerStatus(0L, false, false);
+    private static volatile SleepTimerStatus timerStatus = TIMER_OFF;
+
+    static SleepTimerStatus getSleepTimerStatus() {
+        return timerStatus;
+    }
+
     private final Handler timerHandler = new Handler(Looper.getMainLooper());
     private final Handler statsHandler = new Handler(Looper.getMainLooper());
     private Runnable sleepTimerRunnable;
@@ -194,7 +220,11 @@ public final class MusicPlaybackService extends MediaSessionService {
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
         audioSessionId = player.getAudioSessionId();
-        mediaSession = new MediaSession.Builder(this, player).build();
+        MediaSession.Builder session = new MediaSession.Builder(this, player);
+        if (BuildConfig.VELORA_STANDALONE) {
+            session.setBitmapLoader(new VeloraMediaCardArtwork(this));
+        }
+        mediaSession = session.build();
     }
 
     @Override
@@ -280,6 +310,7 @@ public final class MusicPlaybackService extends MediaSessionService {
             // Pausing from a media-item transition is too late: the next item can advance
             // before the app receives that callback. Arm the playback-engine boundary.
             player.setPauseAtEndOfMediaItems(true);
+            timerStatus = new SleepTimerStatus(0L, true, false);
             return;
         }
         long boundedDelay = Math.min(Math.max(0L, delayMs), 24L * 60L * 60L * 1000L);
@@ -290,7 +321,9 @@ public final class MusicPlaybackService extends MediaSessionService {
             if (boundedFade > 0L) startSleepFadeOut(boundedFade);
             else finishSleepTimer();
         };
-        timerHandler.postDelayed(sleepTimerRunnable, boundedDelay - boundedFade);
+        long startAt = SystemClock.uptimeMillis();
+        timerStatus = new SleepTimerStatus(startAt + boundedDelay, false, false);
+        timerHandler.postAtTime(sleepTimerRunnable, startAt + boundedDelay - boundedFade);
     }
 
     private void startSleepFadeOut(long durationMs) {
@@ -299,6 +332,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         sleepFadeStartedAtMs = SystemClock.elapsedRealtime();
         sleepFadeDurationMs = Math.max(1L, durationMs);
         sleepFadeActive = true;
+        timerStatus = new SleepTimerStatus(sleepFadeStartedAtMs + sleepFadeDurationMs, false, true);
         sleepFadeRunnable = new Runnable() {
             @Override public void run() {
                 if (player == null) {
@@ -324,6 +358,7 @@ public final class MusicPlaybackService extends MediaSessionService {
     }
 
     private void cancelSleepTimer() {
+        timerStatus = TIMER_OFF;
         if (sleepTimerRunnable != null) timerHandler.removeCallbacks(sleepTimerRunnable);
         if (sleepFadeRunnable != null) timerHandler.removeCallbacks(sleepFadeRunnable);
         sleepTimerRunnable = null;

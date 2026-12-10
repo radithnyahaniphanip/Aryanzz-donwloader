@@ -11,6 +11,10 @@ final class VeloraSearchEdition {
     private static final Pattern STYLE_TOKEN = Pattern.compile("(?:^| )(" + STYLE + ")(?: |$)");
     private static final Pattern STRONG_TOKEN = Pattern.compile("(?:^| )(?:" + STRONG + "|dj mix|dj edit|dj set)(?: |$)");
     private static final Pattern NEGATED = Pattern.compile("(?:^| )(?:not(?: a)?|no|non|bukan|tanpa) (?:dj|remix|mix)(?: |$)");
+    private static final Pattern QUALIFIED_SEPARATOR = Pattern.compile("[\\s\\p{Z}]+[-–—][\\s\\p{Z}]+");
+    private static final Pattern ARTIST_CREDIT_SEPARATOR = Pattern.compile(
+            "\\s*(?:[,;&/]|(?:\\s+)(?:feat\\.?|ft\\.?|featuring|and|dan|with)\\s+)\\s*",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern RAW_DJ_PREFIX = Pattern.compile("^dj[\\s\\p{Z}]+", Pattern.CASE_INSENSITIVE);
     private static final Pattern RAW_DJ_SUFFIX = Pattern.compile("[\\s\\p{Z}]+dj$", Pattern.CASE_INSENSITIVE);
     private static final Pattern TRAILING_CREDIT = Pattern.compile("^(.*?)\\s*(?:[\\[(]([^\\[\\]()]+)[\\])]|\\s+[-–—:]\\s+(.+))$");
@@ -93,13 +97,59 @@ final class VeloraSearchEdition {
         }
         if (recording.dj) return -1; // No unrelated edit as a silent fallback for an unqualified title.
         if (query.kind == ORIGINAL) return query.core.equals(recording.core) ? 112 : -1;
+        int qualified = qualifiedPlainScore(typed, recording.core, artist);
+        if (qualified != Integer.MIN_VALUE) return qualified;
         if (query.core.equals(recording.core)) return 110;
-        return MusicSearchRelevance.score(typed, title, artist);
+        int general = MusicSearchRelevance.score(typed, title, artist);
+        // Token bags alone can surface unrelated recordings when the user reverses title
+        // and artist. Accept exact credits+title in either order before general phrase matching.
+        String performer = norm(artist);
+        if (!performer.isEmpty() && (query.core.equals(performer + " " + recording.core)
+                || query.core.equals(recording.core + " " + performer))) return 106;
+        return general == 70 || general == 80 ? -1 : general;
     }
 
     static boolean permitsDisplay(Search query, String typed, String title, String artist) {
         // Keep verified aliases playable for unqualified queries, but never leak an edit.
-        return query.kind == PLAIN ? !describe(title, artist, null).dj : score(query, typed, title, artist) >= 0;
+        if (query.kind != PLAIN) return score(query, typed, title, artist) >= 0;
+        Recording recording = describe(title, artist, null);
+        if (recording.dj) return false;
+        int qualified = qualifiedPlainScore(typed, recording.core, artist);
+        return qualified == Integer.MIN_VALUE || qualified >= 0;
+    }
+
+    // MIN_VALUE means no reliable split was available; an empty result is not an invitation
+    // to play an unrelated artist. Explicit artist-title separators work for any recording
+    // and exact directory aliases support unpunctuated, known artist/title queries.
+    private static int qualifiedPlainScore(String typed, String title, String artist) {
+        if (typed == null) return Integer.MIN_VALUE;
+        String[] pair = QUALIFIED_SEPARATOR.split(typed.trim(), 2);
+        if (pair.length == 2 && !norm(pair[0]).isEmpty() && !norm(pair[1]).isEmpty()) {
+            boolean match = (title.equals(norm(pair[0])) && hasArtistCredit(artist, norm(pair[1])))
+                    || (title.equals(norm(pair[1])) && hasArtistCredit(artist, norm(pair[0])));
+            return match ? 108 : -1;
+        }
+        String query = norm(typed);
+        for (VeloraTitleDirectory.Reference ref : VeloraTitleDirectory.search(typed)) {
+            String exactTitle = norm(ref.title);
+            String qualifiedArtist = query.startsWith(exactTitle + " ")
+                    ? query.substring(exactTitle.length() + 1)
+                    : query.endsWith(" " + exactTitle)
+                    ? query.substring(0, query.length() - exactTitle.length() - 1) : "";
+            if (!hasArtistCredit(ref.artist, qualifiedArtist)) continue;
+            if (title.equals(exactTitle) && hasArtistCredit(artist, qualifiedArtist)) return 108;
+            return -1;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private static boolean hasArtistCredit(String billing, String artist) {
+        if (billing == null || artist.isEmpty()) return false;
+        if (artist.equals(norm(billing))) return true;
+        for (String credited : ARTIST_CREDIT_SEPARATOR.split(billing)) {
+            if (artist.equals(norm(credited))) return true;
+        }
+        return false;
     }
 
     static boolean acceptsReference(Search query, String typed, String title, String artist, String edition) {
