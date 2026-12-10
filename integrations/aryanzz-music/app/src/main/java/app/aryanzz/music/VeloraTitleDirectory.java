@@ -1,0 +1,56 @@
+package app.aryanzz.music;
+
+import java.text.Normalizer;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/** Exact, verified recording reference metadata. No playback sources or network lookup. */
+public final class VeloraTitleDirectory {
+    private VeloraTitleDirectory() {}
+
+    public static final class Reference {
+        public final String title;
+        public final String artist;
+        public final String version;
+        public final String referenceUrl;
+
+        private Reference(String title, String artist, String version, String videoId) {
+            this.title = title;
+            this.artist = artist;
+            this.version = version;
+            this.referenceUrl = "https://www.youtube.com/watch?v=" + videoId;
+        }
+    }
+
+    private static final String TABOLA_ARTISTS =
+            "Silet Open Up feat. Jacson Zeran, Juan Reza & Diva Aurel";
+    private static final Reference TABOLA_ORIGINAL = new Reference(
+            "Tabola Bale", TABOLA_ARTISTS, "Versi asli", "F0d8JJUNkqo");
+    private static final Reference TABOLA_DJ_PAPA = new Reference(
+            "Tabola Bale", TABOLA_ARTISTS + " & DJ Papa", "DJ Papa", "UN1xdpk7gH4");
+    private static final Reference TEH_HIJAU = new Reference(
+            "Teh Hijau", "Tulus", null, "zyLmavBAY7k");
+
+    /** Returns a reference only for a verified title/version or exact performer alias. */
+    public static List<Reference> search(String query) {
+        if (query == null || query.length() > 128) return Collections.emptyList();
+        String key = Normalizer.normalize(query, Normalizer.Form.NFKC)
+                .toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        switch (key) {
+            case "tabola bale":
+            case "tabola bale silet open up":
+                return Collections.singletonList(TABOLA_ORIGINAL);
+            case "dj tabola bale":
+            case "dj papa tabola bale":
+            case "tabola bale dj papa":
+                return Collections.singletonList(TABOLA_DJ_PAPA);
+            case "teh hijau":
+            case "teh hijau tulus":
+            case "tulus teh hijau":
+                return Collections.singletonList(TEH_HIJAU);
+            default:
+                return Collections.emptyList();
+        }
+    }
+}
