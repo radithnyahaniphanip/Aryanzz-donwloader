@@ -32,6 +32,11 @@ elif CASE == "baksa-kembang":
     ARTIST = "Ardzun"
     LICENSE = "CC BY-SA 4.0"
     STREAM_ID = "wikimedia_commons:commons-132304866"
+elif CASE == "japin-sigam":
+    TITLE = QUERY = "Musik Pengiring Tari Japin Sigam"
+    ARTIST = "Ardzun"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-132304865"
 elif CASE == "lir-ilir":
     QUERY = "Gending Lir Ilir"
     TITLE = "Gending Lir-Ilir"
@@ -215,7 +220,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
+    if CASE.startswith("link-") or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "japin-sigam"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -353,6 +358,26 @@ else:
     adb("shell", "input", "text", shlex.quote(typed) if CASE.startswith("link-") else typed)
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
          "exact typed recording title or curated alias")
+    if CASE == "japin-sigam":
+        # Fresh install, no previous lookup/cache. Disconnected Cari must not
+        # mistake provider metadata for a playable track or start a redirect.
+        try:
+            adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+            adb("shell", "svc", "wifi", "disable")
+            adb("shell", "svc", "data", "disable")
+            tap(by("content-desc", "Jalankan pencarian musik")[0])
+            _, offline = find(lambda n: n.get("text") in (
+                "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.",
+                "Tidak ada rekaman yang cocok dan bisa diputar dari sumber Velora saat ini."),
+                "honest offline Cari without playable rows", timeout=80)
+            assert not any((n.get("content-desc") or "").startswith(("Lagu:", "Rujukan:"))
+                           for n in offline.iter("node"))
+        finally:
+            adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+            adb("shell", "svc", "wifi", "enable")
+            adb("shell", "svc", "data", "enable")
+        time.sleep(5)
+        print("PASS offline exact Cari has neither an audio row nor a reference", flush=True)
     tap(by("content-desc", "Jalankan pencarian musik")[0])
 if MANUAL_LABEL:
     print("Verified explicit " + MANUAL_LABEL + " choice in native Cari", flush=True)
@@ -393,6 +418,35 @@ if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-o
     tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
     by("text", "Tidak ada lagu tersimpan yang cocok.")
     print("Verified service reference/rejection stays in Cari without audio or external navigation", flush=True)
+    raise SystemExit(0)
+
+if CASE == "japin-sigam":
+    prefix = f"Lagu: {TITLE} · Artis: {ARTIST}"
+    def matching_recording(n):
+        return (n.get("content-desc") or "").split(" · Lisensi:", 1)[0] == prefix
+    try:
+        result, page = find(matching_recording, "exact Japin Sigam recording", timeout=85)
+    except AssertionError:
+        print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V", "VeloraOpenPin:D")
+              .decode(errors="replace")[-20000:], flush=True)
+        raise
+    assert sum(matching_recording(n) for n in page.iter("node")) == 1
+    assert not any((n.get("content-desc") or "").startswith("Rujukan:")
+                   or n.get("text") in ("Masuk", "Login", "Daftar")
+                   for n in page.iter("node"))
+    actions = next(n for n in result.iter("node") if n.get("text") == "⋮")
+    tap(actions)
+    tap(by("text", "Info lisensi & atribusi")[0])
+    _, credit = find(lambda n: all(value in (n.get("text") or "") for value in
+                     (ARTIST, PROVIDER, LICENSE, "creativecommons.org/licenses/by-sa/4.0")),
+                     "visible exact license, creator and source in app")
+    assert any(n.get("package") == APP for n in credit.iter("node"))
+    adb("shell", "input", "keyevent", "4")
+    result, _ = find(matching_recording, "restored exact Cari row")
+    adb("logcat", "-c")
+    tap(result)
+    check_playing()
+    print("PASS live Indonesian recording through ordinary Velora Cari with creator attribution, no account or reference", flush=True)
     raise SystemExit(0)
 
 if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
