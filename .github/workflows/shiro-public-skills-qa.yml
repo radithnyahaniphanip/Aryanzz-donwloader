@@ -1,0 +1,27 @@
+name: Shiro public skills QA
+on:
+  pull_request:
+    paths:
+      - 'public/shiro-skills.html'
+      - 'public/ai-registration-gate.*'
+      - 'tests/shiro-skills-public-browser.mjs'
+      - '.github/workflows/shiro-public-skills-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-public-skills-mobile:
+    if: github.head_ref == 'qa/shiro-public-skills-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/shiro-skills-public-browser.mjs --live
+      - run: node tests/shiro-skills-public-browser.mjs
+      - run: node tests/shiro-imported-skills-browser.mjs

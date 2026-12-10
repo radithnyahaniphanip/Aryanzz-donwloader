@@ -24,3 +24,4 @@
 @keyframes ary-ai-mark-turn{to{filter:hue-rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){#aiStudio .ary-ai-mark,#aiStudio .ary-ai-access-mark,
 #aiStudio .ary-ai-identity .ary-ai-mark,#aiStudio.ai-generating .ary-ai-identity strong{animation:none!important}}
+#aiStudio .ary-ai-gate-skills{display:block;margin-top:10px;padding:9px;color:#b2dcff;text-underline-offset:3px}
