@@ -1,0 +1,60 @@
+name: Velora end-of-track scrub native QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "integrations/aryanzz-music/**"
+      - ".github/workflows/velora-ended-seek-qa.yml"
+permissions:
+  contents: read
+jobs:
+  seek-after-eof:
+    if: github.head_ref == 'qa/velora-ended-seek-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build standalone and matching regression runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-ended-seek.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraEndedSeekInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-ended-seek.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Real Android Media3 audio resumes through native scrubber after natural EOF
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1600 && adb shell wm density 320
+            && adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.test/app.aryanzz.music.VeloraEndedSeekInstrumentation | tee "$RUNNER_TEMP/velora-ended-seek.txt"
+            && grep -F "PASS Velora ended seek:" "$RUNNER_TEMP/velora-ended-seek.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-ended-seek.txt"'

@@ -283,6 +283,8 @@ public final class MainActivity extends ComponentActivity {
     private final List<ObjectAnimator> miniVisualizerAnimations = new ArrayList<>();
     private final List<ObjectAnimator> ambientAnimations = new ArrayList<>();
     private boolean updatingSeek = false;
+    private SeekBar playbackScrub;
+    private MediaItem playbackScrubItem;
     private boolean aiLyricsPending = false;
     private int aiSongRecognitionAttempts = 0;
     private boolean aiSongFingerprintMatched = false;
@@ -3756,16 +3758,7 @@ public final class MainActivity extends ComponentActivity {
         nowDuration.setGravity(Gravity.RIGHT);
         timeRow.addView(nowDuration);
         view.addView(timeRow);
-        nowSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser && controller != null) {
-                    long duration = controller.getDuration();
-                    if (duration > 0 && duration != C.TIME_UNSET) controller.seekTo(duration * progress / 1000L);
-                }
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
+        bindPlaybackSeekBar(nowSeek);
 
         LinearLayout controls = row();
         controls.setGravity(Gravity.CENTER);
@@ -5561,6 +5554,73 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private boolean isPlaybackScrubbing(SeekBar seekBar) {
+        return playbackScrub == seekBar && controller != null && playbackScrubItem != null
+                && playbackScrubItem.equals(controller.getCurrentMediaItem());
+    }
+
+    private void bindPlaybackSeekBar(SeekBar seekBar) {
+        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                // Keyboard and accessibility progress changes don't produce touch callbacks.
+                if (fromUser && playbackScrub != view) seekPlaybackFraction(progress);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar view) {
+                if (!BuildConfig.VELORA_STANDALONE) return;
+                playbackScrub = view;
+                playbackScrubItem = controller == null ? null : controller.getCurrentMediaItem();
+            }
+
+            @Override public void onStopTrackingTouch(SeekBar view) {
+                if (playbackScrub != view) return;
+                boolean seek = isPlaybackScrubbing(view);
+                playbackScrub = null;
+                playbackScrubItem = null;
+                if (seek) seekPlaybackFraction(view.getProgress());
+            }
+        });
+        if (BuildConfig.VELORA_STANDALONE) {
+            seekBar.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View view) {}
+                @Override public void onViewDetachedFromWindow(View view) {
+                    if (playbackScrub == view) {
+                        playbackScrub = null;
+                        playbackScrubItem = null;
+                    }
+                }
+            });
+        }
+    }
+
+    private void seekPlaybackFraction(int progress) {
+        if (controller == null) return;
+        long duration = controller.getDuration();
+        if (duration > 0 && duration != C.TIME_UNSET) seekCurrentPlayback(duration * progress / 1000L);
+    }
+
+    private void seekCurrentPlayback(long requestedMs) {
+        MediaController player = controller;
+        if (player == null || !player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) return;
+        long duration = player.getDuration();
+        long position = Math.max(0L, requestedMs);
+        if (duration > 0 && duration != C.TIME_UNSET) position = Math.min(position, duration);
+
+        if (BuildConfig.VELORA_STANDALONE && player.getPlaybackState() == Player.STATE_ENDED
+                && player.getPlayWhenReady() && duration > 0 && duration != C.TIME_UNSET
+                && position < duration && player.isCommandAvailable(Player.COMMAND_STOP)
+                && player.isCommandAvailable(Player.COMMAND_PREPARE)) {
+            // Re-open the ended audio pipeline at the requested point, but retain the
+            // same media item and queue. The timer or an explicit pause clears
+            // playWhenReady and deliberately stays outside this recovery.
+            player.stop();
+            player.seekTo(position);
+            player.prepare();
+            return;
+        }
+        player.seekTo(position);
+    }
+
     private void updateNowPlayingProgress() {
         if (nowSeek == null || nowTime == null || nowDuration == null || controller == null || !"now".equals(page)) return;
         long duration = controller.getDuration();
@@ -5568,7 +5628,7 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.VELORA_STANDALONE) {
             boolean known = duration > 0 && duration != C.TIME_UNSET;
             int progress = known ? (int) Math.max(0, Math.min(1000, position * 1000L / duration)) : 0;
-            if (nowSeek.getProgress() != progress) {
+            if (!isPlaybackScrubbing(nowSeek) && nowSeek.getProgress() != progress) {
                 updatingSeek = true;
                 nowSeek.setProgress(progress);
                 updatingSeek = false;
@@ -7869,7 +7929,7 @@ public final class MainActivity extends ComponentActivity {
                     lyric.setOnClickListener(v -> {
                         if (manualTimeline != null && !veloraManualLyricsPlaybackMatches(track)) return;
                         if (line.timeMs != Long.MAX_VALUE && controller != null) {
-                            controller.seekTo(line.timeMs);
+                            seekCurrentPlayback(line.timeMs);
                         } else {
                             toast("Baris ini belum memiliki timestamp.");
                         }
@@ -7918,18 +7978,7 @@ public final class MainActivity extends ComponentActivity {
         durationText.setGravity(Gravity.RIGHT);
         timeRow.addView(durationText);
         screen.addView(timeRow);
-        lyricsSeek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                if (fromUser && controller != null) {
-                    long duration = controller.getDuration();
-                    if (duration > 0 && duration != C.TIME_UNSET) {
-                        controller.seekTo(duration * progress / 1000L);
-                    }
-                }
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
+        bindPlaybackSeekBar(lyricsSeek);
 
         LinearLayout controls = row();
         controls.setGravity(Gravity.CENTER);
@@ -8057,7 +8106,9 @@ public final class MainActivity extends ComponentActivity {
                         ? 0L : Math.max(0L, controller.getCurrentPosition());
                 long duration = controller == null ? 0L : controller.getDuration();
                 if (duration > 0L && duration != C.TIME_UNSET) {
-                    lyricsSeek.setProgress((int) Math.max(0L, Math.min(1000L, position * 1000L / duration)));
+                    if (!isPlaybackScrubbing(lyricsSeek)) {
+                        lyricsSeek.setProgress((int) Math.max(0L, Math.min(1000L, position * 1000L / duration)));
+                    }
                     String durationLabel = formatDuration(duration);
                     if (!BuildConfig.VELORA_STANDALONE
                             || !durationLabel.contentEquals(durationText.getText())) {
