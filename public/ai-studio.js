@@ -301,14 +301,22 @@ function buildChoices(){
  if(videoControls)videoControls.hidden=!video;
  const imageOpt=mode.querySelector('option[value="image"]');
  if(imageOpt){imageOpt.disabled=false;imageOpt.textContent="🎨 Buat gambar · gunakan Credits";}
- const videoOpt=mode.querySelector('option[value="video"]');
- if(videoOpt){videoOpt.disabled=!videoEnabled;videoOpt.textContent=videoEnabled?"🎬 Buat video AI · 2D/3D":"🎬 Video AI · perlu aktivasi";}
- const videoModeButton=modeMenu?.querySelector('[data-ai-mode="video"]');
- if(videoModeButton){videoModeButton.disabled=!videoEnabled;videoModeButton.title=videoModeButton.disabled?"Generator video belum diaktifkan oleh Owner.":"";}
- const voiceOpt=mode.querySelector('option[value="voice"]');
- if(voiceOpt){voiceOpt.disabled=!voiceEnabled;voiceOpt.textContent=voiceEnabled?"🎙️ Voice over MP3":"🎙️ Voice over · perlu aktivasi";}
- const musicOpt=mode.querySelector('option[value="music"]');
- if(musicOpt){musicOpt.disabled=!musicEnabled;musicOpt.textContent=musicEnabled?"🎹 Musik original MP3":"🎹 Musik · perlu aktivasi";}
+ const availableMediaModes=[
+  ["video",videoEnabled&&!localVisualOnly,"🎬 Buat video AI","Dari prompt · Credits"],
+  ["voice",voiceEnabled,"🎙️ Voice-over MP3","Dari naskah · Credits"],
+  ["music",musicEnabled,"🎹 Musik original MP3","Dari deskripsi · Credits"]
+ ];
+ for(const [kind,ready,label,description] of availableMediaModes){
+  const option=mode.querySelector('option[value="'+kind+'"]');
+  const button=modeMenu?.querySelector('[data-ai-mode="'+kind+'"]');
+  if(option){option.disabled=!ready;option.textContent=ready?label:label+" · belum aktif";}
+  if(button){
+   button.disabled=!ready;
+   const detail=button.querySelector("small");if(detail)detail.textContent=ready?description:"Generator belum aktif";
+  }
+ }
+ if(availableMediaModes.some(([kind,ready])=>mode.value===kind&&!ready))mode.value="chat";
+ syncModeChooser();
  // Chat Shiro is credit-only; image, video, voice and music retain their own access rules.
  renderModelPicker();
  updateCost();
@@ -1786,7 +1794,7 @@ async function createGatewayKey(){
 form.addEventListener("submit",event=>{event.preventDefault();void send(event.isTrusted);});
 document.addEventListener("aryanzz:file-ready",()=>{
  if(busy){note("File siap, tetapi AI masih memproses permintaan sebelumnya. Kirim setelah selesai.",true);return;}
- void send();
+ note("File siap. Tekan Kirim untuk mulai.");
 });
 prompt.addEventListener("keydown",event=>{if(event.key==="Enter"&&(event.ctrlKey||event.metaKey)&&!event.isComposing){event.preventDefault();void send(event.isTrusted);}});
 prompt.addEventListener("input",()=>{prompt.style.height="40px";prompt.style.height=Math.min(prompt.scrollHeight,105)+"px";updateCost();});
@@ -1796,8 +1804,16 @@ mode.addEventListener("change",()=>{
 });
 modeTrigger?.addEventListener("click",()=>openModeChooser(modeMenu?.hidden));
 modeMenu?.addEventListener("click",event=>{
+ if(busy)return;
+ if(event.target.closest?.("#aryAiModeMotion")){
+  openModeChooser(false);
+  const launch=$("aryAiPlusAnimation");
+  if(launch&&window.ARYANZZShiroMotionBridge)launch.click();
+  else note("Studio Animasi lokal belum siap di browser ini.",true);
+  return;
+ }
  const button=event.target.closest?.("[data-ai-mode]");
- if(!button||!modeMenu.contains(button)||busy)return;
+ if(!button||!modeMenu.contains(button)||button.disabled)return;
  const kind=String(button.dataset.aiMode||"");
  if(!["chat","image","video","voice","music"].includes(kind))return;
  mode.value=kind;mode.dispatchEvent(new Event("change",{bubbles:true}));
