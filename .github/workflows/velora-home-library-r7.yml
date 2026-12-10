@@ -1,0 +1,40 @@
+name: Velora compact Home and Pustaka QA
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  velora-layout:
+    if: github.head_ref == 'qa/velora-home-library-r7-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+      - name: Build standalone debug APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:assembleDebug -PveloraStandalone=true
+      - name: Enable KVM
+        run: sudo chmod 666 /dev/kvm
+      - name: Verify compact Home and Pustaka
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1600 && adb shell wm density 320 &&
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk &&
+            python3 integrations/aryanzz-music/scripts/velora-home-library-android-smoke.py
