@@ -3,6 +3,7 @@
   "use strict";
   const modes = Object.freeze({
     "jpg-ke-pdf": ["JPG ke PDF", "Pilih hingga 12 gambar JPEG. Geser urutan dengan tombol Naik/Turun; setiap gambar mendapat satu halaman A4."],
+    "formulir-pdf": ["Buat formulir PDF", "Tulis satu label per baris. Awali dengan [] untuk kotak centang, misalnya [] Saya setuju. Hasilnya PDF A4 yang dapat diisi di pembaca PDF."],
     "tanda-air": ["Tanda air PDF", "Tambahkan teks transparan di tengah. Kosongkan rentang untuk menandai semua halaman."],
     "potong-pdf": ["Potong tepi PDF", "Pangkas tepi dengan jarak dalam mm. Isi 0 untuk tepi yang tidak dipotong. Pemotongan tidak menghapus isi tersembunyi."],
     "nomor-halaman": ["Nomori halaman PDF", "Tulis nomor awal. Kosongkan rentang untuk menomori seluruh halaman, di tengah bawah."],
@@ -50,6 +51,53 @@
   }
   async function process(slug, files, options = {}, provided) {
     if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
+    if (slug === "formulir-pdf") {
+      if (!Array.isArray(files) || files.length) throw new Error("Formulir baru tidak memerlukan berkas.");
+      const title = String(options.formTitle ?? "").trim() || "Formulir";
+      const input = String(options.formFields ?? "");
+      if (input.length > 1300) throw new Error("Gunakan maksimal 20 label formulir.");
+      const rows = input.split(/\r?\n/).map(row => row.trim()).filter(Boolean).map(row => {
+        const checkbox = row.startsWith("[]");
+        return { checkbox, label: checkbox ? row.slice(2).trim() : row };
+      });
+      if (rows.length < 1 || rows.length > 20) throw new Error("Masukkan 1 sampai 20 label formulir.");
+      if ([title, ...rows.map(row => row.label)].some(label => !label || label.length > 60 || /[\x00-\x1f\x7f]/.test(label)))
+        throw new Error("Judul dan setiap label harus 1 sampai 60 karakter.");
+      const lib = provided || await pdfLib();
+      const doc = await lib.PDFDocument.create(), form = doc.getForm();
+      const font = await doc.embedFont(lib.StandardFonts.Helvetica);
+      const bold = await doc.embedFont(lib.StandardFonts.HelveticaBold);
+      try { bold.widthOfTextAtSize(title, 20); rows.forEach(({ label }) => font.widthOfTextAtSize(label, 11)); }
+      catch (_) { throw new Error("Gunakan huruf Latin, angka, dan tanda baca umum."); }
+      for (let offset = 0; offset < rows.length; offset += 10) {
+        const page = doc.addPage(lib.PageSizes.A4);
+        const margin = 44, available = page.getWidth() - 2 * margin, top = page.getHeight() - 58;
+        page.drawText(title, { x: margin, y: top, font: bold,
+          size: Math.min(20, available / bold.widthOfTextAtSize(title, 1)), color: lib.rgb(.1, .14, .23) });
+        rows.slice(offset, offset + 10).forEach(({ label, checkbox }, index) => {
+          const name = "field_" + (offset + index + 1);
+          const y = top - 63 - 62 * index;
+          const labelX = margin + (checkbox ? 25 : 0);
+          page.drawText(label, { x: labelX, y, font, size: Math.min(11,
+            (available - labelX + margin) / font.widthOfTextAtSize(label, 1)) });
+          const borderColor = lib.rgb(.35, .43, .54);
+          if (checkbox) form.createCheckBox(name).addToPage(page, { x: margin, y: y - 4,
+            width: 16, height: 16, borderColor, borderWidth: 1, backgroundColor: lib.rgb(1, 1, 1) });
+          else {
+            const field = form.createTextField(name);
+            field.setMaxLength(150);
+            field.addToPage(page, { x: margin, y: y - 28, width: available,
+              height: 22, font, borderColor, borderWidth: 1, backgroundColor: lib.rgb(1, 1, 1) });
+            field.setFontSize(11);
+          }
+          // Unlike the visible label, the internal name stays unique and PDF-safe.
+          // TU supplies the label to supporting PDF assistive technology.
+          form.getField(name).acroField.dict.set(lib.PDFName.of("TU"), lib.PDFHexString.fromText(label));
+        });
+      }
+      form.updateFieldAppearances(font);
+      return [{ bytes: await doc.save(), name: "aryanzz-formulir.pdf", pageCount: doc.getPageCount() }];
+    }
     const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf";
     const minFiles = merge ? 2 : 1, maxFiles = merge || jpeg ? LIMIT.files : 1;
     if (!Array.isArray(files) || files.length < minFiles || files.length > maxFiles)
@@ -223,6 +271,7 @@
   function mount(container, slug) {
     if (!supports(slug)) throw new Error("Alat PDF tidak tersedia.");
     const [title, hint] = modes[slug];
+    const formCreator = slug === "formulir-pdf";
     const merge = slug === "gabung-pdf", jpeg = slug === "jpg-ke-pdf", multi = merge || jpeg;
     const node = (tag, value) => {
       const el = document.createElement(tag);
@@ -267,10 +316,10 @@
       });
     }
     files.addEventListener("change", () => { selectedFiles = Array.from(files.files); clear(); showOrder(); });
-    form.append(fileLabel);
+    if (!formCreator) form.append(fileLabel);
     if (multi) form.append(order);
     const pages = node("input");
-    if (!multi) {
+    if (!multi && !formCreator) {
       const rangeLabel = node("label", "Nomor/rentang halaman");
       pages.className = "field";
       pages.placeholder = slug === "pisah-pdf" ? "1-3;4-6" : "1,3-5";
@@ -295,19 +344,24 @@
       label.append(start); form.append(label);
     }
     const extra = [];
-    function field(key, title, config) {
-      const label = node("label", title), input = node("input");
+    function field(key, title, config, tag = "input") {
+      const label = node("label", title), input = node(tag);
       input.className = "field";
       Object.assign(input, config);
       label.append(input); form.append(label);
       extra.push([key, input]);
+    }
+    if (formCreator) {
+      field("formTitle", "Judul formulir", { maxLength: 60, placeholder: "Formulir pendaftaran" });
+      field("formFields", "Label kolom (satu per baris)", { required: true, maxLength: 1300,
+        rows: 6, placeholder: "Nama lengkap\nEmail\n[] Saya setuju" }, "textarea");
     }
     if (slug === "tanda-air")
       field("mark", "Teks tanda air", { required: true, maxLength: 80, autocomplete: "off" });
     if (slug === "potong-pdf")
       for (const [key, label] of [["left", "Kiri"], ["right", "Kanan"], ["top", "Atas"], ["bottom", "Bawah"]])
         field(key, label + " (mm)", { type: "number", min: "0", max: "1000", step: "any", value: "0" });
-    const submit = button("Proses PDF"); submit.type = "submit";
+    const submit = button(formCreator ? "Buat formulir PDF" : "Proses PDF"); submit.type = "submit";
     form.append(submit, status, links);
     form.addEventListener("submit", async event => {
       event.preventDefault();

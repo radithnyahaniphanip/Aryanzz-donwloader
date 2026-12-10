@@ -86,7 +86,74 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   await assert.rejects(go("potong-pdf", [one], { left: "1000" }), /terlalu besar/);
   await assert.rejects(go("potong-pdf", [one], { left: "-1" }), /0 sampai 1000/);
   await assert.rejects(go("potong-pdf"), /minimal satu/);
+  const formRows = ["Nama lengkap", "[] Saya setuju", ...Array.from({ length: 9 }, (_, i) => "Kolom " + (i + 3))].join("\n");
+  const generated = await go("formulir-pdf", [], { formTitle: "Formulir sintetis", formFields: formRows });
+  const [formDoc] = await unpack(generated);
+  assert.equal(generated[0].name, "aryanzz-formulir.pdf");
+  assert.equal(formDoc.getPageCount(), 2);
+  assert.deepEqual(formDoc.getPages().map(p => [p.getWidth(), p.getHeight()]), [lib.PageSizes.A4, lib.PageSizes.A4]);
+  assert.deepEqual(formDoc.getPages().map(p => p.node.Annots().size()), [10, 1]);
+  const acro = formDoc.getForm();
+  assert.equal(acro.getFields().length, 11);
+  assert.equal(acro.getTextField("field_1").getMaxLength(), 150);
+  assert.equal(acro.getTextField("field_1").acroField.dict.lookup(lib.PDFName.of("TU"), lib.PDFHexString).decodeText(), "Nama lengkap");
+  acro.getTextField("field_1").setText("Penguji Sintetis");
+  acro.getCheckBox("field_2").check();
+  const filled = (await unpack([{ bytes: await formDoc.save() }]))[0].getForm();
+  assert.equal(filled.getTextField("field_1").getText(), "Penguji Sintetis");
+  assert.equal(filled.getCheckBox("field_2").isChecked(), true);
+  await assert.rejects(go("formulir-pdf", [], { formFields: "[] " }), /60 karakter/);
+  await assert.rejects(go("formulir-pdf", [], { formFields: "🎵" }), /huruf Latin/);
+  await assert.rejects(go("formulir-pdf", [], { formFields: "Label\n".repeat(21) }), /1 sampai 20/);
+  await assert.rejects(go("formulir-pdf", [one], { formFields: "Nama" }), /tidak memerlukan/);
   const implementation = fs.readFileSync(path.join(__dirname, "../public/ary-native-pdf-tools.js"), "utf8");
   assert.doesNotMatch(implementation, /fetch\(|XMLHttpRequest|https:\/\/|ignoreEncryption\s*:/);
-  console.log("PASS: ten offline PDF operations, JPG A4 order, page numbering, watermark and crop, limits and locked PDF rejection.");
+  // Browser entry-point fixture: create without a file picker, submit, inspect the downloaded Blob, then close.
+  const blobs = new Map();
+  const node = tag => ({ tag, children: [], events: {}, attributes: {}, dataset: {}, value: "", isConnected: true,
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+    addEventListener(event, fn) { this.events[event] = fn; },
+    setAttribute(key, value) { this.attributes[key] = value; },
+    prepend(item) { this.children.unshift(item); },
+    after(item) { this.afterNode = item; },
+    focus() {},
+    querySelector(selector) { return flat(this).find(x => selector === "input[type=file]" ? x.type === "file" : x.tag === selector); },
+    remove() { this.isConnected = false; }
+  });
+  const flat = el => [el, ...el.children.filter(x => typeof x === "object").flatMap(flat)];
+  const grid = node("div");
+  const context = require("node:vm").createContext({
+    PDFLib: lib, Blob, document: { createElement: node, createDocumentFragment: () => node("fragment"),
+      getElementById: id => id === "allTools" ? { querySelector: () => grid } : null,
+      head: { append() { assert.fail("Unexpected network dependency"); } } },
+    URL: {
+      createObjectURL(blob) { const id = "blob:fixture-" + blobs.size; blobs.set(id, blob); return id; },
+      revokeObjectURL(id) { blobs.delete(id); }
+    }
+  });
+  require("node:vm").runInContext(implementation, context);
+  context.window = context;
+  const catalogModule = fs.readFileSync(path.join(__dirname, "../public/workspace-tools.js"), "utf8")
+    .split("/* Independently implemented Aryanzz tools.")[1].split("/* Original vector covers")[0]
+    .replace(/^[\s\S]*?\*\//, "");
+  require("node:vm").runInContext(catalogModule, context);
+  grid.children[0].events.click();
+  const host = grid.afterNode;
+  const search = flat(host).find(x => x.type === "search");
+  search.value = "formulir PDF";
+  search.events.input();
+  const action = flat(host).find(x => x.attributes["aria-label"] === "Proses PDF di Aryanzz: Buat formulir PDF");
+  assert.ok(action, "Fillable form is available in ready-only catalog");
+  action.events.click();
+  assert.ok(!flat(host).some(x => x.type === "file"));
+  flat(host).find(x => x.tag === "textarea").value = "Nama lengkap\n[] Saya setuju";
+  await flat(host).find(x => x.tag === "form").events.submit({ preventDefault() {} });
+  const download = flat(host).find(x => x.download === "aryanzz-formulir.pdf");
+  assert.ok(download, "Submit creates local download");
+  const downloaded = await lib.PDFDocument.load(await blobs.get(download.href).arrayBuffer());
+  assert.equal(downloaded.getForm().getFields().length, 2);
+  flat(host).find(x => x.textContent === "Tutup alat").events.click();
+  assert.equal(blobs.size, 0);
+  console.log("PASS: eleven offline PDF operations, JPG A4 order, page numbering, watermark, crop and fillable AcroForm, limits and locked PDF rejection.");
 })().catch(error => { console.error(error); process.exitCode = 1; });
