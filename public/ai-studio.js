@@ -1364,7 +1364,7 @@ async function send(explicit=false){
  const referenceEdit=upgradeShiroAvatar||!sceneDraft&&!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
  const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||""):"";
- if(voice&&!voiceScript&&!text){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
+ if(voice&&!voiceScript&&(!text||/^(?:bacakan|bacakan teks berikut)\s*[:：]?$/i.test(text))){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if((music||voice)&&freeMediaIntent(text)&&!attachment&&!file&&!localMedia){
   note(music?"Generator musik tanpa kredit belum tersedia. Gunakan penyedia musik AI aktif dan Credits.":"Voice-over MP3 tanpa kredit belum tersedia. Gunakan penyedia voice AI aktif dan Credits.",true);
   return;

@@ -10,7 +10,7 @@ assert.ok(start>=0&&end>start);
 const studio=html.slice(start,end).replace('aria-labelledby="aryAiTitle" hidden','aria-labelledby="aryAiTitle"');
 const styles=[...html.matchAll(/<link\s[^>]*\bhref="(\/[^?"<>]+\.css)(?:\?[^"]*)?"[^>]*>/g)].map(a=>a[1]);
 assert.ok(styles.indexOf("/ai-studio.css")>=0&&styles.indexOf("/ai-chat-modern.css")>styles.indexOf("/ai-studio.css"));
-const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-chat-intent.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
+const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-chat-intent.js","ai-tools-catalog.js","ai-plugin-hub.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
 const origin="https://shiro-ui.invalid";
 const browser=await chromium.launch({channel:"chrome"});
 const opened=[];
@@ -136,6 +136,19 @@ try{
  const {page,recorded}=await fixture(393,100,true,true);
  assert.equal(await page.getByRole("combobox",{name:/Mode ARYANZZ/}).count(),0);
  const draft=page.locator("#aryAiPrompt"),send=page.locator("#aryAiSend");
+ await draft.fill("Draf penting yang belum dikirim");
+ await page.locator("#aryAiToolsToggle").tap();
+ const nativeVoice=page.locator("#aryAiPlugins").getByRole("button",{name:/Voice over MP3/});
+ const pReject=page.waitForEvent("dialog"), firstTemplate=nativeVoice.tap();
+ const replace=await pReject;
+ assert.match(replace.message(),/Ganti draf/);
+ await replace.dismiss();await firstTemplate;
+ assert.equal(await draft.inputValue(),"Draf penting yang belum dikirim");
+ await draft.fill("");
+ await nativeVoice.tap();
+ assert.match(await draft.inputValue(),/^Bacakan teks berikut:/);
+ assert.equal(await page.locator("#aryAiMode").inputValue(),"chat");
+ assert.deepEqual(recorded,[]);
  for(const ordinary of ["Halo Shiro, apa kabar?", "Apa itu video AI?", "Jangan buatkan video AI", "“buatkan video AI lorong”", "Gimana cara bikin gambar?", "Hai Shiro, jelaskan apa itu avatar Shiro"]){
   await draft.fill(ordinary);
   const before=recorded.length;

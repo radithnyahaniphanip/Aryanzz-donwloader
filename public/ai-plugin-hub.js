@@ -127,17 +127,14 @@
   const el=$("aryAiPluginInfo");if(el)el.textContent=message;
  }
  function openNative(item){
-  const validModes=["chat","image","video","voice","music"];
-  const mode=$("aryAiMode"),prompt=$("aryAiPrompt");
-  if(!mode||!prompt)return info("Percakapan ARYANZZ belum siap.");
+  const prompt=$("aryAiPrompt");
+  if(!prompt)return info("Percakapan ARYANZZ belum siap.");
   if(item.open&&["/download-video","/download-mp3"].includes(item.open)){
    window.location.assign(item.open);return;
   }
-  const selected=validModes.includes(item.mode)?item.mode:"chat";
-  const opt=mode.querySelector('option[value="'+selected+'"]');
-  if(opt?.disabled)return info(item.name+" belum tersedia pada layanan/paket ini. Tidak ada kredit dipotong.");
-  mode.value=selected;mode.dispatchEvent(new Event("change",{bubbles:true}));
-  prompt.value=item.prompt||"";prompt.dispatchEvent(new Event("input",{bubbles:true}));
+  const draft=item.prompt||"";
+  if(prompt.value.trim()&&prompt.value!==draft&&!window.confirm("Ganti draf di Percakapan dengan contoh dari "+item.name+"?"))return;
+  prompt.value=draft;prompt.dispatchEvent(new Event("input",{bubbles:true}));
   toggle(false);prompt.focus({preventScroll:true});
   info("Alat "+item.name+" siap dipakai dari percakapan.");
  }
