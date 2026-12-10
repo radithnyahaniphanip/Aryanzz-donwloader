@@ -62,6 +62,9 @@ elif CASE == "roman-song-ccmixter":
 elif CASE == "gregaras-funkwhale":
     TITLE = QUERY = "Dubstep track 02"
     STREAM_ID = "funkwhale:open-audio-468454"
+elif CASE == "reviewed-audius":
+    TITLE = QUERY = "Our Feet Will Have Wings"
+    STREAM_ID = "audius:4gd4y"
 elif CASE == "cublak":
     QUERY = "Cublak Cublak Suweng"
     TITLE = "Cublak-Cublak Suweng"
@@ -212,7 +215,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or CASE in ("roman-song-ccmixter", "gregaras-funkwhale"):
+    if CASE.startswith("link-") or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -392,7 +395,7 @@ if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-o
     print("Verified service reference/rejection stays in Cari without audio or external navigation", flush=True)
     raise SystemExit(0)
 
-if CASE in ("roman-song-ccmixter", "gregaras-funkwhale"):
+if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
     # Cari remains uncluttered. Source identity is asserted by the exact Media3 ID, not the title alone.
     try:
         result, _ = find(lambda n: (n.get("content-desc", "") == f"Lagu: {TITLE}"

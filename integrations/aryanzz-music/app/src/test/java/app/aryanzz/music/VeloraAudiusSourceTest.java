@@ -37,4 +37,27 @@ public final class VeloraAudiusSourceTest {
         assertNull(AudiusSource.parseVeloraTrack(recording().put("user",
                 new JSONObject().put("name", "Unverified uploader"))));
     }
+    private static JSONObject reviewedCreatorRecording() throws Exception {
+        return new JSONObject().put("id", "4gd4y").put("title", "Our Feet Will Have Wings")
+                .put("permalink", "/pamelayuen/our-feet-will-have-wings")
+                .put("duration", 224).put("is_streamable", true).put("is_stream_gated", false)
+                .put("is_unlisted", false).put("license", "Attribution CC BY")
+                .put("user", new JSONObject().put("id", "mvdzv").put("handle", "pamelayuen")
+                        .put("name", "Pamela Yuen").put("is_verified", false));
+    }
+
+    @Test public void recognizesOnlyReviewedExactAudiusCreatorRecordingWithNamedLicense() throws Exception {
+        MusicTrack track = AudiusSource.parseVeloraTrack(reviewedCreatorRecording());
+        assertNotNull(track);
+        assertEquals("audius:4gd4y", track.key());
+        assertEquals(224000L, track.durationMs);
+        assertEquals("https://creativecommons.org/licenses/by/4.0/", track.licenseUrl);
+        assertFalse(track.downloadable);
+        assertNull(AudiusSource.parseVeloraTrack(reviewedCreatorRecording().put("id", "Different")));
+        assertNull(AudiusSource.parseVeloraTrack(reviewedCreatorRecording().put("duration", 30)));
+        assertNull(AudiusSource.parseVeloraTrack(reviewedCreatorRecording().put("license", "All rights reserved")));
+        assertNull(AudiusSource.parseVeloraTrack(reviewedCreatorRecording().put("is_stream_gated", true)));
+        assertNull(AudiusSource.parseVeloraTrack(reviewedCreatorRecording().put("user",
+                new JSONObject().put("id", "Other").put("handle", "pamelayuen").put("name", "Pamela Yuen"))));
+    }
 }

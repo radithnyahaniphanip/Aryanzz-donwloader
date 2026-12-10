@@ -220,7 +220,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        catalog: [roman-song-ccmixter, gregaras-funkwhale]
+        catalog: [roman-song-ccmixter, gregaras-funkwhale, reviewed-audius]
     env:
       VELORA_OPEN_QA_CASE: ${{ matrix.catalog }}
       VELORA_QA_ORDINARY_EXACT: 'true'
