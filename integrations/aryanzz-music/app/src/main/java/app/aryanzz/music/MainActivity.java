@@ -1100,7 +1100,8 @@ public final class MainActivity extends ComponentActivity {
         }
 
         List<MusicTrack> homeTrending = veloraHomeTracks(trending);
-        List<MusicTrack> homeCharts = veloraHomeTracks(indonesiaCharts);
+        List<MusicTrack> homeCharts = BuildConfig.VELORA_STANDALONE
+                ? Collections.emptyList() : veloraHomeTracks(indonesiaCharts);
         List<MusicTrack> homeDj = veloraHomeTracks(djMixes);
         if (showChartsShelf) {
         if (!homeTrending.isEmpty()) {
@@ -4608,6 +4609,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void loadShazamCharts() {
+        if (BuildConfig.VELORA_STANDALONE) {
+            veloraDiscoveryPanel = "chart";
+            showPage("browse");
+            return;
+        }
         toast("Memuat chart musik Indonesia…");
         io.execute(() -> {
             List<MusicTrack> tracks = new ArrayList<>();
@@ -4747,8 +4753,8 @@ public final class MainActivity extends ComponentActivity {
             catch (Exception error) { Log.w(TAG, "Wikimedia funkot remix unavailable.", error); }
             publishDjMixes(result, completedDjSources);
         });
-        // Surface Indonesia's actual chart metadata on Home; tapping still resolves only a legal stream.
-        io.execute(() -> {
+        // Only Auralys shows this metadata; standalone Velora has a private playable chart.
+        if (!BuildConfig.VELORA_STANDALONE) io.execute(() -> {
             List<MusicTrack> result = new ArrayList<>();
             try { result.addAll(ShazamSource.discoverCharts(50)); }
             catch (Exception error) { Log.w(TAG, "Indonesia chart discovery unavailable.", error); }
