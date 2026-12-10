@@ -223,6 +223,7 @@ public final class MainActivity extends ComponentActivity {
     private String libraryFilter = "all";
     private String libraryGroupParentFilter = "albums";
     private int searchGeneration = 0;
+    private List<VeloraTitleDirectory.Reference> veloraRecordingMetadata = Collections.emptyList();
     private String searchScope = "all";
     private boolean searchDiscoveryMode = false;
     private View searchResultsAnchor;
@@ -957,6 +958,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void cancelSearchTasks() {
         searchGeneration++;
+        veloraRecordingMetadata = Collections.emptyList();
         for (Future<?> task : searchTasks) {
             if (task != null) task.cancel(true);
         }
@@ -1800,13 +1802,13 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
-        List<VeloraTitleDirectory.Reference> references = compactSearch && !searchLoading
-                && !searchDiscoveryMode && !serviceLink
+        List<VeloraTitleDirectory.Reference> references = compactSearch && !"local".equals(searchScope)
+                && !openCatalogOnly && !singleSource && !searchDiscoveryMode && !serviceLink
                 ? veloraEditionReferences(searchQuery, edition) : Collections.emptyList();
         if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
             addVeloraSearchProgress(view, query, searchGeneration);
-        } else if (localMatches.isEmpty() && displayResults.isEmpty()) {
+        } else if (localMatches.isEmpty() && displayResults.isEmpty() && references.isEmpty()) {
             String message = "local".equals(searchScope)
                     ? "Tidak ada lagu tersimpan yang cocok."
                     : searchLoading ? "Mencari audio yang dapat diputar langsung…"
@@ -1840,6 +1842,18 @@ public final class MainActivity extends ComponentActivity {
             if (VeloraSearchEdition.acceptsReference(edition, query, ref.title, ref.artist, ref.version)) {
                 references.add(ref);
             }
+        }
+        for (VeloraTitleDirectory.Reference entry : veloraRecordingMetadata) {
+            boolean duplicate = false;
+            for (VeloraTitleDirectory.Reference verified : references) {
+                if (MusicSearchRelevance.normalize(verified.title).equals(MusicSearchRelevance.normalize(entry.title))
+                        && MusicSearchRelevance.normalize(verified.artist).equals(
+                                MusicSearchRelevance.normalize(entry.artist))) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) references.add(entry);
         }
         return references;
     }
@@ -5099,6 +5113,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (BuildConfig.VELORA_STANDALONE && !isServiceLink) {
+            if (!searchDiscoveryMode) submitVeloraRecordingMetadata(requestId, normalizedQuery);
             searchVeloraPlayableSources(requestId, normalizedQuery, providerQuery, discoveryMode,
                     openRecording, VeloraIncompetech.exactTitle(normalizedQuery), completedSources);
             return;
@@ -5198,6 +5213,27 @@ public final class MainActivity extends ComponentActivity {
             try { tracks.addAll(MusicCatalogRepository.searchRelatedRemixes(providerQuery)); }
             catch (Exception error) { sourceFailed = true; Log.w(TAG, "Related DJ/remix discovery failed.", error); }
             publishSearchResults(requestId, normalizedQuery, discoveryMode, tracks, completedSources, sourceFailed);
+        }));
+    }
+
+    private void submitVeloraRecordingMetadata(int requestId, String query) {
+        searchTasks.add(searchIo.submit(() -> {
+            try {
+                List<VeloraTitleDirectory.Reference> matches = VeloraRecordingMetadata.search(query);
+                if (matches.isEmpty() || Thread.currentThread().isInterrupted()) return;
+                main.post(() -> {
+                    if (activityDestroyed || isFinishing() || isDestroyed() || requestId != searchGeneration
+                            || !query.equals(searchQuery)) return;
+                    veloraRecordingMetadata = matches;
+                    if ("search".equals(page) && !shouldDeferVeloraSearchRender()) {
+                        refreshCurrentPagePreservingScroll();
+                    }
+                });
+            } catch (InterruptedException cancelled) {
+                Thread.currentThread().interrupt();
+            } catch (Exception unavailable) {
+                Log.d(TAG, "Recording metadata unavailable; playable search continues.");
+            }
         }));
     }
 

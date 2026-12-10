@@ -16,30 +16,38 @@ public final class VeloraTitleDirectory {
         public final String version;
         public final String referenceUrl;
 
-        private Reference(String title, String artist, String version, String videoId) {
+        private Reference(String title, String artist, String version, String referenceUrl) {
             this.title = title;
             this.artist = artist;
             this.version = version;
-            this.referenceUrl = "https://www.youtube.com/watch?v=" + videoId;
+            this.referenceUrl = referenceUrl;
         }
+    }
+
+    static Reference musicBrainzReference(String title, String artist, String recordingId) {
+        return new Reference(title, artist, null, "https://musicbrainz.org/recording/" + recordingId);
+    }
+
+    private static String video(String id) {
+        return "https://www.youtube.com/watch?v=" + id;
     }
 
     private static final String TABOLA_ARTISTS =
             "Silet Open Up feat. Jacson Zeran, Juan Reza & Diva Aurel";
     private static final Reference TABOLA_ORIGINAL = new Reference(
-            "Tabola Bale", TABOLA_ARTISTS, "Versi asli", "F0d8JJUNkqo");
+            "Tabola Bale", TABOLA_ARTISTS, "Versi asli", video("F0d8JJUNkqo"));
     private static final Reference TABOLA_DJ_PAPA = new Reference(
-            "Tabola Bale", TABOLA_ARTISTS + " & DJ Papa", "DJ Papa", "UN1xdpk7gH4");
+            "Tabola Bale", TABOLA_ARTISTS + " & DJ Papa", "DJ Papa", video("UN1xdpk7gH4"));
     private static final Reference TABOLA_DJ_DESA = new Reference(
-            "Tabola Bale", TABOLA_ARTISTS + " & DJ Desa", "DJ Desa Mix", "eHBuwc6IzDg");
+            "Tabola Bale", TABOLA_ARTISTS + " & DJ Desa", "DJ Desa Mix", video("eHBuwc6IzDg"));
     private static final List<Reference> TABOLA_DJ = Collections.unmodifiableList(Arrays.asList(
             TABOLA_DJ_PAPA, TABOLA_DJ_DESA));
     private static final Reference TEH_HIJAU = new Reference(
-            "Teh Hijau", "Tulus", null, "zyLmavBAY7k");
+            "Teh Hijau", "Tulus", null, video("zyLmavBAY7k"));
 
     // Official recording credit and video from Alan Walker's own artist channel.
     private static final Reference ON_MY_WAY = new Reference(
-            "On My Way", "Alan Walker, Sabrina Carpenter & Farruko", "Versi asli", "dhYOPzcsbGM");
+            "On My Way", "Alan Walker, Sabrina Carpenter & Farruko", "Versi asli", video("dhYOPzcsbGM"));
 
     /** Returns a reference only for a verified title/version or exact performer alias. */
     public static List<Reference> search(String query) {
