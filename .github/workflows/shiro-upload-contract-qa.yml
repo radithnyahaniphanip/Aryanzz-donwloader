@@ -2,6 +2,7 @@ name: Shiro upload contract and bounded ingress QA
 on:
   pull_request:
     paths:
+      - 'src/index.js'
       - 'src/ai-upload-validation.js'
       - 'src/ai-studio.js'
       - 'public/ai-document-import.js'
@@ -11,7 +12,7 @@ permissions:
   contents: read
 jobs:
   shiro-upload-contract:
-    if: github.head_ref == 'qa/shiro-upload-contract-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/shiro-upload-contract-20261210' || github.head_ref == 'qa/shiro-edge-upload-limits-20261210') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
