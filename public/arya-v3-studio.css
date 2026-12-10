@@ -486,17 +486,17 @@ body.arya-v3-studio details{border-color:var(--arya-v3-line)!important}
 body.arya-v3-studio summary{color:var(--arya-v3-text)!important}
 body.arya-v3-studio footer{border-color:var(--arya-v3-line)!important;color:var(--arya-v3-muted)!important}
 body.arya-v3-studio footer a{color:var(--arya-v3-accent)!important}
-body.arya-v3-studio>main{
+body.arya-v3-music-page>main{
   width:min(100%,560px)!important;padding:clamp(22px,5vw,36px)!important;
   border:1px solid var(--arya-v3-line-strong)!important;border-radius:24px!important;
   background:linear-gradient(145deg,#142019,#0c140f)!important;box-shadow:var(--arya-v3-shadow)!important;
 }
-body.arya-v3-studio>main .music-icon{
+body.arya-v3-music-page>main .music-icon{
   border:1px solid var(--arya-v3-accent-line)!important;border-radius:17px!important;
   background:var(--arya-v3-accent-soft)!important;color:var(--arya-v3-accent)!important;
 }
-body.arya-v3-studio>main small{color:var(--arya-v3-accent)!important}
-body.arya-v3-studio>main a{
+body.arya-v3-music-page>main small{color:var(--arya-v3-accent)!important}
+body.arya-v3-music-page>main a{
   border:1px solid var(--arya-v3-accent-line)!important;border-radius:11px!important;
   background:var(--arya-v3-accent-soft)!important;color:#eafff1!important;text-decoration:none!important;
 }
@@ -773,7 +773,7 @@ body.arya-v3-studio .shell .toc ol{padding-left:22px!important}
 body.arya-v3-studio .shell .toc li{margin:7px 0!important;color:var(--arya-v3-muted)!important}
 body.arya-v3-studio .shell :is(.content-section code,.faq code){border-radius:6px;background:#08110b;color:#baf4ce;padding:2px 5px}
 body.arya-v3-studio .shell :is(.content-section hr,.faq hr){border:0;border-top:1px solid var(--arya-v3-line);margin:18px 0}
-body.arya-v3-studio>main{
+body.arya-v3-music-page>main{
   width:min(100%,560px)!important;padding:clamp(22px,5vw,34px)!important;
   border:1px solid var(--arya-v3-line-strong)!important;border-radius:25px!important;
   background:
@@ -781,14 +781,14 @@ body.arya-v3-studio>main{
     linear-gradient(150deg,#142019,#0c150f)!important;
   box-shadow:var(--arya-v3-shadow)!important;
 }
-body.arya-v3-studio>main .music-icon{
+body.arya-v3-music-page>main .music-icon{
   border:1px solid var(--arya-v3-accent-line)!important;border-radius:17px!important;
   background:var(--arya-v3-accent-soft)!important;color:var(--arya-v3-accent)!important;
   box-shadow:none!important;
 }
-body.arya-v3-studio>main small{color:var(--arya-v3-accent)!important}
-body.arya-v3-studio>main p{color:var(--arya-v3-muted)!important}
-body.arya-v3-studio>main a{
+body.arya-v3-music-page>main small{color:var(--arya-v3-accent)!important}
+body.arya-v3-music-page>main p{color:var(--arya-v3-muted)!important}
+body.arya-v3-music-page>main a{
   min-height:42px!important;padding:9px 13px!important;border:1px solid var(--arya-v3-accent-line)!important;
   border-radius:11px!important;background:var(--arya-v3-accent-soft)!important;
   color:#eafff1!important;text-decoration:none!important;font-weight:850!important;
@@ -804,5 +804,5 @@ body.arya-v3-studio>main a{
   body.arya-v3-studio .shell .lead{font-size:14px!important}
   body.arya-v3-studio .shell :is(.content-section,.faq,.toc){padding:15px!important;border-radius:16px!important}
   body.arya-v3-studio .shell :is(.content-section p,.content-section li,.faq p,.toc li){font-size:13px!important}
-  body.arya-v3-studio>main{border-radius:20px!important}
+  body.arya-v3-music-page>main{border-radius:20px!important}
 }
