@@ -143,11 +143,12 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
     append(...items) { this.children.push(...items); },
     replaceChildren(...items) { this.children = items; },
     addEventListener(event, fn) { this.events[event] = fn; },
+    dispatchEvent(event) { this.events[event.type]?.(event); return true; },
     setAttribute(key, value) { this.attributes[key] = value; },
     prepend(item) { this.children.unshift(item); },
     after(item) { this.afterNode = item; },
     focus() {},
-    querySelector(selector) { return flat(this).find(x => selector === "input[type=file]" ? x.type === "file" : x.tag === selector); },
+    querySelector(selector) { return flat(this).find(x => selector === "input[type=file]" ? x.type === "file" : selector === ".ary-catalog-ready input" ? x.type === "checkbox" : x.tag === selector); },
     remove() { this.isConnected = false; }
   });
   const flat = el => [el, ...el.children.filter(x => typeof x === "object").flatMap(flat)];
@@ -155,7 +156,7 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   root.append(heading, grid);
   root.querySelector = selector => selector === "#toolGrid" ? grid : selector === ".v674-tools-head" ? heading : null;
   const context = require("node:vm").createContext({
-    PDFLib: lib, Blob, Uint8Array, document: { createElement: node, createDocumentFragment: () => node("fragment"),
+    PDFLib: lib, Blob, Uint8Array, Event, document: { createElement: node, createDocumentFragment: () => node("fragment"),
       getElementById: id => id === "allTools" ? root : null,
       head: { append() { assert.fail("Unexpected network dependency"); } } },
     URL: {
@@ -179,9 +180,16 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   assert.equal(catalogButton.attributes["aria-pressed"], "true");
   workspaceButton.events.click();
   assert.equal(root.dataset.aryaDirectory, "workspace");
-  assert.equal(host.hidden, true);
+  assert.equal(host.hidden, false, "Ruang Kerja must keep the shared full directory visible");
+  const readyToggle = flat(host).find(x => x.type === "checkbox");
+  assert.equal(readyToggle.checked, false, "Ruang Kerja must include pending entries as well as ready tools");
+  const workspaceCards = flat(host).filter(x => x.className === "ary-catalog-card");
+  assert.equal(workspaceCards.length, 109, "Ruang Kerja must contain all 102 source entries plus 7 extras");
+  assert.equal(workspaceCards.filter(x => x.dataset.catalogReady === "true").length, 54, "Only implemented actions are marked ready");
+  assert.ok(workspaceCards.some(x => !x.dataset.catalogReady && flat(x).some(child => child.textContent === "Belum tersedia")));
   catalogButton.events.click();
   assert.equal(host.hidden, false);
+  assert.equal(readyToggle.checked, true, "Katalog mode returns to the ready-only view");
   const search = flat(host).find(x => x.type === "search");
   search.value = "formulir PDF";
   search.events.input();
