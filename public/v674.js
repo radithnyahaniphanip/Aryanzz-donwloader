@@ -441,8 +441,8 @@ function safeImageProxy(raw){
 try{const url=new URL(raw,location.origin);return url.origin===location.origin&&["/api/social-image-file","/api/image/file"].includes(url.pathname)?url.href:""}catch{return ""}
 }
 function inspectSearchResultInDownloader(item,platform,mode="video"){
- const input=$("url");
- if(!input||!item?.url)return false;
+ const input=$("url"),analyze=$("analyze");
+ if(!input||!analyze||!item?.url)return false;
  let source;try{source=new URL(item.url)}catch{return false}
  if(source.protocol!=="https:"||source.username||source.password||source.port)return false;
  const selectedSource=SEARCH_PLATFORM_ALIASES[platform]||platform;
@@ -450,10 +450,13 @@ function inspectSearchResultInDownloader(item,platform,mode="video"){
  setMode("link");
  input.value=source.href;
  input.dispatchEvent(new Event("input",{bubbles:true}));
- window.ARYANZZMediaIntent={url:source.href,mode};
- window.ARYANZZ_REQUESTED_MEDIA_MODE=mode;
- const analyze=$("analyze");
- if(!analyze)return false;
+ if(mode==="audio"||mode==="video"){
+  window.ARYANZZMediaIntent={url:source.href,mode};
+  window.ARYANZZ_REQUESTED_MEDIA_MODE=mode;
+ }else{
+  delete window.ARYANZZMediaIntent;
+  delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
+ }
  analyze.click();
  $("downloadResult")?.scrollIntoView({behavior:"smooth",block:"nearest"});
  return true;
@@ -940,18 +943,13 @@ const go=async()=>{
 const q=(searchInput?.value||"").trim();
 if(!q){if(help)help.textContent="Masukkan judul atau kata kunci gambar.";return}
 if(q.length<2){if(help)help.textContent="Masukkan minimal 2 karakter.";return}
-// A pasted social-media URL is not a title. Route it through the link checker
-// with automatic platform detection instead of a doomed search request.
+// A URL is not a title. Preserve the chosen audio/video intent for the
+// exact URL and let the same checker validate the explicitly selected source.
 if(/^https?:\/\/\S+$/i.test(q)){
- try{
-  const address=new URL(q);
-  if(["https:","http:"].includes(address.protocol)&&linkInput){
-   linkInput.value=q;detectPlatformFromPastedLink();setMode("link");
-   if(help)help.textContent="Tautan terdeteksi, dialihkan ke pemeriksa media.";
-   $("analyze")?.click();
-   return;
-  }
- }catch{}
+ const mode=searchType?.value==="audio"?"audio":searchType?.value==="image"?null:"video";
+ if(!inspectSearchResultInDownloader({url:q},null,mode)&&help)
+  help.textContent="Tautan tidak valid atau pemeriksa belum siap. Gunakan tautan HTTPS yang lengkap.";
+ return;
 }
 curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;
 const requestId=++searchRequestId;searchController?.abort();const controller=new AbortController();searchController=controller;let timedOut=false;

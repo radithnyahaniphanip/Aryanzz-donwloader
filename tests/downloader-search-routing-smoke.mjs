@@ -24,6 +24,37 @@ assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"v
 assert.ok(search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
  "Unverified title-search audio results open the same downloader flow with audio intent");
 
+
+// Link pasted into Cari Judul must preserve the chosen MP3/MP4 intent.
+// Run the actual branch and helper together, including event/reset order.
+const pasteStart=search.indexOf("if(/^https?:",search.indexOf("const go=async()=>"));
+const pasteEnd=search.indexOf("curatedSintelAudioCleanup",pasteStart);
+assert.ok(pasteStart>=0&&pasteEnd>pasteStart);
+const pasteBranch=search.slice(pasteStart,pasteEnd);
+const ownedMedia="https://example.org/my-original.mp4";
+for(const [kind,url,expected] of [
+ ["audio",ownedMedia,"audio"],["video",ownedMedia,"video"],["image",ownedMedia,null],
+ ["audio","https://hello:private@example.org/my-original.mp4",false],
+ ["video","https://example.org:8443/my-original.mp4",false],
+ ["video","http://example.org/my-original.mp4",false]
+]){
+ const events=[],input={value:"",dispatchEvent:event=>events.push([event.type,input.value])};
+ const window={ARYANZZMediaIntent:{url:ownedMedia,mode:"audio"},ARYANZZ_REQUESTED_MEDIA_MODE:"audio"};
+ const analyze={click(){events.push(["analyze",window.ARYANZZMediaIntent?.url,window.ARYANZZMediaIntent?.mode])}};
+ const help={};
+ runInNewContext(handoff+"\n(function(){"+pasteBranch+"\nevents.push(['search']);})()",{
+   q:url,searchType:{value:kind},help,events,URL,Event,window,SEARCH_PLATFORM_ALIASES:{},platforms:{},
+   setMode:mode=>events.push(["mode",mode]),setPlatform:()=>assert.fail("Do not silently override the platform picker"),
+   $:id=>({url:input,analyze})[id]
+ });
+ if(expected===false){
+  assert.deepEqual(events,[]);assert.match(help.textContent,/HTTPS/);
+ }else{
+  assert.deepEqual(events,[["mode","link"],["input",ownedMedia],["analyze",expected?ownedMedia:undefined,expected??undefined]]);
+  assert.equal(window.ARYANZZ_REQUESTED_MEDIA_MODE,expected??undefined);
+ }
+}
+
 // The one-tap social MP4 route is allowed to finish only after source and bytes agree.
 const mp4Start=search.indexOf("async function downloadSearchResultMp4(");
 const mp4End=search.indexOf("async function saveVerifiedSearchMp3(",mp4Start);
