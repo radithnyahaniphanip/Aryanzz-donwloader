@@ -6973,7 +6973,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (BuildConfig.VELORA_STANDALONE) {
-            VeloraLyricTimeline licensed = VeloraLicensedLyrics.forTrack(track);
+            VeloraLicensedLyrics.Recording licensed = VeloraLicensedLyrics.matching(track);
             if (licensed != null && isCurrentLyricsRecording(track)) openVeloraLicensedLyrics(track, licensed);
             else if (isVeloraDeviceTrack(track)) openVeloraEmbeddedLyrics(track);
             else startVeloraLyricsLookup(track, true);
@@ -7051,14 +7051,16 @@ public final class MainActivity extends ComponentActivity {
         showLyricsDialog(track, local, timeline);
     }
 
-    private void openVeloraLicensedLyrics(MusicTrack track, VeloraLyricTimeline timeline) {
+    private void openVeloraLicensedLyrics(MusicTrack track, VeloraLicensedLyrics.Recording recording) {
+        VeloraLyricTimeline timeline = recording.timeline(track.key());
+        if (timeline == null) return;
         List<LyricsSource.TimedLine> cues = new ArrayList<>();
         for (VeloraLyricTimeline.Line line : timeline.lines) {
             cues.add(new LyricsSource.TimedLine(line.startMs, line.text));
         }
         showLyricsDialog(track, new LyricsSource.LyricsResult(track.title, track.artist, "", "",
-                track.durationMs, "Wikimedia Commons · rekaman 1910",
-                VeloraLicensedLyrics.CREDIT, true, 0, "licensed-timed", 0L, cues), timeline);
+                track.durationMs, recording.label,
+                recording.credit, true, 0, "licensed-timed", 0L, cues), timeline);
     }
 
     private boolean veloraManualLyricsPlaybackMatches(MusicTrack track) {
