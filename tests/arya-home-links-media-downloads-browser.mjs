@@ -77,16 +77,21 @@ try{
   await page.waitForFunction(expected=>document.body.dataset.view===expected,view);
  }
  await page.locator('.nav [data-nav="allTools"]').click();
- await page.getByRole("button",{name:/Katalog 109 Alat/}).click();
+ const switcher=page.locator(".ary-directory-switcher");
+ await switcher.getByRole("button",{name:"Katalog",exact:true}).click();
  const catalog=page.locator("#aryToolCatalog");
  await catalog.waitFor({state:"visible"});
+ const readyCatalog=await catalog.locator(".ary-catalog-card").count();
+ assert.equal(readyCatalog,54,"Katalog mode should show only the 47 original and 7 extra actions already implemented.");
+ await switcher.getByRole("button",{name:"Ruang kerja",exact:true}).click();
  const counts=await catalog.locator(".ary-catalog-card").evaluateAll(cards=>({
   total:cards.length,ready:cards.filter(card=>card.dataset.catalogReady==="true").length,
   columns:getComputedStyle(document.querySelector(".ary-catalog-list")).gridTemplateColumns.split(" ").length
  }));
- assert.equal(counts.total,109,"The searchable catalogue should retain all 102 source entries plus 7 extras.");
+ assert.equal(counts.total,109,"Ruang Kerja must contain all 102 source entries plus 7 extras.");
  assert.equal(counts.ready,54,"Only the 47 original and 7 extra actions already implemented may be marked ready.");
- assert.equal(counts.columns,2,"The mobile catalog should use two cover-first columns.");
+ assert.equal(counts.columns,2,"The mobile workspace should use two cover-first columns.");
+ assert.equal(await catalog.getByText("Belum tersedia").count()>0,true,"Pending tools must be shown honestly, not marked usable.");
  await catalog.getByRole("searchbox",{name:"Cari di katalog alat"}).fill("Pas Foto");
  const photo= catalog.locator('.ary-catalog-card[data-catalog-slug="pas-foto"]');
  await photo.waitFor({state:"visible"});
