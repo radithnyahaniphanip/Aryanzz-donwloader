@@ -29,8 +29,8 @@ final class VeloraServiceLink {
     static boolean looksLikeLink(String text) {
         if (text == null) return false;
         String s = text.trim();
-        return s.matches("(?is)^(?:[a-z][a-z0-9+.-]*:\\S.*|//\\S.*|www\\..*|"
-                + "(?:[a-z0-9-]+\\.)+[a-z]{2,}(?:[/?:#].*)?)$");
+        return s.matches("(?is)^(?:(?:https?|ftp|mailto|intent|javascript|data|file|content|android-app):\\S.*"
+                + "|//\\S.*|www\\..*|(?:[a-z0-9-]+\\.)+[a-z]{2,}[/?:#].*)$");
     }
 
     static VeloraServiceLink parse(String text) {

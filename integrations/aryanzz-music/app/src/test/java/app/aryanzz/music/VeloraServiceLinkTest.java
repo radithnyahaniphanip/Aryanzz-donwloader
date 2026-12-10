@@ -43,6 +43,8 @@ public class VeloraServiceLinkTest {
         assertFalse(VeloraServiceLink.looksLikeLink("Tabola Bale"));
         assertFalse(VeloraServiceLink.looksLikeLink("Teh Hijau"));
         assertFalse(VeloraServiceLink.looksLikeLink("Lagu: judul"));
+        assertFalse(VeloraServiceLink.looksLikeLink("will.i.am"));
+        assertFalse(VeloraServiceLink.looksLikeLink("radio:active"));
     }
 
     private static void exact(String text, VeloraOpenRecording recording) {
