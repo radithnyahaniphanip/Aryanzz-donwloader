@@ -1,0 +1,27 @@
+name: Shiro connector directory — Android Chromium QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'public/ai-plugin-hub.js'
+      - 'src/ai-tool-config.js'
+      - 'tests/shiro-connectors-browser.mjs'
+      - '.github/workflows/shiro-connectors-qa.yml'
+permissions:
+  contents: read
+jobs:
+  connector-directory-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Prepare pinned Chromium
+        run: |
+          dir="$RUNNER_TEMP/shiro-connectors-playwright"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - run: node tests/shiro-connectors-browser.mjs

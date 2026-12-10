@@ -422,16 +422,16 @@ function renderTierGuide(){
  const selected=rows.find(g=>g.effort===effortChoice.value);
  if(!selected||!model){current.textContent="Memuat batas kemampuan…";comparison.replaceChildren();upgrade.hidden=true;return;}
  const label=id=>{const e=(catalog.efforts||[]).find(item=>item.id===id);return e?e.label+(e.levelPercent?" · "+e.levelPercent+"%":""):id;};
- current.textContent=model.name+" · "+label(selected.effort)+": "+selected.use+" Batas: "+selected.limit+" Anggaran chat "+selected.outputBudget+" token (kode "+selected.codeBudget+"); maksimum "+selected.researchPages+" halaman sumber otomatis bila tersedia.";
+ current.textContent=label(selected.effort)+(selected.allowed?"":" · Terkunci")+(selected.chatCredits===null?"":" · "+selected.chatCredits+" Credits");
  comparison.replaceChildren();
  for(const item of rows){
   const entry=document.createElement("section"),title=document.createElement("strong"),body=document.createElement("p"),limits=document.createElement("small");
   title.textContent=label(item.effort)+(item.allowed?" · Dapat dipilih":" · Terkunci");
-  body.textContent=item.use+" "+item.limit;
+  body.textContent=item.limit;
   limits.textContent="Anggaran "+item.outputBudget+" token · kode "+item.codeBudget+" · sumber "+item.researchPages+" halaman"+(item.chatCredits===null?"":" · tarif chat dasar "+item.chatCredits+" kredit");
   entry.append(title,body,limits);comparison.append(entry);
  }
- const foot=document.createElement("p");foot.textContent="Persentase menunjukkan intensitas anggaran dan penalaran yang diminta, bukan jaminan akurasi. Anggaran token bukan jaminan panjang jawaban; fallback dapat lebih pendek. Media, kuota, tarif provider dan izin alat terpisah. Upgrade tidak membuka provider yang belum terhubung.";comparison.append(foot);
+ const foot=document.createElement("p");foot.textContent="Persentase menunjukkan intensitas kerja, bukan jaminan akurasi. Tarif media dan izin alat terpisah.";comparison.append(foot);
  upgrade.hidden=!(catalog.models||[]).some(p=>!p.unlocked);
  upgrade.textContent=membership.active?"Bandingkan paket lebih tinggi":"Lihat paket membership";
 }
@@ -443,6 +443,11 @@ function updateCost(){
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
  const vision=photoAttachment?.kind==="images";
  const file=!!window.ARYANZZFileWorkspace?.current?.();
+ if(mode.value==="chat"&&!localMedia&&!photoAttachment&&!file&&window.ARYANZZShiroMotionBridge?.localPromptMode?.(text)){
+  $("aryAiCost").textContent="0 Credits · animasi lokal";
+  $("aryAiSend").title="Buat animasi di perangkat";
+  return;
+ }
  const enhanceLocal=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
@@ -1309,6 +1314,16 @@ async function send(explicit=false){
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  if(sceneDraft&&(initialView!==viewVersion||!motionBridge.matches(text)||prompt.value.trim()!==text))return;
+ if(!sceneDraft&&mode.value==="chat"&&!attachment&&!file&&!localMedia&&motionBridge?.localPromptMode?.(text)){
+  if(!explicit||initialView!==viewVersion||prompt.value.trim()!==text)return;
+  if(!motionBridge.openLocalPrompt(text)){note("Animasi lokal belum didukung di browser ini. Tidak ada Credits yang dipotong.",true);return;}
+  messages.querySelector(".ary-ai-empty")?.remove();
+  addMessage("user",text);
+  addMessage("assistant","Pola animasi lokal sudah siap. Pilih MP4 jika tersedia di browser, atau WebM.");
+  prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
+  note("Animasi dibuat di perangkat tanpa memakai Credits.");
+  return;
+ }
  if(!sceneDraft&&!attachment&&!file&&!localMedia){const tool=namedTool(text);if(tool){if(document.activeElement===prompt)prompt.blur();prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));tool.click();return;}}
  const vision=attachment?.kind==="images";
  const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;

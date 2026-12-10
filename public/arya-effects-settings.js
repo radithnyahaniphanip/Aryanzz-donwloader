@@ -4,6 +4,16 @@
   const KEY="aryanzz:visual-effects:v1", BUILD_PREFIX="aryanzz-build-";
   const $=id=>document.getElementById(id);
   const MOTION_KEY="aryanzz.motion.enabled.v3";
+  const TOOLS_STYLE_KEY="aryanzz:tools-motion-style:v1";
+  const toolsStyles={standard:"Standar",mythos:"Mythos",legends:"Legends"};
+  const validToolsStyle=value=>Object.prototype.hasOwnProperty.call(toolsStyles,value)?value:"standard";
+  let toolsStyle="standard";
+  function readToolsStyle(){try{return validToolsStyle(localStorage.getItem(TOOLS_STYLE_KEY))}catch{return "standard"}}
+  function applyToolsStyle(){
+    const tools=$("allTools"),select=$("aryaToolsMotionStyle");
+    if(tools)tools.dataset.aryaToolsMotion=toolsStyle;
+    if(select)select.value=toolsStyle;
+  }
   const media=window.matchMedia?.("(prefers-reduced-motion: reduce)");
   let reduced=false;
   function readPreference(){try{const saved=localStorage.getItem(KEY);if(saved==="reduced")return true;if(saved==="full")return false;return localStorage.getItem(MOTION_KEY)==="0"}catch{return false}}
@@ -37,13 +47,25 @@
     const panel=make("section","arya-effects-control");panel.id="aryaEffectsControl";panel.setAttribute("aria-label","Pengaturan efek visual dan cache website");
     const copy=make("div","arya-effects-copy");
     copy.append(make("span","arya-effects-eyebrow","MYTHOS / LEGENDS"),make("strong","","Efek visual & performa"),make("small","","Pilih efek penuh atau mode ringan untuk HP dengan memori terbatas. Bersihkan cache PWA lama tanpa menghapus data akun."));
+    const styleLabel=make("label","arya-effects-style","Gaya gerak Pusat Alat");
+    const style=make("select","");style.id="aryaToolsMotionStyle";
+    for(const [value,label] of Object.entries(toolsStyles)){
+      const option=make("option","",label);option.value=value;style.append(option);
+    }
+    styleLabel.append(style);
+    style.addEventListener("change",()=>{
+      toolsStyle=validToolsStyle(style.value);
+      try{localStorage.setItem(TOOLS_STYLE_KEY,toolsStyle)}catch{}
+      applyToolsStyle();
+      setStatus("Gaya "+toolsStyles[toolsStyle]+" dipilih. "+(reduced||media?.matches?"Gerakan tetap dibatasi pengaturan aksesibilitas atau mode ringan.":"Gerakan singkat diterapkan di Pusat Alat."));
+    });
     const actions=make("div","arya-effects-actions");
     const toggle=make("button","","Efek penuh aktif");toggle.id="aryaEffectsToggle";toggle.type="button";
     toggle.addEventListener("click",()=>changePreference(!reduced));
     const clear=make("button","","Clear cache lama");clear.id="aryaClearCache";clear.type="button";clear.addEventListener("click",()=>{void clearOldSiteCaches(clear)});
-    actions.append(toggle,clear);
+    actions.append(styleLabel,toggle,clear);
     const status=make("p","arya-effects-status","Pengaturan disimpan di perangkat ini.");status.id="aryaEffectsStatus";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-    panel.append(copy,actions,status);heading.after(panel);applyPreference();
+    panel.append(copy,actions,status);heading.after(panel);applyPreference();applyToolsStyle();
   }
   async function clearOldSiteCaches(button){
     if(!("caches" in window)){setStatus("Browser ini tidak menyediakan Cache Storage. Cache tidak diubah.",true);return}
@@ -60,9 +82,9 @@
     finally{button.disabled=false;button.textContent=previous}
   }
   function init(){
-    reduced=readPreference();applyPreference();installControls();
+    reduced=readPreference();toolsStyle=readToolsStyle();applyPreference();installControls();
     document.addEventListener("change",event=>{if(event.target?.id==="aryMotionToggle")changePreference(!event.target.checked)});
-    window.addEventListener("storage",event=>{if(event.key===KEY||event.key===MOTION_KEY){reduced=readPreference();applyPreference()}});
+    window.addEventListener("storage",event=>{if(event.key===KEY||event.key===MOTION_KEY){reduced=readPreference();applyPreference()}else if(event.key===TOOLS_STYLE_KEY){toolsStyle=readToolsStyle();applyToolsStyle()}});
     media?.addEventListener?.("change",applyPreference);
     if(!$("aryaEffectsControl")){
       const observer=new MutationObserver(()=>{if($("allTools")?.querySelector(".v674-tools-head")){installControls();if($("aryaEffectsControl"))observer.disconnect()}});

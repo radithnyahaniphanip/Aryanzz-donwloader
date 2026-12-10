@@ -75,7 +75,9 @@ try {
   const stage = async (text) => {
     await composer.fill("");
     await activate(p.locator("#aryAiComposerPlus"));
-    await activate(p.locator("#aryAiPlusAnimation"));
+    const animation = p.locator("#aryAiPlusAnimation");
+    await animation.waitFor({state:"visible"});
+    await activate(animation);
     await dialog.getByRole("textbox",{name:"Ide animasi"}).fill(text);
     if (!(await dialog.getByRole("button",{name:"Isi chat untuk minta rencana JSON"}).isVisible()))
       await activate(dialog.getByText("Rencana animasi dari chat",{exact:true}));
@@ -99,8 +101,16 @@ try {
       const hit = await close.evaluate(el => { const r=el.getBoundingClientRect(); return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el; });
       assert.equal(hit,true,"mobile Close button center must be reachable");
     }
+    // Hidden alone can precede the native close event and our focus restoration.
+    // Observe that completion before starting the next keyboard sequence.
+    await dialog.evaluate(el => {
+      delete el.dataset.terminalCloseObserved;
+      el.addEventListener("close", () => { el.dataset.terminalCloseObserved = "yes"; }, {once:true});
+    });
     await p.keyboard.press("Escape");
     await dialog.waitFor({state:"hidden"});
+    await p.waitForFunction(() => document.getElementById("shiroMotion").dataset.terminalCloseObserved === "yes"
+      && document.activeElement?.id === "aryAiComposerPlus");
   };
 
   await stage("4D Klip pertama");

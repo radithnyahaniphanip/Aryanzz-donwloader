@@ -47,10 +47,26 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
  html[data-arya-effects="full"] body:not([data-motion="off"]) #imageTools.panel.active .image-studio-view.active{
    animation:aryaPhotoViewEnter .32s cubic-bezier(.2,.75,.2,1) backwards;
  }
- html[data-arya-effects="full"] body:not([data-motion="off"]) #toolsArea:not([hidden]) .v674-tools-orb{animation:aryaToolsAccent 5s ease-in-out infinite alternate}
+ /* These finite presets affect only the visible tools directory. Keep the
+    rest of the site and hidden tools out of the motion/compositor workload. */
+ html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active .v674-tools-orb{
+   animation:aryaToolsAccent .28s ease-out 1;
+ }
+ html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active[data-arya-tools-motion="mythos"]{
+   --arya-tools-enter:aryaToolsMythos;--arya-tools-duration:.44s;
+ }
+ html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active[data-arya-tools-motion="legends"]{
+   --arya-tools-enter:aryaToolsLegends;--arya-tools-duration:.52s;
+ }
+ html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active:is([data-arya-tools-motion="mythos"],[data-arya-tools-motion="legends"]) :is(.v674-tools-orb,.v674-tool-grid>.tool:nth-child(-n+4)){
+   /* Override the legacy guide tile’s !important entrance inside this preset only. */
+   animation:var(--arya-tools-enter) var(--arya-tools-duration) cubic-bezier(.22,.68,.22,1) 1 backwards!important;
+ }
 }
 @keyframes aryaSurfaceEnter{from{opacity:.6;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-@keyframes aryaToolsAccent{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@keyframes aryaToolsAccent{from{opacity:.75;transform:translateY(3px)}to{opacity:1;transform:none}}
+@keyframes aryaToolsMythos{from{opacity:.62;transform:perspective(450px) translateY(5px) rotateX(10deg)}to{opacity:1;transform:none}}
+@keyframes aryaToolsLegends{0%{opacity:.66;transform:translateX(-7px) scale(.96)}68%{opacity:1;transform:translateX(2px) scale(1.02)}100%{opacity:1;transform:none}}
 @keyframes aryaPhotoViewEnter{
  from{opacity:.84;transform:perspective(900px) translateY(5px) rotateX(2deg)}
  to{opacity:1;transform:perspective(900px) translateY(0) rotateX(0)}
@@ -58,3 +74,6 @@ html[data-arya-effects="reduced"] #toolsArea #allTools .tool:hover,html[data-ary
 
 @keyframes aryaDownloadModeEnter{from{opacity:.86}to{opacity:1}}
 @keyframes aryaTitleResultEnter{from{opacity:.88;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+
+.arya-effects-style{display:grid;gap:4px;min-inline-size:0;color:#cbd8ed;font-size:11px}
+.arya-effects-style select{min-height:38px;max-inline-size:100%;padding:4px 8px;border:1px solid rgba(151,183,220,.35);border-radius:10px;background:#172b45;color:#eaf4ff;font:inherit}

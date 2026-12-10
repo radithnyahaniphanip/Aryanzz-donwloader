@@ -181,15 +181,15 @@
     // confirms the account's entitlement. A slow mobile network must fail closed.
     const locked=opt.disabled||(window.ARYANZZAiWalletReady!==true&&opt.value!=="basic");
     const title=document.createElement("strong");
-    title.textContent=opt.textContent+(locked?" · 🔒":"");
-    const detail=document.createElement("small");
-    detail.textContent=locked?"Memerlukan Membership aktif dan Credits.":String(opt.dataset.detail||"Pilih tingkat ini untuk mengatur kedalaman jawaban.");
-    choice.append(title,detail);
+    const label=opt.textContent.trim().replace(/\s*(?:·\s*)?🔒\s*$/u,"");
+    title.textContent=label+(locked?" · 🔒":"");
+    choice.append(title);
+    if(locked)choice.setAttribute("aria-label",label+" · Terkunci sesuai paket dan saldo");
     choice.disabled=locked;
     choice.setAttribute("aria-pressed",String(control.value===opt.value));
     choice.addEventListener("click",()=>{
      control.value=opt.value;control.dispatchEvent(new Event("change",{bubbles:true}));
-     render();
+     target.querySelector('[aria-pressed="true"]')?.focus({preventScroll:true});
     });
     target.append(choice);
    }

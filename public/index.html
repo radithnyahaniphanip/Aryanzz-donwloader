@@ -649,11 +649,6 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <button class="v736-platform" type="button" data-platform="wechat" aria-pressed="false" aria-label="WeChat"><span class="v736-logo v736-wechat"><b>●</b></span><span>WeChat</span></button>
 <button class="v736-platform" type="button" data-platform="kakaotalk" aria-pressed="false" aria-label="KakaoTalk"><span class="v736-logo v736-kakao"><b>●</b></span><span>KakaoTalk</span></button>
 </div>
-<section id="providerMechanisms" class="ary-provider-mechanisms" aria-label="Penyedia mesin platform">
- <div class="ary-provider-header"><div><strong>Mesin platform</strong><small id="providerSummary">Memakai penyedia yang benar-benar tersedia; Apify adalah katalog Actor, bukan layanan MP4 otomatis.</small></div><button id="providerExplore" type="button" class="tag">Lihat metode penyedia</button></div>
- <div id="providerMethods" class="ary-provider-methods" hidden></div>
-</section>
-
 <div id="linkModePanel"><label class="label" for="url">TEMPEL TAUTAN MEDIA</label><div class="inputrow v674-input-row"><input class="field" id="url" type="text" inputmode="url" placeholder="Tempel link video, foto, LIVE, slide, atau audio…" autocomplete="url" spellcheck="false"><button class="ary-field-clear" type="button" data-clear-input="url" aria-label="Hapus tautan" hidden>×</button><button class="primary" id="analyze">Periksa ↗</button></div>
 <div id="linkMediaKinds" class="ary-link-kinds" aria-label="Status deteksi otomatis media dari tautan" data-state="idle">
  <span class="ary-link-kinds-mark" aria-hidden="true">⌁</span>
@@ -1023,10 +1018,10 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <div class="ary-ai-app">
  <header class="ary-ai-topbar">
   <button class="ary-ai-icon-btn" id="aryAiHistoryToggle" type="button" title="Riwayat percakapan" aria-label="Buka riwayat percakapan">☰</button>
-  <button class="ary-ai-identity" id="aryAiProfileOpen" type="button" aria-label="Buka profil Shiro ARYANZZ"><span class="ary-ai-mark" id="aryAiHeaderAvatar" aria-hidden="true">✦</span><span><strong id="aryAiTitle">Shiro ARYANZZ</strong><small>AI utama · Terpadu</small></span></button>
-  <div class="ary-ai-credit-pill" title="Saldo ARYANZZ Credits atau jatah pertanyaan gratis">✦ <strong id="aryAiBalance">—</strong><small id="aryAiCreditLabel">Credits</small></div>
+  <button class="ary-ai-identity" id="aryAiProfileOpen" type="button" aria-label="Buka profil Shiro ARYANZZ"><span class="ary-ai-mark" id="aryAiHeaderAvatar" aria-hidden="true">✦</span><span><strong id="aryAiTitle">Shiro ARYANZZ</strong></span></button>
+  <div class="ary-ai-credit-pill" title="Saldo ARYANZZ Credits"><span aria-hidden="true">✦</span><strong id="aryAiBalance">—</strong><small id="aryAiCreditLabel">Credits</small></div>
   <button class="ary-ai-icon-btn" id="aryAiSettingsOpen" type="button" title="Pengaturan AI dan API key" aria-label="Buka pengaturan AI">⚙</button>
-  <button class="ary-ai-icon-btn" id="aryAiNewTop" type="button" title="Percakapan baru">＋</button>
+  <button class="ary-ai-icon-btn" id="aryAiNewTop" type="button" title="Percakapan baru" aria-label="Percakapan baru">＋</button>
  </header>
  <div class="ary-ai-workspace">
   <div class="ary-ai-mobile-shade" id="aryAiShade"></div>
@@ -1064,14 +1059,14 @@ body #home>.v89-welcome .v89-welcome-mark img{
        <div id="aryAiModelMenu" class="ary-ai-model-menu" role="listbox" aria-label="Asisten AI Shiro ARYANZZ" hidden></div>
       </div>
       <select id="aryAiModel" class="ary-ai-model-native" aria-label="Pilih asisten AI" aria-hidden="true" tabindex="-1"><option value="shiro" selected>Shiro ARYANZZ</option></select>
-      <p class="ary-ai-brain-intro">Shiro adalah satu asisten AI terpadu dan memilih layanan yang tersedia secara otomatis. Tingkat penalaran dapat dipilih setelah membership aktif. Persentase menunjukkan intensitas kerja relatif, bukan peningkatan akurasi atau jaminan hasil. Tulis “English”, “normal”, curhat, soal bergambar, kode, atau minta file langsung.</p>
+      <p class="ary-ai-brain-intro">Persentase menunjukkan intensitas kerja relatif, bukan peningkatan akurasi atau jaminan hasil.</p>
       <label for="aryAiEffort">Tingkat penalaran Shiro</label>
       <select id="aryAiEffort" aria-label="Pilih tingkat penalaran Shiro">
        <option value="auto" selected disabled>Otomatis 🔒</option><option value="low" disabled>Ringan · 80% 🔒</option><option value="medium" disabled>Standar · 100% 🔒</option>
        <option value="high" disabled>Cermat · 150% 🔒</option><option value="extreme" disabled>Mendalam · 200% 🔒</option>
        <option value="hard-extreme" disabled>Lanjutan · 250% 🔒</option><option value="ultra-extreme" disabled>Intensif · 300% 🔒</option><option value="astra-max" disabled>Maksimal · 400% 🔒</option>
       </select>
-      <div class="ary-ai-tier-guide"><p id="aryAiTierCurrent" aria-live="polite"></p><details><summary>Lihat tingkat kemampuan Shiro</summary><div id="aryAiTierCompare"></div></details><button type="button" id="aryAiTierUpgrade" hidden>Lihat paket membership</button></div>
+      <div class="ary-ai-tier-guide"><p id="aryAiTierCurrent" aria-live="polite"></p><details><summary>Batas dan tarif</summary><div id="aryAiTierCompare"></div></details><button type="button" id="aryAiTierUpgrade" hidden>Lihat paket membership</button></div>
       <div id="aryAiVideoOptions" class="ary-ai-video-options" hidden>
        <label for="aryAiVideoStyle">Gaya visual video</label>
        <select id="aryAiVideoStyle" aria-label="Gaya visual video">
@@ -1197,15 +1192,15 @@ body #home>.v89-welcome .v89-welcome-mark img{
  </div>
  <div class="ary-ai-profile-dialog" id="aryAiProfileDialog" role="dialog" aria-modal="true" aria-label="Profil Shiro ARYANZZ" hidden>
   <button class="ary-ai-profile-close" id="aryAiProfileClose" type="button">✕ Tutup</button>
-  <div class="ary-ai-profile-head"><span class="ary-ai-mark" id="aryAiProfileAvatar" aria-hidden="true">✦</span><div><h3>Shiro ARYANZZ</h3><small>Asisten AI utama ARYANZZ · persona terpadu</small></div></div>
+  <div class="ary-ai-profile-head"><span class="ary-ai-mark" id="aryAiProfileAvatar" aria-hidden="true">✦</span><div><h3>Shiro ARYANZZ</h3></div></div>
 
   <p>Credits: <strong id="aryAiProfileBalance">—</strong></p>
   <p id="aryAiMemberStatus">Memeriksa paket AI…</p>
   <p id="aryAiModerationStatus" role="status" aria-live="polite">Memeriksa status peringatan AI…</p>
-  <button id="aryAiProfileTopUp" type="button">Lihat paket Membership dan kredit</button>
-  <label for="aryAiProfileNickname">Nama panggilan pengguna (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
-  <label for="aryAiProfileStyle">Gaya bicara Shiro<select id="aryAiProfileStyle"><option value="adaptive">Adaptif · menyesuaikan nada, kedalaman, bahasa gaul atau formal sesuai percakapan</option></select></label>
-  <div class="ary-ai-avatar-settings"><strong>Foto profil Shiro</strong><small>Unggah JPG, PNG, atau WebP. Foto dikirim untuk pemeriksaan keamanan otomatis, lalu disimpan pada perangkat ini.</small><label for="aryAiAvatarFile">Ganti foto profil<input id="aryAiAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="aryAiAvatarReset" type="button">Pulihkan avatar awal</button></div>
+  <button id="aryAiProfileTopUp" type="button">Paket &amp; kredit</button>
+  <label for="aryAiProfileNickname">Nama panggilan (opsional)<input id="aryAiProfileNickname" maxlength="48" placeholder="Panggil aku…"></label>
+  <label for="aryAiProfileStyle">Gaya bicara Shiro<select id="aryAiProfileStyle"><option value="adaptive">Adaptif</option></select></label>
+  <div class="ary-ai-avatar-settings"><strong>Foto profil Shiro</strong><small>Foto dikirim untuk pemeriksaan keamanan otomatis, lalu disimpan pada perangkat ini.</small><label for="aryAiAvatarFile">Ganti foto profil<input id="aryAiAvatarFile" type="file" accept="image/jpeg,image/png,image/webp"></label><button id="aryAiAvatarReset" type="button">Avatar awal</button></div>
   <button id="aryAiProfileSave" type="button">Simpan preferensi</button>
 
  </div>
