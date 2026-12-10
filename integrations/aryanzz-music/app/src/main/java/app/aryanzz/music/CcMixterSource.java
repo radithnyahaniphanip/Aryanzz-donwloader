@@ -28,13 +28,18 @@ public final class CcMixterSource {
     private CcMixterSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return searchPage(query, limit, 1);
+    }
+
+    static List<MusicTrack> searchPage(String query, int limit, int page) throws Exception {
+        if (!VeloraCatalogContinuation.validPage(page)) return new ArrayList<>();
         List<MusicTrack> tracks = new ArrayList<>();
         String clean = query == null ? "" : query.trim();
         if (clean.length() < 2) return tracks;
         int safeLimit = Math.max(1, Math.min(limit, 40));
         if (BuildConfig.VELORA_STANDALONE && clean.indexOf(' ') >= 0) {
             try {
-                List<MusicTrack> exact = searchQuery(clean, safeLimit, "match");
+                List<MusicTrack> exact = searchQuery(clean, safeLimit, page, "match");
                 if (!exact.isEmpty()) return exact;
             } catch (InterruptedException cancelled) {
                 Thread.currentThread().interrupt();
@@ -44,10 +49,10 @@ public final class CcMixterSource {
                 // Fall back to the documented all-terms search.
             }
         }
-        return searchQuery(clean, safeLimit, "all");
+        return searchQuery(clean, safeLimit, page, "all");
     }
 
-    private static List<MusicTrack> searchQuery(String clean, int safeLimit, String searchType) throws Exception {
+    private static List<MusicTrack> searchQuery(String clean, int safeLimit, int page, String searchType) throws Exception {
         List<MusicTrack> tracks = new ArrayList<>();
         String address = ENDPOINT
                 + "?f=js"
@@ -55,6 +60,7 @@ public final class CcMixterSource {
                 + "&search=" + java.net.URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                 + "&lic=open"
                 + "&limit=" + safeLimit
+                + (page == 1 ? "" : "&offset=" + safeLimit * (page - 1))
                 + "&sort=rank"
                 + "&ord=desc";
 
