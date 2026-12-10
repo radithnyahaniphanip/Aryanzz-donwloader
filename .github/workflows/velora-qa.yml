@@ -1288,7 +1288,7 @@ jobs:
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
 
   bounded-live-playable-pages:
-    if: github.head_ref == 'feat/velora-bounded-provider-pages-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'feat/velora-bounded-provider-pages-20261210' || github.head_ref == 'feat/velora-four-provider-pages-20261210') && github.event.pull_request.head.repo.full_name == github.repository
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20
