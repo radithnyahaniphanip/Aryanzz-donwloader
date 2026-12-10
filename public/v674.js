@@ -76,17 +76,17 @@ const releaseMediaSurface=node=>{
 };
 const mp4SearchControllers=new Set();
 const invalidateSearch=()=>{curatedSintelAudioCleanup?.();curatedSintelAudioCleanup=null;curatedSintelCleanup?.();curatedSintelCleanup=null;searchRequestId++;searchController?.abort();searchController=null;for(const controller of mp4SearchControllers)controller.abort();mp4SearchControllers.clear();currentPage=1;};
-const setMode=v=>{
+const setMode=(v,{preserveLinkWork=false}={})=>{
  const nextMode=v==="link"?"link":"title";
  const switching=nextMode!==activeMode;
  if(switching){
   platformPage=nextMode==="link"?platformPageLink:platformPageTitle;
   invalidateSearch();
-  if(nextMode==="title"){
+  if(nextMode==="title"&&!preserveLinkWork){
    if(linkInput)linkInput.value="";
    releaseMediaSurface($("downloadResult"));
    document.dispatchEvent(new Event("aryanzz:platform-change"));
-  }else{
+  }else if(nextMode!=="title"){
    releaseMediaSurface(results);
   }
  }
@@ -126,7 +126,7 @@ const setMode=v=>{
  persistPlatformSession();
 };
 a?.addEventListener("click",()=>{setMode("link");renderPlatformPage(platformPage)});
-const selectTitleMode=()=>{setMode("title");updateSearchHelp();renderPlatformPage(platformPage)};
+const selectTitleMode=(options={})=>{setMode("title",options);updateSearchHelp();renderPlatformPage(platformPage)};
 b?.addEventListener("click",selectTitleMode);
 
 const setPlatform=(id,options={})=>{
@@ -1153,11 +1153,13 @@ $("titleSearchBtn")?.addEventListener("click",go);searchInput?.addEventListener(
 // Finish setup before consuming a single tap buffered while the deferred script loaded.
 if(b){
  const pending=b.dataset.pendingActivation==="true";
+ const recovering=b.dataset.recoveringActivation==="true";
+ delete b.dataset.recoveringActivation;
  b.dataset.controlReady="true";
  delete b.dataset.pendingActivation;
  const earlyStatus=$("aryTitleActivationStatus");
  if(earlyStatus){earlyStatus.hidden=true;earlyStatus.textContent="";}
- if(pending)selectTitleMode();
+ if(pending)selectTitleMode({preserveLinkWork:recovering});
 }
 }
 
