@@ -7836,6 +7836,9 @@ public final class MainActivity extends ComponentActivity {
     private void resolveMissingArtwork(ImageView target, MusicTrack track,
                                        Bitmap fallback, String requestToken) {
         if (target == null || track == null || activityDestroyed || artworkIo.isShutdown()) return;
+        if (BuildConfig.VELORA_STANDALONE && VeloraSearchSource.accepts(track.source, track.license)
+                && (("search".equals(page) && VeloraSearchSource.isWikimedia(searchScope))
+                || veloraWikimediaPlaybackQueue.contains(track.key()))) return;
         String cached = artworkLookupCache.get(track.key());
         if (cached != null) {
             if (!cached.isEmpty() && !cached.equals(track.artworkUrl)) {
