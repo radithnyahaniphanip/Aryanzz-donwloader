@@ -7,7 +7,7 @@ const origin="http://127.0.0.1:8266", publicDir=new URL("../public/",import.meta
 const type={".html":"text/html; charset=utf-8",".js":"application/javascript; charset=utf-8",".mjs":"application/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".svg":"image/svg+xml",".woff2":"font/woff2"};
 const browser=await chromium.launch({channel:"chrome",args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- const ctx=await browser.newContext({viewport:{width:393,height:852},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"no-preference",serviceWorkers:"block"});
+ const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,reducedMotion:"no-preference",serviceWorkers:"block"});
  try{
   await ctx.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url());
@@ -26,7 +26,7 @@ try{
    window.coverFrames=[];
    window.addEventListener("animationstart",event=>{
     const name=event.animationName, el=event.target;
-    if(!name.startsWith("aryaCover")||!el.matches("#toolGrid>.tool:first-child .ary-tool-cover>svg"))return;
+    if(!name.startsWith("aryaCover")||!el.matches("#aryToolCatalog .ary-catalog-list>.ary-catalog-card:first-child .ary-tool-cover>svg"))return;
     const run={name,frames:[],done:false};window.coverFrames.push(run);
     const finish=e=>{if(e.target===el&&e.animationName===name){run.done=true;el.removeEventListener("animationend",finish);}};
     el.addEventListener("animationend",finish);
@@ -43,8 +43,54 @@ try{
   const close=page.locator("#aryAuthClose");
   if(await close.isVisible())await close.tap();
   await page.locator(".nav [data-nav='allTools']").tap();
-  const tools=page.locator("#allTools"), cover=tools.locator("#toolGrid>.tool:first-child .ary-tool-cover");
+  const tools=page.locator("#allTools"), cover=tools.locator("#aryToolCatalog .ary-catalog-list>.ary-catalog-card:first-child .ary-tool-cover");
   await cover.waitFor({state:"visible"});
+  const gallery=tools.locator("#aryToolCatalog"), controls=tools.locator(".ary-directory-switcher");
+  const gallerySearch=gallery.getByRole("searchbox",{name:"Cari di katalog alat"});
+  const category=gallery.getByRole("combobox",{name:"Kategori katalog"});
+  assert.equal(await tools.locator("#toolGrid").isVisible(),false);
+  assert.equal(await gallerySearch.isVisible(),true);
+  const first=gallery.locator(".ary-catalog-card").first(), second=gallery.locator(".ary-catalog-card").nth(1);
+  for(const width of [360,390,430]){
+   await page.setViewportSize({width,height:844});
+   const [a,b,layout]=await Promise.all([first.boundingBox(),second.boundingBox(),page.evaluate(()=>({inner:innerWidth,scroll:document.documentElement.scrollWidth}))]);
+   assert.ok(a&&b&&Math.abs(a.y-b.y)<2&&a.x<b.x,"Exactly two first cards share a row at "+width);
+   assert.ok(layout.scroll<=layout.inner+1,"No document horizontal overflow at "+width+JSON.stringify(layout));
+  }
+  await page.setViewportSize({width:390,height:844});
+  assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-ready])").count(),0);
+  assert.equal(await gallery.locator('a[href^="http"]').count(),0);
+  if(process.env.ARYANZZ_TOOLS_PREVIEW_PATH)await page.screenshot({path:process.env.ARYANZZ_TOOLS_PREVIEW_PATH,animations:"disabled"});
+  await category.selectOption("PDF");
+  assert.ok(await gallery.locator(".ary-catalog-card[data-catalog-group='PDF']").count()>1);
+  assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-group='PDF'])").count(),0);
+  await gallerySearch.fill("Halaman PDF ke JPG");
+  assert.equal(await gallery.locator(".ary-catalog-card").count(),0);
+  await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).uncheck();
+  const unready=gallery.locator(".ary-catalog-card");
+  assert.equal(await unready.count(),1);assert.equal(await unready.getByRole("button").count(),0);
+  assert.match(await unready.innerText(),/Belum tersedia/);
+  await gallery.getByRole("checkbox",{name:"Hanya yang siap"}).check();
+  await category.selectOption("Serbaguna");
+  await gallerySearch.fill("Hitung diskon");
+  const discount=gallery.locator(".ary-catalog-card").first();
+  await discount.scrollIntoViewIfNeeded();
+  const tile=await discount.boundingBox();
+  assert.ok(tile);
+  await page.touchscreen.tap(tile.x+tile.width/2,tile.y+tile.height/3);
+  const form=gallery.locator(".ary-catalog-work");
+  await form.getByRole("spinbutton",{name:"Harga awal"}).fill("100000");
+  await form.getByRole("spinbutton",{name:"Diskon (%)"}).fill("20");
+  await form.getByRole("button",{name:"Jalankan alat"}).tap();
+  assert.match(await form.getByRole("status").innerText(),/Bayar: Rp\s*80\.000/);
+  await form.getByRole("button",{name:"Tutup alat"}).tap();
+  assert.equal(await form.isVisible(),false);
+  await controls.getByRole("button",{name:"Ruang kerja",exact:true}).tap();
+  assert.equal(await gallery.isVisible(),false);assert.equal(await tools.locator("#toolGrid").isVisible(),true);
+  await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
+  assert.equal(await tools.locator("#toolGrid").isVisible(),false);
+  await gallerySearch.fill("");await category.selectOption("");
+  await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
   const readCover=()=>cover.evaluate(node=>{
    const art=node.querySelector("svg"), shade=getComputedStyle(node,"::after"), style=getComputedStyle(art);
@@ -87,6 +133,6 @@ try{
   assert.equal(state.pref,"reduced");assert.equal(state.generalToggle,true);assert.equal(state.animation,"none");assert.equal(state.shadow,"none");assert.equal(state.running,0);
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   assert.equal(await page.evaluate(()=>window.coverFrames.length),before);
-  console.log("PASS Menu Alat at 393px: Main effects sync, visible full-mode art motion plus resting accent, both reduced modes suppress it.");
+  console.log("PASS Menu Alat: default gallery, 2 columns at 360/390/430, no horizontal overflow, working filter, real card tap, pending guard, workspaces and visible effects.");
  }finally{await ctx.close();}
 }finally{await browser.close();}
