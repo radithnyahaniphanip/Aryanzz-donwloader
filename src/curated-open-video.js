@@ -120,7 +120,9 @@ export async function getCuratedVideoFile(request,{fetcher=fetch}={}){
   if(request.headers.get("sec-fetch-site")==="cross-site")
     return json({ok:false,error:"Buka tombol unduh dari situs ARYANZZ."},403);
   if(activeTransfers>=maxConcurrentTransfers)
-    return json({ok:false,error:"Pemeriksaan file penuh. Coba lagi sebentar."},503,{"Retry-After":"10"});
+    return json({ok:false,error:"Pemeriksaan file penuh. Coba lagi sebentar."},503,{
+      "Retry-After":"10","X-ARYANZZ-Media-State":"curated-busy"
+    });
   const fixed=match.assets[height],name=match.outputName(height),source=match.source(height);
   activeTransfers++;
   let released=false,downstream=false;

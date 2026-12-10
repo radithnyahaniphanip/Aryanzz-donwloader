@@ -49,6 +49,78 @@ assert.ok(ui.includes('URL.revokeObjectURL(blobUrl)'));
 assert.ok(ui.includes('MP4 asli "+f.height+"p diserahkan ke Chrome.'));
 console.log("PASS: curated title/video/selected-scope gating, exactly three pinned variants, source/bytes/hash fence, bounded progress and native handoff contract.");
 
+const downloadFile=new URL("/api/open-video/file?id=nasa-earthrise-spacecraft-window-reflection&height=2160",sandbox.location.origin);
+function busyResponse({status=503,retry="10",state="curated-busy",url=downloadFile.href}={}){
+ const response=new Response("fixture",{status,headers:{
+  ...(retry===null?{}:{"Retry-After":retry}),...(state===null?{}:{"X-ARYANZZ-Media-State":state})
+ }});
+ Object.defineProperty(response,"url",{value:url});
+ return response;
+}
+function retryFixture(responses){
+ const calls=[],waits=[],notices=[];
+ let scheduled=null;
+ const fetchMp4=runInNewContext(ui.slice(start,end)+"\nfetchCuratedOriginalMp4",{
+  ...sandbox,fetch:async(href,options)=>{calls.push({href,options});return responses[calls.length-1];},
+  setTimeout:(fn,delay)=>{waits.push(delay);scheduled=fn;return 1;},
+  clearTimeout:()=>{scheduled=null;}
+ });
+ const controller=new AbortController();
+ return {calls,waits,notices,controller,run:(file=downloadFile)=>fetchMp4(file,controller.signal,s=>notices.push(s)),
+  advance:()=>scheduled?.(),scheduled:()=>!!scheduled};
+}
+const tick=()=>new Promise(resolve=>setImmediate(resolve));
+const original=busyResponse({status:200,retry:null,state:null});
+const normal=retryFixture([original]);
+assert.equal(await normal.run(),original);
+assert.equal(normal.calls.length,1);
+assert.deepEqual(normal.waits,[]);
+const busy=busyResponse();
+const recovery=retryFixture([busy,original]);
+const recovered=recovery.run();
+await tick();
+assert.equal(busy.bodyUsed,true,"Busy response must not keep the body open while waiting");
+assert.deepEqual(recovery.waits,[10000]);
+assert.deepEqual(recovery.notices,[10]);
+assert.equal(recovery.calls.length,1,"No request before the retry window");
+recovery.advance();
+assert.equal(await recovered,original);
+assert.deepEqual(recovery.calls.map(x=>x.href),[downloadFile.href,downloadFile.href]);
+assert.equal(recovery.calls[1].options.signal,recovery.controller.signal);
+assert.equal(recovery.calls[1].options.redirect,"error");
+const stillBusy=busyResponse();
+const bounded=retryFixture([busyResponse(),stillBusy]);
+const exhausted=bounded.run();
+await tick();bounded.advance();
+assert.equal(await exhausted,stillBusy);
+assert.equal(bounded.calls.length,2);
+assert.deepEqual(bounded.waits,[10000]);
+const cancelled=retryFixture([busyResponse()]);
+const abandoned=cancelled.run();
+await tick();
+assert.equal(cancelled.scheduled(),true);
+cancelled.controller.abort();
+await assert.rejects(abandoned,{name:"AbortError"});
+assert.equal(cancelled.scheduled(),false);
+cancelled.advance();
+assert.equal(cancelled.calls.length,1,"Cancelled wait must not issue another request");
+const preAborted=retryFixture([]);
+preAborted.controller.abort();
+await assert.rejects(preAborted.run(),{name:"AbortError"});
+assert.equal(preAborted.calls.length,0);
+for(const partial of [{status:500},{status:404},{status:502},{state:null},{retry:null},{retry:"16"},{retry:"0"},{url:"https://other.test/file"}]){
+ const response=busyResponse(partial),unrelated=retryFixture([response]);
+ assert.equal(await unrelated.run(),response);
+ assert.equal(unrelated.calls.length,1);
+ assert.deepEqual(unrelated.waits,[]);
+}
+const foreign=retryFixture([]);
+for(const target of [new URL("https://other.test/api/open-video/file"),new URL("/api/other",sandbox.location.origin)]){
+ await assert.rejects(foreign.run(target),/Tautan MP4 asli tidak valid/);
+}
+assert.equal(foreign.calls.length,0);
+console.log("PASS: one cancelled-safe retry only for explicit same-origin MP4 busy response with bounded Retry-After.");
+
 const browserScenarios=[
  {fixture:process.env.ARYANZZ_SINTEL_TEST_FILES, name:"Sintel", query:"Sintel official trailer", invalid:"Sintel full movie",
   card:"Video MP4 resmi dari Blender Foundation", license:"CC BY 3.0", policy:"https://creativecommons.org/licenses/by/3.0/",
