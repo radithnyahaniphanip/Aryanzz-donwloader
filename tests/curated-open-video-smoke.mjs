@@ -71,10 +71,15 @@ const pending=[];
 const wait=()=>new Promise(resolve=>pending.push(resolve));
 const a=getCuratedVideoFile(req(file+"480"),{fetcher:wait});
 const b=getCuratedVideoFile(req(file+"720"),{fetcher:wait});
-assert.equal((await getCuratedVideoFile(req(file+"1080"),{fetcher:never})).status,503);
+const busy=await getCuratedVideoFile(req(file+"1080"),{fetcher:never});
+assert.equal(busy.status,503);
+assert.equal(busy.headers.get("Retry-After"),"10");
+assert.equal(busy.headers.get("X-ARYANZZ-Media-State"),"curated-busy");
 assert.equal(called,0);
 pending.forEach(resolve=>resolve(new Response(null,{status:503})));
-assert.deepEqual((await Promise.all([a,b])).map(response=>response.status),[502,502]);
+const failures=await Promise.all([a,b]);
+assert.deepEqual(failures.map(response=>response.status),[502,502]);
+assert.ok(failures.every(response=>!response.headers.has("X-ARYANZZ-Media-State")));
 console.log("Curated open video: exact aliases, finite originals, invalid-source rejection and concurrency bounds passed.");
 
 const earthId="nasa-earthrise-spacecraft-window-reflection";

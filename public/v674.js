@@ -792,6 +792,27 @@ function normalizeSintelManifest(payload){
  }
  return formats;
 }
+async function fetchCuratedOriginalMp4(file,signal,onBusy){
+ if(file.origin!==location.origin||file.pathname!=="/api/open-video/file")throw Error("Tautan MP4 asli tidak valid.");
+ const options={cache:"no-store",credentials:"same-origin",redirect:"error",signal};
+ signal.throwIfAborted();
+ const response=await fetch(file.href,options);
+ const seconds=response.headers.get("Retry-After");
+ if(response.status!==503||response.url!==file.href||
+    response.headers.get("X-ARYANZZ-Media-State")!=="curated-busy"||
+    !/^(?:[1-9]|1[0-5])$/.test(seconds||""))return response;
+ await response.body?.cancel().catch(()=>{});
+ signal.throwIfAborted();
+ onBusy(Number(seconds));
+ await new Promise((resolve,reject)=>{
+  const abort=()=>{clearTimeout(timer);reject(signal.reason);};
+  const timer=setTimeout(()=>{signal.removeEventListener("abort",abort);resolve();},Number(seconds)*1000);
+  signal.addEventListener("abort",abort,{once:true});
+  if(signal.aborted){signal.removeEventListener("abort",abort);abort();}
+ });
+ signal.throwIfAborted();
+ return fetch(file.href,options);
+}
 function showSintelOriginals(formats,earthrise=false){
  const inputPanel=$("titleModePanel");
  if(!inputPanel||!formats?.size)return;
@@ -833,7 +854,9 @@ function showSintelOriginals(formats,earthrise=false){
   status.textContent="Memeriksa MP4 asli "+f.height+(earthrise?"p dari NASA SVS…":"p dari Blender Foundation…");
   try{
    const file=new URL(f.downloadUrl,location.origin);
-   const response=await fetch(file.href,{cache:"no-store",credentials:"same-origin",redirect:"error",signal});
+   const response=await fetchCuratedOriginalMp4(file,signal,seconds=>{
+    status.textContent="Pemeriksaan MP4 "+f.height+"p sedang penuh. Mencoba sekali lagi dalam "+seconds+" detik…";
+   });
    if(response.status===503){
     await response.body?.cancel().catch(()=>{});
     throw Error("Pemeriksaan sedang penuh. Tunggu sebentar sebelum mengulang.");
