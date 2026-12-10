@@ -84,36 +84,80 @@ final class VeloraEmbeddedLyrics {
         int descriptor = terminator(body, start + 6, end, encoding, version);
         if (descriptor < 0) return null;
         int cursor = descriptor + terminatorWidth(encoding);
-        StringBuilder plain = new StringBuilder(), timed = new StringBuilder();
-        boolean lineCues = true;
+        StringBuilder plain = new StringBuilder();
+        SyltLines lines = new SyltLines();
         long previous = -1;
         for (int cues = 0; cursor < end; cues++) {
             if (cues == MAX_CUES) return null;
             int stop = terminator(body, cursor, end, encoding, version);
             if (stop < 0 || end - stop - terminatorWidth(encoding) < 4) return null;
             int timestamp = stop + terminatorWidth(encoding);
-            String current = decode(body, cursor, stop, encoding, version).replace("\r\n", "\n");
+            String current = decode(body, cursor, stop, encoding, version)
+                    .replace("\r\n", "\n").replace('\r', '\n');
             long time = uint32(body, timestamp);
             if (time < previous || time >= 3_600_000L) return null;
             cursor = timestamp + 4;
             plain.append(current);
             if (plain.length() > MAX_TEXT) return null;
 
-            String line = clean(current.trim());
-            // SYLT may encode syllables. Do not display fragment timing as if they
-            // were full lines, or reinterpret textual brackets as timing tags.
-            if (line.isEmpty() || (cues > 0 && !current.startsWith("\n"))
-                    || line.indexOf('\n') >= 0 || line.indexOf('[') >= 0
-                    || line.indexOf('<') >= 0 || time == previous) lineCues = false;
-            if (lineCues) {
-                timed.append(String.format(Locale.ROOT, "[%02d:%02d.%03d]", time / 60000,
-                        time / 1000 % 60, time % 1000)).append(line).append('\n');
-            }
+            lines.append(current, time);
             previous = time;
         }
         String text = clean(plain.toString());
         if (text.isEmpty()) return null;
-        return lineCues ? new Tag(timed.toString(), true) : new Tag(text, false);
+        String lineTimed = lines.finish();
+        return lineTimed.isEmpty() ? new Tag(text, false) : new Tag(lineTimed, true);
+    }
+
+    // SYLT can have a timestamp for each syllable. Reassemble the authored lines
+    // using actual newline boundaries and each line's first nonblank event time.
+    // Do not guess word durations or separate timing for two lines in one event.
+    private static final class SyltLines {
+        private final StringBuilder current = new StringBuilder();
+        private final StringBuilder timed = new StringBuilder();
+        private long first = -1L;
+        private long previousLine = -1L;
+        private boolean valid = true;
+
+        void append(String fragment, long timestamp) {
+            if (!valid) return;
+            int start = 0;
+            while (start <= fragment.length()) {
+                int newline = fragment.indexOf('\n', start);
+                int end = newline < 0 ? fragment.length() : newline;
+                if (first < 0L && !fragment.substring(start, end).trim().isEmpty()) {
+                    first = timestamp;
+                }
+                current.append(fragment, start, end);
+                if (newline < 0) return;
+                flush();
+                if (!valid) return;
+                start = newline + 1;
+            }
+        }
+
+        String finish() {
+            flush();
+            return valid ? timed.toString() : "";
+        }
+
+        private void flush() {
+            if (!valid) return;
+            String line = clean(current.toString());
+            if (!line.isEmpty()) {
+                // Bracket-like source text must not become a second LRC timestamp.
+                if (first <= previousLine || line.indexOf('[') >= 0 || line.indexOf('<') >= 0) {
+                    valid = false;
+                } else {
+                    timed.append(String.format(Locale.ROOT, "[%02d:%02d.%03d]", first / 60_000L,
+                            first / 1_000L % 60, first % 1_000L)).append(line).append('\n');
+                    previousLine = first;
+                    if (timed.length() > MAX_TEXT) valid = false;
+                }
+            }
+            current.setLength(0);
+            first = -1L;
+        }
     }
 
     private static String clean(String value) {
