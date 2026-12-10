@@ -212,7 +212,7 @@
  if(localTrigger){
   localTrigger.hidden=false;localTrigger.removeAttribute("aria-hidden");
   const label=localTrigger.querySelector("span");if(label)label.textContent="Buat file lokal";
-  localTrigger.addEventListener("click",()=>{const menu=$("aryAiComposerPlusMenu");if(menu)menu.hidden=true;openLocal();});
+  localTrigger.addEventListener("click",()=>{const menu=$("aryAiComposerPlusMenu");if(menu)menu.hidden=true;$("aryAiComposerPlus")?.setAttribute("aria-expanded","false");openLocal();});
  }
  $("aryAiPlusEditFile")?.addEventListener("click",()=>{if(!buffer)newFile();else open();$("aryAiComposerPlusMenu").hidden=true;});
  $("aryAiFileClose")?.addEventListener("click",close);

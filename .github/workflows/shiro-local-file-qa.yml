@@ -4,6 +4,7 @@ on:
     paths:
       - 'public/ai-file-workspace.js'
       - 'public/ai-file-workspace.css'
+      - 'public/ai-composer-plus.css'
       - 'public/ai-registration-gate.js'
       - 'tests/shiro-local-file-browser.mjs'
       - '.github/workflows/shiro-local-file-qa.yml'
