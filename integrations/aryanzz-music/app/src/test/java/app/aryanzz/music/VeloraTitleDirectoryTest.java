@@ -17,7 +17,10 @@ public final class VeloraTitleDirectoryTest {
         assertEquals("https://www.youtube.com/watch?v=UN1xdpk7gH4", dj.referenceUrl);
         assertNotEquals(original.referenceUrl, dj.referenceUrl);
         assertTrue(VeloraTitleDirectory.search("Tabola Bale PAPA ADUNG").isEmpty());
-        assertTrue(VeloraTitleDirectory.search("Tabola Bale DJ Desa Mix").isEmpty());
+        assertEquals(2, VeloraTitleDirectory.search("DJ Tabola Bale").size());
+        VeloraTitleDirectory.Reference desa = VeloraTitleDirectory.search("Tabola Bale DJ Desa Mix").get(0);
+        assertEquals("DJ Desa Mix", desa.version);
+        assertEquals("https://www.youtube.com/watch?v=eHBuwc6IzDg", desa.referenceUrl);
     }
 
     @Test public void keepsTulusAndDoesNotMakeTeaOrRemixFalseMatches() {

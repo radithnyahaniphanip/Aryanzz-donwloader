@@ -1,6 +1,7 @@
 package app.aryanzz.music;
 
 import java.text.Normalizer;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +30,10 @@ public final class VeloraTitleDirectory {
             "Tabola Bale", TABOLA_ARTISTS, "Versi asli", "F0d8JJUNkqo");
     private static final Reference TABOLA_DJ_PAPA = new Reference(
             "Tabola Bale", TABOLA_ARTISTS + " & DJ Papa", "DJ Papa", "UN1xdpk7gH4");
+    private static final Reference TABOLA_DJ_DESA = new Reference(
+            "Tabola Bale", TABOLA_ARTISTS + " & DJ Desa", "DJ Desa Mix", "eHBuwc6IzDg");
+    private static final List<Reference> TABOLA_DJ = Collections.unmodifiableList(Arrays.asList(
+            TABOLA_DJ_PAPA, TABOLA_DJ_DESA));
     private static final Reference TEH_HIJAU = new Reference(
             "Teh Hijau", "Tulus", null, "zyLmavBAY7k");
 
@@ -40,12 +45,27 @@ public final class VeloraTitleDirectory {
         switch (key) {
             case "tabola bale":
             case "tabola bale silet open up":
+            case "tabola bale asli":
+            case "tabola bale versi asli":
+            case "versi asli tabola bale":
                 return Collections.singletonList(TABOLA_ORIGINAL);
             case "dj tabola bale":
+            case "tabola bale dj":
+            case "dj tabola bale remix":
+            case "tabola bale remix":
+                return TABOLA_DJ;
             case "dj papa tabola bale":
             case "tabola bale dj papa":
+            case "tabola bale dj papa remix":
                 return Collections.singletonList(TABOLA_DJ_PAPA);
+            case "dj desa tabola bale":
+            case "tabola bale dj desa":
+            case "tabola bale dj desa mix":
+                return Collections.singletonList(TABOLA_DJ_DESA);
             case "teh hijau":
+            case "teh hijau asli":
+            case "teh hijau versi asli":
+            case "versi asli teh hijau":
             case "teh hijau tulus":
             case "tulus teh hijau":
                 return Collections.singletonList(TEH_HIJAU);

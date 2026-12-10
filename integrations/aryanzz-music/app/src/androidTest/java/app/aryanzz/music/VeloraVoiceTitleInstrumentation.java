@@ -38,6 +38,12 @@ public final class VeloraVoiceTitleInstrumentation extends Instrumentation {
                     "Tim uji lokal", "", "", sound, "local", "", 8_000L, false);
             MusicTrack dictated = new MusicTrack("voice-cassia-fixture", "Velora Cassia Fixture",
                     "Tim uji lokal", "", "", sound, "local", "", 8_000L, false);
+            MusicTrack djFixture = new MusicTrack("voice-cassia-breakbeat-fixture", "Velora Cassia Fixture (Breakbeat Remix)",
+                    "Tim remix uji", "", "", sound, "local", "", 8_000L, false);
+            MusicTrack djBrandOnly = new MusicTrack("voice-cassia-original-dj-brand", "Velora Cassia Fixture",
+                    "DJ Merek Uji", "", "", sound, "local", "", 8_000L, false);
+            MusicTrack unrelatedRemix = new MusicTrack("voice-cassia-unrelated-remix", "Velora Cassia Fixture Stories (Remix)",
+                    "Tim remix uji", "", "", sound, "local", "", 8_000L, false);
             Field library = field("library");
             Field engine = field("veloraTitleVoiceEngine");
             Field query = field("searchQuery");
@@ -45,6 +51,7 @@ public final class VeloraVoiceTitleInstrumentation extends Instrumentation {
             ui(() -> {
                 @SuppressWarnings("unchecked") List<MusicTrack> seeds = (List<MusicTrack>) library.get(activity);
                 seeds.add(localMatch); seeds.add(dictated);
+                seeds.add(djFixture); seeds.add(djBrandOnly); seeds.add(unrelatedRemix);
                 engine.set(activity, fake);
                 check(activity.getResources().getConfiguration().screenWidthDp == 360, "Need 360dp compact Android");
                 return null;
@@ -130,13 +137,77 @@ public final class VeloraVoiceTitleInstrumentation extends Instrumentation {
                         "Metadata reference changed active playback or showed removed catalog CTA");
                 return null;
             });
+            verifyEditions(controller, djFixture);
             report.putString("stream", "PASS Velora Cari voice: clean UI, one mixed search, on-device-only transcript and typed fallback\n"
-                    + "PASS Velora Cari references: exact DJ edition visible but not playable, clickable or redirected\n");
+                    + "PASS Velora Cari references: exact DJ edition visible but not playable, clickable or redirected\n"
+                    + "PASS Velora Cari editions: exact DJ only, original only, and honest no-DJ\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable error) {
             report.putString("stream", "FAIL Velora Cari voice: " + android.util.Log.getStackTraceString(error));
             finish(Activity.RESULT_CANCELED, report);
         }
+    }
+
+    private void verifyEditions(MediaController controller, MusicTrack djFixture) throws Exception {
+        String originalCredit = "Rujukan: Tabola Bale · Silet Open Up feat. Jacson Zeran, Juan Reza & Diva Aurel";
+        ui(() -> {
+            View desa = found(originalCredit + " & DJ Desa · DJ Desa Mix · Belum bisa diputar", true);
+            check(desa != null && !desa.isClickable() && !desa.performClick(),
+                    "The verified DJ Desa reference was not separately visible and non-playable");
+            check(found(originalCredit + " · Versi asli · Belum bisa diputar", true) == null,
+                    "The original Tabola Bale leaked into a DJ query");
+            return null;
+        });
+        submitTitle("Teh Hijau");
+        await(() -> ui(() -> found("Rujukan: Teh Hijau · Tulus · Belum bisa diputar", true)),
+                40_000, "original Teh Hijau is available as metadata");
+        submitTitle("DJ Teh Hijau");
+        await(() -> ui(() -> found("Belum ditemukan versi DJ.", false)), 45_000, "honest absence for DJ Teh Hijau");
+        ui(() -> {
+            check(found("Rujukan: Teh Hijau · Tulus · Belum bisa diputar", true) == null
+                    && found("Ditemukan · belum bisa diputar", false) == null,
+                    "DJ Teh Hijau offered an original or a fabricated reference");
+            return null;
+        });
+
+        String remixRow = "Lagu: Velora Cassia Fixture (Breakbeat Remix) · Artis: Tim remix uji";
+        String originalRow = "Lagu: Velora Cassia Fixture · Artis: Tim uji lokal";
+        String brandOnly = "Lagu: Velora Cassia Fixture · Artis: DJ Merek Uji";
+        String unrelated = "Lagu: Velora Cassia Fixture Stories (Remix) · Artis: Tim remix uji";
+        submitTitle("DJ Velora Cassia Fixture");
+        await(() -> ui(() -> found(remixRow, true)), 10_000, "correct local DJ recording visible immediately");
+        ui(() -> {
+            check(found(originalRow, true) == null && found(brandOnly, true) == null && found(unrelated, true) == null,
+                    "An original, DJ-branded original, or unrelated remix leaked into DJ results");
+            return null;
+        });
+        clickDescription(remixRow);
+        await(() -> ui(() -> controller.getCurrentMediaItem() != null
+                && djFixture.key().equals(controller.getCurrentMediaItem().mediaId)
+                && controller.isPlaying() && controller.getCurrentPosition() >= 400L ? Boolean.TRUE : null),
+                12_000, "verified local remix native playback");
+        clickDescription("Kembali ke beranda");
+        clickDescription("Cari");
+
+        submitTitle("Velora Cassia Fixture");
+        await(() -> ui(() -> found(originalRow, true)), 8_000, "plain title returns its original");
+        ui(() -> {
+            check(found(remixRow, true) == null && found(unrelated, true) == null,
+                    "Unqualified search offered a DJ fallback");
+            return null;
+        });
+        submitTitle("Velora Cassia Fixture asli");
+        await(() -> ui(() -> found(originalRow, true)), 8_000, "explicit original command");
+        ui(() -> {
+            check(found(remixRow, true) == null && found(unrelated, true) == null,
+                    "Explicit original mode returned an edit");
+            return null;
+        });
+    }
+
+    private void submitTitle(String title) throws Exception {
+        ui(() -> { editor().setText(title); return null; });
+        clickDescription("Jalankan pencarian musik");
     }
 
     private static final class ScriptedEngine implements VeloraVoiceTitle.Engine {

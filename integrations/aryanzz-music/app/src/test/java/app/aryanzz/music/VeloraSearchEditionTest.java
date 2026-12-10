@@ -1,0 +1,49 @@
+package app.aryanzz.music;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public final class VeloraSearchEditionTest {
+    private static int score(String q, String t, String a) {
+        return VeloraSearchEdition.score(VeloraSearchEdition.parse(q), q, t, a);
+    }
+
+    @Test public void djNeedsExactCoreAndAnEvidenceBackedVersion() {
+        assertTrue(score("DJ Teh Hijau", "Teh Hijau", "Tulus") < 0);
+        assertTrue(score("DJ Teh Hijau", "Teh Hijau", "DJ Stage Name") < 0);
+        assertTrue(score("DJ Teh Hijau", "Teh Hijau (DJ Remix)", "Tulus") >= 0);
+        assertTrue(score("DJ Teh Hijau", "Teh Hijau", "Tulus (remixed by DJ Fixture)") >= 0);
+        assertTrue(score("DJ Teh Hijau", "Teh Hijau Stories (Remix)", "DJ Stage Name") < 0);
+        assertTrue(score("DJ Teh Hijau", "Teh Hijau (bukan remix)", "Original") < 0);
+        assertTrue(score("DJ Teh Hijau koplo", "Teh Hijau (Breakbeat Remix)", "Original") < 0);
+        assertTrue(score("DJ Teh Hijau koplo", "Teh Hijau (Koplo Remix)", "Original") >= 0);
+        assertTrue(score("DJ Coba - Bunga Kaca", "Bunga Kaca (Breakbeat Remix)", "DJ Coba") >= 0);
+        assertTrue(score("DJ Coba - Bunga Kaca", "Bunga Kaca (Breakbeat Remix)", "DJ Lain") < 0);
+    }
+
+    @Test public void exactOriginalsDontSilentlyFallbackToEdits() {
+        assertTrue(score("Bunga Kaca", "Bunga Kaca", "Artis") >= 0);
+        assertTrue(score("Bunga Kaca", "Bunga Kaca (DJ Remix)", "Artis") < 0);
+        assertTrue(score("Bunga Kaca", "Bunga Kaca", "DJ Stage Name") >= 0);
+        assertTrue(score("versi asli Bunga Kaca", "Bunga Kaca (Original Mix)", "Artis") >= 0);
+        assertTrue(score("Bunga Kaca asli", "Bunga Kaca (Koplo Remix)", "Artis") < 0);
+        assertTrue(score("Bunga Kaca asli", "Bunga Kaca (Live)", "Artis") < 0);
+        assertFalse(VeloraSearchEdition.parse("DJ-1000").needsDj());
+        assertTrue(score("DJ-1000", "DJ-1000", "Artis") >= 0);
+        assertTrue(score("DJ Dandelion Lamp", "DJ Dandelion Lamp", "Artis") < 0);
+    }
+
+    @Test public void infoGateUsesExplicitVerifiedEditionData() {
+        String dj = "DJ Tabola Bale";
+        assertFalse(VeloraSearchEdition.acceptsReference(VeloraSearchEdition.parse(dj), dj,
+                "Tabola Bale", "Silet Open Up", "Versi asli"));
+        assertTrue(VeloraSearchEdition.acceptsReference(VeloraSearchEdition.parse(dj), dj,
+                "Tabola Bale", "Silet Open Up & DJ Papa", "DJ Papa"));
+        String named = "tabola bale dj desa";
+        assertTrue(VeloraSearchEdition.acceptsReference(VeloraSearchEdition.parse(named), named,
+                "Tabola Bale", "Silet Open Up & DJ Desa", "DJ Desa Mix"));
+        assertFalse(VeloraSearchEdition.acceptsReference(VeloraSearchEdition.parse("Tabola Bale"), "Tabola Bale",
+                "Tabola Bale", "Silet Open Up & DJ Desa", "DJ Desa Mix"));
+        assertTrue(VeloraTitleDirectory.search("dj teh hijau").isEmpty());
+    }
+}

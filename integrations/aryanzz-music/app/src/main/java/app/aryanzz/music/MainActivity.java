@@ -1647,6 +1647,8 @@ public final class MainActivity extends ComponentActivity {
         ProviderPlaybackRegistry.ProviderInfo selectedSource = BuildConfig.VELORA_STANDALONE
                 ? VeloraSearchSource.selection(searchScope) : null;
         boolean singleSource = selectedSource != null;
+        VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(searchQuery);
+        boolean serviceLink = compactSearch && VeloraServiceLink.looksLikeLink(searchQuery);
         List<MusicTrack> localMatches = "online".equals(searchScope) || openCatalogOnly || singleSource
                 ? Collections.emptyList() : filterLocal(searchQuery);
         List<MusicTrack> displayResults = new ArrayList<>();
@@ -1655,7 +1657,8 @@ public final class MainActivity extends ComponentActivity {
         if (!"local".equals(searchScope)) {
             for (MusicTrack track : searchResults) {
                 if (isDisplayableTrack(track)
-                        && (!compactSearch || isVeloraAuthorizedSearchAudio(track))
+                        && (!compactSearch || isVeloraAuthorizedSearchAudio(track)
+                        && (serviceLink || VeloraSearchEdition.permitsDisplay(edition, searchQuery, track.title, track.artist)))
                         && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
                         && !track.license.isEmpty()) || VeloraIncompetech.match(track) != null)
@@ -1684,6 +1687,9 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
+        List<VeloraTitleDirectory.Reference> references = compactSearch && !searchLoading
+                && !searchDiscoveryMode && !serviceLink
+                ? veloraEditionReferences(searchQuery, edition) : Collections.emptyList();
         if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
             addVeloraSearchProgress(view, query, searchGeneration);
@@ -1696,6 +1702,10 @@ public final class MainActivity extends ComponentActivity {
             if (BuildConfig.VELORA_STANDALONE) {
                 message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
                         openCatalogOnly, veloraSourceFailed);
+                if (edition.needsDj() && !serviceLink) {
+                    message = references.isEmpty() ? "Belum ditemukan versi DJ."
+                            : "Belum ada audio versi DJ yang bisa diputar.";
+                }
                 if (singleSource) message = veloraSourceFailed
                         ? selectedSource.name + " sedang tidak tersedia. Coba lagi nanti."
                         : "Tidak ada audio yang cocok di " + selectedSource.name + ".";
@@ -1706,16 +1716,23 @@ public final class MainActivity extends ComponentActivity {
             }
             view.addView(emptyCard(message));
         }
-        if (compactSearch && !searchLoading && !searchDiscoveryMode
-                && !VeloraServiceLink.looksLikeLink(searchQuery)) {
-            addVeloraReferenceResults(view, searchQuery, localMatches, displayResults);
-        }
+        addVeloraReferenceResults(view, references, localMatches, displayResults);
         return view;
     }
 
-    private void addVeloraReferenceResults(LinearLayout target, String title,
+    private List<VeloraTitleDirectory.Reference> veloraEditionReferences(String query,
+                                                                         VeloraSearchEdition.Search edition) {
+        List<VeloraTitleDirectory.Reference> references = new ArrayList<>();
+        for (VeloraTitleDirectory.Reference ref : VeloraTitleDirectory.search(query)) {
+            if (VeloraSearchEdition.acceptsReference(edition, query, ref.title, ref.artist, ref.version)) {
+                references.add(ref);
+            }
+        }
+        return references;
+    }
+
+    private void addVeloraReferenceResults(LinearLayout target, List<VeloraTitleDirectory.Reference> references,
                                            List<MusicTrack> local, List<MusicTrack> online) {
-        List<VeloraTitleDirectory.Reference> references = VeloraTitleDirectory.search(title);
         if (references.isEmpty()) return;
         boolean heading = false;
         for (VeloraTitleDirectory.Reference entry : references) {
@@ -4326,6 +4343,7 @@ public final class MainActivity extends ComponentActivity {
 
     private List<MusicTrack> filterLocal(String query) {
         List<MusicTrack> result = new ArrayList<>();
+        VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(query);
         for (MusicTrack t : library) {
             if (!isDisplayableTrack(t) || !("local".equals(t.source) || "offline".equals(t.source))) continue;
             if (BuildConfig.VELORA_STANDALONE) {
@@ -4333,24 +4351,15 @@ public final class MainActivity extends ComponentActivity {
                 if ("file".equals(address.getScheme()) && (address.getPath() == null
                         || !new File(address.getPath()).isFile())) continue;
             }
-            if (deviceTitleScore(query, t) >= 0) result.add(t);
+            if (deviceTitleScore(edition, query, t) >= 0) result.add(t);
         }
-        result.sort((a, b) -> Integer.compare(deviceTitleScore(query, b), deviceTitleScore(query, a)));
+        result.sort((a, b) -> Integer.compare(deviceTitleScore(edition, query, b), deviceTitleScore(edition, query, a)));
         return result;
     }
 
-    private int deviceTitleScore(String query, MusicTrack track) {
-        int score = MusicSearchRelevance.score(query, track.title, track.artist);
-        if (score >= 0 || !BuildConfig.VELORA_STANDALONE) return score;
-        String title = MusicSearchRelevance.normalize(track.title);
-        String typed = MusicSearchRelevance.normalize(query);
-        // Exact local title + a separately credited DJ. Do not apply this
-        // fallback to online uploads or infer specific edit styles (koplo, etc.).
-        if (!title.isEmpty() && (typed.equals("dj " + title) || typed.equals(title + " dj"))
-                && (" " + MusicSearchRelevance.normalize(veloraSearchArtist(track)) + " ").contains(" dj ")) {
-            return 87;
-        }
-        return score;
+    private int deviceTitleScore(VeloraSearchEdition.Search edition, String query, MusicTrack track) {
+        return BuildConfig.VELORA_STANDALONE ? VeloraSearchEdition.score(edition, query, track.title, track.artist)
+                : MusicSearchRelevance.score(query, track.title, track.artist);
     }
 
     private boolean isNativePlayableTrack(MusicTrack track) {
@@ -4916,9 +4925,12 @@ public final class MainActivity extends ComponentActivity {
     private void publishSearchResults(int requestId, String query, boolean discoveryMode,
                                       List<MusicTrack> tracks, int[] completedSources,
                                       boolean sourceFailed, int expectedSources, boolean verifyServiceLink) {
-        if (!discoveryMode || (BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query))) {
+        VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(query);
+        if (BuildConfig.VELORA_STANDALONE && !verifyServiceLink) {
             tracks.removeIf(track -> track == null
-                    || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
+                    || VeloraSearchEdition.score(edition, query, track.title, track.artist) < 0);
+        } else if (!discoveryMode) {
+            tracks.removeIf(track -> track == null || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         }
         if (BuildConfig.VELORA_STANDALONE) tracks.removeIf(track -> !isVeloraAuthorizedSearchAudio(track));
         List<MusicCollection> collections = Collections.emptyList();
@@ -4966,8 +4978,8 @@ public final class MainActivity extends ComponentActivity {
             }
             Collections.sort(searchResults, (left, right) -> {
                 if (!discoveryMode) {
-                    int byMatch = Integer.compare(MusicSearchRelevance.score(query, right.title, right.artist),
-                            MusicSearchRelevance.score(query, left.title, left.artist));
+                    int byMatch = Integer.compare(deviceTitleScore(edition, query, right),
+                            deviceTitleScore(edition, query, left));
                     if (byMatch != 0) return byMatch;
                 }
                 return Integer.compare(playbackPriority(left), playbackPriority(right));

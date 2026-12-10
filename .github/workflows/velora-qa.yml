@@ -1021,7 +1021,7 @@ jobs:
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-radio.txt"'
 
   embedded-lyrics-device:
-    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-embedded-lyrics-20261210' || github.head_ref == 'qa/velora-local-artist-entry-20261210' || github.head_ref == 'qa/velora-playable-title-home-20261210' || github.head_ref == 'qa/velora-interface-motion-20261210') }}
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'qa/velora-embedded-lyrics-20261210' || github.head_ref == 'qa/velora-local-artist-entry-20261210' || github.head_ref == 'qa/velora-playable-title-home-20261210' || github.head_ref == 'qa/velora-interface-motion-20261210' || github.head_ref == 'qa/velora-search-editions-20261210') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
