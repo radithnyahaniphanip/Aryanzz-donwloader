@@ -1,0 +1,190 @@
+name: Velora Audio Lirik owner preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  audio-lirik-owner:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-audio-lirik-r9-owner-20261210'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 28
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.audiolirik
+      VELORA_QA_LABEL: Velora Preview Audio Lirik
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: eaf3d13f358f7fd323ee83d8d27dfaf19330d8f3
+          fetch-depth: 8
+          persist-credentials: false
+      - name: Verify exact preview-only checkout and runtime tree
+        run: |
+          test "$(git rev-parse HEAD)" = "eaf3d13f358f7fd323ee83d8d27dfaf19330d8f3"
+          test "$(git rev-parse HEAD^)" = "29063a9dd8667b0cc5ebb09ee2c33c028685e453"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "94a1b731a6f3a69fe51e801edf318af25eca1bb4"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+          cache-disabled: true
+      - name: Build app and both lyric instruments against immutable APK
+        working-directory: integrations/aryanzz-music
+        shell: bash
+        run: |
+          set -euo pipefail
+          options=(-PveloraStandalone=true -PveloraPreview=true -PveloraPreviewAudioLirik=true)
+          gradle --no-daemon --console=plain :app:testDebugUnitTest :app:assembleDebug "${options[@]}"
+          sha256sum app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/velora-signed-runtime.sha"
+          for part in lrc:VeloraLyricFileImportInstrumentation licensed:VeloraLicensedLyricsInstrumentation; do
+            id="${part%%:*}"; runner="${part#*:}"
+            cat > "$RUNNER_TEMP/velora-$id.gradle" <<GRADLE
+          gradle.beforeProject { p ->
+            p.plugins.withId("com.android.application") {
+              p.androidComponents.finalizeDsl { dsl ->
+                dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.$runner"
+              }
+            }
+          }
+          GRADLE
+            gradle --no-daemon --console=plain -I "$RUNNER_TEMP/velora-$id.gradle" :app:assembleDebugAndroidTest "${options[@]}"
+            cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/velora-$id-test.apk"
+            sha256sum --check "$RUNNER_TEMP/velora-signed-runtime.sha"
+          done
+      - name: Stage unchanged installable APK for private emulator tests
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          install -d -m 700 velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Verify native songs and exact synchronized lyrics
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1600 && adb shell wm density 320
+            && adb install -g velora-artifact/Velora-QA.apk
+            && adb install -t "$RUNNER_TEMP/velora-lrc-test.apk"
+            && bash -o pipefail -c 'adb shell am instrument -w -r "$VELORA_QA_PACKAGE.test/app.aryanzz.music.VeloraLyricFileImportInstrumentation" | tee "$RUNNER_TEMP/local-lrc.txt"
+            && grep -F "PASS local lyric picker imports BOM UTF-16 and rejects invalid text" "$RUNNER_TEMP/local-lrc.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/local-lrc.txt"'
+            && adb shell pm clear "$VELORA_QA_PACKAGE"
+            && adb install -r -g velora-artifact/Velora-QA.apk
+            && adb install -r -t "$RUNNER_TEMP/velora-licensed-test.apk"
+            && bash -o pipefail -c 'adb shell am instrument -w -r "$VELORA_QA_PACKAGE.test/app.aryanzz.music.VeloraLicensedLyricsInstrumentation" | tee "$RUNNER_TEMP/velora-licensed.txt"
+            && grep -F "PASS Velora licensed lyrics:" "$RUNNER_TEMP/velora-licensed.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-licensed.txt"'
+            && adb shell pm clear "$VELORA_QA_PACKAGE"
+            && adb install -r -g velora-artifact/Velora-QA.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r -e recording daisy "$VELORA_QA_PACKAGE.test/app.aryanzz.music.VeloraLicensedLyricsInstrumentation" | tee "$RUNNER_TEMP/velora-daisy.txt"
+            && grep -F "PASS Velora licensed lyrics:" "$RUNNER_TEMP/velora-daisy.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-daisy.txt"'
+            && echo "PASS owner exact Daisy Bell native audio and synchronized lyrics"
+            && adb shell pm clear "$VELORA_QA_PACKAGE"
+            && bash -o pipefail -c 'VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true VELORA_QA_EXACT_PLAYBACK_ONLY=true VELORA_OPEN_QA_CASE=tokecang python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py | tee "$RUNNER_TEMP/tokecang.txt"
+            && grep -F "Verified exact open recording wikimedia_commons:commons-75436128 played to" "$RUNNER_TEMP/tokecang.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/lirik-lrc-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE' versionCode='200184' versionName='2.0.184'" "$RUNNER_TEMP/lirik-lrc-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/lirik-lrc-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/lirik-lrc-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/lirik-lrc-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/lirik-lrc-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/lirik-lrc-signer.txt"
+          install -d -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/lirik-lrc.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIENzCCAp+gAwIBAgIUKgarXCrHex73oandXcqlErAW3XYwDQYJKoZIhvcNAQEL
+          BQAwKzEpMCcGA1UEAwwgVmVsb3JhIFI5IHByaXZhdGUgb3duZXIgdHJhbnNmZXIw
+          HhcNMjYxMjEwMDkzMDE2WhcNMjYxMjExMDkzMDE2WjArMSkwJwYDVQQDDCBWZWxv
+          cmEgUjkgcHJpdmF0ZSBvd25lciB0cmFuc2ZlcjCCAaIwDQYJKoZIhvcNAQEBBQAD
+          ggGPADCCAYoCggGBAJpUaQuODgx2qa6zJqGQKjkG48oBM84v3Tqk/D86GMtZX9Cw
+          tYVAs8hx909uoC6ite5f5jfbVm0p912DQJjEsbA0Z4zcG/T1YWBc2eNOIS0XR5aC
+          aWxozBOt1btxhZ8MiwhpAAkvrw6L4xsU1c4WYi1z/uD/FoH8Jr5YUhsb/SzWuYHV
+          qa8zBx11b7bd7TvGgHkuZlcfZ386yHbgLFTTG+3dA1vzcxeXlxhrDpTcyDZF++fD
+          hFuQipNtXJpYVRNf8p3cVg+pFNMfMV9qAkjdthpDSNMRUCzk0NG/PW/ylgxhhWFn
+          ZU2RQdjdRGcM06fAqgR0TpTauvsqULo6IPYmZXM6ibw0ms1IrQnJj2GCQUe7Ay3w
+          aZGu6z0DLWMselTIyoTqOFr8FD3/v1HZ17JIgq/8ThXPrHOGH/XyB9qtGy72JI3T
+          RMbSwMTjIYNN48qujmEUF9mzRdEqKFlB4z3O0k3n+svTi3M/H7llO/himW7TJ6j3
+          1YfXFlVOUa6CNu+HQQIDAQABo1MwUTAdBgNVHQ4EFgQUB7FKcah/G4ZKO4gFUct0
+          DrOKbfkwHwYDVR0jBBgwFoAUB7FKcah/G4ZKO4gFUct0DrOKbfkwDwYDVR0TAQH/
+          BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAfyePS+kddhz8VdeA/j5BmEcNejGV
+          XmQru/IrUrxlZPnYCJYFepQyFoyXQgolJWXVtPTE0ms/E+9butcz7nuOD+t9klG9
+          Oof7M+8o18NZAHrs4MqKjr26az5b8FR/Q8RaqKGgbbsHEgxlQWAljTa4Bkca5L12
+          sOuFrjnyjDIYRaTQWMhEqKFcwlFyiRUfyZ4gPK3KjxbU3dksjTkNuK9ePSQKg3b6
+          qogs/sZkgsinjaq4LZVrvuqEEiB7BAQ83VVpJqCMYj3Hvy9qIvNiuCxWJCj8m7AA
+          lFZz5aX4XU65zqFFGQsdUCgJzYmxp3fyVXjr/bQLth/sIvLNmVGfWyuYpWxp+28n
+          X7t7Ytq6ZvfgeF6XJIu0KpJJqCmWg3wNd8YflOg4e1bQJ6j2ekFSO0R1vCfBtmpG
+          pm1hDY/9bb47bouAgbHZHCPYu3+1LO8WzVlx70OFf9qZSc8a7VG63/HcvnIrPG2L
+          02Ved4tjDrYLRa5svDqM2HSYKd5c3syFMS+N
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'CB:49:B4:C1:3E:7F:92:1F:53:7E:BD:DE:EC:59:FD:C3:A6:DE:C8:39:EB:E0:F3:04:5E:74:AC:08:2F:AD:4A:C0'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/lirik-lrc.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'lirik-lrc-badging.txt').read_text()
+          signer = (temp / 'lirik-lrc-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.audiolirik'
+          name = 'Velora-Preview-Audio-Lirik.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='29063a9dd8667b0cc5ebb09ee2c33c028685e453', build_commit='eaf3d13f358f7fd323ee83d8d27dfaf19330d8f3', debug=True,
+                          device_qa='Android 13 360dp: native Tokecang, exact Daisy Bell and Auld Lang Syne synchronized lyrics, wrong-version exclusion, local LRC import regression')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-audio-lirik.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-audio-lirik-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-audio-lirik.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
