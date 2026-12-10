@@ -10,7 +10,9 @@ const section = (start, end) => {
 };
 const action = section("private void showLyrics()", "private static final class VeloraLyricsRequest");
 assert.ok(action.indexOf("parseSyncedLyrics(saved)") < action.indexOf("startVeloraLyricsLookup(track, true)"));
-assert.match(action, /if \(BuildConfig\.VELORA_STANDALONE\) startVeloraLyricsLookup\(track, true\);\s+else lookupCatalogLyrics\(track, false\)/);
+assert.match(action, /if \(isVeloraDeviceTrack\(track\)\) openVeloraEmbeddedLyrics\(track\);\s+else startVeloraLyricsLookup\(track, true\)/);
+assert.match(action, /openVeloraManualLyrics\(track, saved\)[\s\S]*openVeloraFileLyrics\(track, tag\.text/);
+assert.match(action, /VeloraEmbeddedLyrics\.read\(input\)/);
 const lookup = section("private void startVeloraLyricsLookup", "private void lookupCatalogLyrics");
 assert.match(lookup, /showVeloraLyricsStatus\(veloraLyricsScreen, track, VeloraLyricsState\.LOADING\)[\s\S]*request\.task = veloraLyricsIo\.submit/);
 assert.match(lookup, /postDelayed\(request\.timeout, 24000L\)/);
@@ -19,6 +21,7 @@ assert.match(lookup, /request\.key\.equals\(veloraLyricsScreenKey\)/);
 assert.match(lookup, /!request\.key\.equals\(veloraLyricsKey\(request\.track, getVeloraLyricsProviders\(\)\)\)/);
 assert.match(lookup, /"Lirik belum tersedia"/);
 assert.match(lookup, /"Katalog lirik nonaktif"/);
+assert.match(lookup, /!isCurrentLyricsRecording\(track\) \|\| isVeloraDeviceTrack\(track\)/);
 assert.match(lookup, /LyricsSource\.findCatalogLyrics\(track, true\)/);
 assert.match(lookup, /refusalOrTemporary\.shouldRetry\(\)[\s\S]*VeloraLyricsState\.TEMPORARY : VeloraLyricsState\.RESTRICTED/);
 assert.match(lookup, /if \(state == VeloraLyricsState\.TEMPORARY\)[\s\S]*startVeloraLyricsLookup\(track, true\)/);
