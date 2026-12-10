@@ -91,6 +91,8 @@ jobs:
   lyrics-emulator:
     if: startsWith(github.head_ref, 'feat/velora-lyrics-') || startsWith(github.head_ref, 'feat/velora-combined-')
     needs: standalone-apk
+    env:
+      VELORA_QA_COMPACT_NO_FILTER: ${{ github.head_ref == 'feat/velora-combined-next-spotube-metadata-20261210' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 26
     steps:

@@ -133,12 +133,33 @@ def check_playing():
         time.sleep(.5)
     raise AssertionError("Remix had no advancing app MediaSession playback")
 
+def submit_compact_query(value):
+    query, tree = find(lambda n: n.get("class") == "android.widget.EditText", "compact Search input")
+    assert not any(n.get("content-desc") == "Buka filter genre dan remix" for n in tree.iter("node")), \
+        "Compact Search must not reintroduce the removed drawer"
+    tap(query)
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true",
+         "focused compact Search input")
+    adb("shell", "input", "text", value.replace(" ", "%s"))
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == value,
+         "typed " + value)
+    tap(by("content-desc", "Jalankan pencarian musik")[0])
+
 adb("install", "-r", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
 adb("shell", "am", "force-stop", APP)
 adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml.bak")
 seed()
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
+if os.environ.get("VELORA_QA_COMPACT_NO_FILTER") == "true":
+    submit_compact_query("DJ Tabola Bale")
+    result, list_view = by("content-desc", "Lagu: " + REMIX + " · Artis: " + ARTIST)
+    assert_no_title(list_view, ORIGINAL)
+    adb("logcat", "-c")
+    tap(result)
+    check_playing()
+    print("PASS compact Search plays the exact DJ fixture without its original or an obsolete drawer", flush=True)
+    raise SystemExit(0)
 tap(by("content-desc", "Buka filter genre dan remix")[0])
 tap(by("text", "Pop Indonesia")[0])
 tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
