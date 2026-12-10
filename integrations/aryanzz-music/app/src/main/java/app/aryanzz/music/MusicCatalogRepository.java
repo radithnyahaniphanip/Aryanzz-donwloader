@@ -25,6 +25,24 @@ public final class MusicCatalogRepository {
                 "/tracks/search?query=" + encoded + "&limit=100&sort_method=relevant"));
     }
 
+    /**
+     * One user-triggered continuation for the current search. Intentionally skip
+     * the same 100 provider entries requested by searchAudius, not the number of
+     * licensed tracks surviving its filters. Do not auto-fetch additional pages.
+     */
+    public static List<MusicTrack> searchAudiusNextPage(String query) throws Exception {
+        String path = audiusNextPagePath(query);
+        if (path.isEmpty()) return new ArrayList<>();
+        return filterPresetEvidence(query, AudiusSource.fetch(path));
+    }
+
+    static String audiusNextPagePath(String query) throws Exception {
+        String clean = query == null ? "" : query.trim();
+        if (clean.length() < 2 || clean.length() > 256) return "";
+        String encoded = URLEncoder.encode(clean, StandardCharsets.UTF_8.name());
+        return "/tracks/search?query=" + encoded + "&limit=20&offset=100&sort_method=relevant";
+    }
+
     public static List<MusicTrack> searchOpenverse(String query, String sourceFilter)
             throws Exception {
         List<MusicTrack> results = new ArrayList<>();
