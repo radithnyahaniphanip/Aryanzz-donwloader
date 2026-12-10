@@ -1,0 +1,22 @@
+name: Music recognition public error boundary QA
+on:
+  pull_request:
+    paths:
+      - 'src/index.js'
+      - 'tests/music-recognition-public-errors.mjs'
+      - '.github/workflows/music-recognition-errors-qa.yml'
+permissions:
+  contents: read
+jobs:
+  recognition-public-errors:
+    if: github.head_ref == 'qa/music-recognition-public-errors-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/music-recognition-public-errors.mjs
