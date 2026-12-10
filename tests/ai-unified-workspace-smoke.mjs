@@ -64,6 +64,7 @@ assert.ok(server.includes("const fileContext=file?")&&server.includes("body?.fil
 assert.ok(server.includes("file.content.length>12000")&&server.includes("AI_FILE_INVALID"));
 assert.ok(server.includes("file.name")&&server.includes("konten tidak disimpan"));
 assert.ok(plugin.includes("Alat ARYANZZ · langsung dipakai")&&plugin.includes("openNative(item)"));
-assert.ok(plugin.includes("OpenRouter")&&plugin.includes("GitLab")&&plugin.includes("Notion"));
+assert.ok(plugin.includes("OpenRouter"),"Discover still describes the built-in inference router");
+assert.ok(plugin.includes('tool.href="/download-video"')&&!plugin.includes("GitLab")&&!plugin.includes("Notion"),"Connectors exposes only the real same-origin tool, not pretend external connections");
 assert.ok(server.includes("tierGenerationBudget(profile,effort,{quickTask,codeTask})")&&server.includes("validate:result=>"));
 console.log("PASS: image binary stream/response/jpeg/webp/base64, broken game recovery, longer tokens, local files, native plugin routing");
