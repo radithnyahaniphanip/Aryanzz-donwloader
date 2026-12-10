@@ -15,7 +15,7 @@ permissions:
   contents: read
 jobs:
   shiro-motion-mobile:
-    if: (github.head_ref == 'qa/shiro-local-mp4-20261210' || github.head_ref == 'qa/shiro-site-combined-20261210' || github.head_ref == 'qa/shiro-local-animation-brief-20261210') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/shiro-local-mp4-20261210' || github.head_ref == 'qa/shiro-site-combined-20261210' || github.head_ref == 'qa/shiro-local-animation-brief-20261210' || github.head_ref == 'qa/shiro-horror-local-20261210') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:

@@ -34,7 +34,7 @@ const server = createServer(async (req, res) => {
         res.end();
       }
     });
-  } else if (path === "/api/ai/status") json({ready:true,providers:{auto:true,aryanzz:true,anthropic:true},videoEnabled:true});
+  } else if (path === "/api/ai/status") json({ready:true,providers:{auto:true,aryanzz:true,anthropic:true},videoEnabled:true,localVisualOnly:false});
   else if (path === "/api/ai/wallet") json({balance:100,membership:{active:false}});
   else if (path === "/api/ai/threads") json({threads:[]});
   else if (path === "/api/ai/settings") json({allowedProviders:["aryanzz"],providers:{auto:true,aryanzz:true}});
@@ -117,17 +117,37 @@ try {
   };
 
   // Send the user's exact example through the full composer on a non-member fixture.
-  const exact = "buatkan animasi 2D dong";
+  const pickMode=async kind=>{
+   await activate(p.locator("#aryAiModeTrigger"),"open real mode menu");
+   await activate(p.locator('[data-ai-mode="'+kind+'"]'),"select "+kind);
+   assert.equal(await p.locator("#aryAiMode").inputValue(),kind);
+  };
+  await pickMode("video");
+  const paid="buatkan video animasi horror 3D dengan audio";
+  await composer.fill(paid);await send();
+  assert.match(await p.locator("#aryAiStatus").textContent(),/Draf belum dikirim.*membership/);
+  assert.equal(await composer.inputValue(),paid);
+  assert.equal(await p.locator("#aryAiMessages").getByText(paid,{exact:true}).count(),0);
+  assert.deepEqual(writes,[]);
+  const exact = "buatkan video animasi horror 3D";
   await composer.fill(exact);
   assert.match(await p.locator("#aryAiCost").textContent(),/0 Credits · animasi lokal/);
   await send();
   await dialog.waitFor();
   assert.equal(await dialog.getByRole("textbox",{name:"Ide animasi"}).inputValue(),exact);
-  assert.ok(await dialog.locator("canvas").isVisible());
+  const horrorCanvas=dialog.locator("canvas");
+  assert.ok(await horrorCanvas.isVisible());
+  assert.match(await dialog.locator("[data-status]").textContent(),/Lorong horor 3D siap.*bayangan berjalan/);
+  const start=await horrorCanvas.evaluate(c=>c.toDataURL());
+  const end=await dialog.getByRole("slider").evaluate(n=>{
+   n.value="1.7";n.dispatchEvent(new Event("input",{bubbles:true}));
+   return n.closest("dialog").querySelector("canvas").toDataURL();
+  });
+  assert.notEqual(start,end);
   assert.equal(await p.locator("#aryAiMessages").getByText(exact,{exact:true}).count(),1);
   assert.equal(await p.locator("#aryAiMessages").getByText(/membership/i).count(),0);
   assert.deepEqual(writes,[]);
-  await dialog.getByRole("textbox",{name:"Ide animasi"}).fill("2D bintang biru meluncur 2 detik");
+  await dialog.getByRole("textbox",{name:"Ide animasi"}).fill("buatkan video animasi horror 3D selama 2 detik");
   await activate(dialog.getByRole("button",{name:"Buat pratinjau"}),"draw local preview");
   const mp4 = dialog.getByRole("button",{name:"Buat file MP4"});
   if(process.env.SHIRO_REQUIRE_MP4){
@@ -179,6 +199,7 @@ try {
   await activate(dialog.getByRole("button",{name:"Tutup Studio Animasi"}),"close direct local result");
   await dialog.waitFor({state:"hidden"});
 
+  await pickMode("chat");
   for(const unsupported of [
    "buatkan animasi 2D 9:16 selama 6 detik, harimau berlari dari banjir",
    "buatkan animasi 2D dengan karakter dan suara hujan",
