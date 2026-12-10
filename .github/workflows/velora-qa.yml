@@ -928,3 +928,148 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  sumber-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-sumber-owner-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.sumber
+      VELORA_QA_LABEL: Velora Preview Sumber
+      VELORA_QA_MANUAL_WIKIMEDIA: 'true'
+      VELORA_OPEN_QA_CASE: 'lir-ilir'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 2b9d5a8f8747c48dcacbc3356317a0bab02687b6
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime
+        run: |
+          test "$(git rev-parse HEAD)" = "2b9d5a8f8747c48dcacbc3356317a0bab02687b6"
+          test "$(git rev-parse HEAD^)" = "baf20fa1b1e3b822b4f68097b742c7842c6a6deb"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "4b31d53d3d7329fcf08cb20588c916ce8bc8bc2a"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Build the ephemeral probe APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewSumber=true
+      - name: Keep APK on runner and enable KVM
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+          mkdir -m 700 velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+      - name: Verify manual Wikimedia search filter and exact native audio
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/sumber-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/sumber-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/sumber-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/sumber-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/sumber-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/sumber-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/sumber-signer.txt"
+          test -f velora-artifact/Velora-QA.apk
+          cmp -- "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/sumber.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIELzCCApegAwIBAgIUdiCCFdTUJNn5bh5b+hfxJmAounkwDQYJKoZIhvcNAQEL
+          BQAwJzElMCMGA1UEAwwcVmVsb3JhIFN1bWJlciBvd25lciB0cmFuc2ZlcjAeFw0y
+          NjEyMTAwMjE1NTVaFw0yNjEyMTIwMjE1NTVaMCcxJTAjBgNVBAMMHFZlbG9yYSBT
+          dW1iZXIgb3duZXIgdHJhbnNmZXIwggGiMA0GCSqGSIb3DQEBAQUAA4IBjwAwggGK
+          AoIBgQCrRfe4eku889pBOpEV3x5pp0usV3ffVXwh7Dx9y8L+J1/VM/waAEP/nGrN
+          k+uWBWYHkVaqiig3HmUastokdQF1HK30pVWbsBVJjc82ybVFZwdLxGD5tgzljvIZ
+          yA1azCLx+OtdGWN30Hf90ahF/SApd/XdeFWVOiWr5GAuOcqOtPnVHixpOvxqmqoX
+          qq41FHgKPBhMGPsFZgL0pcVB41P5t7c6AY+KpjT99DdlLK/fxpbCRHsDLKu0VaIP
+          YWHcEtlAx3VPBHQJm6V32/UM6qOY5bwIr03C/NHEOSHTyL9y4xVrDpOeg8gfhrSG
+          4QVbp+eVUCB457x/JCQbTRI1g6Hdh9sbWKCLqApZ9qANNHTz2P+AtQQpH9C6/9Cd
+          EVt+DvNUY0bIl3tp7rqYnNnRSZgPvlQpNTL4mvIiyipKrpejAsXsEu5q8NzPGwAI
+          eFLNhg6EH1aPdg1JumDm5qI+hhDpjQC8pMz1OIgVR8wkaehteIVNgjj0UJKXzQho
+          GxAmqzsCAwEAAaNTMFEwHQYDVR0OBBYEFOot+fPbfePa/iDf/UrjqVtQDJ2lMB8G
+          A1UdIwQYMBaAFOot+fPbfePa/iDf/UrjqVtQDJ2lMA8GA1UdEwEB/wQFMAMBAf8w
+          DQYJKoZIhvcNAQELBQADggGBABh33plTHH/VpcxonVZ1jkHhmOuo24/gxpO8gjPQ
+          g/tUfAHJUph3GYwhwQdIff8FRRj4p30l2L7nmZpAiopWILouDSIrGgHKupa50m1P
+          zk3ct1EbUjCLpsDQUlY0DZIDGQ0A+ni6MD0MD2WIl8GSh8ct10alJajZ9bmQ++8w
+          Bzn7RtrTTnd++GefxsnDtu5lhNaNGfnG2LWfW0jLBDbLN2CBzeEzXrgTxCkgQK/W
+          qFmo6AcmM8hXjzkQo22/vXjJLyGNpxgmawkYsPT03p3IAWiQ8EcP2A3nLzME/Dwl
+          blIK+1j6/g5yeHZFr7kP0htE9C/Y8oHqhz9QxzTR4RmU9t5Zo2sDz0Uao0eSp2zh
+          2FshsCH7SwxYU452vw28a96ExWRJOz1cU02H62gCOA4cAIl8UwvnavM5zJV8/Fc5
+          sMfhZwM2v6t2ho20t2bmwEHQMAcEZpfROIPV8VrSjQdA549fmzrlF4JbtFPFsvi0
+          Hiw9EXXAtdAiZDfA8H7ju+z5zA==
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = '92:29:80:C8:71:08:D0:AB:28:E4:78:BE:EE:E6:DA:F6:44:59:A7:30:97:B5:1D:CB:5E:64:87:FC:24:A5:83:AF'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/sumber.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'sumber-badging.txt').read_text()
+          signer = (temp / 'sumber-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.sumber'
+          name = 'Velora-Preview-Sumber.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='baf20fa1b1e3b822b4f68097b742c7842c6a6deb', build_commit='2b9d5a8f8747c48dcacbc3356317a0bab02687b6', debug=True,
+                          device_qa='Android 13 manual Wikimedia scope, verified attribution and actual native Lir-Ilir playback on this APK; combined 12 Android checks on identical runtime')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-sumber.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-sumber-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-sumber.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
