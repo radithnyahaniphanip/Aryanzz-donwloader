@@ -638,7 +638,12 @@ function build(){
  const search=el("input","field");search.type="search";search.placeholder="Cari alat…";search.setAttribute("aria-label","Cari di katalog alat");
  const category=el("select","field");category.setAttribute("aria-label","Kategori katalog");
  ["Semua",...sections.map(([name])=>name)].forEach((name,i)=>{const option=el("option","",name);option.value=i?name:"";category.append(option);});
- const controls=el("div","ary-catalog-controls");controls.append(search,category);
+ const controls=el("div","ary-catalog-controls");
+ const searchField=el("div","ary-catalog-search-field"), clearSearch=el("button","ary-catalog-search-clear","×");
+ clearSearch.type="button";clearSearch.hidden=true;
+ clearSearch.setAttribute("aria-label","Bersihkan pencarian");
+ clearSearch.addEventListener("click",()=>{search.value="";draw();search.focus();});
+ searchField.append(search,clearSearch);controls.append(searchField,category);
  const readyOnly=el("input");readyOnly.type="checkbox";readyOnly.checked=true;
  const mode=el("label","ary-catalog-ready","Hanya yang siap");
  mode.prepend(readyOnly);
@@ -804,6 +809,7 @@ function build(){
  grid.after(box);
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
  function draw(){
+  clearSearch.hidden=!search.value;
   const terms=normalize(search.value).split(" ").filter(Boolean);
   const selected=category.value;
   const matches=groupItems.filter(item=>(!readyOnly.checked||isReady(item))&&(!selected||item.group===selected)&&terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term)));
@@ -873,7 +879,7 @@ function build(){
   const summary=ready+" dari "+baselineItems.length+" alat siap"+(extras?" · "+extras+" tambahan":"");
   count.textContent=matches.length?(readyOnly.checked&&matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";
  }
- search.addEventListener("input",draw);category.addEventListener("change",draw);readyOnly.addEventListener("change",draw);
+ search.addEventListener("input",draw);search.addEventListener("search",draw);category.addEventListener("change",draw);readyOnly.addEventListener("change",draw);
  draw();return box;
 }
 
