@@ -484,15 +484,16 @@ function build(){
  box.id="aryToolCatalog";box.hidden=true;
  box.setAttribute("aria-labelledby","aryToolCatalogTitle");
  const heading=el("h3","","Katalog Alat");heading.id="aryToolCatalogTitle";
- const note=el("p","muted","Gunakan alat yang siap langsung di Aryanzz. Alat yang belum tersedia tidak membuka situs lain.");
+ const note=el("p","muted ary-directory-catalog-note","Gunakan alat yang siap langsung di Aryanzz. Alat yang belum tersedia tidak membuka situs lain.");
  const search=el("input","field");search.type="search";search.placeholder="Cari alat, misalnya kompres PDF";search.setAttribute("aria-label","Cari di katalog alat");
  const category=el("select","field");category.setAttribute("aria-label","Kategori katalog");
  ["Semua kategori",...sections.map(([name])=>name)].forEach((name,i)=>{const option=el("option","",name);option.value=i?name:"";category.append(option);});
  const controls=el("div","ary-catalog-controls");controls.append(search,category);
  const readyOnly=el("input");readyOnly.type="checkbox";readyOnly.checked=true;
  const mode=el("label","ary-catalog-ready","Hanya yang siap");
- mode.prepend(readyOnly);controls.append(mode);
+ mode.prepend(readyOnly);
  const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
+ const stats=el("div","ary-directory-status");stats.append(count,mode);
  const results=el("div","ary-catalog-results");
  const work=el("div","ary-catalog-work");work.hidden=true;
  let activeOutput=null, mountedToolCleanup=null, generation=0;
@@ -570,23 +571,20 @@ function build(){
   });
   form.append(run,out,back);work.replaceChildren(title,...(tool.note?[el("p","muted",tool.note)]:[]),form);work.hidden=false;fields[0].focus();
  }
- const close=el("button","tag","Tutup katalog");close.type="button";
+ const close=el("button","tag ary-directory-close","Tutup katalog");close.type="button";
  close.addEventListener("click",()=>{hideWork();box.hidden=true;entry.setAttribute("aria-expanded","false");entry.focus();});
- box.append(heading,note,controls,count,work,results,close);
+ box.append(heading,note,controls,stats,work,results,close);
  grid.after(box);
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
  function draw(){
   const terms=normalize(search.value).split(" ").filter(Boolean);
   const selected=category.value;
   const matches=groupItems.filter(item=>(!readyOnly.checked||isReady(item))&&(!selected||item.group===selected)&&terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term)));
-  const chunk=document.createDocumentFragment();
-  for(const [label] of sections){
-   const items=matches.filter(item=>item.group===label);
-   if(!items.length)continue;
-   const heading=el("h4","",label);
-   const list=el("ul","ary-catalog-list");
-   for(const item of items){
+  const list=el("ul","ary-catalog-list");
+  for(const item of matches){
     const li=el("li","ary-catalog-card");
+    li.dataset.catalogGroup=item.group;
+    if(isReady(item))li.dataset.catalogReady="true";
     const title=el("strong","",item.title);
     const actions=el("div","ary-catalog-actions");
     const local=localTools[item.slug];
@@ -598,14 +596,14 @@ function build(){
      actions.append(button);
     }
     const image=imageTools[item.slug];
-    if(image){
+    if(!actions.children.length&&image){
      const button=el("button","tag","Proses di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Proses di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openImage(item,image));
      actions.append(button);
     }
-    if(window.ARYNativePDF?.supports(item.slug)){
+    if(!actions.children.length&&window.ARYNativePDF?.supports(item.slug)){
      const button=el("button","tag","Proses PDF di Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
@@ -614,7 +612,7 @@ function build(){
     }
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;
-    if(original){
+    if(!actions.children.length&&original){
      const button=el("button","tag","Buka padanan Aryanzz");
      button.type="button";
      button.setAttribute("aria-label","Buka padanan Aryanzz: "+item.title);
@@ -627,14 +625,51 @@ function build(){
     }
     if(!isReady(item))actions.append(el("span","ary-catalog-pending","Belum tersedia"));
     li.append(title,actions);list.append(li);
-   }
-   chunk.append(heading,list);
   }
-  results.replaceChildren(chunk);
-  count.textContent=matches.length?matches.length+" alat ditampilkan · "+groupItems.filter(isReady).length+" dari "+groupItems.length+" siap":"Tidak ada alat yang cocok.";
+  results.replaceChildren(list);
+  const ready=groupItems.filter(isReady).length;
+  count.textContent=matches.length?(matches.length===ready&&readyOnly.checked?ready+" dari "+groupItems.length+" alat siap":matches.length+" hasil · "+ready+" dari "+groupItems.length+" siap"):"Tidak ada alat yang cocok.";
  }
  search.addEventListener("input",draw);category.addEventListener("change",draw);readyOnly.addEventListener("change",draw);
  draw();return box;
+}
+
+/* The menu opens the ready catalog directly; legacy workspace controls are
+   kept intact for routed assistants, account tools and shortcuts. */
+const directoryHeading=root.querySelector(".v674-tools-head");
+if(directoryHeading){
+ region=build();
+ const switcher=el("div","ary-directory-switcher");
+ switcher.setAttribute("role","group");
+ switcher.setAttribute("aria-label","Tampilan Pusat Alat");
+ const catalogButton=el("button","","Katalog");
+ const studioButton=el("button","","Ruang kerja");
+ const effectsButton=el("button","","Efek");
+ for(const button of [catalogButton,studioButton,effectsButton]) button.type="button";
+ catalogButton.setAttribute("aria-controls","aryToolCatalog");
+ studioButton.setAttribute("aria-controls","toolGrid");
+ effectsButton.setAttribute("aria-controls","aryaEffectsControl");
+ effectsButton.setAttribute("aria-expanded","false");
+ switcher.append(catalogButton,studioButton,effectsButton);
+ directoryHeading.after(switcher);
+ function setDirectory(next){
+  const showingCatalog=next==="catalog";
+  root.dataset.aryaDirectory=next;
+  region.hidden=!showingCatalog;
+  catalogButton.setAttribute("aria-pressed",String(showingCatalog));
+  studioButton.setAttribute("aria-pressed",String(!showingCatalog));
+ }
+ catalogButton.addEventListener("click",()=>setDirectory("catalog"));
+ studioButton.addEventListener("click",()=>setDirectory("workspace"));
+ effectsButton.addEventListener("click",()=>{
+  const show=root.dataset.aryaDirectoryEffects!=="open";
+  root.dataset.aryaDirectoryEffects=show?"open":"closed";
+  const effectsPanel=root.querySelector("#aryaEffectsControl");
+  if(show&&effectsPanel)switcher.after(effectsPanel);
+  effectsButton.setAttribute("aria-expanded",String(show));
+ });
+ root.dataset.aryaDirectoryEffects="closed";
+ setDirectory("catalog");
 }
 })();
 
@@ -756,7 +791,8 @@ function refresh(){
  for(const list of root.querySelectorAll(".ary-catalog-list")){
   const category=list.previousElementSibling?.textContent||"";
   for(const tile of list.querySelectorAll(".ary-catalog-card:not(.ary-cover-tile)")){
-   decorate(tile,tile.querySelector("strong")?.textContent,category,category);
+   const group=tile.dataset.catalogGroup||category;
+   decorate(tile,tile.querySelector("strong")?.textContent,group,group);
   }
  }
 }
