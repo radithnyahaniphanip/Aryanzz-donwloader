@@ -7,12 +7,16 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const source = read("public/workspace-tools.js");
 const css = read("public/workspace-tools.css");
 const html = read("public/index.html");
-const catalog = source.split("const sections=[")[1].split("const imgTypes=")[0];
+const catalog = source.split("const sections=[")[1].split("const extraTools=")[0];
 const groups = [...catalog.matchAll(/^ \["([^"]+)",\[/gm)].map(([, group]) => group);
 assert.deepEqual(groups, ["Gambar", "Video", "PDF", "Sekolah", "Guru", "Serbaguna", "Motion", "Ebook", "Khusus"]);
 const slugs = [...catalog.matchAll(/\["([a-z0-9-]+)","[^"]+"\]/g)].map(([, slug]) => slug);
 assert.equal(slugs.length, 102);
 assert.equal(new Set(slugs).size, 102);
+const extras = source.split("const extraTools=[")[1].split("];")[0];
+const extraSlugs = [...extras.matchAll(/\["([a-z0-9-]+)","[^"]+"\]/g)].map(([, slug]) => slug);
+assert.deepEqual(extraSlugs, ["hitung-karakter","format-json","base64-teks","url-encoder","generator-slug","csv-ke-json","generator-password"]);
+assert.equal(new Set([...slugs,...extraSlugs]).size, 109, "Seven project extras are unique and do not count toward the original 102");
 assert.ok(["kompres-gambar", "video-ke-mp3", "gabung-pdf", "nomor-halaman", "rekap-nilai", "cv", "dieline"].every(x => slugs.includes(x)));
 for (const [, panel] of source.matchAll(/native[\s\S]*?\[data-panel="([^"]+)"\]/g)) {
   assert.ok(html.includes('data-panel="' + panel + '"'), "Local tool routing remains backed by an existing panel");
@@ -91,7 +95,7 @@ assert.throws(()=>local["kalkulator-kreator"].run(["Biaya iklan (CPM)","17.5","1
 assert.throws(()=>local["kalkulator-kreator"].run(["lain","1000","1000"]), /Pilih RPM atau CPM/);
 const assigned = local["pengacak-kelompok"].run(["Ali\nFani\nRani", "2"]);
 assert.ok(["Ali", "Fani", "Rani"].every(name => assigned.includes(name)));
-console.log("PASS Avesa directory: 109 unique entries, nine sections, no external links and nineteen working local tools");
+console.log("PASS directory: 102 baseline entries plus seven distinct local extras, nine categories, no external links");
 
 assert.match(source, /Original vector covers for the Menu Alat/);
 assert.match(source, /createElementNS\(ns,"svg"\)/);
@@ -133,6 +137,15 @@ const catalogScript=source.split("/* Independently implemented Aryanzz tools")[1
 runInNewContext(catalogScript.slice(catalogScript.indexOf("*/")+2),{document:fixtureDocument,window:{},crypto:webcrypto,Error});
 grid.children[0].click();
 const fixtureSearch=root.find(n=>n.attrs["aria-label"]==="Cari di katalog alat");
+const totals=root.find(n=>n.className==="ary-directory-status").children[0];
+assert.match(totals.textContent, /^\d+ dari 102 alat siap · 7 tambahan$/);
+fixtureSearch.value="Rapikan dan validasi JSON";
+fixtureSearch.fire("input");
+const extraCard=root.find(n=>n.dataset.catalogExtra==="true");
+assert.ok(extraCard, "The additional local tool is searchable in the default ready-only view");
+assert.equal(extraCard.dataset.catalogGroup,"Serbaguna");
+assert.ok(extraCard.find(n=>n.attrs["aria-label"]==="Gunakan di Aryanzz: Rapikan dan validasi JSON"));
+assert.match(totals.textContent, /^1 hasil · \d+ dari 102 alat siap · 7 tambahan$/);
 function openTeacherTool(title){
  fixtureSearch.value=title;
  fixtureSearch.fire("input");
