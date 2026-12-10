@@ -394,3 +394,9 @@
 .ary-catalog-actions{display:flex;align-items:center;gap:.35rem .7rem;flex-wrap:wrap;font-size:.83rem}
 .ary-catalog-actions a{text-decoration:underline;text-underline-offset:2px}
 @media(max-width:540px){.ary-catalog-controls{grid-template-columns:minmax(0,1fr)}}
+.ary-catalog-work{border:1px solid rgba(154,175,205,.3);border-radius:.65rem;padding:.75rem;margin:.75rem 0}
+.ary-catalog-work[hidden]{display:none!important}
+.ary-catalog-work form{display:flex;flex-wrap:wrap;gap:.5rem;align-items:end}
+.ary-catalog-work label{min-width:0;flex:1 1 10rem;font-size:.82rem}
+.ary-catalog-work input,.ary-catalog-work select{display:block;width:100%;margin:.25rem 0 0}
+.ary-catalog-work [role="status"]{flex:1 1 100%;margin:.25rem 0}

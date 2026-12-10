@@ -123,8 +123,53 @@ const sections=[
 ];
 /* Open the existing menu button, never bypass its routing or membership checks.
    These are equivalent workspaces, not a promise of feature-for-feature parity. */
+const rupiahValue=value=>new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:2}).format(value);
+const numeric=(value,{signed=false}={})=>{
+ if(!String(value).trim())throw Error("Isi semua angka yang diperlukan.");
+ const result=Number(value);
+ if(!Number.isFinite(result)||Math.abs(result)>1e15||(!signed&&result<0))throw Error("Angka tidak valid atau terlalu besar.");
+ return result;
+};
+function spellIndonesia(raw){
+ const n=numeric(raw,{signed:true});
+ if(!Number.isSafeInteger(n)||Math.abs(n)>999999999999999)throw Error("Masukkan angka bulat sampai 999 triliun.");
+ if(n===0)return "nol";
+ const digit=["","satu","dua","tiga","empat","lima","enam","tujuh","delapan","sembilan","sepuluh","sebelas"];
+ function spell(v){
+  if(v<12)return digit[v];
+  if(v<20)return spell(v-10)+" belas";
+  if(v<100)return spell(Math.floor(v/10))+" puluh"+(v%10?" "+spell(v%10):"");
+  if(v<200)return "seratus"+(v%100?" "+spell(v%100):"");
+  if(v<1000)return spell(Math.floor(v/100))+" ratus"+(v%100?" "+spell(v%100):"");
+  if(v<2000)return "seribu"+(v%1000?" "+spell(v%1000):"");
+  for(const [size,word] of [[1e12,"triliun"],[1e9,"miliar"],[1e6,"juta"],[1000,"ribu"]]){
+   if(v>=size)return spell(Math.floor(v/size))+" "+word+(v%size?" "+spell(v%size):"");
+  }
+  return "";
+ }
+ return (n<0?"minus ":"")+spell(Math.abs(n));
+}
+const localTools=Object.freeze({
+ "terbilang":{fields:[["Angka bulat"]],run:([n])=>spellIndonesia(n)},
+ "kalkulator-diskon":{fields:[["Harga awal"],["Diskon (%)"]],run:([a,b])=>{
+  const price=numeric(a), rate=numeric(b);if(rate>100)throw Error("Diskon harus antara 0% dan 100%.");
+  return "Potongan: "+rupiahValue(price*rate/100)+" · Bayar: "+rupiahValue(price*(1-rate/100));
+ }},
+ "kalkulator-ppn":{fields:[["Harga"],["Tarif PPN (%)"],["Jenis harga",["Belum termasuk PPN","Sudah termasuk PPN"]]],run:([a,b,mode])=>{
+  const price=numeric(a), rate=numeric(b);if(rate>100)throw Error("Masukkan tarif antara 0% dan 100%.");
+  const base=mode==="Sudah termasuk PPN"?price/(1+rate/100):price;
+  const tax=base*rate/100;
+  return "Dasar: "+rupiahValue(base)+" · PPN: "+rupiahValue(tax)+" · Total: "+rupiahValue(base+tax);
+ }},
+ "kalkulator-margin":{fields:[["Modal"],["Harga jual"]],run:([a,b])=>{
+  const cost=numeric(a), revenue=numeric(b);if(!revenue)throw Error("Harga jual harus lebih dari nol.");
+  const profit=revenue-cost;
+  return "Laba: "+rupiahValue(profit)+" · Margin: "+new Intl.NumberFormat("id-ID",{maximumFractionDigits:2}).format(100*profit/revenue)+"%";
+ }}
+});
 const toolbox='[data-panel="toolbox100"]';
-const toolboxItems=Object.freeze({"penghitung-kata":"word-count","ubah-huruf":"uppercase","rapikan-teks":"trim-lines","lorem-ipsum":"lorem-generator","kalkulator-umur":"age-calculator","konverter-bilangan":"base-converter","angka-romawi":"roman-numeral","kalkulator-diskon":"percentage-calc"});
+
+const toolboxItems=Object.freeze({"penghitung-kata":"word-count","ubah-huruf":"uppercase","rapikan-teks":"trim-lines","lorem-ipsum":"lorem-generator","kalkulator-umur":"age-calculator","konverter-bilangan":"base-converter","angka-romawi":"roman-numeral"});
 const native=Object.freeze({
  "kompres-gambar":('[data-panel="imageTools"]'),"ubah-ukuran":('[data-panel="imageTools"]'),
  "konversi-gambar":('[data-panel="imageTools"]'),"sensor-gambar":('[data-v1lt-open="image-blur"]'),
@@ -161,9 +206,32 @@ function build(){
  const controls=el("div","ary-catalog-controls");controls.append(search,category);
  const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
  const results=el("div","ary-catalog-results");
+ const work=el("div","ary-catalog-work");work.hidden=true;
+ function openLocal(item,tool){
+  const form=el("form");
+  const title=el("h4","",item.title);
+  const fields=tool.fields.map(([label,options])=>{
+   const wrap=el("label","",label);
+   const input=el(options?"select":"input","field");
+   if(options){for(const value of options){const option=el("option","",value);option.value=value;input.append(option);}}
+   else{input.type="number";input.step="any";input.required=true;}
+   wrap.append(input);form.append(wrap);return input;
+  });
+  const run=el("button","tag","Hitung");run.type="submit";
+  const out=el("p");out.setAttribute("role","status");
+  const back=el("button","tag","Tutup alat");back.type="button";
+  const closeWork=()=>{work.hidden=true;work.replaceChildren();search.focus();};
+  back.addEventListener("click",closeWork);
+  form.addEventListener("submit",event=>{
+   event.preventDefault();
+   try{out.textContent=tool.run(fields.map(field=>field.value));}
+   catch(error){out.textContent=error instanceof Error?error.message:"Masukan tidak dapat dihitung.";}
+  });
+  form.append(run,out,back);work.replaceChildren(title,form);work.hidden=false;fields[0].focus();
+ }
  const close=el("button","tag","Tutup katalog");close.type="button";
  close.addEventListener("click",()=>{box.hidden=true;entry.setAttribute("aria-expanded","false");entry.focus();});
- box.append(heading,note,controls,count,results,close);
+ box.append(heading,note,controls,count,work,results,close);
  grid.after(box);
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
  function draw(){
@@ -180,6 +248,14 @@ function build(){
     const li=el("li","ary-catalog-card");
     const title=el("strong","",item.title);
     const actions=el("div","ary-catalog-actions");
+    const local=localTools[item.slug];
+    if(local){
+     const button=el("button","tag","Gunakan di Aryanzz");
+     button.type="button";
+     button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
+     button.addEventListener("click",()=>openLocal(item,local));
+     actions.append(button);
+    }
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;
     if(original){
