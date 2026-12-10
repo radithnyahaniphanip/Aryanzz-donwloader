@@ -41,7 +41,7 @@
       "features": [
         "tool search",
         "tool category filters and live category counts",
-        "109-entry searchable tools directory with 42 usable native actions, plus the separate 100 Tools Lab and step-by-step tutorials for all 100 local tools",
+        "109-entry searchable tools directory: 47 of 102 original Avesa tools are implemented natively, plus 7 Aryanzz extras (54 usable actions total); 55 original tools remain pending, alongside the separate 100 Tools Lab and step-by-step tutorials",
         "consistent back navigation for every tool screen",
         "unified responsive visual system for all internal tool panels"
       ]
