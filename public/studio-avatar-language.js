@@ -193,8 +193,8 @@
 
   const aiAvatarButton=$("aryAvatarAiCreate");
   aiAvatarButton?.addEventListener("click",()=>{
-    const modeField=$("aryAiMode"),promptField=$("aryAiPrompt");
-    if(!modeField||!promptField){
+    const promptField=$("aryAiPrompt");
+    if(!promptField){
       if(status)status.textContent="Shiro AI belum siap. Buka kembali Avatar Studio setelah halaman selesai dimuat.";
       return;
     }
@@ -205,7 +205,7 @@
     const accessoryText=accessory?.selectedOptions?.[0]?.textContent||"Tanpa aksesori";
     const accent=tone?.value||"#6d5df5";
     const imagePrompt=[
-      "Create one original profile portrait for Shiro ARYANZZ, a fictional virtual AI assistant character. The portrait should feel warm, approachable and expressive like a polished human-facing digital companion, while remaining clearly an original fictional character. Compose it for a clean profile crop.",
+      "Buatkan avatar Shiro ARYANZZ. Create one original profile portrait for Shiro ARYANZZ, a fictional virtual AI assistant character. The portrait should feel warm, approachable and expressive like a polished human-facing digital companion, while remaining clearly an original fictional character. Compose it for a clean profile crop.",
       "Visual style: "+visualStyle+".",
       "Composition: centered head-and-shoulders portrait, one face only, direct gentle eye contact, natural facial detail, balanced framing, clean uncluttered background, premium studio lighting and crisp professional finish.",
       "Color direction: deep midnight navy with cyan accents and restrained violet highlights; use "+accent+" as a subtle accent color.",
@@ -213,8 +213,6 @@
       "Do not depict or imitate a real person. No text, letters, logos, watermark, user interface, border, collage or extra faces.",
       extra?"Additional direction: "+extra:""
     ].filter(Boolean).join(" ");
-    modeField.value="image";
-    modeField.dispatchEvent(new Event("change",{bubbles:true}));
     promptField.value=imagePrompt;
     promptField.dispatchEvent(new Event("input",{bubbles:true}));
     window.aryanzzShowPanel?.("aiStudio");

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {runInNewContext} from "node:vm";
 import {readFileSync} from "node:fs";
 import {shouldAutoSearch,autoLookup,contextualSearchQuery} from "../src/ai-auto-web.js";
 import {AI_PROFILES,publicAiCatalog,canUseProfile,profileOf,effortOf,priceForAI} from "../src/ai-models.js";
@@ -59,7 +60,12 @@ assert.ok(client.includes('post("voice"'),"MP3 voice must be connected to UI");
 assert.ok(api.includes('"xai/grok-tts"')&&api.includes('ARYANZZ_VOICE_ENABLED!=="true"'),"Voice over requires authorized paid provider");
 assert.ok(api.includes('ARYANZZ_VIDEO_ENABLED!=="true"'),"MP4 provider must stay owner-configurable");
 assert.ok(api.includes('ARYANZZ_MUSIC_ENABLED!=="true"')&&api.includes('google/lyria-3'),"Music generation requires paid provider opt-in");
-assert.ok(client.includes('post("music"')&&html.includes('value="music"'),"Original music must be connected end to end");
+const mediaIntentContext={window:{}};
+runInNewContext(read("public/ai-chat-intent.js"),mediaIntentContext);
+const typed=mediaIntentContext.window.ARYANZZChatMediaIntent;
+assert.equal(typed.detect("buatkan musik instrumental")?.kind,"music","Original music is selected by typed intent");
+assert.equal(typed.detect("apa itu musik original?"),null,"Questions do not request a music render");
+assert.ok(client.includes('post("music"')&&html.includes('id="aryAiModeLabel">Percakapan')&&!html.includes('id="aryAiModeMenu"'),"Music remains connected end to end in the single composer");
 for(const flag of ["ARYANZZ_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED"]){
  assert.ok(read("wrangler.toml").includes(flag+' = "true"'),flag+" owner opt-in must be enabled");
 }
