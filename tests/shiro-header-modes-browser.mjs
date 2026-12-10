@@ -35,7 +35,8 @@ try{
     const data=path==="/api/ai/status"?{ready:true,providers:{auto:true,aryanzz:true},...enabled}
      :path==="/api/ai/wallet"?{balance:598,membership:{active:member,tier:member?"starter":null}}
      :path==="/api/ai/threads"?{threads:[]}
-     :path==="/api/ai/chat"?{threadId:"test-only",userMessageId:"file-send-1",message:{role:"assistant",id:"file-reply-1",content:"Fixture file received."},credits:598}:{};
+     :path==="/api/ai/chat"?{threadId:"test-only",userMessageId:"file-send-1",message:{role:"assistant",id:"file-reply-1",content:"Fixture file received."},credits:598}:
+      /^\/api\/ai\/(?:image|video|voice|music)$/.test(path)?{image:"/fixture.png",video:"/fixture.mp4",audio:"/fixture.mp3",credits:598}:{};
     return route.fulfill({json:{ok:true,...data}});
    }
    return route.abort();
@@ -69,9 +70,12 @@ try{
  for(const [width,scale] of [[320,100],[360,100],[393,100],[540,100],[360,150],[320,150]]){
   const {page,recorded}=await fixture(width,scale);
   if(width===360&&scale===100){
-   assert.equal(await page.getByRole("button",{name:/Pilih jenis tugas|Percakapan/}).count(),0);
+   assert.equal(await page.getByRole("button",{name:/^(?:Pilih jenis tugas Shiro ARYANZZ|Percakapan)$/}).count(),0);
    assert.equal(await page.locator("#aryAiModeLabel").textContent(),"Percakapan");
    assert.equal(await page.locator("#aryAiModeTrigger,#aryAiModeMenu").count(),0);
+   await page.locator("#aryAiPrompt").fill("buatkan musik instrumental");
+   assert.match(await page.locator("#aryAiCost").textContent(),/Generator musik belum aktif/);
+   await page.locator("#aryAiPrompt").fill("");
    await page.locator("#aryAiComposerPlus").tap();
    await page.locator("#aryAiPlusAnimation").tap();
    const dialog=page.locator("#shiroMotion[open]");
