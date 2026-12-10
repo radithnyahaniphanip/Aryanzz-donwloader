@@ -151,10 +151,12 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
     remove() { this.isConnected = false; }
   });
   const flat = el => [el, ...el.children.filter(x => typeof x === "object").flatMap(flat)];
-  const grid = node("div");
+  const root = node("main"), heading = node("header"), grid = node("div");
+  root.append(heading, grid);
+  root.querySelector = selector => selector === "#toolGrid" ? grid : selector === ".v674-tools-head" ? heading : null;
   const context = require("node:vm").createContext({
     PDFLib: lib, Blob, Uint8Array, document: { createElement: node, createDocumentFragment: () => node("fragment"),
-      getElementById: id => id === "allTools" ? { querySelector: () => grid } : null,
+      getElementById: id => id === "allTools" ? root : null,
       head: { append() { assert.fail("Unexpected network dependency"); } } },
     URL: {
       createObjectURL(blob) { const id = "blob:fixture-" + blobs.size; blobs.set(id, blob); return id; },
@@ -167,8 +169,19 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
     .split("/* Independently implemented Aryanzz tools.")[1].split("/* Original vector covers")[0]
     .replace(/^[\s\S]*?\*\//, "");
   require("node:vm").runInContext(catalogModule, context);
-  grid.children[0].events.click();
   const host = grid.afterNode;
+  const switcher = heading.afterNode;
+  const catalogButton = flat(switcher).find(x => x.textContent === "Katalog");
+  const workspaceButton = flat(switcher).find(x => x.textContent === "Ruang kerja");
+  assert.equal(root.dataset.aryaDirectory, "catalog");
+  assert.equal(root.dataset.aryaDirectoryEffects, "closed");
+  assert.equal(host.hidden, false, "The native catalog is open without the old gateway click");
+  assert.equal(catalogButton.attributes["aria-pressed"], "true");
+  workspaceButton.events.click();
+  assert.equal(root.dataset.aryaDirectory, "workspace");
+  assert.equal(host.hidden, true);
+  catalogButton.events.click();
+  assert.equal(host.hidden, false);
   const search = flat(host).find(x => x.type === "search");
   search.value = "formulir PDF";
   search.events.input();
