@@ -2851,7 +2851,13 @@ function socialNetworkPlan(selected=0){
         box.replaceChildren(make("b","youtube-title",imageData.title||info.title||"Galeri foto"),imageGallery,imageGalleryNote,imageGalleryAction);
         return;
       }
-      if((isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!imageGallery){
+      const tiktokPhotoOnly=(isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!imageGallery;
+      const photoSource=tiktokPhotoOnly?verifiedTikTokPhotoSource(info.canonicalUrl||url.href):null;
+      const photoItemId=photoSource?.pathname.match(/\/photo\/(\d{8,})\/?$/)?.[1];
+      const photoEmbed=photoItemId&&!(info.formats||[]).some(item=>item?.mode==="video"&&item?.verified===true&&item?.downloadUrl)
+        ?new URL("/player/v1/"+photoItemId,photoSource.origin):null;
+      if(photoEmbed)photoEmbed.searchParams.set("controls","1");
+      if(tiktokPhotoOnly&&!photoEmbed){
         box.replaceChildren(make("b","youtube-title","TikTok Photo Mode terdeteksi"),
           make("p","warning","Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia untuk hasil ini."),
           make("p","muted",imageData.retryable?"Penyedia tidak merespons atau sedang membatasi permintaan. Coba lagi nanti atau gunakan file foto yang kamu miliki.":"Jika kamu memiliki foto aslinya, gunakan file tersebut untuk membuat slideshow."));
@@ -2863,13 +2869,13 @@ function socialNetworkPlan(selected=0){
         }
         return;
       }
-      if(!hasAnyFormat&&!imageGallery&&info.embedUrl&&isTikTokPlatform){
+      if(isTikTokPlatform&&!imageGallery&&(photoEmbed||!hasAnyFormat&&info.embedUrl)){
         box.replaceChildren();
         const title=make("b","youtube-title",info.title||"Video TikTok");
         const meta=make("small","muted",["TikTok Embed Player",info.embedAuthor||""].filter(Boolean).join(" · "));
         const wrap=make("div","ary-video-preview-wrap ary-tiktok-player");
         const frame=make("iframe","youtube-embed-frame");
-        const embed=new URL(info.embedUrl);
+        const embed=photoEmbed||new URL(info.embedUrl);
         if(embed.origin!=="https://www.tiktok.com"||!/^\/player\/v1\/\d{8,}$/.test(embed.pathname))throw new Error("Alamat player TikTok tidak valid.");
         frame.src=embed.href;
         frame.title="Pemutar resmi TikTok · "+(info.title||"video");
@@ -2901,9 +2907,9 @@ function socialNetworkPlan(selected=0){
         };
         window.addEventListener("message",onPlayerMessage);
         wrap.append(frame);
-        const note=make("p","ary-player-note","Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
-        const source=make("a","tag","Buka video di TikTok ↗");
-        source.href="https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
+        const note=make("p","ary-player-note",photoEmbed?"Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
+        const source=make("a","tag",photoEmbed?"Buka postingan di TikTok ↗":"Buka video di TikTok ↗");
+        source.href=photoEmbed?photoSource.href:"https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
         source.target="_blank";source.rel="noopener noreferrer";
         box.append(title,meta,wrap,status,note,source);
         return;
