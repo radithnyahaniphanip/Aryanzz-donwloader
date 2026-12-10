@@ -1,0 +1,173 @@
+name: Velora Cari Langsung owner-only preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  cari-langsung-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-cari-langsung-owner-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.carilangsung
+      VELORA_QA_LABEL: Velora Preview Cari Langsung
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dd3675a351ee8ad0375f5155d8ff045d0ccb50dd
+          fetch-depth: 16
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime and inherited Radio base
+        run: |
+          test "$(git rev-parse HEAD)" = "dd3675a351ee8ad0375f5155d8ff045d0ccb50dd"
+          test "$(git rev-parse HEAD^)" = "f835fd38dd57e7489a99bd54aa1f0df1b8202da7"
+          git merge-base --is-ancestor 56ad4c093785cec4b05c6e45762d04717177df3a HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "c145ab782b9ae3b4e4dfa146e7335a70de67bdf2"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Verify offline lyrics wiring and generate clean fixture audio
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=8 -c:a libmp3lame -id3v2_version 0 -write_xing 0 "$RUNNER_TEMP/lyrics-untagged.mp3"
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-embedded-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-embedded-runner.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewCariLangsung=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify real local ID3 playback, timing and import priority
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && adb shell wm size 720x1600
+            && adb shell wm density 320
+            && adb shell run-as app.aryanzz.velora.preview.carilangsung mkdir -p files
+            && adb shell -T "run-as app.aryanzz.velora.preview.carilangsung sh -c 'cat > files/lyrics-untagged.mp3'" < "$RUNNER_TEMP/lyrics-untagged.mp3"
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.carilangsung.test/app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation | tee "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS embedded local lyrics" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS local artist entry" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS playable-only Velora search" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-embedded.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/cari-langsung-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE' versionCode='200168' versionName='2.0.168'" "$RUNNER_TEMP/cari-langsung-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/cari-langsung-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/cari-langsung-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/cari-langsung-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/cari-langsung-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/cari-langsung-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/cari-langsung.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEPTCCAqWgAwIBAgIUXR905M13wnQGBAK/fG/cS+fZhwcwDQYJKoZIhvcNAQEL
+          BQAwLjEsMCoGA1UEAwwjVmVsb3JhIENhcmkgTGFuZ3N1bmcgb3duZXIgdHJhbnNm
+          ZXIwHhcNMjYxMjEwMDUzMTQ0WhcNMjYxMjExMDUzMTQ0WjAuMSwwKgYDVQQDDCNW
+          ZWxvcmEgQ2FyaSBMYW5nc3VuZyBvd25lciB0cmFuc2ZlcjCCAaIwDQYJKoZIhvcN
+          AQEBBQADggGPADCCAYoCggGBAJqGpbRWoOG9Em1I0AsBT9mUDuKYtPqZyuyEOQ1E
+          Zo1FwUpdSwaPWfj9zQYaeI3Xokt+ATRZiPX/FASGLjN2bsgI0/2CJeWHUd/m1DLE
+          qBpMCNCdNajpyUNRaGCz9VwM4SCXWrz5pzZvwZMUhOhwIAQPdKdnTvDD9Q3Ijc8q
+          M8O8l0SHWnjzgKDCWUrsmfvJscejdnXCRgcBkXgtEsX39H/QaoBESGLUR0JLWhV1
+          jqCbgjbs1tllsFaWyZlnTUivAs86zi1PnHMdx4AfhxpVrwcmzX2TJp8PzuQEGHUh
+          W5nlCe4S5C8SSOzCkCQUHTXliEzpc//MWfXWWvrBTPNdZBrSa+IPBnue020/Lf8y
+          ckl95GB5i9FeAkiCHq1+/d2uzDA1iVseYCPurCKqfBbkvYoB3B6awUmAnBeKcdY1
+          iaagfAYu4g6/XnCTnXBbaq54GXnhwdzkjmIH4s8TOGJ6m4IMG0RY/mA9IQArXr4e
+          wLfRzWlH2lrBfmkL4AvbZcNCewIDAQABo1MwUTAdBgNVHQ4EFgQUm98thGasdLWh
+          L1mqJQse2iPr+g4wHwYDVR0jBBgwFoAUm98thGasdLWhL1mqJQse2iPr+g4wDwYD
+          VR0TAQH/BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEAQdWU6GoRk8R5TzmwU59w
+          m5fuhf2muCcYgZaeuQNENXB5+8s11itURjrUQI4Mb5HWIASu0nRhHlBW3TUOH0V6
+          +MyAc4/bpXiktc9JLQoPbpthtAoEPU5bM5UYsEiHuZKxlOEfJ1XIROMmqjLfAVac
+          U6Nx5GnGLUE6tLJHCfW/Ht7B3n5+yx1yRZ+rHa12CZ34W+ZKFURbH0gfi0P0cRDX
+          rNFPKSuU/AQocZL54is/Qo3G5U+mk6sJUBI+c8lIFyFiwUNH2kOX19Y+DTueLFFi
+          giJYbMKcdeB0DNT+rIG5YZe5uxH+frgDuv2cTDIHF6yEHFB6FXY556AkAMq4CkUL
+          qddYlTnsMUnou9hGlMHDTwkjW4r57FFyW1tlzfSeAJrJ92/oG9/KGB3NA35AzN0A
+          6cPwJNYHeZJiiQ5FAXexhcN2tdegKfXXORwApNljAHRUM0goR2tj/Am0KWZIDgzw
+          PdMIJ+8rBxmjHwl7gYazKQN9Fbia3HJOXKxg7Ulrl07v
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'FC:CB:41:58:71:E3:D4:10:3F:34:4E:57:81:1C:42:49:43:BD:02:0E:8E:AA:26:97:9A:1D:C9:A7:5A:DB:8A:E8'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/cari-langsung.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'cari-langsung-badging.txt').read_text()
+          signer = (temp / 'cari-langsung-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.carilangsung'
+          name = 'Velora-Preview-Cari-Langsung.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='f835fd38dd57e7489a99bd54aa1f0df1b8202da7', build_commit='dd3675a351ee8ad0375f5155d8ff045d0ccb50dd', debug=True,
+                          device_qa='Android 13 at 360dp verified playable-only search, home curation, cover and local Media3 playback while preserving artist entry and synced lyrics on this exact APK')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-cari-langsung.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-cari-langsung-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-cari-langsung.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
