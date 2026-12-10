@@ -207,9 +207,9 @@ const checks=[
   ["Music recognition and lyrics never launch YouTube search externally; results use ARYANZZ's embedded player",!file("../public/music-recognition.js").includes("youtube.com/results?search_query=")&&file("../public/music-recognition.js").includes("ARYANZZMusicPlayers.search")&&!file("../public/music-lyrics-finder.js").includes("youtube.com/results?search_query=")&&!file("../public/playlist-workspace.js").includes("youtube.com/results?search_query=")],
   ["Music Finder uses local Whisper transcription and lyrics search",html.includes('id="musicFile"')&&html.includes('id="musicLocalAnalyze"')&&html.includes('id="musicLyricsInput"')&&html.includes('id="musicLyricSearch"')&&musicJs.includes("Xenova/whisper-tiny")&&musicJs.includes("Xenova/whisper-base")&&musicJs.includes('/api/music/lyrics-search')&&workerSource.includes('url.pathname==="/api/music/lyrics-search"')],
   ["Music Finder supports file selection, time-segment sampling and model selection",html.includes('id="musicFileOffset"')&&html.includes('id="musicSpeechQuality"')&&musicJs.includes("timeTools.parseSegment")&&musicJs.includes("musicLocalAnalyze")&&musicJs.includes("musicSpeechQuality")],
-  ["AudD errors expose provider code and actionable quota guidance",workerSource.includes("function auddFailure")&&workerSource.includes("providerErrorCode")&&workerSource.includes("kode 901")&&workerSource.includes("kode 902")],
+  ["Music recognition keeps provider authentication details server-side",workerSource.includes("function auddCanFallback")&&workerSource.includes('code:"recognition_unavailable"')&&!workerSource.includes("providerErrorCode")],
   ["V2 Worker supports zero-server public extraction and optional self-hosted yt-dlp without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:downloaderBackendReady")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
-  ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("providerErrorCode")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
+  ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("auddCanFallback(data)")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
   ["DJ mix scans fall back to Shazam when AudD Enterprise errors",workerSource.includes("shazamScan(fallbackSource")&&serverSource.includes("/api/music/scan")&&serverSource.includes("scanShazamMedia")],
   ["Docker backend includes yt-dlp, FFmpeg and ShazamIO",file("../Dockerfile").includes("yt-dlp")&&file("../Dockerfile").includes("shazamio==0.9.0")&&serverSource.includes("ffprobe")],
   ["Music Finder responsive styling",musicCss.includes(".music-grid")&&musicCss.includes("@media(max-width:620px)")],
@@ -1025,7 +1025,7 @@ console.log("✔ Music Finder status reports missing AudD and video-extractor se
 const noTokenForm=new FormData();noTokenForm.append("file",new Blob(["sample"],{type:"audio/webm"}),"sample.webm");
 const musicNoToken=await worker.fetch(new Request("https://aryanzz.example/api/music/recognize",{method:"POST",body:noTokenForm}),{});
 assert.equal(musicNoToken.status,503);
-assert.match((await musicNoToken.json()).error,/Shazam fallback|AudD/);
+assert.equal((await musicNoToken.json()).code,"recognition_unavailable");
 console.log("✔ Music recognition stays disabled until the AudD secret is configured");
 const musicConfigured=await worker.fetch(new Request("https://aryanzz.example/api/music/status"),{AUDD_API_TOKEN:"test-audd-token"});
 const configuredStatus=await musicConfigured.json();
@@ -1076,17 +1076,17 @@ try{
   const denied=await worker.fetch(new Request("https://aryanzz.example/api/music/recognize",{method:"POST",body:deniedForm}),{AUDD_API_TOKEN:"test-audd-token"});
   assert.equal(denied.status,502);
   const deniedData=await denied.json();
-  assert.equal(deniedData.providerErrorCode,901);
+  assert.equal(deniedData.code,"recognition_unavailable");
   assert.equal(deniedData.retryable,false);
-  assert.match(deniedData.error,/API token tidak diterima/);
+  assert.doesNotMatch(JSON.stringify(deniedData),/901|authorization|token/i);
   globalThis.fetch=async()=>new Response(JSON.stringify({status:"error",error:{error_code:902,error_message:"quota exceeded"}}),{status:200,headers:{"content-type":"application/json"}});
   const quotaForm=new FormData();quotaForm.append("file",new Blob(["sample"],{type:"audio/webm"}),"sample.webm");
   const quota=await worker.fetch(new Request("https://aryanzz.example/api/music/recognize",{method:"POST",body:quotaForm}),{AUDD_API_TOKEN:"test-audd-token"});
   assert.equal(quota.status,502);
   const quotaData=await quota.json();
-  assert.equal(quotaData.providerErrorCode,902);
-  assert.match(quotaData.error,/Kuota akun AudD sudah habis/);
-  console.log("✔ AudD authentication and quota failures are identified without exposing the token");
+  assert.deepEqual(quotaData,deniedData);
+  assert.doesNotMatch(JSON.stringify(quotaData),/902|quota exceeded|dashboard/i);
+  console.log("✔ AudD auth and quota failures get an identical safe response; fallback is tested separately.");
 }finally{globalThis.fetch=providerErrorFetch;}
 
 

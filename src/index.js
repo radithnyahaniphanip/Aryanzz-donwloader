@@ -34,28 +34,15 @@ function getPublicOrigin(env) {
 }
 function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}})}
 
-function auddFailure(data,mode="standard"){
-  const err=data?.error;
-  const codeValue=err&&typeof err==="object"?(err.error_code??err.code):(data?.error_code??data?.code);
-  const code=Number.isFinite(Number(codeValue))?Number(codeValue):null;
-  const raw=String((err&&typeof err==="object"?(err.error_message||err.message):(typeof err==="string"?err:""))||data?.message||"").trim();
-  let message=raw||"AudD tidak dapat memproses permintaan.";
-  if(code===901){
-    message="AudD menolak permintaan (kode 901): API token tidak diterima atau batas gratis tanpa token sudah tercapai. Worker ARYANZZ memang memiliki Secret, tetapi AudD belum mengenali nilai token yang dikirim. Pastikan nilainya adalah API token dari dashboard.audd.io, bukan token Cloudflare/GitHub. Jangan mengulang permintaan sebelum token diperiksa.";
-  }else if(code===902){
-    message="Kuota akun AudD sudah habis (kode 902). Ini batas pemakaian akun AudD, bukan batas ARYANZZ. Periksa Usage/Billing di dashboard AudD atau tunggu periode kuota berikutnya.";
-  }else if(code===900){
-    message="API token AudD tidak valid (kode 900). Periksa token yang tersimpan pada Secret AUDD_API_TOKEN di Worker.";
-  }else if(code===903){
-    message="API token AudD dinonaktifkan (kode 903). Buat atau aktifkan token yang valid dari dashboard AudD.";
-  }else if(code===904||code===905){
-    message=mode==="enterprise"
-      ?"Akun/token AudD belum diizinkan memakai endpoint Enterprise (kode "+code+"). Periksa paket dan akses Enterprise pada dashboard AudD."
-      :"Akun/token AudD tidak diizinkan memakai metode ini (kode "+code+"). Periksa akses API pada dashboard AudD.";
-  }else if(/authorization failed|limit was reached|quota exceeded/i.test(raw)){
-    message="AudD mengembalikan kesalahan otorisasi atau batas penggunaan. Secret sudah terpasang di Worker, tetapi respons ini belum memastikan apakah token tidak diterima atau kuota akun habis. Periksa API token dan Usage/Billing pada dashboard AudD sebelum mencoba lagi.";
-  }
-  return {error:message,provider:"AudD",providerErrorCode:code,retryable:false};
+// Provider billing/credential error codes are used only to choose the
+// established fallback. Do not expose provider diagnostics or setup hints.
+function auddCanFallback(data){
+  const detail=data?.error;
+  const code=Number(detail&&typeof detail==="object"?(detail.error_code??detail.code):(data?.error_code??data?.code));
+  return Number.isInteger(code)&&code>=900&&code<=905;
+}
+function recognitionUnavailable(status=502,message="Pengenalan lagu sedang tidak tersedia. Coba lagi nanti."){
+  return json({ok:false,code:"recognition_unavailable",error:message,retryable:false},status);
 }
 
 function parseMediaUrl(raw){
@@ -5956,10 +5943,7 @@ async function platformMusicSample(url,startSeconds,env){
     body:JSON.stringify({url,startSeconds,durationSeconds:12}),
     signal:AbortSignal.timeout(180000),cache:"no-store"
   });
-  if(!response.ok){
-    const error=await response.json().catch(()=>({}));
-    throw new Error(error.error||"Gagal mengambil cuplikan audio dari video.");
-  }
+  if(!response.ok)throw new Error("Penyedia cuplikan audio tidak tersedia.");
   const length=Number(response.headers.get("content-length")||0);
   if(length>AUDD_MAX_BYTES){if(response.body)response.body.cancel().catch(()=>{});throw new Error("Cuplikan audio melebihi batas 10 MB.");}
   const bytes=await response.arrayBuffer();
@@ -5976,13 +5960,15 @@ async function shazamRecognize(audioBlob,env){
     signal:AbortSignal.timeout(60000),cache:"no-store"
   });
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok)throw new Error(data.error||"Shazam fallback belum dapat mengenali audio.");
-  return json({...data,provider:"Shazam"});
+  if(!response.ok||data?.ok!==true)return recognitionUnavailable();
+  const result=data.result||null;
+  const match=data.match===true&&!!result;
+  return json({ok:true,match,provider:"Shazam",result:match?result:null,
+    message:match?"Lagu ditemukan.":"Lagu belum ditemukan pada cuplikan ini."});
 }
-async function shazamScan(source,skip,every,limit,env,reason){
-  if(!env.PLATFORM_API_ORIGIN||!env.PLATFORM_API_TOKEN)
-    return json({error:"AudD Enterprise tidak tersedia dan server Shazam cadangan belum terhubung."},503);
-  let origin;try{const backendUrl=new URL(env.PLATFORM_API_ORIGIN);if(backendUrl.protocol!=="https:"||backendUrl.username||backendUrl.password)throw new Error("URL backend tidak aman");origin=backendUrl.origin;}catch{return json({error:"URL backend harus HTTPS dan valid."},500);}
+async function shazamScan(source,skip,every,limit,env){
+  if(!env.PLATFORM_API_ORIGIN||!env.PLATFORM_API_TOKEN)return recognitionUnavailable(503);
+  let origin;try{const backendUrl=new URL(env.PLATFORM_API_ORIGIN);if(backendUrl.protocol!=="https:"||backendUrl.username||backendUrl.password)throw new Error("URL backend tidak aman");origin=backendUrl.origin;}catch{return recognitionUnavailable(503);}
   let response;
   try{
     if(source.url){
@@ -6000,10 +5986,13 @@ async function shazamScan(source,skip,every,limit,env,reason){
         body:await source.file.arrayBuffer(),signal:AbortSignal.timeout(300000),cache:"no-store"
       });
     }
-  }catch{return json({error:"Shazam fallback tidak dapat menjangkau server ekstraksi."},502);}
+  }catch{return recognitionUnavailable();}
   const data=await response.json().catch(()=>({}));
-  if(!response.ok||!data.ok)return json({error:data.error||"Shazam fallback gagal memindai video."},response.status||502);
-  return json({...data,provider:"Shazam fallback",fallbackFrom:reason||"AudD Enterprise"});
+  if(!response.ok||data?.ok!==true)return recognitionUnavailable();
+  const tracks=Array.isArray(data.tracks)?data.tracks:[];
+  return json({ok:true,match:tracks.length>0,provider:"Shazam fallback",tracks,
+    scannedChunks:Math.max(0,Number(data.scannedChunks)||0),
+    message:tracks.length?"Pemindaian selesai.":"Belum ada lagu yang cocok pada segmen yang dipindai."});
 }
 async function recognizeMusic(request,env){
   if(musicRateLimited(request))return json({error:"Batas pencarian sementara tercapai. Coba lagi sekitar satu menit."},429);
@@ -6016,8 +6005,9 @@ async function recognizeMusic(request,env){
     const url=String(body?.url||"").trim(),startSeconds=Number(body?.startSeconds??0);
     if(!url||!Number.isFinite(startSeconds)||startSeconds<0||startSeconds>10800)
       return json({error:"Tautan video atau posisi cuplikan tidak valid."},400);
+    if(!isPlatformLink(url))return json({error:"Tautan video belum didukung. Gunakan tautan publik dari platform yang tersedia di ARYANZZ."},400);
     try{audioBlob=await platformMusicSample(url,startSeconds,env);audioName="aryanzz-video-sample.mp3";}
-    catch(error){return json({error:error?.message||"Gagal mengambil audio dari video."},503);}
+    catch{return recognitionUnavailable(503,"Cuplikan audio dari tautan belum dapat diambil. Coba lagi nanti atau pilih file audio.");}
   }else{
     let incoming;try{incoming=await request.formData();}catch{return json({error:"Form upload tidak valid."},400);}
     const file=incoming.get("file");
@@ -6036,9 +6026,9 @@ async function recognizeMusic(request,env){
   if(!env.AUDD_API_TOKEN){
     if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN)){
       try{return await shazamRecognize(audioBlob,env);}
-      catch(error){return json({error:"AudD belum dikonfigurasi. Shazam fallback gagal: "+String(error.message||error).slice(0,350)},502);}
+      catch{return recognitionUnavailable();}
     }
-    return json({error:"AudD belum memiliki kuota/token aktif dan backend Shazam fallback belum terpasang."},503);
+    return recognitionUnavailable(503);
   }
   const form=new FormData();
   form.append("api_token",env.AUDD_API_TOKEN);
@@ -6049,12 +6039,11 @@ async function recognizeMusic(request,env){
     const response=await fetch("https://api.audd.io/",{method:"POST",body:form,signal:AbortSignal.timeout(30000),cache:"no-store"});
     const data=await response.json().catch(()=>null);
     if(!response.ok||!data||data.status!=="success"){
-      const failure=auddFailure(data,"standard");
-      if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN)&&[900,901,902,903,904,905].includes(failure.providerErrorCode)){
-        try{return await shazamRecognize(audioBlob,env)||json(failure,502);}
-        catch(error){return json({error:"AudD menolak permintaan (kode "+failure.providerErrorCode+"). Shazam fallback juga gagal: "+String(error.message||error).slice(0,300),providerErrorCode:failure.providerErrorCode,retryable:false},502);}
+      if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN)&&auddCanFallback(data)){
+        try{return await shazamRecognize(audioBlob,env)||recognitionUnavailable();}
+        catch{return recognitionUnavailable();}
       }
-      return json(failure,502);
+      return recognitionUnavailable();
     }
     const result=Array.isArray(data.result)?data.result[0]:data.result;
     if(!result)return json({ok:true,match:false,message:"Lagu belum ditemukan. Coba bagian video lain yang musiknya terdengar lebih jelas."});
@@ -6069,7 +6058,7 @@ async function recognizeMusic(request,env){
       apple_music:result.apple_music||null,spotify:result.spotify||null
     }});
   }catch(error){
-    return json({error:error?.name==="TimeoutError"?"Pencarian lagu terlalu lama. Coba lagi.":"Tidak dapat menghubungi layanan pengenal lagu."},502);
+    return recognitionUnavailable(502,error?.name==="TimeoutError"?"Pencarian lagu terlalu lama. Coba lagi.":undefined);
   }
 }
 
@@ -6115,22 +6104,21 @@ async function recognizeMusicVideo(request,env){
   form.append("every",String(every));
   form.append("limit",String(limit));
   if(musicRateLimited(request))return json({error:"Batas pemindaian sementara tercapai. Coba lagi sekitar satu menit."},429);
-  if(!env.AUDD_API_TOKEN)return shazamScan(fallbackSource,skip,every,limit,env,"AudD Enterprise tidak dikonfigurasi");
+  if(!env.AUDD_API_TOKEN)return shazamScan(fallbackSource,skip,every,limit,env);
   let response;
   try{
     response=await fetch("https://enterprise.audd.io/",{
       method:"POST",body:form,signal:AbortSignal.timeout(240000),cache:"no-store"
     });
   }catch(error){
-    if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN))return shazamScan(fallbackSource,skip,every,limit,env,"AudD Enterprise tidak dapat dijangkau");
-    return json({error:error?.name==="TimeoutError"?"Pemindaian video terlalu lama. Coba interval lebih hemat atau video lebih pendek.":"Tidak dapat menghubungi layanan pemindaian AudD."},502);
+    if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN))return shazamScan(fallbackSource,skip,every,limit,env);
+    return recognitionUnavailable(502,error?.name==="TimeoutError"?"Pemindaian video terlalu lama. Coba interval lebih hemat atau video lebih pendek.":undefined);
   }
   const data=await response.json().catch(()=>null);
   if(!response.ok||!data||data.status!=="success"){
-    const failure=auddFailure(data,"enterprise");
-    if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN)&&[900,901,902,903,904,905].includes(failure.providerErrorCode))
-      return shazamScan(fallbackSource,skip,every,limit,env,"AudD Enterprise kode "+failure.providerErrorCode);
-    return json(failure,502);
+    if((env.PLATFORM_API_ORIGIN&&env.PLATFORM_API_TOKEN)&&auddCanFallback(data))
+      return shazamScan(fallbackSource,skip,every,limit,env);
+    return recognitionUnavailable();
   }
   const groups=Array.isArray(data.result)?data.result:[];
   const tracks=[];
