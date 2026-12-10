@@ -1,0 +1,76 @@
+name: Velora Cari Lanjut isolated preview
+on: [pull_request]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  carihalaman-coexistence:
+    if: github.head_ref == 'qa/velora-carihalaman-coexistence-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.carihalaman
+      VELORA_QA_ORDINARY_EXACT: 'true'
+      VELORA_QA_INLINE_FILTER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Download exact previously delivered Katalog 2.0.3 (artifact 16458996254)
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48650296664
+          name: velora-katalog3-coexistence-apk
+          path: prior-katalog
+      - name: Verify delivered APK identity and compile isolated Cari Lanjut preview
+        run: |
+          set -euo pipefail
+          echo '1df01b1a1ea21ec50de72765bbdce19b3fccf340576a5ac074fa2b3140b95972  prior-katalog/Velora-QA.apk' | sha256sum --check -
+          gradle -p integrations/aryanzz-music --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewCariHalaman=true
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          apksigner="$(dirname "$aapt")/apksigner"
+          "$aapt" dump badging prior-katalog/Velora-QA.apk > "$RUNNER_TEMP/prior-katalog-badging"
+          "$aapt" dump badging velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/carihalaman-badging"
+          grep -E "package: name='app[.]aryanzz[.]velora[.]preview[.]katalog3'.*versionName='2[.]0[.]3'" "$RUNNER_TEMP/prior-katalog-badging"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/carihalaman-badging"
+          grep -F "application-label:'Velora Preview Cari Lanjut'" "$RUNNER_TEMP/carihalaman-badging"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/carihalaman-badging"; then exit 1; fi
+          "$apksigner" verify --print-certs prior-katalog/Velora-QA.apk | grep -iF '938e47c5c4f3a0be96e4f3427c9c97f80e60a80d51f71f0f756b7472c41d6f9d'
+          "$apksigner" verify --print-certs velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify coexistence, Indonesian exact-title sanity, and distinct native Funkwhale second page
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g prior-katalog/Velora-QA.apk
+            && VELORA_OPEN_QA_CASE=japin-sigam python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+            && adb shell pm path app.aryanzz.velora.preview.katalog3 | grep '^package:'
+            && adb shell pm path "$VELORA_QA_PACKAGE" | grep '^package:'
+            && adb uninstall "$VELORA_QA_PACKAGE" | grep -x Success
+            && VELORA_OPEN_QA_CASE=funkwhale-page2 python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+            && adb shell pm path app.aryanzz.velora.preview.katalog3 | grep '^package:'
+            && adb shell pm path "$VELORA_QA_PACKAGE" | grep '^package:'
+      - name: Export only the tested signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: velora-carihalaman-coexistence-apk
+          path: velora-artifact/Velora-QA.apk
+          if-no-files-found: error
