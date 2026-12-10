@@ -16,6 +16,7 @@ jobs:
       VELORA_QA_PACKAGE: app.aryanzz.velora
       VELORA_QA_INLINE_FILTER: "true"
       VELORA_QA_ORDINARY_EXACT: "true"
+      VELORA_QA_EXACT_PLAYBACK_ONLY: "true"
       VELORA_OPEN_QA_CASE: cublak
     steps:
       - uses: actions/checkout@v4
