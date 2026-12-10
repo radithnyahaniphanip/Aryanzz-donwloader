@@ -81,7 +81,10 @@ try {
     await dialog.waitFor({state:"hidden"});
     assert.match(await composer.inputValue(),/^Jawab langsung di chat dengan satu objek JSON valid/);
   };
-  const send = () => activate(p.locator("#aryAiSend"));
+  const send = async () => {
+    await p.waitForFunction(() => !document.querySelector("#aryAiSend").disabled);
+    await activate(p.locator("#aryAiSend"));
+  };
   const apply = async (n,duration) => {
     await activate(terminal(n).getByRole("button",{name:"Pakai rencana di Animasi"}));
     await dialog.waitFor();
