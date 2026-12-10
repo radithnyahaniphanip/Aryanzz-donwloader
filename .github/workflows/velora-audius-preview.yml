@@ -1,0 +1,72 @@
+name: Velora Audius isolated preview
+on: [pull_request]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audius-coexistence:
+    if: github.head_ref == 'feat/velora-audius-coexistence-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 24
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.audius
+      VELORA_OPEN_QA_CASE: reviewed-audius
+      VELORA_QA_ORDINARY_EXACT: 'true'
+      VELORA_QA_INLINE_FILTER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Download the exact previously delivered Velora 2.0.238
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48548192164
+          name: velora-test-apk
+          path: velora-prior
+      - name: Build and verify both APK identities
+        run: |
+          set -euo pipefail
+          echo '2f4e15cf3b54010f47ec52a749fff45b7d3a1c9923ed0fdbfca5c6ae6f0d19c4  velora-prior/Velora-QA.apk' | sha256sum -c -
+          gradle -p integrations/aryanzz-music --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewAudius=true
+          mkdir -p velora-artifact
+          cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging velora-prior/Velora-QA.apk > "$RUNNER_TEMP/audius-prior-badging"
+          grep -F "package: name='app.aryanzz.velora.preview.next'" "$RUNNER_TEMP/audius-prior-badging"
+          grep -F "versionName='2.0.238'" "$RUNNER_TEMP/audius-prior-badging"
+          "$aapt" dump badging velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/audius-preview-badging"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/audius-preview-badging"
+          grep -F "application-label:'Velora Preview Audius'" "$RUNNER_TEMP/audius-preview-badging"
+          ! grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/audius-preview-badging" || exit 1
+          "$(dirname "$aapt")/apksigner" verify --print-certs velora-prior/Velora-QA.apk | grep -iF 'ff04432d378d7c0c9b36bb2fc432238741b239ccc1ecd6a141feff38e010af9d'
+          "$(dirname "$aapt")/apksigner" verify --print-certs velora-artifact/Velora-QA.apk | tee velora-artifact/SIGNER.txt
+          (cd velora-artifact && sha256sum Velora-QA.apk | tee SHA256SUMS)
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Keep both apps installed and play exact reviewed Audius recording
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g velora-prior/Velora-QA.apk
+            && python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+            && adb shell pm path app.aryanzz.velora.preview.next | grep '^package:'
+            && adb shell pm path "$VELORA_QA_PACKAGE" | grep '^package:'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velora-audius-coexistence-apk
+          path: velora-artifact/
+          if-no-files-found: error
