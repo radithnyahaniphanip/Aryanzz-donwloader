@@ -70,7 +70,10 @@ public class WikimediaSearchRankTest {
         put(next, 203, 43, "Higher ranked second batch track", true);
         put(next, 202, 42, "No reusable license", false);
         List<MusicTrack> firstTracks = WikimediaSource.parseTrackPages(response(first), "");
-        List<MusicTrack> nextTracks = WikimediaSource.parseTrackPages(response(next), "");
+        put(next, 205, 42, "Untrusted media host", true);
+        next.getJSONObject("205").getJSONArray("imageinfo").getJSONObject(0)
+                .put("url", "https://example.invalid/wikipedia/commons/foreign.ogg");
+        List<MusicTrack> nextTracks = WikimediaSource.parseNextTrackPages(response(next));
         assertEquals(1, firstTracks.size());
         assertEquals(2, nextTracks.size());
         assertEquals("commons-203", nextTracks.get(0).id);
