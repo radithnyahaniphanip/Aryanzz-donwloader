@@ -187,6 +187,7 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
+    private final Set<String> veloraWikimediaPlaybackQueue = new HashSet<>();
     private final Set<String> offlineDownloadsInProgress = new HashSet<>();
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
@@ -4677,13 +4678,21 @@ public final class MainActivity extends ComponentActivity {
         }
         if (!selectedTrackIncluded) playQueue.add(0, track);
 
+        boolean pinSource = BuildConfig.VELORA_STANDALONE && "search".equals(page)
+                && VeloraSearchSource.isWikimedia(searchScope)
+                && VeloraSearchSource.accepts(track.source, track.license);
+        veloraWikimediaPlaybackQueue.clear();
         List<MediaItem> mediaItems = new ArrayList<>();
         int selected = 0;
         for (int i = 0; i < playQueue.size(); i++) {
             MusicTrack item = playQueue.get(i);
+            if (pinSource) {
+                if (!VeloraSearchSource.accepts(item.source, item.license)) continue;
+                veloraWikimediaPlaybackQueue.add(item.key());
+            }
             trackIndex.put(item.key(), item);
             mediaItems.add(item.toMediaItem());
-            if (item.key().equals(track.key())) selected = i;
+            if (item.key().equals(track.key())) selected = mediaItems.size() - 1;
         }
         currentTrack = track;
         Uri playbackUri = Uri.parse(track.playableUrl());
@@ -4704,6 +4713,10 @@ public final class MainActivity extends ComponentActivity {
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
+        if (veloraWikimediaPlaybackQueue.contains(failedMediaId)) {
+            toast("Audio dari Wikimedia Commons belum bisa diputar. Sumber tidak diubah.");
+            return;
+        }
 
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
         toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
@@ -4753,7 +4766,8 @@ public final class MainActivity extends ComponentActivity {
             main.post(() -> {
                 if (activityDestroyed || isFinishing() || isDestroyed()
                         || controller == null || controller.getCurrentMediaItem() == null
-                        || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)) return;
+                        || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)
+                        || veloraWikimediaPlaybackQueue.contains(failedMediaId)) return;
                 if (fallback == null) {
                     toast("Versi yang bisa diputar belum tersedia. Auralys tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
                     showTrackSourceInfo(failedTrack);
