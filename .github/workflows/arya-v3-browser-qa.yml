@@ -1,0 +1,46 @@
+name: ARYANZZ Studio V3 — mobile Chrome and real media downloads
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+    paths:
+      - 'public/index.html'
+      - 'public/arya-v3-studio.css'
+      - 'public/workspace-tools.css'
+      - 'public/workspace-tools.js'
+      - 'public/theme-studio.js'
+      - 'public/sw.js'
+      - 'public/workspace-manifest.json'
+      - 'public/manifest.webmanifest'
+      - 'public/downloader.js'
+      - 'public/v674.js'
+      - 'src/index.js'
+      - 'tests/arya-v3-studio-smoke.mjs'
+      - 'tests/arya-home-links-media-downloads-browser.mjs'
+      - '.github/workflows/arya-v3-browser-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  studio-v3-chrome:
+    if: github.head_ref == 'feat/aryanzz-avesa-tools-catalog-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned Playwright Chromium
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.62.1
+          npx playwright install --with-deps chromium
+      - name: Check Studio V3 design, PWA cache, themes and homepage destinations
+        run: node tests/arya-v3-studio-smoke.mjs
+      - name: Test live mobile Chrome UI, every homepage link and real MP4/MP3 files
+        env:
+          ARYANZZ_PREVIEW_URL: https://feat-aryanzz-avesa-tools-catalog-20261210-aryanzz-donwloader.aryanz.workers.dev
+        run: node tests/arya-home-links-media-downloads-browser.mjs
