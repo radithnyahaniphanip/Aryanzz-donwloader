@@ -10,6 +10,7 @@ public final class VeloraSearchEditionTest {
 
     @Test public void djNeedsExactCoreAndAnEvidenceBackedVersion() {
         assertTrue(score("DJ Teh Hijau", "Teh Hijau", "Tulus") < 0);
+        assertTrue(score("DJ\u00a0Teh Hijau", "Teh Hijau (DJ Remix)", "Artis") >= 0);
         assertTrue(score("DJ Teh Hijau", "Teh Hijau", "DJ Stage Name") < 0);
         assertTrue(score("DJ Teh Hijau", "Teh Hijau (DJ Remix)", "Tulus") >= 0);
         assertTrue(score("DJ Teh Hijau", "Teh Hijau", "Tulus (remixed by DJ Fixture)") >= 0);

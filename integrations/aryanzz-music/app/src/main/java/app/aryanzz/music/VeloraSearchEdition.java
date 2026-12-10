@@ -11,11 +11,11 @@ final class VeloraSearchEdition {
     private static final Pattern STYLE_TOKEN = Pattern.compile("(?:^| )(" + STYLE + ")(?: |$)");
     private static final Pattern STRONG_TOKEN = Pattern.compile("(?:^| )(?:" + STRONG + "|dj mix|dj edit|dj set)(?: |$)");
     private static final Pattern NEGATED = Pattern.compile("(?:^| )(?:not(?: a)?|no|non|bukan|tanpa) (?:dj|remix|mix)(?: |$)");
-    private static final Pattern RAW_DJ_PREFIX = Pattern.compile("(?iuU)^dj\\s+");
-    private static final Pattern RAW_DJ_SUFFIX = Pattern.compile("(?iuU)\\s+dj$");
+    private static final Pattern RAW_DJ_PREFIX = Pattern.compile("^dj[\\s\\p{Z}]+", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RAW_DJ_SUFFIX = Pattern.compile("[\\s\\p{Z}]+dj$", Pattern.CASE_INSENSITIVE);
     private static final Pattern TRAILING_CREDIT = Pattern.compile("^(.*?)\\s*(?:[\\[(]([^\\[\\]()]+)[\\])]|\\s+[-–—:]\\s+(.+))$");
     private static final Pattern BARE_EDITION_SUFFIX = Pattern.compile("^(.*?) (?:" + STRONG + "|dj mix|dj edit|dj set)$");
-    private static final Pattern BARE_ORIGINAL_SUFFIX = Pattern.compile("^(.*?) (?:versi asli|versi original|original version|original mix|asli)$");
+    private static final Pattern BARE_ORIGINAL_SUFFIX = Pattern.compile("^(.*?) (?:versi asli|versi original|original version|original mix|original|asli)$");
     private static final Pattern ARTIST_EDITION = Pattern.compile(
             "(?:^| )(?:remixed by|remix by|di remix oleh|remix oleh|diremix oleh|rework by|dj mix by|dj edit by)(?: |$)");
 
@@ -50,12 +50,12 @@ final class VeloraSearchEdition {
     }
 
     static Search parse(String value) {
-        String raw = value == null ? "" : value.replaceAll("(?U)^\\s+|\\s+$", "");
+        String raw = value == null ? "" : value.replaceAll("^[\\s\\p{Z}]+|[\\s\\p{Z}]+$", "");
         String title = norm(raw);
         if (raw.length() > 1 && (raw.startsWith("\"") && raw.endsWith("\"")
                 || raw.startsWith("“") && raw.endsWith("”"))) return new Search(title, "", PLAIN, false, "");
         if (MusicSearchRelevance.isBroadRemixQuery(title)) return new Search("", requestedStyle(title), DJ, true, "");
-        String[] pair = raw.split("(?U)\\s+[-–—]\\s+", 2);
+        String[] pair = raw.split("[\\s\\p{Z}]+[-–—][\\s\\p{Z}]+", 2);
         if (pair.length == 2 && RAW_DJ_PREFIX.matcher(pair[0]).find()) {
             return new Search(norm(pair[1]), "", DJ, false, norm(pair[0]));
         }
