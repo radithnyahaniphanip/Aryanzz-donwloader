@@ -30,7 +30,14 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: node tests/shiro-animation-browser.mjs
       - run: node tests/shiro-animation-terminal-browser.mjs
-      - run: ffprobe -version && google-chrome --version
+      - name: Install FFmpeg and verify branded Chrome
+        run: |
+          if ! command -v ffprobe >/dev/null || ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffprobe -version
+          google-chrome --version
       - run: node tests/shiro-animation-full-touch-browser.mjs
         env:
           SHIRO_CHROME_CHANNEL: chrome
