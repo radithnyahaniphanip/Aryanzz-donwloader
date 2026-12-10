@@ -15,8 +15,10 @@ import xml.etree.ElementTree as ET
 APP = os.environ.get("VELORA_QA_PACKAGE", "app.aryanzz.velora.preview")
 ACTIVITY = APP + "/app.aryanzz.music.MainActivity"
 ARTIST = "Velora QA fixture"
-REMIX = "Tabola Bale Remix · Synthetic QA tone"
-ORIGINAL = "Tabola Bale · Synthetic QA tone"
+# These app-private WAVs deliberately share the same title core. Only the
+# edition marker differs, so exclusion of the original is non-vacuous.
+REMIX = "Tabola Bale (DJ Mix)"
+ORIGINAL = "Tabola Bale (Original Version)"
 INDO = "Indonesian Pop · Synthetic QA tone"
 WRONG = "De-Pop-Jeuwre · Synthetic QA tone"
 KPOP = "K-Pop Night · Synthetic QA tone"
@@ -133,12 +135,56 @@ def check_playing():
         time.sleep(.5)
     raise AssertionError("Remix had no advancing app MediaSession playback")
 
+def submit_compact_query(value):
+    query, tree = find(lambda n: n.get("class") == "android.widget.EditText", "compact Search input")
+    assert not any(n.get("content-desc") == "Buka filter genre dan remix" for n in tree.iter("node")), \
+        "Compact Search must not reintroduce the removed drawer"
+    tap(query)
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true",
+         "focused compact Search input")
+    adb("shell", "input", "text", value.replace(" ", "%s"))
+    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == value,
+         "typed " + value)
+    tap(by("content-desc", "Jalankan pencarian musik")[0])
+
 adb("install", "-r", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
 adb("shell", "am", "force-stop", APP)
 adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml.bak")
 seed()
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 tap(by("content-desc", "Cari")[0])
+if os.environ.get("VELORA_QA_COMPACT_NO_FILTER") == "true":
+    submit_compact_query("DJ Tabola Bale")
+    result, list_view = by("content-desc", "Lagu: " + REMIX + " · Artis: " + ARTIST)
+    assert_no_title(list_view, ORIGINAL)
+    adb("logcat", "-c")
+    tap(result)
+    check_playing()
+    print("PASS compact Search plays the exact DJ fixture without its original or an obsolete drawer", flush=True)
+    # Remove the synthetic WAV. The exact titles below do not have authorized
+    # native audio in this test and must not render an unplayable title or link.
+    assert b"Success" in adb("shell", "pm", "clear", APP)
+    empty_messages = (
+        "Belum ada audio versi DJ yang bisa diputar.",
+        "Tidak ada rekaman yang cocok dan bisa diputar dari sumber Velora saat ini.",
+        "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.",
+    )
+    for typed, title in (("Tabola Bale", "Tabola Bale"),
+                         ("DJ Papa Tabola Bale", "Tabola Bale"),
+                         ("Teh Hijau", "Teh Hijau")):
+        adb("shell", "am", "force-stop", APP)
+        adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+        tap(by("content-desc", "Cari")[0])
+        submit_compact_query(typed)
+        _, tree = find(lambda n: n.get("text", "") in empty_messages,
+                       "settled no-audio state for " + typed, timeout=90)
+        labels = [n.get("content-desc", "") for n in tree.iter("node")]
+        assert not any(x.startswith("Rujukan:") for x in labels), "Metadata-only row leaked into Cari"
+        assert not any(x == "Lagu: " + title or x.startswith("Lagu: " + title + " ·")
+                       for x in labels), "Unverified exact title got an audio row"
+        assert media_sample()[0] not in ("PLAYING(3)", "3"), "Search started audio on its own"
+        print("PASS unavailable exact title has no playable or reference row:", typed, flush=True)
+    raise SystemExit(0)
 tap(by("content-desc", "Buka filter genre dan remix")[0])
 tap(by("text", "Pop Indonesia")[0])
 tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])

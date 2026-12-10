@@ -37,9 +37,8 @@ public final class FunkwhaleSource {
         int safeLimit = Math.max(1, Math.min(limit, 25));
         Exception lastError = null;
 
-        // v1 remains the stable route on deployed instances; v2 is the fallback
-        // for instances that have migrated their public catalogue API.
-        for (String version : new String[]{"v1", "v2"}) {
+        // The configured host serves v2; keep v1 for older compatible deployments.
+        for (String version : new String[]{"v2", "v1"}) {
             try {
                 String address = PUBLIC_INSTANCE + "/api/" + version + "/tracks/?q="
                         + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
@@ -85,6 +84,11 @@ public final class FunkwhaleSource {
         if (item.has("is_playable") && !item.optBoolean("is_playable", false)) return null;
 
         String artist = artistName(item);
+        if (BuildConfig.VELORA_STANDALONE) {
+            // A pod may return credits as username@open.audio, not as an email address.
+            // Keep the artist credit while not exposing the federation suffix in search.
+            artist = artist.replaceFirst("(?i)^([a-z0-9_.-]+)@open[.]audio$", "$1");
+        }
         JSONObject album = item.optJSONObject("album");
         String albumName = album == null ? "" : album.optString("title", "");
         String artwork = "";
@@ -108,13 +112,23 @@ public final class FunkwhaleSource {
         long durationMs = durationSeconds > 0.0
                 ? Math.max(0L, (long) (durationSeconds * 1000.0)) : 0L;
         String license = item.optString("license", "");
+        JSONObject trackLicense = item.optJSONObject("license");
+        String explicitTrackLicense = OpenverseMusicContract.funkwhaleTrackLicenseUrl(trackLicense == null
+                ? license : firstNonEmpty(trackLicense.optString("url", ""),
+                        trackLicense.optString("reference", ""), trackLicense.optString("id", "")));
+        if (BuildConfig.VELORA_STANDALONE && (explicitTrackLicense.isEmpty()
+                || !"music".equalsIgnoreCase(item.optString("content_category", "")))) return null;
         if (license.isEmpty() && album != null) license = album.optString("license", "");
         String sourceUrl = PUBLIC_INSTANCE + "/library/tracks/" + id;
 
         return new MusicTrack(
                 "open-audio-" + id, title, artist, albumName, artwork, streamUrl,
                 "funkwhale", sourceUrl, durationMs, false,
-                "Funkwhale · open.audio", license, "", "Funkwhale public instance: " + PUBLIC_INSTANCE
+                "Funkwhale · open.audio",
+                explicitTrackLicense.isEmpty() ? license : "Creative Commons",
+                explicitTrackLicense,
+                explicitTrackLicense.isEmpty() ? "Funkwhale public instance: " + PUBLIC_INSTANCE
+                        : title + " · " + artist + " · Funkwhale · " + explicitTrackLicense
         );
     }
 

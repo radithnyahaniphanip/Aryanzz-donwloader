@@ -1800,9 +1800,6 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
-        List<VeloraTitleDirectory.Reference> references = compactSearch && !searchLoading
-                && !searchDiscoveryMode && !serviceLink
-                ? veloraEditionReferences(searchQuery, edition) : Collections.emptyList();
         if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
             addVeloraSearchProgress(view, query, searchGeneration);
@@ -1816,8 +1813,7 @@ public final class MainActivity extends ComponentActivity {
                 message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
                         openCatalogOnly, veloraSourceFailed);
                 if (edition.needsDj() && !serviceLink) {
-                    message = references.isEmpty() ? "Belum ditemukan versi DJ."
-                            : "Belum ada audio versi DJ yang bisa diputar.";
+                    message = "Belum ada audio versi DJ yang bisa diputar.";
                 }
                 if (singleSource) message = veloraSourceFailed
                         ? selectedSource.name + " sedang tidak tersedia. Coba lagi nanti."
@@ -1829,62 +1825,7 @@ public final class MainActivity extends ComponentActivity {
             }
             view.addView(emptyCard(message));
         }
-        addVeloraReferenceResults(view, references, localMatches, displayResults);
         return view;
-    }
-
-    private List<VeloraTitleDirectory.Reference> veloraEditionReferences(String query,
-                                                                         VeloraSearchEdition.Search edition) {
-        List<VeloraTitleDirectory.Reference> references = new ArrayList<>();
-        for (VeloraTitleDirectory.Reference ref : VeloraTitleDirectory.search(query)) {
-            if (VeloraSearchEdition.acceptsReference(edition, query, ref.title, ref.artist, ref.version)) {
-                references.add(ref);
-            }
-        }
-        return references;
-    }
-
-    private void addVeloraReferenceResults(LinearLayout target, List<VeloraTitleDirectory.Reference> references,
-                                           List<MusicTrack> local, List<MusicTrack> online) {
-        if (references.isEmpty()) return;
-        boolean heading = false;
-        for (VeloraTitleDirectory.Reference entry : references) {
-            if (findSameVeloraReference(entry, local) || findSameVeloraReference(entry, online)) continue;
-            if (!heading) {
-                addSection(target, "Ditemukan · belum bisa diputar", "", null);
-                heading = true;
-            }
-            // Metadata is not a MusicTrack: no download, queue action, playback or external navigation.
-            LinearLayout item = column();
-            item.setBackground(outlined(PANEL, LINE, 15));
-            item.setPadding(dp(11), dp(8), dp(11), dp(8));
-            TextView name = text(entry.title, 13, TEXT, true);
-            name.setMaxLines(1);
-            item.addView(name);
-            boolean repeatedVersion = entry.version == null || (" " + MusicSearchRelevance.normalize(entry.artist) + " ")
-                    .contains(" " + MusicSearchRelevance.normalize(entry.version) + " ");
-            String credit = entry.artist + (repeatedVersion ? "" : " · " + entry.version);
-            TextView byline = text(credit, 11, MUTED, false);
-            byline.setMaxLines(3);
-            item.addView(byline);
-            item.setContentDescription("Rujukan: " + entry.title + " · " + credit + " · Belum bisa diputar");
-            item.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
-            name.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            byline.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
-            size.setMargins(0, dp(4), 0, dp(6));
-            target.addView(item, size);
-        }
-    }
-
-    private boolean findSameVeloraReference(VeloraTitleDirectory.Reference reference, List<MusicTrack> tracks) {
-        String artist = MusicSearchRelevance.normalize(reference.artist);
-        String title = MusicSearchRelevance.normalize(reference.title);
-        for (MusicTrack track : tracks) {
-            if (title.equals(MusicSearchRelevance.normalize(track.title))
-                    && artist.equals(MusicSearchRelevance.normalize(track.artist))) return true;
-        }
-        return false;
     }
 
     private void addVeloraOnlineBrowse(LinearLayout target) {
@@ -4663,8 +4604,7 @@ public final class MainActivity extends ComponentActivity {
         if (!isNativePlayableTrack(track) || !OpenverseMusicContract.isOpenCatalogSource(track.source)
                 || track.license.isEmpty() || track.attribution.isEmpty()
                 || !track.sourceUrl.startsWith("https://")) return false;
-        String license = track.licenseUrl.toLowerCase(Locale.ROOT).replaceFirst("^http://", "https://");
-        if (!license.matches("https://creativecommons[.]org/(?:licenses/(?:by|by-sa)/[1-4][.]0|publicdomain/(?:zero|mark)/1[.]0)(?:/.*)?")) return false;
+        if (OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()) return false;
         Uri audio = Uri.parse(track.playableUrl());
         String host = audio.getHost();
         String path = audio.getPath() == null ? "" : audio.getPath().toLowerCase(Locale.ROOT);
@@ -4701,6 +4641,8 @@ public final class MainActivity extends ComponentActivity {
         if (VeloraIncompetech.SOURCE.equals(source)) {
             return BuildConfig.VELORA_STANDALONE && VeloraIncompetech.match(track) != null;
         }
+        if (BuildConfig.VELORA_STANDALONE && "audius".equals(source)
+                && OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()) return false;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
                 || "url".equals(source) || "audius".equals(source) || "funkwhale".equals(source)
                 || "jamendo".equals(source) || "ccmixter".equals(source)
@@ -5041,10 +4983,7 @@ public final class MainActivity extends ComponentActivity {
         if (query == null || query.trim().isEmpty()) return;
         cancelSearchTasks();
         clearVeloraOnlineBrowse();
-        if (BuildConfig.VELORA_STANDALONE) {
-            searchScope = "all";
-            openverseSourceFilter = "";
-        }
+        // A new query must honor the chosen device/online/provider scope.
         final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
         searchDiscoveryMode = discoveryMode || foundPreset;
         selectedCollectionTitle = "";
@@ -5099,6 +5038,11 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         if (BuildConfig.VELORA_STANDALONE && !isServiceLink) {
+            if (selectedSource != null) {
+                submitVeloraPlayableSource(requestId, normalizedQuery, searchDiscoveryMode,
+                        completedSources, 1, () -> VeloraSearchSource.search(selectedSource.id, providerQuery));
+                return;
+            }
             searchVeloraPlayableSources(requestId, normalizedQuery, providerQuery, discoveryMode,
                     openRecording, VeloraIncompetech.exactTitle(normalizedQuery), completedSources);
             return;
@@ -5204,13 +5148,23 @@ public final class MainActivity extends ComponentActivity {
     private void searchVeloraPlayableSources(int requestId, String query, String providerQuery,
                                              boolean discoveryMode, VeloraOpenRecording exact,
                                              VeloraIncompetech exactCreator, int[] completed) {
-        final int expected = 3 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0);
+        final boolean jamendoConfigured = JamendoSource.isConfigured();
+        final int expected = 6 + (jamendoConfigured ? 1 : 0)
+                + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchInternetArchive(providerQuery));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchWikimedia(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchCcMixter(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchFunkwhale(providerQuery));
+        submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchAudius(providerQuery));
+        if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchJamendo(providerQuery));
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);
         if (exactCreator != null) submitVeloraPlayableSource(requestId, query, false, completed, expected, exactCreator::load);
     }

@@ -57,7 +57,7 @@ public final class ProviderPlaybackRegistry {
         }
 
         public boolean supportsManualLicensedSearch() {
-            return supportsNativeAudio() && ("wikimedia_commons".equals(id) || "openverse".equals(id));
+            return supportsNativeAudio() && OpenverseMusicContract.isOpenCatalogSource(id);
         }
 
         public boolean isMetadataReference() {
