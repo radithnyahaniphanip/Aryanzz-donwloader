@@ -2286,6 +2286,40 @@ function socialNetworkPlan(selected=0){
     return {...data,videoId:data.videoId||match};
   }
   // YouTube MP4 is offered only from verified provider streams; no separate server-side MP4 panel is exposed.
+  async function verifyTikTokDownloads(formats){
+    const seen=new Set(), groups=new Map();
+    for(const item of formats){
+      if(!["video","audio"].includes(item?.mode)||!item.downloadUrl)continue;
+      const target=safeUrl(item.downloadUrl);
+      if(!target||target.origin!==location.origin||target.pathname!=="/api/social-file"||target.username||target.password)continue;
+      target.searchParams.delete("preview");target.searchParams.delete("expected");
+      target.searchParams.set("probe","1");
+      const identity=target.searchParams.get("url")||target.href;
+      const seenKey=item.mode+"|"+identity;
+      if(seen.has(seenKey))continue;
+      seen.add(seenKey);
+      const group=item.mode==="audio"?"audio":"video:"+String(Number(item.height)||0);
+      if(!groups.has(group))groups.set(group,[]);
+      groups.get(group).push({item,target});
+    }
+    // One candidate per source quality (and one audio) first. Duplicates must
+    // not starve the other qualities or multiply requests for the same URL.
+    const buckets=[...groups.values()], queue=[];
+    for(let index=0;queue.length<6&&buckets.some(bucket=>bucket[index]);index++){
+      for(const bucket of buckets){if(bucket[index]&&queue.length<6)queue.push(bucket[index]);}
+    }
+    const checked=await Promise.all(queue.map(async ({item,target})=>{
+      try{
+        const response=await fetch(target.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(6500)});
+        const proof=await response.json().catch(()=>null);
+        if(!response.ok||proof?.valid!==true||proof.signature!=="valid"||
+           !String(proof.mimeType||"").startsWith(item.mode+"/"))return null;
+        return {...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext};
+      }catch{return null;}
+    }));
+    return checked.filter(Boolean);
+  }
+
   async function checkLink(url, button, options={}) {
     const fast=options.deep!==true;
     stopYouTubeLiveMonitor();
@@ -2539,6 +2573,18 @@ function socialNetworkPlan(selected=0){
           if(!info.error)info.error="Pemeriksaan cepat dan lengkap belum mendapatkan stream publik. "+String(error?.message||error).slice(0,140);
         }
         if(runId!==analysisRunId)return;
+      }
+      const checkedTikTokPage=isTikTokPlatform?safeUrl(info.canonicalUrl||url.href):null;
+      const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
+        ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
+        ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&
+        Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="video"||item?.mode==="audio")){
+        intro.textContent="Memeriksa file TikTok…";
+        const formats=await verifyTikTokDownloads(info.formats);
+        if(runId!==analysisRunId)return;
+        const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
+        info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
       }
       const hasVideoFormat=(info.formats||[]).some(item=>item?.mode==="video"||item?.type==="video"||/^video\//i.test(String(item?.mimeType||item?.mime_type||""))||["mp4","m4v","webm","mov","avi","3gp"].includes(String(item?.ext||"").toLowerCase()));
       // Threads posts may contain a video and a photo carousel in the same post.
@@ -2891,7 +2937,7 @@ function socialNetworkPlan(selected=0){
         wrap.style.setProperty("--ary-tiktok-width",Math.max(1,Math.min(420,window.innerWidth-48,window.innerHeight*.74*embedRatio))+"px");
         frame.allowFullscreen=true;
         frame.style.cssText="display:block;width:100%;height:100%;min-height:0;margin:0 auto;border:0;border-radius:14px;background:#000;aspect-ratio:"+embedAspect;
-        const status=make("small","muted","Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
+        const status=make("small","muted",info.downloadProbeChecked?"Pratinjau resmi TikTok.":"Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
         const onPlayerMessage=event=>{
           if(event.origin!=="https://www.tiktok.com"||event.source!==frame.contentWindow)return;
           const message=event.data;
@@ -2908,7 +2954,7 @@ function socialNetworkPlan(selected=0){
         };
         window.addEventListener("message",onPlayerMessage);
         wrap.append(frame);
-        const note=make("p","ary-player-note",photoEmbed?"Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
+        const note=make("p","ary-player-note",photoEmbed?"Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.":info.downloadProbeChecked?"File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
         const source=make("a","tag",photoEmbed?"Buka postingan di TikTok ↗":"Buka video di TikTok ↗");
         source.href=photoEmbed?photoSource:"https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
         source.target="_blank";source.rel="noopener noreferrer";
