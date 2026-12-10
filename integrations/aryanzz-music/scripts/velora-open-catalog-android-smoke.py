@@ -352,19 +352,21 @@ if FIRST_RUN:
     assert not any((n.get("text") or "").startswith("Memeriksa sumber audio") for n in tree.iter("node"))
     print("PASS clean-install Home routes to native Cari with one inline Filter and no placeholder stack", flush=True)
 else:
-    tap(query)
-    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
-    typed = QUERY.replace(" ", "%s")
-    adb("shell", "input", "text", shlex.quote(typed) if CASE.startswith("link-") else typed)
-    find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
-         "exact typed recording title or curated alias")
+    def type_query():
+        tap(query)
+        find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
+        typed = QUERY.replace(" ", "%s")
+        adb("shell", "input", "text", shlex.quote(typed) if CASE.startswith("link-") else typed)
+        find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
+             "exact typed recording title or curated alias")
+
     if CASE == "japin-sigam":
-        # Fresh install, no previous lookup/cache. Disconnected Cari must not
-        # mistake provider metadata for a playable track or start a redirect.
+        # Go offline before typing because editing can trigger debounced search.
         try:
             adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
             adb("shell", "svc", "wifi", "disable")
             adb("shell", "svc", "data", "disable")
+            type_query()
             tap(by("content-desc", "Jalankan pencarian musik")[0])
             _, offline = find(lambda n: n.get("text") in (
                 "Sebagian sumber audio tidak merespons atau tidak tersedia. Belum ada hasil yang bisa diputar.",
@@ -378,6 +380,8 @@ else:
             adb("shell", "svc", "data", "enable")
         time.sleep(5)
         print("PASS offline exact Cari has neither an audio row nor a reference", flush=True)
+    else:
+        type_query()
     tap(by("content-desc", "Jalankan pencarian musik")[0])
 if MANUAL_LABEL:
     print("Verified explicit " + MANUAL_LABEL + " choice in native Cari", flush=True)
