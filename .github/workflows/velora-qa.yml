@@ -169,8 +169,12 @@ jobs:
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        catalog: [roman-song-ccmixter, gregaras-funkwhale]
     env:
-      VELORA_OPEN_QA_CASE: roman-song-ccmixter
+      VELORA_OPEN_QA_CASE: ${{ matrix.catalog }}
       VELORA_QA_ORDINARY_EXACT: 'true'
       VELORA_QA_INLINE_FILTER: 'true'
     steps:
@@ -183,7 +187,7 @@ jobs:
         run: |
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Search exact authorized ccMixter recording and play it in Velora
+      - name: Search exact authorized recording and play it in Velora
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
