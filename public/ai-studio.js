@@ -452,7 +452,7 @@ function updateCost(){
  const vision=photoAttachment?.kind==="images";
  const file=!!window.ARYANZZFileWorkspace?.current?.();
  const motionIntent=(mode.value==="chat"||mode.value==="video")&&!localMedia&&!photoAttachment&&!file&&window.ARYANZZShiroMotionBridge?.localPromptIntent?.(text);
- if(motionIntent&&(mode.value==="chat"||motionIntent.supported)){
+ if(motionIntent&&(mode.value==="chat"||motionIntent.supported||motionIntent.durationInvalid)){
   $("aryAiCost").textContent=motionIntent.supported?"0 Credits · animasi lokal":"Animasi lokal · periksa detail";
   $("aryAiSend").title=motionIntent.supported?"Buat animasi di perangkat":"Periksa permintaan animasi";
   return;
@@ -1333,9 +1333,10 @@ async function send(explicit=false){
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  if(sceneDraft&&(initialView!==viewVersion||!motionBridge.matches(text)||prompt.value.trim()!==text))return;
  const motionIntent=!sceneDraft&&(mode.value==="chat"||mode.value==="video")&&!attachment&&!file&&!localMedia&&motionBridge?.localPromptIntent?.(text);
- if(motionIntent&&(mode.value==="chat"||motionIntent.supported)){
+ if(motionIntent&&(mode.value==="chat"||motionIntent.supported||motionIntent.durationInvalid)){
   if(!explicit||initialView!==viewVersion||prompt.value.trim()!==text)return;
   if(!motionIntent.supported){
+   if(motionIntent.durationInvalid){note("Draf belum dikirim. Animasi lokal bisa 2–60 detik per file. Buat beberapa klip untuk durasi lebih panjang.",true);return;}
    note("Draf belum dikirim dan Credits tidak dipotong. Animasi lokal hanya memakai bentuk sederhana, 16:9, dan tanpa suara. Untuk karakter, rasio lain, atau audio, buka menu Video dan cek kemampuan serta biayanya sebelum kirim.",true);
    return;
   }

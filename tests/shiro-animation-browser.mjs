@@ -39,7 +39,7 @@ try {
   assert.ok(bbox.width < 393 && bbox.x >= 0 && bbox.width + bbox.x <= 393);
   assert.equal(await p.locator("#aryAiComposerPlusMenu").isVisible(), false);
   const idea = d.getByRole("textbox", { name: "Ide animasi" });
-  const select = d.locator("select");
+  const select = d.locator("#shiroMotionMode");
   const timeline = d.getByRole("slider");
   const body = d.locator("canvas");
   const draw = d.getByRole("button", { name: "Buat pratinjau" });
