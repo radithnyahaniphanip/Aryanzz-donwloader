@@ -76,6 +76,12 @@ public final class VeloraLocalRadioInstrumentation extends Instrumentation {
             click("Batal", false);
             onUi(() -> { ensure(player.getMediaItemCount() == 3, "Cancel changed the queue"); return null; });
             openRadio();
+            onUi(() -> {
+                activity.startService(new Intent(activity, MusicPlaybackService.class)
+                        .setAction(MusicPlaybackService.ACTION_SET_SLEEP_TIMER)
+                        .putExtra(MusicPlaybackService.EXTRA_SLEEP_TIMER_END_OF_TRACK, true));
+                return null;
+            });
             click("Mulai radio lokal", false);
             await(() -> onUi(() -> {
                 if (player.getMediaItemCount() != 4) return null;
@@ -93,9 +99,13 @@ public final class VeloraLocalRadioInstrumentation extends Instrumentation {
             onUi(() -> {
                 player.setRepeatMode(Player.REPEAT_MODE_OFF);
                 player.play();
-                player.seekToNextMediaItem();
+                player.seekTo(5_250);
                 return null;
             });
+            long timedAt = await(() -> onUi(() -> !player.getPlayWhenReady()
+                            && seed.key().equals(currentId(player)) && player.getCurrentPosition() >= 6_000
+                            ? player.getCurrentPosition() : null), 7_000, "Already-armed sleep timer stops on the original seed");
+            onUi(() -> { player.play(); return null; });
             long localPosition = advancing(player, same.key());
             onUi(() -> { player.seekToNextMediaItem(); return null; });
             long offlinePosition = advancing(player, offline.key());
@@ -115,6 +125,7 @@ public final class VeloraLocalRadioInstrumentation extends Instrumentation {
             onUi(() -> { ensure(player.getMediaItemCount() == 1, "Empty radio changed queue"); return null; });
             report.putString("stream", "PASS local radio kept paused seed at 1500 ms and real finite local/offline/history"
                     + " WAVs played at " + localPosition + "/" + offlinePosition + "/" + historyPosition
+                    + " ms; sleep timer preserved at " + timedAt
                     + " ms; cancellation and empty state preserved the queue\n");
             finish(Activity.RESULT_OK, report);
         } catch (Throwable failure) {
