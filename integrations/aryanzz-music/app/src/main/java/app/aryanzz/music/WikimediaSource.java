@@ -87,11 +87,15 @@ public final class WikimediaSource {
     }
 
     static List<MusicTrack> findByPageId(long pageId, String expectedSha1) throws Exception {
+        return findByPageId(pageId, expectedSha1, true);
+    }
+
+    static List<MusicTrack> findByPageId(long pageId, String expectedSha1, boolean followRedirects) throws Exception {
         if (pageId <= 0) return new ArrayList<>();
         if (!awaitRequestSlot()) throw new java.io.IOException("Wikimedia Commons open-catalog request is rate-limited.");
         return parseTrackPages(get(API_ENDPOINT + "?action=query&format=json&origin=*"
                 + "&pageids=" + pageId + "&prop=imageinfo&iiprop=url%7Cextmetadata"
-                + (expectedSha1.isEmpty() ? "" : "%7Csha1")), expectedSha1);
+                + (expectedSha1.isEmpty() ? "" : "%7Csha1"), followRedirects), expectedSha1);
     }
 
     private static List<MusicTrack> parseTrackPages(String body) throws Exception {
@@ -253,11 +257,15 @@ public final class WikimediaSource {
     }
 
     private static String get(String address) throws Exception {
+        return get(address, true);
+    }
+
+    private static String get(String address, boolean followRedirects) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
         connection.setReadTimeout(READ_TIMEOUT_MS);
-        connection.setInstanceFollowRedirects(true);
+        connection.setInstanceFollowRedirects(followRedirects);
         connection.setRequestProperty("Accept", "application/json");
         connection.setRequestProperty("User-Agent", "Auralys/1.0 (Android; https://aryanzz-donwloader.aryanz.workers.dev)");
         try {

@@ -3,6 +3,7 @@
 
 import os
 import re
+import shlex
 import subprocess
 import time
 import xml.etree.ElementTree as ET
@@ -43,7 +44,20 @@ elif CASE == "acoustic-shuffle":
     ARTIST = "RiverCO"
     LICENSE = "CC BY-SA 3.0"
     STREAM_ID = "wikimedia_commons:commons-7733334"
+elif CASE == "link-commons":
+    QUERY = "https://commons.wikimedia.org/?curid=133449243"
+    TITLE = "Gending Lir-Ilir"
+    ARTIST = "Dewinta Sanggar Seni Laras Siwi"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-133449243"
+elif CASE == "link-apple":
+    QUERY = "https://music.apple.com/id/song/fixture/456"
+elif CASE == "link-invalid":
+    QUERY = "https://youtube.com.example.test/watch?v=jV1vkHv4zq8"
+elif CASE == "link-jamendo-manual":
+    QUERY = "https://www.jamendo.com/track/1109748"
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
+MANUAL_WIKIMEDIA = os.environ.get("VELORA_QA_MANUAL_WIKIMEDIA") == "true" or CASE == "link-jamendo-manual"
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
@@ -147,6 +161,25 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
+    if CASE.startswith("link-"):
+        # A slow clean boot can leave the Android launcher ANR dialog over
+        # the activity. Dismiss only that exact system dialog, never app errors.
+        for attempt in range(2):
+            try:
+                by("content-desc", "Cari")
+                break
+            except AssertionError:
+                tree = dump()
+                if not any(n.get("package") == "android"
+                           and n.get("text") == "Pixel Launcher isn't responding"
+                           for n in tree.iter("node")):
+                    raise
+                close = next((n for n in tree.iter("node") if n.get("package") == "android"
+                              and n.get("text") == "Close app"), None)
+                if close is None:
+                    raise
+                tap(close)
+                adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
 if QUIET:
@@ -168,6 +201,19 @@ if QUIET:
     adb("shell", "input", "keyevent", "4")
     query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "return from recognition consent")
     print("PASS quiet Search mic is a single icon above navigation and opens original consent; no audio captured", flush=True)
+if MANUAL_WIKIMEDIA:
+    label = "Sumber pencarian: Wikimedia Commons"
+    _, closed = by("content-desc", "Buka filter genre dan remix")
+    assert not any(n.get("content-desc") == label for n in closed.iter("node"))
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
+    option, _ = by("content-desc", label)
+    assert option.get("selected") != "true"
+    tap(option)
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
+    find(lambda n: n.get("content-desc") == label and n.get("selected") == "true",
+         "Wikimedia-only scope selected")
+    tap(by("content-desc", "Tutup filter genre dan remix")[0])
+    query, _ = find(lambda n: n.get("class") == "android.widget.EditText", "search after source selection")
 if FIRST_RUN:
     assert query.get("text") == TITLE, "Starter must prefill native Cari"
     filter_button, tree = by("content-desc", "Buka filter genre dan remix")
@@ -181,11 +227,14 @@ if FIRST_RUN:
 else:
     tap(query)
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("focused") == "true", "focused Search field")
-    adb("shell", "input", "text", QUERY.replace(" ", "%s"))
+    typed = QUERY.replace(" ", "%s")
+    adb("shell", "input", "text", shlex.quote(typed) if CASE.startswith("link-") else typed)
     find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
          "exact typed recording title or curated alias")
     tap(by("content-desc", "Jalankan pencarian musik")[0])
-if ORDINARY and not INLINE_FILTER:
+if MANUAL_WIKIMEDIA:
+    print("Verified explicit Wikimedia Commons choice in native Cari", flush=True)
+elif ORDINARY and not INLINE_FILTER:
     all_tab, tree = by("content-desc", "Cakupan pencarian: Semua")
     assert all_tab.get("selected") == "true", "Exact matches must use default Search"
     assert not any(n.get("content-desc") == SCOPE for n in tree.iter("node")), "No open filter click allowed"
@@ -206,6 +255,22 @@ elif not ORDINARY:
     if os.environ.get("VELORA_QA_QUIET_ONLY") == "true":
         print("PASS quiet Search has an explicit open scope within Filter, selected only on opt-in", flush=True)
         raise SystemExit(0)
+
+if CASE in ("link-apple", "link-invalid", "link-jamendo-manual"):
+    message = {
+        "link-apple": "Apple Music · ID 456 · Referensi saja, tanpa pemutaran di Velora.",
+        "link-invalid": "Tautan ini tidak didukung. Tidak ada tautan yang dibuka.",
+        "link-jamendo-manual": "Tautan ini bukan rekaman dari sumber Wikimedia Commons yang dipilih.",
+    }[CASE]
+    _, page = by("text", message)
+    assert not any(n.get("content-desc", "").startswith("Lagu:") for n in page.iter("node"))
+    assert not any(n.get("text") == "Cek katalog Apple Music" for n in page.iter("node"))
+    assert not any(n.get("content-desc") == "Buka layar sedang diputar" for n in page.iter("node"))
+    tap(by("content-desc", "Buka filter genre dan remix")[0])
+    tap(by("content-desc", "Cakupan pencarian: Di perangkat")[0])
+    by("text", "Tidak ada lagu tersimpan yang cocok.")
+    print("Verified service reference/rejection stays in Cari without audio or external navigation", flush=True)
+    raise SystemExit(0)
 
 def exact_licensed_row(node):
     description = node.get("content-desc", "")
