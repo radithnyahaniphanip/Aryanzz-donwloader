@@ -1,0 +1,197 @@
+name: Velora Versi Lagu owner-only preview
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  versi-lagu-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-versi-lagu-owner-r4-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 27
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.versilagu
+      VELORA_QA_LABEL: Velora Preview Versi Lagu
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 45c008432e0a5a59041b820ccfec44d5fd6ab5b4
+          fetch-depth: 64
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime and inherited Radio base
+        run: |
+          test "$(git rev-parse HEAD)" = "45c008432e0a5a59041b820ccfec44d5fd6ab5b4"
+          test "$(git rev-parse HEAD^)" = "540f066b494752c64452efd98302d7ea6ff04464"
+          git merge-base --is-ancestor 56ad4c093785cec4b05c6e45762d04717177df3a HEAD
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "ca5c97a70122277c18cc80187d44e0272f5fa34f"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Verify offline lyrics wiring and generate clean fixture audio
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -v error -f lavfi -i sine=frequency=440:duration=8 -c:a libmp3lame -id3v2_version 0 -write_xing 0 "$RUNNER_TEMP/lyrics-untagged.mp3"
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-embedded-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-embedded-runner.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewVersiLagu=true
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/velora-lyrics-test.apk"
+          sha256sum app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/velora-runtime-before-voice.sha"
+          sed 's/VeloraEmbeddedLyricsInstrumentation/VeloraVoiceTitleInstrumentation/' "$RUNNER_TEMP/velora-embedded-runner.gradle" > "$RUNNER_TEMP/velora-voice-runner.gradle"
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-voice-runner.gradle" :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewVersiLagu=true
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk "$RUNNER_TEMP/velora-voice-test.apk"
+          sha256sum --check "$RUNNER_TEMP/velora-runtime-before-voice.sha"
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify real local ID3 playback, timing and import priority
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t "$RUNNER_TEMP/velora-lyrics-test.apk"
+            && adb shell wm size 720x1600
+            && adb shell wm density 320
+            && adb shell settings put global animator_duration_scale 1
+            && adb shell settings put global transition_animation_scale 1
+            && adb shell run-as app.aryanzz.velora.preview.versilagu mkdir -p files
+            && adb shell -T "run-as app.aryanzz.velora.preview.versilagu sh -c 'cat > files/lyrics-untagged.mp3'" < "$RUNNER_TEMP/lyrics-untagged.mp3"
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.versilagu.test/app.aryanzz.music.VeloraEmbeddedLyricsInstrumentation | tee "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS embedded local lyrics: fragmented SYLT lines at" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS local artist entry" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS playable-only Velora search" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -F "PASS Velora motion: route and card motion settles; player feedback; app toggle and Android reduced motion respected" "$RUNNER_TEMP/velora-embedded.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-embedded.txt"'
+            && adb shell pm clear app.aryanzz.velora.preview.versilagu
+            && adb install -r -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -r -t "$RUNNER_TEMP/velora-voice-test.apk"
+            && adb shell run-as app.aryanzz.velora.preview.versilagu mkdir -p files
+            && adb shell -T "run-as app.aryanzz.velora.preview.versilagu sh -c 'cat > files/lyrics-untagged.mp3'" < "$RUNNER_TEMP/lyrics-untagged.mp3"
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.versilagu.test/app.aryanzz.music.VeloraVoiceTitleInstrumentation | tee "$RUNNER_TEMP/velora-voice.txt"
+            && grep -F "PASS Velora Cari voice:" "$RUNNER_TEMP/velora-voice.txt"
+            && grep -F "PASS Velora Cari references:" "$RUNNER_TEMP/velora-voice.txt"
+            && grep -F "PASS Velora Cari editions: exact DJ only, original only, and honest no-DJ" "$RUNNER_TEMP/velora-voice.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-voice.txt"'
+            && install -d -m 700 velora-artifact
+            && cp integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk velora-artifact/Velora-QA.apk
+            && bash -o pipefail -c 'VELORA_QA_BROWSE_ONLINE=true VELORA_OPEN_QA_CASE=lir-ilir python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py | tee "$RUNNER_TEMP/velora-browse.txt"
+            && grep -F "PASS Velora online browse" "$RUNNER_TEMP/velora-browse.txt"
+            && grep -F "PASS Velora creator EDM" "$RUNNER_TEMP/velora-browse.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/versi-lagu-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE' versionCode='200176' versionName='2.0.176'" "$RUNNER_TEMP/versi-lagu-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/versi-lagu-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/versi-lagu-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/versi-lagu-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/versi-lagu-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/versi-lagu-signer.txt"
+          install -d -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/versi-lagu.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIENzCCAp+gAwIBAgIUKABIoMmqYBFREs/fPYLSFaB+8icwDQYJKoZIhvcNAQEL
+          BQAwKzEpMCcGA1UEAwwgVmVsb3JhIFZlcnNpIExhZ3Ugb3duZXIgdHJhbnNmZXIw
+          HhcNMjYxMjEwMDc0MDE5WhcNMjYxMjExMDc0MDE5WjArMSkwJwYDVQQDDCBWZWxv
+          cmEgVmVyc2kgTGFndSBvd25lciB0cmFuc2ZlcjCCAaIwDQYJKoZIhvcNAQEBBQAD
+          ggGPADCCAYoCggGBAIkNJEvJT9ffWMlY53zzPpdQneyd2l8aDicxuwdaMP6HuMO0
+          HRZwbxjiRqDkn7BxP2gooPQwDpbI5eriaFySDkzQmy1o7Lr5++yiTnfJzryd8U4w
+          z9krX/G99Go9wz0XMv5Le9urA57qB/VOgNwqrJ+EuC0gcEYzAiNezLA6VuDzhrFo
+          fHrBccS445ixWvIxQB2pM98aBvWThkWStQ+O1lvjdHFtcWG+4xKGZWLO6K04ekqy
+          N6OFSxq69sH268qOr1sfOU17yxZzDwnEvzd1cxrf7bnmsm2BPE6XCXRTLYM9eIo1
+          xt3NRhkQbKrmvog8/3iH/fzNaNE+ppRAkRoD9vhk0wHYN5VkbUU3O6Dit4rHbbV/
+          PJTAzZ4z/SMSh+aCsvGCws36469hy9SSZ/7I0unEtmyWKM0pasV27qJYPIgvBl1u
+          urImaSMcexxA7FU3r4lmvi3VmIW5MZEuNuiM4XECDVGy6Phr8J39mgnqjfXKShIO
+          X82dx3X69qdyWSYfdQIDAQABo1MwUTAdBgNVHQ4EFgQUqaOILt7Hc0oFe+ufYt7Z
+          XQkDOFgwHwYDVR0jBBgwFoAUqaOILt7Hc0oFe+ufYt7ZXQkDOFgwDwYDVR0TAQH/
+          BAUwAwEB/zANBgkqhkiG9w0BAQsFAAOCAYEABEYG+HQs0szq6vtpFFthftp+P+7Q
+          FbyZCgp2p74T+ahC28Ty4FXgP99zfeEm3Dvvk6+u/OxrLGMPLgNgJystuoY844AE
+          NYOBVhQbdUhUO4ouT//Jx5d+U4R+aULLW8hX+gYweVUTTLw3MxBs1IYyDVCEJU/b
+          irlmEnQU/1J95n+530R21s+KZO9sZwQKDLrBMRHtn+EAAtMOZBRubPqa4HcRK11p
+          fUBX2pMmUmGbq19r6QhvGnuInr+Cow8lZkGNTpnaDT80cgzHDanUnOZUEtm790ac
+          02vDW/K+ecqV2VtjliyDaW6GLqkh1+RpAn9NEM/yn12T2cXiDbKin2rcqdjadbUe
+          F9jLg8xUshEvIFXCF1wVaU4po8iH+qg05Cl4KHx5a+0SR42pIR9IcwzRfSLZ9mVb
+          L3SNK/8ifDdZs4NxryxHB65uQb/npB/I+R03wYz67fXjxDC7ShmqtsFt1Zdx37LS
+          2Aj4t/JcslX0SEUTbnbAw5R9NnY7tXqXN9qy
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = 'DC:28:4F:4A:0A:27:68:63:0A:DB:DD:A8:6A:4B:05:76:A2:12:19:60:32:0C:F1:39:A3:30:51:4D:C0:3B:8E:68'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/versi-lagu.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'versi-lagu-badging.txt').read_text()
+          signer = (temp / 'versi-lagu-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.versilagu'
+          name = 'Velora-Preview-Versi-Lagu.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='540f066b494752c64452efd98302d7ea6ff04464', build_commit='45c008432e0a5a59041b820ccfec44d5fd6ab5b4', debug=True,
+                          device_qa='Android 13 360dp verified strict DJ vs original results, truthful references, voice/fallback, timed embedded lyrics, motion, and local/authorized native playback on this exact APK')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-versi-lagu.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-versi-lagu-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-versi-lagu.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
