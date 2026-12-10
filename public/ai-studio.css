@@ -7,7 +7,7 @@
 #aiStudio .ary-ai-topbar{height:67px;flex:0 0 67px;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--ai-border);background:#10243d;position:relative;z-index:3}
 #aiStudio .ary-ai-icon-btn{border:1px solid #375779;border-radius:12px;background:#182c49;min-width:39px;height:39px;display:grid;place-items:center;font-size:21px;flex:0 0 auto}
 #aiStudio .ary-ai-identity{min-width:0;display:flex;align-items:center;gap:8px;border:0;background:transparent;text-align:left;flex:1;padding:3px 0}
-#aiStudio .ary-ai-identity strong{display:block;font-size:14px;letter-spacing:.1px;white-space:nowrap}
+#aiStudio .ary-ai-identity strong{display:block;font-size:14px;letter-spacing:.1px;white-space:normal;overflow-wrap:anywhere}
 #aiStudio .ary-ai-identity small{display:block;color:var(--ai-soft);font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #aiStudio .ary-ai-mark{display:grid;place-items:center;width:39px;height:39px;flex:0 0 39px;border-radius:14px;background:linear-gradient(135deg,#985cff,#187aa7);box-shadow:0 2px 12px #7656cf44;font-weight:900;font-size:23px;color:white}
 #aiStudio .ary-ai-mark.has-custom-avatar{overflow:hidden;padding:0;background:#10243d;border:1px solid #5476a6}
@@ -517,19 +517,19 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-avatar-settings input{max-width:100%;min-width:0}
 #aiStudio .ary-ai-tier-guide{gap:5px;line-height:1.35}
 #aiStudio #aryAiTierCompare section{margin:6px 0;padding:6px 8px}
-@media(max-width:480px){
+@media(max-width:680px){
  #aiStudio .ary-ai-topbar{height:auto;min-height:74px;flex:0 0 auto;display:grid;
   grid-template-columns:44px minmax(0,1fr) 44px 44px;
   grid-template-areas:"history identity settings compose" ". credit credit .";
-  grid-template-rows:44px minmax(19px,auto);gap:0 4px;padding:4px 7px 5px}
+  grid-template-rows:minmax(44px,auto) minmax(19px,auto);gap:2px 4px;padding:4px 7px 5px}
  #aiStudio #aryAiHistoryToggle{grid-area:history}
  #aiStudio #aryAiSettingsOpen{grid-area:settings}
  #aiStudio #aryAiNewTop{grid-area:compose}
  #aiStudio .ary-ai-topbar .ary-ai-icon-btn{width:44px;min-width:44px;height:44px;box-sizing:border-box}
  #aiStudio .ary-ai-identity{grid-area:identity;box-sizing:border-box;width:100%;min-height:44px;gap:5px}
- #aiStudio .ary-ai-identity strong{font-size:13px;white-space:normal;overflow-wrap:normal}
+ #aiStudio .ary-ai-identity strong{font-size:.8125rem;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
  #aiStudio .ary-ai-identity .ary-ai-mark{width:31px;height:31px;flex:0 0 31px}
  #aiStudio .ary-ai-credit-pill{grid-area:credit;justify-self:start;max-width:100%;padding:2px 6px;
-  font-size:11px;border-radius:7px;box-sizing:border-box}
+  font-size:.6875rem;border-radius:7px;box-sizing:border-box}
  #aiStudio .ary-ai-credit-pill strong{overflow:visible;text-overflow:clip}
 }

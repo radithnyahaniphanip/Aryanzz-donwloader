@@ -2,7 +2,7 @@
    Keep controls in one narrow row and hide advanced tuning until requested. */
 #aiStudio{--ai-bg:#0b1020;--ai-surface:#101a2a;--ai-border:rgba(157,178,216,.20);--ai-soft:#a7b6ce;--ai-fg:#edf5ff}
 #aiStudio .ary-ai-app{background:#0b1120;border-color:var(--ai-border);border-radius:18px}
-#aiStudio .ary-ai-topbar{background:#111d30;border-bottom:1px solid var(--ai-border);height:61px;flex-basis:61px}
+#aiStudio .ary-ai-topbar{background:#111d30;border-bottom:1px solid var(--ai-border)}
 #aiStudio .ary-ai-icon-btn{background:#16263d;border:1px solid #34445f}
 #aiStudio .ary-ai-mark{background:linear-gradient(140deg,#805ade,#2297bb)}
 #aiStudio .ary-ai-identity small{font-size:10px}
@@ -53,9 +53,7 @@
 #aiStudio .ary-ai-advanced-content option:disabled{color:#7484a4}
 @media(max-width:899px){
  #aiStudio .ary-ai-app{border-radius:0}
- #aiStudio .ary-ai-topbar{height:57px;flex-basis:57px;padding:6px 9px}
  #aiStudio .ary-ai-topbar .ary-ai-identity{gap:7px}
- #aiStudio .ary-ai-topbar .ary-ai-identity strong{font-size:13px}
  #aiStudio .ary-ai-compact-toolbar{min-height:46px;padding:6px 7px;gap:5px}
  #aiStudio .ary-ai-compact-toolbar #aryAiMode{flex:0 1 117px;max-width:117px;min-width:88px;padding:7px 5px;font-size:11px}
  #aiStudio .ary-ai-compact-toolbar #aryAiToolsToggle{padding:8px 7px;font-size:11px}
