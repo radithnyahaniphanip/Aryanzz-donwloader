@@ -1337,7 +1337,7 @@ public final class MainActivity extends ComponentActivity {
                 if (stat == null || stat.plays <= 0) continue;
                 MusicTrack track = trackIndex.get(stat.mediaId);
                 // Personal local ranking, not a commercial chart or a list of dead metadata.
-                if (!isVeloraDeviceTrack(track) || !isNativePlayableTrack(track)) continue;
+                if (track == null || !isVeloraDeviceTrack(track) || !isNativePlayableTrack(track)) continue;
                 Uri address = Uri.parse(track.playableUrl());
                 if ("file".equals(address.getScheme())
                         && (address.getPath() == null || !new File(address.getPath()).isFile())) continue;
