@@ -21,7 +21,7 @@ This library exposes seven opt-in skill guides to the account-scoped Shiroo ARYA
 - Do not claim an external service, CLI, package, renderer, or backend is installed until its availability has been checked.
 - Do not run commands, install dependencies, access accounts, or send data to third-party services merely because a skill document describes those steps. Obtain user authorization and use only tools actually available.
 - Skill selection is per account. Activating a skill does not enable connectors, change membership, bypass credits, or alter security checks.
-- AI Slop Visual Audit is manual-only: selecting it does not cause automatic invocation; the user must explicitly request an AI-slop/anti-slop audit.
+- Every imported guide requires a separate exact command in the current turn after the skill is enabled: `/skill <id>: <task>`. For AI Slop Visual Audit use `/skill ai_slop_visual: audit the landing page`. Quoted, negated before the command, and incidental mentions do not activate guides. A guarded request for raw structured or exact output, security/verified math, or PDF processing does not receive imported guidance. Existing built-in skills are unchanged.
 - The imported Mochy Music project is GPL-3.0. Its implementation code is not copied into this proprietary project. Any future port must be independently implemented from documented behavior/API contracts or be reviewed for GPL-3.0 compatibility and distribution obligations.
 
 ## Maintenance

@@ -107,7 +107,7 @@
   const matches=item=>norm(item.name+" "+(item.description||item.instruction||"")).includes(q);
   for(const item of skillCatalog.filter(matches)){
    const enabled=personalState.activeSkills.includes(item.id);
-   const detail=[item.description,item.manualOnly?"Hanya dipakai saat diminta eksplisit.":""].filter(Boolean).join(" · ");
+   const detail=[item.description,item.source?"Pakai /skill "+item.id+": tugas":item.manualOnly?"Hanya dipakai saat diminta eksplisit.":""].filter(Boolean).join(" · ");
    entry(list,{...item,icon:"✦"},detail,enabled?"✓":"＋",()=>{
     const ids=personalState.activeSkills;
     void saveSkills({...personalState,activeSkills:enabled?ids.filter(x=>x!==item.id):[...ids,item.id]});
