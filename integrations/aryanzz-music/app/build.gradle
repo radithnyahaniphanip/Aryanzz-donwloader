@@ -17,6 +17,10 @@ if (veloraPreviewNext && !veloraPreview) {
 if (veloraPreview && !veloraStandalone) {
     throw new GradleException("Velora Preview requires the standalone QA variant.")
 }
+def veloraPreviewLirikLokal = providers.gradleProperty("veloraPreviewLirikLokal").orElse("false").get() == "true"
+if (veloraPreviewLirikLokal && (!veloraPreview || veloraPreviewNext)) {
+    throw new GradleException("Lirik Lokal requires its distinct Preview package.")
+}
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
 def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
@@ -42,7 +46,7 @@ android {
         applicationId "app.aryanzz.tube"
         if (veloraStandalone) {
             applicationId "app.aryanzz.velora"
-            manifestPlaceholders = [veloraQaLabel: veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
+            manifestPlaceholders = [veloraQaLabel: veloraPreviewLirikLokal ? "Velora Preview Lirik Lokal" : veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
         }
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         minSdk 24
@@ -78,7 +82,7 @@ android {
 
     buildTypes {
         debug {
-            if (veloraPreview) applicationIdSuffix(veloraPreviewNext ? ".preview.next" : ".preview")
+            if (veloraPreview) applicationIdSuffix(veloraPreviewLirikLokal ? ".preview.liriklokal" : veloraPreviewNext ? ".preview.next" : ".preview")
             minifyEnabled false
         }
         release {
