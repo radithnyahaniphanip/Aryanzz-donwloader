@@ -133,6 +133,8 @@ for(const safe of ["kelemahan kmu apa","bagaimana cara mencegah malware","buat p
 
 const backend=read("src/ai-studio.js");
 const persona=read("src/ai-persona-security.js");
+assert.match(backend,/AI_ACTIVE_ASSESSMENT_DISABLED/);
+assert.doesNotMatch(backend,/runAuthorizedRedTeamCommand|Authorized Red Team/);
 const api=read("src/aryanzz-api-keys.js");
 assert.match(persona,/Jangan membantu membuat atau menyebarkan malware.*menyerang balik; tawarkan respons defensif/);
 assert.ok(backend.includes('import {classifyProtectedPromptRequest,AI_SECURITY_BLOCK_MESSAGE} from "./ai-prompt-security.js"'));

@@ -103,11 +103,22 @@ try {
   assert.equal(response.status,403);
   assert.equal((await response.json()).code,"AI_SECURITY_BLOCKED");
  }
+ const activeDisabled=await invoke("/api/ai/chat",{message:"/redteam help"});
+ assert.equal(activeDisabled.status,403);
+ const activePayload=await activeDisabled.json();
+ assert.equal(activePayload.code,"AI_ACTIVE_ASSESSMENT_DISABLED");
+ assert.match(activePayload.error,/\/security help/);
  assert.equal(calls.length,0);assert.equal(await balance(),initial);
+ const defense=await (await invoke("/api/ai/chat",{message:"/security help"})).json();
+ assert.equal(defense.ok,true,JSON.stringify(defense));
+ assert.equal(defense.securityTool,"help");
+ assert.equal(defense.localReply,true);
+ assert.equal(calls.length,0);
+ const balanceAfterDefense=await balance();
  const normal=await send("Jelaskan mengapa warna biru sering dipakai pada logo.");
  assert.ok(normal.ok,JSON.stringify(normal));assert.ok(normal.spent>0);
  assert.equal(calls.length,1);assert.match(calls[0].messages.at(-1).content,/warna biru/);
- assert.ok(await balance()<initial);
+ assert.ok(await balance()<balanceAfterDefense);
  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
  console.log("PASS mobile Shiro: exact public answers with no AI binding and zero debit; confidential/retaliatory requests blocked; ordinary chat still uses inference.");
 }finally{

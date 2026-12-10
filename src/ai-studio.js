@@ -27,7 +27,6 @@ import {researchLookup} from "./ai-auto-web.js";
 import {tajwidContext} from "./ai-tajwid-text.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {runDefensiveSecurityCommand} from "./ai-defensive-security.js";
-import {runAuthorizedRedTeamCommand} from "./ai-redteam.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -797,6 +796,8 @@ export async function handleAIStudio(request,env){
     error:"Lampiran tidak didukung atau terlalu besar. File teks hingga 12.000 karakter; PDF hingga 2 MB."},400);
   const moderationError=await enforceContent(text);
   if(moderationError)return moderationError;
+  if(/^\/redteam(?:\s|$)/i.test(text))
+   return reply({ok:false,code:"AI_ACTIVE_ASSESSMENT_DISABLED",error:"Pemindaian aktif tidak tersedia dari chat Shiro. Ketik /security help untuk pemeriksaan defensif tanpa menghubungi target."},403);
   const filePromptAttack=classifyProtectedPromptRequest(file?.content||"");
   if(filePromptAttack){
    console.warn("[ARYANZZ_AI] protected_file_prompt_rejected",filePromptAttack.category);
@@ -846,8 +847,7 @@ export async function handleAIStudio(request,env){
     model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,spent:0,requestedCost:0,identity:"Shiro ARYANZZ",
     credits:await visibleAiCredits(db,user,membership),sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false});
   }
-  const redTeamCommand=!scenePlan&&!creditOnly&&!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
-  const securityCommand=redTeamCommand||(!scenePlan&&!file&&!codeTask?runDefensiveSecurityCommand(text):null);
+  const securityCommand=!scenePlan&&!file&&!codeTask?runDefensiveSecurityCommand(text):null;
   const capabilityAnswer=!scenePlan&&!file&&!codeTask?securityCommand?.answer:null;
   const greeting=!scenePlan&&!file&&!codeTask?basicGreeting(text):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
@@ -950,7 +950,7 @@ export async function handleAIStudio(request,env){
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
      model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,effort:effort.id,
-     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:redTeamCommand?"Authorized Red Team":"Defensive Security Lab",description:redTeamCommand?"Active HTTPS assessment untuk hostname yang secara eksplisit diizinkan melalui allowlist Worker.": "Audit keamanan lokal dan simulasi pertahanan berbasis data yang diberikan."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
+     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:"Defensive Security Lab",description:"Audit keamanan lokal dan simulasi pertahanan berbasis data yang diberikan."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});
    }
    const persona=await personaFor(db,user.id);
