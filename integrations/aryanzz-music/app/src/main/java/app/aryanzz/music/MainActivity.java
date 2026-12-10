@@ -187,7 +187,7 @@ public final class MainActivity extends ComponentActivity {
     private final Map<String, MusicTrack> trackIndex = new HashMap<>();
     private final Set<String> favorites = new HashSet<>();
     private final Set<String> playbackFallbackAttempted = new HashSet<>();
-    private final Set<String> veloraWikimediaPlaybackQueue = new HashSet<>();
+    private final Set<String> veloraSelectedSourceQueue = new HashSet<>();
     private final Set<String> offlineDownloadsInProgress = new HashSet<>();
     private final LinkedHashMap<String, ArrayList<String>> playlists = new LinkedHashMap<>();
 
@@ -1641,8 +1641,10 @@ public final class MainActivity extends ComponentActivity {
         }
         if (!compactSearch) addSearchScope(view);
         boolean openCatalogOnly = BuildConfig.VELORA_STANDALONE && "open".equals(searchScope);
-        boolean wikimediaOnly = BuildConfig.VELORA_STANDALONE && VeloraSearchSource.isWikimedia(searchScope);
-        List<MusicTrack> localMatches = "online".equals(searchScope) || openCatalogOnly || wikimediaOnly
+        ProviderPlaybackRegistry.ProviderInfo selectedSource = BuildConfig.VELORA_STANDALONE
+                ? VeloraSearchSource.selection(searchScope) : null;
+        boolean singleSource = selectedSource != null;
+        List<MusicTrack> localMatches = "online".equals(searchScope) || openCatalogOnly || singleSource
                 ? Collections.emptyList() : filterLocal(searchQuery);
         List<MusicTrack> displayResults = new ArrayList<>();
         Set<String> displayedKeys = new HashSet<>();
@@ -1650,7 +1652,7 @@ public final class MainActivity extends ComponentActivity {
         if (!"local".equals(searchScope)) {
             for (MusicTrack track : searchResults) {
                 if (isDisplayableTrack(track)
-                        && (!wikimediaOnly || VeloraSearchSource.accepts(track.source, track.license))
+                        && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
                         && !track.license.isEmpty()))
                         && displayedKeys.add(track.key())) displayResults.add(track);
@@ -1674,7 +1676,7 @@ public final class MainActivity extends ComponentActivity {
             addTrackRows(view, localMatches, localMatches.size());
         }
         if (!displayResults.isEmpty()) {
-            addSection(view, wikimediaOnly ? "Wikimedia Commons" : openCatalogOnly ? "Hasil berlisensi terbuka"
+            addSection(view, singleSource ? selectedSource.name : openCatalogOnly ? "Hasil berlisensi terbuka"
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
@@ -1690,9 +1692,9 @@ public final class MainActivity extends ComponentActivity {
             if (BuildConfig.VELORA_STANDALONE) {
                 message = VeloraSearchAvailability.noAudio("local".equals(searchScope), searchLoading,
                         openCatalogOnly, veloraSourceFailed);
-                if (wikimediaOnly) message = veloraSourceFailed
-                        ? "Wikimedia Commons sedang tidak tersedia. Coba lagi nanti."
-                        : "Tidak ada audio yang cocok di Wikimedia Commons.";
+                if (singleSource) message = veloraSourceFailed
+                        ? selectedSource.name + " sedang tidak tersedia. Coba lagi nanti."
+                        : "Tidak ada audio yang cocok di " + selectedSource.name + ".";
                 if (!"local".equals(searchScope) && !searchLoading
                         && VeloraServiceLink.looksLikeLink(searchQuery) && !veloraServiceLinkStatus.isEmpty()) {
                     message = veloraServiceLinkStatus;
@@ -1700,7 +1702,7 @@ public final class MainActivity extends ComponentActivity {
             }
             view.addView(emptyCard(message));
         }
-        if (BuildConfig.VELORA_STANDALONE && !openCatalogOnly && !wikimediaOnly && !"local".equals(searchScope)
+        if (BuildConfig.VELORA_STANDALONE && !openCatalogOnly && !singleSource && !"local".equals(searchScope)
                 && !searchLoading && !searchDiscoveryMode && localMatches.isEmpty() && displayResults.isEmpty()
                 && !VeloraServiceLink.looksLikeLink(searchQuery)) {
             addVeloraOfficialCatalog(view);
@@ -1771,17 +1773,20 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void addVeloraProviderScope(LinearLayout target) {
-        boolean selected = VeloraSearchSource.isWikimedia(searchScope);
-        TextView source = pill(VeloraSearchSource.LABEL, selected ? accentColor : PANEL,
-                selected ? Color.rgb(25, 21, 18) : TEXT);
-        source.setSelected(selected);
-        source.setContentDescription("Sumber pencarian: " + VeloraSearchSource.LABEL);
-        source.setOnClickListener(v -> setSearchScope(selected ? "all" : VeloraSearchSource.WIKIMEDIA));
-        target.addView(source, new LinearLayout.LayoutParams(-1, dp(44)));
+        for (ProviderPlaybackRegistry.ProviderInfo provider : VeloraSearchSource.choices()) {
+            boolean selected = provider.id.equals(searchScope);
+            TextView source = pill(provider.name, selected ? accentColor : PANEL,
+                    selected ? Color.rgb(25, 21, 18) : TEXT);
+            source.setSelected(selected);
+            source.setContentDescription("Sumber pencarian: " + provider.name);
+            source.setOnClickListener(v -> setSearchScope(selected ? "all" : provider.id));
+            target.addView(source, new LinearLayout.LayoutParams(-1, dp(44)));
+        }
     }
 
     private void setSearchScope(String scope) {
-        boolean switchingProvider = VeloraSearchSource.isWikimedia(searchScope) != VeloraSearchSource.isWikimedia(scope);
+        boolean switchingProvider = !scope.equals(searchScope)
+                && (VeloraSearchSource.selection(searchScope) != null || VeloraSearchSource.selection(scope) != null);
         boolean switchingLocal = "local".equals(searchScope) != "local".equals(scope);
         searchScope = scope;
         if (BuildConfig.VELORA_STANDALONE && (switchingLocal || switchingProvider) && !searchQuery.isEmpty()) {
@@ -3790,7 +3795,7 @@ public final class MainActivity extends ComponentActivity {
                     ? VeloraOpenRecording.forServiceLink(VeloraServiceLink.parse(searchQuery))
                     : VeloraOpenRecording.optedInMatch(true, searchQuery)) : null;
             boolean showOpenAttribution = compactResult && !track.license.isEmpty()
-                    && ("open".equals(searchScope) || VeloraSearchSource.isWikimedia(searchScope)
+                    && ("open".equals(searchScope) || VeloraSearchSource.selection(searchScope) != null
                     || (exactCredit != null && exactCredit.matches(track)));
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
                     + track.provider + " · " + track.license;
@@ -4259,10 +4264,14 @@ public final class MainActivity extends ComponentActivity {
         final VeloraOpenRecording openRecording = isServiceLink
                 ? VeloraOpenRecording.forServiceLink(serviceLink)
                 : VeloraOpenRecording.optedInMatch(BuildConfig.VELORA_STANDALONE, normalizedQuery);
+        final ProviderPlaybackRegistry.ProviderInfo selectedSource = BuildConfig.VELORA_STANDALONE
+                ? VeloraSearchSource.selection(searchScope) : null;
         if (isServiceLink && openRecording == null) {
             searchLoading = false;
             if (serviceLink == null) {
                 veloraServiceLinkStatus = "Tautan ini tidak didukung. Tidak ada tautan yang dibuka.";
+            } else if (selectedSource != null && serviceLink.referenceOnly()) {
+                veloraServiceLinkStatus = "Tautan referensi tidak termasuk sumber " + selectedSource.name + " yang dipilih.";
             } else if (serviceLink.referenceOnly()) {
                 veloraServiceLinkStatus = serviceLink.provider.displayName + " · ID " + serviceLink.id
                         + " · Referensi saja, tanpa pemutaran di Velora.";
@@ -4278,18 +4287,18 @@ public final class MainActivity extends ComponentActivity {
         if (sourceRequest == VeloraSearchSource.Request.NO_MATCH) {
             searchLoading = false;
             if (isServiceLink) {
-                veloraServiceLinkStatus = "Tautan ini bukan rekaman dari sumber Wikimedia Commons yang dipilih.";
+                veloraServiceLinkStatus = "Tautan ini bukan rekaman dari sumber " + selectedSource.name + " yang dipilih.";
             }
             if ("search".equals(page)) refreshCurrentPagePreservingScroll();
             return;
         }
-        if (sourceRequest == VeloraSearchSource.Request.WIKIMEDIA_SEARCH) {
+        if (sourceRequest == VeloraSearchSource.Request.SINGLE_PROVIDER_SEARCH) {
             searchTasks.add(searchIo.submit(() -> {
                 List<MusicTrack> tracks = new ArrayList<>();
                 boolean sourceFailed = false;
-                try { tracks.addAll(MusicCatalogRepository.searchWikimedia(providerQuery)); }
+                try { tracks.addAll(VeloraSearchSource.search(selectedSource.id, providerQuery)); }
                 catch (InterruptedException cancelled) { Thread.currentThread().interrupt(); return; }
-                catch (Exception error) { sourceFailed = true; Log.w(TAG, "Wikimedia Commons audio search unavailable.", error); }
+                catch (Exception error) { sourceFailed = true; Log.w(TAG, "Selected licensed audio source unavailable: " + selectedSource.id, error); }
                 if (!Thread.currentThread().isInterrupted()) {
                     publishSearchResults(requestId, normalizedQuery, false, tracks, completedSources, sourceFailed, 1);
                 }
@@ -4783,16 +4792,15 @@ public final class MainActivity extends ComponentActivity {
         if (!selectedTrackIncluded) playQueue.add(0, track);
 
         boolean pinSource = BuildConfig.VELORA_STANDALONE && "search".equals(page)
-                && VeloraSearchSource.isWikimedia(searchScope)
-                && VeloraSearchSource.accepts(track.source, track.license);
-        veloraWikimediaPlaybackQueue.clear();
+                && VeloraSearchSource.accepts(searchScope, track.source, track.license);
+        veloraSelectedSourceQueue.clear();
         List<MediaItem> mediaItems = new ArrayList<>();
         int selected = 0;
         for (int i = 0; i < playQueue.size(); i++) {
             MusicTrack item = playQueue.get(i);
             if (pinSource) {
-                if (!VeloraSearchSource.accepts(item.source, item.license)) continue;
-                veloraWikimediaPlaybackQueue.add(item.key());
+                if (!VeloraSearchSource.accepts(searchScope, item.source, item.license)) continue;
+                veloraSelectedSourceQueue.add(item.key());
             }
             trackIndex.put(item.key(), item);
             mediaItems.add(item.toMediaItem());
@@ -4817,8 +4825,8 @@ public final class MainActivity extends ComponentActivity {
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
-        if (veloraWikimediaPlaybackQueue.contains(failedMediaId)) {
-            toast("Audio dari Wikimedia Commons belum bisa diputar. Sumber tidak diubah.");
+        if (veloraSelectedSourceQueue.contains(failedMediaId)) {
+            toast("Audio dari " + sourceLabel(failedTrack.source) + " belum bisa diputar. Sumber tidak diubah.");
             return;
         }
         if (BuildConfig.VELORA_STANDALONE && VeloraOpenRecording.isCuratedTrack(failedTrack)) {
@@ -4876,7 +4884,7 @@ public final class MainActivity extends ComponentActivity {
                 if (activityDestroyed || isFinishing() || isDestroyed()
                         || controller == null || controller.getCurrentMediaItem() == null
                         || !failedMediaId.equals(controller.getCurrentMediaItem().mediaId)
-                        || veloraWikimediaPlaybackQueue.contains(failedMediaId)) return;
+                        || veloraSelectedSourceQueue.contains(failedMediaId)) return;
                 if (fallback == null) {
                     toast("Versi yang bisa diputar belum tersedia. Auralys tetap di dalam aplikasi dan tidak membuka layanan musik lain.");
                     showTrackSourceInfo(failedTrack);
@@ -7945,9 +7953,9 @@ public final class MainActivity extends ComponentActivity {
     private void resolveMissingArtwork(ImageView target, MusicTrack track,
                                        Bitmap fallback, String requestToken) {
         if (target == null || track == null || activityDestroyed || artworkIo.isShutdown()) return;
-        if (BuildConfig.VELORA_STANDALONE && VeloraSearchSource.accepts(track.source, track.license)
-                && (("search".equals(page) && VeloraSearchSource.isWikimedia(searchScope))
-                || veloraWikimediaPlaybackQueue.contains(track.key()))) return;
+        if (BuildConfig.VELORA_STANDALONE
+                && (("search".equals(page) && VeloraSearchSource.accepts(searchScope, track.source, track.license))
+                || veloraSelectedSourceQueue.contains(track.key()))) return;
         String cached = artworkLookupCache.get(track.key());
         if (cached != null) {
             if (!cached.isEmpty() && !cached.equals(track.artworkUrl)) {
