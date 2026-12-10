@@ -118,9 +118,7 @@ async function check(browser,label,width,height,mobile){
       message:{id:uuid(103),role:"assistant",content:generated,createdAt:Date.now()},
       credits:0,sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false})});
    });
-   await page.locator("#aryAiModeTrigger").click();
-   await page.locator('#aryAiModeMenu [data-ai-mode="chat"]').click();
-   assert.equal(await page.locator("#aryAiMode").inputValue(),"chat","Chooser must select conversation");
+   assert.equal(await page.locator("#aryAiModeLabel").textContent(),"Percakapan");
    await page.evaluate(()=>{const send=document.querySelector("#aryAiSend");if(send)send.disabled=false;});
    await page.locator("#aryAiPrompt").fill("Buat game HTML satu halaman yang berfungsi");
    await page.locator("#aryAiSend").click();
@@ -232,12 +230,7 @@ async function check(browser,label,width,height,mobile){
     console.log("AI_WALLET_QA_STATE",JSON.stringify({label,walletState,error:String(error?.message||error)}));
     throw error;
    }
-   await page.locator("#aryAiModeTrigger").click();
-   assert.ok(await page.locator("#aryAiModeMenu").isVisible(),"Compact mobile AI mode chooser visible");
-   const popup=await page.locator("#aryAiModeMenu").boundingBox();
-   assert.ok(popup&&popup.width<width&&popup.height<height*.8,"Android AI chooser must not fill the screen");
-   await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
-   assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Chooser must select video");
+   assert.equal(await page.locator("#aryAiModeMenu").count(),0,"No public media mode chooser");
    // Model and thinking controls were intentionally moved into the chat (+)
    // composer; the old toolbar <details> summary is intentionally invisible.
    // Test the same actual UI path customers use rather than a hidden selector.
@@ -254,9 +247,10 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator("#aryAiEffort").inputValue(),"auto");
    assert.equal(await page.locator('#aryAiModel option[value="shiro"]').isDisabled(),false,"Public model selector must expose the single unified Shiro identity.");
    assert.equal(await page.locator('#aryAiModel option[value="topux"]').count(),0,"Internal execution profiles must not be exposed as separate public models.");
-   await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik");
+   await page.evaluate(()=>window.ARYANZZFileWorkspace?.clear());
+   await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik 5 detik");
    assert.match(await page.locator("#aryAiCost").textContent(),/20 Credits \/ video/,"Premium video must show its actual paid credit cost when the AI video provider is enabled.");
-   await page.locator("#aryAiVideoDuration").selectOption("20");
+   await page.locator("#aryAiPrompt").fill("Buat video premium pemandangan fotorealistik 20 detik");
    assert.match(await page.locator("#aryAiCost").textContent(),/80 Credits \/ video/,"A 20-second premium clip must scale the 5-second base cost proportionally.");
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiComposerPlusMenu").waitFor({state:"hidden",timeout:5000});
@@ -264,9 +258,6 @@ async function check(browser,label,width,height,mobile){
    // for follow-up turns. Remove it explicitly before testing a separate video job.
    await page.evaluate(()=>window.ARYANZZFileWorkspace?.clear());
    assert.equal(await page.evaluate(()=>window.ARYANZZFileWorkspace?.current()||null),null,"Video mode test must not inherit the previous file attachment.");
-   await page.locator("#aryAiModeTrigger").click();
-   await page.locator('#aryAiModeMenu [data-ai-mode="video"]').click();
-   assert.equal(await page.locator("#aryAiMode").inputValue(),"video","Explicit video mode must remain selected before duration validation");
    await page.waitForFunction(()=>document.querySelector("#aryAiSend")?.disabled===false&&!document.querySelector("#aiStudio")?.classList.contains("ai-generating"),null,{timeout:10000});
    await page.locator("#aryAiPrompt").fill("Buat video vertikal 9:16 dengan durasi 9 menit");
    const priorStatus=await page.locator("#aryAiStatus").textContent();
