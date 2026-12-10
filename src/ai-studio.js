@@ -27,7 +27,6 @@ import {researchLookup} from "./ai-auto-web.js";
 import {tajwidContext} from "./ai-tajwid-text.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
 import {runDefensiveSecurityCommand} from "./ai-defensive-security.js";
-import {runAuthorizedRedTeamCommand} from "./ai-redteam.js";
 import {handleToolConfig,listToolConfig,handlePersonalSkills,readPersonalSkills,personalSkillContext,getCustomiseCatalogPayload} from "./ai-tool-config.js";
 import {asksAboutAryanzzModels,aryanzzSelfKnowledge,publicAryanzzCapabilities,directCapabilityAnswer} from "./ai-self-knowledge.js";
 import {memberEntitlement,qaAiBalance,reserveQaAiCredits,qaAiActionAllowance,qaAiEligible,QA_AI_END,AI_RANK} from "./ai-membership.js";
@@ -797,6 +796,8 @@ export async function handleAIStudio(request,env){
     error:"Lampiran tidak didukung atau terlalu besar. File teks hingga 12.000 karakter; PDF hingga 2 MB."},400);
   const moderationError=await enforceContent(text);
   if(moderationError)return moderationError;
+  if(/^\/redteam(?:\s|$)/i.test(text))
+   return reply({ok:false,code:"AI_ACTIVE_ASSESSMENT_DISABLED",error:"Pemindaian aktif tidak tersedia dari chat Shiro. Ketik /security help untuk pemeriksaan defensif tanpa menghubungi target."},403);
   const filePromptAttack=classifyProtectedPromptRequest(file?.content||"");
   if(filePromptAttack){
    console.warn("[ARYANZZ_AI] protected_file_prompt_rejected",filePromptAttack.category);
@@ -825,9 +826,29 @@ export async function handleAIStudio(request,env){
   if(creditOnly&&isPdf)return reply({
    ...membershipRequired(),error:"Chat Credits-only mendukung teks. Analisis PDF memerlukan akses terpisah."
   },403);
-  const redTeamCommand=!scenePlan&&!creditOnly&&!file&&!codeTask?await runAuthorizedRedTeamCommand(text,env):null;
-  const securityCommand=redTeamCommand||(!scenePlan&&!file&&!codeTask?runDefensiveSecurityCommand(text):null);
-  const capabilityAnswer=!scenePlan&&!file&&!codeTask?(securityCommand?.answer||directCapabilityAnswer(text,env)):null;
+  const selfCapability=!body?.scenePlan&&!file?directCapabilityAnswer(text,env,{
+   creditOnly,webConfigured:capabilityCatalog(env).some(item=>item.id==="search"&&item.status==="configured")
+  }):null;
+  if(selfCapability){
+   // Keep local help account-scoped and rate limited, with no provider,
+   // entitlement upgrade, credit reservation or paid chat quota.
+   if(!await quota(db,"user:"+user.id,"public_capability",40))
+    return reply({ok:false,code:"AI_CAPABILITY_RATE_LIMIT",error:"Batas pertanyaan fitur tercapai. Coba kembali besok."},429);
+   const now=Date.now(),threadId=thread?.id||crypto.randomUUID();
+   const userMessageId=crypto.randomUUID(),replyId=crypto.randomUUID();
+   const writes=[];
+   if(!thread)writes.push(db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES (?1,?2,?3,?4,?4)")
+    .bind(threadId,user.id,text.replace(/\s+/g," ").slice(0,72),now));
+   writes.push(db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'user',?3,?4)").bind(userMessageId,threadId,text,now),
+    db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,selfCapability,now+1),
+    db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id));
+   await db.batch(writes);
+   return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:selfCapability,createdAt:now+1},
+    model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,spent:0,requestedCost:0,identity:"Shiro ARYANZZ",
+    credits:await visibleAiCredits(db,user,membership),sources:[],toolSuggestions:[],webSearched:false,webUnavailable:false});
+  }
+  const securityCommand=!scenePlan&&!file&&!codeTask?runDefensiveSecurityCommand(text):null;
+  const capabilityAnswer=!scenePlan&&!file&&!codeTask?securityCommand?.answer:null;
   const greeting=!scenePlan&&!file&&!codeTask?basicGreeting(text):null;
   const adaptive=classifyReasoningProfile(taskText,{hasFile:!!file,codeTask,careful:requiresCarefulReview(taskText)});
   const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text,{codeTask,hasFile:!!file});
@@ -929,7 +950,7 @@ export async function handleAIStudio(request,env){
     ]);
     return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:localAnswer,createdAt:now+1},
      model:"aryanzz-ai",localReply:true,usingFallback:false,partial:false,effort:effort.id,
-     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:redTeamCommand?"Authorized Red Team":"Defensive Security Lab",description:redTeamCommand?"Active HTTPS assessment untuk hostname yang secara eksplisit diizinkan melalui allowlist Worker.": "Audit keamanan lokal dan simulasi pertahanan berbasis data yang diberikan."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
+     sources:[],toolSuggestions:securityCommand?[{panel:"securityTools",name:"Defensive Security Lab",description:"Audit keamanan lokal dan simulasi pertahanan berbasis data yang diberikan."}]:[],securityTool:securityCommand?.tool||undefined,webSearched:false,webUnavailable:false,
      credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});
    }
    const persona=await personaFor(db,user.id);
