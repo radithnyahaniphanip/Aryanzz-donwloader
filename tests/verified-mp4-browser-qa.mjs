@@ -26,9 +26,10 @@ const server=createServer((req,res)=>{
   return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
-  return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,
+  return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,author:{nickname:"Fixture Creator"},
    ...(scenario.name==="preview"?{embedUrl:"https://www.tiktok.com/player/v1/1234567890123456789",embedId:"1234567890123456789"}:{})});
  if(u.pathname==="/api/social-file"){
+  if(scenario.name==="404"&&u.searchParams.get("preview")==="1"){res.writeHead(404).end();return;}
   const test=scenario, clip=u.searchParams.get("fixture")==="720"?wrong:test.clip,n=Math.floor(clip.length/2);
   if(u.searchParams.get("probe")==="1"){
    test.probes++;
@@ -117,6 +118,14 @@ try{
     assert.match(await result.locator(".download-progress-meta").textContent(),/Cek daftar Unduhan Chrome/);
     assert.equal(await result.locator(".v851-complete-panel").count(),0);
     console.log("PASS native Chrome handoff, fixture SHA, long filename at 320/360/393px");continue;
+   }
+   if(name==="404"){
+    await result.getByText("Pratinjau memakai pemutar resmi TikTok. Ketersediaan file MP4 diperiksa terpisah saat kamu memilih Unduh.",{exact:true}).waitFor({timeout:12000});
+    assert.equal(await result.locator("iframe[src^=\"https://www.tiktok.com/player/v1/\"]").count(),1);
+    assert.match(await result.locator("#aryQuality option:checked").textContent(),/1080p · uji file saat unduh/);
+    assert.match(await result.innerText(),/Fixture Creator/);
+    assert.doesNotMatch(await result.innerText(),/\[object Object\]/);
+    assert.equal(await start.isEnabled(),true,"Preview failure does not prevent an explicit attachment check");
    }
    await start.tap();
    if(name==="404"){
