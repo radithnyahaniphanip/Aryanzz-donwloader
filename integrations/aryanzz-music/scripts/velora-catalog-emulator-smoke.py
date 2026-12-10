@@ -15,8 +15,10 @@ import xml.etree.ElementTree as ET
 APP = os.environ.get("VELORA_QA_PACKAGE", "app.aryanzz.velora.preview")
 ACTIVITY = APP + "/app.aryanzz.music.MainActivity"
 ARTIST = "Velora QA fixture"
-REMIX = "Tabola Bale Remix · Synthetic QA tone"
-ORIGINAL = "Tabola Bale · Synthetic QA tone"
+# These app-private WAVs deliberately share the same title core. Only the
+# edition marker differs, so exclusion of the original is non-vacuous.
+REMIX = "Tabola Bale (DJ Mix)"
+ORIGINAL = "Tabola Bale (Original Version)"
 INDO = "Indonesian Pop · Synthetic QA tone"
 WRONG = "De-Pop-Jeuwre · Synthetic QA tone"
 KPOP = "K-Pop Night · Synthetic QA tone"
