@@ -443,6 +443,11 @@ function updateCost(){
  const photoAttachment=window.ARYANZZComposerAttachment?.current?.();
  const vision=photoAttachment?.kind==="images";
  const file=!!window.ARYANZZFileWorkspace?.current?.();
+ if(mode.value==="chat"&&!localMedia&&!photoAttachment&&!file&&window.ARYANZZShiroMotionBridge?.localPromptMode?.(text)){
+  $("aryAiCost").textContent="0 Credits · animasi lokal";
+  $("aryAiSend").title="Buat animasi di perangkat";
+  return;
+ }
  const enhanceLocal=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
@@ -1309,6 +1314,16 @@ async function send(explicit=false){
  if(busy){note("Satu jawaban sedang diproses. Kamu tetap bisa mengetik atau membuka percakapan lain.");return;}if(!text)return;
  if(text.length>4500){note("Pesan maksimal 4.500 karakter.",true);return;}
  if(sceneDraft&&(initialView!==viewVersion||!motionBridge.matches(text)||prompt.value.trim()!==text))return;
+ if(!sceneDraft&&mode.value==="chat"&&!attachment&&!file&&!localMedia&&motionBridge?.localPromptMode?.(text)){
+  if(!explicit||initialView!==viewVersion||prompt.value.trim()!==text)return;
+  if(!motionBridge.openLocalPrompt(text)){note("Animasi lokal belum didukung di browser ini. Tidak ada Credits yang dipotong.",true);return;}
+  messages.querySelector(".ary-ai-empty")?.remove();
+  addMessage("user",text);
+  addMessage("assistant","Pola animasi lokal sudah siap. Pilih MP4 jika tersedia di browser, atau WebM.");
+  prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));
+  note("Animasi dibuat di perangkat tanpa memakai Credits.");
+  return;
+ }
  if(!sceneDraft&&!attachment&&!file&&!localMedia){const tool=namedTool(text);if(tool){if(document.activeElement===prompt)prompt.blur();prompt.value="";prompt.dispatchEvent(new Event("input",{bubbles:true}));tool.click();return;}}
  const vision=attachment?.kind==="images";
  const enhancePhoto=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;

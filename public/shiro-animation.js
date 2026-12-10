@@ -18,7 +18,7 @@ dialog.innerHTML = '<header><h2 id="shiroMotionTitle">Studio Animasi Shiro</h2><
   + '<div class="shiro-motion-row" data-controls hidden><button type="button" data-play>Putar</button><label for="shiroMotionTime">Garis waktu <input id="shiroMotionTime" type="range" min="0" max="6" step=".01" value="0"></label><output for="shiroMotionTime"></output></div>'
   + '<p>Studio ini memakai prompt teks. Video referensi tidak dipilih, diproses, atau dikirim.</p>'
   + '<p data-status role="status" aria-live="polite"></p><button type="button" data-storyboard>Isi chat untuk minta storyboard</button>'
-  + '<div class="shiro-motion-row" data-export hidden><button type="button" data-record>Buat file WebM</button><button type="button" data-cancel-record hidden>Batalkan pembuatan WebM</button><a data-download hidden download="Animasi-Shiro.webm">Unduh WebM</a></div><p data-export-status role="status" aria-live="polite" hidden></p>'
+  + '<div class="shiro-motion-row" data-export hidden><button type="button" data-record>Buat file WebM</button><button type="button" data-record-mp4 hidden>Buat file MP4</button><button type="button" data-cancel-record hidden>Batalkan pembuatan WebM</button><a data-download hidden download="Animasi-Shiro.webm">Unduh WebM</a></div><p data-export-status role="status" aria-live="polite" hidden></p>'
   + '<details><summary>Rencana animasi dari chat</summary><p>Siapkan pertanyaan, lalu kirim sendiri lewat provider yang dipilih di chat. Tempel jawaban JSON untuk membuat pratinjau. Video referensi tidak dikirim.</p><button type="button" data-ask-plan>Isi chat untuk minta rencana JSON</button><p>Jika jawaban lengkap dan valid, pakai tombol di balasan. Jika tidak muncul, salin rencana di bawah.</p><label for="shiroMotionScene">Rencana JSON dari chat</label><textarea id="shiroMotionScene" maxlength="2048" rows="4" spellcheck="false" placeholder="Tempel jawaban JSON, bukan kode program"></textarea><button type="button" data-apply-plan>Terapkan rencana JSON</button><p data-plan-status role="status" aria-live="polite"></p></details>';
 (byId("aiStudio") || document.body).append(dialog);
 
@@ -28,6 +28,7 @@ const status = el("[data-status]"), canvas = el("canvas");
 const controls = el("[data-controls]"), play = el("[data-play]"), time = el("output");
 const ctx = canvas.getContext("2d");
 const exportControls = el("[data-export]"), recordButton = el("[data-record]");
+const mp4Button = el("[data-record-mp4]");
 const cancelRecord = el("[data-cancel-record]"), download = el("[data-download]");
 const exportStatus = el("[data-export-status]");
 const sceneText = byId("shiroMotionScene"), planStatus = el("[data-plan-status]");
@@ -145,7 +146,7 @@ document.addEventListener("visibilitychange", () => {
   setPlaying(false);
   if (recording) {
     endRecording(true);
-    exportStatus.textContent = "Pembuatan WebM dibatalkan saat halaman tidak terlihat.";
+    exportStatus.textContent = "Ekspor dibatalkan saat halaman tidak terlihat.";
   }
 });
 function detectMode() {
@@ -176,6 +177,7 @@ function activateScene(value) {
   scene = value;
   canvas.hidden = controls.hidden = exportControls.hidden = false;
   exportStatus.hidden = false;
+  mp4Button.hidden = !recordMime("MP4");
   position = 0; timeline.max = String(scene.duration); draw();
   setPlaying(!reduced.matches);
 }
@@ -220,19 +222,49 @@ function endRecording(cancelled) {
   cancelAnimationFrame(current.frame);
   if (current.recorder.state !== "inactive") current.recorder.stop();
   current.stream.getTracks().forEach(track => track.stop());
-  recordButton.disabled = false; cancelRecord.hidden = true;
+  recordButton.disabled = mp4Button.disabled = false; cancelRecord.hidden = true;
 }
 cancelRecord.addEventListener("click", () => {
   if (!recording) return;
-  endRecording(true); exportStatus.textContent = "Pembuatan WebM dibatalkan.";
+  const format = recording.format;
+  endRecording(true); exportStatus.textContent = "Pembuatan " + format + " dibatalkan.";
 });
-recordButton.addEventListener("click", () => {
+function recordMime(format) {
+  if (typeof MediaRecorder !== "function" || typeof MediaRecorder.isTypeSupported !== "function" || typeof canvas.captureStream !== "function") return "";
+  const candidates = format === "MP4"
+    ? ["video/mp4;codecs=avc1.42001f", "video/mp4;codecs=avc1"]
+    : ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
+  return candidates.find(type => MediaRecorder.isTypeSupported(type)) || "";
+}
+async function verifyContainer(blob, format) {
+  if (format === "WebM") {
+    const bytes = new Uint8Array(await blob.slice(0, 4).arrayBuffer());
+    return bytes.length === 4 && bytes[0] === 26 && bytes[1] === 69 && bytes[2] === 223 && bytes[3] === 163;
+  }
+  const view = new DataView(await blob.arrayBuffer()), seen = new Set();
+  for (let pos = 0; pos + 8 <= view.byteLength;) {
+    let size = view.getUint32(pos), header = 8;
+    const name = String.fromCharCode(...[4,5,6,7].map(i => view.getUint8(pos + i)));
+    if (pos === 0 && name !== "ftyp") return false;
+    if (size === 1) {
+      if (pos + 16 > view.byteLength || view.getUint32(pos + 8) !== 0) return false;
+      size = view.getUint32(pos + 12); header = 16;
+    } else if (size === 0) size = view.byteLength - pos;
+    if (size < header || size > view.byteLength - pos) return false;
+    if (size > header) seen.add(name);
+    pos += size;
+    if (pos === view.byteLength) return ["ftyp","moov","mdat"].every(type => seen.has(type));
+  }
+  return false;
+}
+recordButton.addEventListener("click", () => startRecording("WebM"));
+mp4Button.addEventListener("click", () => startRecording("MP4"));
+function startRecording(format) {
   if (!scene || recording) return;
   clearExport();
-  const mime = typeof MediaRecorder === "function" && typeof MediaRecorder.isTypeSupported === "function" && ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"]
-    .find(type => MediaRecorder.isTypeSupported(type));
-  if (!mime || typeof canvas.captureStream !== "function") {
-    exportStatus.textContent = "Browser ini belum mendukung ekspor WebM. Pratinjau tetap bisa diputar.";
+  const mime = recordMime(format);
+  if (!mime) {
+    exportStatus.textContent = "Browser ini belum mendukung ekspor " + format + ". " + (format === "MP4" && recordMime("WebM") ? "Pilih WebM." : "Pratinjau tetap bisa diputar.");
     return;
   }
   const buffer = document.createElement("canvas");
@@ -244,10 +276,11 @@ recordButton.addEventListener("click", () => {
     drawScene(target, snapshot, 0);
     stream = buffer.captureStream(24);
     const recorder = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:1200000 });
-    const run = { recorder, stream, frame:0, cancelled:false, parts:[], bytes:0 };
+    const run = { recorder, stream, frame:0, cancelled:false, parts:[], bytes:0, format };
     recording = run;
-    recordButton.disabled = true; cancelRecord.hidden = false;
-    exportStatus.textContent = "Membuat WebM dari pola gerak saja, tanpa suara…";
+    recordButton.disabled = mp4Button.disabled = true; cancelRecord.hidden = false;
+    cancelRecord.textContent = "Batalkan pembuatan " + format;
+    exportStatus.textContent = "Membuat " + format + " dari pola gerak saja, tanpa suara…";
     recorder.addEventListener("dataavailable", e => {
       if (!e.data.size || run.cancelled) return;
       run.bytes += e.data.size;
@@ -260,7 +293,7 @@ recordButton.addEventListener("click", () => {
     });
     recorder.addEventListener("error", () => {
       if (recording === run) endRecording(true); else run.cancelled = true;
-      exportStatus.textContent = "Gagal membuat WebM di browser ini.";
+      exportStatus.textContent = "Gagal membuat " + format + " di browser ini." + (format === "MP4" && recordMime("WebM") ? " Pilih WebM." : "");
     });
     recorder.addEventListener("stop", () => {
       if (run.cancelled || !dialog.open || recording !== run) return;
@@ -286,9 +319,9 @@ recordButton.addEventListener("click", () => {
   } catch {
     if (recording) endRecording(true);
     else stream?.getTracks().forEach(track => track.stop());
-    exportStatus.textContent = "Gagal menyiapkan ekspor WebM. Pratinjau tetap tersedia.";
+    exportStatus.textContent = "Gagal menyiapkan ekspor " + format + ". " + (format === "MP4" && recordMime("WebM") ? "Pilih WebM." : "Pratinjau tetap tersedia.");
   }
-});
+}
 timeline.addEventListener("input", () => {
   if (!scene) return;
   const next = Number(timeline.value);
@@ -336,7 +369,27 @@ el("[data-ask-plan]").addEventListener("click", () => {
 composer.addEventListener("input", () => {
   if (stagedPlan && composer.value.trim() !== stagedPlan) stagedPlan = "";
 });
+function localPromptMode(text) {
+  if (typeof text !== "string" || text.length > 1200) return "";
+  const request = text.trim().match(/^(?:(?:tolong|coba|please|bisa(?:kah)?|shiro)[ ,:]+)*(?:buat(?:kan)?|bikin(?:kan)?|render|hasilkan|create|make)\s+(?:(?:saya|aku|me)\s+)?(?:(?:file|klip)\s+)?(?:animasi|animation)\s+([234])\s*d\b/i);
+  if (!request || /\b(?:generatif|generative|storyboard|tutorial|penjelasan|kode|script|cinematic|sinematik|karakter|character|realistis|realistic|adegan|scene|referensi|reference|upload|unggah|dengan suara|audio|musik|music)\b/i.test(text.slice(request[0].length))) return "";
+  return request[1] + "d";
+}
 window.ARYANZZShiroMotionBridge = Object.freeze({
+  localPromptMode,
+  openLocalPrompt(text) {
+    const kind = localPromptMode(text);
+    if (!kind || !ctx) return false;
+    if (plus && menu && !menu.hidden) plus.click();
+    idea.value = text;
+    mode.value = kind;
+    activateScene(plan(text, kind));
+    status.textContent = "Pola lokal " + kind.toUpperCase() + " siap. Bentuk, warna, gerak dan durasi mengikuti pola yang didukung; bukan video generatif.";
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
+    el("[data-close]").focus({ preventScroll: true });
+    return true;
+  },
   matches: text => Boolean(stagedPlan) && text === stagedPlan,
   resetDraft: () => { stagedPlan = ""; },
   claim(text) {
