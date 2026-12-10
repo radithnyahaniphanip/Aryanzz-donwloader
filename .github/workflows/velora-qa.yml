@@ -1255,13 +1255,13 @@ jobs:
             && grep -F "PASS local lyric picker imports BOM UTF-16 and rejects invalid text" "$RUNNER_TEMP/velora-lyric-import.txt"
             && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-lyric-import.txt"'
 
-  ranked-indonesian-catalog-emulator:
-    if: github.head_ref == 'feat/velora-wikimedia-ranked-audio-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+  ranked-international-catalog-emulator:
+    if: (github.head_ref == 'feat/velora-wikimedia-ranked-audio-20261210' || github.head_ref == 'feat/velora-english-vocals-20261210') && github.event.pull_request.head.repo.full_name == github.repository
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      VELORA_OPEN_QA_CASE: japin-sigam
+      VELORA_OPEN_QA_CASE: ${{ github.head_ref == 'feat/velora-english-vocals-20261210' && 'english-vocals' || 'japin-sigam' }}
       VELORA_QA_ORDINARY_EXACT: 'true'
       VELORA_QA_INLINE_FILTER: 'true'
     steps:

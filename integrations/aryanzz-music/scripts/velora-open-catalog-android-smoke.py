@@ -37,6 +37,12 @@ elif CASE == "japin-sigam":
     ARTIST = "Ardzun"
     LICENSE = "CC BY-SA 4.0"
     STREAM_ID = "wikimedia_commons:commons-132304865"
+elif CASE == "english-vocals":
+    # Paul Dreifus's own CC BY-SA recording contains actual English vocals.
+    TITLE = QUERY = "Wikipedia Pop Anthem"
+    ARTIST = "Paul Dreifus"
+    LICENSE = "CC BY-SA 3.0"
+    STREAM_ID = "wikimedia_commons:commons-18420496"
 elif CASE == "lir-ilir":
     QUERY = "Gending Lir Ilir"
     TITLE = "Gending Lir-Ilir"
@@ -97,6 +103,7 @@ elif CASE == "link-samba-openverse":
     STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
 elif CASE == "link-commons-openverse":
     QUERY = "https://commons.wikimedia.org/?curid=133449243"
+EXACT_COMMONS = CASE in ("japin-sigam", "english-vocals")
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 MANUAL_WIKIMEDIA = os.environ.get("VELORA_QA_MANUAL_WIKIMEDIA") == "true" or CASE == "link-jamendo-manual"
 MANUAL_LABEL = ("Openverse" if CASE in ("link-samba-openverse", "link-commons-openverse")
@@ -220,7 +227,7 @@ if FIRST_RUN:
     tap(by("content-desc", "Beranda")[0])
     tap(by("content-desc", f"Cari rekaman: {TITLE}")[0])
 else:
-    if CASE.startswith("link-") or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius", "japin-sigam"):
+    if CASE.startswith("link-") or EXACT_COMMONS or CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
         # A slow clean boot can leave the Android launcher ANR dialog over
         # the activity. Dismiss only that exact system dialog, never app errors.
         for attempt in range(2):
@@ -360,7 +367,7 @@ else:
         find(lambda n: n.get("class") == "android.widget.EditText" and n.get("text") == QUERY,
              "exact typed recording title or curated alias")
 
-    if CASE == "japin-sigam":
+    if EXACT_COMMONS:
         # Go offline before typing because editing can trigger debounced search.
         try:
             adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
@@ -424,12 +431,12 @@ if CASE in ("link-apple", "link-invalid", "link-jamendo-manual", "link-commons-o
     print("Verified service reference/rejection stays in Cari without audio or external navigation", flush=True)
     raise SystemExit(0)
 
-if CASE == "japin-sigam":
+if EXACT_COMMONS:
     prefix = f"Lagu: {TITLE} · Artis: {ARTIST}"
     def matching_recording(n):
         return (n.get("content-desc") or "").split(" · Lisensi:", 1)[0] == prefix
     try:
-        result, page = find(matching_recording, "exact Japin Sigam recording", timeout=85)
+        result, page = find(matching_recording, "exact Commons recording: " + TITLE, timeout=85)
     except AssertionError:
         print(adb("logcat", "-d", "-s", "Auralys:V", "ARYANZZMusic:V", "VeloraOpenPin:D")
               .decode(errors="replace")[-20000:], flush=True)
@@ -442,7 +449,7 @@ if CASE == "japin-sigam":
     tap(actions)
     tap(by("text", "Info lisensi & atribusi")[0])
     _, credit = find(lambda n: all(value in (n.get("text") or "") for value in
-                     (ARTIST, PROVIDER, LICENSE, "creativecommons.org/licenses/by-sa/4.0")),
+                     (ARTIST, PROVIDER, LICENSE, "creativecommons.org/licenses/by-sa/" + LICENSE.rsplit(" ", 1)[-1])),
                      "visible exact license, creator and source in app")
     assert any(n.get("package") == APP for n in credit.iter("node"))
     adb("shell", "input", "keyevent", "4")
@@ -450,7 +457,7 @@ if CASE == "japin-sigam":
     adb("logcat", "-c")
     tap(result)
     check_playing()
-    print("PASS live Indonesian recording through ordinary Velora Cari with creator attribution, no account or reference", flush=True)
+    print("PASS live Commons recording through ordinary Velora Cari with creator attribution, no account or reference:", CASE, flush=True)
     raise SystemExit(0)
 
 if CASE in ("roman-song-ccmixter", "gregaras-funkwhale", "reviewed-audius"):
