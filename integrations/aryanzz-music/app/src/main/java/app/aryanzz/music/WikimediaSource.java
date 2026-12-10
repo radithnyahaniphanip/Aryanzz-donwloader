@@ -44,12 +44,14 @@ public final class WikimediaSource {
         final long expiresAtMs;
         final List<MusicTrack> tracks;
         final boolean hasNext;
-        CacheEntry(long expiresAtMs, List<MusicTrack> tracks, boolean hasNext) {
+        final String safeQuery;
+        CacheEntry(long expiresAtMs, List<MusicTrack> tracks, boolean hasNext, String safeQuery) {
             this.expiresAtMs = expiresAtMs;
             this.tracks = new ArrayList<>(tracks);
             this.hasNext = hasNext;
+            this.safeQuery = safeQuery;
         }
-        SearchPage copyPage(String safeQuery, int limit) {
+        SearchPage copyPage(int limit) {
             return new SearchPage(limitedCopy(tracks, limit),
                     hasNext ? new NextPage(safeQuery, expiresAtMs) : null);
         }
@@ -89,16 +91,16 @@ public final class WikimediaSource {
         String cacheKey = safeQuery.toLowerCase(Locale.ROOT);
         CacheEntry cached = CACHE.get(cacheKey);
         long now = System.currentTimeMillis();
-        if (cached != null && cached.expiresAtMs > now) return cached.copyPage(safeQuery, safeLimit);
+        if (cached != null && cached.expiresAtMs > now) return cached.copyPage(safeLimit);
         if (cached != null) CACHE.remove(cacheKey, cached);
         if (!awaitRequestSlot()) return new SearchPage(Collections.emptyList(), null);
 
         String response = get(searchAddress(safeQuery), false);
         CacheEntry result = new CacheEntry(System.currentTimeMillis() + CACHE_TTL_MS,
-                parseTrackPages(response), supportsNextBatch(response));
+                parseTrackPages(response), supportsNextBatch(response), safeQuery);
         if (CACHE.size() > 64) CACHE.clear();
         CACHE.put(cacheKey, result);
-        return result.copyPage(safeQuery, safeLimit);
+        return result.copyPage(safeLimit);
     }
 
     /** No further cursor is produced: only one continuation per first page. */
