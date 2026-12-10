@@ -3262,7 +3262,7 @@ function socialNetworkPlan(selected=0){
              clearPreviewWatchdog();
              applyIntrinsicRatio();
              const actual=Number(preview.duration),expected=Number(info.duration)||0;
-             if(Number.isFinite(actual)&&actual>0){const mm=Math.floor(actual/60),ss=Math.floor(actual%60),dimensions=preview.videoWidth&&preview.videoHeight?preview.videoWidth+" × "+preview.videoHeight+" px":"";mediaMetaLine.textContent=[info.extractor||platformName(url),info.uploader||info.author||"",dimensions,mm+":"+String(ss).padStart(2,"0"),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · ");}
+             if(Number.isFinite(actual)&&actual>0){const mm=Math.floor(actual/60),ss=Math.floor(actual%60),dimensions=preview.videoWidth&&preview.videoHeight?preview.videoWidth+" × "+preview.videoHeight+" px":"";mediaMetaLine.textContent=[info.extractor||platformName(url),authorLabel,dimensions,mm+":"+String(ss).padStart(2,"0"),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · ");}
              if(expected>0&&Number.isFinite(actual)&&Math.abs(actual-expected)>Math.max(3,expected*0.12)){
                previewStatus.textContent+=" · Periksa durasi: sumber "+expected.toFixed(1)+" detik";
                previewStatus.className="warning";
