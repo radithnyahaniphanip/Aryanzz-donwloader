@@ -44,7 +44,7 @@ assert.equal(rich.hideInternalTags("@cf/deepseek-ai/deepseek-v4.1-flash-1017").i
 assert.equal(rich.hideInternalTags("@deepseek").includes("@deepseek"),false);
 assert.ok(rich.hideInternalTags("@teman halo").includes("@teman"),"Never remove normal public mentions");
 const server=read("src/ai-studio.js"),browser=read("public/ai-studio.js"),html=read("public/index.html");
-assert.ok(server.includes("const verifiedMath=!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null"));
+assert.ok(server.includes("const verifiedMath=!scenePlan&&!codeTask&&!file?(solveVerifiedArithmetic(text)||solveVerifiedElementaryMath(text)):null"),"Keep exact math for ordinary chat, never reinterpret a structured animation brief as a calculation");
 assert.ok(server.includes('const quickTask=!verifiedMath&&adaptive.id!=="deep"&&taskText===text&&!requiresCarefulReview(taskText)&&isQuickChatQuestion(text'),"Fast path must not bypass careful or contextual tasks");
 assert.ok(server.includes("if(verifiedMath||capabilityAnswer||greeting){")&&server.includes("const localAnswer=verifiedMath||capabilityAnswer||greeting"),"Math must bypass extra model turns and persist result");
 assert.ok(server.includes('if(!faster&&!mergeCode&&'),"Merging old code cannot waste time on a new plan");
