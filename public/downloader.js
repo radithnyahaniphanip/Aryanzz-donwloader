@@ -1915,7 +1915,8 @@ function socialNetworkPlan(selected=0){
           selectedResult=result;break;
         }
         if(!selectedResult){
-          const details=[...new Set(probeResults.map(result=>result.error).filter(Boolean))].slice(0,3).join(" | ");
+          const errors=probeResults.map(result=>result.error).filter(Boolean);
+          const details=(mode==="video"?[...new Set(errors)]:errors).slice(0,3).join(" | ");
           const error=new Error("Tidak ada format yang lolos validasi media. "+(lastMuxError?lastMuxError+" · ":"")+(details||"Semua provider mengirim file yang tidak cocok."));
           if(mode==="video")error.code="VIDEO_SOURCE_UNAVAILABLE";
           throw error;
@@ -2862,7 +2863,7 @@ function socialNetworkPlan(selected=0){
         }
         return;
       }
-      if(!hasVideoFormat&&!imageGallery&&info.embedUrl&&detectedPlatform==="tiktok"){
+      if(!hasAnyFormat&&!imageGallery&&info.embedUrl&&isTikTokPlatform){
         box.replaceChildren();
         const title=make("b","youtube-title",info.title||"Video TikTok");
         const meta=make("small","muted",["TikTok Embed Player",info.embedAuthor||""].filter(Boolean).join(" · "));
