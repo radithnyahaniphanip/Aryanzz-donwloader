@@ -795,3 +795,161 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+
+  pemutar-owner:
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'qa/velora-preview-pemutar-owner-20261210' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 26
+    env:
+      VELORA_QA_PACKAGE: app.aryanzz.velora.preview.pemutar
+      VELORA_QA_LABEL: Velora Preview Pemutar
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8bfecf926a975e5df631d661a7985e3fb2a38cca
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm identical tested Android runtime
+        run: |
+          test "$(git rev-parse HEAD)" = "8bfecf926a975e5df631d661a7985e3fb2a38cca"
+          test "$(git rev-parse HEAD^)" = "3a1d7f5ccb04cf22b2714bd17ea38092f31907ef"
+          test "$(git diff --name-only HEAD^ HEAD)" = integrations/aryanzz-music/app/build.gradle
+          test "$(git rev-parse HEAD:integrations/aryanzz-music/app/src/main)" = "14a0730d8416a172ba7f09da113d09a2ed5bb033"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12.1"
+          cache-disabled: true
+      - name: Build ephemeral APK and dedicated instrumentation runner
+        working-directory: integrations/aryanzz-music
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/velora-compact-player-runner.gradle" <<'GRADLE'
+          gradle.beforeProject { p ->
+              p.plugins.withId("com.android.application") {
+                  p.androidComponents.finalizeDsl { dsl ->
+                      dsl.defaultConfig.testInstrumentationRunner = "app.aryanzz.music.VeloraCompactPlayerInstrumentation"
+                  }
+              }
+          }
+          GRADLE
+          gradle --no-daemon -I "$RUNNER_TEMP/velora-compact-player-runner.gradle" :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewPemutar=true
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Verify actual 360dp Now Playing controls, queue, timer, mini-player and seek
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: >-
+            adb shell wm size 720x1280
+            && adb shell wm density 320
+            && adb shell settings put system font_scale 1.0
+            && adb install -g integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+            && adb install -t integrations/aryanzz-music/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            && bash -o pipefail -c 'adb shell am instrument -w -r app.aryanzz.velora.preview.pemutar.test/app.aryanzz.music.VeloraCompactPlayerInstrumentation | tee "$RUNNER_TEMP/velora-compact-player.txt"
+            && grep -F "PASS compact player" "$RUNNER_TEMP/velora-compact-player.txt"
+            && grep -E "^INSTRUMENTATION_CODE: -1" "$RUNNER_TEMP/velora-compact-player.txt"'
+      - name: Verify installable preview package and record exact signer, checksum and version
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/pemutar-badging.txt"
+          grep -F "package: name='$VELORA_QA_PACKAGE'" "$RUNNER_TEMP/pemutar-badging.txt"
+          grep -Fx "application-label:'$VELORA_QA_LABEL'" "$RUNNER_TEMP/pemutar-badging.txt"
+          grep -Fx 'application-debuggable' "$RUNNER_TEMP/pemutar-badging.txt"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/pemutar-badging.txt"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/pemutar-signer.txt"
+          grep -E 'certificate DN: .*CN=Android Debug([,]|$)' "$RUNNER_TEMP/pemutar-signer.txt"
+          mkdir -m 700 velora-artifact
+          cp "$apk" velora-artifact/Velora-QA.apk
+          sha256sum velora-artifact/Velora-QA.apk > "$RUNNER_TEMP/pemutar.sha256"
+      - name: Encrypt only the exact device-tested APK and its owner manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          cat > "$dir/recipient.pem" <<'RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEMTCCApmgAwIBAgIUH8HBcniPNqhHnMd2WseZhxVNke4wDQYJKoZIhvcNAQEL
+          BQAwKDEmMCQGA1UEAwwdVmVsb3JhIFBlbXV0YXIgb3duZXIgdHJhbnNmZXIwHhcN
+          MjYxMjEwMDAyNTA0WhcNMjYxMjEyMDAyNTA0WjAoMSYwJAYDVQQDDB1WZWxvcmEg
+          UGVtdXRhciBvd25lciB0cmFuc2ZlcjCCAaIwDQYJKoZIhvcNAQEBBQADggGPADCC
+          AYoCggGBAPb4ulgbtcV55anRYV+XnmGN4D5vs8+S2d7dsI+I+ao2/22ypZSac0HJ
+          tjV+EyKk2gPGLSwYV9XBSXhLKiGk3RHhNoIu/1JPLB/hrcSGHcZUgdBHLpYRmMD+
+          L9T2McD595mmGkhmNQFekdbRh83ebKM/NSUn+2RtEgHr01B2wtz9PTbk6hL9j9Fz
+          M5JFz/UFE80w6XZI+BYjhylJwVMmDTpxFaGyR3FiIMs6/iW+fLH0yVnnx8MZCPUV
+          vHrVJ6zJ6GPNm5GydxkuZNuzzEeCsholZ9aCUcrZxHMpq8CgKk2FZo5x2c6+B1f1
+          A/X2x0mjEmC/VefGO/0QvmrYdjTB+EE43sbc8kyV3JN8bYft0aHGoSaRYKdPSYt5
+          /5yDEn20/E3JVu9UDt56ozrsO+0d4GFhX6sByfzdIgZCIbOJpa3nuw2n3vBywSeC
+          M+y4kl5j7Ax1AK8bZscwlGcqOkuJM3Qz+i43WYSynrrJh6I/xum1359+7i39oyDV
+          LRWa94OkuQIDAQABo1MwUTAdBgNVHQ4EFgQUWeFUzmmBsaP/ksHYE58nONhu9ZMw
+          HwYDVR0jBBgwFoAUWeFUzmmBsaP/ksHYE58nONhu9ZMwDwYDVR0TAQH/BAUwAwEB
+          /zANBgkqhkiG9w0BAQsFAAOCAYEAZMxg13dVaL5Spw0ETPmp4aOMp1RYfR2LqAXr
+          reQUW/8WnIgOEHRnMurwW1IGbtqEXio1M8zImNflpP61nVARag26O+phdGAB5RBG
+          I7iGfh6XvHbCWqcZwGmRYEmtwwcE50lYDtJ9xjEtoMb6DU53KatPtvKWolSwPWy6
+          YZMFgtHv2CIczQvcvWnY6mZm6460zO+4m4pRhoeePeK9NYIX0dSKnhN1naRRe8Lb
+          nyZWZpBaJvk2srs/M5Oi7OIacZE6wRlGevg1kD6iWhCl2e5DJf+Yx0xxVnCpI2I8
+          VlfSjvf8eequPvplTa8Lc9f8xuBWu/6mytdmhBi3JPKpNo2doV+JX6N+Nsb3FC3H
+          LdrmoLLSW1S7YGtxNTIKJVK9RZ5KqfFkZNdauN+/ayxSm2/eLMJrpwa5NLHcpxd6
+          yJssIYfESn2FV2HYWQNeoHUJddu4cYYpzMU5Y2BnpuAwXEpuKZTXnh3BDlWC/Gcf
+          nj492pmlvb7ZMJSzwG+obvCvU2MY
+          -----END CERTIFICATE-----
+          RECIPIENT
+          fingerprint=$(openssl x509 -in "$dir/recipient.pem" -noout -sha256 -fingerprint | cut -d= -f2)
+          test "$fingerprint" = '16:6A:DA:EE:85:0F:73:98:CA:56:BC:2D:75:15:73:46:62:33:19:DB:70:92:A7:10:A8:3D:E1:B6:F7:A4:9A:85'
+          openssl x509 -in "$dir/recipient.pem" -checkend 0 -noout
+          transport="$RUNNER_TEMP/velora-owner-envelope"
+          test ! -e "$transport"
+          mkdir -m 700 "$transport"
+          sha256sum --check "$RUNNER_TEMP/pemutar.sha256"
+          python3 - "$dir/plain.zip" <<'PY'
+          import hashlib, json, os, pathlib, re, sys, zipfile
+          temp = pathlib.Path(os.environ['RUNNER_TEMP'])
+          badging = (temp / 'pemutar-badging.txt').read_text()
+          signer = (temp / 'pemutar-signer.txt').read_text()
+          apk = pathlib.Path('velora-artifact/Velora-QA.apk')
+          with apk.open('rb') as f:
+              digest = hashlib.file_digest(f, 'sha256').hexdigest()
+          package, code, version = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M).groups()
+          cert_sha, = set(re.findall(r'^(?:V[0-9]+ Signer:|Signer #1) certificate SHA-256 digest: ([0-9a-f]{64})$', signer, re.M))
+          assert package == 'app.aryanzz.velora.preview.pemutar'
+          name = 'Velora-Preview-Pemutar.apk'
+          manifest = dict(schema=1, package=package, version_name=version, version_code=int(code),
+                          apk=name, sha256=digest, byte_count=apk.stat().st_size, signer_sha256=cert_sha,
+                          source_commit='3a1d7f5ccb04cf22b2714bd17ea38092f31907ef', build_commit='8bfecf926a975e5df631d661a7985e3fb2a38cca', debug=True,
+                          device_qa='Android 13 actual 360dp player queue, timer controls, mini-player and seek on this APK; strict native timer and no-account catalog gates on the identical runtime')
+          with zipfile.ZipFile(sys.argv[1], 'x', compression=zipfile.ZIP_DEFLATED) as archive:
+              archive.write(apk, name)
+              archive.writestr('velora-preview-manifest.json', json.dumps(manifest, sort_keys=True, indent=2) + '\n')
+          print(json.dumps(manifest, sort_keys=True))
+          PY
+          envelope="$transport/velora-pemutar.cms"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$dir/plain.zip" -outform DER -out "$envelope" "$dir/recipient.pem"
+          openssl cms -cmsout -inform DER -in "$envelope" -print > "$dir/envelope-structure.txt"
+          grep -Eq 'contentType:.*1\.2\.840\.113549\.1\.9\.16\.1\.23' "$dir/envelope-structure.txt"
+          grep -Eq 'algorithm:.*2\.16\.840\.1\.101\.3\.4\.1\.46' "$dir/envelope-structure.txt"
+          serial=$(openssl x509 -in "$dir/recipient.pem" -noout -serial | cut -d= -f2)
+          grep -Eqi "serialNumber: *0x${serial}$" "$dir/envelope-structure.txt"
+          test "$(find "$transport" -maxdepth 1 -type f | wc -l)" -eq 1
+          test -s "$envelope"
+          rm -f "$dir/plain.zip"
+          sha256sum "$envelope"
+      - name: Retain only the authenticated ciphertext for one day
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: velora-pemutar-owner-ciphertext
+          path: ${{ runner.temp }}/velora-owner-envelope/velora-pemutar.cms
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
