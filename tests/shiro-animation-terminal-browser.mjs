@@ -55,6 +55,7 @@ try {
     document.body.append(root);
     root.hidden=false; root.classList.add("active");
   },html);
+  await p.addStyleTag({ content:await read("public/ai-studio.css") });
   await p.addStyleTag({ content:await read("public/shiro-animation.css") });
   for (const src of ["public/ai-auto-artifacts.js","public/ai-composer-plus.js","public/shiro-animation.js","public/ai-studio.js"]) {
     await p.addScriptTag({content:await read(src)});
@@ -85,7 +86,9 @@ try {
   };
   const send = async () => {
     await p.waitForFunction(() => !document.querySelector("#aryAiSend").disabled);
-    await p.locator("#aryAiSend").click();
+    // The application provides this trusted shortcut on the focused composer.
+    // Actual touch Send is independently exercised against the full layout.
+    await composer.press("Control+Enter");
   };
   const apply = async (n,duration) => {
     await activate(terminal(n).getByRole("button",{name:"Pakai rencana di Animasi"}));
