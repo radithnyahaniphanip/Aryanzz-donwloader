@@ -20,7 +20,7 @@ final class OpenverseMusicContract {
         if (raw == null) return "";
         String url = raw.trim().toLowerCase(java.util.Locale.ROOT)
                 .replaceFirst("^http://", "https://").replaceFirst("^https://www[.]", "https://");
-        return url.matches("https://creativecommons[.]org/(?:licenses/(?:by|by-sa)/[1-4][.]0"
+        return url.matches("https://creativecommons[.]org/(?:licenses/(?:by|by-sa)/(?:[1-4][.]0|2[.]5)"
                 + "|publicdomain/(?:zero|mark)/1[.]0)(?:/.*)?") ? url : "";
     }
 

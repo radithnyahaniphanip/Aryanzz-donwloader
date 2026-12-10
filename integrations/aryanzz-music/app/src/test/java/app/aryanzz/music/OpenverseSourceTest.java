@@ -69,6 +69,8 @@ public final class OpenverseSourceTest {
                 OpenverseMusicContract.reusableLicenseUrl("http://creativecommons.org/licenses/by-sa/4.0/"));
         assertEquals("https://creativecommons.org/publicdomain/zero/1.0/",
                 OpenverseMusicContract.reusableLicenseUrl("https://www.creativecommons.org/publicdomain/zero/1.0/"));
+        assertEquals("https://creativecommons.org/licenses/by/2.5/",
+                OpenverseMusicContract.reusableLicenseUrl("http://creativecommons.org/licenses/by/2.5/"));
         for (String invalid : new String[]{"", "CC BY", "https://creativecommons.org/licenses/by-nc/4.0/",
                 "https://creativecommons.org/licenses/by-nd/4.0/",
                 "https://creativecommons.org.example/licenses/by/4.0/"}) {

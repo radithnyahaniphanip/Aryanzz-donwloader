@@ -37,9 +37,8 @@ public final class FunkwhaleSource {
         int safeLimit = Math.max(1, Math.min(limit, 25));
         Exception lastError = null;
 
-        // v1 remains the stable route on deployed instances; v2 is the fallback
-        // for instances that have migrated their public catalogue API.
-        for (String version : new String[]{"v1", "v2"}) {
+        // The configured host serves v2; keep v1 for older compatible deployments.
+        for (String version : new String[]{"v2", "v1"}) {
             try {
                 String address = PUBLIC_INSTANCE + "/api/" + version + "/tracks/?q="
                         + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
