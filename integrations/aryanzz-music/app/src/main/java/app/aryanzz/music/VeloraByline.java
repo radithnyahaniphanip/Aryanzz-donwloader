@@ -7,7 +7,8 @@ final class VeloraByline {
     static String trustedArtist(String value, String source, String provider, String title, String license) {
         String artist = value == null ? "" : value.trim();
         boolean licensedOpen = ("openverse".equals(source) || "wikimedia_commons".equals(source)
-                || "internet_archive".equals(source)) && license != null && !license.isEmpty();
+                || "internet_archive".equals(source) || VeloraIncompetech.SOURCE.equals(source))
+                && license != null && !license.isEmpty();
         boolean credited = "local".equals(source) || "offline".equals(source)
                 || "apple_catalog".equals(source) || "shazam_chart".equals(source) || licensedOpen;
         if (!credited || artist.isEmpty() || artist.contains("@") || artist.contains("://")

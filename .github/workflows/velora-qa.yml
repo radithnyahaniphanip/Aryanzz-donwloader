@@ -1119,3 +1119,4 @@ jobs:
           script: >-
             bash -o pipefail -c 'python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py | tee "$RUNNER_TEMP/velora-online-browse.txt"'
             && grep -F "PASS Velora online browse: offline honest; verified full recording played without account at 360dp" "$RUNNER_TEMP/velora-online-browse.txt"
+            && grep -F "PASS Velora creator EDM: exact title attribution and full first-party native playback" "$RUNNER_TEMP/velora-online-browse.txt"

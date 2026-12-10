@@ -126,12 +126,12 @@ def media_sample():
             return state.group(1), int(position.group(1))
     return "", -1
 
-def check_playing():
+def check_playing(stream_id=STREAM_ID):
     deadline = time.monotonic() + 18
     log = ""
     while time.monotonic() < deadline:
         log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
-        if re.search(r"Media3 playback state=3 mediaId=" + re.escape(STREAM_ID) + r"\b", log):
+        if re.search(r"Media3 playback state=3 mediaId=" + re.escape(stream_id) + r"\b", log):
             break
         time.sleep(.5)
     else:
@@ -145,7 +145,7 @@ def check_playing():
     while time.monotonic() < deadline:
         state, position = media_sample()
         if state in ("PAUSED(2)", "2") and position >= 500:
-            print("Verified exact open recording", STREAM_ID, "played to", position, "ms in Velora", flush=True)
+            print("Verified exact open recording", stream_id, "played to", position, "ms in Velora", flush=True)
             return
         if not sent_fallback and time.monotonic() > deadline - 8:
             adb("shell", "input", "keyevent", "127")
@@ -217,14 +217,22 @@ if BROWSE_ONLINE:
         adb("shell", "svc", "data", "enable")
     time.sleep(5)
     tap(by("content-desc", "Coba lagi jelajah online")[0])
-    _, loaded = by("text", "Gratis · tanpa akun")
-    expected_titles = ("Gending Lir-Ilir", "AcousticShuffle", "Musik Pengiring Tari Baksa Kembang")
-    for label in expected_titles:
-        find(lambda n: n.get("content-desc", "").startswith(f"Lagu: {label} ·")
-             and " · Lisensi: CC " in n.get("content-desc", ""), label + " playable with license", timeout=65)
-    item, online = find(lambda n: n.get("content-desc", "") ==
-                        f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}",
-                        "full exact recording without entering title", timeout=20)
+    by("text", "Gratis · tanpa akun")
+    def browse_result(label, description=None):
+        def matching(node):
+            label_value = node.get("content-desc", "")
+            return (description == label_value if description else
+                    label_value.startswith(f"Lagu: {label} ·") and " · Lisensi: CC " in label_value)
+        try:
+            return find(matching, label + " licensed playback", timeout=15)
+        except AssertionError:
+            adb("shell", "input", "swipe", "360", "1180", "360", "640", "460")
+            return find(matching, label + " licensed playback on scrolled list", timeout=35)
+    for label in ("AcousticShuffle", "Club Diver", "Cut and Run", "EDM Detection Mode",
+                  "Gending Lir-Ilir", "Musik Pengiring Tari Baksa Kembang"):
+        browse_result(label)
+    item, online = browse_result(TITLE,
+        f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
     in_app = [n for n in online.iter("node") if n.get("package") == APP]
     assert not any(n.get("text") in ("Masuk", "Login", "Daftar")
                    or "Samba par ici" in n.get("content-desc", "")
@@ -233,6 +241,22 @@ if BROWSE_ONLINE:
     adb("logcat", "-c")
     tap(item)
     check_playing()
+    adb("shell", "input", "keyevent", "4")
+    tap(by("content-desc", "Cari")[0])
+    edm_row, _ = browse_result("EDM Detection Mode",
+            "Lagu: EDM Detection Mode · Artis: Kevin MacLeod · Lisensi: CC BY 4.0 · Sumber: Incompetech")
+    adb("logcat", "-c")
+    tap(edm_row)
+    check_playing("incompetech:USUAN1500026")
+    adb("shell", "input", "keyevent", "4")
+    tap(by("content-desc", "Cari")[0])
+    search_field, _ = find(lambda n: n.get("class") == "android.widget.EditText", "Cari exact EDM title")
+    tap(search_field)
+    adb("shell", "input", "text", "EDM%sDetection%sMode")
+    tap(by("content-desc", "Jalankan pencarian musik")[0])
+    browse_result("EDM Detection Mode",
+            "Lagu: EDM Detection Mode · Artis: Kevin MacLeod · Lisensi: CC BY 4.0 · Sumber: Incompetech")
+    print("PASS Velora creator EDM: exact title attribution and full first-party native playback", flush=True)
     print("PASS Velora online browse: offline honest; verified full recording played without account at 360dp", flush=True)
     raise SystemExit(0)
 if QUIET:
