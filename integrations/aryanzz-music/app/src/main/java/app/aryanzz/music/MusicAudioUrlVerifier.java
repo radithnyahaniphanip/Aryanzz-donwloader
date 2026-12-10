@@ -127,6 +127,8 @@ public final class MusicAudioUrlVerifier {
         String address = track.playableUrl();
         if (address == null || address.trim().isEmpty()) return false;
 
+        VeloraIncompetech pinned = VeloraIncompetech.match(track);
+        if (VeloraIncompetech.SOURCE.equals(track.source) && pinned == null) return false;
         HttpURLConnection connection = null;
         try {
             URL requested = new URL(address.trim());
@@ -135,7 +137,7 @@ public final class MusicAudioUrlVerifier {
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
             connection.setReadTimeout(READ_TIMEOUT_MS);
-            connection.setInstanceFollowRedirects(followRedirects);
+            connection.setInstanceFollowRedirects(followRedirects && pinned == null);
             connection.setUseCaches(false);
             connection.setRequestProperty("User-Agent", "ARYANZZMusic/1.0");
             connection.setRequestProperty("Accept",
@@ -164,6 +166,17 @@ public final class MusicAudioUrlVerifier {
                 length = readPrefix(input, prefix);
             }
             if (length <= 0) return false;
+            if (pinned != null) {
+                String mime = contentType == null ? "" : contentType.split(";", 2)[0].trim().toLowerCase(Locale.ROOT);
+                boolean sizeMatches = status == HttpURLConnection.HTTP_OK
+                        ? Long.toString(pinned.byteCount).equals(connection.getHeaderField("Content-Length"))
+                        : ("bytes 0-" + (PREFIX_BYTES - 1) + "/" + pinned.byteCount)
+                                  .equals(connection.getHeaderField("Content-Range"));
+                boolean mp3Prefix = startsWith(prefix, length, "ID3")
+                        || length >= 2 && (prefix[0] & 0xFF) == 0xFF && (prefix[1] & 0xE0) == 0xE0;
+                return address.equals(finalUrl.toExternalForm()) && length == PREFIX_BYTES && sizeMatches && mp3Prefix
+                        && ("audio/mpeg".equals(mime) || "audio/mp3".equals(mime) || "application/octet-stream".equals(mime));
+            }
             return isAudioResponse(contentType, prefix, length);
         } catch (Exception error) {
             Log.d(TAG, "Provider audio URL is not currently reachable.", error);

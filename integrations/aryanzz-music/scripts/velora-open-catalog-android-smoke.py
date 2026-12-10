@@ -72,6 +72,7 @@ MANUAL_LABEL = ("Openverse" if CASE in ("link-samba-openverse", "link-commons-op
 QUIET = os.environ.get("VELORA_QA_QUIET_UI") == "true"
 ORDINARY = os.environ.get("VELORA_QA_ORDINARY_EXACT") == "true"
 FIRST_RUN = os.environ.get("VELORA_QA_FIRST_RUN_SEARCH") == "true"
+BROWSE_ONLINE = os.environ.get("VELORA_QA_BROWSE_ONLINE") == "true"
 INLINE_FILTER = FIRST_RUN or os.environ.get("VELORA_QA_INLINE_FILTER") == "true"
 
 def adb(*args, payload=None, timeout=25):
@@ -94,6 +95,17 @@ def find(condition, label, timeout=28):
         except (subprocess.SubprocessError, ET.ParseError, AssertionError):
             time.sleep(.3)
             continue
+        if BROWSE_ONLINE and any(n.get("package") == "android"
+                and n.get("text") in ("System UI isn't responding", "Pixel Launcher isn't responding")
+                for n in view.iter("node")):
+            # The hosted emulator can raise an unrelated system UI startup ANR.
+            # Wait for that exact OS dialog only; never dismiss or mask Velora errors.
+            wait = next((n for n in view.iter("node") if n.get("package") == "android"
+                         and n.get("text") == "Wait"), None)
+            if wait is not None:
+                tap(wait)
+                time.sleep(1.2)
+                continue
         entry = next((n for n in view.iter("node") if n.get("package") == APP and condition(n)), None)
         if entry is not None:
             return entry, view
@@ -125,12 +137,12 @@ def media_sample():
             return state.group(1), int(position.group(1))
     return "", -1
 
-def check_playing():
+def check_playing(stream_id=STREAM_ID):
     deadline = time.monotonic() + 18
     log = ""
     while time.monotonic() < deadline:
         log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
-        if re.search(r"Media3 playback state=3 mediaId=" + re.escape(STREAM_ID) + r"\b", log):
+        if re.search(r"Media3 playback state=3 mediaId=" + re.escape(stream_id) + r"\b", log):
             break
         time.sleep(.5)
     else:
@@ -144,7 +156,7 @@ def check_playing():
     while time.monotonic() < deadline:
         state, position = media_sample()
         if state in ("PAUSED(2)", "2") and position >= 500:
-            print("Verified exact open recording", STREAM_ID, "played to", position, "ms in Velora", flush=True)
+            print("Verified exact open recording", stream_id, "played to", position, "ms in Velora", flush=True)
             return
         if not sent_fallback and time.monotonic() > deadline - 8:
             adb("shell", "input", "keyevent", "127")
@@ -153,8 +165,12 @@ def check_playing():
     raise AssertionError("Exact authorized recording had no advancing app MediaSession playback")
 
 adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=75)
-if FIRST_RUN:
+if FIRST_RUN or BROWSE_ONLINE:
     assert b"Success" in adb("shell", "pm", "clear", APP), "Clean-install state not reset"
+if BROWSE_ONLINE:
+    adb("shell", "wm", "size", "720x1600")
+    adb("shell", "wm", "density", "320")
+    assert b"720x1600" in adb("shell", "wm", "size") and b"320" in adb("shell", "wm", "density")
 adb("shell", "am", "force-stop", APP)
 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
 if FIRST_RUN:
@@ -193,6 +209,74 @@ else:
                 adb("shell", "am", "start", "-W", "-n", ACTIVITY)
     tap(by("content-desc", "Cari")[0])
 query, search_tree = find(lambda n: n.get("class") == "android.widget.EditText", "empty Search field")
+if BROWSE_ONLINE:
+    assert not any(n.get("content-desc", "").startswith("Lagu:") for n in search_tree.iter("node"))
+    browse, _ = by("content-desc", "Jelajahi online")
+    try:
+        adb("shell", "cmd", "connectivity", "airplane-mode", "enable")
+        adb("shell", "svc", "wifi", "disable")
+        adb("shell", "svc", "data", "disable")
+        time.sleep(2)
+        tap(browse)
+        _, offline = find(lambda n: n.get("text") ==
+                          "Belum ada rekaman yang bisa diputar. Periksa koneksi lalu coba lagi.",
+                          "honest offline browse without playable rows", timeout=55)
+        assert not any(n.get("content-desc", "").startswith("Lagu:") for n in offline.iter("node"))
+    finally:
+        adb("shell", "cmd", "connectivity", "airplane-mode", "disable")
+        adb("shell", "svc", "wifi", "enable")
+        adb("shell", "svc", "data", "enable")
+    time.sleep(5)
+    tap(by("content-desc", "Coba lagi jelajah online")[0])
+    by("text", "Gratis · tanpa akun")
+    def browse_result(label, description=None):
+        def matching(node):
+            label_value = node.get("content-desc", "")
+            return (description == label_value if description else
+                    label_value.startswith(f"Lagu: {label} ·") and " · Lisensi: CC " in label_value)
+        try:
+            return find(matching, label + " licensed playback", timeout=15)
+        except AssertionError:
+            adb("shell", "input", "swipe", "360", "1180", "360", "640", "460")
+            return find(matching, label + " licensed playback on scrolled list", timeout=35)
+    for label in ("AcousticShuffle", "Club Diver", "Cut and Run", "EDM Detection Mode",
+                  "Gending Lir-Ilir"):
+        browse_result(label)
+        print("Verified available browse row:", label, flush=True)
+    # Baksa is a third-party live candidate; omission on outages is expected.
+    # It is never advertised as playable unless the exact file passes verification.
+    visible = dump()
+    print("Optional live Baksa row present:",
+          any(n.get("content-desc", "").startswith("Lagu: Musik Pengiring Tari Baksa Kembang ·")
+              for n in visible.iter("node")), flush=True)
+    item, online = browse_result(TITLE,
+        f"Lagu: {TITLE} · Artis: {ARTIST} · Lisensi: {LICENSE} · Sumber: {PROVIDER}")
+    in_app = [n for n in online.iter("node") if n.get("package") == APP]
+    assert not any(n.get("text") in ("Masuk", "Login", "Daftar")
+                   or "Samba par ici" in n.get("content-desc", "")
+                   or "Gamelan angka 1 Kraton Ngayogyakarta" in n.get("content-desc", "")
+                   for n in in_app)
+    adb("logcat", "-c")
+    tap(item)
+    check_playing()
+    adb("shell", "input", "keyevent", "4")
+    tap(by("content-desc", "Cari")[0])
+    edm_row, _ = browse_result("EDM Detection Mode",
+            "Lagu: EDM Detection Mode · Artis: Kevin MacLeod · Lisensi: CC BY 4.0 · Sumber: Incompetech")
+    adb("logcat", "-c")
+    tap(edm_row)
+    check_playing("incompetech:USUAN1500026")
+    adb("shell", "input", "keyevent", "4")
+    tap(by("content-desc", "Cari")[0])
+    search_field, _ = find(lambda n: n.get("class") == "android.widget.EditText", "Cari exact EDM title")
+    tap(search_field)
+    adb("shell", "input", "text", "EDM%sDetection%sMode")
+    tap(by("content-desc", "Jalankan pencarian musik")[0])
+    browse_result("EDM Detection Mode",
+            "Lagu: EDM Detection Mode · Artis: Kevin MacLeod · Lisensi: CC BY 4.0 · Sumber: Incompetech")
+    print("PASS Velora creator EDM: exact title attribution and full first-party native playback", flush=True)
+    print("PASS Velora online browse: offline honest; verified full recording played without account at 360dp", flush=True)
+    raise SystemExit(0)
 if QUIET:
     mic, tree = by("content-desc", "Kenali lagu menggunakan mikrofon")
     assert mic.get("class") == "android.widget.ImageButton", "The microphone must be an icon button"
