@@ -100,7 +100,68 @@ function depth(ctx, phase, p) {
       ctx.globalAlpha = 1; ctx.stroke();
     });
 }
+// Original procedural scene. Depth comes from projecting corridor geometry and actors.
+function horrorHall(ctx, position) {
+  const {width:w,height:h}=ctx.canvas;
+  const t=position, shift=Math.sin(t*1.15)*9, horizon=h*.49;
+  const project=(x,y,z)=>[w*.5+(x+shift*.025)*175/z,horizon+(y+.025*Math.sin(t*3.5))*175/z];
+  const poly=(points,fill,stroke)=>{
+    ctx.beginPath();
+    points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+    ctx.closePath();
+    if(fill){ctx.fillStyle=fill;ctx.fill();}
+    if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke();}
+  };
+  const p=(x,y,z)=>project(x,y,z);
+  ctx.fillStyle="#100b17";ctx.fillRect(0,0,w,h);
+  const near=.57, far=22;
+  poly([p(-1.75,1.2,near),p(-1.75,1.2,far),p(1.75,1.2,far),p(1.75,1.2,near)],"#241a28");
+  poly([p(-1.75,-1.2,near),p(-1.75,-1.2,far),p(1.75,-1.2,far),p(1.75,-1.2,near)],"#171521");
+  for(const side of [-1,1]){
+    const x=1.75*side;
+    poly([p(x,-1.2,near),p(x,-1.2,far),p(x,1.2,far),p(x,1.2,near)],side===-1?"#302336":"#251b30");
+  }
+  // Moving perspective lines and doorways sell the camera's forward movement.
+  const advance=(t*.72)%1.8;
+  for(let i=11;i>=0;i--){
+    const z=.85+i*1.8-advance;
+    if(z<near)continue;
+    poly([p(-1.74,1.19,z),p(1.74,1.19,z),p(1.74,1.19,z+.045),p(-1.74,1.19,z+.045)],"#594457");
+    for(const side of [-1,1]){
+      const x=side*1.74;
+      poly([p(x,1.18,z),p(x,-1.15,z),p(x,-1.15,z+.32),p(x,1.18,z+.32)],"#56384d","#674c62");
+    }
+    const [lx,ly]=p(0,-1.06,z), beam=175/z;
+    const glow=ctx.createRadialGradient(lx,ly,0,lx,ly,beam*.8);
+    glow.addColorStop(0,"rgba(225,49,67,"+(.16+Math.sin(t*2.1+i)*.035)+")");
+    glow.addColorStop(1,"rgba(225,49,67,0)");
+    ctx.fillStyle=glow;ctx.fillRect(lx-beam,ly-beam,beam*2,beam*2);
+    poly([p(-.38,-1.16,z),p(.38,-1.16,z),p(.38,-1.16,z+.24),p(-.38,-1.16,z+.24)],"#d96165");
+  }
+  // A moving silhouette with alternating stride, independent of the camera.
+  const z=5.1-t*.105, x=.68*Math.sin(t*.92), gait=Math.sin(t*5.1), y=.03*Math.cos(t*10.2);
+  const limb=(a,b,width)=>{
+    const from=p(...a),to=p(...b);
+    ctx.strokeStyle="#0d0911";ctx.lineWidth=width*175/z;ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(...from);ctx.lineTo(...to);ctx.stroke();
+  };
+  const [sx,sy]=p(x,1.14,z);
+  ctx.fillStyle="rgba(6,3,9,.62)";ctx.beginPath();ctx.ellipse(sx,sy,24,7,0,0,Math.PI*2);ctx.fill();
+  for(const side of [-1,1]){
+    limb([x+side*.14,.49+y,z],[x+side*(.16+.04*gait),1.15,z+side*gait*.45],.13);
+    limb([x+side*.22,-.35+y,z],[x+side*.32,.41+y,z-side*gait*.24],.11);
+  }
+  poly([p(x-.25,-.39+y,z),p(x+.25,-.39+y,z),p(x+.17,.53+y,z),p(x-.17,.53+y,z)],"#100a14");
+  const [hx,hy]=p(x,-.63+y,z);
+  ctx.fillStyle="#100a14";ctx.beginPath();ctx.ellipse(hx,hy,26/z,34/z,0,0,Math.PI*2);ctx.fill();
+  const shade=ctx.createRadialGradient(w*.5,h*.44,h*.21,w*.5,h*.44,w*.55);
+  shade.addColorStop(0,"rgba(2,0,7,0)");shade.addColorStop(1,"rgba(2,0,7,.84)");
+  ctx.fillStyle=shade;ctx.fillRect(0,0,w,h);
+}
 function drawScene(ctx, scene, position) {
+  if (scene.preset === "horror-hall") {
+    ctx.save(); horrorHall(ctx,position); ctx.restore(); return;
+  }
   const w = ctx.canvas.width, h = ctx.canvas.height;
   const phase = position / scene.duration * Math.PI * 2 * scene.direction;
   const bg = ctx.createLinearGradient(0, 0, w, h);
@@ -167,6 +228,13 @@ entry.addEventListener("click", () => {
 el("[data-build]").addEventListener("click", () => {
   if (!idea.value.trim()) { status.textContent = "Tulis ide terlebih dahulu."; idea.focus(); return; }
   if (!ctx) { status.textContent = "Pratinjau tidak didukung browser ini."; return; }
+  const special=horrorIntent(idea.value);
+  if(special&&mode.value==="3d"){
+    if(!special.supported){status.textContent="Preset horor menerima 2–20 detik, tanpa suara. Ubah draf atau pilih bentuk lain.";return;}
+    activateScene(special);
+    status.textContent="Lorong horor 3D siap. Kamera maju dan bayangan berjalan. Pratinjau lokal, tanpa suara.";
+    return;
+  }
   activateScene(plan(idea.value, mode.value));
   status.textContent = scene.mode === "2d"
     ? "Pola lokal 2D siap. Prompt bisa menetapkan warna, bentuk, gerakan, dan durasi."
@@ -379,8 +447,20 @@ el("[data-ask-plan]").addEventListener("click", () => {
 composer.addEventListener("input", () => {
   if (stagedPlan && composer.value.trim() !== stagedPlan) stagedPlan = "";
 });
+function horrorIntent(text) {
+  const m=text.trim().match(/^(?:(?:tolong|coba|shiro)[ ,:]+)*(?:buat(?:kan)?|bikin(?:kan)?|render|hasilkan)\s+(?:(?:video|klip)\s+)?animasi\s+(?:(?:horror|horor)\s+3\s*d\b|3\s*d\s+(?:horror|horor)\b)([\s\S]*)$/i);
+  if(!m)return null;
+  const details=m[1].trim();
+  const tail=details.match(/^(?:(?:selama\s+)?(\d+)\s+detik\s*)?(?:(?:tanpa suara|mp4|webm|dong|ya)\s*)?[.!?]?$/i);
+  const duration=tail?.[1]?Number(tail[1]):6;
+  return {kind:"3d",supported:Boolean(tail)&&duration>=2&&duration<=20,preset:"horror-hall",duration};
+}
 function localPromptIntent(text) {
   if (typeof text !== "string") return null;
+  if (text.length <= 1200) {
+    const horror = horrorIntent(text);
+    if (horror) return horror;
+  }
   const request = text.trim().match(/^(?:(?:tolong|coba|please|bisa(?:kah)?|shiro)[ ,:]+)*(?:buat(?:kan)?|bikin(?:kan)?|render|hasilkan|create|make)\s+(?:(?:saya|aku|me)\s+)?(?:(?:file|klip|video)\s+)?(?:animasi|animation)\s+([234])\s*d\b/i);
   if (!request) return null;
   const kind = request[1] + "d";
@@ -409,13 +489,14 @@ window.ARYANZZShiroMotionBridge = Object.freeze({
   localPromptMode,
   localPromptIntent,
   openLocalPrompt(text) {
-    const kind = localPromptMode(text);
-    if (!kind || !ctx) return false;
+    const intent = localPromptIntent(text);
+    if (!intent?.supported || !ctx) return false;
+    const {kind}=intent;
     if (plus && menu && !menu.hidden) plus.click();
     idea.value = text;
     mode.value = kind;
-    activateScene(plan(text, kind));
-    status.textContent = "Pola lokal " + kind.toUpperCase() + " siap. Bentuk, warna, gerak dan durasi mengikuti pola yang didukung; bukan video generatif.";
+    activateScene(intent.preset ? intent : plan(text, kind));
+    status.textContent = intent.preset ? "Lorong horor 3D siap. Kamera maju dan bayangan berjalan. Pratinjau lokal, tanpa suara." : "Pola lokal " + kind.toUpperCase() + " siap. Bentuk, warna, gerak dan durasi mengikuti pola yang didukung; bukan video generatif.";
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0;
     el("[data-close]").focus({ preventScroll: true });
