@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   verified-mp4-chrome:
-    if: github.head_ref == 'qa/verified-downloader-transfer-phases' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'qa/verified-downloader-transfer-phases' || github.head_ref == 'qa/mp4-mobile-result-copy' || github.head_ref == 'dot/mp4-pwa-combined-review') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
