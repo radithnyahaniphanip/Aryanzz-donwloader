@@ -34,24 +34,31 @@ export function publicAryanzzCapabilities(entitlement){
   freeEffortCount:0,totalEffortCount:AI_EFFORTS.length,...publicAiCatalog(entitlement)};
 }
 
-// Answer only narrow, public product-capability questions. Do not reveal
-// serving provider/model identifiers or internal implementation details.
-export function directCapabilityAnswer(question,env={}){
- const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ");
- const identity=/^(?:(?:kamu|lu|lo|anda) (?:adalah )?(?:(?:ai )?aryanzz(?: ai)?|shiro(?: aryanzz)?)(?: kan| ya| bukan)?|siapa (?:kamu|lu|lo|anda)|(?:kamu|lu|lo|anda) siapa)$/;
- if(identity.test(q))return "Iya, aku Shiro ARYANZZ. Aku satu asisten AI terpadu untuk belajar, bekerja, membuat karya dan membantu menyelesaikan tugas.";
- const direct=/^(?:(?:hai|halo) )?(?:(?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:bisa (?:apa aja|apa saja|apa|ngapain)|punya kemampuan apa(?: saja| aja)?|punya fitur apa(?: saja| aja)?)|(?:apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?))|(?:(?:kemampuan|fitur) (?:kamu|lu|lo|anda|aryanzz(?: ai)?) (?:apa(?: saja| aja)?|ada apa aja))|(?:bisa apa(?: saja| aja)?|fitur apa(?: saja| aja)?|kemampuan apa(?: saja| aja)?))(?: (?:aryanzz(?: ai)?|kamu|lu|lo|dong|ya))?$/;
- if(!direct.test(q))return null;
- const local=env.ARYANZZ_LOCAL_VISUAL_ONLY==="true";
- const visual=local?"video ilustrasi lokal pemandangan atau bentuk 3D (bukan video fotorealistik bebas)":"video melalui fitur yang tersedia";
- return "Aku Shiro ARYANZZ, satu asisten AI terpadu untuk belajar, bekerja, dan membuat karya digital.\n\n"+
-  "**Yang bisa kamu minta:**\n"+
-  "- **Belajar:** pembahasan soal, rumus, penjelasan materi SD hingga perguruan tinggi, dan latihan.\n"+
-  "- **Menulis dan bekerja:** membuat naskah, laporan, surat, ide bisnis, serta membantu menyusun dokumen PDF, DOCX, dan XLSX, serta PPTX.\n"+
-  "- **Coding:** menulis dan meninjau kode, membantu membuat website dan game, serta mencari penyebab error. Kode tetap perlu diuji.\n"+
-  "- **Media:** membuat gambar dan "+visual+", serta voice-over dan musik MP3 sesuai ketersediaan fitur.\n"+
-  "- **Analisis:** membaca lampiran yang didukung dan mencari informasi web jika alat tersedia.\n"+
-  "- **Personalisasi:** preferensi akun, skill personal dan konteks percakapan. Tidak semua integrasi selalu aktif.\n\n"+
-  "Pencarian web berjalan otomatis saat relevan dan tersedia. Tujuh tingkat intensitas penalaran dapat dipilih dari 80% sampai 400%. Persentase ini menunjukkan alokasi kerja relatif, bukan peningkatan akurasi atau jaminan hasil; semua keluaran tetap perlu diverifikasi sesuai kebutuhan. Fitur dan batas penggunaan bergantung pada membership, Credits, izin, serta ketersediaan layanan.\n\n"+
-  "Coba langsung, misalnya: “Jelaskan hukum Newton dengan contoh”, “Buatkan laporan PDF tentang energi”, atau “Buat video pemandangan 16:9”.";
+// Exact, public product questions only. Qualifiers that describe an actual
+// task stay out of this route, even if they contain a capability keyword.
+export function directCapabilityAnswer(question,env={},options={}){
+ const q=String(question||"").toLowerCase().trim().replace(/[?!.,]+$/,"").replace(/\s+/g," ")
+  .replace(/\b(?:kmu|km|lu|lo|anda)\b/g,"kamu")
+  .replace(/ (?:dong|sih|ya)$/,"");
+ if(/^(?:(?:kamu )?(?:adalah )?(?:(?:ai )?aryanzz(?: ai)?|shiro(?: aryanzz)?)(?: kan| bukan)?|siapa kamu|kamu siapa)$/.test(q))
+  return "Aku Shiro ARYANZZ, asisten AI untuk belajar, menulis, dan membantu tugas digital.";
+ if(/^(?:(?:apa(?: saja| aja)? )?(?:kelemahan|kekurangan|batas(?:an)?)(?: (?:kamu|shiro|shiro aryanzz))(?: apa(?: saja| aja)?)?|(?:what are your (?:limits|limitations|weaknesses)|what can.t you do))$/.test(q))
+  return "Aku bisa keliru, terutama soal informasi terbaru atau konteks yang belum lengkap. Aku tidak bisa mengakses akun atau file perangkatmu sendiri. Pencarian web, analisis lampiran, dan pembuatan media bergantung pada fitur yang aktif dan akses akunmu. Aku hanya menganggap pekerjaan selesai kalau hasilnya sudah ada dan bisa dicek.";
+ const files=/^(?:apa )?(?:kamu|shiro)(?: bisa)? (?:bisa )?(?:baca|membaca|analisis|menganalisis|buka|membuka|bikin|buat|membuat) (?:file|lampiran|dokumen|pdf|docx|xlsx|pptx)(?: apa (?:saja|aja))?$/;
+ if(files.test(q))
+  return "Aku bisa membantu membaca lampiran teks yang didukung kalau kamu mengunggahnya. Analisis PDF bergantung pada akses akun dan fitur yang aktif. Aku bisa menyusun isi dokumen; file baru benar-benar dibuat kalau hasil unduhnya muncul.";
+ const web=/^(?:apa )?(?:kamu|shiro) bisa (?:(?:buka|membuka|baca|membaca) (?:situs|website|tautan|link|web)|(?:cari|mencari|akses|mengakses|browsing|buka|membuka)(?: informasi)?(?: di)? (?:internet|web|online)|(?:browse|search) (?:the )?web)$/;
+ if(web.test(q)){
+  if(options.creditOnly)return "Di mode Chat Credits-only, pencarian dan pembacaan tautan dari chat tidak tersedia. Kamu bisa tempel teks dari halaman publik untuk kubantu baca.";
+  if(!options.webConfigured)return "Pencarian web belum terdeteksi aktif di chat ini. Aku bisa bantu analisis teks yang kamu tempel. Aku tidak bisa membuka akun atau halaman privatmu.";
+  return "Shiro bisa mencari informasi publik jika alat pencarian tersedia untuk permintaan itu. Akses ke akun atau halaman privat tidak otomatis tersedia. Kalau sumber tidak bisa dibuka, aku akan bilang.";
+ }
+ const media=/^(?:apa )?(?:kamu|shiro) bisa (?:bikin|buat|membuat|generate|hasilkan) (?:video|animasi|mp4|gambar|musik|audio|mp3|voice[- ]over)(?: (?:animasi|dari prompt))?$/;
+ if(media.test(q)){
+  if(/\b(?:video|animasi|mp4)\b/.test(q))return "Animasi Lokal bisa membuat gerak 2D/3D sederhana dari pola yang didukung. Ekspor MP4 mengikuti dukungan browser; jika tidak tersedia, hasilnya bisa WebM. Video generatif terpisah, bergantung pada fitur dan akses akun.";
+  return "Pembuatan gambar, musik, dan voice-over punya alat serta syarat akses yang berbeda. Kalau fitur tersedia untuk akunmu, menu terkait menampilkan pilihan dan biaya. Aku tidak akan mengaku sudah membuat file sebelum hasilnya ada.";
+ }
+ if(/^(?:what can you do|(?:(?:hai|halo) )?(?:(?:kamu|shiro(?: aryanzz)?|aryanzz(?: ai)?) (?:bisa (?:apa(?: aja| saja)?|ngapain)|punya (?:kemampuan|fitur) apa(?: saja| aja)?)|apa(?: saja| aja)? (?:kemampuan|fitur) (?:kamu|shiro|aryanzz(?: ai)?)|(?:kemampuan|fitur) (?:kamu|shiro|aryanzz(?: ai)?) (?:apa(?: saja| aja)?|ada apa aja)|(?:bisa|fitur|kemampuan) apa(?: saja| aja)?))$/.test(q))
+  return "Aku Shiro ARYANZZ. Aku bisa bantu belajar, menulis, menerjemahkan, meninjau kode, dan menganalisis lampiran yang didukung. Situs publik dan alat pembuatan media hanya bisa dipakai kalau fitur dan akses akun tersedia. Aku tidak punya akses otomatis ke akunmu atau layanan lain.";
+ return null;
 }

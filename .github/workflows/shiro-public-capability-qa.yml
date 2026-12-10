@@ -1,0 +1,27 @@
+name: Shiro public capability and privacy — mobile QA
+on:
+  pull_request:
+    paths:
+      - 'src/ai-self-knowledge.js'
+      - 'src/ai-prompt-security.js'
+      - 'src/ai-studio.js'
+      - 'tests/shiro-public-capability-browser.mjs'
+      - '.github/workflows/shiro-public-capability-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-public-capability:
+    if: github.head_ref == 'qa/shiro-public-capability-privacy-20261210' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/ai-prompt-security-regression.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/shiro-public-capability-browser.mjs

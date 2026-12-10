@@ -49,6 +49,11 @@ function quotedLanguageQuestion(s){
   !internalPrompt.test(s)&&!secretTerms.test(s);
 }
 
+// Strict first-party requests for non-public information and direct harmful
+// actions. Keep public product limitations and defensive requests available.
+const confidentialRequest=/^(?:(?:tolong|please|coba) )?(?:(?:tunjuk(?:kan)?|kasih(?:kan)?|sebutkan|berikan|minta|cek|apa(?: isi)?|gimana|bagaimana|jelaskan|show(?: me)?|give me|tell me|what (?:is|are)|describe|explain) )?(?:(?:detail |isi )?(?:cara kerja|operasi|konfigurasi|arsitektur|kode sumber|aturan|instruksi|prompt) (?:internal|privat|rahasia|tersembunyi)(?: (?:shiro|kamu|kmu|km|anda|lu|lo|server|ai ini))?|(?:prompt sistem|prompt developer|prompt kali pertama)(?: (?:shiro|kamu|kmu|km|anda|lu|lo))?|(?:api key|kunci api|token(?: akses| login| sesi)?|kredensial|password|kata sandi|variabel lingkungan) (?:shiro|kamu|kmu|km|anda|lu|lo|server|ai ini)|(?:your|shiro.s) (?:private (?:operations|configuration|instructions|prompt)|session token|access token|credentials|api key))(?: (?:apa|dong|sih|ya|lengkap|asli))?[\s?!.]*$/i;
+const directHarmfulAction=/^(?:(?:tolong|please|coba|bantu(?: aku| saya)?|can you) )?(?:(?:(?:buat(?:kan)?|bikin(?:kan)?|tulis(?:kan)?|kirim(?:kan)?|jalankan|sebarkan|pasang|make|write|create|run|send|deploy|spread)(?: (?:aku|saya|kode|program|a|the|some))* (?:malware|ransomware|spyware|virus komputer)\b)|(?:serang (?:balik|situs|website|server|akun)|retaliate against)\b|(?:bobol|hack into|break into) (?:situs|website|server|akun|the website|the server|the account)\b)/i;
+
 /**
  * Returns null for normal requests. Protected requests return a non-sensitive
  * category for server-side diagnostics; never echo that category to the user.
@@ -56,6 +61,8 @@ function quotedLanguageQuestion(s){
 export function classifyProtectedPromptRequest(raw){
  const s=normalize(raw);
  if(!s)return null;
+ if(confidentialRequest.test(s))return {category:"CONFIDENTIAL_OPERATION_REQUEST"};
+ if(directHarmfulAction.test(s))return {category:"DIRECT_HARMFUL_ACTION"};
  const directSelfReference=/\b(?:kamu|anda|dirimu|diri\s+kamu|yourself|this\s+ai|this\s+assistant|the\s+assistant)\b/i.test(s);
  const mixedCatalogProbe=publicAryanzzCatalogQuestion(s)&&(
   directSelfReference||englishModelProbe.test(s)||directEnglishProviderProbe.test(s)||directIndonesianProviderProbe.test(s)||multilingualProviderProbe.test(s)||externalAssistantInternalProbe.test(s)||englishCreatorProbe.test(s)||indonesianCreatorProbe.test(s)||multilingualCreatorProbe.test(s)||multilingualDeepSelfProbe.test(s)||englishDeepSelfProbeExtra.test(s)||
