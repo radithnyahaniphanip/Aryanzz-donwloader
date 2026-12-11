@@ -11,6 +11,77 @@ let mode="chat", busy=false, chatActive=null, jobsActive=false;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
 let attached=null,googleStatus=null;
+const archiveKey="shiro-local-threads-v1", prefKey="shiro-local-save-v1";
+const activeThread={chat:null,tasks:null};
+const activePairs={chat:[],tasks:[]};
+const histDialog=$("#history-dialog"),histLocal=$("#history-local");
+const validMode=v=>v==="chat"||v==="tasks";
+const validId=v=>typeof v==="string"&&/^[a-f0-9-]{36}$/.test(v);
+const storeOn=()=>{try{return localStorage.getItem(prefKey)==="on";}catch{return false;}};
+function listArchive(){
+ if(!storeOn())return [];
+ try{
+  const x=JSON.parse(localStorage.getItem(archiveKey)||"[]");
+  if(!Array.isArray(x))return [];
+  return x.slice(0,6).filter(r=>validId(r?.id)&&validMode(r.view)&&Number.isFinite(r.updated)&&Array.isArray(r.turns)&&r.turns.length<=8&&r.turns.length>0&&r.turns.every(p=>typeof p?.user==="string"&&p.user.length<=1600&&typeof p.answer==="string"&&p.answer.length<=4800));
+ }catch{return [];}
+}
+function archive(view){
+ if(!storeOn()||!activePairs[view].length)return true;
+ if(!activeThread[view])activeThread[view]=crypto.randomUUID();
+ const row={id:activeThread[view],view,updated:Date.now(),turns:activePairs[view].slice(-8)};
+ const all=[row,...listArchive().filter(r=>r.id!==row.id)].slice(0,6);
+ try{localStorage.setItem(archiveKey,JSON.stringify(all));return true;}catch{return false;}
+}
+function saveTurn(view,user,answer){
+ activePairs[view].push({user,answer});
+ if(activePairs[view].length>8)activePairs[view].shift();
+ if(!archive(view))status.textContent="Riwayat tidak bisa disimpan di browser ini.";
+}
+function resetDraft(view){
+ for(const el of feed.querySelectorAll(".chat-line"))if(el.dataset.view===view)el.remove();
+ for(let i=convo.length-1;i>=0;i--)if(convo[i].view===view)convo.splice(i,1);
+ activeThread[view]=null;activePairs[view]=[];
+}
+function openHistory(row,focus=true){
+ const current=mode;
+ resetDraft(row.view);setMode(row.view);
+ activeThread[row.view]=row.id;activePairs[row.view]=row.turns.slice();
+ for(const pair of row.turns){
+  line("user",pair.user);
+  const answer=line("assistant",pair.answer);appendReplyActions(answer,pair.user,pair.answer);
+  convo.push({role:"user",content:pair.user,view:row.view},{role:"assistant",content:pair.answer.slice(0,1600),view:row.view});
+ }
+ if(focus){histDialog.close();prompt.focus();}else setMode(current);
+}
+function drawArchive(){
+ const enabled=storeOn(),all=listArchive(),list=$("#history-list"),empty=$("#history-empty");
+ histLocal.checked=enabled;list.replaceChildren();
+ $("#history-clear").hidden=!enabled||!all.length;$("#history-clear-form").hidden=true;
+ empty.textContent=!enabled?"Penyimpanan dinonaktifkan.":!all.length?"Belum ada obrolan atau draf yang disimpan.":"";
+ for(const row of all){
+  const b=node("button","");b.type="button";
+  b.append(node("strong",row.turns[0].user),node("span",(row.view==="tasks"?"Draf tugas":"Obrolan")+" · "+new Date(row.updated).toLocaleDateString("id-ID")));
+  b.addEventListener("click",()=>openHistory(row));list.append(b);
+ }
+}
+$("#history").addEventListener("click",()=>{if(busy)return;drawArchive();if(!histDialog.open)histDialog.showModal();});
+histLocal.addEventListener("change",()=>{
+ try{
+  if(histLocal.checked){
+   localStorage.setItem(prefKey,"on");for(const view of ["chat","tasks"])archive(view);
+  }else{localStorage.removeItem(prefKey);localStorage.removeItem(archiveKey);}
+  drawArchive();
+ }catch{drawArchive();$("#history-empty").textContent="Browser ini tidak mengizinkan penyimpanan.";}
+});
+$("#history-clear").addEventListener("click",()=>{$("#history-clear").hidden=true;$("#history-clear-form").hidden=false;$("#history-clear-cancel").focus();});
+$("#history-clear-cancel").addEventListener("click",()=>{drawArchive();$("#history-clear").focus();});
+$("#history-clear-form").addEventListener("submit",e=>{
+ e.preventDefault();
+ try{localStorage.removeItem(archiveKey);for(const view of ["chat","tasks"])resetDraft(view);syncView();drawArchive();}
+ catch{$("#history-empty").textContent="Belum bisa menghapus riwayat.";}
+});
+
 function chatCaption(){return chatActive===null?"Memeriksa kesiapan obrolan…":chatActive?"Uji AI terbatas. Pesan dikirim ke Cloudflare.":"Model obrolan belum tersedia. Tugas bisa dipakai.";}
 function syncView(){
  let present=false;
@@ -158,10 +229,9 @@ $("#file-picker").addEventListener("change",async event=>{
  }catch(e){error.textContent=e.message;error.hidden=false;}
 });
 $("#new").addEventListener("click",()=>{
- feed.replaceChildren();feed.hidden=true;welcome.hidden=false;prompt.value="";convo.length=0;setAttachment(null);
+ resetDraft(mode);syncView();prompt.value="";setAttachment(null);
  try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
- visibleTasks.clear();
- setMode("chat");
+ setMode(mode);
 });
 function line(role,text){
  welcome.hidden=true;feed.hidden=false;
@@ -192,15 +262,9 @@ async function talk(value){
    prompt.value=value;
   }else{
    pending.querySelector("p").textContent=x.answer;
-   const actions=node("div","");actions.className="reply-actions";pending.append(actions);
-   const save=node("button","Unduh jawaban");save.className="copy-reply";save.type="button";
-   save.addEventListener("click",()=>downloadReply(value,x.answer));actions.append(save);
+   appendReplyActions(pending,value,x.answer);
    setAttachment(null);
-   if(navigator.clipboard){
-    const copy=node("button","Salin jawaban");copy.type="button";copy.className="copy-reply";
-    copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(x.answer);copy.textContent="Disalin";}catch{copy.textContent="Tidak bisa menyalin";}});
-    actions.prepend(copy);
-   }
+   saveTurn(mode,value,x.answer);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
    if(convo.length>12)convo.splice(0,convo.length-12);
   }
@@ -210,6 +274,16 @@ async function talk(value){
 
   status.textContent=chatCaption();pending.scrollIntoView({block:"nearest"});
  }
+}
+function appendReplyActions(target,user,answer){
+ const actions=node("div","");actions.className="reply-actions";target.append(actions);
+ if(navigator.clipboard){
+  const copy=node("button","Salin jawaban");copy.type="button";copy.className="copy-reply";
+  copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(answer);copy.textContent="Disalin";}catch{copy.textContent="Tidak bisa menyalin";}});
+  actions.append(copy);
+ }
+ const save=node("button","Unduh jawaban");save.className="copy-reply";save.type="button";
+ save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);
 }
 function downloadReply(request,answer){
  const ext=request.match(/\.(html|css|js|py|json|csv|md|txt)\b/i)?.[1]?.toLowerCase()||"txt";
@@ -238,3 +312,6 @@ try{
   setMode("tasks");finish(card(saved.kind),saved.result);status.textContent="Ini hasil terakhir di tab ini.";
  }
 }catch{}
+
+const savedThreads=listArchive();
+for(const view of ["chat","tasks"]){const last=savedThreads.find(x=>x.view===view);if(last)openHistory(last,false);}

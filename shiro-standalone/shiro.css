@@ -25,3 +25,12 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 .reply-actions{display:flex;gap:8px;flex-wrap:wrap}
 
 #status.sr-only{min-height:0;margin:0}
+
+
+.top-actions{gap:3px}
+.history-toggle{display:flex;align-items:center;gap:9px;min-height:42px;margin-top:8px}
+.history-toggle input{width:18px;height:18px;accent-color:#a9b9ff}
+#history-description,#history-empty{font-size:.88rem;line-height:1.45;margin:6px 0 12px}
+#history-list strong{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.history-clear,.history-controls button{min-height:42px;padding:7px 12px;background:#ffffff0b;color:inherit;border:1px solid var(--line);border-radius:11px}
+.history-clear{margin-top:12px;color:#ffbdc8}.history-controls{display:flex;gap:8px}.history-controls button[type=submit]{color:#ffbdc8}
