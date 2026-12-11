@@ -65,13 +65,15 @@ try{
   assert.equal(await gallery.locator(".ary-catalog-card:not([data-catalog-ready])").count(),0);
   const ready=gallery.locator(".ary-catalog-card[data-catalog-ready='true']");
   const details=await ready.evaluateAll(cards=>cards.map(card=>({
-   pills:[...card.querySelectorAll(".ary-cover-chip")].map(pill=>pill.textContent),
+   coverText:card.querySelectorAll(".ary-tool-cover svg text,.ary-cover-chip").length,
+   material:!!card.querySelector(".ary-cover-material"),
+   action:card.querySelector(".ary-catalog-actions>button")?.textContent,
+   actionLabel:card.querySelector(".ary-catalog-actions>button")?.getAttribute("aria-label"),
    description:card.querySelector(".ary-catalog-blurb")?.textContent
   })));
   assert.ok(details.length>=52);
-  assert.ok(details.every(({pills,description})=>pills.length>=1&&pills.length<=2&&description&&description.length<=56));
-  assert.deepEqual(details[0].pills,["JPEG","WebP"]);
-  assert.deepEqual(details[1].pills,["Target KB"]);
+  assert.ok(details.every(({coverText,material,action,actionLabel,description})=>
+   coverText===0&&material&&action===""&&actionLabel&&description&&description.length<=56));
   assert.equal(await gallery.locator('a[href^="http"]').count(),0);
   if(process.env.ARYANZZ_TOOLS_PREVIEW_PATH)await page.screenshot({path:process.env.ARYANZZ_TOOLS_PREVIEW_PATH,animations:"disabled"});
   await category.selectOption("Motion");
@@ -166,18 +168,27 @@ try{
   };
   let state=await readCover();
   assert.equal(state.pref,"reduced");assert.equal(state.animation,"none");assert.equal(state.shadow,"none");assert.equal(state.generalToggle,false);
+  const pressCover=async name=>{
+   assert.equal((await readCover()).animation,"none");
+   await first.getByRole("button").tap();
+   await form.waitFor({state:"visible"});
+   await run(name);
+   await form.getByRole("button",{name:"Tutup alat",exact:true}).tap();
+   await form.waitFor({state:"hidden"});
+   await page.waitForFunction(()=>!document.querySelector("[data-cover-motion]"));
+  };
   await toggle.tap();
-  await run("aryaCoverStandard");
+  await pressCover("aryaCoverStandard");
   state=await readCover();
   assert.equal(state.pref,"full");assert.equal(state.generalToggle,true);assert.equal(state.running,0);
   assert.notEqual(state.shadow,"none");assert.equal(state.pointerEvents,"none");
   const standardAccent=state.shadow;
   await preset.selectOption("mythos");
-  await run("aryaCoverMythos");
+  await pressCover("aryaCoverMythos");
   const mythosAccent=(await readCover()).shadow;
   assert.notEqual(mythosAccent,standardAccent);
   await preset.selectOption("legends");
-  await run("aryaCoverLegends");
+  await pressCover("aryaCoverLegends");
   assert.notEqual((await readCover()).shadow,mythosAccent);
   await toggle.tap();
   state=await readCover();
