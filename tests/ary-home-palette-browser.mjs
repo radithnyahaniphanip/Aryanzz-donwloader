@@ -24,13 +24,17 @@ try{
  });
  await page.goto(origin);
  const select=page.getByLabel("Warna tampilan");
+ const background=async(selector,rgb)=>page.waitForFunction(({selector,rgb})=>{
+  const el=document.querySelector(selector);
+  return !!el&&getComputedStyle(el).backgroundColor===rgb;
+ },{selector,rgb});
  await select.waitFor();
  assert.equal(await select.locator("option:not([disabled])").count(),7);
  assert.equal(await select.inputValue(),"midnight");
  for(const [name,rgb] of [["ocean","rgb(18, 30, 48)"],["violet","rgb(33, 26, 43)"],["slate","rgb(29, 32, 39)"],["ember","rgb(40, 28, 20)"],["rose","rgb(42, 26, 38)"]]){
   await select.selectOption(name);
-  assert.equal(await page.getByRole("button",{name:"YouTube"}).evaluate(x=>getComputedStyle(x).backgroundColor),rgb);
-  assert.equal(await page.getByText("Kompres gambar",{exact:true}).evaluate(x=>getComputedStyle(x).backgroundColor),rgb);
+  await background(".v736-platform:not(.active)",rgb);
+  await background(".ary-catalog-card",rgb);
   assert.equal(await page.locator('[data-theme-preset="'+name+'"]').getAttribute("aria-pressed"),"true");
  }
  await page.reload();
@@ -38,7 +42,7 @@ try{
  for(const [key,color] of [["Accent","#e4b4fd"],["Background","#10101b"],["Surface","#251e31"]]) await page.locator("#aryTheme"+key).fill(color);
  await page.getByRole("button",{name:"Terapkan",exact:true}).tap();
  assert.equal(await select.inputValue(),"");
- assert.equal(await page.getByRole("button",{name:"YouTube"}).evaluate(x=>getComputedStyle(x).backgroundColor),"rgb(37, 30, 49)");
+ await background(".v736-platform:not(.active)","rgb(37, 30, 49)");
  await page.locator("#aryThemeSurface").fill("#ffffff");
  await page.getByRole("button",{name:"Terapkan",exact:true}).tap();
  assert.match(await page.getByRole("status").textContent(),/Kontras terlalu rendah/);
