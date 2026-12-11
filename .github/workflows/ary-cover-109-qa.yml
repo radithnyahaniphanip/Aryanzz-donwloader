@@ -1,0 +1,25 @@
+name: Menu Alat — 109 covers on mobile
+on:
+  pull_request:
+    paths:
+      - 'public/workspace-tools.js'
+      - 'public/workspace-tools.css'
+      - 'public/ary-tool-cover-motion.js'
+      - 'tests/ary-cover-109-browser.mjs'
+      - '.github/workflows/ary-cover-109-qa.yml'
+permissions:
+  contents: read
+jobs:
+  cover-109:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: node tests/ary-cover-109-browser.mjs

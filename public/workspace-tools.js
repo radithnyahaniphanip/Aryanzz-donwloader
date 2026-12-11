@@ -1288,7 +1288,83 @@ const aPage=(x=65,y=17,w=68,h=76)=>[
 const aPhoto=(x=42,y=24)=>[aRect(x,y,110,62),aPath("M"+(x+8)+" "+(y+52)+"l31-24 18 13 15-13 29 24",artInk,3),aRound(x+84,y+17,5,artWarm,artWarm)];
 const aLines=(x,y,lengths,color=artInk)=>lengths.map((w,i)=>aPath("M"+x+" "+(y+10*i)+"h"+w,color,2));
 const aRouteArc="M54 68c20 15 31-9 48-7 17 2 18-20 46-21";
+
+const clay="#405975",steel="#83aab8",melon="#bd796d",mint="#739f84",lav="#75679d",gold="#c69a62",slate="#26364d";
+const path=(d,fill="none",ink=artInk,w=2)=>aPath(d,ink,w,fill);
+const tile=(x,y,w,h,c=clay)=>[path(`M${x+4} ${y+h}h${w-3}l3-5V${y+8}l-4 5z`,slate,"none",0),aRect(x,y,w,h,c,steel,5),path(`M${x+6} ${y+2}h${w-13}`,"none","#e6ffff88",1)];
+const page=(x,y,w=49,h=66,c=clay)=>[...aPage(x,y,w,h),path(`M${x+3} ${y+h-9}h${w-6}v6h-${w-6}z`,c,"none",0)];
+const lines=(x,y,w=26,n=3)=>Array.from({length:n},(_,i)=>path(`M${x} ${y+i*7}h${w-(i%2)*6}`,"none",artAccent,2));
+const arrow=(x,y,c=artWarm)=>path(`M${x} ${y}h19m-6-6 6 6-6 6`,"none",c,2.7);
+const wave=(x,y)=>path(`M${x} ${y}h5l3-8 4 16 4-13 5 7h8`,"none",artWarm,2.3);
+const imagePlate=(x,y,w=63,h=49,c=clay)=>[...tile(x,y,w,h,c),path(`M${x+5} ${y+h-7}l15-14 9 8 9-12 16 18z`,mint,artAccent,1.3),aRound(x+w-14,y+12,4,gold,artWarm)];
+const screen=(x=42,y=21,w=115,h=63,c=clay)=>[...tile(x,y,w,h,c),path(`M${x+w*.42} ${y+h*.32}l${w*.22} ${h*.17}-${w*.22} ${h*.17}z`,artAccent,artInk,1)];
+const sheet=(x,y,w=46,h=55)=>[...page(x,y,w,h,mint),path(`M${x+7} ${y+21}h${w-14}v24h-${w-14}zm0 8h${w-14}m-${w-14} 8h${w-14}m-${Math.round((w-14)*.62)}-16v24m11-24v24`,"none",artAccent,1.5)];
+const shield=(x,y,c=mint)=>path(`M${x} ${y}l17-7 17 7v14c0 10-7 17-17 22-10-5-17-12-17-22z`,c,artAccent,2);
+const lock=(x,y,open=false)=>[path(`M${x+6} ${y}${open?"v-12c0-11 19-11 19-2v4":"v-7c0-13 19-13 19 0v7"}`,"none",artWarm,3),aRect(x,y,32,24,gold,artWarm,4),aRound(x+16,y+10,3,slate,slate),path(`M${x+16} ${y+11}v6`,"none",slate,2)];
+const envelope=(x,y,w=65,h=41,c=clay)=>[...tile(x,y,w,h,c),path(`M${x+3} ${y+5}l${w*.46} ${h*.47} ${w*.46}-${h*.47}M${x+3} ${y+h-4}l${w*.3}-${h*.31}m${w*.33} 0 ${w*.27} ${h*.31}`,"none",artAccent,1.8)];
+const check=(x,y)=>path(`M${x} ${y}l5 5 11-13`,"none",artWarm,3);
+const search=(x,y)=>[aRound(x,y,11,slate,artWarm),path(`M${x+8} ${y+8}l12 12`,"none",artWarm,4)];
+const clampArt=(x,y)=>path(`M${x-18} ${y-11}h36m-33-7v14m30-14v14M${x-12} ${y+11}h24m-18-6-6 6 6 6m12-12 6 6-6 6`,"none",artWarm,2.3);
+const frameGuide=path("M47 33v-10h12m82 0h12v10m0 43v10h-12m-82 0H47V76","none",artWarm,2.5);
+const stage=(front,detail,motion,material)=>[front,detail,motion,material];
+const extraArt=Object.freeze({
+ "hapus-background":stage([...imagePlate(35,37),...tile(109,26,58,58,lav),path("M112 39h52m-52 12h52m-52 12h52m-52 12h52m-39-46v51m13-51v51m13-51v51","none",steel,1)], [aRound(139,46,8,melon,artWarm),path("M124 72q4-22 16-22 11 0 15 22z",gold,artWarm),arrow(89,52)],"cover-lift","grid"),
+ "upscale-image":stage([...imagePlate(35,48,44,34),...imagePlate(92,21,72,61)], [path("M97 35V24h13m37 50h13V63m-80-26 9-10m-9 2h8v8","none",artWarm,2.5)],"resize-arrow","glass"),
+ "ganti-background":stage([...imagePlate(36,29,60,55,clay),...imagePlate(103,26,62,55,lav),aRound(117,44,7,melon,artWarm)], [path("M79 90q21 11 48-2m-6-3 6 3-4 7","none",artWarm,2.8),path("M108 73q0-16 10-19 10 3 11 19z",gold,artWarm)],"cover-shift","glass"),
+ "hapus-objek":stage([...imagePlate(47,27,103,61),aRect(83,41,33,23,slate,artAccent,2)], [path("M88 52l14-14 12 12-14 14z",melon,artWarm),path("M107 59h25m-8-12 4 3m3 16 4 2","none",artWarm,2)],"cover-wipe","grid"),
+ "gambar-ke-teks":stage([...imagePlate(37,29,68,59),...page(120,21,38,65),...lines(126,48,22,4)], [path("M34 55h74","none",artWarm,3),arrow(95,74)],"cover-scan","glass"),
+ "trace-vektor":stage([...imagePlate(35,40,55,43),path("M112 73q4-46 22-42 15 0 30 35z",mint,artAccent,2.1)], [aRound(112,73,3,gold,artWarm),aRound(134,31,3,gold,artWarm),aRound(164,66,3,gold,artWarm),path("M117 58l9-16m18-4 12 15","none",artWarm,1.5)],"cover-lift","grid"),
+ "svg-ke-xml":stage([...tile(38,32,56,53),path("M49 65q13-26 35-9","none",artAccent,3),aRound(49,65,3,melon,artWarm),aRound(84,56,3,melon,artWarm),...page(121,19,39,73)], [path("M133 42l-6 5 6 5m13-10 6 5-6 5m-17 11h20m-20 8h13","none",artWarm,2),arrow(96,64)],"code-lines","grid"),
+ "foto-produk":stage([path("M42 80l58-19 58 19-58 16z",slate,artAccent),...tile(80,34,40,43,lav),path("M87 35v-9h25v9m-24 17h23v17H88z",gold,artWarm)], [path("M49 30v12m-6-6h12m90-14v15m-7-8h14","none",artWarm,2.5),path("M61 67l6-17m72 13-5-15","none",steel,2)],"cover-glow","glass"),
+ "kompres-video":stage([...screen(43,29,114,50),path("M53 85h94m-83 4h65","none",steel,2)], [clampArt(100,54)],"resize-arrow","screen"),
+ "konversi-video":stage([...screen(31,34,65,41),...screen(111,25,55,61,lav)], [path("M83 24q23-13 44-1m-7-7 7 7-10 1M120 90q-25 13-47 0m8-2-8 2 5 7","none",artWarm,2)],"cover-shift","screen"),
+ "subtitle-otomatis":stage([...screen(35,24,129,67),aRect(49,63,100,18,slate,artAccent,3)], [path("M56 70h34m9 0h41M61 76h63","none",artWarm,2)],"code-lines","screen"),
+ "hapus-bg-video":stage([...screen(35,26,77,59),...tile(117,39,46,49,lav),path("M118 50h44m-44 10h44m-44 10h44m-30-28v44m13-44v44","none",steel,1)], [aRound(141,56,7,melon,artWarm),path("M129 77q3-16 12-16 7 0 11 16z",mint,artWarm)],"cover-wipe","screen"),
+ "video-ke-gif":stage([...screen(36,24,68,53),...imagePlate(117,44,52,33),aRect(123,39,46,7,lav,steel,2)], [path("M165 31q-25-16-51 2m6-9-6 9 10-1m-8 56q24 16 48-1m-8 0 8 0-4 7","none",artWarm,2.4)],"cover-flip","screen"),
+ "kompres-pdf":stage([...page(76,15,49,70,melon),...lines(85,44),path("M60 78h78v10H60z",slate,steel)], [clampArt(100,53)],"resize-arrow","paper"),
+ "pdf-ke-word":stage([...page(36,19,52,70,melon),...page(111,29,52,58,clay),...lines(120,54,32,4)], [arrow(89,49),path("M123 41h19","none",artWarm,2.8)],"pdf-page","paper"),
+ "word-ke-pdf":stage([...page(30,28,54,56,clay),...lines(37,52,31,4),...page(116,16,53,76,melon)], [arrow(92,66),path("M126 43h31m-28 7h17","none",artWarm,2)],"pdf-page","paper"),
+ "pdf-ke-jpg":stage([...page(35,18,52,67,melon),...lines(43,46,23,3),...imagePlate(103,34,63,50,mint)], [arrow(85,71),path("M113 86h44","none",artWarm,2)],"cover-lift","paper"),
+ "excel-ke-pdf":stage([...sheet(34,22,49,59),...page(116,28,48,57,melon),...lines(124,53,23,3)], [arrow(88,65),path("M43 48h30","none",artWarm,2)],"pdf-page","paper"),
+ "pdf-ke-excel":stage([...page(36,30,46,57,melon),...sheet(116,17,50,66)], [arrow(86,49),path("M91 65l3 3m4 4 3 3m4 4 3 3","none",artWarm,2)],"pdf-page","paper"),
+ "ppt-ke-pdf":stage([...screen(30,27,65,42,melon),path("M48 75h31m-16-7v14","none",steel,2),...page(115,20,52,68,melon),...lines(124,51,31,3)], [arrow(93,56)],"pdf-page","paper"),
+ "pdf-ke-ppt":stage([...page(32,16,48,70,melon),...lines(41,43,24,4),...screen(106,38,67,44,lav)], [arrow(79,62),path("M126 88h29m-14-5v12","none",artWarm,2)],"cover-lift","screen"),
+ "perbaiki-pdf":stage([...page(65,16,58,76,melon),path("M89 25l-8 23 20 8-12 23","none",artAccent,2.6)], [path("M110 76l26-29m-3-8 1 8 8 0m-29 18 7 7","none",artWarm,4),check(130,79)],"cover-glow","paper"),
+ "ocr-pdf":stage([...page(68,17,64,76,mint),...lines(79,44,35,5),frameGuide], [path("M42 56h115","none",artWarm,3),aRound(143,56,3,melon,artWarm)],"cover-scan","paper"),
+ "pdf-ke-pdfa":stage([...page(62,18,59,70,melon),aRect(109,53,50,36,gold,artAccent,3)], [path("M112 62h43m-32 8h22","none",artWarm,2),check(126,80)],"pdf-page","paper"),
+ "pdf-ke-markdown":stage([...page(39,24,48,68,melon),...tile(104,31,60,48,slate)], [path("M115 45h34m-28-6-3 14m10-14-3 14m-8 10h27m-27 7h17","none",artWarm,2),arrow(80,65)],"code-lines","grid"),
+ "edit-pdf":stage([...page(67,16,61,74,melon),...lines(76,43,36,5)], [path("M111 68l27-31 8 7-28 31-10 3z",gold,artWarm),path("M129 46l8 7","none",slate,2)],"cover-shift","paper"),
+ "bandingkan-pdf":stage([...page(39,20,47,67,melon),...page(114,20,48,67,lav),...lines(47,43,26,4),...lines(123,45,28,4)], [path("M86 62h28m-11-10-8 20M49 74h23m51-18h25","none",artWarm,2.5)],"cover-wipe","paper"),
+ "kunci-pdf":stage([...page(61,14,61,76,melon),...lines(70,43)],lock(106,55),"cover-lift","paper"),
+ "buka-kunci-pdf":stage([...page(55,22,58,68,lav),...lines(64,44,25,4),path("M130 84h19","none",steel,2)], lock(117,49,true),"cover-lift","paper"),
+ "samarkan-pdf":stage([...page(68,15,63,77,melon),...lines(76,44,41,6),aRect(76,60,43,7,slate,slate,1)], [aRect(80,46,37,7,slate,artWarm,1),path("M134 69l13-13","none",artWarm,3.5)],"cover-wipe","paper"),
+ "terjemahkan-pdf":stage([...page(45,20,54,68,mint),...lines(53,49,28,4),aRect(105,36,54,33,lav,artAccent,4),path("M112 66v12l12-12","none",artAccent,2)], [path("M114 46q6 10 17 3m-7-7 4 15m9 4 6-14 6 14m-10-5h8","none",artWarm,2)],"cover-shift","paper"),
+ "ringkas-pdf":stage([...page(35,17,50,68,melon),...lines(42,44,30,5),...page(120,38,42,44,mint),...lines(126,58,21,2)], [path("M82 43l17 11v10l13 8V55l11-12z",gold,artWarm),path("M89 44h26","none",artInk,1.5)],"resize-arrow","paper"),
+ "laporan-pkl":stage([...page(55,19,60,70,mint),...lines(64,50,36,4),aRect(113,53,42,27,gold,artAccent,4)], [path("M125 53v-8h17v8m-28 11h39","none",artWarm,2),check(71,76)],"cover-lift","paper"),
+ "template-ppt":stage([...screen(70,20,82,52,lav),...tile(43,61,51,28,mint),...tile(101,64,56,24,melon)], [path("M109 76l10-7 13 9m-81-9h23m-23 7h16","none",artWarm,2.4)],"cover-flip","screen"),
+ "parafrase":stage([...page(43,21,57,69,lav),...lines(51,46,32,4),...page(109,34,53,53,mint)], [path("M118 56h21m-21 8h30m-25 8h24","none",artWarm,2),arrow(88,56)],"code-lines","paper"),
+ "srt-vtt":stage([...tile(35,43,57,31,clay),...tile(108,26,57,56,lav),...lines(43,54,34,2),...lines(116,39,34,4)], [arrow(86,68),path("M114 66h41","none",artWarm,3)],"code-lines","screen"),
+ "thumbnail-youtube":stage([...screen(35,23,128,66,melon),...imagePlate(72,39,62,41,clay)], [frameGuide,path("M139 31l13 3","none",artWarm,3)],"cover-lift","screen"),
+ "unduh-tiktok":stage([...screen(52,19,43,60,lav),...screen(93,30,42,60,clay),aRect(121,69,37,22,mint,artAccent,4)], [path("M139 46v28m-9-9 9 9 9-9M127 83h24","none",artWarm,2.5)],"cover-drop","screen"),
+ "cek-hak-cipta":stage([aRound(74,52,33,slate,steel),aRound(74,52,20,clay,artAccent),aRound(74,52,5,gold,artWarm),shield(112,44)], [check(121,60),path("M44 41c5-11 15-17 28-18","none",artWarm,2)],"cover-glow","mesh"),
+ "voiceover":stage([...tile(40,34,119,47,lav),aRect(84,21,28,42,clay,artAccent,14),path("M77 55q0 22 21 22 20 0 20-22m-20 23v10m-13 1h26","none",steel,2)], [wave(46,59),wave(121,47),path("M92 34h12m-12 7h12","none",artWarm,2)],"cover-glow","mesh"),
+ "undangan-digital":stage([...page(77,15,56,61,lav),...envelope(54,49,92,41,melon)], [path("M98 51l5-8 5 8-5 8z",gold,artWarm),path("M63 31h12m-6-6v12m71-8h12m-6-6v12","none",artWarm,2)],"cover-lift","paper"),
+ "animasi-teks":stage([...tile(39,30,123,54,lav),path("M73 68l19-28 19 28m-30-9h23m12-12h22","none",artAccent,3)], [path("M51 40h14m-17 11h14m-12 12h15m62 4h24","none",artWarm,2)],"cover-shift","screen"),
+ "animasi":stage([path("M43 79l58-23 56 23-56 17z",slate,steel),path("M78 63V39l22-12 23 12v24l-23 12z",lav,artAccent),path("M100 51l23-12m-45 0 22 12v24","none",artAccent,1.6)], [path("M61 53a39 22 0 0 1 75-4m-7-7 7 7-8 1","none",artWarm,2.5),aRound(138,64,5,gold,artWarm)],"cover-flip","mesh"),
+ "transisi":stage([...imagePlate(40,28,72,53,clay),...imagePlate(88,34,72,53,lav)], [path("M70 54h60m-9-8 9 8-9 8m-23-26v35","none",artWarm,2.5)],"cover-wipe","glass"),
+ "aset-transparan":stage([...tile(52,24,95,62,slate),path("M55 39h89m-89 13h89m-89 13h89m-71-38v54m18-54v54m18-54v54m18-54v54","none",steel,1)], [path("M75 65q16-35 37-29t17 28q-26 12-54 1z","#76d7d470",artWarm,2)],"cover-glow","grid"),
+ "ebook-flipbook":stage([path("M43 33q30-16 57 2 29-18 57-2v50q-31-11-57 7-25-18-57-7z",lav,artAccent,2),path("M100 37v50m-48-38q21-6 40 3m-40 9q21-6 40 3","none",artAccent,2)], [path("M102 37q19 0 32-19 3 26 22 40-29-9-54 29z",gold,artWarm,2)],"pdf-page","paper"),
+ "cv":stage([...page(66,15,70,77,lav),aRound(88,44,9,clay,artAccent),path("M77 64q0-10 11-11 10 1 11 11z",mint,artAccent),...lines(105,40,22,4)], [path("M79 76h45","none",artWarm,2),check(115,75)],"pdf-page","paper"),
+ "surat":stage([...page(91,16,58,59,lav),...lines(100,40,33,3),...envelope(47,47,77,43,clay)], [path("M70 74h27m-15-8h12","none",artWarm,2.5)],"cover-lift","paper"),
+ "lamaran":stage([...tile(39,27,122,58,clay),path("M52 58h94","none",artAccent,2),aRound(64,58,7,mint,artAccent),aRound(100,58,7,mint,artAccent),aRound(136,58,7,slate,artAccent)], [check(57,57),path("M89 74h23m15 0h18","none",artWarm,2.2)],"cover-shift","grid"),
+ "lowongan":stage([...page(49,16,66,76,lav),...lines(61,42,39,5),aRect(118,52,36,29,mint,artAccent,4)], [...search(121,51),path("M134 50v-5h9v5","none",artWarm,2)],"cover-scan","glass"),
+ "mockup":stage([path("M44 79l57-18 55 18-55 17z",slate,artAccent),path("M72 30l26-13 30 14v41l-29 14-27-14z",lav,artAccent),path("M72 31l27 13 29-13m-29 13v42","none",artAccent,2)], [path("M79 42l13 7v18l-13-6zm27 8 14-8v11l-14 8z",gold,artWarm,1.6)],"cover-flip","glass"),
+ "studio":stage([path("M34 81l66-21 65 21-65 15z",slate,artAccent),...tile(82,42,36,36,lav),path("M53 25l18 11-8 12-18-11zm94 0-18 11 8 12 18-11z",clay,artAccent)], [path("M61 44l24 13m53-13-22 13M52 70h13m71 0h12","none",artWarm,2.6)],"cover-glow","screen"),
+ "dieline":stage([path("M77 19h47v19h27v31h-27v20H77V69H49V38h28z",mint,artAccent),path("M77 38h47v31H77z","none",slate,1.5),path("M78 31h44m15 9v27M77 77h47M64 39v28","none",steel,1)], [path("M100 24v59m-38-29h76","none",artWarm,2),aRound(99,54,4,gold,artWarm)],"cover-fold","grid")
+});
+
 const toolArt=Object.freeze({
+ ...extraArt,
  "cover-makalah":[[aRect(65,13,70,85,"#293f55"),aPath("M98 13h37v31z",artInk,2),aPath("M75 48h50m-44 31h38m-32 7h26",artInk,3)],[aRound(100,62,9,"#6c4e43",artWarm),aPath("m95 62 4 4 6-7",artWarm,2)]],
  "rubrik":[[aRect(43,22,114,63,"#3e324e"),aPath("M51 39h98m-98 15h98m-98 15h98M77 31v46m23-46v46m23-46v46",artInk,2),aRect(101,55,20,13,"#765034")],[aPath("m104 62 5 4 8-8",artWarm,3),aRound(143,80,12,"#5c4057",artWarm),aText(143,85,"%",10,artWarm)]],
  "pas-foto":[[aRect(64,13,72,86,"#193547"),aRect(77,24,46,60,"#405576"),aRound(100,44,10,artWarm),aPath("M83 73c1-18 33-18 34 0z",artAccent,2,artAccent)],[aPath("M78 34v-9h9m26 0h9v9m0 41v9h-9m-26 0h-9v-9",artWarm,2),aText(100,94,"3×4",9,artWarm)]],
@@ -1377,7 +1453,10 @@ function decorate(tile,title,category,slug){
  const kind=kindFor(title,category), cover=document.createElement("span");
  cover.className="ary-tool-cover";cover.dataset.coverKind=kind;
  const scene=Object.prototype.hasOwnProperty.call(toolArt,slug)?toolArt[slug]:null;
- if(scene)cover.dataset.coverScene=slug;
+ if(scene){
+  cover.dataset.coverScene=slug;
+  cover.dataset.coverMaterial=scene[3]||({PDF:"paper",Sekolah:"paper",Guru:"paper",Gambar:"glass",Video:"screen",Motion:"mesh",Ebook:"paper"})[category]||"grid";
+ }
  cover.setAttribute("aria-hidden","true");
  const material=document.createElement("span");
  material.className="ary-cover-material";
@@ -1399,7 +1478,9 @@ function decorate(tile,title,category,slug){
  if(scene){
   const subject=document.createElementNS(ns,"g"),detail=document.createElementNS(ns,"g");
   subject.setAttribute("class","ary-cover-subject");subject.setAttribute("data-cover-part","subject");
-  detail.setAttribute("class","ary-cover-detail");detail.setAttribute("data-cover-part",scene[2]||"detail");
+  detail.setAttribute("class","ary-cover-detail");
+  const motion=scene[2]||({paper:"pdf-page",screen:"cover-shift",mesh:"cover-glow",glass:"cover-lift",grid:"code-lines"})[cover.dataset.coverMaterial];
+  detail.setAttribute("data-cover-part",motion||"detail");
   appendShapes(subject,scene[0]);appendShapes(detail,scene[1]);svg.append(subject,detail);
  }else{appendShapes(svg,scenes[kind]||scenes.code);}
  cover.append(svg);

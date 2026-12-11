@@ -748,3 +748,40 @@
 #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions>button::after{
  text-indent:0;
 }
+
+/* Five original lighting surfaces. No bitmap requests, extra layout or hit targets. */
+#toolsArea #allTools .ary-tool-cover[data-cover-material] .ary-cover-material{
+ background-image:var(--ary-material),radial-gradient(ellipse at 54% 92%,#05091988,transparent 60%);
+ background-size:var(--ary-material-size,100% 100%),100% 100%;
+}
+#allTools .ary-tool-cover[data-cover-material="paper"]{
+ --ary-material:repeating-linear-gradient(25deg,#ffd9af25 0 .7px,transparent .7px 4px);
+}
+#allTools .ary-tool-cover[data-cover-material="mesh"]{
+ --ary-material:radial-gradient(circle,#c4d9fd66 .65px,transparent .82px);
+ --ary-material-size:6px 6px;
+}
+#allTools .ary-tool-cover[data-cover-material="screen"]{
+ --ary-material:repeating-linear-gradient(0deg,#94cfff35 0 1px,transparent 1px 5px);
+}
+#allTools .ary-tool-cover[data-cover-material="grid"]{
+ --ary-material:conic-gradient(from 90deg at 1px 1px,transparent 0 75%,#8ad1fc32 0);
+ --ary-material-size:13px 13px;
+}
+#allTools .ary-tool-cover[data-cover-material="glass"]{
+ --ary-material:linear-gradient(129deg,transparent 17%,#caf5fc13 17% 31%,transparent 31% 44%,#c0e7ff27 55%,transparent 64%);
+}
+@media(prefers-reduced-motion:no-preference){
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-wipe"]{--ary-inner-motion:aryaShadeWipe}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-scan"]{--ary-inner-motion:aryaScannerPass}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-lift"]{--ary-inner-motion:aryaInnerLift}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-shift"]{--ary-inner-motion:aryaInnerSlide}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-flip"]{--ary-inner-motion:aryaPaperFlip}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-fold"]{--ary-inner-motion:aryaPaperFlip}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-drop"]{--ary-inner-motion:aryaIconDrop}
+ #allTools .ary-tool-cover[data-cover-motion="once"] [data-cover-part="cover-glow"]{--ary-inner-motion:aryaInnerGlint}
+}
+@keyframes aryaShadeWipe{0%,100%{clip-path:inset(0)}40%{clip-path:inset(0 12% 0 57%);opacity:.62}}
+@keyframes aryaScannerPass{0%,100%{transform:none}46%{transform:translateY(17px);opacity:.75}}
+@keyframes aryaPaperFlip{0%,100%{transform:none}44%{transform:skewY(-8deg) scaleX(.42)}}
+@keyframes aryaIconDrop{0%,100%{transform:none}47%{transform:translateY(12px);opacity:.68}}
