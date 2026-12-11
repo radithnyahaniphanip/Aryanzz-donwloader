@@ -5,8 +5,8 @@
 <section class="dock" aria-label="Panel Shiro">
 <div class="modes" role="group" aria-label="Mode Shiro"><button type="button" data-mode="chat" aria-pressed="true">Obrolan</button><button type="button" data-mode="tasks" aria-pressed="false">Tugas</button></div>
 <div id="shortcuts" class="shortcuts" hidden><button data-task="github" type="button">Cek GitHub</button><button data-task="cloudflare" type="button">Cek Cloudflare</button></div>
-<form id="compose"><button type="button" id="plus" aria-label="Pilih koneksi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><input id="prompt" aria-label="Permintaan" maxlength="180" autocomplete="off" placeholder="Tanya Shiro…"><button type="submit" id="send" aria-label="Kirim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button></form>
-<p id="status" role="status">Obrolan AI belum tersambung. Tugas bisa dicoba sekarang.</p>
+<form id="compose"><button type="button" id="plus" aria-label="Pilih koneksi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button><input id="prompt" aria-label="Permintaan" maxlength="1600" autocomplete="off" placeholder="Tanya Shiro…"><button type="submit" id="send" aria-label="Kirim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button></form>
+<p id="status" role="status">Memeriksa kesiapan obrolan…</p>
 </section></main>
 <dialog id="connections" aria-labelledby="connections-title"><div class="sheet-title"><h2 id="connections-title">Koneksi</h2><form method="dialog"><button type="submit" aria-label="Tutup koneksi">×</button></form></div><p>Pemeriksaan publik proyek Aryanzz, tanpa mengubah apa pun.</p><div class="choices"><button data-task="github" type="button"><strong>GitHub</strong><span>Cek hasil workflow terbaru</span></button><button data-task="cloudflare" type="button"><strong>Cloudflare</strong><span>Cek kesehatan website</span></button></div></dialog>
 </body></html>

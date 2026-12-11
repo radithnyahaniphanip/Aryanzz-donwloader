@@ -4,9 +4,12 @@ const served=new Map([
  ["/",[PAGE,"text/html; charset=utf-8"]],["/shiro.css",[CSS,"text/css; charset=utf-8"]],["/shiro.js",[JS,"text/javascript; charset=utf-8"]]
 ]);
 function json(data,status=200,headers={}){return Response.json(data,{status,headers:{...shared,"Cache-Control":"no-store",...headers}});}
-export default {async fetch(request,env,ctx){
+export default {scheduled(_event,env,ctx){ctx.waitUntil(drainTasks(env).catch(()=>console.warn("shiro_task_tick_deferred")));},async fetch(request,env,ctx){
  const url=new URL(request.url),path=url.pathname;
- if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:false,check:["github","cloudflare"],release:"alpha-5"});
+ const taskRoute=/^\/api\/tasks(?:\/([0-9a-f-]{36}))?$/.exec(path);
+ if(taskRoute)return serveTasks(request,env,ctx,url,taskRoute[1]).catch(()=>json({ok:false,summary:"Penyimpanan tugas belum bisa diakses."},503));
+ if(path==="/api/chat")return serveChat(request,env,url);
+ if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),release:"alpha-chat-tasks-1"});
  const task=path==="/api/check/github"?"github":path==="/api/check/cloudflare"?"cloudflare":null;
  if(task){
   if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"POST"});
