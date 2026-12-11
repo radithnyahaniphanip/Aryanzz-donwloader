@@ -1267,7 +1267,20 @@ const artInk="currentColor", artWarm="#ffd18d", artPaper="#17273e", artAccent="#
 const aPath=(d,stroke=artInk,w=3,fill="none")=>["path",{d,fill,stroke,"stroke-width":w,"stroke-linecap":"round","stroke-linejoin":"round"}];
 const aRect=(x,y,width,height,fill=artPaper,stroke=artInk,rx=7)=>["rect",{x,y,width,height,rx,fill,stroke,"stroke-width":2}];
 const aRound=(cx,cy,r,fill=artPaper,stroke=artInk)=>["circle",{cx,cy,r,fill,stroke,"stroke-width":2}];
-const aText=(x,y,label,size=19,fill=artInk)=>["text",{x,y,fill,"font-size":size,"font-family":"system-ui, sans-serif","font-weight":750,"text-anchor":"middle"},label];
+// Turn former cover lettering into small nonverbal engraved marks. Titles
+// stay in the card markup, not inside decorative artwork.
+function aText(x,y,label,size=19,ink=artInk){
+ const half=Math.max(3,size*.29),top=y-size*.62,mid=y-size*.30;
+ if(label==="{"||label==="}"){
+  const dir=label==="{"?-1:1;
+  return aPath("M"+(x-half*dir)+" "+top+"q"+(half*dir)+" 0 "+(half*dir)+" "+(size*.19)+"t"+(half*dir)+" "+(size*.16)+"q"+(-half*dir)+" 0 "+(-half*dir)+" "+(size*.17)+"t"+(-half*dir)+" "+(size*.13),ink,2.3);
+ }
+ const w=Math.max(8,Math.min(27,size*(label.length>2?1.13:.83)));
+ if(label.includes("%")||label.includes("≠"))return aPath("M"+(x-half)+" "+y+"l"+(2*half)+" "+(top-y)+"m"+(-half*1.7)+" 0h.2m"+(half*1.44)+" "+(y-top)+"h.2",ink,3);
+ if(label==="***")return aPath("M"+(x-w/2)+" "+mid+"h.1m"+(w*.45)+" 0h.1m"+(w*.45)+" 0h.1",ink,4);
+ if(/^\d+$/u.test(label))return aPath("M"+(x-w/2)+" "+mid+"h"+w+"m"+(-w)+" "+(size*.22)+"h"+w*.64,ink,2.6);
+ return aPath("M"+(x-w/2)+" "+top+"h"+w+"m"+(-w)+" "+(size*.25)+"h"+(w*.78)+"m"+(-w*.78)+" "+(size*.25)+"h"+(w*.52),ink,2.3);
+}
 const aPage=(x=65,y=17,w=68,h=76)=>[
  aPath("M"+x+" "+y+"h"+(w-16)+"l16 16v"+(h-16)+"h-"+w+"z",artInk,2,artPaper),
  aPath("M"+(x+w-16)+" "+y+"v16h16",artInk,2)
@@ -1333,20 +1346,27 @@ const toolArt=Object.freeze({
  "csv-ke-json":[[aRect(30,32,63,50),aPath("M31 47h60m-60 17h60m-39-29v45m19-45v45",artInk,2),aText(132,64,"{ }",27)],[aPath("M92 56h18m-6-6 6 6-6 6",artWarm,2)]],
  "generator-password":[[aRect(60,47,80,35,"#32485d"),aPath("M80 46V37a20 20 0 0 1 40 0v9",artInk,4)],[aText(100,72,"***",22,artWarm)]],
 });
-function decorate(tile,title,category,badge,slug){
+function decorate(tile,title,category,slug){
  if(tile.classList.contains("ary-cover-tile"))return;
  const kind=kindFor(title,category), cover=document.createElement("span");
  cover.className="ary-tool-cover";cover.dataset.coverKind=kind;
  const scene=Object.prototype.hasOwnProperty.call(toolArt,slug)?toolArt[slug]:null;
  if(scene)cover.dataset.coverScene=slug;
  cover.setAttribute("aria-hidden","true");
+ const material=document.createElement("span");
+ material.className="ary-cover-material";
+ cover.append(material);
  const svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 200 112");svg.setAttribute("focusable","false");
  const appendShapes=(parent,shapes)=>{
-  for(const [tag,attrs,label] of shapes){
+  for(const item of shapes){
+   const [baseTag,baseAttrs,label]=item;
+   const [tag,attrs]=baseTag==="text"
+    ?aText(Number(baseAttrs.x)||100,Number(baseAttrs.y)||60,String(label||""),Number(baseAttrs["font-size"])||18,baseAttrs.fill||artInk)
+    :item;
    const shape=document.createElementNS(ns,tag);
    for(const [key,value] of Object.entries(attrs))shape.setAttribute(key,value);
-   if(label)shape.textContent=label;
+   if((tag==="rect"||tag==="circle")&&attrs.fill&&attrs.fill!=="none")shape.classList.add("ary-cover-solid");
    parent.append(shape);
   }
  };
@@ -1357,29 +1377,20 @@ function decorate(tile,title,category,badge,slug){
   appendShapes(subject,scene[0]);appendShapes(detail,scene[1]);svg.append(subject,detail);
  }else{appendShapes(svg,scenes[kind]||scenes.code);}
  cover.append(svg);
- if(badge){
-  const pills=Array.isArray(badge)?badge:[badge];
-  const rail=document.createElement("span");rail.className="ary-cover-chip-rail";
-  for(const label of pills){
-   const chip=document.createElement("span");chip.className="ary-cover-chip";chip.textContent=label;rail.append(chip);
-  }
-  cover.append(rail);
- }
+
  tile.classList.add("ary-cover-tile");
  tile.prepend(cover);
 }
-const names={image:"Gambar",media:"Media",video:"Video",file:"Dokumen",creative:"Kreatif",utility:"Alat",personal:"Akun",guide:"Panduan"};
 function refresh(){
  for(const tile of grid.querySelectorAll(".tool:not(.ary-cover-tile)")){
   const category=tile.dataset.category||"utility";
-  decorate(tile,tile.querySelector("b")?.textContent,category,names[category]);
+  decorate(tile,tile.querySelector("b")?.textContent,category);
  }
  for(const list of root.querySelectorAll(".ary-catalog-list")){
   const category=list.previousElementSibling?.textContent||"";
   for(const tile of list.querySelectorAll(".ary-catalog-card:not(.ary-cover-tile)")){
    const group=tile.dataset.catalogGroup||category;
-   const pills=tile.dataset.catalogPills?.split("|")||[];
-   decorate(tile,tile.querySelector("strong")?.textContent,group,pills,tile.dataset.catalogSlug);
+   decorate(tile,tile.querySelector("strong")?.textContent,group,tile.dataset.catalogSlug);
   }
  }
 }
