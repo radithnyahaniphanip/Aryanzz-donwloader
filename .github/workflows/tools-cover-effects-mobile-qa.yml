@@ -1,0 +1,51 @@
+name: Menu Alat cover effects — mobile Chromium
+on:
+  pull_request:
+    branches: [main, feat/aryanzz-avesa-tools-catalog-20261210]
+    paths:
+      - 'public/workspace-tools.css'
+      - 'public/workspace-tools.js'
+      - 'public/workspace-manifest.json'
+      - 'public/ary-native-pdf-tools.js'
+      - 'public/ary-native-pass-photo.js'
+      - 'public/vendor/ary-native-pdf/**'
+      - 'tests/ary-school-cover-browser.mjs'
+      - 'tests/ary-native-pass-photo.cjs'
+      - 'tests/ary-native-pass-photo-browser.cjs'
+      - 'tests/avesa-menu-regression.mjs'
+      - 'tests/ary-native-pdf-tools-smoke.cjs'
+      - 'tests/tools-cover-effects-browser.mjs'
+      - '.github/workflows/tools-cover-effects-mobile-qa.yml'
+permissions:
+  contents: read
+jobs:
+  cover-effects:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - name: Verify Pas Foto crop, 300 dpi output and printable A4 sheets
+        run: |
+          node tests/ary-native-pass-photo.cjs
+          CHROMIUM_PATH="$(command -v google-chrome)" node tests/ary-native-pass-photo-browser.cjs
+      - name: Verify 109-entry catalog, 19 local tools and offline PDF operations
+        run: node tests/avesa-menu-regression.mjs && node tests/ary-native-pdf-tools-smoke.cjs
+      - run: google-chrome --version && node tests/tools-cover-effects-browser.mjs
+        env:
+          ARYANZZ_TOOLS_PREVIEW_PATH: menu-alat-390.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-menu-alat-390
+          path: menu-alat-390.png
+          if-no-files-found: error
+          retention-days: 7
+
+      - run: node tests/ary-rubric-browser.mjs
+      - run: node tests/ary-school-cover-browser.mjs

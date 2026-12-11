@@ -22,5 +22,6 @@ assert.ok(downloader.includes('make("div","ary-video-preview-wrap ary-tiktok-pla
 assert.ok(downloader.includes('make("p","ary-player-note"'),"Official TikTok player must explain MP4 availability in a calm note");
 assert.ok(downloader.includes('previewStatus.textContent="Pratinjau TikTok · "'),"TikTok duration line must be concise and non-technical");
 assert.ok(sw.includes("/brand-system.css?v=__ARYANZZ_VERSION__"),"New design stylesheet must be included in service-worker shell cache");
-assert.equal(manifest.theme_color,"#090a10","PWA theme must match refreshed dark visual identity");
+assert.equal(manifest.theme_color,"#070c09","PWA theme must match Studio V3 obsidian visual identity");
+assert.equal(manifest.background_color,"#070c09","PWA launch background must match Studio V3 obsidian visual identity");
 console.log("ARYANZZ premium visual-system smoke test passed.");

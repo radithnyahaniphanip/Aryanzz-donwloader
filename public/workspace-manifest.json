@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "purpose": "ARYANZZ V2 Full Release ownership map for workspace UI, styles, scripts, and tool modules.",
+  "purpose": "ARYANZZ V2 Full Release ownership map with the Studio V3 shared interface layer for home, tools, navigation and all workspaces.",
   "rules": [
     "Edit only the workspace module that owns the requested page or feature.",
     "Keep CSS selectors rooted under the workspace root; do not add broad body, html, or generic panel overrides to page modules.",
@@ -32,14 +32,19 @@
         "/workspace-tools.css"
       ],
       "js": [
-        "/workspace-tools.js"
+        "/workspace-tools.js",
+        "/ary-native-pdf-tools.js",
+        "/ary-native-route-motion.js",
+        "/ary-native-pass-photo.js",
+        "/ary-tool-cover-motion.js"
       ],
       "features": [
         "tool search",
         "tool category filters and live category counts",
-        "38-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
+        "109-entry searchable tools directory: 47 of 102 original Avesa tools are implemented natively, plus 7 Aryanzz extras (54 usable actions total); 55 original tools remain pending, alongside the separate 100 Tools Lab and step-by-step tutorials",
         "consistent back navigation for every tool screen",
-        "unified responsive visual system for all internal tool panels"
+        "unified responsive visual system for all internal tool panels",
+        "Ruang Kerja and Katalog share all 109 source-plus-extra entries; Katalog defaults to ready-only, while Ruang Kerja shows pending entries honestly and opens the same native tool modules."
       ]
     },
     "library": {
@@ -122,10 +127,11 @@
     "js": [
       "/workspace-layout.js"
     ],
-    "purpose": "Shared responsive shell: desktop/laptop left navigation, compact workspace width, desktop home composition, and responsive platform toolbar.",
+    "purpose": "Shared responsive shell and ARYANZZ Studio V3 design system: mobile and desktop navigation, cohesive visual hierarchy, forms, result cards, and every internal workspace panel.",
     "css": [
       "/desktop-workspace.css",
-      "/arya-ui-overhaul.css"
+      "/arya-ui-overhaul.css",
+      "/arya-v3-studio.css"
     ]
   },
   "featureModules": [
