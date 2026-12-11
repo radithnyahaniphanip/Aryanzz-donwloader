@@ -84,8 +84,12 @@ try{
   assert.match(await form.getByRole("status").innerText(),/Bayar: Rp\s*80\.000/);
   await form.getByRole("button",{name:"Tutup alat"}).tap();
   assert.equal(await form.isVisible(),false);
-  await gallerySearch.fill("Konversi subtitle");
-  await gallery.getByRole("button",{name:"Gunakan di Aryanzz: Konversi subtitle SRT dan VTT"}).tap();
+  await clearSearch.tap();assert.equal(await gallerySearch.inputValue(),"");
+  await gallerySearch.fill("subtitle");
+  const subtitleCard=gallery.locator(".ary-catalog-card").filter({hasText:"Konversi subtitle SRT dan VTT"});
+  console.log("Subtitle search state:",{query:await gallerySearch.inputValue(),category:await category.inputValue(),results:await gallery.locator(".ary-directory-status p").innerText(),cards:await gallery.locator(".ary-catalog-card").allTextContents()});
+  assert.equal(await subtitleCard.count(),1);
+  await subtitleCard.locator(".ary-catalog-actions button").tap();
   const subtitleFile="1\r\n00:00:01,250 --> 00:00:03,500\r\nHalo dunia\r\n";
   const expectedVtt="WEBVTT\n\n00:00:01.250 --> 00:00:03.500\nHalo dunia\n";
   await form.locator('input[type="file"]').setInputFiles({name:"sample.srt",mimeType:"text/plain",buffer:Buffer.from(subtitleFile)});
