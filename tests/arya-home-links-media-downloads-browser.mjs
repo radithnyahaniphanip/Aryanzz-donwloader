@@ -181,8 +181,16 @@ console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).path
  for(const height of [360,720,1080,2160]){
   await videoSelect.selectOption(String(height));
   const downloadPromise=page.waitForEvent("download",{timeout:120000});
+  // Attach the rejection handler before clicking so a timeout always reports
+  // the precise requested quality and the site's real status.
+  const downloadOutcome=downloadPromise.then(value=>({value}),error=>({error}));
   await videoCard.getByRole("button",{name:"Unduh MP4 asli",exact:true}).click();
-  const download=await downloadPromise;
+  const outcome=await downloadOutcome;
+  if(outcome.error){
+   const states=await videoCard.getByRole("status").allTextContents();
+   throw new Error(height+"p did not reach Chrome download; card status: "+states.join(" / ").slice(0,350),{cause:outcome.error});
+  }
+  const download=outcome.value;
   assert.equal(await download.failure(),null,"Chrome should accept the "+height+"p MP4 download.");
   const name="earthrise-window-reflection-"+height+"p.mp4";
   assert.equal(download.suggestedFilename(),name);
