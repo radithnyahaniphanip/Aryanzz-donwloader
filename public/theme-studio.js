@@ -2,7 +2,7 @@
 const KEY="aryanzz.theme-studio.v94",MOTION_KEY="aryanzz.motion.enabled.v3",DESIGN_KEY="aryanzz.design.studio.v1";
 const $=id=>document.getElementById(id);
 const presets={
- midnight:{label:"Hijau tenang",accent:"#52dfa1",background:"#070c09",surface:"#111b15"},
+ midnight:{accent:"#52dfa1",background:"#070c09",surface:"#111b15"},
  ocean:{label:"Biru malam",accent:"#86b9fd",background:"#080f1a",surface:"#121e30"},
  violet:{label:"Ungu lembut",accent:"#b59bff",background:"#100d18",surface:"#211a2b"},
  emerald:{label:"Zamrud",accent:"#8ce56c",background:"#08140c",surface:"#14261a"},
@@ -21,6 +21,7 @@ const luminance=hex=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<
 const contrast=(a,b)=>{const x=luminance(a),y=luminance(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
 const accessible=v=>v&&colorKeys.every(key=>valid(v[key]))&&[v.background,v.surface].every(color=>contrast(color,"#b9c0cb")>=4.5&&contrast(color,v.accent)>=4.5);
 const read=()=>{try{const v=JSON.parse(localStorage.getItem(KEY)||"null");return accessible(v)?v:presets.midnight}catch{return presets.midnight}};
+const paletteLabel=(key,palette)=>palette.label||"Hijau tenang";
 const presetName=v=>Object.keys(presets).find(key=>colorKeys.every(field=>presets[key][field]===v[field]))||"";
 const readDesign=()=>{try{const v=JSON.parse(localStorage.getItem(DESIGN_KEY)||"null");if(!v||!valid(v.borderColor)||!valid(v.bgA)||!valid(v.bgB))return {...designDefaults};return {...designDefaults,...v,borderStyle:borderStyles.has(v.borderStyle)?v.borderStyle:"solid",bgStyle:bgStyles.has(v.bgStyle)?v.bgStyle:"gradient",effect:effects.has(v.effect)?v.effect:"none",borderWidth:clamp(v.borderWidth,0,6),radius:clamp(v.radius,8,32),speed:clamp(v.speed,.5,2),intensity:clamp(v.intensity,0,100)}}catch{return {...designDefaults}}};
 function applyMotion(enabled,save=true){
@@ -108,14 +109,14 @@ function mountPalettes(){
    button=document.createElement("button");button.type="button";button.dataset.themePreset=key;
    button.append(document.createElement("i"),document.createElement("span"));group.append(button);
   }
-  if(button){button.querySelector("span").textContent=palette.label;button.querySelector("i").style.setProperty("--swatch","linear-gradient(135deg,"+palette.accent+","+palette.surface+")");}
+  if(button){button.querySelector("span").textContent=paletteLabel(key,palette);button.querySelector("i").style.setProperty("--swatch","linear-gradient(135deg,"+palette.accent+","+palette.surface+")");}
  }
  const searchHeading=document.querySelector("#home .v736-platform-search-heading");
  if(!searchHeading||$("aryHomePalette"))return;
  const bar=document.createElement("div");bar.className="ary-home-palette";
  const label=document.createElement("label");label.htmlFor="aryHomePalette";label.textContent="Warna tampilan";
  const select=document.createElement("select");select.id="aryHomePalette";select.className="field";
- for(const [key,caption] of [["","Kustom"],...Object.entries(presets).map(([name,p])=>[name,p.label])]){
+ for(const [key,caption] of [["","Kustom"],...Object.entries(presets).map(([name,p])=>[name,paletteLabel(name,p)])]){
   const option=document.createElement("option");option.value=key;option.textContent=caption;option.disabled=!key;select.append(option);
  }
  select.addEventListener("change",()=>{if(presets[select.value])apply(presets[select.value])});
