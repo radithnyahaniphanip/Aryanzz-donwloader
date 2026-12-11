@@ -1,5 +1,6 @@
 "use strict";
 const $=s=>document.querySelector(s);
+const avatar=(name,duration)=>window.ShiroAvatar?.set(name,duration);
 const modes=[...document.querySelectorAll("[data-mode]")],feed=$("#feed"),welcome=$("#welcome"),prompt=$("#prompt"),status=$("#status"),accountDialog=$("#account-dialog"),attachmentDialog=$("#attachment-dialog");
 const titles={github:"Cek GitHub",cloudflare:"Cek Cloudflare"};
 const historyKey="shiro-public-task-v2";
@@ -140,6 +141,7 @@ async function pollJob(id,ui){
    const x=await r.json();
    if(!r.ok||x.ok!==true)break;
    if(showJob(x.task,ui)){
+    if(!busy)avatar(x.task.status==="succeeded"?"success":"error",3000);
     if(!busy&&mode==="tasks")status.textContent=x.task.status==="succeeded"?"Tugas selesai. Buktinya ada di atas.":"Belum ada hasil yang bisa dipastikan.";
     return;
    }
@@ -170,7 +172,7 @@ async function queue(kind,ui){
   rememberJob(x.task.id);visibleTasks.set(x.task.id,ui);showJob(x.task,ui);void pollJob(x.task.id,ui);
   try{localStorage.setItem("shiro-clean-last-mode","tasks");}catch{}
   status.textContent="Diterima server. Kamu boleh tutup tab.";
- }catch(e){finish(ui,{ok:false,summary:String(e.message||"Tugas belum diterima.").slice(0,300)});}
+ }catch(e){finish(ui,{ok:false,summary:String(e.message||"Tugas belum diterima.").slice(0,300)});avatar("error",3000);}
  finally{
   busy=false;$("#send").disabled=$("#new").disabled=false;
 
@@ -182,7 +184,7 @@ async function run(kind){
 
  busy=true;$("#send").disabled=$("#new").disabled=true;
 
- const ui=card(kind);status.textContent="Pemeriksaan berjalan…";
+ const ui=card(kind);status.textContent="Pemeriksaan berjalan…";avatar("working");
  if(jobsActive){await queue(kind,ui);return;}
  let result;
  try{
@@ -194,7 +196,7 @@ async function run(kind){
  try{sessionStorage.setItem(historyKey,JSON.stringify({kind,result}));}catch{}
  busy=false;$("#send").disabled=$("#new").disabled=false;
 
- status.textContent=result.ok?"Pemeriksaan selesai. Lihat buktinya di atas.":"Pemeriksaan belum berhasil.";
+ status.textContent=result.ok?"Pemeriksaan selesai. Lihat buktinya di atas.":"Pemeriksaan belum berhasil.";avatar(result.ok?"success":"error",3000);
  ui.root.scrollIntoView({block:"nearest"});
 }
 for(const b of modes)b.addEventListener("click",()=>{
@@ -229,7 +231,7 @@ $("#file-picker").addEventListener("change",async event=>{
  }catch(e){error.textContent=e.message;error.hidden=false;}
 });
 $("#new").addEventListener("click",()=>{
- resetDraft(mode);syncView();prompt.value="";setAttachment(null);
+ resetDraft(mode);syncView();prompt.value="";setAttachment(null);window.ShiroAvatar?.stop();avatar("idle");
  try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
  setMode(mode);
 });
@@ -246,7 +248,7 @@ function modelHistory(extra){
 }
 async function talk(value){
  if(busy)return;
- if(!chatActive){line("assistant","Model belum bisa menjawab saat ini. Coba lagi sebentar.");return;}
+ if(!chatActive){line("assistant","Model belum bisa menjawab saat ini. Coba lagi sebentar.");avatar("error",3000);return;}
  const payloadAttachment=attached;
  const history=modelHistory(payloadAttachment?.text||"");
  busy=true;$("#send").disabled=$("#new").disabled=true;
@@ -254,21 +256,22 @@ async function talk(value){
  prompt.value="";line("user",value+(payloadAttachment?"\nLampiran: "+payloadAttachment.name:""));
  const pending=line("assistant","Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
  status.textContent="Menunggu model Cloudflare…";
+ window.ShiroAvatar?.stop();avatar("working");
  try{
   const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:payloadAttachment?.text,mode}),signal:AbortSignal.timeout(33000)});
   const x=await r.json();
   if(!r.ok||x.ok!==true||typeof x.answer!=="string"||!x.answer.trim()){
    pending.querySelector("p").textContent=typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.";
-   prompt.value=value;
+   prompt.value=value;avatar("error",3000);
   }else{
-   pending.querySelector("p").textContent=x.answer;
+   pending.querySelector("p").textContent=x.answer;avatar("success",3200);
    appendReplyActions(pending,value,x.answer);
    setAttachment(null);
    saveTurn(mode,value,x.answer);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
    if(convo.length>12)convo.splice(0,convo.length-12);
   }
- }catch{pending.querySelector("p").textContent="Koneksi terputus. Pesan belum mendapat jawaban.";prompt.value=value;}
+ }catch{pending.querySelector("p").textContent="Koneksi terputus. Pesan belum mendapat jawaban.";prompt.value=value;avatar("error",3000);}
  finally{
   pending.removeAttribute("aria-busy");busy=false;$("#send").disabled=$("#new").disabled=false;
 
@@ -283,7 +286,7 @@ function appendReplyActions(target,user,answer){
   actions.append(copy);
  }
  const save=node("button","Unduh jawaban");save.className="copy-reply";save.type="button";
- save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);
+ save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer);
 }
 function downloadReply(request,answer){
  const ext=request.match(/\.(html|css|js|py|json|csv|md|txt)\b/i)?.[1]?.toLowerCase()||"txt";

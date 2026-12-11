@@ -1,6 +1,6 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b11"><title>Shiro Aryanzz</title><link rel="stylesheet" href="/shiro.css?v=history-1"><script src="/shiro.js?v=history-1" defer></script></head>
-<body><header><div class="wordmark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 1c1 8 7 14 15 15-8 1-14 7-15 15C15 23 9 17 1 16 9 15 15 9 16 1Z" fill="#b2a4ff"/><circle cx="16" cy="16" r="3" fill="#f4f0ff"/></svg><span>Shiro <small>Aryanzz</small></span></div><div class="top-actions"><button id="history" type="button" title="Riwayat" aria-label="Riwayat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6m2-3v4l3 2"/></svg></button><button id="new" type="button" title="Mulai baru" aria-label="Mulai baru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg></button><button id="account" type="button" aria-label="Masuk dengan Google" title="Masuk dengan Google"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button></div></header>
-<main><section class="welcome" id="welcome"><svg class="mark" viewBox="0 0 72 72" aria-hidden="true"><defs><linearGradient id="aurora" x1="8" y1="60" x2="62" y2="10" gradientUnits="userSpaceOnUse"><stop stop-color="#82e1df"/><stop offset=".53" stop-color="#879dff"/><stop offset="1" stop-color="#dcb7ff"/></linearGradient></defs><path d="M36 2c3 19 15 31 34 34-19 3-31 15-34 34C33 51 21 39 2 36 21 33 33 21 36 2Z" fill="url(#aurora)"/><circle cx="36" cy="36" r="5" fill="#eff4ff"/></svg><h1>Mau mulai dari mana?</h1></section>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b11"><title>Shiro Aryanzz</title><link rel="stylesheet" href="/shiro.css?v=avatar-1"><script src="/avatar.js?v=avatar-1" defer></script><script src="/shiro.js?v=avatar-1" defer></script></head>
+<body><header><div class="wordmark"><button type="button" class="avatar-launch avatar-small" data-open-avatar aria-label="Karakter Shiro" title="Karakter Shiro"><span data-shiro-character="active" aria-hidden="true"></span></button><span>Shiro <small>Aryanzz</small></span></div><div class="top-actions"><button id="history" type="button" title="Riwayat" aria-label="Riwayat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6m2-3v4l3 2"/></svg></button><button id="new" type="button" title="Mulai baru" aria-label="Mulai baru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg></button><button id="account" type="button" aria-label="Masuk dengan Google" title="Masuk dengan Google"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button></div></header>
+<main><section class="welcome" id="welcome"><button class="avatar-launch avatar-hero" type="button" data-open-avatar aria-label="Pilih avatar Shiro"><span data-shiro-character="active" aria-hidden="true"></span></button><h1>Mau mulai dari mana?</h1></section>
 <section id="feed" class="feed" aria-label="Hasil tugas" aria-live="polite" hidden></section>
 <section class="dock" aria-label="Panel Shiro">
 <div class="modes" role="group" aria-label="Mode Shiro"><button type="button" data-mode="chat" aria-pressed="true">Obrolan</button><button type="button" data-mode="tasks" aria-pressed="false">Tugas</button></div>
@@ -19,4 +19,24 @@
 <p id="history-empty" role="status"></p>
 <form id="history-clear-form" hidden><p>Hapus riwayat yang tersimpan di browser ini?</p><div class="history-controls"><button id="history-clear-cancel" type="button">Batal</button><button id="history-clear-confirm" type="submit">Hapus riwayat</button></div></form>
 <button id="history-clear" class="history-clear" type="button" hidden>Hapus riwayat</button></dialog>
-</body></html>
+<dialog id="avatar-dialog" class="avatar-dialog" aria-labelledby="avatar-title">
+<div class="sheet-title"><h2 id="avatar-title">Karakter Shiro</h2><form method="dialog"><button type="submit" aria-label="Tutup karakter">×</button></form></div>
+<div class="avatar-showcase"><span class="avatar-portrait" data-shiro-character="active" aria-hidden="true"></span><strong id="current-character">Nebula</strong><span id="avatar-state" role="status">Siap mengobrol</span></div>
+<div class="avatar-options" role="group" aria-label="Pilih karakter">
+<button type="button" data-choose-character="nebula" aria-pressed="true"><span data-shiro-character="nebula" aria-hidden="true"></span>Nebula</button>
+<button type="button" data-choose-character="ombak" aria-pressed="false"><span data-shiro-character="ombak" aria-hidden="true"></span>Ombak</button>
+<button type="button" data-choose-character="bara" aria-pressed="false"><span data-shiro-character="bara" aria-hidden="true"></span>Bara</button>
+</div>
+</dialog>
+<template id="shiro-avatar-template"><svg class="avatar-art" viewBox="0 0 120 120" aria-hidden="true" focusable="false">
+<defs>
+<radialGradient id="jelly" cx="37%" cy="27%" r="78%"><stop stop-color="var(--light)"/><stop offset=".32" stop-color="var(--core)"/><stop offset=".77" stop-color="var(--rim)"/><stop offset="1" stop-color="var(--shadow)"/></radialGradient>
+<radialGradient id="light"><stop stop-color="#fff" stop-opacity=".88"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+</defs>
+<g class="orbit"><circle cx="105" cy="42" r="2.9" fill="var(--accent)"/><path d="m15 75 2.1 4.5 5 1.3-4 3.1.4 5.1-4.4-2.8-4.6 2 .8-4.9-3.4-3.7 4.8-.5z" fill="var(--accent)" opacity=".82"/></g>
+<g class="jelly-body"><path class="skin" fill="url(#jelly)" stroke="var(--core)" stroke-opacity=".42" stroke-width=".8"/><ellipse cx="43" cy="33" rx="18" ry="11" transform="rotate(-30 43 33)" fill="url(#light)" opacity=".6"/><path class="sigil" fill="var(--light)" opacity=".54"/>
+<g class="pupils" fill="#201b4e"><ellipse cx="47" cy="55" rx="5.3" ry="7.4"/><ellipse cx="73" cy="55" rx="5.3" ry="7.4"/><circle cx="45.4" cy="52.8" r="1.7" fill="#fff"/><circle cx="71.4" cy="52.8" r="1.7" fill="#fff"/></g>
+<g class="closed-eyes" stroke="#201b4e" stroke-width="3.2" stroke-linecap="round" fill="none"><path d="M41 57q6-8 12 0m14 0q6-8 12 0"/></g>
+<g class="blush" fill="#fa6eb5"><ellipse cx="37" cy="66" rx="6.5" ry="3.1"/><ellipse cx="83" cy="66" rx="6.5" ry="3.1"/></g>
+<g fill="none" stroke="#201b4e" stroke-width="2.7" stroke-linecap="round"><path class="mouth-neutral" d="M56 69q4 3 8 0"/><path class="mouth-smile" d="M54 68q6 10 12 0"/><path class="mouth-worried" d="M55 74q5-6 10 0"/><ellipse class="mouth-open" cx="60" cy="70" rx="4" ry="4.7" fill="#201b4e"/></g>
+</g></svg></template></body></html>

@@ -34,3 +34,39 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 #history-list strong{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 .history-clear,.history-controls button{min-height:42px;padding:7px 12px;background:#ffffff0b;color:inherit;border:1px solid var(--line);border-radius:11px}
 .history-clear{margin-top:12px;color:#ffbdc8}.history-controls{display:flex;gap:8px}.history-controls button[type=submit]{color:#ffbdc8}
+
+/* Original vector mascots. Expressions follow real UI events, not inferred mood. */
+.avatar-launch{border:0;padding:0;background:transparent;display:grid;place-items:center;border-radius:24px}
+.avatar-launch span,.avatar-portrait,.avatar-options button span{display:block;line-height:0}
+.avatar-small{width:40px;height:44px;margin-left:-5px;margin-right:-3px}
+.wordmark .avatar-small svg{width:38px;height:38px}
+.avatar-hero{width:clamp(92px,29vw,146px);aspect-ratio:1;transition:background .15s}
+.avatar-hero:hover,.avatar-small:hover{background:#ffffff0c}
+.avatar-hero svg,.avatar-portrait svg,.avatar-options svg{width:100%;height:auto;overflow:visible}
+.avatar-showcase{display:grid;justify-items:center;padding:3px 0 14px;text-align:center}
+.avatar-portrait{width:min(142px,45vw)}.avatar-showcase strong{font-size:1.45rem}.avatar-showcase #avatar-state{margin-top:3px;color:#c8ccea;font-size:.9rem}
+.avatar-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.avatar-options button{min-width:0;border:1px solid var(--line);border-radius:14px;background:#ffffff0a;padding:5px 4px 9px;color:inherit;font-size:.9rem}
+.avatar-options button[aria-pressed=true]{border-color:#a7beff;background:#5a68b43d;box-shadow:inset 0 0 0 1px #a7beff65}
+.avatar-options span{max-width:64px;margin:auto}
+.avatar-art{filter:drop-shadow(0 9px 15px #090a2b9a)}
+.avatar-art .jelly-body{transform-origin:60px 62px}
+.avatar-art .orbit{opacity:.52;transform-origin:60px 60px}
+.avatar-art .blush{opacity:.36}
+.avatar-art :is(.closed-eyes,.mouth-smile,.mouth-worried,.mouth-open){display:none}
+[data-shiro-expression="attentive"] [data-shiro-character="active"] .pupils{transform:translateY(1.8px)}
+[data-shiro-expression="working"] [data-shiro-character="active"] .pupils{transform:translateY(-4px)}
+[data-shiro-expression="working"] [data-shiro-character="active"] .jelly-body{animation:shiro-think 1.8s ease-in-out infinite}
+[data-shiro-expression="working"] [data-shiro-character="active"] .orbit{opacity:.95;animation:shiro-orbit 2.4s ease-in-out infinite}
+[data-shiro-expression="success"] [data-shiro-character="active"] :is(.pupils,.mouth-neutral){display:none}
+[data-shiro-expression="success"] [data-shiro-character="active"] :is(.closed-eyes,.mouth-smile){display:initial}
+[data-shiro-expression="success"] [data-shiro-character="active"] .jelly-body{animation:shiro-pop .52s ease-out}
+[data-shiro-expression="error"] [data-shiro-character="active"] .mouth-neutral,[data-shiro-expression="speaking"] [data-shiro-character="active"] .mouth-neutral{display:none}
+[data-shiro-expression="error"] [data-shiro-character="active"] .mouth-worried,[data-shiro-expression="speaking"] [data-shiro-character="active"] .mouth-open{display:initial}
+[data-shiro-expression="speaking"] [data-shiro-character="active"] .mouth-open{transform-origin:60px 70px;animation:shiro-speaking .44s ease-in-out infinite alternate}
+@keyframes shiro-think{50%{transform:translateY(-3.5px) rotate(-4deg)}}
+@keyframes shiro-orbit{50%{transform:rotate(24deg)}}
+@keyframes shiro-pop{50%{transform:translateY(-6px) scale(1.045)}}
+@keyframes shiro-speaking{from{transform:scaleY(.65)}to{transform:scaleY(1.15)}}
+@media(prefers-reduced-motion:reduce){.avatar-launch,.avatar-art *{animation:none!important;transition:none!important}}
+@media(max-height:610px){.avatar-hero{width:82px}}
