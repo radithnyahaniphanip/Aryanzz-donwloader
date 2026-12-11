@@ -1346,12 +1346,85 @@ const toolArt=Object.freeze({
  "csv-ke-json":[[aRect(30,32,63,50),aPath("M31 47h60m-60 17h60m-39-29v45m19-45v45",artInk,2),aText(132,64,"{ }",27)],[aPath("M92 56h18m-6-6 6 6-6 6",artWarm,2)]],
  "generator-password":[[aRect(60,47,80,35,"#32485d"),aPath("M80 46V37a20 20 0 0 1 40 0v9",artInk,4)],[aText(100,72,"***",22,artWarm)]],
 });
+/* Original stylized miniature scenes: each catalog entry has an operation
+   prop, material and layered stage; no remote assets or continuous effects. */
+const coverMaterials={
+ photo:"paper",compress:"paper",size:"paper",resize:"paper",convert:"paper",watermark:"paper",redact:"paper",avatar:"paper",
+ pdf:"paper",school:"paper",archive:"paper",text:"paper",kinetic:"paper",
+ audio:"mesh",video:"screen",transition:"screen",alpha:"mesh",motion:"grid",route:"grid",
+ calc:"plastic",code:"screen",catalog:"plastic",sparkle:"plastic"
+};
+const extraProps=Object.freeze({
+ "hapus-background":"mask","upscale-image":"expand","ganti-background":"palette","hapus-objek":"eraser","gambar-ke-teks":"scan","trace-vektor":"nodes","svg-ke-xml":"braces","foto-produk":"box",
+ "kompres-video":"compress","konversi-video":"exchange","subtitle-otomatis":"captions","hapus-bg-video":"mask","video-ke-gif":"frames",
+ "kompres-pdf":"compress","pdf-ke-word":"lines","word-ke-pdf":"exchange","pdf-ke-jpg":"photo","excel-ke-pdf":"table","pdf-ke-excel":"table","ppt-ke-pdf":"slides","pdf-ke-ppt":"slides","perbaiki-pdf":"repair","ocr-pdf":"scan","pdf-ke-pdfa":"archive","pdf-ke-markdown":"braces","edit-pdf":"pen","bandingkan-pdf":"compare","kunci-pdf":"lock","buka-kunci-pdf":"unlock","samarkan-pdf":"redact","terjemahkan-pdf":"exchange","ringkas-pdf":"lines",
+ "laporan-pkl":"folder","template-ppt":"slides","parafrase":"exchange","srt-vtt":"captions","thumbnail-youtube":"photo","unduh-tiktok":"download","cek-hak-cipta":"shield","voiceover":"mic","undangan-digital":"envelope",
+ "animasi-teks":"captions","animasi":"nodes","transisi":"exchange","aset-transparan":"mask","ebook-flipbook":"book","cv":"profile","surat":"envelope","lamaran":"checklist","lowongan":"search","mockup":"box","studio":"stage","dieline":"unfold"
+});
+const props={
+ mask:[aRect(0,0,25,24,"#293d5b",artWarm,4),aPath("M3 3h9v9H3zm10 10h9v8h-9z",artWarm,1.5,artWarm)],
+ expand:[aPath("M3 11V3h8m9 0h8v8m0 9v8h-8M11 28H3v-8",artWarm,2.5)],
+ palette:[aRound(8,9,6,"#e6a788","none"),aRound(20,9,6,"#8fc9c1","none"),aRound(14,20,6,"#bbabe7","none")],
+ eraser:[aPath("M2 16 16 2l13 12-12 14H12z",artWarm,2,"#af789e"),aPath("m8 10 13 13",artInk,2)],
+ scan:[aPath("M1 9V1h8m12 0h8v8m0 12v8h-8M9 29H1v-8M5 15h20",artWarm,2)],
+ nodes:[aPath("M3 24Q4 0 26 5L22 24",artWarm,2),aRound(3,24,3,artWarm),aRound(26,5,3,artWarm),aRound(22,24,3,artWarm)],
+ braces:[aPath("M9 1Q3 1 3 8v3l-3 4 3 4v3q0 7 6 7m12-28q6 0 6 7v3l3 4-3 4v3q0 7-6 7",artWarm,2)],
+ box:[aPath("M15 1 29 8v15l-14 7L1 23V8zM1 8l14 8 14-8M15 16v14",artWarm,2,"#654b71")],
+ compress:[aRect(9,9,12,12,"#4b617e",artWarm,3),aPath("M1 1l8 8m-8-2V1h6m22 28-8-8m8 2v6h-6",artWarm,2)],
+ exchange:[aPath("M1 9h27l-7-7M28 21H1l7 7",artWarm,3)],
+ captions:[aRect(0,5,30,20,"#3b4466",artWarm,4),aPath("M5 12h8m4 0h8M5 18h20",artWarm,2)],
+ frames:[aRect(1,4,19,21,"#293c5d",artWarm,3),aRect(10,1,19,21,"#4b5676",artWarm,3),aPath("m16 7 8 5-8 5z",artWarm,1.5,artWarm)],
+ lines:[aRect(3,1,23,28,"#384969",artWarm,3),aPath("M8 8h13M8 14h13m-13 6h9",artWarm,2)],
+ photo:[aRect(1,3,28,24,"#3c5073",artWarm,3),aRound(22,10,3,artWarm),aPath("m3 23 9-10 7 7 4-4 5 7",artWarm,2)],
+ table:[aRect(1,3,28,24,"#315b57",artWarm,3),aPath("M1 11h28M1 19h28M10 3v24M20 3v24",artWarm,1.5)],
+ slides:[aRect(1,3,28,19,"#6b4864",artWarm,3),aPath("M15 22v6m-7 0h14M6 16l6-6 5 4 7-6",artWarm,2)],
+ repair:[aPath("M20 2a8 8 0 0 0-8 12L2 24l4 4 11-11A8 8 0 0 0 29 9l-7 5-5-5z",artWarm,2,"#425d71")],
+ archive:[aRect(2,5,26,22,"#4a5868",artWarm,3),aPath("M2 11h26M12 15h6",artWarm,2)],
+ pen:[aPath("m3 21 19-19 6 6L9 27l-8 2zM19 5l6 6",artWarm,2,"#4b687e")],
+ compare:[aRect(1,3,12,24,"#445777",artWarm,2),aRect(17,3,12,24,"#625879",artWarm,2),aPath("M5 10h4m-4 5h4m12 5h4",artWarm,2)],
+ lock:[aRect(3,13,24,15,"#425670",artWarm,3),aPath("M8 13V8a7 7 0 0 1 14 0v5M15 18v5",artWarm,2.5)],
+ unlock:[aRect(3,13,24,15,"#425670",artWarm,3),aPath("M8 13V8a7 7 0 0 1 14 0M15 18v5",artWarm,2.5)],
+ redact:[aRect(3,1,24,28,"#425670",artWarm,3),aPath("M7 9h16M7 15h16",artWarm,4)],
+ folder:[aPath("M1 6h12l3 4h13v17H1z",artWarm,2,"#66533c")],
+ download:[aPath("M15 1v18m-8-8 8 8 8-8M2 20v8h26v-8",artWarm,3)],
+ shield:[aPath("M15 1 27 6v12L15 29 3 18V6z",artWarm,2,"#3b6563"),aPath("m8 14 5 5 9-9",artWarm,2)],
+ mic:[aRect(10,1,10,19,"#715770",artWarm,5),aPath("M5 13v4a10 10 0 0 0 20 0v-4M15 27v3",artWarm,2)],
+ envelope:[aRect(1,5,28,22,"#62536f",artWarm,3),aPath("m2 7 13 11L28 7",artWarm,2)],
+ book:[aPath("M1 4q7-3 14 3 7-6 14-3v22q-7-3-14 3-7-6-14-3zM15 7v22",artWarm,2,"#465775")],
+ profile:[aRect(3,1,24,28,"#425670",artWarm,3),aRound(15,10,4,artWarm),aPath("M8 20q7-9 14 0M8 25h14",artWarm,2)],
+ checklist:[aRect(3,1,24,28,"#425670",artWarm,3),aPath("m6 8 3 3 4-5m2 3h8M6 19l3 3 4-5m2 3h8",artWarm,2)],
+ search:[aRound(12,12,9,"#43597a",artWarm),aPath("m19 19 9 9",artWarm,4)],
+ stage:[aPath("M1 22 15 14l14 8-14 7zM15 1l8 5v11l-8 5-8-5V6z",artWarm,2,"#625879")],
+ unfold:[aPath("M10 1h10v9h9v10h-9v9H10v-9H1V10h9zM10 10h10v10H10z",artWarm,2,"#485e78")]
+};
+const defaultProp={photo:"photo",compress:"compress",size:"compress",resize:"expand",convert:"exchange",watermark:"pen",redact:"redact",avatar:"profile",pdf:"lines",school:"book",archive:"folder",text:"lines",kinetic:"captions",audio:"mic",video:"frames",transition:"exchange",alpha:"mask",motion:"nodes",route:"nodes",calc:"table",code:"braces",catalog:"table",sparkle:"stage"};
+let artSerial=0;
+function buildStage(svg,cover,kind,slug,appendShapes){
+ const id="aryCoverPaint"+(++artSerial);
+ const make=(tag,attrs,parent)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);parent.append(e);return e;};
+ const defs=make("defs",{},svg);
+ const gradient=make("linearGradient",{id,x1:"0",y1:"0",x2:"0",y2:"1"},defs);
+ make("stop",{offset:"0%","stop-color":"currentColor","stop-opacity":".55"},gradient);
+ make("stop",{offset:"100%","stop-color":"#101726","stop-opacity":".95"},gradient);
+ const stage=make("g",{"class":"ary-cover-stage","data-cover-layer":"stage"},svg);
+ make("ellipse",{cx:100,cy:96,rx:74,ry:9,fill:"#050b18",opacity:".65"},stage);
+ make("path",{d:"M22 83 100 65 178 83 178 91 100 108 22 91Z",fill:"#172239",stroke:"currentColor","stroke-opacity":".26","stroke-width":"1"},stage);
+ make("path",{d:"M22 83 100 65 178 83 100 101Z",fill:"url(#"+id+")",stroke:"currentColor","stroke-opacity":".35"},stage);
+ make("path",{d:"M30 84 100 69 170 84",fill:"none",stroke:"currentColor","stroke-opacity":".25"},stage);
+ const prop=extraProps[slug]||defaultProp[kind]||"stage";
+ cover.dataset.coverMaterial=coverMaterials[kind]||"plastic";
+ cover.dataset.coverProp=prop;
+ const support=make("g",{"class":"ary-cover-support","data-cover-layer":"support"},svg);
+ const module=make("g",{transform:"translate(156 12) scale(.78)"},support);
+ appendShapes(module,[aRect(-5,-5,40,40,"#202e46",artInk,8),...props[prop]]);
+ appendShapes(support,[aPath("M16 22h12m-6-6v12",artAccent,1.5),aRound(30,69,3,artWarm,"none"),aPath("M171 72h12m-9-5h6",artAccent,1.6)]);
+}
 function decorate(tile,title,category,slug){
  if(tile.classList.contains("ary-cover-tile"))return;
  const kind=kindFor(title,category), cover=document.createElement("span");
  cover.className="ary-tool-cover";cover.dataset.coverKind=kind;
  const scene=Object.prototype.hasOwnProperty.call(toolArt,slug)?toolArt[slug]:null;
- if(scene)cover.dataset.coverScene=slug;
+ cover.dataset.coverScene=slug||kind;
  cover.setAttribute("aria-hidden","true");
  const material=document.createElement("span");
  material.className="ary-cover-material";
@@ -1370,12 +1443,19 @@ function decorate(tile,title,category,slug){
    parent.append(shape);
   }
  };
+ buildStage(svg,cover,kind,slug,appendShapes);
  if(scene){
   const subject=document.createElementNS(ns,"g"),detail=document.createElementNS(ns,"g");
   subject.setAttribute("class","ary-cover-subject");subject.setAttribute("data-cover-part","subject");
   detail.setAttribute("class","ary-cover-detail");detail.setAttribute("data-cover-part",scene[2]||"detail");
   appendShapes(subject,scene[0]);appendShapes(detail,scene[1]);svg.append(subject,detail);
- }else{appendShapes(svg,scenes[kind]||scenes.code);}
+ }else{
+  const subject=document.createElementNS(ns,"g"),detail=document.createElementNS(ns,"g");
+  subject.setAttribute("class","ary-cover-subject");subject.setAttribute("data-cover-part","subject");
+  detail.setAttribute("class","ary-cover-detail");detail.setAttribute("data-cover-part","detail");
+  const shapes=scenes[kind]||scenes.code;
+  appendShapes(subject,shapes.slice(0,-1));appendShapes(detail,shapes.slice(-1));svg.append(subject,detail);
+ }
  cover.append(svg);
 
  tile.classList.add("ary-cover-tile");

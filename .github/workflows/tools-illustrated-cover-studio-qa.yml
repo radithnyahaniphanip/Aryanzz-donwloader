@@ -1,0 +1,38 @@
+name: Illustrated cover studio — mobile QA
+on:
+  push:
+    branches: [feat/aryanzz-illustrated-cover-studio-20261211]
+  pull_request:
+    branches: [feat/aryanzz-clean-tool-covers-20261211]
+    paths:
+      - 'public/workspace-tools.js'
+      - 'public/workspace-tools.css'
+      - 'tests/tools-cover-effects-browser.mjs'
+      - '.github/workflows/tools-illustrated-cover-studio-qa.yml'
+permissions:
+  contents: read
+jobs:
+  illustrated-gallery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check public/workspace-tools.js && node --check tests/tools-cover-effects-browser.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.57.0
+      - run: node tests/avesa-menu-regression.mjs
+      - run: node tests/tools-cover-effects-browser.mjs
+        env:
+          ARYANZZ_TOOLS_PREVIEW_PATH: menu-alat-390.png
+      - run: node tests/tools-inner-cover-motion-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: illustrated-menu-alat-390
+          path: menu-alat-390.png
+          if-no-files-found: ignore
+          retention-days: 7

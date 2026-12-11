@@ -149,6 +149,23 @@ try{
   assert.equal(await gallery.isVisible(),true,"Ruang Kerja stays in the shared native 109-entry cover gallery.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false,"The legacy grid remains hidden in the shared gallery.");
   assert.equal(await gallery.locator(".ary-catalog-card").count(),109,"Ruang Kerja shows all 102 baseline entries plus seven local tools.");
+  const art=await gallery.locator(".ary-catalog-card").evaluateAll(cards=>cards.map(card=>{
+   const c=card.querySelector(".ary-tool-cover"),svg=c?.querySelector("svg");
+   return {slug:card.dataset.catalogSlug,scene:c?.dataset.coverScene,material:c?.dataset.coverMaterial,
+    prop:c?.dataset.coverProp,texture:!!c?.querySelector(".ary-cover-material"),
+    stage:!!svg?.querySelector('[data-cover-layer="stage"]'),support:!!svg?.querySelector('[data-cover-layer="support"]'),
+    subject:!!svg?.querySelector(".ary-cover-subject"),detail:!!svg?.querySelector(".ary-cover-detail"),
+    gradient:svg?.querySelector("linearGradient")?.id,text:svg?.querySelectorAll("text").length,
+    animations:svg?.getAnimations({subtree:true}).length};
+  }));
+  assert.equal(art.length,109);
+  assert.equal(new Set(art.map(x=>x.scene)).size,109,"Each catalog entry has a distinct scene identity");
+  assert.equal(new Set(art.map(x=>x.gradient)).size,109,"Gradient IDs are unique across the rendered gallery");
+  assert.ok(new Set(art.map(x=>x.material)).size>=4,"Use category-specific surface materials");
+  assert.ok(new Set(art.map(x=>x.prop)).size>=20,"A broad range of semantic operation props is present");
+  assert.ok(art.every(x=>x.slug===x.scene&&x.material&&x.prop&&x.texture&&x.stage&&x.support&&x.subject&&x.detail&&x.gradient&&x.text===0&&x.animations===0),"All 109 covers contain layered wordless, idle-static artwork");
+  console.log("PASS 109 original miniature cover compositions, distinct materials and operation props");
+
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
   assert.equal(await gallery.isVisible(),true,"Katalog uses the same native gallery with its ready-only filter.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
