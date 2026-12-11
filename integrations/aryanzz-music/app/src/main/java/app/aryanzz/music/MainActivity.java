@@ -160,6 +160,7 @@ public final class MainActivity extends ComponentActivity {
     private final LruCache<String, LyricsSource.LyricsResult> veloraLyricsCache = new LruCache<>(8);
     private VeloraLyricsRequest veloraLyricsRequest;
     private Dialog veloraLyricsScreen;
+    private MusicTrack veloraLyricsScreenTrack;
     private String veloraLyricsScreenKey = "";
     private String veloraLastPrefetch = "";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
@@ -320,15 +321,20 @@ public final class MainActivity extends ComponentActivity {
                 }
                 if (match != null) {
                     currentTrack = match;
-                    if (BuildConfig.VELORA_STANDALONE && veloraLyricsRequest != null
-                            && !isCurrentLyricsRecording(veloraLyricsRequest.track)) {
-                        cancelVeloraLyricsLookup();
-                        closeVeloraLyricsScreen();
-                    }
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                         addHistory(match);
                     }
                     maybeStartAutomaticAiLyrics(match);
+                }
+            }
+            if (BuildConfig.VELORA_STANDALONE) {
+                if (veloraLyricsRequest != null
+                        && !veloraLyricsMediaItemMatches(veloraLyricsRequest.track, item)) {
+                    cancelVeloraLyricsLookup();
+                }
+                if (veloraLyricsScreenTrack != null
+                        && !veloraLyricsMediaItemMatches(veloraLyricsScreenTrack, item)) {
+                    closeVeloraLyricsScreen();
                 }
             }
             persistPlaybackQueue();
@@ -5920,10 +5926,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void bindPlaybackSeekBar(SeekBar seekBar) {
+        bindPlaybackSeekBar(seekBar, () -> true);
+    }
+
+    private void bindPlaybackSeekBar(SeekBar seekBar, java.util.function.BooleanSupplier canSeek) {
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
                 // Keyboard and accessibility progress changes don't produce touch callbacks.
-                if (fromUser && playbackScrub != view) seekPlaybackFraction(progress);
+                if (fromUser && playbackScrub != view && canSeek.getAsBoolean()) {
+                    seekPlaybackFraction(progress);
+                }
             }
 
             @Override public void onStartTrackingTouch(SeekBar view) {
@@ -5937,7 +5949,7 @@ public final class MainActivity extends ComponentActivity {
                 boolean seek = isPlaybackScrubbing(view);
                 playbackScrub = null;
                 playbackScrubItem = null;
-                if (seek) seekPlaybackFraction(view.getProgress());
+                if (seek && canSeek.getAsBoolean()) seekPlaybackFraction(view.getProgress());
             }
         });
         if (BuildConfig.VELORA_STANDALONE) {
@@ -7007,7 +7019,7 @@ public final class MainActivity extends ComponentActivity {
         Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
         veloraLyricsScreen = dialog;
         dialog.setOnDismissListener(ignored -> {
-            if (veloraLyricsScreen == dialog) veloraLyricsScreen = null;
+            if (veloraLyricsScreen == dialog) clearVeloraLyricsScreenBinding();
         });
         showVeloraLyricsStatus(dialog, track, VeloraLyricsState.LOCAL_LOADING);
         try {
@@ -7081,10 +7093,12 @@ public final class MainActivity extends ComponentActivity {
                 VeloraLicensedLyrics.CREDIT, true, 0, "licensed-timed", 0L, cues), timeline);
     }
 
-    private boolean veloraManualLyricsPlaybackMatches(MusicTrack track) {
-        if (!isCurrentLyricsRecording(track) || controller == null) return false;
-        androidx.media3.common.MediaItem item = controller.getCurrentMediaItem();
-        return item != null && track.key().equals(item.mediaId);
+    private boolean veloraLyricsMediaItemMatches(MusicTrack track, MediaItem item) {
+        return isCurrentLyricsRecording(track) && item != null && track.key().equals(item.mediaId);
+    }
+
+    private boolean veloraLyricsPlaybackMatches(MusicTrack track) {
+        return controller != null && veloraLyricsMediaItemMatches(track, controller.getCurrentMediaItem());
     }
 
     private CharSequence veloraManualLyricWord(VeloraLyricTimeline.Line line, int wordIndex) {
@@ -7134,10 +7148,15 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void clearVeloraLyricsScreenBinding() {
+        veloraLyricsScreen = null;
+        veloraLyricsScreenTrack = null;
+        veloraLyricsScreenKey = "";
+    }
+
     private void closeVeloraLyricsScreen() {
         Dialog dialog = veloraLyricsScreen;
-        veloraLyricsScreen = null;
-        veloraLyricsScreenKey = "";
+        clearVeloraLyricsScreenBinding();
         if (dialog != null) dialog.dismiss();
     }
 
@@ -7166,8 +7185,7 @@ public final class MainActivity extends ComponentActivity {
             veloraLyricsScreen = dialog;
             dialog.setOnDismissListener(ignored -> {
                 if (veloraLyricsScreen != dialog) return;
-                veloraLyricsScreen = null;
-                veloraLyricsScreenKey = "";
+                clearVeloraLyricsScreenBinding();
                 cancelVeloraLyricsLookup();
             });
         }
@@ -7256,6 +7274,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showVeloraLyricsStatus(Dialog dialog, MusicTrack track, VeloraLyricsState state) {
         if (dialog == null) return;
+        if (veloraLyricsScreen == dialog) veloraLyricsScreenTrack = track;
         LinearLayout screen = column();
         screen.setBackgroundColor(BG);
         screen.setPadding(dp(20), dp(22), dp(20), dp(18));
@@ -8163,6 +8182,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void renderLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result, Dialog dialog,
                                     VeloraLyricTimeline manualTimeline) {
+        if (veloraLyricsScreen == dialog) veloraLyricsScreenTrack = track;
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
                 : new ArrayList<>(result.timedLines);
@@ -8304,7 +8324,7 @@ public final class MainActivity extends ComponentActivity {
                 auxiliaryLyricViews.add(auxiliary);
                 if (lyricsTapToSeek) {
                     lyric.setOnClickListener(v -> {
-                        if (manualTimeline != null && !veloraManualLyricsPlaybackMatches(track)) return;
+                        if (BuildConfig.VELORA_STANDALONE && !veloraLyricsPlaybackMatches(track)) return;
                         if (line.timeMs != Long.MAX_VALUE && controller != null) {
                             seekCurrentPlayback(line.timeMs);
                         } else {
@@ -8355,7 +8375,8 @@ public final class MainActivity extends ComponentActivity {
         durationText.setGravity(Gravity.RIGHT);
         timeRow.addView(durationText);
         screen.addView(timeRow);
-        bindPlaybackSeekBar(lyricsSeek);
+        bindPlaybackSeekBar(lyricsSeek, () -> !BuildConfig.VELORA_STANDALONE
+                || veloraLyricsPlaybackMatches(track));
 
         LinearLayout controls = row();
         controls.setGravity(Gravity.CENTER);
@@ -8475,7 +8496,8 @@ public final class MainActivity extends ComponentActivity {
                     if (dialog.isShowing()) dialog.dismiss();
                     return;
                 }
-                if (currentTrack == null || !track.key().equals(currentTrack.key())) {
+                if (BuildConfig.VELORA_STANDALONE ? !veloraLyricsPlaybackMatches(track)
+                        : currentTrack == null || !track.key().equals(currentTrack.key())) {
                     dialog.dismiss();
                     return;
                 }
@@ -8497,7 +8519,7 @@ public final class MainActivity extends ComponentActivity {
                     elapsed.setText(elapsedLabel);
                 }
                 VeloraLyricTimeline.Cursor manualCursor = manualTimeline == null ? null
-                        : manualTimeline.cursorAt(veloraManualLyricsPlaybackMatches(track) ? position : -1L);
+                        : manualTimeline.cursorAt(position);
                 int active = manualCursor == null ? -1 : manualCursor.lineIndex;
                 if (manualCursor == null) {
                     long latestTime = -1L;
@@ -8617,10 +8639,7 @@ public final class MainActivity extends ComponentActivity {
             }
         };
         dialog.setOnDismissListener(ignored -> {
-            if (veloraLyricsScreen == dialog) {
-                veloraLyricsScreen = null;
-                veloraLyricsScreenKey = "";
-            }
+            if (veloraLyricsScreen == dialog) clearVeloraLyricsScreenBinding();
             main.removeCallbacks(syncLyrics);
             stopAiLyricsSession(aiLyricsSessionId);
         });
