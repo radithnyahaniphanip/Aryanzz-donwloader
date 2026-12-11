@@ -34,6 +34,7 @@ function showPanel(id){
  const isHome=!panelId;
  const view=isHome?"home":panelId==="owner"?"owner":panelId==="profile"?"profile":panelId==="history"?"library":panelId==="allTools"?"tools":"tool";
  document.body.dataset.view=view;
+ document.body.dataset.aryPagePanel=panelId||"home";
  home.hidden=!isHome;
  home.inert=!isHome;
  home.setAttribute("aria-hidden",String(!isHome));
@@ -64,7 +65,7 @@ window.aryanzzShowPanel=showPanel;
 // Small, delegated click feedback. It also covers platform tiles created after
 // the 200-item catalogue loads, without enabling continuous site-wide motion.
 function pulseInteractiveControl(target){
- if(!target||target.matches(":disabled")||target.getAttribute("aria-disabled")==="true")return;
+ if(!target||target.matches(":disabled,.ary-catalog-activate")||target.getAttribute("aria-disabled")==="true")return;
  if(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)return;
  target.classList.remove("ary-click-fx");
  void target.offsetWidth;
@@ -89,14 +90,38 @@ document.addEventListener("animationend",event=>{
 document.addEventListener("click",event=>{
  const navButton=event.target.closest("[data-nav]");
  if(navButton&&nav.contains(navButton)){
+  if(event.isTrusted&&navButton.dataset.nav==="allTools"){
+   if(/^\/(?:katalog-alat\/?$|ruang-alat(?:\/|$))/.test(location.pathname)){
+    showPanel("allTools");
+    document.dispatchEvent(new CustomEvent("aryanzz:catalog-requested"));
+   }else location.assign("/katalog-alat");
+   return;
+  }
+  if(event.isTrusted&&navButton.dataset.nav==="home"&&location.pathname!=="/"){location.assign("/");return;}
   showPanel(navButton.dataset.nav==="home"?"":navButton.dataset.nav);
   return;
  }
  const panelButton=event.target.closest("[data-panel]");
- if(panelButton)showPanel(panelButton.dataset.panel);
+ if(panelButton){
+  if(event.isTrusted&&panelButton.dataset.panel==="aiStudio"&&location.pathname.replace(/\/$/,"")!=="/shiro"){
+   location.assign("/shiro");return;
+  }
+  showPanel(panelButton.dataset.panel);
+ }
 });
-showPanel("home");
-if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
+const initialPath=location.pathname.replace(/\/$/,"");
+if(initialPath==="/shiro"||new URLSearchParams(location.search).get("open")==="shiro"){
+ document.documentElement.dataset.aryWorkspacePage="shiro";
+ showPanel("aiStudio");
+}else if(/^\/(?:katalog-alat$|ruang-alat(?:\/|$))/.test(initialPath)||/^#(?:alat\/|katalog-alat$|ruang-alat$)/.test(location.hash))showPanel("allTools");
+else showPanel("home");
+function syncVisualViewport(){
+ if(!window.visualViewport||window.visualViewport.scale!==1)return;
+ document.documentElement.style.setProperty("--ary-shiro-viewport",Math.max(230,Math.round(window.visualViewport.height))+"px");
+}
+if(document.documentElement.dataset.aryWorkspacePage==="shiro"){
+ syncVisualViewport();window.visualViewport?.addEventListener("resize",syncVisualViewport);
+}
 
 const clearInputScript=document.createElement("script");clearInputScript.src="/clear-inputs.js?v=1";clearInputScript.defer=true;document.head.appendChild(clearInputScript);
 

@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'public/workspace-tools.js'
+      - 'public/workspace-navigation.js'
+      - 'public/shiro-workspace.css'
+      - 'src/index.js'
+      - 'tests/ary-shiro-workspaces-browser.mjs'
       - 'public/workspace-tools.css'
       - 'public/ary-tool-cover-motion.js'
       - 'tests/ary-cover-109-browser.mjs'
@@ -33,3 +37,5 @@ jobs:
 
       - run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils)
       - run: node tests/ary-career-pdf-browser.mjs
+
+      - run: node tests/ary-shiro-workspaces-browser.mjs

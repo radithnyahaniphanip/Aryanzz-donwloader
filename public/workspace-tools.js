@@ -775,10 +775,16 @@ entry.setAttribute("aria-expanded","false");
 entry.append(el("div","ico","☷"),el("b","","Katalog "+baselineItems.length+" Alat"),el("small","","Gambar, video, PDF, sekolah, guru, animasi, dan lainnya."),el("span","v674-tool-category","ALAT ARYANZZ"));
 grid.prepend(entry);
 let region, setDirectoryView=()=>{}, openToolAddress=()=>false, returnToCatalog=()=>{},resumeWorkspace=()=>{};
-const toolAddress=()=>/^#alat\/([a-z0-9-]+)$/.exec(location.hash)?.[1]||"";
+const externalPage=()=>/^\/(?:katalog-alat\/?$|ruang-alat(?:\/|$))/.test(location.pathname);
+const toolAddress=()=>/^\/ruang-alat\/([a-z0-9-]+)\/?$/.exec(location.pathname)?.[1]||
+ /^#alat\/([a-z0-9-]+)$/.exec(location.hash)?.[1]||"";
+const navigateWork=(value,replace=false)=>{
+ if((value.startsWith("/")?location.pathname+location.hash:location.hash)!==value)
+  history[replace?"replaceState":"pushState"](null,"",value);
+};
 const address=(slug,replace=false)=>{
- const value=slug?"#alat/"+slug:"#katalog-alat";
- if(location.hash!==value)history[replace?"replaceState":"pushState"](null,"",value);
+ const value=externalPage()?(slug?"/ruang-alat/"+slug:"/katalog-alat"):(slug?"#alat/"+slug:"#katalog-alat");
+ navigateWork(value,replace);
 };
 entry.addEventListener("click",()=>{
  if(!region)region=build();
@@ -1392,7 +1398,7 @@ function build(){
   if(!activate){hideWork();setDirectoryView("workspace");workCaption.textContent="Alat belum tersedia. Kembali ke Katalog untuk memilih alat lain.";return false;}
   activate(false);return true;
  };
- resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{if(location.hash!=="#ruang-alat")history.pushState(null,"","#ruang-alat");setDirectoryView("workspace");}};
+ resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{navigateWork(externalPage()?"/ruang-alat":"#ruang-alat");setDirectoryView("workspace");}};
  returnToCatalog=(write=false,dispose=false)=>{
   if(dispose){hideWork();workCaption.textContent="Pilih alat di Katalog untuk membuka ruang kerjanya.";}
   if(write)address("");
@@ -1417,11 +1423,14 @@ if(directoryHeading){
  studioButton.setAttribute("aria-controls","aryToolCatalog");
  effectsButton.setAttribute("aria-controls","aryaEffectsControl");
  effectsButton.setAttribute("aria-expanded","false");
- switcher.append(catalogButton,studioButton,effectsButton);
+ const shiro=el("a","ary-shiro-jump","✦ Shiro");shiro.href="/shiro";shiro.setAttribute("aria-label","Buka halaman Shiro Aryanzz");
+ const homeLink=el("a","ary-workspace-home","← Beranda");homeLink.href="/";
+ switcher.append(homeLink,catalogButton,studioButton,effectsButton,shiro);
  directoryHeading.after(switcher);
  setDirectoryView=(next)=>{
   const showing=next==="catalog";
   root.dataset.aryaDirectory=showing?"catalog":"workspace";
+  if(externalPage())document.documentElement.dataset.aryWorkspacePage=showing?"catalog":"tools";
   region.hidden=false;
   catalogButton.setAttribute("aria-pressed",String(showing));
   studioButton.setAttribute("aria-pressed",String(!showing));
@@ -1436,9 +1445,10 @@ if(directoryHeading){
  const restoreAddress=()=>{
   const slug=toolAddress();
   if(slug){revealTools();openToolAddress(slug);}
-  else if(location.hash==="#ruang-alat"){revealTools();setDirectoryView("workspace");}
-  else if(location.hash==="#katalog-alat"||root.dataset.aryaDirectory==="workspace"){if(location.hash)revealTools();returnToCatalog();}
+  else if(location.hash==="#ruang-alat"||/^\/ruang-alat\/?$/.test(location.pathname)){revealTools();setDirectoryView("workspace");}
+  else if(location.hash==="#katalog-alat"||/^\/katalog-alat\/?$/.test(location.pathname)||root.dataset.aryaDirectory==="workspace"){if(location.hash||externalPage())revealTools();returnToCatalog();}
  };
+ document.addEventListener("aryanzz:catalog-requested",showCatalog);
  window.addEventListener("hashchange",restoreAddress);
  window.addEventListener("popstate",restoreAddress);
  document.querySelector("#toolsArea .ary-tools-back")?.addEventListener("click",showCatalog);

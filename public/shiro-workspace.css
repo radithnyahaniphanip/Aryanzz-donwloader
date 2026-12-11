@@ -1,0 +1,89 @@
+
+/* First-party Shiro room. This changes layout only; no auth, model or credit logic. */
+.ary-shiro-home-link,.ary-shiro-jump,.ary-shiro-back,.ary-workspace-home{
+ display:inline-flex;align-items:center;gap:.5rem;min-height:40px;padding:.46rem .75rem;
+ border:1px solid #7775a85c;border-radius:.78rem;background:#22263f;color:#edf0ff;text-decoration:none;font-weight:700
+}
+.ary-shiro-home-link{justify-content:space-between;min-width:0}
+.ary-shiro-back{display:none}
+:is(.ary-shiro-home-link,.ary-shiro-jump,.ary-shiro-back,.ary-workspace-home):focus-visible{outline:2px solid #9bc9ff;outline-offset:2px}
+html[data-ary-workspace-page=shiro] body[data-ary-page-panel=aiStudio]{background:#101219!important;overflow:hidden!important}
+html[data-ary-workspace-page=shiro] body[data-ary-page-panel=aiStudio] :is(.nav,.app-shell>footer,.ary-tools-backbar){display:none!important}
+html[data-ary-workspace-page=shiro] body #toolsArea>#aiStudio.active{
+ position:fixed!important;inset:0!important;display:flex!important;
+ width:100%!important;max-width:none!important;height:var(--ary-shiro-viewport,100dvh)!important;min-height:0!important;
+ margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:#101219!important;
+ overflow:hidden!important;z-index:92!important
+}
+html[data-ary-workspace-page=shiro] #aiStudio{
+ --ai-bg:#101219;--ai-surface:#181c27;--ai-border:#b9c4ec25;--ai-fg:#eff3ff;--ai-soft:#aeb7cc;
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-app{
+ height:100%!important;min-height:0!important;width:100%!important;border:0!important;border-radius:0!important;background:#101219;
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-topbar{
+ min-height:64px;height:auto!important;flex:0 0 auto!important;padding:.55rem clamp(.65rem,2vw,1.6rem)!important;
+ background:#11131b;border-bottom:1px solid var(--ai-border);gap:.55rem
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-topbar .ary-shiro-back{display:inline-flex;flex:0 0 auto;background:#191d28}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-icon-btn{background:#1a1e2a;border-color:#c1c8ef2c;color:#e7ecff}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-sidebar{background:#151822;overflow:auto;padding:1.1rem}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-main{
+ min-height:0;min-width:0;background:radial-gradient(ellipse at 48% -25%,#242746 0,transparent 61%),#101219;
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-compact-toolbar{
+ padding:.44rem max(14px,calc((100% - 904px)/2));min-height:0;
+ background:transparent;border-bottom:1px solid #bcc8ed14
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-compact-toolbar #aryAiToolsToggle,
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-advanced summary{
+ background:#1b2030;border-color:#a9b3dc37;color:#e1e8fe
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-advanced{flex:0 1 auto}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-advanced-content{right:max(10px,calc((100% - 904px)/2));top:calc(100% + 3px)}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-messages{
+ flex:1 1 0;min-height:0;min-width:0;overflow:auto;padding:clamp(16px,3vw,38px) max(14px,calc((100% - 904px)/2)) 20px;
+ background:transparent;gap:1.3rem
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-empty{
+ margin:auto;width:min(100%,680px);max-width:none;text-align:center;color:#bac3df
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-empty strong{font-size:clamp(31px,6.5vw,57px);line-height:1.12;letter-spacing:-.05em;margin:.55em 0 .22em}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-starters button{
+ background:#1c2030;border:1px solid #a5a9da38;border-radius:1rem;padding:.55rem .72rem;color:#eef0ff
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-message.is-assistant{width:100%;max-width:100%}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-message.is-user{max-width:min(90%,680px)}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-bubble{
+ font-size:clamp(.93rem,1.1vw,1rem);line-height:1.68;overflow-wrap:anywhere
+}
+html[data-ary-workspace-page=shiro] #aiStudio .is-assistant:not(.is-error) .ary-ai-bubble{background:transparent;border-color:transparent;padding-inline:0}
+html[data-ary-workspace-page=shiro] #aiStudio .is-user .ary-ai-bubble{background:#282d44;border:1px solid #a6a8d82e;border-radius:20px}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-bottom{
+ flex:0 0 auto;min-width:0;background:#101219;border:0;
+ padding:.42rem max(14px,calc((100% - 904px)/2)) max(12px,env(safe-area-inset-bottom));
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-compose{
+ min-height:58px;background:#1d2130;border:1px solid #aeb6dc4d;border-radius:1.28rem;
+}
+html[data-ary-workspace-page=shiro] #aiStudio #aryAiPrompt{font-size:16px;min-height:42px}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-bottom-hint{align-items:start}
+@media(min-width:900px){
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-sidebar{width:clamp(210px,18vw,275px);flex-basis:clamp(210px,18vw,275px)}
+}
+@media(max-width:570px){
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-topbar{min-height:53px;gap:.32rem}
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-topbar .ary-shiro-back{min-height:36px;padding:.35rem .48rem}
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-back span{display:none}
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-topbar .ary-ai-icon-btn{min-width:34px;width:34px;height:34px;font-size:16px}
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-identity .ary-ai-mark{width:28px;flex-basis:28px;height:28px;font-size:16px;border-radius:9px}
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-credit-pill small{display:none}
+ html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-identity strong{font-size:.72rem}
+}
+html:is([data-ary-workspace-page=catalog],[data-ary-workspace-page=tools]) body[data-ary-page-panel=allTools] .app-shell.wrap{
+ width:min(100%,1440px)!important;max-width:none!important;margin-inline:auto!important;padding:clamp(10px,2.5vw,38px)!important
+}
+html:is([data-ary-workspace-page=catalog],[data-ary-workspace-page=tools]) body[data-ary-page-panel=allTools] :is(.nav,.app-shell>footer){display:none!important}
+html:is([data-ary-workspace-page=catalog],[data-ary-workspace-page=tools]) body[data-ary-page-panel=allTools] #toolsArea{width:100%!important;max-width:none!important;margin-inline:auto!important}
+html[data-ary-workspace-page=tools] #allTools #aryDirectoryWork{max-width:900px;margin-inline:auto}
+html[data-ary-workspace-page=tools] #allTools .ary-solo-bar{max-width:900px;margin-inline:auto}

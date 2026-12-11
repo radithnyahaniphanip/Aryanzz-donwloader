@@ -6740,6 +6740,25 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
+  // Full-page creative workspaces reuse the same authenticated, versioned app shell.
+  const routePath=url.pathname.replace(/\/$/,"");
+  const workspace=routePath==="/shiro"?["shiro","Shiro Aryanzz"]:
+    routePath==="/katalog-alat"?["catalog","Katalog Alat | Aryanzz"]:
+    /^\/ruang-alat(?:\/[a-z0-9][a-z0-9-]{0,79})?$/.test(routePath)?["tools","Ruang Kerja | Aryanzz"]:null;
+  if(workspace&&["GET","HEAD"].includes(request.method)){
+    const root=await env.ASSETS.fetch(new Request(new URL("/",url),{method:request.method}));
+    if(!root.ok||!(root.headers.get("content-type")||"").includes("text/html"))return root;
+    const headers=new Headers(root.headers);
+    headers.set("cache-control","no-store, max-age=0, must-revalidate");
+    headers.set("x-robots-tag","noindex");
+    for(const key of ["content-length","content-encoding","etag","last-modified"])headers.delete(key);
+    if(request.method==="HEAD")return new Response(null,{status:200,headers});
+    const [page,title]=workspace;
+    const html=(await root.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin)
+      .replace('<html lang="id"', '<html data-ary-workspace-page="'+page+'" lang="id"')
+      .replace(/<title>[^<]*<\/title>/i,"<title>"+title+"</title>");
+    return new Response(html,{status:200,headers});
+  }
   const assetResponse=await env.ASSETS.fetch(request);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
   if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
