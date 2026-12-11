@@ -790,10 +790,11 @@ function build(){
    const own=generation;
    let readToken=0;
    const invalidate=()=>{clearOutput();download.hidden=true;out.textContent="";};
-   for(const field of fields)field.addEventListener("input",()=>{readToken++;invalidate();});
+   for(const field of fields)field.addEventListener("input",()=>{readToken++;run.disabled=false;invalidate();});
    file.addEventListener("change",async()=>{
     const token=++readToken;invalidate();
-    const selected=file.files?.[0];if(!selected)return;
+    const selected=file.files?.[0];if(!selected){run.disabled=false;return;}
+    fields[0].value="";run.disabled=true;
     try{
      if(selected.size>120000)throw Error("File subtitle terlalu besar.");
      const raw=await selected.text();
@@ -802,10 +803,12 @@ function build(){
      fields[0].value=raw;
      fields[1].value=raw.replace(/^\uFEFF/,"").startsWith("WEBVTT")?"VTT ke SRT":"SRT ke VTT";
     }catch(error){if(own===generation&&token===readToken)out.textContent=error.message;}
+    finally{if(own===generation&&token===readToken)run.disabled=false;}
    });
   }
   form.addEventListener("submit",event=>{
    event.preventDefault();
+   if(run.disabled)return;
    if(download){clearOutput();download.hidden=true;}
    try{
     const result=tool.run(fields.map(field=>field.value));
