@@ -239,7 +239,13 @@ function line(role,text){
  const item=node("article","");item.className="chat-line";item.dataset.role=role;item.dataset.view=mode;
  const body=node("div","");body.className="reply-body";
  if(role==="assistant")paintReply(body,text);else body.append(node("p",text));
- item.append(node("strong",role==="user"?"Kamu":mode==="tasks"?"Shiro · Draf tugas":"Shiro"),body);feed.append(item);syncView();
+ const title=node("strong",role==="user"?"Kamu":mode==="tasks"?"Shiro · Draf tugas":"Shiro");
+ if(role==="assistant"){
+  const head=node("div","");head.className="reply-speaker";
+  const face=node("span","");face.className="reply-face";face.setAttribute("aria-hidden","true");window.ShiroAvatar?.mountReply(face);
+  head.append(face,title);item.append(head,body);
+ }else item.append(title,body);
+ feed.append(item);syncView();
  item.scrollIntoView({block:"nearest"});return item;
 }
 function modelHistory(extra){
@@ -257,6 +263,7 @@ async function talk(value){
 
  prompt.value="";line("user",value+(selected.length?"\n"+selected.length+" lampiran":""));
  const pending=line("assistant",selected.length?"Sedang menyiapkan lampiran…":"Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
+ const replyFace=pending.querySelector(".reply-face");if(replyFace)replyFace.dataset.replyExpression="working";
  status.textContent="Menunggu model Cloudflare…";
  window.ShiroAvatar?.stop();avatar("working");
  try{
@@ -272,9 +279,9 @@ async function talk(value){
    paintReply(pending.querySelector(".reply-body"),typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.");
    prompt.value=value;avatar("error",3000);
   }else{
-   paintReply(pending.querySelector(".reply-body"),x.answer);avatar("success",3200);
+   paintReply(pending.querySelector(".reply-body"),x.answer);if(replyFace)replyFace.dataset.replyExpression="success";avatar("success",3200);
    if(x.truncated){const note=node("p","Jawaban ini belum lengkap. Minta Shiro melanjutkan.");note.className="reply-notice";pending.append(note);}
-   appendReplyActions(pending,x.truncated?"":value,x.answer);
+   appendReplyActions(pending,x.truncated?"":value,x.answer,true);
    window.ShiroAttachments?.clear();
    saveTurn(mode,value,x.answer);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
@@ -282,12 +289,12 @@ async function talk(value){
   }
  }catch{paintReply(pending.querySelector(".reply-body"),"Koneksi terputus. Pesan belum mendapat jawaban.");prompt.value=value;avatar("error",3000);}
  finally{
-  pending.removeAttribute("aria-busy");busy=false;$("#send").disabled=$("#new").disabled=false;
+  pending.removeAttribute("aria-busy");if(replyFace?.dataset.replyExpression==="working")replyFace.dataset.replyExpression="error";busy=false;$("#send").disabled=$("#new").disabled=false;
 
   status.textContent=chatCaption();pending.scrollIntoView({block:"nearest"});
  }
 }
-function appendReplyActions(target,user,answer){
+function appendReplyActions(target,user,answer,latest=false){
  const actions=node("div","");actions.className="reply-actions";target.append(actions);
  if(navigator.clipboard){
   const copy=node("button","Salin jawaban");copy.type="button";copy.className="copy-reply";
@@ -295,7 +302,7 @@ function appendReplyActions(target,user,answer){
   actions.append(copy);
  }
  const save=node("button","Unduh jawaban");save.className="copy-reply";save.type="button";
- save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer);
+ save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer,target.querySelector(".reply-face"),latest);
 }
 function downloadReply(request,answer){
  const ext=request.match(/\.(html|css|js|py|json|csv|md|txt)\b/i)?.[1]?.toLowerCase()||"txt";

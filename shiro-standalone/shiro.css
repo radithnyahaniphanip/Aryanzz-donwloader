@@ -104,3 +104,14 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 .attachment-label span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .attachment-label button{flex:0 0 33px;min-height:36px;border:0;background:transparent;color:#ecedff}
 .attachment-note{font-size:.77rem;margin:2px 0 8px;color:var(--muted)}
+
+.reply-speaker{display:flex;align-items:center;gap:7px}
+.reply-face{width:31px;height:31px;display:inline-grid;place-items:center;flex:none}
+.reply-face svg{width:31px;height:31px;overflow:visible}
+.reply-face[data-reply-expression="working"] .jelly-body{animation:shiro-think 1.8s ease-in-out infinite}
+.reply-face[data-reply-expression="working"] .pupils{transform:translateY(-4px)}
+.reply-face[data-reply-expression="success"] :is(.pupils,.mouth-neutral),.reply-face[data-reply-expression="error"] .mouth-neutral,.reply-face[data-reply-expression="speaking"] .mouth-neutral{display:none}
+.reply-face[data-reply-expression="success"] :is(.closed-eyes,.mouth-smile),.reply-face[data-reply-expression="error"] .mouth-worried,.reply-face[data-reply-expression="speaking"] .mouth-open{display:initial}
+.reply-face[data-reply-expression="speaking"] .mouth-open{transform-origin:60px 70px;animation:shiro-speaking .44s ease-in-out infinite alternate}
+#code-preview{width:min(720px,calc(100% - 24px))}
+#code-frame{display:block;background:white;border:1px solid var(--line);border-radius:12px;width:100%;height:min(53dvh,460px)}

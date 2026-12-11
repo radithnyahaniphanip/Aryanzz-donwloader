@@ -16,3 +16,9 @@ Chat uses the model selected by Shiro server configuration. Only assistant conte
 GitHub login is independent of Google login. Register a GitHub OAuth App with homepage https://shiro-aryanzz.aryanz.workers.dev/ and the exact callback https://shiro-aryanzz.aryanz.workers.dev/auth/github/callback (do not enable wildcard callbacks). Add SHIRO_GITHUB_CLIENT_ID and SHIRO_GITHUB_CLIENT_SECRET with the Worker dashboard, not in git or chat. The web flow uses state + PKCE, requests no OAuth scope, rejects any returned scope, resolves only the provider's numeric user ID, then discards the token. No repo access or app installation is requested. Account sessions are separate from browser-only chat history.
 
 Multi-attachment composer: 10 photos/text files combined and 10 videos; camera file picker; preview uses a 16:9 letterbox. Video is sampled in the browser into labeled frames; original video/audio is not uploaded. Text and one JPEG/contact sheet are the model inputs. SHIRO_MODEL_NAME and SHIRO_CHAT_POLICY are server-side secret bindings and must never be set in committed files. Neither historical public source nor old saved replies are rewritten.
+
+Programming preview: supported assistant HTML blocks have a local sanitized static HTML/CSS preview. A sandboxed iframe cannot execute JavaScript or access the network. It is not a terminal, JavaScript runner, or deployment pipeline.
+
+MCP preview: POST /mcp speaks stateless Streamable HTTP with 2025-11-25 and 2025-03-26 negotiation, a fixed read-only capability tool and simple markup count tool. It is a server for external clients, not an existing Roblox/Termux/ESP connection. Browser origins other than Shiro are rejected. It never executes commands, sends credentials, or accesses repositories, local devices or external URLs.
+
+Reply avatars are independent. Auto-read is opt-in, uses a browser-reported local voice where available, and does not replay restored history.

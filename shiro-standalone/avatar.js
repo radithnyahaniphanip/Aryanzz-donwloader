@@ -9,7 +9,8 @@ const characters={
  bara:{name:"Bara",core:"#ffe5ac",rim:"#f76f86",shadow:"#af3d7f",light:"#fff8ea",accent:"#ffc093",body:"M58 101C32 101 16 85 16 66C16 49 31 39 39 27C44 33 49 36 54 37C63 33 69 24 73 14C80 29 91 35 99 49C110 71 96 101 58 101Z",mark:"M71 28c6 10 3 14-3 19 2-6-2-9 3-19Z"}
 };
 const faces={idle:"Siap mengobrol",attentive:"Menunggu pesan",working:"Sedang memproses",success:"Selesai",error:"Butuh perhatian",speaking:"Sedang membacakan"};
-const key="shiro-character-v1";
+const key="shiro-character-v1",voiceKey="shiro-read-new-replies";
+const autoplay=$("#avatar-autoplay");
 let chosen="nebula",state="idle",timer=0,number=0,playing=null;
 try{const v=localStorage.getItem(key);if(Object.hasOwn(characters,v))chosen=v;}catch{}
 function make(id){
@@ -25,6 +26,7 @@ function refresh(){
   const id=host.dataset.shiroCharacter==="active"?chosen:host.dataset.shiroCharacter;
   if(Object.hasOwn(characters,id))host.replaceChildren(make(id));
  }
+ for(const host of document.querySelectorAll("[data-reply-character]"))host.replaceChildren(make(chosen));
  for(const btn of dialog.querySelectorAll("[data-choose-character]"))btn.setAttribute("aria-pressed",String(btn.dataset.chooseCharacter===chosen));
  $("#current-character").textContent=characters[chosen].name;
 }
@@ -50,10 +52,10 @@ function stop(){
  if(!playing)return;
  const p=playing;playing=null;clearTimeout(p.timeout);
  try{window.speechSynthesis.cancel();}catch{}
- p.button.textContent="Bacakan";p.button.setAttribute("aria-pressed","false");
+ p.button.textContent="Bacakan";p.button.setAttribute("aria-pressed","false");if(p.face)p.face.dataset.replyExpression="success";
  set($("#prompt")?.value.trim()?"attentive":"idle");
 }
-function speak(value,button){
+function speak(value,button,face=null){
  if(playing?.button===button){stop();return;}
  stop();
  const os=window.speechSynthesis,Speech=window.SpeechSynthesisUtterance;
@@ -64,19 +66,28 @@ function speak(value,button){
  const words=value.replace(/```[\s\S]*?```/g," Kode terlampir. ").replace(/https?:\/\/[^\s]+/g," tautan ").replace(/[*#]/g,"").trim().slice(0,1600);
  if(!words)return;
  const read=new Speech(words);read.voice=voice;read.lang=voice.lang;read.rate=.96;
- const more=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing.timeout=setTimeout(()=>stop(),120000);button.textContent="Hentikan bacaan";button.setAttribute("aria-pressed","true");set("speaking");}};
- const done=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing=null;button.setAttribute("aria-pressed","false");button.textContent="Bacakan";set("idle");}};
+ const more=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing.timeout=setTimeout(()=>stop(),120000);button.textContent="Hentikan bacaan";button.setAttribute("aria-pressed","true");if(face)face.dataset.replyExpression="speaking";set("speaking");}};
+ const done=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing=null;button.setAttribute("aria-pressed","false");button.textContent="Bacakan";if(face)face.dataset.replyExpression="success";set("idle");}};
  read.onstart=more;read.onend=done;read.onerror=()=>{if(playing?.read!==read)return;done();button.textContent="Suara belum bisa diputar";};
  const timeout=setTimeout(()=>{if(playing?.read===read){stop();button.textContent="Suara belum bisa diputar";}},8500);
- playing={read,button,timeout};
+ playing={read,button,timeout,face};
  button.textContent="Menyiapkan suara…";button.setAttribute("aria-pressed","true");
  try{os.speak(read);}catch{done();button.textContent="Suara belum bisa diputar";}
 }
-function addVoice(actions,answer){
+function mountReply(host,emotion="success"){
+ host.dataset.replyCharacter="";host.dataset.replyExpression=emotion;host.replaceChildren(make(chosen));
+}
+function voiceEnabled(){try{return localStorage.getItem(voiceKey)==="on";}catch{return false;}}
+if(autoplay){
+ autoplay.checked=voiceEnabled();
+ autoplay.disabled=!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window);
+ autoplay.addEventListener("change",()=>{try{if(autoplay.checked)localStorage.setItem(voiceKey,"on");else{localStorage.removeItem(voiceKey);stop();}}catch{autoplay.checked=false;}});
+}
+function addVoice(actions,answer,face=null,latest=false){
  if(!("speechSynthesis" in window)||!("SpeechSynthesisUtterance" in window))return;
- const b=document.createElement("button");b.type="button";b.className="copy-reply";b.textContent="Bacakan";b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>speak(answer,b));actions.append(b);
+ const b=document.createElement("button");b.type="button";b.className="copy-reply";b.textContent="Bacakan";b.setAttribute("aria-pressed","false");b.addEventListener("click",()=>speak(answer,b,face));actions.append(b);if(latest&&voiceEnabled())speak(answer,b,face);
 }
 window.addEventListener("pagehide",stop);
 refresh();set("idle");
-window.ShiroAvatar={set,stop,addVoice};
+window.ShiroAvatar={set,stop,addVoice,mountReply};
 })();
