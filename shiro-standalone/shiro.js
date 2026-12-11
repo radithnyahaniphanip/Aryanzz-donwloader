@@ -8,7 +8,10 @@ const knownJobKey="shiro-command-jobs-v2";
 function knownJobs(){try{const a=JSON.parse(localStorage.getItem(knownJobKey)||"[]");return Array.isArray(a)?a:[];}catch{return [];}}
 function rememberJob(id){try{localStorage.setItem(knownJobKey,JSON.stringify([...new Set([id,...knownJobs()])].slice(0,5)));}catch{}}
 
-let mode="chat", busy=false, chatActive=null, jobsActive=false;
+let mode="chat", busy=false, chatActive=null, jobsActive=false, claudeActive=false;
+const claudeDialog=$("#claude-dialog"),claudeCode=$("#claude-code");
+const claudeHistory={chat:[],tasks:[]};
+let claudeAccess="",queuedClaude=null;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
 let accountStatus=null,animationMode=false;
@@ -42,7 +45,7 @@ function saveTurn(view,user,answer,attachments){
  if(!archive(view))status.textContent="Riwayat tidak bisa disimpan di browser ini.";
 }
 function resetDraft(view){
- lastVisual[view]=null;
+ lastVisual[view]=null;claudeHistory[view]=[];
  for(const el of feed.querySelectorAll(".chat-line"))if(el.dataset.view===view){window.ShiroAttachments?.releaseSent(el);animationViews.get(el)?.destroy();el.remove();}
  for(let i=convo.length-1;i>=0;i--)if(convo[i].view===view)convo.splice(i,1);
  activeThread[view]=null;activePairs[view]=[];
@@ -321,7 +324,7 @@ fetch("/auth/session",{cache:"no-store"}).then(async r=>{
  accountStatus=await r.json();showAccount();
  if(signinFailed){history.replaceState(null,"",location.pathname);if(!accountDialog.open)accountDialog.showModal();}
 }).catch(()=>{$("#account-message").textContent="Status akun belum bisa dimuat.";});
-fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(x=>{chatActive=x.chat===true;jobsActive=x.backgroundTasks===true;
+fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(x=>{chatActive=x.chat===true;jobsActive=x.backgroundTasks===true;claudeActive=x.claude===true;
  if(jobsActive){try{if(localStorage.getItem("shiro-clean-last-mode")==="tasks"){setMode("tasks");void restoreJobs();}}catch{}}
  if(mode==="chat"&&!busy)status.textContent=chatCaption();}).catch(()=>{chatActive=false;if(mode==="chat"&&!busy)status.textContent=chatCaption();});
 $("#start-animation").addEventListener("click",()=>{
@@ -330,6 +333,44 @@ $("#start-animation").addEventListener("click",()=>{
 });
 function animationRequest(text){
  return /^(?:\s*(?:tolong|coba|mau|aku mau)\s+)*(?:buat(?:kan)?|bikin(?:in)?|hasil(?:kan)?|generate|render)\b[^\n]{0,45}\b(?:animasi|animation|video)\b/i.test(text);
+}
+claudeDialog.addEventListener("close",()=>{claudeCode.value="";queuedClaude=null;});
+$("#claude-cancel").addEventListener("click",()=>claudeDialog.close());
+$("#claude-access").addEventListener("submit",e=>{
+ e.preventDefault();const pending=queuedClaude;
+ if(!pending||busy)return;
+ claudeAccess=claudeCode.value;claudeDialog.close();
+ void talkClaude(pending.value,pending.message);
+});
+function startClaude(value,message){
+ if(!claudeActive){line("assistant","Mode Claude belum aktif. Obrolan biasa tetap bisa dipakai.");return;}
+ if(!message){line("assistant","Tulis permintaannya setelah «Pakai Claude:».");return;}
+ if(attachedCount()){line("assistant","Mode Claude baru mendukung teks. Lepas lampiran dulu supaya nggak ikut terkirim.");return;}
+ if(!claudeAccess){queuedClaude={value,message};claudeDialog.showModal();claudeCode.focus();return;}
+ void talkClaude(value,message);
+}
+async function talkClaude(value,message){
+ if(busy)return;
+ const view=mode;
+ busy=true;$("#send").disabled=$("#new").disabled=true;prompt.value="";
+ line("user",value);
+ const reply=line("assistant","Menunggu jawaban Claude…"),body=reply.querySelector(".reply-body");
+ reply.setAttribute("aria-busy","true");avatar("working");
+ try{
+  const history=claudeHistory[view].slice(-4);
+  while(history.length&&new TextEncoder().encode([...history.map(t=>t.content),message].join("\n")).length>4200)history.splice(0,2);
+  const r=await fetch("/api/claude",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json","X-Shiro-Claude-Access":claudeAccess},body:JSON.stringify({message,history}),signal:AbortSignal.timeout(44500)});
+  const data=await r.json();
+  if(r.status===401)claudeAccess="";
+  if(!r.ok||!data.ok||typeof data.answer!=="string"){paintReply(body,data.summary||"Claude belum memberi jawaban.");prompt.value=value;avatar("error",2600);return;}
+  paintReply(body,data.answer);
+  if(data.truncated){const note=node("p","Jawaban terpotong. Kalau mau lanjut, awali lagi dengan «Pakai Claude:».");note.className="reply-notice";reply.append(note);}
+  appendReplyActions(reply,data.truncated?"":message,data.answer,true);
+  claudeHistory[view].push({role:"user",content:message},{role:"assistant",content:data.answer.slice(0,1600)});
+  claudeHistory[view]=claudeHistory[view].slice(-4);
+  avatar("success",2300);
+ }catch{paintReply(body,"Koneksi ke Claude terputus. Aku nggak mengirim ulang otomatis.");prompt.value=value;avatar("error",2600);}
+ finally{reply.removeAttribute("aria-busy");busy=false;$("#send").disabled=$("#new").disabled=false;reply.scrollIntoView({block:"nearest"});}
 }
 function researchRequest(text){
  const picked=text.match(/^(?:(?:tolong|coba) )?(?:cari(?:kan)?|telusuri|cek) (?:di )?(internet|web|online|wikipedia|github|crossref|jurnal|riset|referensi)(?: (?:soal|tentang|untuk))?[: ]+(.+)$/i);
@@ -426,6 +467,8 @@ $("#compose").addEventListener("submit",e=>{
  if(busy)return;
  const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
  const value=text.toLowerCase();
+ const claude=text.match(/^(?:pakai|gunakan) claude(?:\s*:\s*([\s\S]*))?$/i);
+ if(claude){startClaude(text,claude[1]?.trim());return;}
  if(!attachedCount()&&!convo.some(turn=>turn.view===mode)){
   const obby=localShiroObby(text);
   if(obby){line("user",text);prompt.value="";const reply=line("assistant",obby);appendReplyActions(reply,text,obby,true);saveTurn(mode,text,obby,[]);convo.push({role:"user",content:text,view:mode},{role:"assistant",content:obby.slice(0,1600),view:mode});return;}

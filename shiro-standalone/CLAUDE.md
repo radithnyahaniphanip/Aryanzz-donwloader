@@ -1,0 +1,6 @@
+# Optional Claude Sonnet 5.5 mode in Shiro
+Off by default. Review and authorize provider billing before activation. Text only; case-sensitive command prefix is not required: `Pakai Claude: <request>`. Default chat, files, history from other modes and server tools are not sent.
+1. Apply `claude-quota.sql` to Shiro's existing D1.
+2. Add the Anthropic Developer API key as a Worker secret `ANTHROPIC_API_KEY`. A key scoped to a dedicated workspace is preferred. Set optional `ANTHROPIC_WORKSPACE_ID` when required by Anthropic. Set independent random `SHIRO_CLAUDE_ACCESS` as a Worker secret (at least 32 URL-safe characters). The owner enters only that separate access code in Shiro, never the developer API key.
+3. Set `SHIRO_CLAUDE_MAX_PER_DAY` from 1 to 10 and then `SHIRO_CLAUDE_ENABLED=true`. Also cap spending in the Anthropic workspace. Shiro reserves one call before each request, even if upstream fails; no automatic retry. Usage limits reset at midnight UTC. Requests are capped at 4,200 UTF-8 bytes of messages and up to 1,200 output tokens each. Default model continues to operate separately.
+4. Verify the disabled/invalid-access controls before one explicitly approved live paid smoke test. Turn off by setting `SHIRO_CLAUDE_ENABLED=false`, or remove the key.
