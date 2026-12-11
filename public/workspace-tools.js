@@ -621,6 +621,7 @@ const cardDetails=Object.freeze({
  "analisis-soal":["Pilihan ganda","Periksa sebaran jawaban siswa."],
  "rekap-kehadiran":["Kelas","Ringkas kehadiran siswa."],
  "papan-skor":["2–8 tim","Ubah dan urungkan skor."],
+ "cover-makalah":["A4 · PDF","Buat sampul makalah dengan logo opsional, lalu unduh PDF."],
  "rubrik":["4 tingkat · CSV","Susun kriteria dan bobot, lalu unduh tabel penilaian."],
  "qr-code":["QR","Buat QR dari teks atau tautan."],
  "terbilang":["Angka","Eja angka dalam bahasa Indonesia."],
@@ -829,7 +830,41 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!((item.slug==="papan-skor"||item.slug==="rubrik")||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function openSchoolCover(item){
+  hideWork();
+  const job=generation,form=el("form"),line=el("p");line.setAttribute("role","status");
+  const entries=[["title","Judul makalah",160,true],["subject","Mata pelajaran",75,false],["author","Nama penyusun",95,true],["group","Kelas",45,false],["school","Nama sekolah",115,true],["year","Tahun ajaran",24,true]];
+  const fields=entries.map(([key,label,max,required])=>{
+   const wrap=el("label","",label),input=el("input","field");
+   input.type="text";input.maxLength=max;input.required=required;
+   wrap.append(input);form.append(wrap);return [key,input];
+  });
+  const stamp=el("label","","Logo sekolah (opsional)"),logo=el("input","field");
+  logo.type="file";logo.accept="image/png,image/jpeg";stamp.append(logo);
+  const make=el("button","tag","Buat sampul A4");make.type="submit";
+  const save=el("a","tag","Unduh sampul PDF");save.hidden=true;
+  const back=el("button","tag","Tutup alat");back.type="button";
+  back.addEventListener("click",()=>{hideWork();search.focus();});
+  let revision=0;
+  const reset=()=>{revision++;clearOutput();save.removeAttribute("href");save.hidden=true;line.textContent="";};
+  form.addEventListener("input",reset);logo.addEventListener("change",reset);
+  form.addEventListener("submit",async event=>{
+   event.preventDefault();reset();const active=revision;
+   make.disabled=true;line.textContent="Membuat PDF di perangkat…";
+   try{
+    const bytes=await window.ARYNativePDF.createSchoolCover(Object.fromEntries(fields.map(([key,input])=>[key,input.value])),logo.files[0]);
+    if(job!==generation||active!==revision)return;
+    activeOutput=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    save.href=activeOutput;save.download="aryanzz-sampul-makalah.pdf";save.hidden=false;
+    line.textContent="Sampul A4 (1 halaman) siap diunduh.";
+   }catch(error){if(job===generation&&active===revision)line.textContent=error.message||"Sampul belum bisa dibuat.";}
+   finally{make.disabled=false;}
+  });
+  form.append(stamp,make,save,line,back);
+  work.replaceChildren(el("h4","",item.title),el("p","muted","Buat halaman judul makalah ukuran A4. Data dan logo tidak diunggah."),form);
+  work.hidden=false;fields[0][1].focus();
+ }
  function openRubric(item){
   hideWork();
   const heading=el("h4","",item.title),help=el("p","muted","Tetapkan bobot hingga total 100%. Semua data tetap di perangkat.");
@@ -948,6 +983,11 @@ function build(){
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      inline(button,()=>openLocal(item,local));
+    }
+    if(item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover){
+     const button=el("button","tag","Buat sampul");button.type="button";
+     button.setAttribute("aria-label","Buat sampul makalah di Aryanzz");
+     inline(button,()=>openSchoolCover(item));
     }
     if(item.slug==="rubrik"){
      const button=el("button","tag","Buat rubrik");button.type="button";
@@ -1227,6 +1267,7 @@ const aPhoto=(x=42,y=24)=>[aRect(x,y,110,62),aPath("M"+(x+8)+" "+(y+52)+"l31-24 
 const aLines=(x,y,lengths,color=artInk)=>lengths.map((w,i)=>aPath("M"+x+" "+(y+10*i)+"h"+w,color,2));
 const aRouteArc="M54 68c20 15 31-9 48-7 17 2 18-20 46-21";
 const toolArt=Object.freeze({
+ "cover-makalah":[[aRect(65,13,70,85,"#293f55"),aPath("M98 13h37v31z",artInk,2),aPath("M75 48h50m-44 31h38m-32 7h26",artInk,3)],[aRound(100,62,9,"#6c4e43",artWarm),aPath("m95 62 4 4 6-7",artWarm,2)]],
  "rubrik":[[aRect(43,22,114,63,"#3e324e"),aPath("M51 39h98m-98 15h98m-98 15h98M77 31v46m23-46v46m23-46v46",artInk,2),aRect(101,55,20,13,"#765034")],[aPath("m104 62 5 4 8-8",artWarm,3),aRound(143,80,12,"#5c4057",artWarm),aText(143,85,"%",10,artWarm)]],
  "pas-foto":[[aRect(64,13,72,86,"#193547"),aRect(77,24,46,60,"#405576"),aRound(100,44,10,artWarm),aPath("M83 73c1-18 33-18 34 0z",artAccent,2,artAccent)],[aPath("M78 34v-9h9m26 0h9v9m0 41v9h-9m-26 0h-9v-9",artWarm,2),aText(100,94,"3×4",9,artWarm)]],
  "rute-perjalanan":[[aRound(99,55,39,"#142c57"),aPath("M60 55h78m-67-23c14 11 37 11 53 0M71 77c14-11 37-11 53 0m-25-61c-21 24-21 54 0 78 21-24 21-54 0-78",artInk,2),aPath(aRouteArc,artWarm,4),aRound(148,40,4,artWarm,artWarm)],[aRound(54,68,5,"#ff955d",artWarm)],"route-marker"],

@@ -9,6 +9,7 @@ on:
       - 'public/ary-native-pdf-tools.js'
       - 'public/ary-native-pass-photo.js'
       - 'public/vendor/ary-native-pdf/**'
+      - 'tests/ary-school-cover-browser.mjs'
       - 'tests/ary-native-pass-photo.cjs'
       - 'tests/ary-native-pass-photo-browser.cjs'
       - 'tests/avesa-menu-regression.mjs'
@@ -47,3 +48,4 @@ jobs:
           retention-days: 7
 
       - run: node tests/ary-rubric-browser.mjs
+      - run: node tests/ary-school-cover-browser.mjs

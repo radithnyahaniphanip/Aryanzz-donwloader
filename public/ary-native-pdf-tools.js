@@ -451,7 +451,85 @@
     // Call when leaving the tool to revoke local download handles.
     return () => { clear(); wrap.remove(); };
   }
-  const api = Object.freeze({ supports, mount, process, pageIndices });
+  async function createSchoolCover(details, logo, provided) {
+    const read = (key, label, max, required = true) => {
+      const raw = String(details?.[key] ?? "");
+      if (raw.length > max * 2 || /[\x00-\x1f\x7f]/.test(raw)) throw new Error(label + " tidak valid.");
+      const value = raw.trim().replace(/\s+/g, " ");
+      if ((required && !value) || value.length > max) throw new Error(label + " harus diisi dengan maksimal " + max + " karakter.");
+      return value;
+    };
+    const title = read("title", "Judul makalah", 160);
+    const subject = read("subject", "Mata pelajaran", 75, false);
+    const author = read("author", "Nama penyusun", 95);
+    const group = read("group", "Kelas", 45, false);
+    const school = read("school", "Nama sekolah", 115);
+    const year = read("year", "Tahun ajaran", 24);
+    if (logo && (!logo.size || logo.size > 2 * MiB)) throw new Error("Logo JPG/PNG maksimal 2 MB.");
+    const lib = provided || await pdfLib();
+    const doc = await lib.PDFDocument.create();
+    const page = doc.addPage(lib.PageSizes.A4);
+    const plain = await doc.embedFont(lib.StandardFonts.TimesRoman);
+    const bold = await doc.embedFont(lib.StandardFonts.TimesRomanBold);
+    const color = lib.rgb(.13, .16, .2), width = page.getWidth(), max = width - 118;
+    const measure = (value, font, size) => {
+      try { return font.widthOfTextAtSize(value, size); }
+      catch { throw new Error("Gunakan huruf Latin, angka, dan tanda baca umum."); }
+    };
+    const center = (value, y, font, proposed, minimum = 10) => {
+      if (!value) return;
+      const size = Math.min(proposed, max / measure(value, font, 1));
+      if (size < minimum) throw new Error("Teks terlalu panjang untuk sampul A4.");
+      page.drawText(value, { x: (width - measure(value, font, size)) / 2, y, font, size, color });
+    };
+    const split = (text, size) => {
+      const lines = [];
+      let line = "";
+      for (const word of text.split(" ")) {
+        if (measure(word, bold, size) > max) return null;
+        const next = line ? line + " " + word : word;
+        if (measure(next, bold, size) <= max) line = next;
+        else { lines.push(line); line = word; }
+      }
+      if (line) lines.push(line);
+      return lines.length <= 3 ? lines : null;
+    };
+    let titleSize, lines;
+    for (titleSize of [28, 24, 20, 16]) { lines = split(title, titleSize); if (lines) break; }
+    if (!lines) throw new Error("Judul terlalu panjang untuk tiga baris.");
+    page.drawRectangle({ x: 42, y: 42, width: width - 84, height: page.getHeight() - 84,
+      borderColor: lib.rgb(.29, .33, .4), borderWidth: .7 });
+    center("MAKALAH", 733, bold, 16);
+    lines.forEach((line, i) => center(line, 684 - i * 34, bold, titleSize));
+    center(subject, 557, plain, 15);
+    if (logo) {
+      const bytes = new Uint8Array(await logo.arrayBuffer());
+      const png = bytes.length > 8 && [137, 80, 78, 71, 13, 10, 26, 10].every((v, i) => v === bytes[i]);
+      const jpg = bytes.length > 3 && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255;
+      if (!png && !jpg) throw new Error("Logo harus berisi gambar JPG atau PNG yang valid.");
+      if (png) {
+        if (bytes.length < 24) throw new Error("Logo PNG rusak.");
+        const size = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const w = size.getUint32(16), h = size.getUint32(20);
+        if (!w || !h || w * h > 4000000) throw new Error("Logo maksimal 4 megapiksel.");
+      }
+      let image;
+      try { image = await (png ? doc.embedPng(bytes) : doc.embedJpg(bytes)); }
+      catch { throw new Error("Logo tidak dapat dibaca."); }
+      if (image.width * image.height > 4000000) throw new Error("Logo maksimal 4 megapiksel.");
+      const ratio = 111 / Math.max(image.width, image.height);
+      const w = image.width * ratio, h = image.height * ratio;
+      page.drawImage(image, { x: (width - w) / 2, y: 455 - h / 2, width: w, height: h });
+    }
+    center("Disusun oleh", 316, plain, 14);
+    center(author, 286, bold, 18);
+    center(group, 258, plain, 14);
+    center(school, 154, bold, 17);
+    center(year, 124, plain, 14);
+    doc.setTitle(title);
+    return new Uint8Array(await doc.save());
+  }
+  const api = Object.freeze({ supports, mount, process, pageIndices, createSchoolCover });
   if (typeof module === "object" && module.exports) module.exports = api;
   else g.ARYNativePDF = api;
 })(globalThis);

@@ -190,7 +190,7 @@ const lib = loadBundle("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
   assert.equal(readyToggle.checked, false, "Ruang Kerja must include pending entries as well as ready tools");
   const workspaceCards = flat(host).filter(x => x.className === "ary-catalog-card");
   assert.equal(workspaceCards.length, 109, "Ruang Kerja must contain all 102 source entries plus 7 extras");
-  assert.equal(workspaceCards.filter(x => x.dataset.catalogReady === "true").length, 55, "Only implemented actions are marked ready");
+  assert.equal(workspaceCards.filter(x => x.dataset.catalogReady === "true").length, 56, "Only implemented actions are marked ready");
   assert.ok(workspaceCards.some(x => x.dataset.catalogSlug === "rubrik" && x.dataset.catalogReady === "true"), "The local rubric is ready");
   assert.ok(workspaceCards.some(x => !x.dataset.catalogReady && flat(x).some(child => child.textContent === "Belum tersedia")));
   catalogButton.events.click();
