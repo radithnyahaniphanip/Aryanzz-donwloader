@@ -37,6 +37,18 @@ elif CASE == "japin-sigam":
     ARTIST = "Ardzun"
     LICENSE = "CC BY-SA 4.0"
     STREAM_ID = "wikimedia_commons:commons-132304865"
+elif CASE == "link-dj-striden":
+    QUERY = "https://commons.wikimedia.org/?curid=190911121"
+    TITLE = "DJ Striden - Level Three"
+    ARTIST = "DJ Striden"
+    LICENSE = "CC BY 4.0"
+    STREAM_ID = "wikimedia_commons:commons-190911121"
+elif CASE == "don-dapdape":
+    QUERY = "Don Dapdape"
+    TITLE = "Don Dapdape (Balinese Folksong)"
+    ARTIST = "Anggabuana"
+    LICENSE = "CC BY-SA 4.0"
+    STREAM_ID = "wikimedia_commons:commons-123394791"
 elif CASE == "english-vocals":
     # Paul Dreifus's own CC BY-SA recording contains actual English vocals.
     TITLE = QUERY = "Wikipedia Pop Anthem"
@@ -107,7 +119,7 @@ elif CASE == "link-samba-openverse":
     STREAM_ID = "openverse:87bcf176-a2d4-457e-aba6-a667a113bf29"
 elif CASE == "link-commons-openverse":
     QUERY = "https://commons.wikimedia.org/?curid=133449243"
-EXACT_COMMONS = CASE in ("japin-sigam", "english-vocals")
+EXACT_COMMONS = CASE in ("japin-sigam", "english-vocals", "link-dj-striden", "don-dapdape")
 SCOPE = "Cakupan pencarian: Musik berlisensi terbuka"
 MANUAL_WIKIMEDIA = os.environ.get("VELORA_QA_MANUAL_WIKIMEDIA") == "true" or CASE == "link-jamendo-manual"
 MANUAL_LABEL = ("Openverse" if CASE in ("link-samba-openverse", "link-commons-openverse")
@@ -455,7 +467,7 @@ if EXACT_COMMONS:
     tap(actions)
     tap(by("text", "Info lisensi & atribusi")[0])
     _, credit = find(lambda n: all(value in (n.get("text") or "") for value in
-                     (ARTIST, PROVIDER, LICENSE, "creativecommons.org/licenses/by-sa/" + LICENSE.rsplit(" ", 1)[-1])),
+                     (ARTIST, PROVIDER, LICENSE, ("creativecommons.org/licenses/by-sa/" if "BY-SA" in LICENSE else "creativecommons.org/licenses/by/") + LICENSE.rsplit(" ", 1)[-1])),
                      "visible exact license, creator and source in app")
     assert any(n.get("package") == APP for n in credit.iter("node"))
     adb("shell", "input", "keyevent", "4")
