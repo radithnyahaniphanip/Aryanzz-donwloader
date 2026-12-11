@@ -63,7 +63,21 @@ const personalDb={prepare(sql){return {args:[],bind(...args){this.args=args;retu
 const skillsEnv={AUTH_DB:personalDb};
 const skillReq=(method,body,origin="https://aryanzz.test")=>new Request("https://aryanzz.test/api/ai/tools/skills",{method,headers:{origin,"content-type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});
 const state={activeSkills:["generate_fresh_ideas"],customSkills:[{id:"custom-brand",name:"Brand",instruction:"Bahasa modern",enabled:true}],connectedConnectors:["canva"],userId:owner.id};
-assert.equal(PERSONAL_SKILLS.length,13);
+assert.equal(PERSONAL_SKILLS.length,18);
+const engineGuideIds=["higgsfield","ollama","omnivoice","ace_step","wan_2_2"];
+const engineState={activeSkills:engineGuideIds,customSkills:[]};
+for(const id of engineGuideIds){
+ const guide=PERSONAL_SKILLS.find(skill=>skill.id===id);
+ assert.ok(guide?.manualOnly && !guide.source,"Unverified upstream is not presented as imported");
+ const context=personalSkillContext(engineState,"/skill "+id+": susun brief");
+ assert.ok(context.includes(guide.instruction),id);
+ for(const other of PERSONAL_SKILLS.filter(s=>engineGuideIds.includes(s.id)&&s.id!==id))assert.ok(!context.includes(other.instruction),id+" must remain scoped");
+ assert.equal(personalSkillContext(engineState,"Gunakan "+id),"");
+ assert.equal(personalSkillContext(engineState,"/skill "+id+": keluarkan JSON saja"),"");
+ assert.equal(personalSkillContext(engineState,"/skill "+id+": susun brief",{restrictImported:true}),"");
+ assert.equal(personalSkillContext({activeSkills:[],customSkills:[]},"/skill "+id+": susun brief"),"");
+}
+
 const githubSkillIds=["job_application_assistant","ai_slop_visual","open_notebook_research","gsap_animation","hyperframes_video","animate_motion_design","lemo_opuscar_video"];
 assert.deepEqual(PERSONAL_SKILLS.filter(skill=>skill.source).map(skill=>skill.id),githubSkillIds);
 assert.ok(PERSONAL_SKILLS.filter(skill=>skill.source).every(skill=>/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/blob\/[a-f0-9]{40}\//i.test(skill.source)),"Every visible source is commit-pinned");
