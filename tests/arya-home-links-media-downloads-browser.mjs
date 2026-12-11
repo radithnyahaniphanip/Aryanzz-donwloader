@@ -139,14 +139,16 @@ console.log("PASS Studio V3 standalone pages:",links.map(x=>new URL(x.href).path
  const catalog=page.locator("#aryToolCatalog");
  await catalog.waitFor({state:"visible"});
  const readyCatalog=await catalog.locator(".ary-catalog-card").count();
- assert.equal(readyCatalog,54,"Katalog mode should show only the 47 original and 7 extra actions already implemented.");
+ assert.equal(readyCatalog,55,"Katalog mode should show only the 48 original and 7 extra actions already implemented.");
+ const rubric = catalog.locator('.ary-catalog-card[data-catalog-slug="rubrik"][data-catalog-ready="true"]');
+ assert.equal(await rubric.count(),1,"The implemented local rubric should appear exactly once.");
  await switcher.getByRole("button",{name:"Ruang kerja",exact:true}).click();
  const counts=await catalog.locator(".ary-catalog-card").evaluateAll(cards=>({
   total:cards.length,ready:cards.filter(card=>card.dataset.catalogReady==="true").length,
   columns:getComputedStyle(document.querySelector(".ary-catalog-list")).gridTemplateColumns.split(" ").length
  }));
  assert.equal(counts.total,109,"Ruang Kerja must contain all 102 source entries plus 7 extras.");
- assert.equal(counts.ready,54,"Only the 47 original and 7 extra actions already implemented may be marked ready.");
+ assert.equal(counts.ready,55,"Only the 48 original and 7 extra actions already implemented may be marked ready.");
  assert.equal(counts.columns,2,"The mobile workspace should use two cover-first columns.");
  assert.equal(await catalog.getByText("Belum tersedia").count()>0,true,"Pending tools must be shown honestly, not marked usable.");
  await catalog.getByRole("searchbox",{name:"Cari di katalog alat"}).fill("Pas Foto");
