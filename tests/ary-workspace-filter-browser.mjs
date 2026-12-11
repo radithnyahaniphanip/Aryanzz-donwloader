@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {chromium} from 'playwright';
+const assets=new URL('../public/',import.meta.url);
+const b=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:'chrome'}),args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+try{
+ for(const width of [360,390,430]){
+  const p=await b.newPage({viewport:{width,height:850},isMobile:true,hasTouch:true,acceptDownloads:true});
+  const errors=[];p.on('pageerror',e=>errors.push(e.message));
+  await p.route('http://127.0.0.1:7010/**',r=>r.fulfill({body:'<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><section id=toolsArea><div id=allTools class=active><h2 class=v674-tools-head>Alat</h2><div id=toolGrid></div></div></section>',contentType:'text/html'}));
+  await p.goto('http://127.0.0.1:7010/');
+  await p.addStyleTag({content:readFileSync(new URL('workspace-tools.css',assets),'utf8')});
+  for(const name of ['ary-native-route-motion.js','workspace-tools.js','ary-tool-cover-motion.js'])await p.addScriptTag({content:readFileSync(new URL(name,assets),'utf8')});
+  const filter=p.getByLabel('Kategori katalog',{exact:true}),query=p.getByLabel('Cari di katalog alat',{exact:true}), work=p.locator('#aryDirectoryWork'), parked=p.locator('.ary-work-parked');
+  await p.getByRole('button',{name:'Ruang kerja',exact:true}).click();
+  await filter.selectOption('Gambar');
+  await p.getByRole('button',{name:'Proses di Aryanzz: Atur ukuran gambar dalam KB',exact:true}).click();
+  const png=await p.evaluate(()=>{const c=document.createElement('canvas');c.width=60;c.height=40;const x=c.getContext('2d');x.fillStyle='#ca631f';x.fillRect(0,0,c.width,c.height);return c.toDataURL('image/png').split(',')[1]});
+  await work.locator('input[type=file]').setInputFiles({name:'uji.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+  await work.getByLabel('Batas ukuran (KB)',{exact:true}).fill('130');
+  await work.getByRole('button',{name:'Proses gambar',exact:true}).click();
+  const output=work.getByRole('link',{name:'Unduh hasil',exact:true});await output.waitFor({state:'visible'});
+  const href=await output.getAttribute('href');assert.match(href,/^blob:/);
+  await filter.selectOption('Motion');assert.equal(await work.isVisible(),false);
+  await parked.waitFor({state:'visible'});assert.match(await parked.innerText(),/Atur ukuran gambar dalam KB masih terbuka/);
+  assert.equal(await p.locator('.ary-catalog-card[data-catalog-selected=true]').count(),0);
+  const accessible=p.getByRole('button',{name:'Proses gambar',exact:true});assert.equal(await accessible.count(),0);
+  await parked.getByRole('button',{name:'Kembali ke alat',exact:true}).click();
+  assert.equal(await filter.inputValue(),'Gambar');await work.waitFor({state:'visible'});
+  assert.equal(await work.getByLabel('Batas ukuran (KB)',{exact:true}).inputValue(),'130');
+  assert.equal(await work.locator('input[type=file]').evaluate(e=>e.files[0].name),'uji.png');
+  assert.equal(await output.getAttribute('href'),href);
+  assert.equal(await p.locator('.ary-catalog-card[data-catalog-selected=true]').count(),1);
+  await query.fill('tidak ada hasil uji');assert.equal(await work.isVisible(),false);
+  await parked.getByRole('button',{name:'Kembali ke alat',exact:true}).click();assert.equal(await query.inputValue(),'');assert.equal(await output.getAttribute('href'),href);
+  await filter.selectOption('Motion');
+  await p.getByRole('button',{name:'Buka animasi rute: Animasi rute perjalanan',exact:true}).click();
+  await work.getByLabel('Durasi video',{exact:true}).selectOption('3');await work.getByLabel('Musik video',{exact:true}).selectOption('Piano lembut');
+  await work.getByRole('button',{name:'Buat video',exact:true}).click();
+  await work.getByRole('button',{name:'Batalkan rekaman',exact:true}).waitFor({state:'visible'});
+  await filter.selectOption('Sekolah');assert.equal(await work.isVisible(),false);await parked.waitFor({state:'visible'});assert.match(await parked.innerText(),/Animasi rute perjalanan masih terbuka/);
+  const result=work.getByRole('link',{name:/Unduh video/,includeHidden:true});await result.waitFor({state:'attached',timeout:15000});
+  await parked.getByRole('button',{name:'Kembali ke alat',exact:true}).click();
+  assert.equal(await filter.inputValue(),'Motion');await result.waitFor({state:'visible'});
+  assert.match(await result.getAttribute('href'),/^blob:/);
+  assert.equal(await p.locator('.ary-catalog-card[data-catalog-selected=true]').count(),1);
+  await filter.selectOption('Sekolah');await parked.getByRole('button',{name:'Tutup alat',exact:true}).click();assert.equal(await parked.isVisible(),false);assert.equal(await work.locator('h4').count(),0);
+  assert.deepEqual(errors,[]);console.log(width+' px: image file and output retained, category/search restores work, real route completes while hidden, no stale selected cards');
+  await p.close();
+ }
+}finally{await b.close()}

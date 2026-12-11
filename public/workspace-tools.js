@@ -685,6 +685,11 @@ function build(){
  const stats=el("div","ary-directory-status");stats.append(count,mode);
  const results=el("div","ary-catalog-results");
  const work=el("div","ary-catalog-work");work.hidden=true;work.id="aryDirectoryWork";
+ const parkedWork=el("div","ary-work-parked");parkedWork.hidden=true;
+ const parkedName=el("span","ary-work-parked-name");
+ const restoreWork=el("button","tag","Kembali ke alat");restoreWork.type="button";
+ const dismissWork=el("button","tag","Tutup alat");dismissWork.type="button";
+ parkedWork.append(parkedName,restoreWork,dismissWork);
  let activeOutput=null, mountedToolCleanup=null, generation=0;
  let activeSlug="", paintedCards=new Map();
  function selectTool(slug){
@@ -709,7 +714,7 @@ function build(){
  const clearOutput=()=>{if(activeOutput){URL.revokeObjectURL(activeOutput);activeOutput=null;}};
  function hideWork(){
   generation++;clearOutput();if(mountedToolCleanup){mountedToolCleanup();mountedToolCleanup=null;}
-  work.hidden=true;work.replaceChildren();selectTool("");
+  work.hidden=true;parkedWork.hidden=true;work.replaceChildren();selectTool("");
  }
  function openNativeFile(item,pdf){
   if(!pdf?.supports(item.slug))return;
@@ -951,14 +956,26 @@ function build(){
  }
  const close=el("button","tag ary-directory-close","Tutup katalog");close.type="button";
  close.addEventListener("click",()=>{hideWork();box.hidden=true;entry.setAttribute("aria-expanded","false");entry.focus();});
- box.append(heading,note,controls,stats,work,results,close);
+ restoreWork.addEventListener("click",()=>{
+  const item=groupItems.find(x=>x.slug===activeSlug);if(!item)return;
+  if(category.value&&category.value!==item.group)category.value=item.group;
+  if(!matchesCurrent(item))search.value="";
+  draw();
+  work.querySelector("h4")?.scrollIntoView?.({block:"nearest"});
+  (work.querySelector("input, select, textarea, button")||search).focus();
+ });
+ dismissWork.addEventListener("click",()=>{hideWork();search.focus();});
+ box.append(heading,note,controls,stats,parkedWork,work,results,close);
  grid.after(box);
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
+
+ const matchesCurrent=(item,terms=normalize(search.value).split(" ").filter(Boolean))=>
+  (!readyOnly.checked||isReady(item))&&(!category.value||item.group===category.value)&&
+  terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term));
  function draw(){
   clearSearch.hidden=!search.value;
   const terms=normalize(search.value).split(" ").filter(Boolean);
-  const selected=category.value;
-  const matches=groupItems.filter(item=>(!readyOnly.checked||isReady(item))&&(!selected||item.group===selected)&&terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term)));
+  const matches=groupItems.filter(item=>matchesCurrent(item,terms));
   const list=el("ul","ary-catalog-list");
   paintedCards=new Map();
   for(const item of matches){
@@ -978,7 +995,11 @@ function build(){
       button.setAttribute("aria-controls",work.id);
      }
      button.addEventListener("click",()=>{
-      const activate=()=>{open();if(inlineTool&&!work.hidden)selectTool(item.slug);};
+      const activate=()=>{
+       if(li.isConnected===false)return;
+       open();
+       if(inlineTool&&!work.hidden)selectTool(item.slug);
+      };
       // Effects may take over the activation long enough to show the pressed
       // cover before the tool's first field takes focus. The fallback is instant.
       if(typeof CustomEvent==="undefined"||typeof li.dispatchEvent!=="function"||
@@ -1053,6 +1074,14 @@ function build(){
   }
   results.replaceChildren(list);
   selectTool(activeSlug);
+  // Filters can hide a work form, but must never revoke a result or restart an export.
+  const activeItem=activeSlug?groupItems.find(x=>x.slug===activeSlug):null;
+  const inView=!!activeItem&&matches.some(x=>x.slug===activeSlug);
+  if(activeItem){
+   work.hidden=!inView;
+   parkedWork.hidden=inView;
+   parkedName.textContent=activeItem.title+" masih terbuka";
+  }else parkedWork.hidden=true;
   const ready=baselineItems.filter(isReady).length, extras=extraItems.filter(isReady).length;
   const summary=ready+" dari "+baselineItems.length+" alat siap"+(extras?" · "+extras+" tambahan":"");
   count.textContent=matches.length?(readyOnly.checked&&matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";

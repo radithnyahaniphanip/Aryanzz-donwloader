@@ -461,9 +461,9 @@
  font-size:.6rem!important;white-space:nowrap!important
 }
 #toolsArea #allTools .v674-tool-grid.ary-cover-grid>.tool.ary-cover-tile:focus-visible,
-#toolsArea #allTools .ary-catalog-card.ary-cover-tile:focus-within{
- outline:2px solid #ffad63!important;outline-offset:2px;
- border-color:#ffad63!important;box-shadow:0 0 0 4px #ffad6326!important
+#toolsArea #allTools .ary-catalog-card.ary-cover-tile:has(.ary-catalog-activate:focus-visible){
+ outline:2px solid #a6dbff!important;outline-offset:2px;
+ box-shadow:0 0 0 4px #85c8f326!important
 }
 @media(hover:hover){
  #toolsArea #allTools .v674-tool-grid.ary-cover-grid>.tool.ary-cover-tile:hover{
@@ -581,8 +581,10 @@
   position:relative;padding:.38rem;gap:.38rem;border:1px solid #3c465f;border-radius:.85rem;
   background:#181f31;color:#eef2fc;min-width:0;min-height:0;
 }
-#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile[data-catalog-ready="true"]:is(:hover,:focus-within,:active){
-  border-color:#ffad63;outline-color:#ffad63;
+@media(hover:hover) and (pointer:fine){
+ #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile[data-catalog-ready="true"]:not([data-catalog-selected="true"]):hover{
+  border-color:#95b5dc;
+ }
 }
 #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>.ary-tool-cover{margin:0;width:100%;aspect-ratio:16/10}
 #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card>strong{
@@ -785,3 +787,12 @@
 @keyframes aryaScannerPass{0%,100%{transform:none}46%{transform:translateY(17px);opacity:.75}}
 @keyframes aryaPaperFlip{0%,100%{transform:none}44%{transform:skewY(-8deg) scaleX(.42)}}
 @keyframes aryaIconDrop{0%,100%{transform:none}47%{transform:translateY(12px);opacity:.68}}
+
+#toolsArea #allTools .ary-work-parked{
+ display:flex;align-items:center;flex-wrap:wrap;gap:.45rem;margin:.55rem 0 .7rem;padding:.5rem .65rem;
+ border:1px solid #92c9e933;border-radius:.7rem;background:#172436;font-size:.8rem;
+}
+#toolsArea #allTools .ary-work-parked[hidden],
+#toolsArea #allTools .ary-catalog-work[hidden]{display:none!important}
+#toolsArea #allTools .ary-work-parked-name{flex:1 1 11ch;min-width:0;overflow-wrap:anywhere}
+#toolsArea #allTools .ary-work-parked .tag{min-height:36px}
