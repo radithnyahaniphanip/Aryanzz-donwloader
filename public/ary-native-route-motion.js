@@ -5,10 +5,27 @@ const cities = Object.freeze([
  ["Surabaya",-7.25,112.75],["Denpasar",-8.65,115.22],["Medan",3.59,98.67],
  ["Makassar",-5.15,119.43],["Jayapura",-2.53,140.72],["Singapura",1.35,103.82],
  ["Seoul",37.57,126.98],["Sydney",-33.87,151.21],["Honolulu",21.31,-157.86],
- ["Dubai",25.20,55.27],["London",51.51,-0.13],["New York",40.71,-74.01]
+ ["Dubai",25.20,55.27],["London",51.51,-0.13],["New York",40.71,-74.01],
+ ["Yogyakarta",-7.80,110.37],["Semarang",-6.97,110.42],["Banjarmasin",-3.32,114.59],
+ ["Balikpapan",-1.27,116.83],["Samarinda",-0.50,117.15],["Pontianak",-0.03,109.34],
+ ["Manado",1.47,124.84],["Ambon",-3.70,128.18],["Kupang",-10.18,123.61],
+ ["Mataram",-8.58,116.10],["Padang",-0.95,100.35],["Palembang",-2.99,104.76],
+ ["Banda Aceh",5.55,95.32],["Batam",1.05,104.03],["Sorong",-0.88,131.25],
+ ["Merauke",-8.49,140.40],["Pekanbaru",0.51,101.45],["Malang",-7.98,112.63],
+ ["Cirebon",-6.71,108.56],["Lamongan",-7.12,112.42],["Tuban",-6.90,112.06],
+ ["Kuala Lumpur",3.14,101.69],["Bangkok",13.76,100.50],["Hanoi",21.03,105.85],
+ ["Manila",14.60,120.98],["Taipei",25.03,121.57],["Hong Kong",22.32,114.17],
+ ["Shanghai",31.23,121.47],["Beijing",39.90,116.41],["Osaka",34.69,135.50],
+ ["Perth",-31.95,115.86],["Melbourne",-37.81,144.96],["Auckland",-36.85,174.76],
+ ["Mumbai",19.08,72.88],["Delhi",28.61,77.21],["Doha",25.29,51.53],
+ ["Istanbul",41.01,28.98],["Kairo",30.04,31.24],["Nairobi",-1.29,36.82],
+ ["Cape Town",-33.92,18.42],["Paris",48.86,2.35],["Amsterdam",52.37,4.90],
+ ["Berlin",52.52,13.40],["Roma",41.90,12.50],["Madrid",40.42,-3.70],
+ ["Los Angeles",34.05,-118.24],["Toronto",43.65,-79.38],["Mexico City",19.43,-99.13],
+ ["Rio de Janeiro",-22.91,-43.17],["Buenos Aires",-34.60,-58.38],["Santiago",-33.45,-70.67]
 ]);
 // 16:9 with even dimensions: AVC encoders may crop an odd frame size.
-const MAX_BYTES=14*1024*1024;
+const VIDEO_RATE=1_600_000,AUDIO_RATE=128_000,MIB=1024*1024;
 const formats = [
  ["video/mp4;codecs=avc1.42001f","mp4","MP4"],
  ["video/mp4","mp4","MP4"],
@@ -17,13 +34,28 @@ const formats = [
 ];
 const node=(tag,label)=>{const e=document.createElement(tag);if(label)e.textContent=label;return e;};
 const button=(label)=>{const b=node("button",label);b.type="button";b.className="tag";return b;};
+const CUSTOM_COORD="custom";
 function selectCity(label,index){
- const field=node("label",label),select=node("select");
- select.className="field";
+ const field=node("div"),caption=node("label",label),select=node("select");
+ select.className="field";select.setAttribute("aria-label",label);
  cities.forEach(([city],i)=>{const o=node("option",city);o.value=String(i);select.append(o);});
- select.value=String(index);field.append(select);return [field,select];
+ const extra=node("option","Kota lain (isi koordinat)");extra.value=CUSTOM_COORD;select.append(extra);
+ select.value=String(index);caption.append(select);field.append(caption);
+ const more=node("div"); more.hidden=true;
+ const inputs=[["Nama "+label.toLowerCase(),"text",42],["Lintang "+label.toLowerCase(),"number"],["Bujur "+label.toLowerCase(),"number"]].map(([name,type,max])=>{
+  const wrap=node("label",name),input=node("input"); input.type=type;input.className="field";input.setAttribute("aria-label",name);
+  if(type==="number"){input.step="any";input.inputMode="decimal";}else input.maxLength=max;
+  wrap.append(input);more.append(wrap);return input;
+ });
+ field.append(more);
+ function current(){
+  if(select.value!==CUSTOM_COORD)return cities[Number(select.value)]||null;
+  const [name,lat,lon]=inputs.map(x=>x.value.trim());
+  if(!name||!lat||!lon||!Number.isFinite(+lat)||!Number.isFinite(+lon)||Math.abs(+lat)>85||Math.abs(+lon)>180)return null;
+  return [name.slice(0,42),+lat,+lon];
+ }
+ return [field,select,more,inputs,current];
 }
-
 const themes = Object.freeze({
  Atlas:["#102838","#0b1827","#335e57","#95ad89","#fff4df","#aad0d0","#ffca76"],
  Malam:["#121a39","#090d23","#344269","#9b9dd6","#f2efff","#aab6da","#aab7ff"],
@@ -89,9 +121,9 @@ function backdrop(start,end,W,H,style){
  ctx.fillStyle=palette[5];ctx.font="600 13px system-ui, sans-serif";
  ctx.fillText(new Intl.NumberFormat("id-ID").format(distanceKm(start,end))+" km  •  perkiraan garis lurus",left,94);
  ctx.fillText("Peta dasar: Natural Earth • jalur ilustratif",left,H-15,W-2*left);
- return {canvas,g,palette};
+ return {canvas,g,palette,style};
 }
-function draw(ctx,scene,start,end,t){
+function draw(ctx,scene,start,end,t,seconds=6){
  const {g,palette}=scene,{a,b,c,W,H,left,width,top}=g;
  ctx.drawImage(scene.canvas,0,0);
  const reach=clamp((t-.07)/.84,0,1),p=pointOn(a,b,c,reach);
@@ -119,6 +151,22 @@ function draw(ctx,scene,start,end,t){
   ctx.fillStyle=palette[6];ctx.shadowColor="#080a13";ctx.shadowBlur=8;
   ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-9,8);ctx.lineTo(-5,0);ctx.lineTo(-9,-8);ctx.closePath();ctx.fill();ctx.restore();
  }
+ const portrait=H>W, edge=clamp(Math.min(W,H)*.6,290,430);
+ const cardW=portrait?W-left*2-18:edge, cardH=Math.round(cardW*.45);
+ const key=start[0]+" → "+end[0];
+ // Longer cuts get intermittent beats with distinct schematic scenery,
+ // not one repeated arrow and not a claim of actual stopovers.
+ const departure=t<.20,arrival=t>.80;
+ const chapterCount=seconds>=30?clamp(Math.ceil(seconds/35),2,24):0;
+ const transit=((t-.20)/.60)*chapterCount,chapter=Math.max(0,Math.floor(transit));
+ const transitPhase=transit-chapter,interlude=chapterCount>0&&!departure&&!arrival&&transitPhase>.12&&transitPhase<.62;
+ if(departure||arrival||interlude){
+  const local=departure?clamp(t/.20,0,1):arrival?clamp((t-.80)/.20,0,1):clamp((transitPhase-.12)/.50,0,1);
+  const alpha=departure?clamp(1-local/.95,0,1):arrival?clamp(local/.72,0,1):Math.min(1,local*5,(1-local)*5);
+  const x=portrait?left+9:W-left-cardW-9,y=portrait?top+18:H-94-cardH;
+  drawJourneyVignette(ctx,{city:departure?start:arrival?end:chapter%2?end:start,width:W,height:H,t:local,style:scene.style||"Atlas",
+   alpha,phase:departure?"departure":arrival?"arrival":"transit-"+chapter,route:key,bounds:{x,y,width:cardW,height:cardH}});
+ }
  const y=H-51;
  ctx.fillStyle="#e9faff30";ctx.fillRect(left,y,width,4);
  ctx.fillStyle=palette[6];ctx.fillRect(left,y,width*reach,4);
@@ -126,51 +174,308 @@ function draw(ctx,scene,start,end,t){
  ctx.fillText(reach===0?"BERANGKAT":reach>=1?"TIBA":"DALAM PERJALANAN",left,y-7);
  const pct=Math.round(reach*100)+"%";ctx.fillText(pct,left+width-ctx.measureText(pct).width,y-7);
 }
-function exportFormats(canvas){
+const audioFormats=[
+ ["video/mp4;codecs=avc1.42001f,mp4a.40.2","mp4","MP4"],
+ ["video/mp4;codecs=avc1.4d401f,mp4a.40.2","mp4","MP4"],
+ ["video/webm;codecs=vp8,opus","webm","WebM"],
+ ["video/webm","webm","WebM"]
+];
+function exportFormats(canvas,withAudio=false){
  if(!canvas.captureStream||typeof MediaRecorder==="undefined")return [];
- return formats.filter(([mime])=>MediaRecorder.isTypeSupported?.(mime));
+ if(withAudio&&!(window.AudioContext||window.webkitAudioContext))return [];
+ return (withAudio?audioFormats:formats).filter(([mime])=>MediaRecorder.isTypeSupported?.(mime));
+}
+// A small original synthesized loop (no borrowed recording and no network).
+function makeRouteScore(start,end,style){
+ const Audio=window.AudioContext||window.webkitAudioContext;
+ const ctx=new Audio(),dest=ctx.createMediaStreamDestination();
+ let source;
+ try{
+  const rate=ctx.sampleRate,len=Math.round(rate*8),buffer=ctx.createBuffer(1,len,rate),mix=buffer.getChannelData(0);
+  const seed=(start[0]+"|"+end[0]).split("").reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
+  const roots=[48,53,50,55], scale=style==="Elektronik halus"?[0,3,7,10]:[0,4,7,12];
+  const add=(n,begin,span,amp)=>{
+   const hz=440*2**((n-69)/12),last=Math.min(len,Math.ceil((begin+span)*rate));
+   for(let i=Math.floor(begin*rate);i<last;i++){
+    const x=i/rate-begin;if(x<0)continue;
+    const env=Math.min(1,x/.045,(span-x)/.105)*Math.exp(-x/(span*.62));
+    const theta=2*Math.PI*hz*x;
+    mix[i]+=amp*env*(Math.sin(theta)+.17*Math.sin(2*theta)+.05*Math.sin(3*theta));
+   }
+  };
+  for(let i=0;i<4;i++){
+   const root=roots[(i+(seed%4))%4];
+   for(const iv of scale.slice(0,3))add(root+iv,i*2,1.92,.052);
+   for(let k=0;k<4;k++){const tone=scale[(seed+i*3+k*7)%scale.length];
+    add(root+12+tone,i*2+k*.5,style==="Elektronik halus"?.28:.41,.081);
+   }
+  }
+  source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(dest);
+  return {track:dest.stream.getAudioTracks()[0],async ready(){await ctx.resume();},
+   start(){source.start();},dispose(){try{source.stop();}catch{}source.disconnect();dest.disconnect();ctx.close().catch(()=>{});}};
+ }catch(error){ctx.close().catch(()=>{});throw error;}
 }
 async function genuine(blob,ext){
  const u=new Uint8Array(await blob.slice(0,8).arrayBuffer());
  if(ext==="webm")return u[0]===26&&u[1]===69&&u[2]===223&&u[3]===163;
  return u[4]===102&&u[5]===116&&u[6]===121&&u[7]===112;
 }
+// Original schematic artwork. City/route seed varies the illustration, not its geographic accuracy.
+const drawJourneyVignette = (() => {
+  const cache = new Map();
+  const palettes = {
+    atlas: ['#0b253b','#39758f','#21485d','#326971','#2a5c6b','#4d8a9f','#e5d3a1','#d8e9ef'],
+    malam: ['#10122d','#48436c','#262847','#3b446e','#252c50','#615796','#dab378','#dfdef7'],
+    senja: ['#382643','#d17474','#5c3c58','#9a6a7f','#72465e','#b7788b','#ffe0a0','#ffe4d7']
+  };
+  function randomFor(key) {
+    let n = 2166136261;
+    for (const char of key) n = Math.imul(n ^ char.codePointAt(0), 16777619);
+    return () => {
+      n = (n + 0x6d2b79f5) | 0;
+      let v = Math.imul(n ^ n >>> 15, n | 1);
+      v ^= v + Math.imul(v ^ v >>> 7, v | 61);
+      return ((v ^ v >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function makeLayer(key, p) {
+    const canvas = document.createElement('canvas');
+    const w = canvas.width = 400, h = canvas.height = 184, c = canvas.getContext('2d');
+    if (!c) return null;
+    const rnd = randomFor(key);
+    const rect = (color,x,y,a,b) => { c.fillStyle=color; c.fillRect(x,y,a,b); };
+    function poly(color, points) {
+      c.fillStyle=color; c.beginPath(); c.moveTo(...points[0]);
+      for (const point of points.slice(1)) c.lineTo(...point);
+      c.closePath(); c.fill();
+    }
+    const sky=c.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,p[0]); sky.addColorStop(1,p[1]); rect(sky,0,0,w,h);
+    c.globalAlpha=.64; c.fillStyle=p[6]; c.beginPath();
+    c.arc(45+rnd()*308,22+rnd()*18,9+rnd()*11,0,Math.PI*2); c.fill();
+    c.globalAlpha=.18;
+    for(let j=0;j<32;j++) rect(p[7],rnd()*w,rnd()*75,2+rnd()*11,1);
+    c.globalAlpha=1;
+    const ridge=[[0,102],[0,76]];
+    for(let x=22;x<w;x+=22) ridge.push([x,60+rnd()*32]);
+    ridge.push([w,70],[w,102]); poly(p[2],ridge);
+    const skylineLeft=rnd()>.5, start=skylineLeft?4:207;
+    for(let x=start;x<start+190;) {
+      const bw=11+rnd()*24, bh=19+rnd()*53, y=111-bh;
+      rect(p[3],x,y,bw,bh); rect(p[2],x+bw-4,y+2,4,bh-2);
+      if(rnd()>.56) rect(p[7],x+bw*.5,y-6,1,6);
+      c.globalAlpha=.68;
+      for(let wx=x+3;wx<x+bw-5;wx+=5) for(let wy=y+5;wy<107;wy+=7)
+        if(rnd()>.29) rect(p[6],wx,wy,2,3);
+      c.globalAlpha=1; x+=bw+3;
+    }
+    const roofStart=skylineLeft?218:9;
+    for(let j=0,x=roofStart;j<6;j++) {
+      const bw=18+rnd()*13, y=92+rnd()*12;
+      rect(p[5],x,y,bw,112-y);
+      poly(p[2],[[x-2,y],[x+bw*(.35+rnd()*.3),y-7-rnd()*7],[x+bw+2,y]]);
+      rect(p[6],x+4,y+3,4,4); rect(p[2],x+bw-8,y+4,4,8); x+=bw+3;
+    }
+    rect(p[4],0,112,w,48);
+    for(let j=0;j<82;j++) {
+      c.globalAlpha=.14+rnd()*.32; rect(j%3===0?p[6]:p[7],rnd()*w,114+rnd()*46,3+rnd()*34,1);
+    }
+    c.globalAlpha=1;
+    poly(p[2],[[0,154],[106,152],[248,160],[400,152],[400,184],[0,184]]);
+    c.globalAlpha=.35; rect(p[7],0,169,w,1);
+    for(let j=0;j<68;j++) rect(p[4],rnd()*w,159+rnd()*24,2+rnd()*9,1);
+    c.globalAlpha=1;
+    return {canvas, people:Array.from({length:5},()=>[rnd(),rnd(),rnd()>.5]), boat:rnd()};
+  }
+  return function draw(ctx,{city,width,height,t=0,style='atlas',phase='arrival',route='',alpha=1,bounds}={}) {
+    if (!city || !Number.isFinite(width) || !Number.isFinite(height) || width<150 || height<150 || alpha<=0) return;
+    const styleKey=String(style).toLowerCase();
+    const key=JSON.stringify([city,route,phase,styleKey]);
+    if(!cache.has(key)) {
+      if(cache.size>=24) cache.delete(cache.keys().next().value);
+      cache.set(key,makeLayer(key,Object.hasOwn(palettes,styleKey)?palettes[styleKey]:palettes.atlas));
+    }
+    const layer=cache.get(key);
+    if(!layer) return;
+    const p=Object.hasOwn(palettes,styleKey)?palettes[styleKey]:palettes.atlas;
+    const panelWidth=Math.min(width*.52,400), scale=panelWidth/400;
+    const box=bounds || {x:width-panelWidth-16,y:height-184*scale-76,width:panelWidth,height:184*scale};
+    if(![box.x,box.y,box.width,box.height].every(Number.isFinite)||box.width<=0||box.height<=0) return;
+    const time=Number.isFinite(t)?Math.max(0,Math.min(1,t)):0;
+    ctx.save(); ctx.globalAlpha*=Math.max(0,Math.min(1,alpha));
+    ctx.translate(box.x,box.y); ctx.scale(box.width/400, box.height/184);
+    ctx.drawImage(layer.canvas,0,0);
+    ctx.save(); ctx.beginPath(); ctx.rect(0,0,400,184); ctx.clip();
+    ctx.fillStyle=p[7];
+    for(let i=0;i<7;i++) {
+      const x=(i*59 + 103*time)%400;
+      ctx.globalAlpha*=.55; ctx.fillRect(x,119+(i*7)%34,10+(i*3)%20,1);ctx.globalAlpha/=.55;
+    }
+    const bx=14+(layer.boat*210+156*time)%340;
+    ctx.fillStyle=p[2]; ctx.fillRect(bx,143,19,3);
+    ctx.fillStyle=p[6]; ctx.fillRect(bx+4,139,8,4);
+    for(const [pos,step,left] of layer.people) {
+      const x=(pos*400+(left?-1:1)*time*(22+step*45)+400)%400,y=166+step*7;
+      ctx.fillStyle=p[6];ctx.beginPath();ctx.arc(x,y-6,1.6,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=p[7];ctx.lineWidth=1.4;
+      const walk=Math.sin(time*94+step*12)*2;
+      ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x,y);ctx.lineTo(x+walk,y+3);
+      ctx.moveTo(x,y);ctx.lineTo(x-walk,y+3);ctx.stroke();
+    }
+    ctx.restore(); ctx.strokeStyle=p[7]; ctx.lineWidth=1; ctx.strokeRect(.5,.5,399,183); ctx.restore();
+  };
+})();
+
+// Sequential media sink. Keep a disk-backed result alive until its URL is revoked.
+async function createRouteRecordingSink(bytesBudget, preferredSuffix, preferDisk) {
+  const mib = 1024 * 1024;
+  if (!Number.isSafeInteger(bytesBudget) || bytesBudget < 1 ||
+      bytesBudget > (preferDisk ? 950 : 32) * mib) {
+    throw new Error('Batas ukuran rekaman tidak valid.');
+  }
+
+  let dir, name, handle, writer;
+  if (preferDisk) {
+    const storage = globalThis.navigator && navigator.storage;
+    if (!storage || !storage.getDirectory || !storage.estimate ||
+        !globalThis.crypto || !crypto.randomUUID) {
+      throw new Error('Browser tidak mendukung penyimpanan untuk video panjang.');
+    }
+    try {
+      const { quota, usage } = await storage.estimate();
+      const headroom = Math.max(16 * mib, Math.ceil(bytesBudget / 10));
+      if (!Number.isFinite(quota) || !Number.isFinite(usage) ||
+          quota - usage < bytesBudget + headroom) {
+        throw new Error('route-quota');
+      }
+      dir = await (await storage.getDirectory()).getDirectoryHandle(
+        'aryanzz-route-exports', { create: true });
+      name = crypto.randomUUID() + (preferredSuffix === 'mp4' ? '.mp4' : '.webm');
+      handle = await dir.getFileHandle(name, { create: true });
+      writer = await handle.createWritable();
+    } catch (err) {
+      if (name && dir) await dir.removeEntry(name).catch(() => {});
+      throw new Error(err.message === 'route-quota' || err.name === 'QuotaExceededError'
+        ? 'Ruang penyimpanan browser tidak cukup untuk video ini. Pilih durasi lebih pendek.'
+        : 'Penyimpanan video panjang tidak tersedia di browser ini.', { cause: err });
+    }
+  }
+
+  let parts = [], total = 0, pending = 0, error;
+  let tail = Promise.resolve(), closing, disposal, disposed = false, committed = false;
+  const fail = (reason) => (error ||= reason);
+  const append = async (blob) => {
+    if (closing || disposed) throw new Error('Rekaman sudah ditutup.');
+    if (error) throw error;
+    if (!blob || !blob.size) return;
+    if (!Number.isSafeInteger(blob.size) || total + blob.size > bytesBudget) {
+      throw fail(new Error('Ukuran rekaman melewati batas. Pilih durasi lebih pendek.'));
+    }
+    if (writer && pending + blob.size > 16 * mib) {
+      throw fail(new Error('Penyimpanan browser terlalu lambat. Pilih durasi lebih pendek.'));
+    }
+    total += blob.size;
+    if (!writer) { parts.push(blob); return; }
+    pending += blob.size;
+    const step = tail.then(async () => {
+      try {
+        if (error || disposed) throw error || new Error('Perekaman dibatalkan.');
+        await writer.write(blob);
+      } finally { pending -= blob.size; }
+    });
+    // Observe writer failures even if the MediaRecorder event handler cannot await.
+    tail = step.catch((err) => { fail(err); });
+    return step;
+  };
+
+  return {
+    append,
+    get size() { return total; },
+    finish(expectedMime) {
+      if (disposed) return Promise.reject(new Error('Rekaman sudah dibuang.'));
+      return closing ||= (async () => {
+        await tail;
+        if (error) throw error;
+        if (disposed || !total) throw new Error('Rekaman tidak menghasilkan video.');
+        if (!writer) {
+          const result = new Blob(parts, { type: expectedMime });
+          parts = [];
+          return result;
+        }
+        await writer.close();
+        committed = true;
+        const file = await handle.getFile();
+        if (disposed || file.size !== total) throw new Error('Ukuran file rekaman tidak cocok.');
+        // OPFS may leave File.type blank; slice changes the MIME without reading file bytes.
+        return file.type === expectedMime ? file : file.slice(0, file.size, expectedMime);
+      })();
+    },
+    dispose() {
+      if (disposal) return disposal;
+      disposed = true;
+      parts = [];
+      return disposal = (async () => {
+        await tail;
+        if (closing) await closing.catch(() => {});
+        if (writer && !committed) await writer.abort().catch(() => {});
+        if (dir && name) {
+          try { await dir.removeEntry(name); }
+          catch (err) { if (err.name !== 'NotFoundError') throw err; }
+        }
+      })();
+    }
+  };
+}
+
 function mount(container){
  const title=node("h4","Animasi Rute Perjalanan");
- const note=node("p","Peta dasar Natural Earth. Bukan peta satelit atau jalur penerbangan nyata. Video dibuat di perangkat ini tanpa audio.");
- const [fromLabel,from]=selectCity("Kota asal",0),[toLabel,to]=selectCity("Kota tujuan",1);
+ const note=node("p","Peta dasar Natural Earth. Bukan peta satelit atau jalur penerbangan nyata. Ilustrasi kota bergaya orisinal, bukan gambaran bangunan atau orang sebenarnya.");
+ const [fromLabel,from,fromMore,fromInputs,start]=selectCity("Kota asal",0),[toLabel,to,toMore,toInputs,end]=selectCity("Kota tujuan",1);
  const option=(label,values,initial)=>{
-  const wrap=node("label",label),field=node("select");field.className="field";
+  const wrap=node("label",label),field=node("select");field.className="field";field.setAttribute("aria-label",label);
   for(const [value,text] of values){const v=node("option",text);v.value=value;field.append(v);}
   field.value=initial;wrap.append(field);return [wrap,field];
  };
- const [durationLabel,duration]=option("Durasi video",[["3","3 detik"],["6","6 detik"],["10","10 detik"]],"6");
+ const hasDisk=typeof navigator.storage?.getDirectory==="function"&&typeof window.FileSystemFileHandle?.prototype?.createWritable==="function";
+ const [durationLabel,duration]=option("Durasi video",[["3","3 detik"],["6","6 detik"],["10","10 detik"],["30","30 detik"],["60","60 detik"],["120","2 menit"],["300","5 menit"],["600","10 menit"],["900","15 menit"],["1800","30 menit"],["3000","50 menit"]],"6");
+ if(!hasDisk)for(const option of duration.options)if(Number(option.value)>60)option.disabled=true;
  const [frameLabel,frameSize]=option("Ukuran video",[["landscape","16:9 • horizontal"],["portrait","9:16 • vertikal"]],"landscape");
  const [themeLabel,theme]=option("Gaya peta",Object.keys(themes).map(t=>[t,t]),"Atlas");
+ const [musicLabel,music]=option("Musik video",[["off","Tanpa musik"],["Piano lembut","Piano lembut"],["Elektronik halus","Elektronik halus"]],"off");
  const fields=node("div");
  fields.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:.65rem";
- for(const label of [fromLabel,toLabel,durationLabel,frameLabel,themeLabel])label.style.cssText="display:grid;gap:.3rem;min-width:0";
- fields.append(fromLabel,toLabel,durationLabel,frameLabel,themeLabel);
+ for(const label of [fromLabel,toLabel,durationLabel,frameLabel,themeLabel,musicLabel])label.style.cssText="display:grid;gap:.3rem;min-width:0";
+ fields.append(fromLabel,toLabel,durationLabel,frameLabel,themeLabel,musicLabel);
  const canvas=node("canvas");canvas.width=960;canvas.height=540;
  canvas.style.cssText="display:block;width:100%;height:auto;border-radius:12px;margin:12px 0;border:1px solid #34526f";
  canvas.setAttribute("role","img");canvas.setAttribute("aria-label","Ilustrasi rute perjalanan");
  const status=node("p","Pilih dua kota, lalu putar pratinjau.");status.setAttribute("role","status");
  const play=button("Putar pratinjau"),pause=button("Jeda"),replay=button("Ulangi");
- const supported=exportFormats(canvas), extSelect=node("select");extSelect.className="field";
+ let supported=[];const extSelect=node("select");extSelect.className="field";
  const extLabel=node("label","Format video");extLabel.append(extSelect);
- for(const ext of new Set(supported.map(f=>f[1]))){
-  const f=supported.find(x=>x[1]===ext),o=node("option",f[2]);o.value=ext;extSelect.append(o);
+ function formatsCurrent(){
+  const old=extSelect.value;
+  supported=exportFormats(canvas,music.value!=="off");
+  extSelect.replaceChildren();
+  for(const ext of new Set(supported.map(f=>f[1]))){
+   const f=supported.find(x=>x[1]===ext),o=node("option",f[2]);o.value=ext;extSelect.append(o);
+  }
+  if(supported.some(f=>f[1]===old))extSelect.value=old;
  }
  const output=button("Buat video"),abort=button("Batalkan rekaman");
  const controls=node("div");controls.style.cssText="display:flex;gap:6px;flex-wrap:wrap";
  controls.append(play,pause,replay,output,abort);
  const downloads=node("div");
- container.append(title,note,fields,canvas,controls,extLabel,status,downloads);
+ const progress=node("progress");progress.max=100;progress.value=0;progress.hidden=true;progress.style.width="100%";progress.setAttribute("aria-label","Progres rekaman");
+ const limits=node("p",hasDisk?"Rute panjang direkam sesuai durasi, dengan tab tetap terbuka. Pastikan penyimpanan cukup.":"Browser ini membatasi rekaman hingga 60 detik karena penyimpanan video panjang tidak tersedia.");
+ limits.className="muted";
+ container.append(title,note,fields,limits,canvas,controls,extLabel,progress,status,downloads);
  const ctx=canvas.getContext("2d");if(!ctx){status.textContent="Pratinjau tidak didukung di browser ini.";controls.hidden=true;extLabel.hidden=true;return ()=>{};}
- let frame=0,time=0,stamp=null,mode="idle",encoder=null,tracks=[],parts=[],bytes=0,link="",disposed=false,scene=null;
- const valid=()=>from.value!==to.value;
+ let frame=0,time=0,stamp=null,mode="idle",encoder=null,tracks=[],link="",disposed=false,scene=null;
+ let recording=null,completed=null,score=null,serial=0,wakeLock=null;
+ const valid=()=>{const a=start(),b=end();return !!(a&&b&&(a[1]!==b[1]||a[2]!==b[2]));};
  const durationMs=()=>Number(duration.value)*1000;
- const start=()=>cities[Number(from.value)],end=()=>cities[Number(to.value)];
+ const durationLabelText=()=>Number(duration.value)>=120?(Number(duration.value)/60)+" menit":duration.value+" detik";
  const rebuild=()=>{
   const portrait=frameSize.value==="portrait";
   const w=portrait?540:960,h=portrait?960:540;
@@ -181,22 +486,24 @@ function mount(container){
   canvas.setAttribute("aria-label",scene?start()[0]+" ke "+end()[0]+", sekitar "+distanceKm(start(),end())+" kilometer garis lurus":"Pilih kota asal dan tujuan berbeda");
  };
  const paint=()=>{
-  if(scene){draw(ctx,scene,start(),end(),Math.min(1,time/durationMs()));return;}
+  if(scene){draw(ctx,scene,start(),end(),Math.min(1,time/durationMs()),Number(duration.value));return;}
   ctx.fillStyle="#101d33";ctx.fillRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle="#eff5ff";ctx.font="700 20px system-ui";ctx.fillText("Pilih dua kota berbeda",28,52);
  };
  const update=()=>{
-  const busy=mode==="recording"||mode==="finishing";
-  for(const control of [from,to,duration,frameSize,theme,extSelect])control.disabled=busy;
+  const busy=["preparing","recording","finishing"].includes(mode);
+  for(const control of [from,to,duration,frameSize,theme,music,extSelect,...fromInputs,...toInputs])control.disabled=busy;
+  fromMore.hidden=from.value!==CUSTOM_COORD;toMore.hidden=to.value!==CUSTOM_COORD;progress.hidden=!busy;
   play.disabled=busy||mode==="playing"||!valid();pause.disabled=mode!=="playing";
   replay.disabled=busy||!valid();output.disabled=busy||!valid()||!supported.length;abort.hidden=!busy;
   extLabel.hidden=!supported.length;
  };
- const clear=()=>{if(link)URL.revokeObjectURL(link);link="";downloads.replaceChildren();};
- const stopTracks=()=>{for(const track of tracks)track.stop();tracks=[];};
+ const removeSink=s=>{if(s)s.dispose().catch(()=>{});};
+ const clear=()=>{if(link)URL.revokeObjectURL(link);link="";downloads.replaceChildren();removeSink(completed);completed=null;};
+ const stopTracks=()=>{for(const track of tracks)track.stop();tracks=[];if(score){score.dispose();score=null;}if(wakeLock){wakeLock.release().catch(()=>{});wakeLock=null;}};
  const cancelFrame=()=>{if(frame)cancelAnimationFrame(frame);frame=0;stamp=null;};
  function cancelRecording(message){
-  cancelFrame();const current=encoder;encoder=null;parts=[];bytes=0;mode="idle";
+  serial++;cancelFrame();const current=encoder;encoder=null;removeSink(recording);recording=null;mode="idle";
   if(current&&current.state!=="inactive")current.stop();
   stopTracks();if(disposed)return;
   time=0;paint();update();status.textContent=message;
@@ -205,6 +512,7 @@ function mount(container){
   if(disposed||!["playing","recording"].includes(mode))return;
   if(stamp===null)stamp=now-time;
   time=now-stamp;paint();
+  if(mode==="recording")progress.value=Math.min(100,Math.floor(time/durationMs()*100));
   if(mode==="recording"&&time>=durationMs()+220){
    frame=0;mode="finishing";update();encoder.stop();return;
   }
@@ -212,56 +520,80 @@ function mount(container){
   frame=requestAnimationFrame(step);
  }
  function playPreview(){
-  if(mode==="recording"||mode==="finishing"||!valid())return;
+  if(["preparing","recording","finishing"].includes(mode)||!valid())return;
   cancelFrame();if(time>=durationMs())time=0;
   mode="playing";status.textContent="Pratinjau diputar.";update();frame=requestAnimationFrame(step);
  }
  play.addEventListener("click",playPreview);
  replay.addEventListener("click",()=>{time=0;playPreview();});
  pause.addEventListener("click",()=>{cancelFrame();mode="pause";status.textContent="Pratinjau dijeda.";update();});
- for(const field of [from,to,duration,frameSize,theme])field.addEventListener("change",()=>{
-  cancelFrame();time=0;mode="idle";clear();rebuild();paint();update();
-  status.textContent=valid()?"Rute siap dipratinjau.":"Pilih kota asal dan tujuan yang berbeda.";
- });
+ const changed=()=>{
+  cancelFrame();time=0;mode="idle";clear();formatsCurrent();rebuild();paint();update();
+  status.textContent=valid()?"Rute siap dipratinjau.":"Pilih dua kota berbeda, atau lengkapi nama dan koordinat.";
+ };
+ for(const field of [from,to,duration,frameSize,theme,music])field.addEventListener("change",changed);
+ for(const field of [...fromInputs,...toInputs])field.addEventListener("input",changed);
  abort.addEventListener("click",()=>cancelRecording("Rekaman dibatalkan."));
- output.addEventListener("click",()=>{
-  if(["recording","finishing"].includes(mode)||!valid())return;
+ output.addEventListener("click",async()=>{
+  if(["preparing","recording","finishing"].includes(mode)||!valid())return;
   const ext=extSelect.value,format=supported.find(f=>f[1]===ext);if(!format)return;
-  cancelFrame();clear();parts=[];bytes=0;time=0;paint();
+  if(Number(duration.value)>60&&!hasDisk){status.textContent="Penyimpanan untuk video panjang tidak tersedia.";return;}
+  const key=++serial;
+  cancelFrame();clear();time=0;paint();progress.value=0;
+  mode="preparing";status.textContent="Menyiapkan penyimpanan dan perekam…";update();
+  let sink;
   try{
+   const audioRate=music.value==="off"?0:AUDIO_RATE;
+   if(audioRate){score=makeRouteScore(start(),end(),music.value);await score.ready();}
+   if(disposed||key!==serial)return;
+   const durationSec=Number(duration.value),disk=hasDisk&&durationSec>=60;
+   const budget=Math.ceil((VIDEO_RATE+audioRate)*durationSec/8*1.22+2*MIB);
+   try{sink=await createRouteRecordingSink(budget,ext,disk);}
+   catch(error){
+    if(!disk||durationSec>60||disposed||key!==serial)throw error;
+    sink=await createRouteRecordingSink(budget,ext,false);
+   }
+   if(disposed||key!==serial){removeSink(sink);return;}
+   recording=sink;
    const stream=canvas.captureStream(30);tracks=stream.getTracks();
-   const rec=new MediaRecorder(stream,{mimeType:format[0],videoBitsPerSecond:1_600_000});encoder=rec;
-   rec.ondataavailable=event=>{
-    if(encoder!==rec||!event.data.size)return;
-    bytes+=event.data.size;
-    if(bytes>MAX_BYTES){cancelRecording("File terlalu besar; rekaman dihentikan.");return;}
-    parts.push(event.data);
+   if(score){stream.addTrack(score.track);tracks.push(score.track);}
+   const rec=new MediaRecorder(stream,{mimeType:format[0],videoBitsPerSecond:VIDEO_RATE,
+    ...(audioRate?{audioBitsPerSecond:audioRate}:{})});encoder=rec;
+   rec.ondataavailable=e=>{
+    if(encoder!==rec||!e.data.size)return;
+    sink.append(e.data).catch(error=>{if(encoder===rec)cancelRecording(error.message||"Gagal menyimpan rekaman.");});
    };
    rec.onerror=()=>{if(encoder===rec)cancelRecording("Gagal merekam video di browser ini.");};
    rec.onstop=async()=>{
     if(encoder!==rec)return;
-    stopTracks();
+    stopTracks();status.textContent="Memeriksa file ekspor…";
     try{
      const mime=rec.mimeType.split(";")[0].toLowerCase();
-     const blob=new Blob(parts,{type:mime});parts=[];
-     const expected=ext==="mp4"?"video/mp4":"video/webm";
+     const blob=await sink.finish(mime),expected=ext==="mp4"?"video/mp4":"video/webm";
      const correct=blob.size>=512&&mime===expected&&await genuine(blob,ext);
-     if(encoder!==rec||disposed)return;
+     if(encoder!==rec||disposed){removeSink(sink);return;}
      if(!correct){cancelRecording("Video tidak valid. Coba format lain bila tersedia.");return;}
+     completed=sink;recording=null;
      link=URL.createObjectURL(blob);
      const download=node("a","Unduh video "+format[2]);download.href=link;download.download="aryanzz-rute."+ext;download.className="tag";
      downloads.append(download);status.textContent="Video "+format[2]+" siap diunduh.";
      encoder=null;mode="idle";stamp=null;update();
-    }catch{if(encoder===rec)cancelRecording("Gagal memeriksa hasil video.");}
+    }catch(error){if(encoder===rec)cancelRecording(error.message||"Gagal memeriksa hasil video.");}
    };
-   rec.start(200);mode="recording";status.textContent="Merekam ilustrasi "+duration.value+" detik…";update();frame=requestAnimationFrame(step);
-  }catch{cancelRecording("Browser ini gagal menyiapkan format video tersebut.");}
+   rec.start(disk?1000:200);if(score)score.start();
+   if(disk&&navigator.wakeLock?.request){
+    navigator.wakeLock.request("screen").then(lock=>{if(key===serial&&mode==="recording")wakeLock=lock;else lock.release().catch(()=>{});}).catch(()=>{});
+   }
+   mode="recording";status.textContent="Merekam ilustrasi "+durationLabelText()+"…";update();frame=requestAnimationFrame(step);
+  }catch(error){if(!disposed&&key===serial)cancelRecording(error.message||"Browser gagal menyiapkan video.");else if(sink)removeSink(sink);}
  });
- const hide=()=>{if(document.hidden&&encoder)cancelRecording("Rekaman dibatalkan karena halaman tidak aktif.");};
+ const hide=()=>{if(document.hidden&&["preparing","recording","finishing"].includes(mode))cancelRecording("Rekaman dibatalkan karena halaman tidak aktif.");};
  document.addEventListener("visibilitychange",hide);
- rebuild();paint();update();
+ const exit=()=>{clear();cancelRecording("Rekaman dihentikan karena halaman ditutup.");};
+ window.addEventListener("pagehide",exit);
+ formatsCurrent();rebuild();paint();update();
  if(!supported.length)status.textContent="Pratinjau tersedia. Ekspor video tidak didukung oleh browser ini.";
- return ()=>{disposed=true;document.removeEventListener("visibilitychange",hide);clear();cancelRecording("");};
+ return ()=>{disposed=true;document.removeEventListener("visibilitychange",hide);window.removeEventListener("pagehide",exit);clear();cancelRecording("");};
 }
 window.ARYRouteMotion=Object.freeze({supports:slug=>slug==="rute-perjalanan",canExport:()=>exportFormats(node("canvas")).length>0,mount});
 })();
