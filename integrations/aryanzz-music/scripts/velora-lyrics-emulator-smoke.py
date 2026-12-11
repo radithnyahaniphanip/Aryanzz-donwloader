@@ -16,6 +16,7 @@ APP = os.environ.get("VELORA_QA_PACKAGE", "app.aryanzz.velora")
 ACTIVITY = APP + "/app.aryanzz.music.MainActivity"
 TITLE = "Velora Fixture 440"
 ARTIST = "QA Fixture Artist"
+SECOND_TITLE = "Velora Fixture Next"
 
 def adb(*args, payload=None, timeout=20):
     return subprocess.check_output(["adb", *args], input=payload, timeout=timeout)
@@ -67,7 +68,11 @@ def config(manual):
     track = dict(id="fixture", title=TITLE, artist=ARTIST, album="QA recordings",
                  source="local", streamUrl=f"file:///data/user/0/{APP}/files/lyrics-tone.wav",
                  durationMs=72000)
-    store = dict(library=[track], manualLyrics={"local:fixture": manual} if manual else {})
+    next_track = dict(track, id="next-fixture", title=SECOND_TITLE)
+    lyrics = {"local:next-fixture": "[00:00.00]This belongs to the next recording"}
+    if manual:
+        lyrics["local:fixture"] = manual
+    store = dict(library=[track, next_track], manualLyrics=lyrics)
     ET.SubElement(prefs, "string", name="store").text = json.dumps(store)
     return ET.tostring(prefs, encoding="utf-8", xml_declaration=True)
 
@@ -124,7 +129,7 @@ def pause_after_playing():
     media_debug()
     raise AssertionError("Velora's paused sample must prove at least 500 ms of real playback")
 
-def verify_case(manual, expected, line=None):
+def verify_case(manual, expected, line=None, switch_track=False):
     adb("shell", "am", "force-stop", APP)
     adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml.bak")
     put_app_file("shared_prefs/aryanzz_music_local_v1.xml", config(manual))
@@ -146,6 +151,19 @@ def verify_case(manual, expected, line=None):
     wait_node(expected)
     if line:
         wait_node(line)
+    if switch_track:
+        # Keep the dialog open and move the real Media3 queue as an external transport can.
+        adb("shell", "cmd", "media_session", "dispatch", "next")
+        wait_node("Buka lirik lagu yang sedang diputar", "content-desc")
+        if any(n.get("text") == line for n in dump().iter("node")):
+            raise AssertionError("Old recording lyrics remained visible after a track change")
+        tap(wait_node("Buka lirik lagu yang sedang diputar", "content-desc"))
+        wait_node("Lirik · Velora")
+        wait_node(SECOND_TITLE)
+        wait_node("This belongs to the next recording")
+        if any(n.get("text") == line for n in dump().iter("node")):
+            raise AssertionError("New recording opened the previous recording's lyrics")
+        print("PASS native Media3 transition closes old lyrics and reopens exact new recording", flush=True)
     tap(wait_node("Tutup lirik", "content-desc"))
     print("Verified:", expected, flush=True)
 
@@ -160,6 +178,6 @@ with tempfile.TemporaryFile() as tone:
     tone.seek(0)
     put_app_file("files/lyrics-tone.wav", tone.read())
 
-verify_case("[offset:+250]\n[00:00.00]Fixture timing line", "LRC manual · mengikuti timestamp", "Fixture timing line")
+verify_case("[offset:+250]\n[00:00.00]Fixture timing line", "LRC manual · mengikuti timestamp", "Fixture timing line", switch_track=True)
 verify_case("Fixture plain line", "Lirik manual · tanpa sinkron", "Fixture plain line")
 verify_case("", "Lirik belum tersedia")
