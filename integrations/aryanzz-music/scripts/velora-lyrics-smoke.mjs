@@ -37,4 +37,13 @@ assert.match(source, /if \(!error\.shouldRetry\(\) \|\| attempt == 2\) throw err
 assert.match(source, /Thread\.currentThread\(\)\.isInterrupted\(\)/);
 const auto = section("private void maybeStartAutomaticAiLyrics", "private void continueAiLyricsAfterConsent");
 assert.match(auto, /BuildConfig\.VELORA_STANDALONE[\s\S]*startVeloraLyricsLookup\(track, false\)[\s\S]*return;[\s\S]*lookupCatalogLyrics\(track, true\)/);
+const transition = section("public void onMediaItemTransition", "public void onTimelineChanged");
+assert.match(transition, /!veloraLyricsMediaItemMatches\(veloraLyricsRequest\.track, item\)[\s\S]*cancelVeloraLyricsLookup\(\)/);
+assert.match(transition, /!veloraLyricsMediaItemMatches\(veloraLyricsScreenTrack, item\)[\s\S]*closeVeloraLyricsScreen\(\)/);
+const binding = section("private boolean veloraLyricsMediaItemMatches", "private CharSequence veloraManualLyricWord");
+assert.match(binding, /isCurrentLyricsRecording\(track\) && item != null && track\.key\(\)\.equals\(item\.mediaId\)/);
+const render = section("private void renderLyricsDialog", "private void styleLyricsWindow");
+assert.match(render, /if \(BuildConfig\.VELORA_STANDALONE && !veloraLyricsPlaybackMatches\(track\)\) return;/);
+assert.match(render, /bindPlaybackSeekBar\(lyricsSeek, \(\) -> !BuildConfig\.VELORA_STANDALONE\s*\|\| veloraLyricsPlaybackMatches\(track\)\)/);
+assert.match(render, /if \(BuildConfig\.VELORA_STANDALONE \? !veloraLyricsPlaybackMatches\(track\)[\s\S]*dialog\.dismiss\(\);[\s\S]*long position =/);
 console.log("Velora lyrics: isolated screen, exact request/screen identity, bounded/cancellable source lookup and honest timestamp labels");

@@ -160,6 +160,7 @@ public final class MainActivity extends ComponentActivity {
     private final LruCache<String, LyricsSource.LyricsResult> veloraLyricsCache = new LruCache<>(8);
     private VeloraLyricsRequest veloraLyricsRequest;
     private Dialog veloraLyricsScreen;
+    private MusicTrack veloraLyricsScreenTrack;
     private String veloraLyricsScreenKey = "";
     private String veloraLastPrefetch = "";
     private final ExecutorService io = Executors.newFixedThreadPool(3);
@@ -320,15 +321,20 @@ public final class MainActivity extends ComponentActivity {
                 }
                 if (match != null) {
                     currentTrack = match;
-                    if (BuildConfig.VELORA_STANDALONE && veloraLyricsRequest != null
-                            && !isCurrentLyricsRecording(veloraLyricsRequest.track)) {
-                        cancelVeloraLyricsLookup();
-                        closeVeloraLyricsScreen();
-                    }
                     if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) {
                         addHistory(match);
                     }
                     maybeStartAutomaticAiLyrics(match);
+                }
+            }
+            if (BuildConfig.VELORA_STANDALONE) {
+                if (veloraLyricsRequest != null
+                        && !veloraLyricsMediaItemMatches(veloraLyricsRequest.track, item)) {
+                    cancelVeloraLyricsLookup();
+                }
+                if (veloraLyricsScreenTrack != null
+                        && !veloraLyricsMediaItemMatches(veloraLyricsScreenTrack, item)) {
+                    closeVeloraLyricsScreen();
                 }
             }
             persistPlaybackQueue();
@@ -373,6 +379,7 @@ public final class MainActivity extends ComponentActivity {
                     + " mediaId=" + (item == null ? "none" : item.mediaId));
             updateMiniPlayer();
             updateNowPlayingProgress();
+            if (BuildConfig.VELORA_STANDALONE) updateNowPlayButton();
         }
 
         @Override
@@ -5591,23 +5598,19 @@ public final class MainActivity extends ComponentActivity {
                 || controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
+        if (BuildConfig.VELORA_STANDALONE) {
+            // Keep the selected recording and queue intact. Title/artist matches
+            // can point to a different master, DJ remix, or lyrics timeline.
+            boolean local = failedTrack != null && ("local".equals(failedTrack.source)
+                    || "offline".equals(failedTrack.source));
+            toast(local ? "File di perangkat gagal diputar. Tekan Putar untuk mencoba lagi."
+                    : "Audio gagal diputar. Tekan Putar untuk mencoba sumber yang sama.");
+            updateMiniPlayer();
+            updateNowPlayButton();
+            return;
+        }
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
-        if (BuildConfig.VELORA_STANDALONE && "offline".equals(failedTrack.source)) {
-            toast("File offline tidak dapat diputar. Sumber tidak diganti.");
-            return;
-        }
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
-        if (veloraSelectedSourceQueue.contains(failedMediaId)) {
-            toast("Audio dari " + sourceLabel(failedTrack.source) + " belum bisa diputar. Sumber tidak diubah.");
-            return;
-        }
-        if (BuildConfig.VELORA_STANDALONE && (VeloraOpenRecording.isCuratedTrack(failedTrack)
-                || VeloraIncompetech.match(failedTrack) != null)) {
-            // A verified recording (including one reached via a service ID) must never
-            // be replaced by an unverified same-title or similar-artist upload.
-            toast("Sumber rekaman terverifikasi sedang tidak bisa diputar.");
-            return;
-        }
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
         toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
         try {
@@ -5777,6 +5780,15 @@ public final class MainActivity extends ComponentActivity {
                 .trim().replaceAll("\\s+", " ");
     }
 
+    private boolean canRetryCurrentVeloraRecording() {
+        return BuildConfig.VELORA_STANDALONE && controller != null
+                && controller.getCurrentMediaItem() != null
+                && controller.getPlaybackState() == Player.STATE_IDLE
+                && controller.getPlayerError() != null
+                && controller.isCommandAvailable(Player.COMMAND_PREPARE)
+                && controller.isCommandAvailable(Player.COMMAND_PLAY_PAUSE);
+    }
+
     private void togglePlayback() {
         if (controller == null) return;
         if (controller.getMediaItemCount() == 0) {
@@ -5784,7 +5796,12 @@ public final class MainActivity extends ComponentActivity {
             else toast("Pilih lagu terlebih dahulu.");
             return;
         }
-        if (controller.isPlaying()) controller.pause();
+        if (canRetryCurrentVeloraRecording()) {
+            // Media3 retry: prepare the existing item at its current position.
+            // Do not reload the queue, seek to zero, or start another recording.
+            controller.prepare();
+            controller.play();
+        } else if (controller.isPlaying()) controller.pause();
         else controller.play();
         updateMiniPlayer();
         updateNowPlayButton();
@@ -5817,7 +5834,8 @@ public final class MainActivity extends ComponentActivity {
                     && (!BuildConfig.VELORA_STANDALONE || show)) pulseControl(miniPlay);
             miniPlay.setText(miniPlayLabel);
             if (BuildConfig.VELORA_STANDALONE) {
-                miniPlay.setContentDescription("▶".equals(miniPlayLabel) ? "Putar" : "Jeda");
+                miniPlay.setContentDescription(canRetryCurrentVeloraRecording() ? "Coba putar lagi"
+                        : "▶".equals(miniPlayLabel) ? "Putar" : "Jeda");
             }
             if (miniArtView != null && !currentTrack.key().equals(miniArtworkKey)) {
                 miniArtworkKey = currentTrack.key();
@@ -5909,7 +5927,8 @@ public final class MainActivity extends ComponentActivity {
             if (!playLabel.equals(nowPlayButton.getText().toString())) pulseControl(nowPlayButton);
             nowPlayButton.setText(playLabel);
             if (BuildConfig.VELORA_STANDALONE) {
-                nowPlayButton.setContentDescription("▶".equals(playLabel) ? "Putar" : "Jeda");
+                nowPlayButton.setContentDescription(canRetryCurrentVeloraRecording() ? "Coba putar lagi"
+                        : "▶".equals(playLabel) ? "Putar" : "Jeda");
             }
         }
     }
@@ -5920,10 +5939,16 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void bindPlaybackSeekBar(SeekBar seekBar) {
+        bindPlaybackSeekBar(seekBar, () -> true);
+    }
+
+    private void bindPlaybackSeekBar(SeekBar seekBar, java.util.function.BooleanSupplier canSeek) {
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
                 // Keyboard and accessibility progress changes don't produce touch callbacks.
-                if (fromUser && playbackScrub != view) seekPlaybackFraction(progress);
+                if (fromUser && playbackScrub != view && canSeek.getAsBoolean()) {
+                    seekPlaybackFraction(progress);
+                }
             }
 
             @Override public void onStartTrackingTouch(SeekBar view) {
@@ -5937,7 +5962,7 @@ public final class MainActivity extends ComponentActivity {
                 boolean seek = isPlaybackScrubbing(view);
                 playbackScrub = null;
                 playbackScrubItem = null;
-                if (seek) seekPlaybackFraction(view.getProgress());
+                if (seek && canSeek.getAsBoolean()) seekPlaybackFraction(view.getProgress());
             }
         });
         if (BuildConfig.VELORA_STANDALONE) {
@@ -7007,7 +7032,7 @@ public final class MainActivity extends ComponentActivity {
         Dialog dialog = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
         veloraLyricsScreen = dialog;
         dialog.setOnDismissListener(ignored -> {
-            if (veloraLyricsScreen == dialog) veloraLyricsScreen = null;
+            if (veloraLyricsScreen == dialog) clearVeloraLyricsScreenBinding();
         });
         showVeloraLyricsStatus(dialog, track, VeloraLyricsState.LOCAL_LOADING);
         try {
@@ -7081,10 +7106,12 @@ public final class MainActivity extends ComponentActivity {
                 VeloraLicensedLyrics.CREDIT, true, 0, "licensed-timed", 0L, cues), timeline);
     }
 
-    private boolean veloraManualLyricsPlaybackMatches(MusicTrack track) {
-        if (!isCurrentLyricsRecording(track) || controller == null) return false;
-        androidx.media3.common.MediaItem item = controller.getCurrentMediaItem();
-        return item != null && track.key().equals(item.mediaId);
+    private boolean veloraLyricsMediaItemMatches(MusicTrack track, MediaItem item) {
+        return isCurrentLyricsRecording(track) && item != null && track.key().equals(item.mediaId);
+    }
+
+    private boolean veloraLyricsPlaybackMatches(MusicTrack track) {
+        return controller != null && veloraLyricsMediaItemMatches(track, controller.getCurrentMediaItem());
     }
 
     private CharSequence veloraManualLyricWord(VeloraLyricTimeline.Line line, int wordIndex) {
@@ -7134,10 +7161,15 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void clearVeloraLyricsScreenBinding() {
+        veloraLyricsScreen = null;
+        veloraLyricsScreenTrack = null;
+        veloraLyricsScreenKey = "";
+    }
+
     private void closeVeloraLyricsScreen() {
         Dialog dialog = veloraLyricsScreen;
-        veloraLyricsScreen = null;
-        veloraLyricsScreenKey = "";
+        clearVeloraLyricsScreenBinding();
         if (dialog != null) dialog.dismiss();
     }
 
@@ -7166,8 +7198,7 @@ public final class MainActivity extends ComponentActivity {
             veloraLyricsScreen = dialog;
             dialog.setOnDismissListener(ignored -> {
                 if (veloraLyricsScreen != dialog) return;
-                veloraLyricsScreen = null;
-                veloraLyricsScreenKey = "";
+                clearVeloraLyricsScreenBinding();
                 cancelVeloraLyricsLookup();
             });
         }
@@ -7256,6 +7287,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showVeloraLyricsStatus(Dialog dialog, MusicTrack track, VeloraLyricsState state) {
         if (dialog == null) return;
+        if (veloraLyricsScreen == dialog) veloraLyricsScreenTrack = track;
         LinearLayout screen = column();
         screen.setBackgroundColor(BG);
         screen.setPadding(dp(20), dp(22), dp(20), dp(18));
@@ -8163,6 +8195,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void renderLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result, Dialog dialog,
                                     VeloraLyricTimeline manualTimeline) {
+        if (veloraLyricsScreen == dialog) veloraLyricsScreenTrack = track;
         List<LyricsSource.TimedLine> parsedLines = result.timedLines.isEmpty()
                 ? LyricsSource.parseSyncedLyrics(result.syncedLyrics)
                 : new ArrayList<>(result.timedLines);
@@ -8304,7 +8337,7 @@ public final class MainActivity extends ComponentActivity {
                 auxiliaryLyricViews.add(auxiliary);
                 if (lyricsTapToSeek) {
                     lyric.setOnClickListener(v -> {
-                        if (manualTimeline != null && !veloraManualLyricsPlaybackMatches(track)) return;
+                        if (BuildConfig.VELORA_STANDALONE && !veloraLyricsPlaybackMatches(track)) return;
                         if (line.timeMs != Long.MAX_VALUE && controller != null) {
                             seekCurrentPlayback(line.timeMs);
                         } else {
@@ -8355,7 +8388,8 @@ public final class MainActivity extends ComponentActivity {
         durationText.setGravity(Gravity.RIGHT);
         timeRow.addView(durationText);
         screen.addView(timeRow);
-        bindPlaybackSeekBar(lyricsSeek);
+        bindPlaybackSeekBar(lyricsSeek, () -> !BuildConfig.VELORA_STANDALONE
+                || veloraLyricsPlaybackMatches(track));
 
         LinearLayout controls = row();
         controls.setGravity(Gravity.CENTER);
@@ -8475,7 +8509,8 @@ public final class MainActivity extends ComponentActivity {
                     if (dialog.isShowing()) dialog.dismiss();
                     return;
                 }
-                if (currentTrack == null || !track.key().equals(currentTrack.key())) {
+                if (BuildConfig.VELORA_STANDALONE ? !veloraLyricsPlaybackMatches(track)
+                        : currentTrack == null || !track.key().equals(currentTrack.key())) {
                     dialog.dismiss();
                     return;
                 }
@@ -8497,7 +8532,7 @@ public final class MainActivity extends ComponentActivity {
                     elapsed.setText(elapsedLabel);
                 }
                 VeloraLyricTimeline.Cursor manualCursor = manualTimeline == null ? null
-                        : manualTimeline.cursorAt(veloraManualLyricsPlaybackMatches(track) ? position : -1L);
+                        : manualTimeline.cursorAt(position);
                 int active = manualCursor == null ? -1 : manualCursor.lineIndex;
                 if (manualCursor == null) {
                     long latestTime = -1L;
@@ -8617,10 +8652,7 @@ public final class MainActivity extends ComponentActivity {
             }
         };
         dialog.setOnDismissListener(ignored -> {
-            if (veloraLyricsScreen == dialog) {
-                veloraLyricsScreen = null;
-                veloraLyricsScreenKey = "";
-            }
+            if (veloraLyricsScreen == dialog) clearVeloraLyricsScreenBinding();
             main.removeCallbacks(syncLyrics);
             stopAiLyricsSession(aiLyricsSessionId);
         });
