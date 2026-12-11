@@ -6,10 +6,11 @@ const served=new Map([
 function json(data,status=200,headers={}){return Response.json(data,{status,headers:{...shared,"Cache-Control":"no-store",...headers}});}
 export default {scheduled(_event,env,ctx){ctx.waitUntil(drainTasks(env).catch(()=>console.warn("shiro_task_tick_deferred")));},async fetch(request,env,ctx){
  const url=new URL(request.url),path=url.pathname;
+ if(/^\/auth\/google\/(?:start|session|callback|logout)$/.test(path))return serveGoogle(request,env,url).catch(()=>json({ok:false,summary:"Masuk dengan Google belum dapat diproses."},503));
  const taskRoute=/^\/api\/tasks(?:\/([0-9a-f-]{36}))?$/.exec(path);
  if(taskRoute)return serveTasks(request,env,ctx,url,taskRoute[1]).catch(()=>json({ok:false,summary:"Penyimpanan tugas belum bisa diakses."},503));
  if(path==="/api/chat")return serveChat(request,env,url);
- if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),release:"alpha-chat-tasks-1"});
+ if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),release:"alpha-clean-2"});
  const task=path==="/api/check/github"?"github":path==="/api/check/cloudflare"?"cloudflare":null;
  if(task){
   if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"POST"});

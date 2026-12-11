@@ -1,26 +1,37 @@
 "use strict";
 const $=s=>document.querySelector(s);
-const modes=[...document.querySelectorAll("[data-mode]")],feed=$("#feed"),welcome=$("#welcome"),prompt=$("#prompt"),status=$("#status"),dialog=$("#connections");
+const modes=[...document.querySelectorAll("[data-mode]")],feed=$("#feed"),welcome=$("#welcome"),prompt=$("#prompt"),status=$("#status"),accountDialog=$("#account-dialog"),attachmentDialog=$("#attachment-dialog");
 const titles={github:"Cek GitHub",cloudflare:"Cek Cloudflare"};
-const historyKey="shiro-public-task-v1";
+const historyKey="shiro-public-task-v2";
+const knownJobKey="shiro-command-jobs-v2";
+function knownJobs(){try{const a=JSON.parse(localStorage.getItem(knownJobKey)||"[]");return Array.isArray(a)?a:[];}catch{return [];}}
+function rememberJob(id){try{localStorage.setItem(knownJobKey,JSON.stringify([...new Set([id,...knownJobs()])].slice(0,5)));}catch{}}
+
 let mode="chat", busy=false, chatActive=null, jobsActive=false;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
+let attached=null,googleStatus=null;
 function chatCaption(){return chatActive===null?"Memeriksa kesiapan obrolan…":chatActive?"Uji AI terbatas. Pesan dikirim ke Cloudflare.":"Model obrolan belum tersedia. Tugas bisa dipakai.";}
+function syncView(){
+ let present=false;
+ for(const el of feed.children){el.hidden=el.dataset.view!==mode;if(!el.hidden)present=true;}
+ feed.hidden=!present;welcome.hidden=present;
+ welcome.querySelector("h1").textContent=mode==="tasks"?"Apa yang mau dikerjakan?":"Mau mulai dari mana?";
+}
 function setMode(next){
  mode=next;
  for(const b of modes)b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
- $("#shortcuts").hidden=mode!=="tasks";
- prompt.placeholder=mode==="tasks"?"Contoh: cek GitHub":"Tanya Shiro…";
- status.textContent=mode==="tasks"?"Cek status tanpa mengubah proyek.":chatCaption();
+ prompt.placeholder=mode==="tasks"?"Minta Shiro mengerjakan sesuatu…":"Tanya Shiro…";
+ status.textContent="";
+ syncView();
 }
 function node(tag,value){const e=document.createElement(tag);e.textContent=value;return e;}
 function card(kind){
  welcome.hidden=true;feed.hidden=false;
- const root=node("article","");root.className="task";
+ const root=node("article","");root.className="task";root.dataset.view="tasks";
  const heading=node("h2",titles[kind]),list=node("ol",""),
  accepted=node("li","Permintaan diterima."),check=node("li","Menghubungi "+(kind==="github"?"GitHub":"website di Cloudflare")+"…"),record=node("li","Menunggu hasil dari sumber.");
- check.dataset.state=record.dataset.state="pending";list.append(accepted,check,record);root.append(heading,list);feed.append(root);
+ check.dataset.state=record.dataset.state="pending";list.append(accepted,check,record);root.append(heading,list);feed.append(root);syncView();
  return {root,check,record};
 }
 function finish(ui,result){
@@ -71,7 +82,9 @@ async function restoreJobs(){
  try{
   const r=await fetch("/api/tasks",{cache:"no-store"}),x=await r.json();
   if(!r.ok||!x.ok||!Array.isArray(x.tasks)||!x.tasks.length||mode!=="tasks")return;
+  const known=knownJobs();
   for(const t of [...x.tasks].reverse()){
+   if(!known.includes(t.id))continue;
    if(!Object.hasOwn(titles,t.kind)||visibleTasks.has(t.id))continue;
    const ui=card(t.kind);visibleTasks.set(t.id,ui);
    if(!showJob(t,ui))void pollJob(t.id,ui);
@@ -83,21 +96,21 @@ async function queue(kind,ui){
   const r=await fetch("/api/tasks",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind}),signal:AbortSignal.timeout(6500)});
   const x=await r.json();
   if(!r.ok||!x.ok||!x.task?.id)throw Error(typeof x.summary==="string"?x.summary:"Tugas belum diterima server.");
-  visibleTasks.set(x.task.id,ui);showJob(x.task,ui);void pollJob(x.task.id,ui);
-  try{localStorage.setItem("shiro-last-mode","tasks");}catch{}
+  rememberJob(x.task.id);visibleTasks.set(x.task.id,ui);showJob(x.task,ui);void pollJob(x.task.id,ui);
+  try{localStorage.setItem("shiro-clean-last-mode","tasks");}catch{}
   status.textContent="Diterima server. Kamu boleh tutup tab.";
  }catch(e){finish(ui,{ok:false,summary:String(e.message||"Tugas belum diterima.").slice(0,300)});}
  finally{
   busy=false;$("#send").disabled=$("#new").disabled=false;
-  for(const b of document.querySelectorAll("[data-task]"))b.disabled=false;
+
  }
 }
 async function run(kind){
  if(busy||!titles[kind])return;
  setMode("tasks");prompt.value="";
- if(dialog.open)dialog.close();
+
  busy=true;$("#send").disabled=$("#new").disabled=true;
- for(const b of document.querySelectorAll("[data-task]"))b.disabled=true;
+
  const ui=card(kind);status.textContent="Pemeriksaan berjalan…";
  if(jobsActive){await queue(kind,ui);return;}
  let result;
@@ -109,77 +122,115 @@ async function run(kind){
  finish(ui,result);
  try{sessionStorage.setItem(historyKey,JSON.stringify({kind,result}));}catch{}
  busy=false;$("#send").disabled=$("#new").disabled=false;
- for(const b of document.querySelectorAll("[data-task]"))b.disabled=false;
+
  status.textContent=result.ok?"Pemeriksaan selesai. Lihat buktinya di atas.":"Pemeriksaan belum berhasil.";
  ui.root.scrollIntoView({block:"nearest"});
 }
 for(const b of modes)b.addEventListener("click",()=>{
  if(busy)return;setMode(b.dataset.mode);
- try{localStorage.setItem("shiro-last-mode",mode);}catch{}
+ try{localStorage.setItem("shiro-clean-last-mode",mode);}catch{}
  if(mode==="tasks"&&jobsActive)void restoreJobs();
 });
-for(const b of document.querySelectorAll("[data-task]"))b.addEventListener("click",()=>run(b.dataset.task));
-for(const id of ["#plus","#tools"])$(id).addEventListener("click",()=>{if(!dialog.open)dialog.showModal();});
+function showAccount(){
+ const p=$("#account-message"),a=$("#google-start"),out=$("#sign-out");
+ a.hidden=googleStatus?.ready!==true||googleStatus.signedIn===true;out.hidden=googleStatus?.signedIn!==true;
+ p.textContent=googleStatus?.signedIn?"Kamu sudah masuk dengan Google.":googleStatus?.ready?"Masuk ke akun Shiro. Shiro tidak meminta akses Gmail atau Drive.":googleStatus?"Masuk dengan Google belum diaktifkan. Obrolan tetap bisa dipakai tanpa akun.":"Memeriksa status masuk…";
+}
+$("#account").addEventListener("click",()=>{showAccount();if(!accountDialog.open)accountDialog.showModal();});
+$("#sign-out").addEventListener("click",async()=>{
+ const p=$("#account-message");
+ try{const r=await fetch("/auth/google/logout",{method:"POST"});if(!r.ok)throw Error();googleStatus={...googleStatus,signedIn:false};showAccount();}
+ catch{p.textContent="Belum berhasil keluar. Coba lagi.";}
+});
+$("#plus").addEventListener("click",()=>{if(!busy&&!attachmentDialog.open)attachmentDialog.showModal();});
+$("#pick-file").addEventListener("click",()=>$("#file-picker").click());
+function setAttachment(next){
+ attached=next;$("#attachment-chip").hidden=!attached;$("#attachment-name").textContent=attached?.name||"";
+}
+$("#remove-attachment").addEventListener("click",()=>setAttachment(null));
+$("#file-picker").addEventListener("change",async event=>{
+ const input=event.currentTarget,file=input.files?.[0],error=$("#attachment-error");input.value="";if(!file)return;
+ try{
+  if(file.size>3600||!/[.](?:txt|md|csv|json|js|html|css|py|log)$/i.test(file.name))throw Error("Pilih file teks hingga 3.600 byte.");
+  const text=await file.text();
+  if(!text.trim()||/[\u0000-\u0008\u000e-\u001f]/.test(text))throw Error("File ini tidak berisi teks yang bisa dibaca.");
+  setAttachment({name:file.name.slice(0,120),text});error.hidden=true;attachmentDialog.close();prompt.focus();
+ }catch(e){error.textContent=e.message;error.hidden=false;}
+});
 $("#new").addEventListener("click",()=>{
- feed.replaceChildren();feed.hidden=true;welcome.hidden=false;prompt.value="";convo.length=0;
- try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-last-mode");}catch{}
+ feed.replaceChildren();feed.hidden=true;welcome.hidden=false;prompt.value="";convo.length=0;setAttachment(null);
+ try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
  visibleTasks.clear();
  setMode("chat");
 });
 function line(role,text){
  welcome.hidden=true;feed.hidden=false;
- const item=node("article","");item.className="chat-line";item.dataset.role=role;
- item.append(node("strong",role==="user"?"Kamu":"Shiro"),node("p",text));feed.append(item);
+ const item=node("article","");item.className="chat-line";item.dataset.role=role;item.dataset.view=mode;
+ item.append(node("strong",role==="user"?"Kamu":mode==="tasks"?"Shiro · Draf tugas":"Shiro"),node("p",text));feed.append(item);syncView();
  item.scrollIntoView({block:"nearest"});return item;
 }
-function modelHistory(){
- const h=convo.slice(-6);
- while(h.length&&new TextEncoder().encode(h.map(t=>t.content).join("")+prompt.value.trim()).byteLength>4800)h.splice(0,2);
+function modelHistory(extra){
+ const h=convo.filter(x=>x.view===mode).slice(-6).map(({role,content})=>({role,content}));
+ while(h.length&&new TextEncoder().encode(h.map(t=>t.content).join("")+prompt.value.trim()+extra).byteLength>4800)h.splice(0,2);
  return h;
 }
 async function talk(value){
  if(busy)return;
- if(!chatActive){status.textContent=chatCaption();return;}
- const history=modelHistory();
+ if(!chatActive){line("assistant","Model belum bisa menjawab saat ini. Coba lagi sebentar.");return;}
+ const payloadAttachment=attached;
+ const history=modelHistory(payloadAttachment?.text||"");
  busy=true;$("#send").disabled=$("#new").disabled=true;
- for(const b of document.querySelectorAll("[data-task]"))b.disabled=true;
- prompt.value="";line("user",value);
+
+ prompt.value="";line("user",value+(payloadAttachment?"\nLampiran: "+payloadAttachment.name:""));
  const pending=line("assistant","Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
  status.textContent="Menunggu model Cloudflare…";
  try{
-  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history}),signal:AbortSignal.timeout(33000)});
+  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:payloadAttachment?.text,mode}),signal:AbortSignal.timeout(33000)});
   const x=await r.json();
   if(!r.ok||x.ok!==true||typeof x.answer!=="string"||!x.answer.trim()){
    pending.querySelector("p").textContent=typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.";
    prompt.value=value;
   }else{
    pending.querySelector("p").textContent=x.answer;
+   const actions=node("div","");actions.className="reply-actions";pending.append(actions);
+   const save=node("button","Unduh jawaban");save.className="copy-reply";save.type="button";
+   save.addEventListener("click",()=>downloadReply(value,x.answer));actions.append(save);
+   setAttachment(null);
    if(navigator.clipboard){
     const copy=node("button","Salin jawaban");copy.type="button";copy.className="copy-reply";
     copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(x.answer);copy.textContent="Disalin";}catch{copy.textContent="Tidak bisa menyalin";}});
-    pending.append(copy);
+    actions.prepend(copy);
    }
-   convo.push({role:"user",content:value},{role:"assistant",content:x.answer.slice(0,1600)});
-   if(convo.length>6)convo.splice(0,convo.length-6);
+   convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
+   if(convo.length>12)convo.splice(0,convo.length-12);
   }
  }catch{pending.querySelector("p").textContent="Koneksi terputus. Pesan belum mendapat jawaban.";prompt.value=value;}
  finally{
   pending.removeAttribute("aria-busy");busy=false;$("#send").disabled=$("#new").disabled=false;
-  for(const b of document.querySelectorAll("[data-task]"))b.disabled=false;
+
   status.textContent=chatCaption();pending.scrollIntoView({block:"nearest"});
  }
 }
+function downloadReply(request,answer){
+ const ext=request.match(/\.(html|css|js|py|json|csv|md|txt)\b/i)?.[1]?.toLowerCase()||"txt";
+ const aliases={js:["js","javascript"],py:["py","python"],md:["md","markdown"],html:["html"],css:["css"],json:["json"],csv:["csv"],txt:["txt","text"]};
+ const fence=answer.match(/^\s*```([a-z]*)\s*\n([\s\S]*?)\n```\s*$/i);
+ const compatible=fence&&(!fence[1]||aliases[ext].includes(fence[1].toLowerCase()));
+ const suffix=compatible?ext:"txt", contents=compatible?fence[2]+"\n":answer+"\n";
+ const url=URL.createObjectURL(new Blob([contents],{type:"text/plain;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="shiro-jawaban."+suffix;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+fetch("/auth/google/session",{cache:"no-store"}).then(r=>r.json()).then(x=>{googleStatus=x;showAccount();}).catch(()=>{googleStatus={ready:false};showAccount();});
 fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(x=>{chatActive=x.chat===true;jobsActive=x.backgroundTasks===true;
- if(jobsActive){try{if(localStorage.getItem("shiro-last-mode")==="tasks"){setMode("tasks");void restoreJobs();}}catch{}}
+ if(jobsActive){try{if(localStorage.getItem("shiro-clean-last-mode")==="tasks"){setMode("tasks");void restoreJobs();}}catch{}}
  if(mode==="chat"&&!busy)status.textContent=chatCaption();}).catch(()=>{chatActive=false;if(mode==="chat"&&!busy)status.textContent=chatCaption();});
 $("#compose").addEventListener("submit",e=>{
  e.preventDefault();
  const text=prompt.value.trim();if(!text||busy)return;
  const value=text.toLowerCase();
- if(/^(?:cek|periksa|lihat|uji) (?:status )?github[.!]?$/.test(value)){run("github");return;}
- if(/^(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
- if(mode==="chat"){void talk(text);return;}
- status.textContent="Yang tersedia sekarang: cek GitHub atau cek Cloudflare.";
+ if(!attached&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:(?:status|workflow) )?github[.!]?$/.test(value)){run("github");return;}
+ if(!attached&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
+ void talk(text);
 });
 try{
  const saved=JSON.parse(sessionStorage.getItem(historyKey)||"null");

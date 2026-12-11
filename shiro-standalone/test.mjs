@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {checkShiroTask} from "./checks.mjs";
-import worker from "./worker.mjs";
+import worker,{serveGoogle} from "./worker.mjs";
 const base="https://shiro-aryanzz.aryanz.workers.dev";
 const env={},ctx={waitUntil(){}};
 const pos=path=>new Request(base+path,{method:"POST",headers:{Origin:base}});
@@ -54,7 +54,7 @@ assert.equal(reply.status,200);
 assert.equal((await reply.json()).answer,"Halo, ini fixture model.");
 assert.equal(fakeModelCalls.length,1);
 assert.deepEqual(fakeModelCalls[0][1].messages.map(x=>x.role),["system","user","assistant","user"]);
-assert.equal(fakeModelCalls[0][1].max_tokens,300);assert.equal(fakeModelCalls[0][1].tools,undefined);
+assert.equal(fakeModelCalls[0][1].max_tokens,350);assert.equal(fakeModelCalls[0][1].tools,undefined);
 chatBindings.SHIRO_TASK_DB.prepare=()=>({bind:()=>({first:async()=>null})});
 assert.equal((await sendChat({message:"jangan melebihi kuota"})).status,429);
 assert.equal(fakeModelCalls.length,1);
@@ -69,3 +69,30 @@ const invalid=await req(new Request(taskURL+"/11111111-1111-4111-8111-1111111111
 assert.equal(invalid.status,404);
 assert.deepEqual(await (await req(new Request(taskURL),fakeTaskBindings)).json(),{ok:true,tasks:[]});
 console.log("Task API guard tests passed; exact scope, origin, signed browser isolation.");
+const conf={SHIRO_GOOGLE_CLIENT_ID:"fixture-id.apps.googleusercontent.com",SHIRO_GOOGLE_CLIENT_SECRET:"fixture-not-live-secret",SHIRO_TASK_SESSION_KEY:"fixture-only-42".repeat(5)};
+assert.deepEqual(await (await req(new Request(base+"/auth/google/session"))).json(),{ok:true,ready:false,signedIn:false});
+assert.equal((await req(new Request(base+"/auth/google/start"))).status,503);
+const start=await req(new Request(base+"/auth/google/start"),conf);
+assert.equal(start.status,303);
+const google=new URL(start.headers.get("Location")),state=google.searchParams.get("state"),nonce=google.searchParams.get("nonce"),cookie=start.headers.get("Set-Cookie").split(";")[0];
+assert.equal(google.origin,"https://accounts.google.com");assert.equal(google.searchParams.get("code_challenge_method"),"S256");assert.equal(google.searchParams.get("scope"),"openid");
+assert.equal(google.searchParams.get("redirect_uri"),base+"/auth/google/callback");
+const forged=new Request(base+"/auth/google/callback?code=sample&state=wrong",{headers:{Cookie:cookie}});
+assert.equal((await req(forged,conf)).headers.get("Location"),"/?signin=failed");
+const kp=await crypto.subtle.generateKey({name:"RSASSA-PKCS1-v1_5",modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:"SHA-256"},true,["sign","verify"]);
+const pub=await crypto.subtle.exportKey("jwk",kp.publicKey);Object.assign(pub,{kid:"test-key",alg:"RS256",use:"sig"});
+const enc=s=>Buffer.from(JSON.stringify(s)).toString("base64url");
+const now=Math.floor(Date.now()/1000);
+const body=enc({alg:"RS256",kid:"test-key"})+"."+enc({iss:"https://accounts.google.com",aud:conf.SHIRO_GOOGLE_CLIENT_ID,sub:"1234567890123456",nonce,iat:now,exp:now+600});
+const sig=Buffer.from(await crypto.subtle.sign("RSASSA-PKCS1-v1_5",kp.privateKey,Buffer.from(body))).toString("base64url");
+const cb=new Request(base+"/auth/google/callback?code=fixture&state="+state,{headers:{Cookie:cookie}});
+const filter=async(u,o)=>{
+ if(u==="https://oauth2.googleapis.com/token"){assert.ok(o.body.get("code_verifier").length>=43);return Response.json({id_token:body+"."+sig});}
+ assert.equal(u,"https://www.googleapis.com/oauth2/v3/certs");return Response.json({keys:[pub]});
+};
+const signed=await serveGoogle(cb,conf,new URL(cb.url),filter);
+assert.equal(signed.headers.get("Location"),"/");
+const own=signed.headers.getSetCookie().find(s=>s.startsWith("__Host-shiro-google=")).split(";")[0];
+assert.deepEqual(await (await req(new Request(base+"/auth/google/session",{headers:{Cookie:own}}),conf)).json(),{ok:true,ready:true,signedIn:true});
+assert.equal((await req(new Request(base+"/auth/google/session",{headers:{Cookie:own.slice(0,-9)+"Invalid00"}}),conf).then(r=>r.json())).signedIn,false);
+console.log("Mock OIDC: PKCE/nonce, bogus state rejected and signed session verified; live credentials not required.");

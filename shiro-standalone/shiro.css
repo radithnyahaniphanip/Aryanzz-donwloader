@@ -14,3 +14,14 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 @media(max-height:610px){main{height:calc(100dvh - 54px)}}
 
 .copy-reply{margin-top:10px;font-size:.86rem;background:#ffffff0a;border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;white-space:nowrap;clip-path:inset(50%);padding:0;margin:-1px}
+.dock{padding-bottom:max(6px,env(safe-area-inset-bottom))}
+.attachment-chip{display:flex;align-items:center;width:max-content;max-width:100%;gap:10px;margin:0 0 7px 8px;padding:2px 8px 2px 12px;border:1px solid var(--line);border-radius:24px;background:#1d2439;font-size:.9rem}
+.attachment-chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.attachment-chip button{padding:0;width:36px;height:36px;background:transparent;border:0;border-radius:50%;flex:none;font-size:1.15rem}
+.account-action{display:inline-block;min-height:44px;padding:10px 14px;border-radius:12px;background:#c1ccff;color:#171b39;text-decoration:none;border:0}
+.reply-actions{display:flex;gap:8px;flex-wrap:wrap}
+
+#status.sr-only{min-height:0;margin:0}
