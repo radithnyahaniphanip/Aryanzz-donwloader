@@ -115,3 +115,20 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 .reply-face[data-reply-expression="speaking"] .mouth-open{transform-origin:60px 70px;animation:shiro-speaking .44s ease-in-out infinite alternate}
 #code-preview{width:min(720px,calc(100% - 24px))}
 #code-frame{display:block;background:white;border:1px solid var(--line);border-radius:12px;width:100%;height:min(53dvh,460px)}
+
+.attachment-options button{display:flex;align-items:center;gap:8px}
+.attachment-options svg,.attachment-label svg,.sent-attachment-label svg{width:17px;height:17px;flex:none;color:#b7c7ff}
+.attachment-icon svg{width:24px;height:24px}
+.attachment-label{gap:5px}
+#attachment-note.sr-only{min-height:0;margin:0}
+.sent-attachment-strip{display:flex;gap:8px;overflow:auto;margin-top:9px;padding-bottom:3px}
+.sent-attachment-tile{flex:0 0 150px;min-width:0;background:#171e34;border:1px solid var(--line);border-radius:11px;overflow:hidden}
+.sent-attachment-tile[data-kind=text]{flex-basis:135px}
+.sent-attachment-tile :is(video,img){display:block;width:100%;aspect-ratio:16/9;object-fit:contain;background:#080c16}
+.sent-attachment-label{display:flex;align-items:center;gap:7px;min-height:34px;padding:4px 8px;font-size:.79rem}
+.sent-attachment-label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+.animation-card{display:grid;gap:.55rem;margin-top:9px}
+.animation-card canvas,.chat-line canvas[data-animation-canvas],.chat-line canvas{display:block;width:100%;height:auto;border-radius:12px;background:#10152a}
+.chat-line section:has(canvas){display:grid;gap:8px;margin-top:8px}
+.chat-line section:has(canvas) button,.chat-line section:has(canvas) a{color:#eaeaff;background:#ffffff0c;border:1px solid var(--line);border-radius:9px;padding:7px 10px;font:inherit}

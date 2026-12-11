@@ -11,7 +11,8 @@ function rememberJob(id){try{localStorage.setItem(knownJobKey,JSON.stringify([..
 let mode="chat", busy=false, chatActive=null, jobsActive=false;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
-let accountStatus=null;
+let accountStatus=null,animationMode=false;
+const animationViews=new WeakMap();
 const attachedCount=()=>window.ShiroAttachments?.count()||0;
 const archiveKey="shiro-local-threads-v1", prefKey="shiro-local-save-v1";
 const activeThread={chat:null,tasks:null};
@@ -35,13 +36,13 @@ function archive(view){
  const all=[row,...listArchive().filter(r=>r.id!==row.id)].slice(0,6);
  try{localStorage.setItem(archiveKey,JSON.stringify(all));return true;}catch{return false;}
 }
-function saveTurn(view,user,answer){
- activePairs[view].push({user,answer});
+function saveTurn(view,user,answer,attachments){
+ activePairs[view].push({user,answer,attachments:window.ShiroAttachments.metadata(attachments||[])});
  if(activePairs[view].length>8)activePairs[view].shift();
  if(!archive(view))status.textContent="Riwayat tidak bisa disimpan di browser ini.";
 }
 function resetDraft(view){
- for(const el of feed.querySelectorAll(".chat-line"))if(el.dataset.view===view)el.remove();
+ for(const el of feed.querySelectorAll(".chat-line"))if(el.dataset.view===view){window.ShiroAttachments?.releaseSent(el);animationViews.get(el)?.destroy();el.remove();}
  for(let i=convo.length-1;i>=0;i--)if(convo[i].view===view)convo.splice(i,1);
  activeThread[view]=null;activePairs[view]=[];
 }
@@ -50,7 +51,7 @@ function openHistory(row,focus=true){
  resetDraft(row.view);setMode(row.view);
  activeThread[row.view]=row.id;activePairs[row.view]=row.turns.slice();
  for(const pair of row.turns){
-  line("user",pair.user);
+  const restored=line("user",pair.user);if(Array.isArray(pair.attachments))window.ShiroAttachments?.mountSent(restored,pair.attachments);
   const answer=line("assistant",pair.answer);appendReplyActions(answer,pair.user,pair.answer);
   convo.push({role:"user",content:pair.user,view:row.view},{role:"assistant",content:pair.answer.slice(0,1600),view:row.view});
  }
@@ -227,7 +228,7 @@ $("#sign-out").addEventListener("click",async()=>{
 });
 $("#plus").addEventListener("click",()=>{if(!busy&&!attachmentDialog.open)attachmentDialog.showModal();});
 $("#new").addEventListener("click",()=>{
- resetDraft(mode);syncView();prompt.value="";window.ShiroAttachments?.clear();window.ShiroAvatar?.stop();avatar("idle");
+ resetDraft(mode);syncView();animationMode=false;prompt.value="";window.ShiroAttachments?.clear();window.ShiroAvatar?.stop();avatar("idle");
  try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
  setMode(mode);
 });
@@ -256,12 +257,12 @@ function modelHistory(extra){
 async function talk(value){
  if(busy)return;
  if(!chatActive){line("assistant","Model belum bisa menjawab saat ini. Coba lagi sebentar.");avatar("error",3000);return;}
- const selected=window.ShiroAttachments?.names()||[];
+ const selected=window.ShiroAttachments?.snapshot()||[];
  let prepared={};
  const draft=prompt.value;
  busy=true;$("#send").disabled=$("#new").disabled=true;
 
- prompt.value="";line("user",value+(selected.length?"\n"+selected.length+" lampiran":""));
+ prompt.value="";const sent=line("user",value);if(selected.length)window.ShiroAttachments?.mountSent(sent,selected);
  const pending=line("assistant",selected.length?"Sedang menyiapkan lampiran…":"Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
  const replyFace=pending.querySelector(".reply-face");if(replyFace)replyFace.dataset.replyExpression="working";
  status.textContent="Menunggu model Cloudflare…";
@@ -283,7 +284,7 @@ async function talk(value){
    if(x.truncated){const note=node("p","Jawaban ini belum lengkap. Minta Shiro melanjutkan.");note.className="reply-notice";pending.append(note);}
    appendReplyActions(pending,x.truncated?"":value,x.answer,true);
    window.ShiroAttachments?.clear();
-   saveTurn(mode,value,x.answer);
+   saveTurn(mode,value,x.answer,selected);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
    if(convo.length>12)convo.splice(0,convo.length-12);
   }
@@ -305,9 +306,9 @@ function appendReplyActions(target,user,answer,latest=false){
  save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer,target.querySelector(".reply-face"),latest);
 }
 function downloadReply(request,answer){
- const ext=request.match(/\.(html|css|js|py|json|csv|md|txt)\b/i)?.[1]?.toLowerCase()||"txt";
- const aliases={js:["js","javascript"],py:["py","python"],md:["md","markdown"],html:["html"],css:["css"],json:["json"],csv:["csv"],txt:["txt","text"]};
- const fence=answer.match(/^\s*```([a-z]*)\s*\n([\s\S]*?)\n```\s*$/i);
+ const ext=request.match(/\.(html|css|js|ts|tsx|jsx|py|json|csv|md|txt|lua|luau|sh|c|cpp|h|java|kt|swift|go|rs|sql|ya?ml|xml|toml|ino|ps1)\b/i)?.[1]?.toLowerCase()||"txt";
+ const aliases={js:["js","javascript"],ts:["ts","typescript"],tsx:["tsx","typescript"],jsx:["jsx","javascript"],lua:["lua","luau"],luau:["lua","luau"],sh:["sh","bash","shell"],c:["c"],cpp:["cpp","c++"],h:["c","cpp","h"],java:["java"],kt:["kt","kotlin"],swift:["swift"],go:["go","golang"],rs:["rs","rust"],sql:["sql"],yaml:["yaml","yml"],yml:["yaml","yml"],xml:["xml"],toml:["toml"],ino:["ino","cpp","arduino","c++"],ps1:["powershell","ps1"],py:["py","python"],md:["md","markdown"],html:["html"],css:["css"],json:["json"],csv:["csv"],txt:["txt","text"]};
+ const fence=answer.match(/^\s*```([a-z0-9_+#.()-]*)\s*\n([\s\S]*?)\n```\s*$/i);
  const compatible=fence&&(!fence[1]||aliases[ext].includes(fence[1].toLowerCase()));
  const suffix=compatible?ext:"txt", contents=compatible?fence[2]+"\n":answer+"\n";
  const url=URL.createObjectURL(new Blob([contents],{type:"text/plain;charset=utf-8"}));
@@ -321,11 +322,43 @@ fetch("/auth/session",{cache:"no-store"}).then(async r=>{
 fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(x=>{chatActive=x.chat===true;jobsActive=x.backgroundTasks===true;
  if(jobsActive){try{if(localStorage.getItem("shiro-clean-last-mode")==="tasks"){setMode("tasks");void restoreJobs();}}catch{}}
  if(mode==="chat"&&!busy)status.textContent=chatCaption();}).catch(()=>{chatActive=false;if(mode==="chat"&&!busy)status.textContent=chatCaption();});
+$("#start-animation").addEventListener("click",()=>{
+ if(busy)return;animationMode=true;if(attachmentDialog.open)attachmentDialog.close();
+ prompt.placeholder="Animasi orbit, bola, atau hujan…";prompt.focus();
+});
+function animationRequest(text){
+ return /^(?:\s*(?:tolong|coba|mau|aku mau)\s+)*(?:buat(?:kan)?|bikin(?:in)?|hasil(?:kan)?|generate|render)\b[^\n]{0,45}\b(?:animasi|animation|video)\b/i.test(text);
+}
+async function runAnimation(value){
+ if(busy)return;
+ animationMode=false;setMode(mode);
+ if(!window.ShiroAnimation){line("assistant","Pemutar animasi belum bisa dimuat.");return;}
+ if(attachedCount()){line("assistant","Untuk animasi ini, ketik deskripsi tanpa lampiran. Video yang dilampirkan belum bisa diubah jadi animasi baru.");return;}
+ busy=true;$("#send").disabled=$("#new").disabled=true;prompt.value="";
+ line("user",value);
+ const reply=line("assistant","Sebentar, aku siapkan adegannya…"),face=reply.querySelector(".reply-face");
+ if(face)face.dataset.replyExpression="working";avatar("working");
+ try{
+  const r=await fetch("/api/animation/plan",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value}),signal:AbortSignal.timeout(22000)});
+  const x=await r.json();
+  if(!r.ok||!x.ok){paintReply(reply.querySelector(".reply-body"),x.summary||"Animasi belum bisa dibuat.");if(face)face.dataset.replyExpression="error";avatar("error",2700);return;}
+  const plan=window.ShiroAnimation.validate(x.plan);
+  if(!plan)throw Error("Rencana animasi tidak valid.");
+  const label={orbit:"Orbit planet",ball:"Bola memantul",rain:"Hujan"}[plan.theme];
+  paintReply(reply.querySelector(".reply-body"),label+" · "+plan.seconds+" detik");
+  const mounted=window.ShiroAnimation.mount(reply,plan);if(!mounted)throw Error("Browser belum bisa menampilkan animasi.");
+  animationViews.set(reply,mounted);if(face)face.dataset.replyExpression="success";avatar("success",2700);
+ }catch{
+  paintReply(reply.querySelector(".reply-body"),"Animasi belum bisa disiapkan. Coba lagi sebentar.");
+  if(face)face.dataset.replyExpression="error";avatar("error",2700);
+ }finally{busy=false;$("#send").disabled=$("#new").disabled=false;reply.scrollIntoView({block:"nearest"});}
+}
 $("#compose").addEventListener("submit",e=>{
  e.preventDefault();
  if(busy)return;
  const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
  const value=text.toLowerCase();
+ if(animationMode||(!attachedCount()&&animationRequest(text))){void runAnimation(text);return;}
  if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:(?:status|workflow) )?github[.!]?$/.test(value)){run("github");return;}
  if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
  void talk(text);

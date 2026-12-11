@@ -1,11 +1,11 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b11"><title>Shiro Aryanzz</title><link rel="stylesheet" href="/shiro.css?v=coding-2"><script src="/avatar.js?v=coding-2" defer></script><script src="/reply-format.js?v=coding-2" defer></script><script src="/attachments.js?v=coding-2" defer></script><script src="/code-preview.js?v=coding-2" defer></script><script src="/shiro.js?v=coding-2" defer></script></head>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b11"><title>Shiro Aryanzz</title><link rel="stylesheet" href="/shiro.css?v=motion-1"><script src="/avatar.js?v=motion-1" defer></script><script src="/reply-format.js?v=motion-1" defer></script><script src="/attachments.js?v=motion-1" defer></script><script src="/code-preview.js?v=motion-1" defer></script><script src="/animation.js?v=motion-1" defer></script><script src="/shiro.js?v=motion-1" defer></script></head>
 <body><header><div class="wordmark"><button type="button" class="avatar-launch avatar-small" data-open-avatar aria-label="Karakter Shiro" title="Karakter Shiro"><span data-shiro-character="active" aria-hidden="true"></span></button><span>Shiro <small>Aryanzz</small></span></div><div class="top-actions"><button id="history" type="button" title="Riwayat" aria-label="Riwayat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6m2-3v4l3 2"/></svg></button><button id="new" type="button" title="Mulai baru" aria-label="Mulai baru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg></button><button id="account" type="button" aria-label="Akun dan login" title="Akun dan login"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button></div></header>
 <main><section class="welcome" id="welcome"><button class="avatar-launch avatar-hero" type="button" data-open-avatar aria-label="Pilih avatar Shiro"><span data-shiro-character="active" aria-hidden="true"></span></button><h1>Mau mulai dari mana?</h1></section>
 <section id="feed" class="feed" aria-label="Hasil tugas" aria-live="polite" hidden></section>
 <section class="dock" aria-label="Panel Shiro">
 <div class="modes" role="group" aria-label="Mode Shiro"><button type="button" data-mode="chat" aria-pressed="true">Obrolan</button><button type="button" data-mode="tasks" aria-pressed="false">Tugas</button></div>
 <div id="attachment-tray" class="attachment-tray" aria-label="Lampiran terpilih" hidden></div>
-<p id="attachment-note" class="attachment-note" aria-live="polite" hidden></p>
+<p id="attachment-note" class="sr-only" aria-live="polite" hidden></p>
 <input id="text-files" type="file" accept=".txt,.md,.csv,.json,.js,.html,.css,.py,.log" multiple data-shiro-file-input hidden>
 <input id="photo-files" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" multiple data-shiro-file-input hidden>
 <input id="video-files" type="file" accept=".mp4,.webm,.mov,.m4v,video/mp4,video/webm,video/quicktime" multiple data-shiro-file-input hidden>
@@ -20,11 +20,12 @@
 <a id="github-start" class="account-action" href="/auth/github/start" hidden>Masuk dengan GitHub</a><button id="github-pending" type="button" disabled hidden>GitHub · Belum aktif</button>
 </div><button id="sign-out" type="button" class="account-action" hidden>Keluar</button></dialog>
 <dialog id="attachment-dialog" aria-labelledby="attachment-title"><div class="sheet-title"><h2 id="attachment-title">Lampiran</h2><form method="dialog"><button type="submit" aria-label="Tutup lampiran">×</button></form></div><div class="attachment-options">
-<button type="button" data-file-control="camera-file"><strong>Kamera</strong></button>
-<button type="button" data-file-control="photo-files"><strong>Gambar</strong></button>
-<button type="button" data-file-control="video-files"><strong>Video</strong></button>
-<button type="button" data-file-control="text-files"><strong>File</strong></button>
-</div><p>Hingga 10 foto atau file teks, dan 10 video. Diproses setelah menekan Kirim.</p><p id="attachment-error" role="status" hidden></p></dialog>
+<button type="button" data-file-control="camera-file" data-attachment-kind="camera"><strong>Kamera</strong></button>
+<button type="button" data-file-control="photo-files" data-attachment-kind="photo"><strong>Gambar</strong></button>
+<button type="button" data-file-control="video-files" data-attachment-kind="video"><strong>Video</strong></button>
+<button type="button" data-file-control="text-files" data-attachment-kind="text"><strong>File</strong></button>
+<button type="button" id="start-animation" data-attachment-kind="motion"><strong>Buat animasi</strong></button>
+</div><p class="sr-only">Hingga 10 foto/file dan 10 video. Video dianalisis dari cuplikan gambar, tanpa audio.</p><p id="attachment-error" role="status" hidden></p></dialog>
 <dialog id="history-dialog" aria-labelledby="history-title"><div class="sheet-title"><h2 id="history-title">Riwayat</h2><form method="dialog"><button type="submit" aria-label="Tutup riwayat">×</button></form></div>
 <label class="history-toggle" for="history-local"><input id="history-local" type="checkbox"> Simpan di perangkat ini</label>
 <p id="history-description">Obrolan dan draf disimpan di browser ini saja. Saat kamu lanjut mengobrol, pesan terbaru dipakai sebagai konteks AI.</p>

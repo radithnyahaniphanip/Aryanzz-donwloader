@@ -14,9 +14,53 @@ function kindOf(f){
  if(textOK.test(f.name)&&(!f.type||/^(?:text\/|application\/(?:json|javascript|octet-stream))/.test(f.type)))return "text";
  return null;
 }
+const iconPaths={
+ camera:["M5 7h3l2-2h4l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z","M15 13.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"],
+ photo:["M4 5h16v14H4z","m5 16 4-4 3 3 2-2 4 4","M16 9h.1"],
+ video:["M3 6h14v12H3z","m17 10 4-3v10l-4-3Z"],
+ text:["M6 3h8l4 4v14H6z","M14 3v5h4M9 12h6m-6 4h6"],
+ motion:["m12 2 2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3Z"]
+};
+function icon(kind){
+ const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg");
+ for(const [k,v] of Object.entries({viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":"1.6","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true",focusable:"false"}))svg.setAttribute(k,v);
+ for(const d of iconPaths[kind]||iconPaths.text){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);svg.append(p);}
+ return svg;
+}
+for(const button of dialog.querySelectorAll("[data-attachment-kind]"))button.prepend(icon(button.dataset.attachmentKind));
 const el=(tag,name)=>{const e=document.createElement(tag);if(name)e.textContent=name;return e;};
 function count(){return entries.length;}
 function names(){return entries.map(e=>e.name);}
+const validKind=x=>x==="text"||x==="photo"||x==="video";
+function snapshot(){return entries.map(({kind,name,file})=>({kind,name,file}));}
+function metadata(files){return files.slice(0,20).filter(x=>validKind(x?.kind)&&typeof x.name==="string").map(x=>({kind:x.kind,name:x.name.slice(0,110)}));}
+const sentURLBatches=[];
+function releaseSent(host){
+ const i=sentURLBatches.findIndex(x=>x.host===host);if(i<0)return;
+ const b=sentURLBatches.splice(i,1)[0];
+ for(const v of b.host.querySelectorAll("video"))v.pause();
+ for(const {url,element} of b.urls){URL.revokeObjectURL(url);element.remove();}
+}
+function mountSent(host,files){
+ const records=metadata(files);if(!records.length)return;
+ const strip=el("div");strip.className="sent-attachment-strip";strip.setAttribute("aria-label","Lampiran dalam pesan");
+ const urls=[];
+ records.forEach((entry,i)=>{
+  const tile=el("article");tile.className="sent-attachment-tile";tile.dataset.kind=entry.kind;
+  const f=files[i].file;
+  if(f&&entry.kind!=="text"){
+   const url=URL.createObjectURL(f),element=el(entry.kind==="video"?"video":"img");
+   element.src=url;
+   if(entry.kind==="video"){element.controls=true;element.preload="metadata";element.playsInline=true;element.setAttribute("aria-label","Putar "+entry.name);}
+   else{element.alt=entry.name;element.loading="lazy";}
+   tile.append(element);urls.push({url,element});
+  }
+  const label=el("div");label.className="sent-attachment-label";label.append(icon(entry.kind),el("span",entry.name));tile.append(label);strip.append(tile);
+ });
+ host.append(strip);
+ if(urls.length){sentURLBatches.push({host,urls});while(sentURLBatches.length>4)releaseSent(sentURLBatches[0].host);}
+}
+
 function refreshNote(){
  const v=entries.filter(e=>e.kind==="video").length;
  const f=entries.length-v;
@@ -35,9 +79,9 @@ function render(entry){
  }else if(entry.kind==="photo"){
   const im=el("img");im.src=entry.url;im.alt="Pratinjau "+entry.name;tile.append(im);
  }else{
-  const icon=el("div","▤");icon.className="attachment-icon";icon.setAttribute("aria-hidden","true");tile.append(icon);
+  const holder=el("div");holder.className="attachment-icon";holder.setAttribute("aria-hidden","true");holder.append(icon("text"));tile.append(holder);
  }
- const bottom=el("div");bottom.className="attachment-label";const name=el("span",entry.name);name.title=entry.name;
+ const bottom=el("div");bottom.className="attachment-label";bottom.prepend(icon(entry.kind));const name=el("span",entry.name);name.title=entry.name;
  const close=el("button","×");close.type="button";close.setAttribute("aria-label","Lepas "+entry.name);close.addEventListener("click",()=>remove(entry));bottom.append(name,close);tile.append(bottom);entry.node=tile;tray.append(tile);
 }
 function selectFiles(files){
@@ -147,5 +191,5 @@ async function prepare(){
   return {attachment:attachment||undefined,image,hasVideo:vi>0};
  }finally{preparation=false;}
 }
-window.ShiroAttachments={count,names,prepare,clear};
+window.ShiroAttachments={count,names,prepare,clear,snapshot,metadata,mountSent,releaseSent};
 })();

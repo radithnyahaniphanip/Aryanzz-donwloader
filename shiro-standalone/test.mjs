@@ -163,3 +163,14 @@ const inspect=(await (await mcp("tools/call",{name:"inspect_markup",arguments:{h
 assert.deepEqual(JSON.parse(inspect.content[0].text),{headings:1,links:0,scripts:1,execution:false});
 assert.equal((await (await mcp("tools/call",{name:"shell",arguments:{command:"not available"}})).json()).error.code,-32602);
 console.log("MCP compatibility smoke: initialization, two allowlisted read-only tools, foreign origin denied, shell unavailable.");
+let planCalls=0;
+chatBindings.SHIRO_AI.run=async()=>{
+ planCalls++;return {choices:[{message:{content:'{"theme":"rain","palette":"sea","seconds":5}'}}]};
+};
+const makeAnimation=message=>req(new Request(base+"/api/animation/plan",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({message})}),chatBindings);
+const planRes=await makeAnimation("Buat animasi hujan ungu 3 detik.");
+assert.equal(planRes.status,200);assert.deepEqual(await planRes.json(),{ok:true,plan:{theme:"rain",palette:"violet",seconds:3}});
+assert.equal((await makeAnimation("Buat video kucing naik pesawat.")).status,422);
+assert.equal((await makeAnimation("Buat animasi bola 90 detik.")).status,422);
+assert.equal(planCalls,1);
+console.log("Animation router validates fixed scene and clipping scope; unsupported requests do not call provider.");

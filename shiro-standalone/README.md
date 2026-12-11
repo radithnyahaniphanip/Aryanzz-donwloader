@@ -22,3 +22,5 @@ Programming preview: supported assistant HTML blocks have a local sanitized stat
 MCP preview: POST /mcp speaks stateless Streamable HTTP with 2025-11-25 and 2025-03-26 negotiation, a fixed read-only capability tool and simple markup count tool. It is a server for external clients, not an existing Roblox/Termux/ESP connection. Browser origins other than Shiro are rejected. It never executes commands, sends credentials, or accesses repositories, local devices or external URLs.
 
 Reply avatars are independent. Auto-read is opt-in, uses a browser-reported local voice where available, and does not replay restored history.
+
+The animation action accepts a bounded plan (orbit, bouncing ball, rain; 3–10 seconds) and renders locally with Canvas + MediaRecorder, silent. It uses the actual ending signature to label MP4 or WebM and never runs model-generated code. Media selected for a sent message stays visible on the current tab even after clearing the composer. Local-history opt-in may retain names and types but does not store raw photos, audio, or videos. Browser preview Blob URLs are bounded and revoked.
