@@ -1,0 +1,125 @@
+{
+  "snapshot": {
+    "apkVersion": "2.0.3",
+    "apkSha256": "1df01b1a1ea21ec50de72765bbdce19b3fccf340576a5ac074fa2b3140b95972",
+    "buildCommit": "02bf693f80e3aa261b2d7d63726237d5d212b4c9",
+    "android": 13,
+    "testedAt": "2026-12-10",
+    "scope": "Exact delivered APK: ordinary search and advancing native playback for one licensed sample per marked source. Independent full-file decoding does not prove playback to EOF on Android."
+  },
+  "entries": [
+    {
+      "id": "wikimedia",
+      "name": "Wikimedia Commons",
+      "kind": "direct-catalog",
+      "host": "wikimedia.org",
+      "reference": "https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
+      "note": "License is per recording; search results are not guaranteed to be playable.",
+      "sample": {
+        "recordingId": "commons-132304865",
+        "license": "CC BY-SA 4.0",
+        "job": "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/runs/48653888746/job/149539400686",
+        "keyRequired": false,
+        "accountRequired": false,
+        "nativePlaybackStarted": true
+      }
+    },
+    {
+      "id": "audius",
+      "name": "Audius",
+      "kind": "direct-catalog",
+      "host": "audius.co",
+      "reference": "https://docs.audius.co/api/",
+      "note": "Count only a reviewed, public and eligible recording; keyless lookup is not a music license.",
+      "sample": {
+        "recordingId": "4gd4y",
+        "license": "CC BY 4.0",
+        "job": "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/runs/48653888746/job/149539481756",
+        "keyRequired": false,
+        "accountRequired": false,
+        "nativePlaybackStarted": true
+      }
+    },
+    {
+      "id": "ccmixter",
+      "name": "ccMixter",
+      "kind": "direct-catalog",
+      "host": "ccmixter.org",
+      "reference": "https://ccmixter.org/about/attributionGenerator",
+      "note": "The public Query API is available to apps; respect each track’s license and creator credit.",
+      "sample": {
+        "recordingId": "70943",
+        "license": "CC BY 3.0",
+        "job": "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/runs/48653888746/job/149539398023",
+        "keyRequired": false,
+        "accountRequired": false,
+        "nativePlaybackStarted": true
+      }
+    },
+    {
+      "id": "funkwhale",
+      "name": "Funkwhale (open.audio)",
+      "kind": "direct-catalog",
+      "host": "open.audio",
+      "reference": "https://docs.funkwhale.audio/administrator/configuration/instance-settings.html",
+      "note": "An instance can permit anonymous listening; this evidence is for open.audio only.",
+      "sample": {
+        "recordingId": "open-audio-468454",
+        "license": "CC0 1.0",
+        "job": "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/actions/runs/48653888746/job/149539397444",
+        "keyRequired": false,
+        "accountRequired": false,
+        "nativePlaybackStarted": true
+      }
+    },
+    {
+      "id": "openverse",
+      "name": "Openverse",
+      "kind": "metadata-aggregator",
+      "reference": "https://openverse.org/about",
+      "note": "Discovers audio from existing sources; does not supply a separate playback catalog."
+    },
+    {
+      "id": "musify",
+      "name": "Musify",
+      "kind": "plugin-client",
+      "reference": "https://github.com/gokadzev/Musify",
+      "note": "GPL-3.0 per README. External plugins supply content; repository license is not a music grant."
+    },
+    {
+      "id": "spotube",
+      "name": "Spotube",
+      "kind": "plugin-client",
+      "reference": "https://github.com/team-spotube/spotube",
+      "note": "AGPL-3.0-or-later per README. Client architecture is not a verified audio source."
+    },
+    {
+      "id": "kyoku",
+      "name": "Kyoku",
+      "kind": "self-hosted-backend",
+      "reference": "https://github.com/POULASTAAdAS/Kyoku",
+      "note": "Ktor/HLS self-host example. README Apache-2.0 notice and GPL-3.0 repository marker differ; no code imported."
+    },
+    {
+      "id": "wesper",
+      "name": "Wesper",
+      "kind": "plugin-client",
+      "reference": "https://github.com/itsmeadarsh2008/wesper",
+      "note": "Apache-2.0 repository. Bring-your-own-source client; no catalog shipped."
+    },
+    {
+      "id": "dollbloom",
+      "name": "DollBloom",
+      "kind": "plugin-client",
+      "reference": "https://github.com/DominatorStufs/DollBloom",
+      "note": "GPLv3 per README. Configured/YouTube Music playback claims do not provide a permitted keyless Velora source."
+    },
+    {
+      "id": "melzo",
+      "name": "Melzo",
+      "kind": "account-client",
+      "reference": "https://github.com/prakha194/Melzo",
+      "note": "GPL-3.0 repository. Its documented main playback requires the listener’s Spotify account."
+    }
+  ]
+}
