@@ -31,6 +31,8 @@ jobs:
           gradle-version: "8.12.1"
       - name: Verify Velora lyrics wiring and lookup cancellation
         run: node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+      - name: Verify same-recording playback retry
+        run: node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
       - name: Test multilingual and DJ search evidence
         run: |
           set -euo pipefail
@@ -1288,7 +1290,7 @@ jobs:
           script: python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
 
   bounded-live-playable-pages:
-    if: (github.head_ref == 'feat/velora-bounded-provider-pages-20261210' || github.head_ref == 'feat/velora-four-provider-pages-20261210') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'feat/velora-bounded-provider-pages-20261210' || github.head_ref == 'feat/velora-four-provider-pages-20261210' || github.head_ref == 'feat/velora-lyrics-stream-recovery-20261211') && github.event.pull_request.head.repo.full_name == github.repository
     needs: standalone-apk
     runs-on: ubuntu-24.04
     timeout-minutes: 20

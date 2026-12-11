@@ -167,6 +167,28 @@ def verify_case(manual, expected, line=None, switch_track=False):
     tap(wait_node("Tutup lirik", "content-desc"))
     print("Verified:", expected, flush=True)
 
+def verify_same_recording_retry(tone_bytes):
+    adb("shell", "am", "force-stop", APP)
+    adb("shell", "run-as", APP, "rm", "-f", "shared_prefs/aryanzz_music_local_v1.xml.bak")
+    put_app_file("shared_prefs/aryanzz_music_local_v1.xml", config("[00:00]retry fixture"))
+    put_app_file("files/lyrics-tone.wav", b"not a playable wave")
+    adb("shell", "am", "start", "-W", "-n", ACTIVITY)
+    tap(wait_node("Pustaka", "content-desc"))
+    row = wait_node(f"Lagu: {TITLE} · Artis: {ARTIST}", "content-desc")
+    adb("logcat", "-c")
+    tap(row)
+    retry = wait_node("Coba putar lagi", "content-desc")
+    log = adb("logcat", "-d", "-s", "Auralys:I").decode(errors="replace")
+    if "mediaId=local:fixture" not in log or "Media3 playback failed" not in log:
+        raise AssertionError("The chosen recording must actually fail in Media3")
+    put_app_file("files/lyrics-tone.wav", tone_bytes)
+    tap(retry)
+    if not wait_ready():
+        media_debug()
+        raise AssertionError("Retry must prepare and play the same item after repair")
+    pause_after_playing()
+    print("PASS reused native item after playback failure; no replacement recording", flush=True)
+
 adb("install", "-g", "velora-artifact/Velora-QA.apk", timeout=60)
 with tempfile.TemporaryFile() as tone:
     with wave.open(tone, "wb") as wav:
@@ -176,8 +198,11 @@ with tempfile.TemporaryFile() as tone:
                           for i in range(rate))
         wav.writeframes(sample * 72)
     tone.seek(0)
-    put_app_file("files/lyrics-tone.wav", tone.read())
+    tone_bytes = tone.read()
+    put_app_file("files/lyrics-tone.wav", tone_bytes)
 
 verify_case("[offset:+250]\n[00:00.00]Fixture timing line", "LRC manual · mengikuti timestamp", "Fixture timing line", switch_track=True)
 verify_case("Fixture plain line", "Lirik manual · tanpa sinkron", "Fixture plain line")
 verify_case("", "Lirik belum tersedia")
+
+verify_same_recording_retry(tone_bytes)
