@@ -61,11 +61,11 @@ function speak(value,button,face=null){
  const os=window.speechSynthesis,Speech=window.SpeechSynthesisUtterance;
  if(!os||!Speech)return;
  let voices;try{voices=os.getVoices();}catch{voices=[];}
- const local=(voices||[]).filter(v=>v.localService===true),voice=local.find(v=>/^id(?:-|_)/i.test(v.lang))||local.find(v=>/^id$/i.test(v.lang))||local.find(v=>v.default)||local[0];
+ const voice=window.ShiroSettings?.voiceFor(voices)||(voices||[]).find(v=>v.localService===true);
  if(!voice){button.textContent="Suara lokal belum tersedia";return;}
  const words=value.replace(/```[\s\S]*?```/g," Kode terlampir. ").replace(/https?:\/\/[^\s]+/g," tautan ").replace(/[*#]/g,"").trim().slice(0,1600);
  if(!words)return;
- const read=new Speech(words);read.voice=voice;read.lang=voice.lang;read.rate=.96;
+ const read=new Speech(words);read.voice=voice;read.lang=voice.lang;read.rate=window.ShiroSettings?.voice().rate??.96;
  const more=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing.timeout=setTimeout(()=>stop(),120000);button.textContent="Hentikan bacaan";button.setAttribute("aria-pressed","true");if(face)face.dataset.replyExpression="speaking";set("speaking");}};
  const done=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing=null;button.setAttribute("aria-pressed","false");button.textContent="Bacakan";if(face)face.dataset.replyExpression="success";set("idle");}};
  read.onstart=more;read.onend=done;read.onerror=()=>{if(playing?.read!==read)return;done();button.textContent="Suara belum bisa diputar";};

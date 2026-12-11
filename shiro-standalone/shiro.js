@@ -493,7 +493,7 @@ $("#compose").addEventListener("submit",e=>{
   if(obby){line("user",text);prompt.value="";const reply=line("assistant",obby);appendReplyActions(reply,text,obby,true);saveTurn(mode,text,obby,[]);convo.push({role:"user",content:text,view:mode},{role:"assistant",content:obby.slice(0,1600),view:mode});return;}
  }
  const research=attachedCount()?null:researchRequest(text);
- if(research){void runResearch(text,research);return;}
+ if(research){if(window.ShiroSettings?.searchEnabled()===false){line("assistant","Pencarian sumber publik dinonaktifkan di Pengaturan.");return;}void runResearch(text,research);return;}
  if(!attachedCount()&&musicRequest(text)){runMusic(text);return;}
  if(!attachedCount()&&mp4Followup(text)){void runAnimation(text,{followup:true,exportNow:true});return;}
  if(animationMode||(!attachedCount()&&animationRequest(text)&&!(/\b(?:kode|script|source code)\b/i.test(text)&&!window.ShiroAnimation?.parse(text)?.ok))){void runAnimation(text,{exportNow:/\bmp4\b/i.test(text)});return;}

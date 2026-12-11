@@ -33,7 +33,7 @@ function renderReply(target,content){
    const h=add("div",box);h.className="reply-code-header";add("span",h,fence[1]||"Kode");
    if(navigator.clipboard){const copy=add("button",h,"Salin kode");copy.type="button";copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(code.join("\n"));copy.textContent="Disalin";}catch{copy.textContent="Belum tersalin";}});}
    if(/^(?:html|htm)$/i.test(fence[1])||(fence[1]===""&&/^\s*<(?:(?:!doctype|html|head|body|section|div)\b)/i.test(code[0]||""))){
-    const preview=add("button",h,"Pratinjau HTML");preview.type="button";preview.addEventListener("click",()=>window.ShiroPreview?.show(code.join("\n")));
+    const preview=add("button",h,"Pratinjau HTML");preview.type="button";preview.classList.add("shiro-preview-action");preview.addEventListener("click",()=>window.ShiroPreview?.show(code.join("\n")));
    }
    add("code",add("pre",box),code.join("\n"));continue;
   }

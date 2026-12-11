@@ -38,6 +38,7 @@ function rewrite(raw){
  return '<!doctype html><html lang="id"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html{color-scheme:light}body{font:16px system-ui,sans-serif;margin:12px;background:#fff;color:#151823}*{box-sizing:border-box}</style><style>'+css+'</style></head><body>'+box.innerHTML+'</body></html>';
 }
 function show(code){
+ if(window.ShiroSettings?.previewEnabled()===false)return;
  if(typeof code!=="string"||!code.trim()||code.length>30000)return;
  frame.setAttribute("sandbox","");
  frame.srcdoc=rewrite(code);

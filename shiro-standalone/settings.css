@@ -1,0 +1,49 @@
+#shiro-settings{--pref-box:#202635;--pref-border:#3a465d;--pref-accent:#b8c7ff;width:min(520px,calc(100% - 24px));padding:16px clamp(12px,3vw,20px) 20px;margin:auto}
+#shiro-settings .sheet-title{position:sticky;top:-16px;z-index:1;background:#191d2a;padding:6px 0 12px}
+.settings-kicker,.settings-row small{display:block;color:var(--muted);font-size:.83rem;font-weight:400}
+.settings-kicker{margin-top:2px}
+.settings-section{margin-top:16px}
+.settings-section h3{font-size:.92rem;color:var(--muted);margin:0 0 6px 4px}
+.settings-row{font-size:.99rem;margin:0 0 5px;min-inline-size:0;border:1px solid var(--pref-border);border-radius:12px;background:var(--pref-box);padding:10px 12px}
+.settings-row small{margin-top:4px;line-height:1.35;max-width:38ch}
+.settings-pair{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px}
+#shiro-settings select{font:inherit;font-size:.82rem;color:inherit;border:1px solid var(--pref-border);border-radius:8px;padding:7px;background:transparent;max-width:54%;min-height:38px}
+#shiro-settings select option{background:var(--pref-box);color:inherit}
+#shiro-settings :is(select,button,input):focus-visible{outline:2px solid var(--pref-accent);outline-offset:2px}
+#shiro-settings input[type=checkbox]{appearance:none;flex:0 0 41px;width:41px;height:24px;border:1px solid var(--pref-border);border-radius:20px;background:#363e53;cursor:pointer;position:relative}
+#shiro-settings input[type=checkbox]::before{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:#f5f5fc}
+#shiro-settings input[type=checkbox]:checked{background:#3354a2}
+#shiro-settings input[type=checkbox]:checked::before{left:20px}
+.settings-swatches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:.84rem}
+.settings-swatches label{cursor:pointer;position:relative}
+.settings-swatches input{position:absolute;opacity:0}
+.settings-swatches label span{display:grid;gap:5px;padding:6px;min-height:60px;border-radius:9px;border:2px solid transparent}
+.settings-swatches input:checked+span{border-color:var(--pref-accent);color:var(--pref-accent)}
+.settings-swatches input:focus-visible+span{outline:2px solid var(--pref-accent);outline-offset:2px}
+.settings-swatches i{height:26px;border-radius:6px;border:1px solid #78819b}
+.swatch-light{background:linear-gradient(130deg,#fff 70%,#c9d2ff 71%)}
+.swatch-dark{background:linear-gradient(130deg,#151925 70%,#404e82 71%)}
+.swatch-system{background:linear-gradient(130deg,#fff 49%,#151925 50%)}
+.settings-action,.settings-mode-links button{min-height:42px;font:inherit;font-size:.88rem;border:1px solid var(--pref-border);border-radius:10px;background:transparent;padding:6px 10px}
+.settings-mode-links{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+html[data-shiro-focus="true"] .modes{display:none}
+html[data-shiro-preview="false"] .shiro-preview-action{display:none}
+html[data-shiro-font="serif"] .chat-line[data-role=assistant] .reply-body{font-family:Georgia,Cambria,serif}
+html[data-shiro-theme="light"]{color-scheme:light;background:#f7f8fd;color:#20263b;--muted:#48546f;--line:#67778c55}
+html[data-shiro-theme="light"] body{background:radial-gradient(ellipse 95% 69% at 76% 116%,#dfe6ff 0%,#edf0ff 43%,transparent 87%),#f7f8fd}
+html[data-shiro-theme="light"] :is(dialog,#shiro-settings .sheet-title){background:#f8f9ff;border-color:#c1c9da}
+html[data-shiro-theme="light"] #shiro-settings{--pref-box:#f0f3ff;--pref-border:#bbc5dc;--pref-accent:#244b99}
+html[data-shiro-theme="light"] :is(button,input,select):focus-visible{outline-color:#244b99}
+html[data-shiro-theme="light"] :is(.chat-line,.task,#compose,.attachment-chip,.attachment-tile,.sent-attachment-tile){background:#fff;border-color:#bdc7dc}
+html[data-shiro-theme="light"] .chat-line[data-role=user]{background:#e8edff}
+html[data-shiro-theme="light"] :is(.wordmark small,.chat-line strong,.reply-body blockquote,.task p,.avatar-showcase #avatar-state){color:#42577e}
+html[data-shiro-theme="light"] :is(.reply-body a,.task a,.research-hits a){color:#264f9a}
+html[data-shiro-theme="light"] :is(#send,.account-action){background:#c4d5ff;color:#202a51}
+html[data-shiro-theme="light"] :is(.modes button[aria-pressed=true],.choices button,.reply-code-header){background:#e2eaff;color:#27365b;border-color:#b9c7dc}
+html[data-shiro-theme="light"] :is(.reply-code,.reply-body code,.reply-code-header button){background:#ecf1ff;border-color:#bac7df;color:#243454}
+html[data-shiro-theme="light"] :is(.history-clear,.history-controls button[type=submit],.chat-line p.reply-notice,.task li[data-state=error]){color:#942b47}
+html[data-shiro-theme="light"] :is(.attachment-options svg,.attachment-label button,.attachment-label svg,.sent-attachment-label svg,.attachment-icon,.account-options button[disabled]){color:#36548a}
+html[data-shiro-theme="light"] :is(#claude-code,.chat-line section:has(canvas) button,.chat-line section:has(canvas) a){color:#263960;background:#e9efff;border-color:#a7b7d4}
+@media(max-width:390px){html:has(#open-shiro-settings) header{padding-inline:9px}html:has(#open-shiro-settings) .top-actions{gap:0}html:has(#open-shiro-settings) .top-actions button{width:38px}.wordmark{gap:5px}}
+
+html[data-shiro-theme="light"] #prompt::placeholder{color:#52627c}

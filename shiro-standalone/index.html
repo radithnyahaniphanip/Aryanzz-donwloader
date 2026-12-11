@@ -1,4 +1,4 @@
-<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b11"><title>Shiro Aryanzz</title><link rel="stylesheet" href="/shiro.css?v=claude-owner-1"><script src="/avatar.js?v=claude-owner-1" defer></script><script src="/reply-format.js?v=claude-owner-1" defer></script><script src="/attachments.js?v=claude-owner-1" defer></script><script src="/code-preview.js?v=claude-owner-1" defer></script><script src="/animation.js?v=claude-owner-1" defer></script><script src="/music.js?v=claude-owner-1" defer></script><script src="/shiro.js?v=claude-owner-1" defer></script></head>
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#090b11"><title>Shiro Aryanzz</title><link rel="stylesheet" href="/shiro.css?v=prefs-1"><link rel="stylesheet" href="/settings.css?v=prefs-1"><script src="/settings.js?v=prefs-1" defer></script><script src="/avatar.js?v=prefs-1" defer></script><script src="/reply-format.js?v=prefs-1" defer></script><script src="/attachments.js?v=prefs-1" defer></script><script src="/code-preview.js?v=prefs-1" defer></script><script src="/animation.js?v=prefs-1" defer></script><script src="/music.js?v=prefs-1" defer></script><script src="/shiro.js?v=prefs-1" defer></script></head>
 <body><header><div class="wordmark"><button type="button" class="avatar-launch avatar-small" data-open-avatar aria-label="Karakter Shiro" title="Karakter Shiro"><span data-shiro-character="active" aria-hidden="true"></span></button><span>Shiro <small>Aryanzz</small></span></div><div class="top-actions"><button id="history" type="button" title="Riwayat" aria-label="Riwayat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 1 5m-1-5V5m0 6h6m2-3v4l3 2"/></svg></button><button id="new" type="button" title="Mulai baru" aria-label="Mulai baru"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg></button><button id="account" type="button" aria-label="Akun dan login" title="Akun dan login"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.2"/><path d="M5 20v-1a7 7 0 0 1 14 0v1"/></svg></button></div></header>
 <main><section class="welcome" id="welcome"><button class="avatar-launch avatar-hero" type="button" data-open-avatar aria-label="Pilih avatar Shiro"><span data-shiro-character="active" aria-hidden="true"></span></button><h1>Mau mulai dari mana?</h1></section>
 <section id="feed" class="feed" aria-label="Hasil tugas" aria-live="polite" hidden></section>
@@ -56,4 +56,36 @@
 <g class="closed-eyes" stroke="#201b4e" stroke-width="3.2" stroke-linecap="round" fill="none"><path d="M41 57q6-8 12 0m14 0q6-8 12 0"/></g>
 <g class="blush" fill="#fa6eb5"><ellipse cx="37" cy="66" rx="6.5" ry="3.1"/><ellipse cx="83" cy="66" rx="6.5" ry="3.1"/></g>
 <g fill="none" stroke="#201b4e" stroke-width="2.7" stroke-linecap="round"><path class="mouth-neutral" d="M56 69q4 3 8 0"/><path class="mouth-smile" d="M54 68q6 10 12 0"/><path class="mouth-worried" d="M55 74q5-6 10 0"/><ellipse class="mouth-open" cx="60" cy="70" rx="4" ry="4.7" fill="#201b4e"/></g>
-</g></svg></template><dialog id="code-preview" aria-labelledby="code-preview-title"><div class="sheet-title"><h2 id="code-preview-title">Pratinjau HTML/CSS</h2><form method="dialog"><button type="submit" aria-label="Tutup pratinjau kode">×</button></form></div><p>Pratinjau lokal. JavaScript dan akses jaringan tidak dijalankan.</p><iframe id="code-frame" sandbox="" title="Hasil tampilan HTML"></iframe></dialog></body></html>
+</g></svg></template><dialog id="code-preview" aria-labelledby="code-preview-title"><div class="sheet-title"><h2 id="code-preview-title">Pratinjau HTML/CSS</h2><form method="dialog"><button type="submit" aria-label="Tutup pratinjau kode">×</button></form></div><p>Pratinjau lokal. JavaScript dan akses jaringan tidak dijalankan.</p><iframe id="code-frame" sandbox="" title="Hasil tampilan HTML"></iframe></dialog><dialog id="shiro-settings" aria-labelledby="shiro-settings-title">
+ <div class="sheet-title"><div><h2 id="shiro-settings-title">Pengaturan</h2><span class="settings-kicker">Shiro Aryanzz</span></div><form method="dialog"><button type="submit" aria-label="Tutup pengaturan">×</button></form></div>
+ <section class="settings-section" aria-labelledby="settings-display"><h3 id="settings-display">Tampilan</h3>
+  <fieldset class="settings-row"><legend>Mode warna</legend><div class="settings-swatches">
+   <label><input type="radio" name="shiro-theme" value="light" data-pref="theme"><span><i class="swatch-light"></i>Terang</span></label>
+   <label><input type="radio" name="shiro-theme" value="dark" data-pref="theme"><span><i class="swatch-dark"></i>Gelap</span></label>
+   <label><input type="radio" name="shiro-theme" value="system" data-pref="theme"><span><i class="swatch-system"></i>Sistem</span></label>
+  </div></fieldset>
+  <label class="settings-row settings-pair">Font respons <select data-pref="font"><option value="interface">Samakan dengan antarmuka</option><option value="serif">Serif</option></select></label>
+ </section>
+ <section class="settings-section" aria-labelledby="settings-chat"><h3 id="settings-chat">Chat</h3>
+  <label class="settings-row settings-pair"><span>Mode fokus<small>Sembunyikan tab bawah. Obrolan dan Tugas tetap bisa dibuka dari pengaturan.</small></span><input type="checkbox" data-pref="focus"></label>
+  <div class="settings-mode-links" hidden><button type="button" data-settings-mode="chat">Buka Obrolan</button><button type="button" data-settings-mode="tasks">Buka Tugas</button></div>
+  <label class="settings-row settings-pair" id="settings-haptics" hidden><span>Umpan balik haptik<small>Getaran singkat saat mengetuk Kirim.</small></span><input type="checkbox" data-pref="haptic"></label>
+ </section>
+ <section class="settings-section" aria-labelledby="settings-voice"><h3 id="settings-voice">Suara</h3>
+  <p class="settings-row settings-muted" id="settings-voice-off" hidden>Browser ini tidak mendukung pembacaan teks.</p>
+  <div id="settings-voice-options">
+   <label class="settings-row settings-pair">Bahasa pembacaan <select data-pref="lang"><option value="id">Indonesia</option><option value="en">Inggris</option><option value="auto">Otomatis</option></select></label>
+   <label class="settings-row settings-pair">Kecepatan <select data-pref="rate"><option value="0.8">Pelan</option><option value="0.96">Normal</option><option value="1.2">Cepat</option></select></label>
+   <label class="settings-row settings-pair"><span>Bacakan balasan baru<small>Hanya memakai suara lokal perangkat.</small></span><input type="checkbox" id="settings-autoread"></label>
+   <div class="settings-row"><button class="settings-action" type="button" id="settings-sample">Coba suara</button><small id="settings-voice-status" role="status"></small></div>
+  </div>
+ </section>
+ <section class="settings-section" aria-labelledby="settings-privacy"><h3 id="settings-privacy">Privasi</h3>
+  <div class="settings-row"><button class="settings-action" type="button" id="settings-history">Kelola riwayat di perangkat</button><small>Atur penyimpanan dan hapus riwayat dari browser ini. Pesan yang dikirim tetap diproses layanan AI.</small></div>
+ </section>
+ <section class="settings-section" aria-labelledby="settings-tools"><h3 id="settings-tools">Kemampuan</h3>
+  <label class="settings-row settings-pair"><span>Pencarian sumber publik<small>Jalankan dengan perintah “Cari di internet …”.</small></span><input type="checkbox" data-pref="search"></label>
+  <label class="settings-row settings-pair"><span>Pratinjau HTML/CSS<small>Buka tampilan kode di ruang terisolasi. JavaScript dan jaringan tidak dijalankan.</small></span><input type="checkbox" data-pref="preview"></label>
+ </section>
+</dialog>
+</body></html>
