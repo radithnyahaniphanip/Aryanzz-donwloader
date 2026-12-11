@@ -373,6 +373,7 @@ public final class MainActivity extends ComponentActivity {
                     + " mediaId=" + (item == null ? "none" : item.mediaId));
             updateMiniPlayer();
             updateNowPlayingProgress();
+            if (BuildConfig.VELORA_STANDALONE) updateNowPlayButton();
         }
 
         @Override
@@ -5591,23 +5592,19 @@ public final class MainActivity extends ComponentActivity {
                 || controller == null || controller.getCurrentMediaItem() == null) return;
         String failedMediaId = controller.getCurrentMediaItem().mediaId;
         MusicTrack failedTrack = trackIndex.get(failedMediaId);
+        if (BuildConfig.VELORA_STANDALONE) {
+            // Keep the selected recording and queue intact. Title/artist matches
+            // can point to a different master, DJ remix, or lyrics timeline.
+            boolean local = failedTrack != null && ("local".equals(failedTrack.source)
+                    || "offline".equals(failedTrack.source));
+            toast(local ? "File di perangkat gagal diputar. Tekan Putar untuk mencoba lagi."
+                    : "Audio gagal diputar. Tekan Putar untuk mencoba sumber yang sama.");
+            updateMiniPlayer();
+            updateNowPlayButton();
+            return;
+        }
         if (failedTrack == null || "local".equals(failedTrack.source)) return;
-        if (BuildConfig.VELORA_STANDALONE && "offline".equals(failedTrack.source)) {
-            toast("File offline tidak dapat diputar. Sumber tidak diganti.");
-            return;
-        }
         if (!playbackFallbackAttempted.add(failedTrack.key())) return;
-        if (veloraSelectedSourceQueue.contains(failedMediaId)) {
-            toast("Audio dari " + sourceLabel(failedTrack.source) + " belum bisa diputar. Sumber tidak diubah.");
-            return;
-        }
-        if (BuildConfig.VELORA_STANDALONE && (VeloraOpenRecording.isCuratedTrack(failedTrack)
-                || VeloraIncompetech.match(failedTrack) != null)) {
-            // A verified recording (including one reached via a service ID) must never
-            // be replaced by an unverified same-title or similar-artist upload.
-            toast("Sumber rekaman terverifikasi sedang tidak bisa diputar.");
-            return;
-        }
         Log.w(TAG, "Online music playback failed for " + failedTrack.source + "; searching other playable providers: " + error.getErrorCodeName(), error);
         toast("Sumber audio bermasalah. Mencari versi yang cocok dari penyedia lain…");
         try {
@@ -5777,6 +5774,15 @@ public final class MainActivity extends ComponentActivity {
                 .trim().replaceAll("\\s+", " ");
     }
 
+    private boolean canRetryCurrentVeloraRecording() {
+        return BuildConfig.VELORA_STANDALONE && controller != null
+                && controller.getCurrentMediaItem() != null
+                && controller.getPlaybackState() == Player.STATE_IDLE
+                && controller.getPlayerError() != null
+                && controller.isCommandAvailable(Player.COMMAND_PREPARE)
+                && controller.isCommandAvailable(Player.COMMAND_PLAY_PAUSE);
+    }
+
     private void togglePlayback() {
         if (controller == null) return;
         if (controller.getMediaItemCount() == 0) {
@@ -5784,7 +5790,12 @@ public final class MainActivity extends ComponentActivity {
             else toast("Pilih lagu terlebih dahulu.");
             return;
         }
-        if (controller.isPlaying()) controller.pause();
+        if (canRetryCurrentVeloraRecording()) {
+            // Media3 retry: prepare the existing item at its current position.
+            // Do not reload the queue, seek to zero, or start another recording.
+            controller.prepare();
+            controller.play();
+        } else if (controller.isPlaying()) controller.pause();
         else controller.play();
         updateMiniPlayer();
         updateNowPlayButton();
@@ -5817,7 +5828,8 @@ public final class MainActivity extends ComponentActivity {
                     && (!BuildConfig.VELORA_STANDALONE || show)) pulseControl(miniPlay);
             miniPlay.setText(miniPlayLabel);
             if (BuildConfig.VELORA_STANDALONE) {
-                miniPlay.setContentDescription("▶".equals(miniPlayLabel) ? "Putar" : "Jeda");
+                miniPlay.setContentDescription(canRetryCurrentVeloraRecording() ? "Coba putar lagi"
+                        : "▶".equals(miniPlayLabel) ? "Putar" : "Jeda");
             }
             if (miniArtView != null && !currentTrack.key().equals(miniArtworkKey)) {
                 miniArtworkKey = currentTrack.key();
@@ -5909,7 +5921,8 @@ public final class MainActivity extends ComponentActivity {
             if (!playLabel.equals(nowPlayButton.getText().toString())) pulseControl(nowPlayButton);
             nowPlayButton.setText(playLabel);
             if (BuildConfig.VELORA_STANDALONE) {
-                nowPlayButton.setContentDescription("▶".equals(playLabel) ? "Putar" : "Jeda");
+                nowPlayButton.setContentDescription(canRetryCurrentVeloraRecording() ? "Coba putar lagi"
+                        : "▶".equals(playLabel) ? "Putar" : "Jeda");
             }
         }
     }
