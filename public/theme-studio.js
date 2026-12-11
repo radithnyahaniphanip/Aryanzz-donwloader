@@ -5,7 +5,10 @@ const presets={
  midnight:{accent:"#8b5cf6",background:"#080d1c",surface:"#111c33"},
  ocean:{accent:"#25b9df",background:"#061521",surface:"#102b40"},
  violet:{accent:"#b36cff",background:"#10091f",surface:"#24143b"},
- emerald:{accent:"#36c99a",background:"#071a17",surface:"#102c27"}
+ emerald:{accent:"#36c99a",background:"#071a17",surface:"#102c27"},
+ graphite:{accent:"#a8b7c9",background:"#101216",surface:"#20242a"},
+ rose:{accent:"#d98ba8",background:"#1b111a",surface:"#322332"},
+ amber:{accent:"#e4b46d",background:"#19150f",surface:"#30271c"}
 };
 const designDefaults={borderStyle:"solid",borderColor:"#38536b",borderWidth:1,radius:18,bgStyle:"gradient",bgA:"#101b2b",bgB:"#1a3046",effect:"none",speed:1,intensity:42};
 const borderStyles=new Set(["solid","dashed","double","dotted","groove","none"]);
@@ -30,6 +33,9 @@ function apply(v,save=true){
  root.style.setProperty("--ary-accent",v.accent);
  root.style.setProperty("--ary-bg",v.background);
  root.style.setProperty("--ary-surface",v.surface);
+ const luminance=hex=>{const rgb=hex.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]};
+ root.style.setProperty("--ary-surface-ink",luminance(v.surface)>.179?"#111318":"#ffffff");
+ root.style.setProperty("--ary-accent-ink",luminance(v.accent)>.179?"#111318":"#ffffff");
  document.body.dataset.aryTheme="custom";
  ["aryThemeAccent","aryThemeBackground","aryThemeSurface"].forEach((id,i)=>{const el=$(id);if(el)el.value=[v.accent,v.background,v.surface][i]});
  document.querySelectorAll("[data-theme-preset]").forEach(b=>b.classList.toggle("active",Object.entries(presets).some(([name,p])=>name===b.dataset.themePreset&&p.accent===v.accent&&p.background===v.background&&p.surface===v.surface)));
@@ -107,6 +113,7 @@ function init(){
  applyMotion(savedMotion===null?true:savedMotion==="1",false);
  applyDesign(readDesign(),false);
 }
+window.ARYThemeStudio=Object.freeze({read,apply,presets:Object.freeze(presets)});
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
 window.addEventListener("storage",e=>{if(e.key===KEY)apply(read(),false);if(e.key===MOTION_KEY)applyMotion(e.newValue==="1",false);if(e.key===DESIGN_KEY)applyDesign(readDesign(),false)});
 })();

@@ -843,14 +843,14 @@ function build(){
     const actions=el("div","ary-catalog-actions");
     const local=localTools[item.slug];
     if(local){
-     const button=el("button","tag","Gunakan di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openLocal(item,local));
      actions.append(button);
     }
     if(item.slug==="papan-skor"){
-     const button=el("button","tag","Gunakan di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openScoreboard(item));
@@ -858,21 +858,21 @@ function build(){
     }
     const image=imageTools[item.slug];
     if(!actions.children.length&&image){
-     const button=el("button","tag","Proses di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Proses di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openImage(item,image));
      actions.append(button);
     }
     if(!actions.children.length&&window.ARYNativePDF?.supports(item.slug)){
-     const button=el("button","tag","Proses PDF di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
      button.addEventListener("click",()=>openPDF(item));
      actions.append(button);
     }
     if(!actions.children.length&&window.ARYRouteMotion?.supports(item.slug)){
-     const button=el("button","tag","Buka animasi rute");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Buka animasi rute: "+item.title);
      button.addEventListener("click",()=>openRoute(item));
@@ -881,7 +881,7 @@ function build(){
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;
     if(!actions.children.length&&original){
-     const button=el("button","tag","Buka padanan Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Buka padanan Aryanzz: "+item.title);
      button.addEventListener("click",()=>{
@@ -914,13 +914,29 @@ if(directoryHeading){
  const catalogButton=el("button","","Katalog");
  const studioButton=el("button","","Ruang kerja");
  const effectsButton=el("button","","Efek");
+ const paletteButton=el("button","","Warna");paletteButton.type="button";paletteButton.setAttribute("aria-expanded","false");paletteButton.setAttribute("aria-controls","aryQuickPalette");
  for(const button of [catalogButton,studioButton,effectsButton]) button.type="button";
  catalogButton.setAttribute("aria-controls","aryToolCatalog");
  studioButton.setAttribute("aria-controls","toolGrid");
  effectsButton.setAttribute("aria-controls","aryaEffectsControl");
  effectsButton.setAttribute("aria-expanded","false");
- switcher.append(catalogButton,studioButton,effectsButton);
- directoryHeading.after(switcher);
+ switcher.append(catalogButton,studioButton,effectsButton,paletteButton);
+ const palette=el("section","ary-quick-palette");palette.id="aryQuickPalette";palette.hidden=true;palette.setAttribute("aria-label","Pengaturan warna situs");
+ const themeSelect=el("select","field");themeSelect.setAttribute("aria-label","Preset warna situs");
+ const choices=[["midnight","Midnight"],["ocean","Ocean"],["violet","Violet"],["emerald","Emerald"],["graphite","Graphite"],["rose","Rose"],["amber","Amber"],["custom","Warna sendiri"]];
+ for(const [value,label] of choices){const option=el("option","",label);option.value=value;themeSelect.append(option);}
+ const custom=el("div","ary-quick-palette-custom");
+ const controls=[["accent","Aksen"],["background","Latar"],["surface","Panel"]].map(([key,label])=>{const wrap=el("label","",label),input=el("input");input.type="color";input.setAttribute("aria-label","Warna "+label);wrap.append(input);custom.append(wrap);return [key,input];});
+ const apply=el("button","tag","Terapkan warna");apply.type="button";custom.append(apply);
+ function syncPalette(){
+  const api=window.ARYThemeStudio;if(!api)return;
+  const value=api.read();const preset=Object.entries(api.presets).find(([,p])=>controls.every(([k])=>p[k]===value[k]));
+  themeSelect.value=preset?.[0]||"custom";controls.forEach(([k,input])=>input.value=value[k]);custom.hidden=themeSelect.value!=="custom";
+ }
+ themeSelect.addEventListener("change",()=>{const api=window.ARYThemeStudio;if(themeSelect.value==="custom"){custom.hidden=false;return;}if(api?.presets[themeSelect.value]){api.apply(api.presets[themeSelect.value]);syncPalette();}});
+ apply.addEventListener("click",()=>{window.ARYThemeStudio?.apply(Object.fromEntries(controls.map(([k,input])=>[k,input.value])));syncPalette();});
+ paletteButton.addEventListener("click",()=>{palette.hidden=!palette.hidden;paletteButton.setAttribute("aria-expanded",String(!palette.hidden));if(!palette.hidden)syncPalette();});
+ palette.append(themeSelect,custom);directoryHeading.after(switcher);switcher.after(palette);
  function setDirectory(next){
   const showingCatalog=next==="catalog";
   root.dataset.aryaDirectory=next;
@@ -948,8 +964,35 @@ if(directoryHeading){
 const root=document.getElementById("allTools"), grid=root?.querySelector("#toolGrid");
 if(!grid)return;
 grid.classList.add("ary-cover-grid");
-const ns="http://www.w3.org/2000/svg";
+const ns="http://www.w3.org/2000/svg";let coverId=0;
 const scenes={
+ cutout:[
+ ["rect",{x:46,y:23,width:108,height:69,rx:9,fill:"#203243",stroke:"currentColor","stroke-width":1.5}],
+ ["path",{d:"M50 39h100M50 55h100M50 71h100M65 26v64M83 26v64M101 26v64M119 26v64M137 26v64",stroke:"currentColor",opacity:".13"}],
+ ["circle",{cx:99,cy:44,r:13,fill:"#e9bc92"}],["path",{d:"M73 85v-10q0-16 26-16t26 16v10",fill:"currentColor",opacity:".8"}],
+ ["path",{d:"M53 35v-6h12m70 0h12v8M53 78v8h12m70 0h12v-8",stroke:"#ffdaa0","stroke-width":2,fill:"none"}]
+ ],
+ upscale:[
+ ["rect",{x:32,y:45,width:48,height:42,rx:5,fill:"#24394d",stroke:"currentColor","stroke-width":1.5}],
+ ["path",{d:"M35 80l15-17 10 9 9-12 9 20",fill:"currentColor",opacity:".6"}],
+ ["rect",{x:102,y:20,width:66,height:65,rx:7,fill:"#1d314a",stroke:"currentColor","stroke-width":2}],
+ ["path",{d:"M107 77l17-23 13 13 12-19 14 29",fill:"currentColor",opacity:".8"}],
+ ["circle",{cx:151,cy:35,r:7,fill:"#ffda8e"}],
+ ["path",{d:"M76 51l21-13m-12 0h12v12",fill:"none",stroke:"#ffda8e","stroke-width":3,"stroke-linecap":"round"}]
+ ],
+ portrait:[
+ ["rect",{x:66,y:14,width:68,height:84,rx:5,fill:"#182c48",stroke:"currentColor","stroke-width":2}],
+ ["rect",{x:73,y:21,width:54,height:70,rx:3,fill:"currentColor",opacity:".16"}],
+ ["circle",{cx:100,cy:43,r:14,fill:"#efc59e"}],["path",{d:"M79 80v-9q0-15 21-15t21 15v9z",fill:"currentColor",opacity:".85"}],
+ ["path",{d:"M58 31v-12h12m60 0h12v12m0 49v12h-12m-60 0H58V80",fill:"none",stroke:"#ffe2a5","stroke-width":2}]
+ ],
+ subtitle:[
+ ["rect",{x:32,y:20,width:136,height:74,rx:9,fill:"#1e304b",stroke:"currentColor","stroke-width":2}],
+ ["path",{d:"M36 66l28-30 25 20 22-12 25 23 28-35v40H36z",fill:"currentColor",opacity:".24"}],
+ ["rect",{x:48,y:68,width:104,height:16,rx:4,fill:"#0c1425"}],
+ ["path",{d:"M60 74h80M75 79h50",stroke:"currentColor","stroke-width":2,"stroke-linecap":"round"}],
+ ["path",{d:"M42 25h116",stroke:"#ffdaa0","stroke-width":1.5,"stroke-linecap":"round"}]
+ ],
  catalog:[
   ["rect",{x:48,y:22,width:104,height:72,rx:10,fill:"#283347",stroke:"currentColor","stroke-width":2}],
   ["rect",{x:59,y:32,width:35,height:20,rx:5,fill:"currentColor",opacity:".7"}],
@@ -1058,6 +1101,10 @@ function kindFor(title,category){
  if(/avatar|profil|anggota/.test(t))return "avatar";
  if(/animasi teks|transisi/.test(t))return "kinetic";
  if(/rute|motion|animasi/.test(t))return "motion";
+ if(/hapus latar|remove background/.test(t))return "cutout";
+ if(/perbesar resolusi|upscale/.test(t))return "upscale";
+ if(/pas foto|pasfoto/.test(t))return "portrait";
+ if(/subtitle/.test(t))return "subtitle";
  if(/mp3|narasi|audio|musik|lagu/.test(t))return "audio";
  if(/pdf|ocr|tanda tangan/.test(t))return "pdf";
  if(/arsip|zip|rename|file|duplikat/.test(t))return "archive";
@@ -1072,20 +1119,30 @@ function kindFor(title,category){
  if(/\bkata\b|kapitalisasi|subtitle|teks|parafrase/.test(t))return "text";
  return fromCategory[category]||"code";
 }
-function decorate(tile,title,category,badge){
+function decorate(tile,title,category){
  if(tile.classList.contains("ary-cover-tile"))return;
  const kind=kindFor(title,category), cover=document.createElement("span");
+ const seed=[...String(title||category)].reduce((sum,ch)=>((sum*31+ch.codePointAt(0))>>>0),0);
+ cover.style.setProperty("--cover-angle",String(seed%90+25)+"deg");
+ cover.dataset.coverTexture=["grain","mesh","ridges"][seed%3];
  cover.className="ary-tool-cover";cover.dataset.coverKind=kind;
  cover.setAttribute("aria-hidden","true");
  const svg=document.createElementNS(ns,"svg");
  svg.setAttribute("viewBox","0 0 200 112");svg.setAttribute("focusable","false");
+ const id="ary-art-"+(++coverId),defs=document.createElementNS(ns,"defs");
+ const grad=document.createElementNS(ns,"linearGradient");grad.setAttribute("id",id);grad.setAttribute("x1","0");grad.setAttribute("y1","0");grad.setAttribute("x2","1");grad.setAttribute("y2","1");
+ for(const [offset,opacity] of [["0",".88"],[".5",".40"],["1",".12"]]){const stop=document.createElementNS(ns,"stop");stop.setAttribute("offset",offset);stop.setAttribute("stop-color","currentColor");stop.setAttribute("stop-opacity",opacity);grad.append(stop);}
+ defs.append(grad);svg.append(defs);
+ const shadow=document.createElementNS(ns,"ellipse");Object.entries({cx:100,cy:94,rx:66,ry:8,fill:"#000",opacity:".24"}).forEach(([k,v])=>shadow.setAttribute(k,v));svg.append(shadow);
+ const art=document.createElementNS(ns,"g");art.setAttribute("class","ary-cover-model");
  for(const [tag,attrs] of scenes[kind]){
   const shape=document.createElementNS(ns,tag);
   for(const [key,value] of Object.entries(attrs))shape.setAttribute(key,value);
-  svg.append(shape);
+  if(attrs.fill==="currentColor"&&attrs.opacity)shape.setAttribute("fill","url(#"+id+")");
+  art.append(shape);
  }
- cover.append(svg);
- if(badge){const chip=document.createElement("span");chip.className="ary-cover-chip";chip.textContent=badge;cover.append(chip);}
+ svg.append(art);cover.append(svg);
+
  tile.classList.add("ary-cover-tile");
  tile.prepend(cover);
 }
@@ -1103,6 +1160,25 @@ function refresh(){
   }
  }
 }
+// Animate only the activated card; no scroll/index/initial render animation.
+const pending=new WeakMap(),replay=new WeakSet();
+root.addEventListener("click",event=>{
+ const button=event.target.closest?.("button");
+ const tile=button?.closest(".ary-cover-tile");
+ if(!tile||replay.has(button)||button.disabled)return;
+ const svg=tile.querySelector(".ary-tool-cover>svg");
+ if(!svg||window.matchMedia("(prefers-reduced-motion: reduce)").matches||document.documentElement.dataset.aryaEffects==="reduced"||document.body.dataset.motion==="off")return;
+ const catalog=tile.matches(".ary-catalog-card");
+ if(catalog&&pending.has(button)){event.preventDefault();event.stopImmediatePropagation();return;}
+ if(catalog){event.preventDefault();event.stopImmediatePropagation();}
+ const preset=root.dataset.aryaToolsMotion||"standard";
+ const frames=preset==="mythos"?[{transform:"scale(1)"},{transform:"perspective(340px) rotateY(-14deg) scale(1.09)"},{transform:"scale(1)"}]:preset==="legends"?[{transform:"scale(1)"},{transform:"translateX(5px) rotate(4deg) scale(1.08)"},{transform:"scale(1)"}]:[{transform:"scale(1)"},{transform:"translateY(-4px) scale(1.10)"},{transform:"scale(1)"}];
+ if(typeof svg.animate!=="function"){if(catalog){replay.add(button);try{button.click();}finally{replay.delete(button);}}return;}
+ const animation=svg.animate(frames,{duration:260,easing:"cubic-bezier(.2,.7,.2,1)",iterations:1});
+ if(!catalog)return;
+ pending.set(button,animation);
+ animation.finished.catch(()=>{}).then(()=>{pending.delete(button);if(!button.isConnected||!root.classList.contains("active")||root.dataset.aryaDirectory!=="catalog")return;replay.add(button);try{button.click();}finally{replay.delete(button);}});
+},true);
 const observer=new MutationObserver(refresh);
 observer.observe(root,{subtree:true,childList:true});
 refresh();

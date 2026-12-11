@@ -1,10 +1,12 @@
 name: Menu Alat cover effects — mobile Chromium
 on:
   pull_request:
-    branches: [main, feat/aryanzz-avesa-tools-catalog-20261210, qa/route-gallery-clear-verify-20261211]
+    branches: [main, feat/aryanzz-avesa-tools-catalog-20261210, qa/route-gallery-clear-verify-20261211, feat/aryanzz-subtitle-local-20261211]
     paths:
       - 'public/workspace-tools.css'
       - 'public/workspace-tools.js'
+      - 'public/theme-studio.js'
+      - 'public/theme-studio.css'
       - 'public/workspace-manifest.json'
       - 'public/ary-native-pdf-tools.js'
       - 'public/vendor/ary-native-pdf/**'
