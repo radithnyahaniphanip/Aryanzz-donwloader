@@ -194,9 +194,10 @@ console.log("Roblox starter includes its parts and checkpoint logic without an u
 const actualFetch=globalThis.fetch;
 let looked=[],summaries=0;
 try{
- globalThis.fetch=async (u,o)=>{
+ globalThis.fetch=async (target,o)=>{
+  const u=new URL(target);
   assert.equal(o.method,"GET");
-  assert.equal(o.redirect,"error");
+  assert.equal(o.redirect,"manual");
   looked.push(u.hostname);
   if(u.hostname==="id.wikipedia.org")return Response.json({query:{search:[{title:"Batik",pageid:777,snippet:"<span>Teknik pewarnaan</span> pada kain"}]}});
   if(u.hostname==="api.github.com")return Response.json({items:[{full_name:"some-owner/batik-demo",private:false,html_url:"https://untrusted.test/redirect"},{full_name:"some-owner/private",private:true}]});

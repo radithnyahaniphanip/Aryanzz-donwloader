@@ -6,9 +6,15 @@ function researchWords(value,n){
  return typeof value==="string"?value.replace(/<[^>]*>/g," ").replace(/[\u0000-\u001f\u007f\u202a-\u202e]/g," ").replace(/\s+/g," ").trim().slice(0,n):"";
 }
 async function researchJson(url,fetcher){
- const r=await fetcher(url,{method:"GET",redirect:"error",credentials:"omit",headers:{"User-Agent":researchUA,Accept:"application/json"},signal:AbortSignal.timeout(4800)});
- if(!r.ok||!(r.headers.get("content-type")||"").includes("json"))throw Error("provider unavailable");
- const j=await shortJson(r,360000);
+ let r;
+ try{r=await fetcher(url.href,{method:"GET",redirect:"manual",headers:{"User-Agent":researchUA,Accept:url.hostname==="api.github.com"?"application/vnd.github+json":"application/json"},signal:AbortSignal.timeout(6500)});}
+ catch(e){throw Error(e?.name==="TimeoutError"||e?.name==="AbortError"?"timeout":"network");}
+ if(!r.ok||!(r.headers.get("content-type")||"").includes("json"))throw Error(!r.ok?"HTTP "+r.status:"invalid type");
+ // Accept application/vnd.*+json responses as well as application/json.
+ if(!r.body)throw Error("empty response");
+ const reader=r.body.getReader(),decoder=new TextDecoder();let n=0,text="";
+ try{while(true){const {done,value}=await reader.read();if(done)break;if((n+=value.byteLength)>360000)throw Error("large response");text+=decoder.decode(value,{stream:true});}}finally{void reader.cancel().catch(()=>{});reader.releaseLock();}
+ const j=JSON.parse(text+decoder.decode());
  if(!j||j.error)throw Error("provider invalid");
  return j;
 }
@@ -65,5 +71,6 @@ async function serveResearch(request,env,url,fetcher=(u,o)=>fetch(u,o)){
    }
   }catch{/* The retrieved sources still work without AI quota. */}
  }
- return json({ok:true,results,unavailable,answer});
+ const availability=Object.fromEntries(set.map((s,i)=>[researchNames[s],reads[i].status==="fulfilled"?"available":/^(?:HTTP \d{3}|timeout|network|invalid type)$/.test(reads[i].reason?.message||"")?reads[i].reason.message:"invalid response"]));
+ return json({ok:true,results,unavailable,availability,answer});
 }
