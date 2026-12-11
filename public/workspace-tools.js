@@ -511,7 +511,49 @@ function generatePassword(rawLength,mode){
  for(let i=output.length-1;i>0;i--){const j=secureRandomIndex(i+1);[output[i],output[j]]=[output[j],output[i]];}
  return output.join("");
 }
+function convertSubtitle(raw,mode){
+ const toVtt=mode==="SRT ke VTT";
+ if(!toVtt&&mode!=="VTT ke SRT")throw Error("Pilih arah konversi.");
+ let text=String(raw).replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trim();
+ if(!text||text.length>30000)throw Error("Masukkan subtitle hingga 30.000 karakter.");
+ if(!toVtt){
+  if(!/^WEBVTT(?:[ \t][^\n]*)?\n\n/.test(text))throw Error("Header WEBVTT tidak valid atau memiliki metadata yang belum didukung.");
+  text=text.replace(/^WEBVTT(?:[ \t][^\n]*)?\n\n/,"");
+ }
+ const parseTime=(value)=>{
+  const pattern=toVtt?/^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$/:/^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)\.(\d{3})$/;
+  const m=pattern.exec(value);
+  if(!m)throw Error("Format waktu subtitle tidak valid: "+value);
+  const ms=((Number(m[1]||0)*60+Number(m[2]))*60+Number(m[3]))*1000+Number(m[4]);
+  if(!Number.isSafeInteger(ms))throw Error("Waktu subtitle terlalu besar.");
+  return ms;
+ };
+ const stamp=(ms)=>{
+  const h=Math.floor(ms/3600000),m=Math.floor(ms/60000)%60,s=Math.floor(ms/1000)%60;
+  return [h,m,s].map(v=>String(v).padStart(2,"0")).join(":")+(toVtt?".":",")+String(ms%1000).padStart(3,"0");
+ };
+ const blocks=text.split(/\n[ \t]*\n+/);
+ if(!blocks.length||blocks.length>3000)throw Error("Jumlah cue subtitle tidak didukung.");
+ const output=blocks.map((block,index)=>{
+  const lines=block.split("\n");
+  if(!toVtt&&/^(NOTE(?:[ \t]|$)|STYLE$|REGION$)/.test(lines[0]))throw Error("Metadata atau gaya WebVTT belum didukung; tidak dihapus diam-diam.");
+  if(toVtt){
+   if(!/^\d+$/.test(lines.shift()||""))throw Error("Nomor cue SRT tidak valid pada blok "+(index+1)+".");
+  }else if(!lines[0].includes("-->")){
+   if(!lines[0]||lines.length<3)throw Error("Cue WebVTT tidak valid pada blok "+(index+1)+".");
+   lines.shift();
+  }
+  const timing=/^(\S+)[ \t]+-->[ \t]+(\S+)$/.exec(lines.shift()||"");
+  if(!timing||!lines.length||lines.some(line=>!line.trim()))throw Error("Cue "+(index+1)+" tidak valid atau memiliki pengaturan posisi yang belum didukung.");
+  const start=parseTime(timing[1]),end=parseTime(timing[2]);
+  if(end<=start)throw Error("Waktu akhir harus setelah waktu awal pada cue "+(index+1)+".");
+  if(lines.some(line=>/-->|<[^>]*>/.test(line)))throw Error("Cue "+(index+1)+" berisi markup atau penanda yang belum didukung.");
+  return (toVtt?"":(index+1)+"\n")+stamp(start)+" --> "+stamp(end)+"\n"+lines.join("\n");
+ });
+ return (toVtt?"WEBVTT\n\n":"")+output.join("\n\n")+"\n";
+}
 const localTools=Object.freeze({
+ "srt-vtt":{fields:[["Isi subtitle",null,"textarea"],["Arah",["SRT ke VTT","VTT ke SRT"]]],note:"Konversi subtitle teks biasa di perangkat, tanpa unggahan. Waktu dan baris teks dipertahankan; ID cue VTT dinomori ulang untuk SRT. Markup, metadata dan posisi khusus ditolak agar tidak hilang diam-diam. Maksimal 30.000 karakter.",subtitle:true,run:([raw,mode])=>convertSubtitle(raw,mode)},
   "hitung-karakter":{fields:[["Teks yang akan dihitung",null,"textarea"]],note:"Menghitung karakter Unicode, kata, baris, dan ukuran teks UTF-8. Pemrosesan berlangsung di browser.",run:([raw])=>textStatistics(raw)},
   "format-json":{fields:[["JSON",null,"textarea"],["Tindakan",["Rapikan","Minifikasi","Validasi"]]],note:"Memvalidasi JSON lalu merapikan atau meminifikasi struktur. Data tidak dikirim ke server.",run:([raw,mode])=>formatJson(raw,mode)},
   "base64-teks":{fields:[["Teks atau Base64",null,"textarea"],["Arah",["Teks ke Base64","Base64 ke teks"]]],note:"Mengonversi teks UTF-8 ke Base64 atau sebaliknya. Data tetap di perangkat.",run:([raw,mode])=>mode==="Teks ke Base64"?encodeTextBase64(raw):decodeTextBase64(raw)},
@@ -737,14 +779,49 @@ function build(){
   const run=el("button","tag","Jalankan alat");run.type="submit";
   const out=el("p");out.setAttribute("role","status");
   const back=el("button","tag","Tutup alat");back.type="button";
-  const closeWork=()=>{work.hidden=true;work.replaceChildren();search.focus();};
+  const closeWork=()=>{hideWork();search.focus();};
   back.addEventListener("click",closeWork);
+  const download=tool.subtitle?el("a","tag","Unduh subtitle"):null;
+  if(download){
+   download.hidden=true;
+   const fileLabel=el("label","","Pilih file subtitle (opsional)");
+   const file=el("input","field");file.type="file";file.accept=".srt,.vtt,text/plain,text/vtt";
+   fileLabel.append(file);form.prepend(fileLabel);
+   const own=generation;
+   let readToken=0;
+   const invalidate=()=>{clearOutput();download.hidden=true;out.textContent="";};
+   for(const field of fields)field.addEventListener("input",()=>{readToken++;run.disabled=false;invalidate();});
+   file.addEventListener("change",async()=>{
+    const token=++readToken;invalidate();
+    const selected=file.files?.[0];if(!selected){run.disabled=false;return;}
+    fields[0].value="";run.disabled=true;
+    try{
+     if(selected.size>120000)throw Error("File subtitle terlalu besar.");
+     const raw=await selected.text();
+     if(own!==generation||token!==readToken)return;
+     if(raw.length>30000)throw Error("Masukkan subtitle hingga 30.000 karakter.");
+     fields[0].value=raw;
+     fields[1].value=raw.replace(/^\uFEFF/,"").startsWith("WEBVTT")?"VTT ke SRT":"SRT ke VTT";
+    }catch(error){if(own===generation&&token===readToken)out.textContent=error.message;}
+    finally{if(own===generation&&token===readToken)run.disabled=false;}
+   });
+  }
   form.addEventListener("submit",event=>{
    event.preventDefault();
-   try{out.textContent=tool.run(fields.map(field=>field.value));}
+   if(run.disabled)return;
+   if(download){clearOutput();download.hidden=true;}
+   try{
+    const result=tool.run(fields.map(field=>field.value));
+    out.textContent=result;
+    if(download){
+     const vtt=fields[1].value==="SRT ke VTT";
+     activeOutput=URL.createObjectURL(new Blob([result],{type:vtt?"text/vtt;charset=utf-8":"application/x-subrip;charset=utf-8"}));
+     download.href=activeOutput;download.download=vtt?"subtitle.vtt":"subtitle.srt";download.hidden=false;
+    }
+   }
    catch(error){out.textContent=error instanceof Error?error.message:"Masukan tidak dapat dihitung.";}
   });
-  form.append(run,out,back);work.replaceChildren(title,...(tool.note?[el("p","muted",tool.note)]:[]),form);work.hidden=false;fields[0].focus();
+  form.append(run,out,...(download?[download]:[]),back);work.replaceChildren(title,...(tool.note?[el("p","muted",tool.note)]:[]),form);work.hidden=false;fields[0].focus();
  }
  const close=el("button","tag ary-directory-close","Tutup katalog");close.type="button";
  close.addEventListener("click",()=>{hideWork();box.hidden=true;entry.setAttribute("aria-expanded","false");entry.focus();});
