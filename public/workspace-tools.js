@@ -691,7 +691,22 @@ function convertCaptions(raw,mode){
  return {body,filename:"subtitle."+ext,mime:toVtt?"text/vtt;charset=utf-8":"application/x-subrip",summary:output.length+" cue siap · "+ext.toUpperCase()+".",preview:body.slice(0,3000)+(body.length>3000?"\n… Lihat seluruhnya di unduhan.":"")};
 }
 
+const careerForms=Object.freeze({
+ cv:[
+  ["nama_lengkap","Nama lengkap",92,true],["judul_profesional","Judul profesional (opsional)",112],
+  ["kontak","Kontak (opsional)",160],["profil","Profil singkat",950,false,true],
+  ["pengalaman","Pengalaman",3100,false,true],["pendidikan","Pendidikan",1600,false,true],
+  ["keahlian","Keahlian",1250,false,true]
+ ],
+ surat:[
+  ["nama_lengkap","Nama lengkap",92,true],["kontak","Kontak (opsional)",160],
+  ["kota_dan_tanggal","Kota dan tanggal",100,true],["perusahaan","Perusahaan tujuan",140,true],
+  ["posisi","Posisi yang dilamar",120,true],["isi_surat","Isi surat (opsional)",4000,false,true]
+ ]
+});
 const cardDetails=Object.freeze({
+ "cv":["A4 · PDF","Isi profil, pengalaman, pendidikan, dan keahlian."],
+ "surat":["A4 · PDF","Susun surat lamaran dan unduh PDF."],
  "rekap-kehadiran":["CSV","Hitung hadir, izin, sakit, dan alpa. Unduh rekap CSV."],
  "srt-vtt":["SRT|VTT","Ubah format subtitle tanpa mengunggah file."],
  "rute-perjalanan":[window.ARYRouteMotion?.canExport()?"Peta skematis|Video lokal":"Peta skematis","Gerakkan penanda antara dua kota."],
@@ -938,7 +953,7 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||nativeTextTools[item.slug]||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||(careerForms[item.slug]&&window.ARYNativePDF?.createCareerDocument)||nativeTextTools[item.slug]||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
  function openSchoolCover(item){
   hideWork();
   const job=generation,form=el("form"),line=el("p");line.setAttribute("role","status");
@@ -1031,6 +1046,42 @@ function build(){
   });
   form.append(rows,add,run,download,status,preview,back);
   work.replaceChildren(heading,help,form);work.hidden=false;addRow(false);state[0].fields[0].focus();
+ }
+ function openCareer(item){
+  hideWork();
+  const own=generation,form=el("form"),title=el("h4","",item.title);
+  const note=el("p","muted",item.slug==="cv"?
+   "Isi bagian yang relevan. PDF A4 dibuat di perangkat dan tidak diunggah.":
+   "Tulis isi sendiri, atau kosongkan untuk memakai kalimat pengantar dasar. PDF tidak dikirim ke perusahaan.");
+  const inputs=careerForms[item.slug].map(([key,caption,max,required,area])=>{
+   const label=el("label","",caption),input=el(area?"textarea":"input","field");
+   input.maxLength=max;input.required=!!required;
+   if(area)input.rows=4;
+   if(key==="kontak")input.placeholder="Email · nomor telepon · kota";
+   label.append(input);form.append(label);
+   return [key,input];
+  });
+  const submit=el("button","tag","Buat PDF"),status=el("p"),download=el("a","tag","Unduh PDF"),back=el("button","tag","Tutup alat");
+  submit.type="submit";back.type="button";download.hidden=true;status.setAttribute("role","status");
+  let revision=0;
+  const reset=()=>{clearOutput();download.hidden=true;download.removeAttribute("href");status.textContent="";};
+  form.addEventListener("input",()=>{if(own===generation){revision++;reset();}});
+  back.addEventListener("click",()=>{hideWork();search.focus();});
+  form.addEventListener("submit",async event=>{
+   event.preventDefault();if(own!==generation||submit.disabled)return;
+   reset();submit.disabled=true;status.textContent="Membuat PDF di perangkat…";
+   const key=++revision;
+   try{
+    const bytes=await window.ARYNativePDF.createCareerDocument(item.slug,Object.fromEntries(inputs.map(([k,input])=>[k,input.value])));
+    if(own!==generation||key!==revision)return;
+    activeOutput=URL.createObjectURL(new Blob([bytes],{type:"application/pdf"}));
+    download.href=activeOutput;download.download=item.slug==="cv"?"cv.pdf":"surat-lamaran.pdf";download.hidden=false;
+    status.textContent="PDF A4 siap diunduh.";
+   }catch(error){if(own===generation&&key===revision)status.textContent=error.message||"PDF tidak bisa dibuat.";}
+   finally{if(own===generation)submit.disabled=false;}
+  });
+  form.append(submit,status,download,back);
+  work.replaceChildren(title,note,form);work.hidden=false;inputs[0][1].focus();
  }
  function openNativeText(item,tool){
   hideWork();
@@ -1162,6 +1213,11 @@ function build(){
      actions.append(button);
     };
     const inline=(button,open)=>wireAction(button,open,true);
+    if(careerForms[item.slug]&&window.ARYNativePDF?.createCareerDocument){
+     const button=el("button","tag");button.type="button";
+     button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
+     inline(button,()=>openCareer(item));
+    }
     const textTool=nativeTextTools[item.slug];
     if(textTool){
      const button=el("button","tag");button.type="button";

@@ -529,7 +529,103 @@
     doc.setTitle(title);
     return new Uint8Array(await doc.save());
   }
-  const api = Object.freeze({ supports, mount, process, pageIndices, createSchoolCover });
+
+  // Offline output for personal documents. Inputs are drawn as ordinary selectable text.
+  async function createCareerDocument(kind, values, provided) {
+    if(!["cv","surat"].includes(kind))throw new Error("Jenis dokumen tidak dikenal.");
+    const field=(key,max,required=false)=>{
+      const raw=String(values?.[key]??"").replace(/\r\n?/g,"\n").replace(/\t/g," ").trim();
+      if(required&&!raw)throw new Error("Lengkapi "+key.replace(/_/g," ")+".");
+      if(raw.length>max||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw))
+        throw new Error("Periksa batas panjang atau karakter pada "+key.replace(/_/g," ")+".");
+      return raw;
+    };
+    const oneLine=(key,max,required=false)=>field(key,max,required).replace(/\s+/g," ");
+    const name=oneLine("nama_lengkap",92,true),contact=oneLine("kontak",160);
+    const lib=provided||await pdfLib(),doc=await lib.PDFDocument.create();
+    const plain=await doc.embedFont(lib.StandardFonts.Helvetica);
+    const bold=await doc.embedFont(lib.StandardFonts.HelveticaBold);
+    const ink=lib.rgb(.10,.15,.23),dim=lib.rgb(.28,.37,.48),accent=lib.rgb(.11,.34,.47);
+    const w=595.28,h=841.89,x=50,available=w-2*x;
+    const pageFooter=[];
+    let page,y;
+    const startPage=()=>{
+      if(pageFooter.length>=5)throw new Error("Dokumen terlalu panjang. Ringkas menjadi maksimal lima halaman.");
+      page=doc.addPage([w,h]);pageFooter.push(page);y=h-59;
+      page.drawRectangle({x,y:h-35,width:available,height:3.4,color:accent});
+    };
+    const measure=(t,font,size)=>{
+      try{return font.widthOfTextAtSize(t,size);}
+      catch{throw new Error("PDF ini mendukung huruf Latin dan tanda baca umum; periksa emoji atau karakter yang tidak didukung.");}
+    };
+    const wrap=(text,font,size)=>{
+      const lines=[];
+      for(const raw of text.split("\n")){
+        const words=raw.trim().split(/\s+/).filter(Boolean);
+        if(!words.length){lines.push("");continue;}
+        let line="";
+        for(const word of words){
+          if(measure(word,font,size)>available){
+            if(line){lines.push(line);line="";}
+            for(const ch of word){
+              if(line&&measure(line+ch,font,size)>available){lines.push(line);line="";}
+              line+=ch;
+            }
+          }else if(!line||measure(line+" "+word,font,size)<=available){
+            line=line?line+" "+word:word;
+          }else{lines.push(line);line=word;}
+        }
+        if(line)lines.push(line);
+      }
+      return lines;
+    };
+    const ensure=distance=>{if(y-distance<54)startPage();};
+    const block=(text,{font=plain,size=11,color=ink,gap=7}={})=>{
+      if(!text)return;
+      const step=size*1.43;
+      for(const line of wrap(text,font,size)){
+        ensure(step);
+        if(line)page.drawText(line,{x,y,font,size,color});
+        y-=line?step:step*.62;
+      }
+      y-=gap;
+    };
+    const section=(title,content)=>{
+      if(!content)return;
+      ensure(45);
+      block(title,{font:bold,size:12,color:accent,gap:3});
+      block(content,{gap:14});
+    };
+    startPage();
+    if(kind==="cv"){
+      block(name,{font:bold,size:25,gap:3});
+      block(oneLine("judul_profesional",112),{font:bold,size:13,color:accent,gap:2});
+      block(contact,{size:10,color:dim,gap:18});
+      const parts=[["Profil",field("profil",950)],["Pengalaman",field("pengalaman",3100)],
+        ["Pendidikan",field("pendidikan",1600)],["Keahlian",field("keahlian",1250)]];
+      if(!parts.some(([,value])=>value))throw new Error("Isi minimal satu bagian: profil, pengalaman, pendidikan, atau keahlian.");
+      for(const [label,value] of parts)section(label,value);
+    }else{
+      const date=oneLine("kota_dan_tanggal",100,true),company=oneLine("perusahaan",140,true),role=oneLine("posisi",120,true);
+      const letter=field("isi_surat",4000);
+      block(date,{size:11,color:dim,gap:15});
+      block("Lamaran kerja: "+role,{font:bold,size:17,gap:12});
+      block("Yth. Tim Rekrutmen\n"+company,{gap:13});
+      block("Dengan hormat,",{gap:4});
+      block(letter||"Saya bermaksud melamar posisi "+role+" di "+company+". Terima kasih atas waktu dan pertimbangan Anda.",{gap:17});
+      ensure(59);
+      block("Hormat saya,",{gap:16});
+      block(name,{font:bold,gap:3});
+      block(contact,{size:10,color:dim,gap:0});
+    }
+    pageFooter.forEach((p,index)=>{
+      p.drawLine({start:{x,y:39},end:{x:w-x,y:39},thickness:.55,color:lib.rgb(.75,.81,.85)});
+      p.drawText((index+1)+" / "+pageFooter.length,{x:w-x-29,y:25,font:plain,size:8,color:dim});
+    });
+    doc.setTitle(kind==="cv"?"Curriculum Vitae — "+name:"Surat Lamaran — "+name);
+    return new Uint8Array(await doc.save());
+  }
+  const api = Object.freeze({ supports, mount, process, pageIndices, createSchoolCover, createCareerDocument });
   if (typeof module === "object" && module.exports) module.exports = api;
   else g.ARYNativePDF = api;
 })(globalThis);

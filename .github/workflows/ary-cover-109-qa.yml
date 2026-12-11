@@ -8,6 +8,8 @@ on:
       - 'tests/ary-cover-109-browser.mjs'
       - 'tests/ary-workspace-filter-browser.mjs'
       - 'tests/ary-attendance-subtitles-browser.mjs'
+      - 'tests/ary-career-pdf-browser.mjs'
+      - 'public/ary-native-pdf-tools.js'
       - '.github/workflows/ary-cover-109-qa.yml'
 permissions:
   contents: read
@@ -28,3 +30,6 @@ jobs:
       - run: node tests/ary-workspace-filter-browser.mjs
 
       - run: node tests/ary-attendance-subtitles-browser.mjs
+
+      - run: command -v pdftotext || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends poppler-utils)
+      - run: node tests/ary-career-pdf-browser.mjs
