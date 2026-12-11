@@ -339,9 +339,8 @@ async function runAnimation(value){
  const reply=line("assistant","Sebentar, aku siapkan adegannya…"),face=reply.querySelector(".reply-face");
  if(face)face.dataset.replyExpression="working";avatar("working");
  try{
-  const r=await fetch("/api/animation/plan",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value}),signal:AbortSignal.timeout(22000)});
-  const x=await r.json();
-  if(!r.ok||!x.ok){paintReply(reply.querySelector(".reply-body"),x.summary||"Animasi belum bisa dibuat.");if(face)face.dataset.replyExpression="error";avatar("error",2700);return;}
+  const x=window.ShiroAnimation.parse(value);
+  if(!x.ok){prompt.value=value;paintReply(reply.querySelector(".reply-body"),x.summary);if(face)face.dataset.replyExpression="error";avatar("error",2700);return;}
   const plan=window.ShiroAnimation.validate(x.plan);
   if(!plan)throw Error("Rencana animasi tidak valid.");
   const label={orbit:"Orbit planet",ball:"Bola memantul",rain:"Hujan"}[plan.theme];

@@ -40,14 +40,16 @@ function releaseSent(host){
  const b=sentURLBatches.splice(i,1)[0];
  for(const v of b.host.querySelectorAll("video"))v.pause();
  for(const {url,element} of b.urls){URL.revokeObjectURL(url);element.remove();}
+ for(const item of b.items)item.file=null;
+ for(const button of b.buttons){button.textContent="Lampirkan lagi";button.setAttribute("aria-label","Lampirkan lagi "+button.dataset.filename);}
 }
 function mountSent(host,files){
  const records=metadata(files);if(!records.length)return;
  const strip=el("div");strip.className="sent-attachment-strip";strip.setAttribute("aria-label","Lampiran dalam pesan");
- const urls=[];
+ const urls=[],items=[],buttons=[];
  records.forEach((entry,i)=>{
   const tile=el("article");tile.className="sent-attachment-tile";tile.dataset.kind=entry.kind;
-  const f=files[i].file;
+  const item={file:files[i].file||null};items.push(item);const f=item.file;
   if(f&&entry.kind!=="text"){
    const url=URL.createObjectURL(f),element=el(entry.kind==="video"?"video":"img");
    element.src=url;
@@ -55,10 +57,18 @@ function mountSent(host,files){
    else{element.alt=entry.name;element.loading="lazy";}
    tile.append(element);urls.push({url,element});
   }
-  const label=el("div");label.className="sent-attachment-label";label.append(icon(entry.kind),el("span",entry.name));tile.append(label);strip.append(tile);
+  const label=el("div");label.className="sent-attachment-label";label.append(icon(entry.kind),el("span",entry.name));tile.append(label);
+  const reuse=el("button",f?"Pakai lagi":"Lampirkan lagi");
+  reuse.type="button";reuse.className="sent-reuse";reuse.dataset.filename=entry.name;reuse.setAttribute("aria-label",(f?"Pakai lagi ":"Lampirkan lagi ")+entry.name);
+  reuse.addEventListener("click",()=>{
+   if($("#send").disabled)return;
+   if(item.file){selectFiles([item.file]);if(entries.some(e=>e.file===item.file)){reuse.textContent="Ditambahkan";setTimeout(()=>{if(item.file)reuse.textContent="Pakai lagi";},1200);}}
+   else {const btn=dialog.querySelector('[data-attachment-kind="'+entry.kind+'"]');if(btn)document.getElementById(btn.dataset.fileControl)?.click();}
+  });
+  tile.append(reuse);buttons.push(reuse);strip.append(tile);
  });
  host.append(strip);
- if(urls.length){sentURLBatches.push({host,urls});while(sentURLBatches.length>4)releaseSent(sentURLBatches[0].host);}
+ if(items.some(item=>item.file)){sentURLBatches.push({host,urls,items,buttons});while(sentURLBatches.length>4)releaseSent(sentURLBatches[0].host);}
 }
 
 function refreshNote(){

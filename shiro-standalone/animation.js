@@ -165,5 +165,5 @@
     };
     return {destroy(){disposed=true;controller?.abort();cancelAnimationFrame(raf);clear();root.remove();}};
   }
-  window.ShiroAnimation=Object.freeze({mount,validate:scene});
+  window.ShiroAnimation=Object.freeze({mount,parse:parseShiroPreset,validate:scene});
 })();
