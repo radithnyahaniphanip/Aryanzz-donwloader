@@ -3,7 +3,7 @@
 const dlg=document.getElementById("code-preview"),frame=document.getElementById("code-frame");
 if(!dlg||!frame)return;
 const allowed=new Set("article aside b blockquote br button caption code dd details div dl dt em figcaption figure footer h1 h2 h3 h4 h5 h6 header hr i label li main mark nav ol p pre s section small span strong sub summary sup table tbody td th thead tr u ul".split(" "));
-const drop=new Set("script iframe frame object embed img audio video svg math template link base meta form input textarea select canvas slot portal noscript".split(" "));
+const drop=new Set("script iframe frame object embed img audio video svg math template link base meta form input textarea select canvas slot portal noscript title head".split(" "));
 const attrs=new Set(["class","id","lang","title","dir","role","style","colspan","rowspan","aria-label","aria-hidden","aria-expanded"]);
 const add=(tag,t)=>{const e=document.createElement(tag);if(t!==undefined)e.textContent=t;return e;};
 function rewrite(raw){

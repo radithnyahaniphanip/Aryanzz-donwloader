@@ -68,7 +68,7 @@ async function serveChat(request,env,url){
   if(!limiter.success)return json({ok:false,summary:"Terlalu banyak pesan. Coba lagi sebentar."},429,{"Retry-After":"60"});
   const model=env.SHIRO_MODEL_NAME;
   if(privateRequest(turn.requestText,model))return json({ok:true,answer:privateReply,truncated:false});
-  const account=" Status login saat ini: Google "+(googleReady(env)?"sudah dikonfigurasi":"belum aktif")+", GitHub "+(githubReady(env)?"sudah dikonfigurasi":"belum aktif")+".";
+  const account=" Status login saat ini: Google "+(googleReady(env)?"sudah dikonfigurasi":"belum aktif")+", GitHub "+(githubReady(env)?"sudah dikonfigurasi":"belum aktif")+". Pratinjau kode HTML/CSS lokal tersedia tanpa menjalankan JavaScript. MCP publik Shiro hanya memberi status dan inspeksi struktur HTML; tidak tersambung ke Roblox Studio, Termux, ESP, shell atau repositori.";
   const result=await env.SHIRO_AI.run(model,{messages:[{role:"system",content:env.SHIRO_CHAT_POLICY+account},...turn.messages],max_tokens:turn.artifact?950:670,reasoning_effort:"low",temperature:0.3});
   const choice=result?.choices?.[0],message=choice?.message?.content??result?.response;
   const answer=typeof message==="string"?message.trim().slice(0,4800):"";
