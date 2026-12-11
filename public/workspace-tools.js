@@ -590,7 +590,110 @@ const baselineItems=sections.flatMap(([group,items])=>items.map(([slug,title])=>
 const extraItems=extraTools.map(([slug,title])=>({group:"Serbaguna",slug,title,extra:true}));
 const groupItems=[...baselineItems,...extraItems];
 /* Card descriptions describe the available route, not a parity claim. */
+
+const nativeTextTools=Object.freeze({
+ "rekap-kehadiran":{
+  note:"Satu baris per siswa. Contoh: Hana;H;I;S;A;–. H hadir, I izin, S sakit, A alpa, tanda – belum dicatat. Kolom hari harus sama untuk semua siswa. Tidak diunggah.",
+  label:"Catatan kehadiran",accept:".txt,.csv,.tsv",button:"Hitung kehadiran",
+  run:reportAttendance
+ },
+ "srt-vtt":{
+  note:"Tempel subtitle UTF-8 atau pilih file. Teks dan waktu dipertahankan; metadata gaya khusus WebVTT tidak dibawa ke SRT. Tidak diunggah.",
+  label:"Isi subtitle",accept:".srt,.vtt,.txt",button:"Konversi subtitle",
+  options:["SRT → VTT","VTT → SRT"],run:convertCaptions
+ }
+});
+function reportAttendance(raw){
+ const lines=raw.replace(/^\uFEFF/,"").split(/\r?\n/).map((text,i)=>({text:text.trim(),line:i+1})).filter(r=>r.text);
+ const totals=[0,0,0,0,0],result=[];
+ const splitRow=(text,line)=>{
+  // Allow semicolon/tab notes and regular comma-delimited CSV with quoted names.
+  const outside=text.replace(/"(?:[^"]|"")*"/g,"");
+  const sep=outside.includes("\t")?"\t":outside.includes(";")?";":",";
+  const values=[];let part="",quoted=false,closed=false;
+  for(let idx=0;idx<text.length;idx++){
+   const c=text[idx];
+   if(quoted){
+    if(c==='"'&&text[idx+1]==='"'){part+='"';idx++;}
+    else if(c==='"'){quoted=false;closed=true;}
+    else part+=c;
+   }else if(c===sep){values.push(part.trim());part="";closed=false;}
+   else if(c==='"'&&!part.trim()&&!closed){part="";quoted=true;}
+   else if(closed&&c.trim())throw Error("Baris "+line+": kutipan CSV tidak valid.");
+   else if(!closed)part+=c;
+  }
+  if(quoted)throw Error("Baris "+line+": kutipan CSV belum ditutup.");
+  values.push(part.trim());return values;
+ };
+ const labels=new Map([["H",0],["HADIR",0],["I",1],["IZIN",1],["S",2],["SAKIT",2],["A",3],["ALPA",3],["ALFA",3],["-",4],["–",4],["—",4]]);
+ let days=0;
+ if(lines.length<1||lines.length>2000)throw Error("Isi 1–2.000 baris siswa.");
+ const names=new Set();
+ for(const row of lines){
+  const parts=splitRow(row.text,row.line);
+  const [name,...values]=parts,key=name.toLocaleLowerCase("id-ID");
+  if(!name||name.length>100||values.length<1||values.length>62)throw Error("Baris "+row.line+": isi nama dan 1–62 status hari.");
+  if(names.has(key))throw Error("Baris "+row.line+": nama ganda. Pakai nama yang berbeda, misalnya tambahkan inisial.");
+  names.add(key);
+  if(!days)days=values.length;
+  if(values.length!==days)throw Error("Baris "+row.line+": isi "+days+" status hari. Pakai – untuk yang belum dicatat.");
+  const counts=[0,0,0,0,0];
+  for(let i=0;i<values.length;i++){
+   const v=labels.get(values[i].toUpperCase());
+   if(v===undefined)throw Error("Baris "+row.line+", hari "+(i+1)+": gunakan H, I, S, A, atau –.");
+   counts[v]++;totals[v]++;
+  }
+  const recorded=days-counts[4],pct=recorded?Math.round(counts[0]/recorded*10000)/100:null;
+  result.push([name,...counts,pct]);
+ }
+ const csvCell=value=>{
+  const raw=String(value??"");
+  const text=/^[\s\u0000-\u001F]*[=+\-@]/.test(raw)?"'"+raw:raw;
+  return '"'+text.replace(/"/g,'""')+'"';
+ };
+ const header=["Nama","Hadir","Izin","Sakit","Alpa","Belum dicatat","% hadir"];
+ const csv="\uFEFF"+[header,...result].map(row=>row.map(csvCell).join(",")).join("\r\n")+"\r\n";
+ const [h,i,s,a,missing]=totals;
+ const summary=result.length+" siswa · "+days+" hari · "+h+" hadir, "+i+" izin, "+s+" sakit, "+a+" alpa"+(missing?", "+missing+" belum dicatat":"")+".";
+ const first=result.slice(0,25).map(([n,h,i,s,a,b,pct])=>n+" · H "+h+" / I "+i+" / S "+s+" / A "+a+(b?" / belum "+b:"")+" · "+(pct===null?"–":pct.toLocaleString("id-ID")+"%"));
+ return {body:csv,filename:"rekap-kehadiran.csv",mime:"text/csv;charset=utf-8",summary,preview:first.join("\n")+(result.length>25?"\n… Lihat seluruh siswa di CSV.":"")};
+}
+function convertCaptions(raw,mode){
+ const toVtt=mode==="SRT → VTT";
+ const text=raw.replace(/^\uFEFF/,"").replace(/\r\n?/g,"\n").trim();
+ if(!text)throw Error("Isi subtitle dulu.");
+ const vtt=/^WEBVTT(?:[ \t]|$)/.test(text.split("\n")[0]);
+ if(vtt===toVtt)throw Error(toVtt?"Masukan terdeteksi sebagai VTT. Pilih VTT → SRT.":"Masukan bukan WebVTT dengan header WEBVTT.");
+ let chunks=text.split(/\n[ \t]*\n+/);
+ if(vtt){
+  if(chunks[0].includes("-->"))throw Error("Pisahkan header WEBVTT dan cue dengan baris kosong.");
+  chunks=chunks.slice(1).filter(block=>!/^(?:NOTE(?:[ \t]|$)|STYLE(?:[ \t]*$)|REGION(?:[ \t]*$))/.test(block.split("\n")[0]));
+ }
+ if(!chunks.length||chunks.length>20000)throw Error("File harus berisi 1–20.000 cue subtitle.");
+ const stamp=(str,cue)=>{
+  const m=(vtt?/^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)\.(\d{3})$/:/^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3})$/).exec(str);
+  if(!m||Number(m[1])>9999)throw Error("Cue "+cue+": format waktu tidak valid.");
+  const h=Number(m[1]||0),min=Number(m[2]),sec=Number(m[3]),ms=Number(m[4]);
+  return {value:((h*60+min)*60+sec)*1000+ms,label:String(h).padStart(2,"0")+":"+m[2]+":"+m[3]+(toVtt?".":",")+m[4]};
+ };
+ const output=chunks.map((block,i)=>{
+  const cue=i+1,lines=block.split("\n");
+  const at=lines[0]?.includes("-->")?0:1;
+  const pair=/^\s*(\S+)\s+-->\s+(\S+)(?:[ \t]+(.*))?$/.exec(lines[at]||"");
+  if(!pair||(!vtt&&pair[3]?.trim())||lines.length<=at+1)throw Error("Cue "+cue+": perlu waktu mulai, waktu selesai, dan teks.");
+  const start=stamp(pair[1],cue),end=stamp(pair[2],cue);
+  if(end.value<=start.value)throw Error("Cue "+cue+": waktu selesai harus sesudah waktu mulai.");
+  const body=lines.slice(at+1).join("\n");
+  return (toVtt?"":cue+"\n")+start.label+" --> "+end.label+"\n"+body;
+ });
+ const body=(toVtt?"WEBVTT\n\n":"")+output.join("\n\n")+"\n";
+ const ext=toVtt?"vtt":"srt";
+ return {body,filename:"subtitle."+ext,mime:toVtt?"text/vtt;charset=utf-8":"application/x-subrip",summary:output.length+" cue siap · "+ext.toUpperCase()+".",preview:body.slice(0,3000)+(body.length>3000?"\n… Lihat seluruhnya di unduhan.":"")};
+}
+
 const cardDetails=Object.freeze({
+ "rekap-kehadiran":["CSV","Hitung hadir, izin, sakit, dan alpa. Unduh rekap CSV."],
+ "srt-vtt":["SRT|VTT","Ubah format subtitle tanpa mengunggah file."],
  "rute-perjalanan":[window.ARYRouteMotion?.canExport()?"Peta skematis|Video lokal":"Peta skematis","Gerakkan penanda antara dua kota."],
  "pas-foto":["2×3 · 3×4 · 4×6 cm","Atur fokus foto dan unduh JPG, PNG, atau lembar A4."],
  "kompres-gambar":["JPEG|WebP","Kecilkan ukuran file."],
@@ -835,7 +938,7 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||nativeTextTools[item.slug]||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
  function openSchoolCover(item){
   hideWork();
   const job=generation,form=el("form"),line=el("p");line.setAttribute("role","status");
@@ -929,6 +1032,57 @@ function build(){
   form.append(rows,add,run,download,status,preview,back);
   work.replaceChildren(heading,help,form);work.hidden=false;addRow(false);state[0].fields[0].focus();
  }
+ function openNativeText(item,tool){
+  hideWork();
+  const own=generation,form=el("form"),title=el("h4","",item.title),note=el("p","muted",tool.note);
+  const fileLabel=el("label","","Pilih file (opsional)"),file=el("input","field");
+  file.type="file";file.accept=tool.accept;fileLabel.append(file);
+  const label=el("label","",tool.label),input=el("textarea","field");input.setAttribute("aria-label",tool.label);
+  input.maxLength=2097152;input.rows=6;input.spellcheck=false;
+  if(item.slug==="rekap-kehadiran")input.placeholder="Hana;H;I;S;A;–";
+  label.append(input);let direction=null,importSerial=0;
+  if(tool.options){
+   const dirLabel=el("label","","Arah konversi");direction=el("select","field");direction.setAttribute("aria-label","Arah konversi");
+   for(const v of tool.options){const o=el("option","",v);o.value=v;direction.append(o);}
+   dirLabel.append(direction);form.append(dirLabel);
+  }
+  const run=el("button","tag",tool.button);run.type="submit";
+  const status=el("p");status.setAttribute("role","status");
+  const preview=el("pre","muted");preview.hidden=true;
+  preview.style.cssText="max-height:13rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere";
+  const result=el("a","tag","Unduh hasil");result.hidden=true;
+  const close=el("button","tag","Tutup alat");close.type="button";
+  const reset=()=>{if(own!==generation)return;clearOutput();result.hidden=true;result.removeAttribute("href");preview.hidden=true;preview.textContent="";status.textContent="";};
+  close.addEventListener("click",()=>{hideWork();search.focus();});
+  input.addEventListener("input",()=>{importSerial++;run.disabled=false;reset();});
+  direction?.addEventListener("change",reset);
+  file.addEventListener("change",async()=>{
+   const selected=file.files?.[0];if(!selected||own!==generation)return;
+   const token=++importSerial;reset();run.disabled=true;
+   try{
+    if(selected.size>2097152)throw Error("Ukuran file maksimal 2 MB.");
+    const raw=await selected.text();
+    if(own!==generation||token!==importSerial)return;
+    if(raw.includes("�")||raw.includes("\u0000"))throw Error("Gunakan file teks UTF-8.");
+    input.value=raw;if(direction&&raw.trimStart().startsWith("WEBVTT"))direction.value=tool.options[1];
+    else if(direction)direction.value=tool.options[0];
+    status.textContent="File dimuat di perangkat.";
+   }catch(error){if(own===generation&&token===importSerial)status.textContent=error.message;}
+   finally{if(own===generation&&token===importSerial){run.disabled=false;file.value="";}}
+  });
+  form.addEventListener("submit",event=>{
+   event.preventDefault();if(run.disabled||own!==generation)return;reset();
+   try{
+    if(input.value.length>2097152)throw Error("Isi terlalu panjang.");
+    const out=tool.run(input.value,direction?.value);
+    activeOutput=URL.createObjectURL(new Blob([out.body],{type:out.mime}));
+    result.href=activeOutput;result.download=out.filename;result.hidden=false;
+    status.textContent=out.summary;preview.textContent=out.preview;preview.hidden=false;
+   }catch(error){status.textContent=error.message||"File tidak dapat diproses.";}
+  });
+  form.append(fileLabel,label,run,status,preview,result,close);
+  work.replaceChildren(title,note,form);work.hidden=false;input.focus();
+ }
  function openLocal(item,tool){
   hideWork();
   const form=el("form");
@@ -1008,8 +1162,14 @@ function build(){
      actions.append(button);
     };
     const inline=(button,open)=>wireAction(button,open,true);
+    const textTool=nativeTextTools[item.slug];
+    if(textTool){
+     const button=el("button","tag");button.type="button";
+     button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
+     inline(button,()=>openNativeText(item,textTool));
+    }
     const local=localTools[item.slug];
-    if(local){
+    if(local&&!actions.children.length){
      const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
