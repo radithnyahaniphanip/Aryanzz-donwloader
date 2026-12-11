@@ -971,56 +971,66 @@ function build(){
     if(detail)li.dataset.catalogPills=detail[0];
     const title=el("strong","",item.title);
     const actions=el("div","ary-catalog-actions");
-    const inline=(button,open)=>{
-     paintedCards.set(item.slug,{card:li,button});
-     button.setAttribute("aria-controls",work.id);
-     button.addEventListener("click",()=>{open();if(!work.hidden)selectTool(item.slug);});
+    const wireAction=(button,open,inlineTool=false)=>{
+     button.className+=" ary-catalog-activate";
+     if(inlineTool){
+      paintedCards.set(item.slug,{card:li,button});
+      button.setAttribute("aria-controls",work.id);
+     }
+     button.addEventListener("click",()=>{
+      const activate=()=>{open();if(inlineTool&&!work.hidden)selectTool(item.slug);};
+      // Effects may take over the activation long enough to show the pressed
+      // cover before the tool's first field takes focus. The fallback is instant.
+      if(typeof CustomEvent==="undefined"||typeof li.dispatchEvent!=="function"||
+        li.dispatchEvent(new CustomEvent("ary:tool-cover-activate",{bubbles:true,cancelable:true,detail:{activate}})))activate();
+     });
      actions.append(button);
     };
+    const inline=(button,open)=>wireAction(button,open,true);
     const local=localTools[item.slug];
     if(local){
-     const button=el("button","tag","Gunakan di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      inline(button,()=>openLocal(item,local));
     }
     if(item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover){
-     const button=el("button","tag","Buat sampul");button.type="button";
+     const button=el("button","tag");button.type="button";
      button.setAttribute("aria-label","Buat sampul makalah di Aryanzz");
      inline(button,()=>openSchoolCover(item));
     }
     if(item.slug==="rubrik"){
-     const button=el("button","tag","Buat rubrik");button.type="button";
+     const button=el("button","tag");button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      inline(button,()=>openRubric(item));
     }
     if(item.slug==="papan-skor"){
-     const button=el("button","tag","Gunakan di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      inline(button,()=>openScoreboard(item));
     }
     const image=imageTools[item.slug];
     if(!actions.children.length&&image){
-     const button=el("button","tag","Proses di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Proses di Aryanzz: "+item.title);
      inline(button,()=>openImage(item,image));
     }
     if(!actions.children.length&&window.ARYNativePassPhoto?.supports(item.slug)){
-     const button=el("button","tag","Buka pas foto");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Buka alat: "+item.title);
      inline(button,()=>openNativeFile(item,window.ARYNativePassPhoto));
     }
     if(!actions.children.length&&window.ARYNativePDF?.supports(item.slug)){
-     const button=el("button","tag","Proses PDF di Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Proses PDF di Aryanzz: "+item.title);
      inline(button,()=>openNativeFile(item,window.ARYNativePDF));
     }
     if(!actions.children.length&&window.ARYRouteMotion?.supports(item.slug)){
-     const button=el("button","tag","Buka animasi rute");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Buka animasi rute: "+item.title);
      inline(button,()=>openRoute(item));
@@ -1028,15 +1038,14 @@ function build(){
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;
     if(!actions.children.length&&original){
-     const button=el("button","tag","Buka padanan Aryanzz");
+     const button=el("button","tag");
      button.type="button";
      button.setAttribute("aria-label","Buka padanan Aryanzz: "+item.title);
-     button.addEventListener("click",()=>{
+     wireAction(button,()=>{
       original.click();
       const id=toolboxItems[item.slug];
       if(id)document.querySelector('#toolbox100 [data-tool-id="'+id+'"]')?.click();
      });
-     actions.append(button);
     }
     if(!ready)actions.append(el("span","ary-catalog-pending","Belum tersedia"));
     li.append(title);if(detail)li.append(el("small","ary-catalog-blurb",detail[1]));
