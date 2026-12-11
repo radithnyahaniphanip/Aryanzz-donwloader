@@ -1477,6 +1477,96 @@ const toolArt=Object.freeze({
  "csv-ke-json":[[aRect(30,32,63,50),aPath("M31 47h60m-60 17h60m-39-29v45m19-45v45",artInk,2),aText(132,64,"{ }",27)],[aPath("M92 56h18m-6-6 6 6-6 6",artWarm,2)]],
  "generator-password":[[aRect(60,47,80,35,"#32485d"),aPath("M80 46V37a20 20 0 0 1 40 0v9",artInk,4)],[aText(100,72,"***",22,artWarm)]],
 });
+
+let coverModelId=0;
+const coverFinishes=Object.freeze({
+ paper:{top:"#745f88",side:"#3c3053",glow:"#f5cb9f",grain:"#f7e0b8",shape:"M24 87 117 74l56 13-93 17z"},
+ mesh:{top:"#386578",side:"#263850",glow:"#79e9da",grain:"#b7ecfd",shape:"M28 94 83 74l90 9-49 22z"},
+ screen:{top:"#3e597e",side:"#283750",glow:"#a9c6ff",grain:"#b3e8ff",shape:"M23 91 66 75h106l-39 25z"},
+ grid:{top:"#485c78",side:"#26364f",glow:"#afd2e2",grain:"#c0d9ff",shape:"M28 94 50 77l123 4-23 17z"},
+ glass:{top:"#486c7f",side:"#273b52",glow:"#b5f1e5",grain:"#c6f9ef",shape:"M25 87 74 75l102 9-55 20z"}
+});
+function svgPart(tag,attrs={},parent){
+ const n=document.createElementNS(ns,tag);
+ for(const [key,value] of Object.entries(attrs))n.setAttribute(key,value);
+ if(parent)parent.append(n);
+ return n;
+}
+function buildCoverStage(svg,material,slug){
+ const finish=coverFinishes[material],id="ary-cover-model-"+ ++coverModelId;
+ const defs=svgPart("defs",{},svg);
+ const gradient=(tag,suffix,attrs,stops)=>{
+  const g=svgPart(tag,{id:id+suffix,...attrs},defs);
+  for(const [offset,color,opacity] of stops)svgPart("stop",{offset,"stop-color":color,"stop-opacity":opacity},g);
+ };
+ gradient("linearGradient","-base",{x1:0,y1:0,x2:"100%",y2:"100%"},[[0,finish.glow,.55],[.38,finish.top,1],[1,finish.side,1]]);
+ gradient("linearGradient","-light",{x1:"14%",y1:0,x2:"79%",y2:"100%"},[[0,"#efffff",.6],[.22,finish.glow,.21],[.55,"#082035",0],[1,"#071427",.65]]);
+ gradient("radialGradient","-bloom",{cx:"50%",cy:"50%",r:"50%"},[[0,finish.glow,.7],[1,finish.glow,0]]);
+ const ref=suffix=>"url(#"+id+suffix+")";
+ const pat=svgPart("pattern",{id:id+"-texture",width:8,height:8,patternUnits:"userSpaceOnUse"},defs);
+ const line=(d,opacity=.42)=>svgPart("path",{d,fill:"none",stroke:finish.grain,"stroke-width":.65,opacity},pat);
+ if(material==="paper"){line("M-1 2l3-3M0 8l8-8m-2 10 4-4",.65);}
+ if(material==="mesh"){svgPart("circle",{cx:2,cy:2,r:1,fill:finish.grain,opacity:.72},pat);svgPart("circle",{cx:6,cy:6,r:1,fill:finish.grain,opacity:.54},pat);}
+ if(material==="screen")line("M0 2h8M0 6h8",.65);
+ if(material==="grid")line("M0 0h8v8",.75);
+ if(material==="glass")line("M-2 8 8-2m-2 12 4-4",.52);
+ const stage=svgPart("g",{"data-cover-layer":"stage"},svg);
+ let seed=0;for(const x of slug)seed=(seed*33+x.charCodeAt(0))>>>0;
+ const propX=29+(seed%24), reverse=seed%2===0;
+ svgPart("ellipse",{cx:103,cy:92,rx:80,ry:16,fill:"#000817",opacity:.5},stage);
+ svgPart("ellipse",{cx:reverse?75:129,cy:45,rx:77,ry:45,fill:ref("-bloom"),opacity:.42},stage);
+ svgPart("path",{d:finish.shape,fill:finish.side,stroke:"#101827","stroke-width":2,transform:"translate(0 4)"},stage);
+ svgPart("path",{d:finish.shape,fill:ref("-base"),stroke:finish.glow,"stroke-width":.85},stage);
+ svgPart("path",{d:finish.shape,fill:ref("-texture"),opacity:.52},stage);
+ const prop=svgPart("g",{"data-cover-layer":"props",transform:reverse?"translate(200 0) scale(-1 1)":"translate(0 0)",opacity:.82},stage);
+ const add=(d,attrs)=>svgPart("path",{d,...attrs},prop);
+ const metal={fill:finish.top,stroke:finish.glow,"stroke-width":.8,"stroke-linejoin":"round"};
+ if(material==="paper"){
+  add("M"+propX+" 83l13-4 12 4-13 5z",metal);
+  add("M"+(propX+2)+" 84l11 3 10-3m-21 2 10 3 10-3",{fill:"none",stroke:finish.grain,"stroke-width":.7});
+ }else if(material==="screen"||material==="grid"){
+  add("M"+propX+" 85l14-5 11 4-14 5z",metal);
+  for(let i=0;i<3;i++)svgPart("circle",{cx:propX+5+i*4,cy:85-i,r:.8,fill:finish.glow},prop);
+ }else{
+  add("M"+propX+" 86l8-9 10 3 2 6-10 5z",metal);
+  add("M"+(propX+8)+" 77l2 14m-2-14 10 3-8 7",{fill:"none",stroke:finish.grain,"stroke-width":.65});
+ }
+ return ref;
+}
+function coverVolumes(group,ref){
+ const surfaces=[...group.children].filter(n=>{
+  const fill=n.getAttribute("fill");
+  if(!fill||fill==="none"||fill==="currentColor"||fill.length===9)return false;
+  const tag=n.tagName.toLowerCase();
+  return tag==="rect"?Number(n.getAttribute("width"))*Number(n.getAttribute("height"))>=100:
+   tag==="circle"?Number(n.getAttribute("r"))>=6:tag==="path"&&(n.getAttribute("d")||"").length>=14;
+ });
+ if(!surfaces.length){
+  const contour=[...group.children].filter(n=>["path","rect","circle"].includes(n.tagName.toLowerCase())&&n.getAttribute("stroke")!=="none");
+  if(!contour.length)return;
+  const edges=svgPart("g",{"data-cover-layer":"depth",transform:"translate(2.2 3.1)",opacity:.9});
+  group.prepend(edges);
+  for(const face of contour){const rim=face.cloneNode(false);rim.removeAttribute("class");rim.setAttribute("stroke","#0b1727");rim.setAttribute("fill","none");edges.append(rim);}
+  return;
+ }
+ // SVG faces share the original silhouette; the lower edge, light and grain move
+ // together with the subject rather than painting the entire tile.
+ const depths=svgPart("g",{"data-cover-layer":"depth",transform:"translate(2.2 3.1)",opacity:.94});
+ group.prepend(depths);
+ for(const face of surfaces){
+  const clone=(fill,opacity,parent=group)=>{
+   const piece=face.cloneNode(false);
+   piece.removeAttribute("class");piece.removeAttribute("opacity");
+   piece.setAttribute("fill",fill);piece.setAttribute("stroke","none");piece.setAttribute("opacity",opacity);
+   if(parent===group)face.after(piece);else parent.append(piece);
+   return piece;
+  };
+  clone("#091527",1,depths);
+  clone(ref("-light"),.72);
+  clone(ref("-texture"),.26);
+ }
+}
+
 function decorate(tile,title,category,slug){
  if(tile.classList.contains("ary-cover-tile"))return;
  const kind=kindFor(title,category), cover=document.createElement("span");
@@ -1505,12 +1595,14 @@ function decorate(tile,title,category,slug){
   }
  };
  if(scene){
+  const finish=buildCoverStage(svg,cover.dataset.coverMaterial,slug);
+  cover.dataset.coverModel="layered";
   const subject=document.createElementNS(ns,"g"),detail=document.createElementNS(ns,"g");
   subject.setAttribute("class","ary-cover-subject");subject.setAttribute("data-cover-part","subject");
   detail.setAttribute("class","ary-cover-detail");
   const motion=scene[2]||({paper:"pdf-page",screen:"cover-shift",mesh:"cover-glow",glass:"cover-lift",grid:"code-lines"})[cover.dataset.coverMaterial];
   detail.setAttribute("data-cover-part",motion||"detail");
-  appendShapes(subject,scene[0]);appendShapes(detail,scene[1]);svg.append(subject,detail);
+  appendShapes(subject,scene[0]);appendShapes(detail,scene[1]);coverVolumes(subject,finish);coverVolumes(detail,finish);svg.append(subject,detail);
  }else{appendShapes(svg,scenes[kind]||scenes.code);}
  cover.append(svg);
 

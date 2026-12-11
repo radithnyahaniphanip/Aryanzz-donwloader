@@ -25,11 +25,18 @@ try{
   const stats=await p.evaluate(()=>{const all=[...document.querySelectorAll('.ary-catalog-card .ary-tool-cover')],colors=new Set(['fill','stroke','stroke-width','opacity','class']);
    const fingerprints=all.map(x=>[...x.querySelectorAll('g > *')].map(y=>[y.tagName,...[...y.attributes].filter(a=>!colors.has(a.name)).map(a=>a.name+':'+a.value)].join('|')).join(';'));
    return {count:all.length, bespoke:all.filter(x=>x.dataset.coverScene).length, geometries:new Set(fingerprints).size, textures:new Set(all.map(x=>x.dataset.coverMaterial)).size,
-    actualTextures:new Set(all.map(x=>getComputedStyle(x.firstElementChild).backgroundImage)).size, text:document.querySelectorAll('.ary-tool-cover svg text').length,
+    actualTextures:new Set(all.map(x=>getComputedStyle(x.firstElementChild).backgroundImage)).size,
+    models:all.filter(x=>x.dataset.coverModel==="layered"&&x.querySelector('[data-cover-layer="stage"]')&&x.querySelector('[data-cover-layer="props"]')&&x.querySelector('[data-cover-layer="depth"]')&&x.querySelector('pattern')).length,
+    stageVariants:new Set(all.map(x=>x.querySelector('[data-cover-layer="stage"]>path')?.getAttribute('d'))).size,
+    modelIds:new Set(all.flatMap(x=>[...x.querySelectorAll('defs [id]')].map(a=>a.id))).size,
+    objectGrain:all.filter(x=>[...x.querySelectorAll('g.ary-cover-subject [fill],g.ary-cover-detail [fill]')].some(s=>s.getAttribute('fill').includes('-texture'))).length,
+    text:document.querySelectorAll('.ary-tool-cover svg text').length,
     external:document.querySelectorAll('.ary-tool-cover image, .ary-tool-cover foreignObject, .ary-tool-cover a').length,
     scrollWidth:document.documentElement.scrollWidth,hidden:all.filter(x=>!x.getBoundingClientRect().width).length};
   });
-  assert.deepEqual(stats,{count:109,bespoke:109,geometries:109,textures:5,actualTextures:5,text:0,external:0,scrollWidth:width,hidden:0});
+  const {objectGrain,...baseStats}=stats;
+  assert.deepEqual(baseStats,{count:109,bespoke:109,geometries:109,textures:5,actualTextures:5,models:109,stageVariants:5,modelIds:436,text:0,external:0,scrollWidth:width,hidden:0});
+  assert.ok(objectGrain>=95, 'Material should sit on the modeled objects, not only the floor: '+objectGrain);
   const ready=p.locator('[data-catalog-slug="kompres-gambar"]'),notReady=p.locator('[data-catalog-slug="mockup"]');
   await notReady.scrollIntoViewIfNeeded();assert.equal(await notReady.locator('button, a').count(),0);assert.equal(await notReady.locator('.ary-tool-cover').getAttribute('data-cover-motion'),null);
   await ready.locator('button').tap();assert.equal(await ready.locator('.ary-tool-cover').getAttribute('data-cover-motion'),'once');
@@ -42,7 +49,7 @@ try{
    await p.evaluate(keys=>document.querySelectorAll('.ary-catalog-card').forEach(x=>{if(!keys.includes(x.dataset.catalogSlug))x.remove();}),keys);
    await p.locator('#aryToolCatalog').screenshot({path:process.env.COVER_QA_IMAGE});
   }
-  console.log(width+' px: 109 unique vector geometries, five material textures, no external links, touch and reduced motion passed.');
+  console.log(width+' px: 109 layered miniatures, five material finishes, no external links, touch and reduced motion passed.');
   await p.close();
  }
 }finally{await b.close();}

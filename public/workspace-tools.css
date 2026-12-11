@@ -796,3 +796,9 @@
 #toolsArea #allTools .ary-catalog-work[hidden]{display:none!important}
 #toolsArea #allTools .ary-work-parked-name{flex:1 1 11ch;min-width:0;overflow-wrap:anywhere}
 #toolsArea #allTools .ary-work-parked .tag{min-height:36px}
+
+/* The same SVG artwork gains real vector faces and material, never raster photos. */
+#toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] .ary-cover-material{opacity:.43}
+#toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] .ary-cover-solid{filter:none;stroke-width:1.85}
+#toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] svg [data-cover-layer]{pointer-events:none}
+#toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] svg{isolation:isolate}
