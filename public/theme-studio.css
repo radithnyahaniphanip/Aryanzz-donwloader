@@ -31,3 +31,17 @@ body[data-ary-theme="custom"] .primary,body[data-ary-theme="custom"] .nav button
 body[data-ary-theme="custom"] .section-kicker,body[data-ary-theme="custom"] .v25-kicker{color:color-mix(in srgb,var(--ary-accent) 68%,white)!important}
 @media(max-width:520px){.ary-theme-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.ary-theme-custom{grid-template-columns:1fr}.ary-theme-custom label{padding:9px 11px}.ary-theme-actions>*{flex:1 1 100%}.ary-theme-hero h2{font-size:22px}}
 @media(prefers-reduced-motion:reduce){.ary-theme-studio *{scroll-behavior:auto!important}}
+
+/* Apply the chosen palette to the main navigation, platform picker and tools.
+   Explicitly replace old gradient backgrounds rather than only background-color. */
+html body[data-ary-theme="custom"] :is(.top,.nav,.v736-platform,#toolsArea>#allTools){
+ background:var(--ary-surface)!important;
+ border-color:color-mix(in srgb,var(--ary-accent) 26%,var(--ary-surface))!important;
+ color:var(--ary-surface-ink,#fff)!important;
+}
+html body[data-ary-theme="custom"] :is(.nav button.active,.v736-platform.active,.v736-platform[aria-pressed="true"]){
+ background:color-mix(in srgb,var(--ary-accent) 20%,var(--ary-surface))!important;
+ border-color:var(--ary-accent)!important;color:var(--ary-surface-ink,#fff)!important;
+}
+html body[data-ary-theme="custom"] .v736-platform>span:not(.v736-logo){color:var(--ary-surface-ink,#fff)!important}
+html body[data-ary-theme="custom"] .primary{color:var(--ary-accent-ink,#fff)!important}
