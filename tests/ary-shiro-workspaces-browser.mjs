@@ -1,9 +1,10 @@
+import {shiroEngineCatalog} from "../src/shiro-engine-catalog.js";
 import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {chromium} from "playwright";
 const root=new URL("../public/",import.meta.url);
-const first=new Set(["/workspace-navigation.js","/workspace-tools.js","/ai-studio.js","/v15.js"]);
-const style=new Set(["/desktop-workspace.css","/workspace-tools.css","/ai-studio.css","/ai-chat-modern.css","/shiro-workspace.css"]);
+const first=new Set(["/workspace-navigation.js","/workspace-tools.js","/ai-studio.js","/v15.js","/ai-registration-gate.js"]);
+const style=new Set(["/desktop-workspace.css","/workspace-tools.css","/ai-studio.css","/ai-chat-modern.css","/shiro-workspace.css","/ai-registration-gate.css"]);
 const shell=readFileSync(new URL("index.html",root),"utf8").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>{
  const src=/\bsrc="([^"?]+)/i.exec(tag)?.[1];return first.has(src)?tag:"";
 });
@@ -11,6 +12,7 @@ const b=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:pro
 try{
  for(const [width,height] of [[360,760],[390,844],[1440,900]]){
   const p=await b.newPage({viewport:{width,height},isMobile:width<900,hasTouch:width<900});
+  await p.addInitScript(()=>{window.aryanzzAuthUser={id:"qa-member",role:"member"};});
   const pageErrors=[],posts=[];
   p.on("pageerror",e=>pageErrors.push(e.message));
   await p.route("**/*",async r=>{
@@ -37,7 +39,7 @@ try{
   await p.waitForURL(origin+"/shiro");
   const prompt=p.getByRole("textbox",{name:/Tulis pesan; Enter/});
   await prompt.waitFor({state:"visible"});
-  await p.getByText("Ada yang bisa kubantu?",{exact:true}).waitFor();
+  await p.getByText("Mau mulai dari mana?",{exact:true}).waitFor();
   const size=await p.locator("#aiStudio").evaluate(e=>{const box=e.getBoundingClientRect();return [Math.round(box.width),Math.round(box.height),Math.round(box.left),Math.round(box.top)]});
   assert.deepEqual(size,[width,height,0,0]);
   assert.equal(await p.getByRole("navigation",{name:"Navigasi utama",exact:true}).isVisible(),false);
@@ -48,7 +50,7 @@ try{
   await p.getByText("Jawaban contoh yang sudah tersimpan.",{exact:true}).waitFor();
   assert.equal(await prompt.isVisible(),true);
   await p.getByRole("button",{name:"Percakapan baru",exact:true}).first().click();
-  await p.getByText("Ada yang bisa kubantu?",{exact:true}).waitFor();
+  await p.getByText("Mau mulai dari mana?",{exact:true}).waitFor();
   assert.equal(await p.getByText("Jawaban contoh yang sudah tersimpan.",{exact:true}).count(),0);
   await p.getByRole("link",{name:"Kembali ke Katalog Aryanzz"}).click();
   await p.waitForURL(origin+"/katalog-alat");
@@ -65,4 +67,37 @@ try{
   console.log(width+" px: full-page Shiro, restored fixture history, empty chat reset, clean catalog/tool URLs and direct reload.");
   await p.close();
  }
+ const guest=await b.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
+ const origins=[]; const forbidden=[];
+ await guest.route("**/*",r=>{
+  const u=new URL(r.request().url()); if(u.host!=="127.0.0.1:7998"){origins.push(u.host);return r.abort();}
+  const path=u.pathname;
+  if(r.request().resourceType()==="document"){
+   const page=path==="/shiro"?"shiro":"catalog";
+   return r.fulfill({body:shell.replace('<html lang="id"','<html data-ary-workspace-page="'+page+'" lang="id"'),contentType:"text/html"});
+  }
+  if(first.has(path)||style.has(path))return r.fulfill({body:readFileSync(new URL(path.slice(1),root)),contentType:path.endsWith(".css")?"text/css":"application/javascript"});
+  if(path==="/api/ai/chat")forbidden.push(path);
+  if(path==="/api/ai/status")return r.fulfill({json:{ok:true,ready:false,engines:shiroEngineCatalog()}});
+  return r.fulfill({status:204});
+ });
+ await guest.goto("http://127.0.0.1:7998/shiro");
+ const gate=guest.getByRole("region",{name:"Akun ARYANZZ diperlukan"});
+ await gate.waitFor({state:"visible"});
+ assert.equal(await gate.evaluate(e=>getComputedStyle(e).position),"static");
+ await guest.getByText("Mau mulai dari mana?",{exact:true}).waitFor({state:"visible"});
+ const send=guest.getByRole("button",{name:"Kirim pesan",exact:true});
+ assert.equal(await send.isEnabled(),false);
+ await guest.evaluate(()=>document.getElementById("aryAiForm").requestSubmit());
+ assert.equal(forbidden.length,0);
+ await guest.locator(".ary-shiro-engine-list").waitFor({state:"attached"});
+ assert.equal(await guest.locator(".ary-shiro-engine-list li").count(),10);
+ assert.equal(await guest.locator(".ary-shiro-engine-list li small").filter({hasText:"Belum tersambung"}).count(),10);
+ await guest.getByRole("link",{name:"Kembali ke Katalog Aryanzz"}).click();
+ await guest.waitForURL("http://127.0.0.1:7998/katalog-alat");
+ assert.equal(await guest.getByText("Belum tersedia",{exact:true}).count(),0);
+ assert.equal(await guest.getByRole("checkbox",{name:"Hanya yang siap"}).count(),0);
+ assert.deepEqual(origins,[]);
+ console.log("Guest: inline account notice, send still locked, navigation usable, unfinished cards hidden.");
+ await guest.close();
 }finally{await b.close();}

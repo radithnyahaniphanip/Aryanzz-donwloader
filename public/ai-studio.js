@@ -368,10 +368,11 @@ async function restoreAiSettings(){
   preferencesLoaded=true;renderModelPicker();updateCost();
  }catch(error){note("Pilihan model belum tersinkron: "+error.message,true);}
 }
+const selectedChatEngine=()=>providerChoice.value==="ollama"&&providers.ollama===true&&accountProviders.includes("ollama")?"ollama":"auto";
 async function saveAiSettings(){
  try{
   if(mode.value==="video"&&!membership.active)return;
-  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value,provider:"auto"});
+  const saved=await post("settings",{model:modelChoice.value,effort:effortChoice.value,provider:selectedChatEngine()});
   if(!saved.ok)return;
   note("Model dan penalaran tersimpan.");
  }catch(error){note(error.message,true);void wallet(true);}
@@ -503,10 +504,10 @@ function showEmpty(){
  messages.replaceChildren();
  const wrap=document.createElement("div");wrap.className="ary-ai-empty";
  const mark=document.createElement("div");mark.className="ary-ai-mark";mark.textContent="✦";mark.style.margin="0 auto";
- const heading=document.createElement("strong");heading.textContent="Ada yang bisa kubantu?";
- const body=document.createElement("p");body.textContent="Ngobrol, kembangkan ide, buat gambar, atau lanjutkan pembahasan sebelumnya.";
+ const heading=document.createElement("strong");heading.textContent="Mau mulai dari mana?";
+ const body=document.createElement("p");body.textContent="Tulis pertanyaan atau tugasmu untuk Shiro.";
  const ideas=document.createElement("div");ideas.className="ary-ai-starters";
- for(const text of ["Bantu aku belajar","Buatkan ide kreatif","Jelaskan dengan mudah"]){
+ for(const text of ["Ringkas sebuah teks","Buat ide kreatif","Bantu aku belajar"]){
   const b=document.createElement("button");b.type="button";b.textContent=text;b.addEventListener("click",()=>{prompt.value=text;prompt.focus();});
   ideas.append(b);
  }
@@ -1290,6 +1291,9 @@ async function send(explicit=false){
  const motionBridge=window.ARYANZZShiroMotionBridge;
  const sceneDraft=motionBridge?.matches(text)===true;
  const initialView=viewVersion;
+ if(selectedChatEngine()==="ollama"&&(attachment||file||localMedia||sceneDraft||mode.value!=="chat")){
+  note("Ollama privat hanya untuk chat teks biasa. Pilih Otomatis untuk alat atau lampiran.",true);return;
+ }
  if(sceneDraft&&(!explicit||attachment||file||localMedia)){
   note("Kirim sendiri rencana animasi sebagai teks, tanpa lampiran.",true);return;
  }
@@ -1531,7 +1535,7 @@ async function send(explicit=false){
    };
    let data;
    try{
-    data=await postLiveChat({threadId:requestedThread,message:modelText,file:file||undefined,scenePlan:motionClaim?true:undefined,model:modelChoice.value,effort:effortChoice.value,provider:"auto",uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"},delta=>{
+    data=await postLiveChat({threadId:requestedThread,message:modelText,file:file||undefined,scenePlan:motionClaim?true:undefined,model:modelChoice.value,effort:effortChoice.value,provider:motionClaim?"auto":selectedChatEngine(),uiLanguage:window.ARYANZZLanguageStudio?.getCurrent?.()||"id"},delta=>{
      if(requestedView!==viewVersion)return;
      if(!liveCard){
       stopThinking();liveCard=addMessage("assistant","");liveCard.classList.add("ary-ai-live-reply");
@@ -1699,15 +1703,20 @@ function refreshProviderOptions(){
  // Keep the actual provider options. Entitlements are enforced by server
  // and each option's disabled state is updated from providerStatus.
  const only=providerChoice.querySelector('option[value="auto"]');
- if(only){only.disabled=false;only.textContent="Shiro ARYANZZ · Terpadu";providerChoice.value="auto";}
+ if(only){only.disabled=false;only.textContent="Shiro ARYANZZ · Terpadu";}
+ const ollamaReady=providers.ollama===true&&accountProviders.includes("ollama");
+ let ollamaOption=providerChoice.querySelector('option[value="ollama"]');
+ if(ollamaReady&&!ollamaOption){ollamaOption=document.createElement("option");ollamaOption.value="ollama";providerChoice.append(ollamaOption);}
+ if(!ollamaReady&&ollamaOption){ollamaOption.remove();providerChoice.value="auto";}
+ providerChoice.hidden=!ollamaReady;
  const permitted=!!membership.active||ownerGatewayAccess;
  const names={auto:"Shiro ARYANZZ · pilih jalur terbaik",aryanzz:"Shiro ARYANZZ · mesin internal",
   openai:"ChatGPT · OpenAI API",anthropic:"Claude · Anthropic API",
   gemini:"Gemini · Google API",groq:"GroqCloud · Groq API",
   xai:"Grok · xAI Responses API",openrouter:"OpenRouter · model terkonfigurasi",
-  dola:"Dola AI · belum ada API resmi terverifikasi",ensemble:"Gabungan AI · cek silang 2 model"};
+  ollama:"Ollama · chat server privat",dola:"Dola AI · belum ada API resmi terverifikasi",ensemble:"Gabungan AI · cek silang 2 model"};
  const actual=accountProviders.filter(x=>providers[x]===true);
- const ensembleAllowed=actual.filter(x=>x!=="aryanzz").length>=2;
+ const ensembleAllowed=actual.filter(x=>!["aryanzz","ollama"].includes(x)).length>=2;
  for(const opt of providerChoice.options){
   const configured=providers[opt.value]===true;
   const isExternal=!["auto","aryanzz"].includes(opt.value);
@@ -1884,13 +1893,34 @@ document.addEventListener("aryanzz:panel-opened",event=>{
  if(event.detail?.panelId==="aiStudio"){void listThreads().catch(e=>note(e.message,true));void wallet(true);}
  else{toggleHistory(false);toggleTools(false);closeModelPicker();$("aryAiAdvanced").open=false;closeCodePreview();$("aryAiProfileDialog").hidden=true;closeGatewaySettings();}
 });
+function showEngineCatalog(entries){
+ const host=$("aryAiAdvanced")?.querySelector(".ary-ai-advanced-content");
+ if(!host||!Array.isArray(entries)||!entries.length)return;
+ host.querySelector(".ary-shiro-engines")?.remove();
+ const drawer=document.createElement("details");drawer.className="ary-shiro-engines";
+ const summary=document.createElement("summary");summary.className="ary-shiro-engine-summary";summary.textContent="Mesin & alat kreatif";
+ const list=document.createElement("ul");list.className="ary-shiro-engine-list";
+ for(const engine of entries.slice(0,20)){
+  if(!engine||typeof engine.name!=="string"||typeof engine.accepts!=="string")continue;
+  const row=document.createElement("li"),name=document.createElement("a"),info=document.createElement("small");
+  try{
+   const url=new URL(engine.docs);
+   if(url.protocol!=="https:"||url.username||url.password)continue;
+   name.href=url.href;name.target="_blank";name.rel="noopener noreferrer";
+  }catch{continue;}
+  name.textContent=engine.name+" · "+engine.accepts;
+  info.textContent=engine.state==="configured"?"Dikonfigurasi oleh pengelola; ketersediaan hasil belum dijamin.":"Belum tersambung. "+String(engine.requirement||"");
+  row.append(name,info);list.append(row);
+ }
+ drawer.append(summary,list);host.append(drawer);
+}
 async function init(){
  applyShiroAvatar();initTools();showEmpty();updateCost();
  try{
   if(!window.aryanzzAuthUser){
    await fetch("/api/auth/guest/bootstrap",{credentials:"same-origin",cache:"no-store"}).catch(()=>null);
   }
-  const info=await api("status");if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
+  const info=await api("status");showEngineCatalog(info.engines);if(!info.ready){note("Layanan AI belum terhubung.",true);return;}
   providers=info.providers||providers;refreshProviderOptions();
   localVisualOnly=info.localVisualOnly!==false;videoEnabled=info.videoEnabled===true;voiceEnabled=info.voiceEnabled===true;musicEnabled=info.musicEnabled===true;
   await Promise.all([listThreads(),wallet(true),window.ARYANZZ_loadToolConfig?.().catch(()=>null)]);

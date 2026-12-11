@@ -5,6 +5,12 @@ on:
       - 'public/workspace-tools.js'
       - 'public/workspace-navigation.js'
       - 'public/shiro-workspace.css'
+      - 'public/ai-registration-gate.js'
+      - 'public/ai-studio.js'
+      - 'src/ai-studio.js'
+      - 'src/shiro-engine-catalog.js'
+      - 'src/aryanzz-provider-router.js'
+      - 'tests/shiro-ollama.test.mjs'
       - 'src/index.js'
       - 'tests/ary-shiro-workspaces-browser.mjs'
       - 'public/workspace-tools.css'
@@ -39,3 +45,5 @@ jobs:
       - run: node tests/ary-career-pdf-browser.mjs
 
       - run: node tests/ary-shiro-workspaces-browser.mjs
+
+      - run: node --test tests/shiro-ollama.test.mjs

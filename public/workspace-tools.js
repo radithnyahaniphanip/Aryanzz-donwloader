@@ -807,11 +807,8 @@ function build(){
  clearSearch.setAttribute("aria-label","Bersihkan pencarian");
  clearSearch.addEventListener("click",()=>{search.value="";draw();search.focus();});
  searchField.append(search,clearSearch);controls.append(searchField,category);
- const readyOnly=el("input");readyOnly.type="checkbox";readyOnly.checked=true;
- const mode=el("label","ary-catalog-ready","Hanya yang siap");
- mode.prepend(readyOnly);
  const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
- const stats=el("div","ary-directory-status");stats.append(count,mode);
+ const stats=el("div","ary-directory-status");stats.append(count);
  const results=el("div","ary-catalog-results");
  const work=el("div","ary-catalog-work");work.hidden=true;work.id="aryDirectoryWork";
  const workspaceBar=el("div","ary-solo-bar");
@@ -1257,7 +1254,7 @@ function build(){
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 
  const matchesCurrent=(item,terms=normalize(search.value).split(" ").filter(Boolean))=>
-  (!readyOnly.checked||isReady(item))&&(!category.value||item.group===category.value)&&
+  isReady(item)&&(!category.value||item.group===category.value)&&
   terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term));
  function draw(){
   runnerBySlug=new Map();
@@ -1385,14 +1382,14 @@ function build(){
    parkedName.textContent=activeItem.title+" masih terbuka";
   }else parkedWork.hidden=true;
   const ready=baselineItems.filter(isReady).length, extras=extraItems.filter(isReady).length;
-  const summary=ready+" dari "+baselineItems.length+" alat siap"+(extras?" · "+extras+" tambahan":"");
-  count.textContent=matches.length?(readyOnly.checked&&matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";
+  const summary=(ready+extras)+" alat siap";
+  count.textContent=matches.length?(matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";
  }
- search.addEventListener("input",draw);search.addEventListener("search",draw);category.addEventListener("change",draw);readyOnly.addEventListener("change",draw);
+ search.addEventListener("input",draw);search.addEventListener("search",draw);category.addEventListener("change",draw);
  openToolAddress=(slug)=>{
   if(activeSlug===slug&&work.childElementCount){setDirectoryView("workspace");work.hidden=false;return true;}
   if(!runnerBySlug.has(slug)){
-   search.value="";category.value="";readyOnly.checked=false;draw();
+   search.value="";category.value="";draw();
   }
   const activate=runnerBySlug.get(slug);
   if(!activate){hideWork();setDirectoryView("workspace");workCaption.textContent="Alat belum tersedia. Kembali ke Katalog untuk memilih alat lain.";return false;}

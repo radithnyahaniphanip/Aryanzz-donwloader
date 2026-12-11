@@ -87,3 +87,35 @@ html:is([data-ary-workspace-page=catalog],[data-ary-workspace-page=tools]) body[
 html:is([data-ary-workspace-page=catalog],[data-ary-workspace-page=tools]) body[data-ary-page-panel=allTools] #toolsArea{width:100%!important;max-width:none!important;margin-inline:auto!important}
 html[data-ary-workspace-page=tools] #allTools #aryDirectoryWork{max-width:900px;margin-inline:auto}
 html[data-ary-workspace-page=tools] #allTools .ary-solo-bar{max-width:900px;margin-inline:auto}
+
+/* On the dedicated page the guest requirement is a footer notice, not a veil. */
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-messages{
+ background:radial-gradient(ellipse at 51% 124%,#253468 0,transparent 65%),#101219;
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-main{background:#101219}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-empty .ary-ai-mark{
+ width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#8266ec,#318dc6);
+ box-shadow:0 5px 30px #6559c55c
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-empty strong{font-size:clamp(27px,7vw,53px)}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-empty p{font-size:.93rem;margin:.35rem 0}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-empty .ary-ai-starters{gap:.45rem;margin:.85rem auto 0}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-compose{border-radius:2rem}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-access-gate.ary-ai-access-inline{
+ position:static;inset:auto;display:block;background:none;padding:0;overflow:visible;margin:0 0 .45rem
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-access-inline .ary-ai-access-card{
+ width:100%;padding:.5rem .65rem;border-radius:.85rem;text-align:start;border-color:#9fafe039;background:#1a1e2b;box-shadow:none;
+ display:flex;align-items:center;gap:.35rem .45rem;flex-wrap:wrap
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-access-inline .ary-ai-access-mark,
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-access-inline .ary-ai-access-card p{display:none}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-access-inline h3{font-size:.83rem;flex:1 1 12ch;margin:0;color:#e6ecff}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-ai-access-inline button{
+ min-height:34px;width:auto;max-width:100%;margin:0;padding:.34rem .55rem;font-size:.75rem;border-radius:.65rem
+}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-summary{font-size:.78rem}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list{display:grid;gap:.35rem;list-style:none;padding:0;margin:.5rem 0 0}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list li{padding:.42rem .55rem;border:1px solid #99a7cf34;border-radius:.6rem}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list a{color:#c6dfff;text-decoration:underline;font-size:.81rem}
+html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list small{display:block;color:#adb9cf;line-height:1.4}

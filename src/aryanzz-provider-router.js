@@ -6,7 +6,7 @@ import {SECURITY_POLICY_PROMPT} from "./ai-persona-security.js";
 import {schoolSubject} from "./ai-study-verification.js";
 import {solveVerifiedArithmetic,solveVerifiedElementaryMath} from "./ai-math-verified.js";
 import {FIRST_PARTY_TOOL_DIRECTORY} from "./ai-tool-brain.js";
-export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","xai","openrouter","dola","ensemble"]);
+export const PROVIDER_IDS=Object.freeze(["auto","aryanzz","openai","anthropic","gemini","groq","xai","openrouter","ollama","dola","ensemble"]);
 const PROVIDER_ALIASES=Object.freeze({
  grok:"xai",grox:"xai","grok-ai":"xai","x-ai":"xai",
  shiro:"aryanzz","shiro-aryanzz":"aryanzz","ai-aryanzz":"aryanzz",
@@ -20,6 +20,7 @@ export const providerOf=value=>{
  const raw=String(value||"aryanzz").trim().toLowerCase().replace(/\s+/g,"-"),id=PROVIDER_ALIASES[raw]||raw;
  return PROVIDER_IDS.includes(id)?id:null;
 };
+const configuredOllamaModel=env=>{const value=String(env.SHIRO_OLLAMA_MODEL||"").trim();return /^[\w][\w.:-]{1,95}$/.test(value)&&!/(?:[:-])cloud$/i.test(value)?value:null;};
 export function providerStatus(env={}){
  const enabled=env.ARYANZZ_EXTERNAL_AI_ENABLED==="true";
  const available={
@@ -31,12 +32,13 @@ export function providerStatus(env={}){
   xai:enabled&&!!String(env.XAI_API_KEY||"").trim(),
   openrouter:enabled&&!!String(env.OPENROUTER_API_KEY||"").trim()&&
    !!String(env.OPENROUTER_CHAT_MODEL||"").trim()&&!/\bfree\b|:free$/i.test(String(env.OPENROUTER_CHAT_MODEL||"")),
+  ollama:enabled&&env.SHIRO_OLLAMA_ENABLED==="true"&&typeof env.SHIRO_OLLAMA?.fetch==="function"&&!!configuredOllamaModel(env),
   // Dola is a standalone consumer product; no verified public developer API
   // is configured here. Never imitate private app endpoints or scrape sessions.
   dola:false
  };
- const configured=Object.entries(available).filter(([key,value])=>value&&key!=="aryanzz").length;
- return {auto:Object.values(available).some(Boolean),ensemble:configured>=2,...available};
+ const configured=Object.entries(available).filter(([key,value])=>value&&key!=="aryanzz"&&key!=="ollama").length;
+ return {auto:Object.entries(available).some(([id,value])=>id!=="ollama"&&value),ensemble:configured>=2,...available};
 }
 export const AI_PROVIDER_DIRECTORY=Object.freeze([
  {id:"aryanzz",label:"Shiro Core",kind:"first-party",capabilities:["chat","reasoning","vision","image","voice","music","tool-routing"]},
@@ -46,6 +48,7 @@ export const AI_PROVIDER_DIRECTORY=Object.freeze([
  {id:"groq",label:"GroqCloud",kind:"api",capabilities:["chat"]},
  {id:"xai",label:"Grok / xAI",kind:"api",capabilities:["chat","reasoning","responses-api","image-generation","video-generation"]},
  {id:"openrouter",label:"OpenRouter",kind:"api",capabilities:["chat","model-routing"]},
+ {id:"ollama",label:"Ollama (privat)",kind:"api",capabilities:["chat"]},
  {id:"dola",label:"Dola AI",kind:"deferred",capabilities:[],note:"Belum ada dokumentasi developer API resmi yang terverifikasi untuk integrasi ini."}
 ]);
 export function providerDirectory(env={}){
@@ -87,7 +90,7 @@ export function selectChatProvider(env,requested,text,{allowExternal=true,allowe
 export function allowedChatProviders(env,user,membership,{creditOnlyChat=false}={}){
  const st=providerStatus(env);
  if(!canUseExternal(user,membership))return creditOnlyChat&&st.aryanzz?["aryanzz"]:[];
- return ["aryanzz","openai","anthropic","groq","gemini","xai","openrouter"].filter(id=>st[id]);
+ return ["aryanzz","openai","anthropic","groq","gemini","xai","openrouter","ollama"].filter(id=>st[id]);
 }
 export const externalImageAvailable=env=>env.ARYANZZ_EXTERNAL_IMAGE_ENABLED==="true"&&
  env.ARYANZZ_EXTERNAL_AI_ENABLED==="true"&&!!String(env.OPENAI_API_KEY||"").trim();
@@ -178,13 +181,28 @@ export function xaiSources(data){
 export async function callExternalChat(env,provider,conversation,{system="",maxTokens=1300,freeOnly=false,thinking="low",toolUse=false,providerContext=null}={}){
  if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
  const available=providerStatus(env);
- if(!["openai","anthropic","gemini","groq","xai","openrouter"].includes(provider)||!available[provider]){
+ if(!["openai","anthropic","gemini","groq","xai","openrouter","ollama"].includes(provider)||!available[provider]){
   const e=new Error("AI_PROVIDER_NOT_CONFIGURED");e.category="AUTH";throw e;
  }
  const limit=Math.max(250,Math.min(12000,Number(maxTokens)||1300));
  const clean=cleanedMessages(conversation,system);
  if(!clean.some(x=>x.role==="user")){
   const e=new Error("AI_PROVIDER_INPUT_INVALID");e.category="INFERENCE";throw e;
+ }
+ if(provider==="ollama"){
+  const model=configuredOllamaModel(env);
+  let response;
+  try{
+   response=await env.SHIRO_OLLAMA.fetch("https://ollama.internal/api/chat",{method:"POST",redirect:"error",
+    headers:{"content-type":"application/json"},cache:"no-store",signal:timeoutSignal(),
+    body:JSON.stringify({model,messages:clean,stream:false,options:{num_predict:Math.min(2048,limit)}})});
+  }catch{throw Object.assign(new Error("AI_UPSTREAM_NETWORK"),{category:"CAPACITY"});}
+  if(!response.ok)throw providerProblem(response);
+  const data=await response.json().catch(()=>null);
+  const text=typeof data?.message?.content==="string"?data.message.content.trim():"";
+  if(data?.done!==true||data?.message?.role!=="assistant"||!text)
+   throw Object.assign(new Error("AI_UPSTREAM_BAD_JSON"),{category:"INFERENCE"});
+  return {text,model,fallback:false,provider:"ollama",finishReason:data.done_reason==="length"?"length":null};
  }
  if(provider==="openai"){
   const model=String(env.OPENAI_CHAT_MODEL||"gpt-4.1-mini");
@@ -267,7 +285,10 @@ export async function callExternalChat(env,provider,conversation,{system="",maxT
 export async function runFederatedChat(env,preferred,conversation,{system="",maxTokens=1300,
  allowed=[],local=null,ensemble=false,freeOnly=false,validate=null,maxAttempts=6,thinking="low",toolUse=false,providerContext=null}={}){
  if(freeOnly)throw Object.assign(new Error("AI_FREE_PROVIDER_DISABLED"),{category:"AUTH"});
- const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble");
+ // Explicit opt-in only: never silently send conversation data to Ollama, or to another
+ // upstream after an explicit Ollama request. Do not include it in paid ensemble calls.
+ const explicitOllama=preferred==="ollama"&&!ensemble;
+ const configured=allowed.filter(x=>providerStatus(env)[x]&&x!=="auto"&&x!=="ensemble"&&(explicitOllama?x==="ollama":x!=="ollama"));
  if(!configured.length)throw Object.assign(new Error("AI_PROVIDER_NOT_CONFIGURED"),{category:"AUTH"});
  const fallbackOrder=["groq","gemini","xai","openrouter","aryanzz","openai","anthropic"];
  const ordered=[preferred,...fallbackOrder,...configured].filter((x,i,a)=>
