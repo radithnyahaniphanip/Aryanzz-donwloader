@@ -32,7 +32,7 @@ const el=(tag,name)=>{const e=document.createElement(tag);if(name)e.textContent=
 function count(){return entries.length;}
 function names(){return entries.map(e=>e.name);}
 const validKind=x=>x==="text"||x==="photo"||x==="video";
-function snapshot(){return entries.map(({kind,name,file})=>({kind,name,file}));}
+function snapshotSelection(){return entries.map(({kind,name,file})=>({kind,name,file}));}
 function metadata(files){return files.slice(0,20).filter(x=>validKind(x?.kind)&&typeof x.name==="string").map(x=>({kind:x.kind,name:x.name.slice(0,110)}));}
 const sentURLBatches=[];
 function releaseSent(host){
@@ -191,5 +191,5 @@ async function prepare(){
   return {attachment:attachment||undefined,image,hasVideo:vi>0};
  }finally{preparation=false;}
 }
-window.ShiroAttachments={count,names,prepare,clear,snapshot,metadata,mountSent,releaseSent};
+window.ShiroAttachments={count,names,prepare,clear,snapshot:snapshotSelection,metadata,mountSent,releaseSent};
 })();
