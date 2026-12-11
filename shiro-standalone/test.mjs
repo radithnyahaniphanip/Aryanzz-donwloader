@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {checkShiroTask} from "./checks.mjs";
-import worker,{serveGoogle} from "./worker.mjs";
+import worker,{serveGoogle,serveGitHub} from "./worker.mjs";
 const base="https://shiro-aryanzz.aryanz.workers.dev";
 const env={},ctx={waitUntil(){}};
 const pos=path=>new Request(base+path,{method:"POST",headers:{Origin:base}});
@@ -108,3 +108,40 @@ const jpg="data:image/jpeg;base64,"+Buffer.from([255,216,255,224,255,217]).toStr
 const ir=await sendChat({message:"Lihat foto",image:jpg});
 assert.equal(ir.status,200);assert.deepEqual(await ir.json(),{ok:true,answer:"**Bukti**: lingkaran biru.",truncated:false});
 console.log("Vision rejects external URLs; published response strips provider reasoning.");
+const ghConf={SHIRO_GITHUB_CLIENT_ID:"mock-client-id-only",SHIRO_GITHUB_CLIENT_SECRET:"test-fixture-only-github-secret",SHIRO_TASK_SESSION_KEY:"fixture-local-only-crypto-key".repeat(3),SHIRO_CHECK_LIMITER:{limit:async()=>({success:true})}};
+const p0=await req(new Request(base+"/auth/session"));
+assert.deepEqual(await p0.json(),{ok:true,providers:{google:false,github:false},signedIn:null});
+assert.equal((await req(new Request(base+"/auth/github/start"))).status,503);
+const gstart=await req(new Request(base+"/auth/github/start"),ghConf),githubURL=new URL(gstart.headers.get("Location"));
+assert.equal(githubURL.origin,"https://github.com");
+assert.equal(githubURL.searchParams.get("code_challenge_method"),"S256");
+assert.equal(githubURL.searchParams.get("scope"),"");
+assert.equal(githubURL.searchParams.get("redirect_uri"),base+"/auth/github/callback");
+const gCookie=gstart.headers.get("Set-Cookie").split(";")[0],gState=githubURL.searchParams.get("state");
+const gBad=new Request(base+"/auth/github/callback?code=good-code&state=bad",{headers:{Cookie:gCookie}});
+let visited=[];
+assert.equal((await serveGitHub(gBad,ghConf,new URL(gBad.url),async()=>{throw Error("fetch should not be invoked");})).headers.get("Location"),"/?signin=failed");
+const gOk=new Request(base+"/auth/github/callback?code=good-code&state="+gState,{headers:{Cookie:gCookie}});
+const mockGithub=(scope="")=>async(u,opts)=>{
+ visited.push(u);
+ if(u==="https://github.com/login/oauth/access_token"){
+  assert.equal(opts.method,"POST");assert.ok(opts.body.get("code_verifier").length===43);
+  assert.equal(opts.body.get("redirect_uri"),base+"/auth/github/callback");
+  return Response.json({access_token:"gho_fixture_do_not_store",scope,token_type:"bearer"});
+ }
+ assert.equal(u,"https://api.github.com/user");assert.equal(opts.headers.Authorization,"Bearer gho_fixture_do_not_store");
+ return Response.json({id:1029384,login:"fictional",email:"throwaway@example.invalid"});
+};
+const rejected=await serveGitHub(gOk,ghConf,new URL(gOk.url),mockGithub("repo"));
+assert.equal(rejected.headers.get("Location"),"/?signin=failed");assert.equal(visited.length,1);
+visited=[];
+const gSigned=await serveGitHub(gOk,ghConf,new URL(gOk.url),mockGithub());
+assert.equal(gSigned.headers.get("Location"),"/");assert.equal(visited.length,2);
+const gSession=gSigned.headers.getSetCookie().find(s=>s.startsWith("__Host-shiro-github=")).split(";")[0];
+assert.doesNotMatch(gSession,/fixture|throwaway|fictional/);
+assert.deepEqual(await (await req(new Request(base+"/auth/session",{headers:{Cookie:gSession}}),ghConf)).json(),{ok:true,providers:{google:false,github:true},signedIn:"github"});
+const fake=gSession.slice(0,-9)+"BAD_TOKEN";
+assert.equal((await (await req(new Request(base+"/auth/session",{headers:{Cookie:fake}}),ghConf)).json()).signedIn,null);
+const out=await req(new Request(base+"/auth/logout",{method:"POST",headers:{Origin:base,Cookie:gSession}}),ghConf);
+assert.equal(out.status,200);assert.equal(out.headers.getSetCookie().length,2);assert.ok(out.headers.getSetCookie().every(x=>x.includes("Max-Age=0")));
+console.log("Mock GitHub sign-in: PKCE and state verified, repo-scoped token rejected before /user, no provider token retained, logout clears both.");

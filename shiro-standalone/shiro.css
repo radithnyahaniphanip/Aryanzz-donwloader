@@ -88,3 +88,7 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 .reply-code pre{margin:0;max-width:100%;overflow-x:auto;padding:10px;font-size:.8em}
 .reply-code pre code{background:transparent;padding:0;white-space:pre}
 .chat-line p.reply-notice{font-size:.9em;color:#ffc085}
+
+.account-options{display:grid;gap:8px}
+.account-options .account-action,.account-options button{width:100%;text-align:left}
+.account-options button[disabled]{cursor:default;min-height:44px;border:1px solid var(--line);border-radius:12px;background:#ffffff0a;color:#e2e5f8;padding:10px 14px;opacity:.85}

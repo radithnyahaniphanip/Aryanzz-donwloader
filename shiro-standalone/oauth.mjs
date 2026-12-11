@@ -77,7 +77,7 @@ async function serveGoogle(request,env,url,fetcher=(u,o)=>fetch(u,o)){
   const sub=await verifyGoogle(t.id_token,env.SHIRO_GOOGLE_CLIENT_ID,f.nonce,fetcher);
   const account=b64u(await crypto.subtle.digest("SHA-256",oe.encode("google:"+sub)));
   const value=await signedCookie(env,"session",{account,exp:Math.floor(Date.now()/1000)+86400});
-  return oRedirect("/",clear,writeOCookie(LOGIN,value,86400,"Strict"));
+  return oRedirect("/",clear,writeOCookie(GH_LOGIN,"",0,"Strict"),writeOCookie(LOGIN,value,86400,"Strict"));
  }catch{return oRedirect("/?signin=failed",clear);}
 }
 

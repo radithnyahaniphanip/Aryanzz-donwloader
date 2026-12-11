@@ -11,7 +11,7 @@ function rememberJob(id){try{localStorage.setItem(knownJobKey,JSON.stringify([..
 let mode="chat", busy=false, chatActive=null, jobsActive=false;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
-let attached=null,googleStatus=null;
+let attached=null,accountStatus=null;
 const archiveKey="shiro-local-threads-v1", prefKey="shiro-local-save-v1";
 const activeThread={chat:null,tasks:null};
 const activePairs={chat:[],tasks:[]};
@@ -204,16 +204,25 @@ for(const b of modes)b.addEventListener("click",()=>{
  try{localStorage.setItem("shiro-clean-last-mode",mode);}catch{}
  if(mode==="tasks"&&jobsActive)void restoreJobs();
 });
+let signinFailed=new URLSearchParams(location.search).get("signin")==="failed";
 function showAccount(){
- const p=$("#account-message"),a=$("#google-start"),out=$("#sign-out");
- a.hidden=googleStatus?.ready!==true||googleStatus.signedIn===true;out.hidden=googleStatus?.signedIn!==true;
- p.textContent=googleStatus?.signedIn?"Kamu sudah masuk dengan Google.":googleStatus?.ready?"Masuk ke akun Shiro. Shiro tidak meminta akses Gmail atau Drive.":googleStatus?"Masuk dengan Google belum diaktifkan. Obrolan tetap bisa dipakai tanpa akun.":"Memeriksa status masuk…";
+ const p=$("#account-message"),out=$("#sign-out"),providers=accountStatus?.providers,signedIn=accountStatus?.signedIn;
+ for(const provider of ["google","github"]){
+  $("#"+provider+"-start").hidden=!!signedIn||providers?.[provider]!==true;
+  $("#"+provider+"-pending").hidden=!!signedIn||!providers||providers[provider]===true;
+ }
+ $("#account-options").hidden=!!signedIn;
+ out.hidden=!signedIn;
+ const name=signedIn==="github"?"GitHub":"Google";
+ p.textContent=signinFailed?"Masuk belum berhasil. Coba dari tombol akun.":signedIn?"Kamu sudah masuk dengan "+name+".":providers?"Pilihan masuk tidak memberi Shiro akses ke repo privat, Gmail, atau Drive.":"Memeriksa status masuk…";
 }
 $("#account").addEventListener("click",()=>{showAccount();if(!accountDialog.open)accountDialog.showModal();});
 $("#sign-out").addEventListener("click",async()=>{
  const p=$("#account-message");
- try{const r=await fetch("/auth/google/logout",{method:"POST"});if(!r.ok)throw Error();googleStatus={...googleStatus,signedIn:false};showAccount();}
- catch{p.textContent="Belum berhasil keluar. Coba lagi.";}
+ try{
+  const r=await fetch("/auth/logout",{method:"POST"});if(!r.ok)throw Error();
+  accountStatus={...accountStatus,signedIn:null};signinFailed=false;showAccount();
+ }catch{p.textContent="Belum berhasil keluar. Coba lagi.";}
 });
 $("#plus").addEventListener("click",()=>{if(!busy&&!attachmentDialog.open)attachmentDialog.showModal();});
 $("#pick-file").addEventListener("click",()=>$("#file-picker").click());
@@ -327,7 +336,11 @@ function downloadReply(request,answer){
  const url=URL.createObjectURL(new Blob([contents],{type:"text/plain;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download="shiro-jawaban."+suffix;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
-fetch("/auth/google/session",{cache:"no-store"}).then(r=>r.json()).then(x=>{googleStatus=x;showAccount();}).catch(()=>{googleStatus={ready:false};showAccount();});
+fetch("/auth/session",{cache:"no-store"}).then(async r=>{
+ if(!r.ok)throw Error();
+ accountStatus=await r.json();showAccount();
+ if(signinFailed){history.replaceState(null,"",location.pathname);if(!accountDialog.open)accountDialog.showModal();}
+}).catch(()=>{$("#account-message").textContent="Status akun belum bisa dimuat.";});
 fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(x=>{chatActive=x.chat===true;jobsActive=x.backgroundTasks===true;
  if(jobsActive){try{if(localStorage.getItem("shiro-clean-last-mode")==="tasks"){setMode("tasks");void restoreJobs();}}catch{}}
  if(mode==="chat"&&!busy)status.textContent=chatCaption();}).catch(()=>{chatActive=false;if(mode==="chat"&&!busy)status.textContent=chatCaption();});
