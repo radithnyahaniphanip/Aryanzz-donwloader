@@ -22,7 +22,7 @@ assert.equal(findAudio(video,[other]),null,"Do not merge unrelated providers");
 assert.equal(findAudio(video,[{...candidateA,url:""}]),null,"Do not select an unplayable audio URL");
 
 const successes=[],attemptGroups=[];
-const mkMux=()=>new Function(
+const mkMux=(transfer=async()=>new Uint8Array(2048),load=async()=>globalThis.__mockFfmpeg)=>new Function(
   "navigator","youtubeMuxMemoryBudget","downloadResumePrefix","probeYoutubeTrack","fetchYoutubeTrack",
   "loadBrowserFfmpeg","formatDownloadSize","formatDownloadRate","inspectMp4Blob","saveBrowserBlob",
   "safeFilename","remember","clearDownloadChunks","activeDownloadController",
@@ -30,8 +30,8 @@ const mkMux=()=>new Function(
 )(
   {deviceMemory:4},()=>({maxTrack:100*1024*1024,maxCombined:180*1024*1024}),
   ()=> "resume",async()=>({totalBytes:2048}),
-  async()=>new Uint8Array(2048),
-  async()=>globalThis.__mockFfmpeg,bytes=>bytes+" bytes",()=> "128KB/s",
+  transfer,
+  load,bytes=>bytes+" bytes",()=> "128KB/s",
   async(blob,_duration,height)=>{
     assert.equal(blob.type,"video/mp4","Never falsely label a WebM container as MP4");
     assert.equal(height,720,"Preserve the original source resolution");
@@ -84,6 +84,23 @@ try{
   await assert.rejects(mkMux()(ultra,candidateA,{url:"https://www.youtube.com/watch?v=abcdefghijk",title:"8K"},p.bar,p.text,p.meta,3),/belum bisa dikonversi/);
   assert.equal(mock.args.length,2,"No unsafe 8K reencoding on a memory-bound Android device");
 }finally{delete globalThis.__mockFfmpeg}
+
+// Failed component transfer must never start the heavy local engine.
+for(const failingMode of ["video","audio"]){
+  let loads=0;const attempts=[];const p=fakeProgress();
+  const run=mkMux(async item=>{attempts.push(item.mode);if(item.mode===failingMode)throw Error("fixture source HTTP 403");return new Uint8Array(2048);},async()=>{loads++;throw Error("unexpected engine load");});
+  await assert.rejects(run(video,candidateA,{url:"https://www.youtube.com/watch?v=abcdefghijk",title:"Authorized fixture"},p.bar,p.text,p.meta,3),/fixture source HTTP 403/);
+  assert.equal(loads,0,"No orphan FFmpeg download on failed "+failingMode);
+  assert.deepEqual(attempts,failingMode==="video"?["video"]:["video","audio"]);
+}
+const waitStart=source.indexOf("async function waitForServiceWorkerController("),waitEnd=source.indexOf("\n  // MP3 output",waitStart);
+assert.ok(waitStart>=0&&waitEnd>waitStart);
+const callbacks=new Map();
+const serviceWorker={controller:null,ready:new Promise(()=>{}),addEventListener:(key,fn)=>callbacks.set(key,fn),removeEventListener:key=>callbacks.delete(key)};
+const wait=new Function("navigator",source.slice(waitStart,waitEnd)+"\nreturn waitForServiceWorkerController;")({serviceWorker});
+assert.equal(await wait(10),false,"A never-ready service worker cannot trap the download");
+assert.equal(callbacks.size,0);
+console.log("PASS failed-stream preflight and bounded service worker readiness");
 
 const originalFetch=globalThis.fetch;
 const searches=[];
