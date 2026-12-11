@@ -802,3 +802,32 @@
 #toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] .ary-cover-solid{filter:none;stroke-width:1.85}
 #toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] svg [data-cover-layer]{pointer-events:none}
 #toolsArea #allTools .ary-tool-cover[data-cover-model="layered"] svg{isolation:isolate}
+
+/* Routes isolate the chosen tool from both directory lists. The catalog retains
+   its filters in memory when the user returns. */
+#toolsArea #allTools[data-arya-directory] :is(#toolGrid,#toolFilters,#toolSearch,#toolResultsMeta,label[for="toolSearch"]){display:none!important}
+#toolsArea #allTools[data-arya-directory="catalog"] :is(.ary-solo-bar,#aryDirectoryWork,.ary-work-parked),
+#toolsArea #allTools[data-arya-directory="workspace"] :is(.ary-catalog-controls,.ary-directory-status,.ary-catalog-results,.ary-work-parked,#aryaEffectsControl){display:none!important}
+#toolsArea #allTools[data-arya-directory="workspace"] .ary-solo-bar{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center;margin:.65rem 0}
+.ary-solo-caption{margin:0;color:#c5d4e5;font-size:.83rem}
+.ary-process-guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.45rem;padding:0;list-style:none;margin:0 0 1rem}
+.ary-process-guide>li{display:grid;gap:.35rem;align-content:start;min-width:0;color:#a4b7cd;font-size:.75rem;padding:.45rem;border:1px solid #7697ae4d;border-radius:.65rem;overflow-wrap:anywhere}
+.ary-process-number{display:grid;place-items:center;width:1.25rem;height:1.25rem;border-radius:50%;background:#1e344e;color:#dceeff;font-size:.72rem}
+.ary-process-guide[data-step="1"]>li:nth-child(1),
+.ary-process-guide[data-step="2"]>li:nth-child(2),
+.ary-process-guide[data-step="3"]>li:nth-child(3){border-color:#81cbeb;color:#eefaff;background:#18384c66}
+.ary-resize-demo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:0 0 .75rem}
+.ary-resize-demo[hidden],.ary-resize-demo img[hidden]{display:none!important}
+.ary-resize-demo figure{display:grid;align-content:end;gap:.3rem;min-width:0;margin:0;padding:.4rem;border-radius:.65rem;border:1px solid #8299b240;background:#12233566}
+.ary-resize-demo img{display:block;width:100%;height:clamp(65px,23vw,140px);object-fit:contain}
+.ary-resize-demo figcaption{font-size:.72rem;color:#d7eafa}
+@media(prefers-reduced-motion:no-preference){
+ .ary-resize-demo[data-resized="true"] figure:last-child img{animation:aryResizeReveal 520ms cubic-bezier(.24,.7,.22,1) both}
+ .ary-process-guide[data-step="2"]>li:nth-child(2) .ary-process-number{animation:aryToolProgress 770ms ease-in-out 2}
+}
+@keyframes aryResizeReveal{from{transform:scale(.74);opacity:.25;clip-path:inset(12% round 7px)}to{transform:scale(1);opacity:1;clip-path:inset(0)}}
+@keyframes aryToolProgress{50%{transform:scale(1.18);box-shadow:0 0 0 4px #70bdde38}}
+
+@media(prefers-reduced-motion:no-preference){
+ .ary-resize-demo[data-source-ready="true"] figure:first-child img{animation:aryResizeReveal 380ms ease-out both}
+}

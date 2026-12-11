@@ -774,7 +774,12 @@ entry.setAttribute("aria-controls","aryToolCatalog");
 entry.setAttribute("aria-expanded","false");
 entry.append(el("div","ico","☷"),el("b","","Katalog "+baselineItems.length+" Alat"),el("small","","Gambar, video, PDF, sekolah, guru, animasi, dan lainnya."),el("span","v674-tool-category","ALAT ARYANZZ"));
 grid.prepend(entry);
-let region;
+let region, setDirectoryView=()=>{}, openToolAddress=()=>false, returnToCatalog=()=>{},resumeWorkspace=()=>{};
+const toolAddress=()=>/^#alat\/([a-z0-9-]+)$/.exec(location.hash)?.[1]||"";
+const address=(slug,replace=false)=>{
+ const value=slug?"#alat/"+slug:"#katalog-alat";
+ if(location.hash!==value)history[replace?"replaceState":"pushState"](null,"",value);
+};
 entry.addEventListener("click",()=>{
  if(!region)region=build();
  region.hidden=!region.hidden;
@@ -803,6 +808,40 @@ function build(){
  const stats=el("div","ary-directory-status");stats.append(count,mode);
  const results=el("div","ary-catalog-results");
  const work=el("div","ary-catalog-work");work.hidden=true;work.id="aryDirectoryWork";
+ const workspaceBar=el("div","ary-solo-bar");
+ const backToList=el("button","tag","← Kembali ke Katalog");backToList.type="button";
+ const workCaption=el("p","ary-solo-caption","Pilih alat di Katalog untuk membuka ruang kerjanya.");
+ workspaceBar.append(backToList,workCaption);
+ backToList.addEventListener("click",()=>returnToCatalog(true));
+ let runnerBySlug=new Map(), activeGuide=null, guideObserver=null;
+ const guideByGroup={
+  Gambar:["Pilih gambar","Olah gambar","Simpan hasil"],
+  Video:["Pilih media","Proses media","Unduh hasil"],
+  PDF:["Pilih PDF","Olah halaman","Simpan PDF"],
+  Sekolah:["Isi data","Susun dokumen","Simpan hasil"],
+  Guru:["Isi data","Hitung rekap","Lihat hasil"],
+  Motion:["Atur adegan","Buat animasi","Simpan video"],
+  Khusus:["Isi data","Buat hasil","Simpan hasil"]
+ };
+ const guideLabels=item=>item.slug==="ubah-ukuran"?["Pilih gambar","Ubah ukuran","Unduh gambar"]:
+  item.slug==="generator-password"?["Atur panjang","Buat kata sandi","Salin hasil"]:
+  item.slug==="srt-vtt"?["Pilih subtitle","Konversi","Unduh subtitle"]:guideByGroup[item.group]||["Isi data","Jalankan alat","Lihat hasil"];
+ function guide(item){
+  const g=el("ol","ary-process-guide");g.setAttribute("aria-label","Langkah penggunaan");
+  for(const [i,name] of guideLabels(item).entries()){
+   const li=el("li");li.append(el("span","ary-process-number",String(i+1)),el("span","",name));g.append(li);
+  }
+  activeGuide=g;g.dataset.step="1";work.prepend(g);
+  if(typeof MutationObserver!=="undefined"){
+   guideObserver=new MutationObserver(()=>{
+    if(g.dataset.step==="2"&&[...work.querySelectorAll("a[download]")].some(a=>!a.hidden&&a.getAttribute("href")?.startsWith("blob:")))g.dataset.step="3";
+   });
+   guideObserver.observe(work,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","href"]});
+  }
+ }
+ work.addEventListener("submit",()=>{
+  if(activeGuide)activeGuide.dataset.step="2";
+ },true);
  const parkedWork=el("div","ary-work-parked");parkedWork.hidden=true;
  const parkedName=el("span","ary-work-parked-name");
  const restoreWork=el("button","tag","Kembali ke alat");restoreWork.type="button";
@@ -832,13 +871,14 @@ function build(){
  const clearOutput=()=>{if(activeOutput){URL.revokeObjectURL(activeOutput);activeOutput=null;}};
  function hideWork(){
   generation++;clearOutput();if(mountedToolCleanup){mountedToolCleanup();mountedToolCleanup=null;}
+  guideObserver?.disconnect();guideObserver=null;activeGuide=null;
   work.hidden=true;parkedWork.hidden=true;work.replaceChildren();selectTool("");
  }
  function openNativeFile(item,pdf){
   if(!pdf?.supports(item.slug))return;
   hideWork();
   const back=el("button","tag","Tutup alat");back.type="button";
-  back.addEventListener("click",()=>{hideWork();search.focus();});
+  back.addEventListener("click",()=>returnToCatalog(true,true));
   mountedToolCleanup=pdf.mount(work,item.slug);
   work.append(back);work.hidden=false;
   work.querySelector('input[type=file]')?.focus();
@@ -847,7 +887,7 @@ function build(){
   const tool=window.ARYRouteMotion;if(!tool?.supports(item.slug))return;
   hideWork();
   const back=el("button","tag","Tutup alat");back.type="button";
-  back.addEventListener("click",()=>{hideWork();search.focus();});
+  back.addEventListener("click",()=>returnToCatalog(true,true));
   mountedToolCleanup=tool.mount(work);
   work.append(back);work.hidden=false;
   work.querySelector("select")?.focus();
@@ -867,23 +907,58 @@ function build(){
    else{input.type=kind||"number";input.value=option;if(input.type==="text")input.maxLength=80;}
    wrap.append(input);form.append(wrap);return input;
   });
-  const run=el("button","tag","Proses gambar");run.type="submit";
+  const resize=item.slug==="ubah-ukuran";
+  const run=el("button","tag",resize?"Ubah & unduh":"Proses gambar");run.type="submit";
+  const demo=el("div","ary-resize-demo");demo.hidden=true;
+  const source=el("figure"),before=el("img"),oldSize=el("figcaption","","Asli");
+  const target=el("figure"),after=el("img"),newSize=el("figcaption","","Hasil");
+  before.alt="Gambar asli";after.alt="Hasil ubah ukuran";after.hidden=true;
+  source.append(before,oldSize);target.append(after,newSize);demo.append(source,target);
+  let inputURL="",version=0;
+  const releaseInput=()=>{if(inputURL)URL.revokeObjectURL(inputURL);inputURL="";};
+  if(resize){
+   mountedToolCleanup=releaseInput;
+   file.addEventListener("change",()=>{
+    if(own!==generation)return;
+    releaseInput();version++;clearOutput();after.hidden=true;download.hidden=true;delete demo.dataset.resized;delete demo.dataset.sourceReady;
+    const f=file.files?.[0];
+    demo.hidden=!f||f.size>20*1024*1024;
+    if(!demo.hidden){
+     inputURL=URL.createObjectURL(f);before.src=inputURL;
+     oldSize.textContent="Asli";newSize.textContent="Hasil";
+     before.onload=()=>{if(own===generation&&before.getAttribute("src")===inputURL){oldSize.textContent="Asli · "+before.naturalWidth+" × "+before.naturalHeight;demo.dataset.sourceReady="true";}};
+    }else before.removeAttribute("src");
+    if(activeGuide)activeGuide.dataset.step="1";
+   });
+   for(const field of fields)field.addEventListener("input",()=>{
+    version++;clearOutput();after.hidden=true;download.hidden=true;delete demo.dataset.resized;
+    newSize.textContent="Hasil";
+    if(activeGuide)activeGuide.dataset.step="1";
+   });
+  }
   const out=el("p");out.setAttribute("role","status");
   const download=el("a","tag","Unduh hasil");download.hidden=true;
   const back=el("button","tag","Tutup alat");back.type="button";
-  back.addEventListener("click",()=>{hideWork();search.focus();});
+  back.addEventListener("click",()=>returnToCatalog(true,true));
   form.addEventListener("submit",async event=>{
    event.preventDefault();if(run.disabled)return;
-   run.disabled=true;clearOutput();download.hidden=true;out.textContent="Memproses di perangkat…";
+   const job=++version;
+   run.disabled=true;clearOutput();download.hidden=true;after.hidden=true;delete demo.dataset.resized;
+   out.textContent="Memproses di perangkat…";
    try{
     const result=await renderImageTool(item.slug,file.files[0],fields.map(input=>input.value));
-    if(own!==generation)return;
+    if(own!==generation||job!==version)return;
     activeOutput=URL.createObjectURL(result.blob);download.href=activeOutput;download.download=result.name;
     download.hidden=false;out.textContent="Hasil siap · "+(result.blob.size/1024).toFixed(1)+" KB";
+    if(resize){
+     after.src=activeOutput;after.hidden=false;demo.hidden=false;demo.dataset.resized="true";
+     newSize.textContent="Hasil · "+fields[0].value+" × "+fields[1].value;
+     download.click();
+    }
    }catch(error){if(own===generation)out.textContent=error instanceof Error?error.message:"Gambar tidak bisa diproses.";}
    finally{run.disabled=false;}
   });
-  form.append(run,download,out,back);work.replaceChildren(title,form);work.hidden=false;file.focus();
+  form.append(run,download,out,back);work.replaceChildren(title,...(resize?[demo]:[]),form);work.hidden=false;file.focus();
  }
  function openScoreboard(item){
   hideWork();
@@ -912,7 +987,7 @@ function build(){
    if(!teams.some(team=>team.score))return;
    remember();teams.forEach(team=>{team.score=0;});paint();status.textContent="Semua skor kembali ke nol.";
   });
-  const close=button("Tutup alat",()=>{hideWork();search.focus();});
+  const close=button("Tutup alat",()=>returnToCatalog(true,true));
   function remember(){
    history.push(teams.map(team=>team.score));if(history.length>100)history.shift();
   }
@@ -968,7 +1043,7 @@ function build(){
   const make=el("button","tag","Buat sampul A4");make.type="submit";
   const save=el("a","tag","Unduh sampul PDF");save.hidden=true;
   const back=el("button","tag","Tutup alat");back.type="button";
-  back.addEventListener("click",()=>{hideWork();search.focus();});
+  back.addEventListener("click",()=>returnToCatalog(true,true));
   let revision=0;
   const reset=()=>{revision++;clearOutput();save.removeAttribute("href");save.hidden=true;line.textContent="";};
   form.addEventListener("input",reset);logo.addEventListener("change",reset);
@@ -1026,7 +1101,7 @@ function build(){
   }
   add.addEventListener("click",()=>addRow());
   rows.addEventListener("input",reset);
-  back.addEventListener("click",()=>{hideWork();search.focus();});
+  back.addEventListener("click",()=>returnToCatalog(true,true));
   form.addEventListener("submit",event=>{
    event.preventDefault();reset();
    try{
@@ -1066,7 +1141,7 @@ function build(){
   let revision=0;
   const reset=()=>{clearOutput();download.hidden=true;download.removeAttribute("href");status.textContent="";};
   form.addEventListener("input",()=>{if(own===generation){revision++;reset();}});
-  back.addEventListener("click",()=>{hideWork();search.focus();});
+  back.addEventListener("click",()=>returnToCatalog(true,true));
   form.addEventListener("submit",async event=>{
    event.preventDefault();if(own!==generation||submit.disabled)return;
    reset();submit.disabled=true;status.textContent="Membuat PDF di perangkat…";
@@ -1104,7 +1179,7 @@ function build(){
   const result=el("a","tag","Unduh hasil");result.hidden=true;
   const close=el("button","tag","Tutup alat");close.type="button";
   const reset=()=>{if(own!==generation)return;clearOutput();result.hidden=true;result.removeAttribute("href");preview.hidden=true;preview.textContent="";status.textContent="";};
-  close.addEventListener("click",()=>{hideWork();search.focus();});
+  close.addEventListener("click",()=>returnToCatalog(true,true));
   input.addEventListener("input",()=>{importSerial++;run.disabled=false;reset();});
   direction?.addEventListener("change",reset);
   file.addEventListener("change",async()=>{
@@ -1140,21 +1215,22 @@ function build(){
   const title=el("h4","",item.title);
   const fields=tool.fields.map(([label,options,kind])=>{
    const wrap=el("label","",label);
-   const input=el(options?"select":kind==="textarea"?"textarea":"input","field");
+   const input=el(Array.isArray(options)?"select":kind==="textarea"?"textarea":"input","field");
    input.setAttribute("aria-label",label);
-   if(options){for(const value of options){const option=el("option","",value);option.value=value;input.append(option);}}
+   if(Array.isArray(options)){for(const value of options){const option=el("option","",value);option.value=value;input.append(option);}}
    else if(kind==="textarea"){input.rows=4;input.maxLength=30000;}
-   else{input.type="number";input.step="any";input.required=true;}
+   else{input.type="number";input.step="any";input.required=true;if(options!=null)input.value=String(options);}
+   if(item.slug==="generator-password"&&label==="Panjang (8–64)"){input.min=8;input.max=64;input.step=1;}
    wrap.append(input);form.append(wrap);return input;
   });
   const run=el("button","tag","Jalankan alat");run.type="submit";
   const out=el("p");out.setAttribute("role","status");
   const back=el("button","tag","Tutup alat");back.type="button";
-  const closeWork=()=>{hideWork();search.focus();};
+  const closeWork=()=>returnToCatalog(true,true);
   back.addEventListener("click",closeWork);
   form.addEventListener("submit",event=>{
    event.preventDefault();
-   try{out.textContent=tool.run(fields.map(field=>field.value));}
+   try{out.textContent=tool.run(fields.map(field=>field.value));if(activeGuide)activeGuide.dataset.step="3";}
    catch(error){out.textContent=error instanceof Error?error.message:"Masukan tidak dapat dihitung.";}
   });
   form.append(run,out,back);work.replaceChildren(title,...(tool.note?[el("p","muted",tool.note)]:[]),form);work.hidden=false;fields[0].focus();
@@ -1169,8 +1245,8 @@ function build(){
   work.querySelector("h4")?.scrollIntoView?.({block:"nearest"});
   (work.querySelector("input, select, textarea, button")||search).focus();
  });
- dismissWork.addEventListener("click",()=>{hideWork();search.focus();});
- box.append(heading,note,controls,stats,parkedWork,work,results,close);
+ dismissWork.addEventListener("click",()=>returnToCatalog(true,true));
+ box.append(heading,note,controls,stats,workspaceBar,parkedWork,work,results,close);
  grid.after(box);
  const normalize=value=>value.normalize("NFKD").replace(/\p{M}/gu,"").toLocaleLowerCase("id-ID").replace(/[^\p{L}\p{N}]+/gu," ").trim();
 
@@ -1178,6 +1254,7 @@ function build(){
   (!readyOnly.checked||isReady(item))&&(!category.value||item.group===category.value)&&
   terms.every(term=>normalize(item.title+" "+item.slug+" "+item.group).includes(term));
  function draw(){
+  runnerBySlug=new Map();
   clearSearch.hidden=!search.value;
   const terms=normalize(search.value).split(" ").filter(Boolean);
   const matches=groupItems.filter(item=>matchesCurrent(item,terms));
@@ -1199,17 +1276,20 @@ function build(){
       paintedCards.set(item.slug,{card:li,button});
       button.setAttribute("aria-controls",work.id);
      }
-     button.addEventListener("click",()=>{
-      const activate=()=>{
-       if(li.isConnected===false)return;
+     const activate=(write=true)=>{
+      if(write)address(item.slug);
+      setDirectoryView("workspace");
+      workCaption.textContent="";
+      if(activeSlug!==item.slug||!work.childElementCount||!inlineTool){
+       if(!inlineTool)hideWork();
        open();
-       if(inlineTool&&!work.hidden)selectTool(item.slug);
-      };
-      // Effects may take over the activation long enough to show the pressed
-      // cover before the tool's first field takes focus. The fallback is instant.
-      if(typeof CustomEvent==="undefined"||typeof li.dispatchEvent!=="function"||
-        li.dispatchEvent(new CustomEvent("ary:tool-cover-activate",{bubbles:true,cancelable:true,detail:{activate}})))activate();
-     });
+       if(inlineTool&&!work.hidden)guide(item);
+      }else work.hidden=false;
+      selectTool(item.slug);
+      if(inlineTool)work.scrollIntoView?.({block:"nearest"});
+     };
+     runnerBySlug.set(item.slug,activate);
+     button.addEventListener("click",()=>{if(li.isConnected!==false)activate();});
      actions.append(button);
     };
     const inline=(button,open)=>wireAction(button,open,true);
@@ -1293,7 +1373,7 @@ function build(){
   // Filters can hide a work form, but must never revoke a result or restart an export.
   const activeItem=activeSlug?groupItems.find(x=>x.slug===activeSlug):null;
   const inView=!!activeItem&&matches.some(x=>x.slug===activeSlug);
-  if(activeItem){
+  if(activeItem&&root.dataset.aryaDirectory!=="workspace"){
    work.hidden=!inView;
    parkedWork.hidden=inView;
    parkedName.textContent=activeItem.title+" masih terbuka";
@@ -1303,6 +1383,21 @@ function build(){
   count.textContent=matches.length?(readyOnly.checked&&matches.length===ready+extras?summary:matches.length+" hasil · "+summary):"Tidak ada alat yang cocok.";
  }
  search.addEventListener("input",draw);search.addEventListener("search",draw);category.addEventListener("change",draw);readyOnly.addEventListener("change",draw);
+ openToolAddress=(slug)=>{
+  if(activeSlug===slug&&work.childElementCount){setDirectoryView("workspace");work.hidden=false;return true;}
+  if(!runnerBySlug.has(slug)){
+   search.value="";category.value="";readyOnly.checked=false;draw();
+  }
+  const activate=runnerBySlug.get(slug);
+  if(!activate){hideWork();setDirectoryView("workspace");workCaption.textContent="Alat belum tersedia. Kembali ke Katalog untuk memilih alat lain.";return false;}
+  activate(false);return true;
+ };
+ resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{if(location.hash!=="#ruang-alat")history.pushState(null,"","#ruang-alat");setDirectoryView("workspace");}};
+ returnToCatalog=(write=false,dispose=false)=>{
+  if(dispose){hideWork();workCaption.textContent="Pilih alat di Katalog untuk membuka ruang kerjanya.";}
+  if(write)address("");
+  setDirectoryView("catalog");
+ };
  draw();return box;
 }
 
@@ -1324,26 +1419,31 @@ if(directoryHeading){
  effectsButton.setAttribute("aria-expanded","false");
  switcher.append(catalogButton,studioButton,effectsButton);
  directoryHeading.after(switcher);
- function setDirectory(next){
-  const showingCatalog=next==="catalog";
-  root.dataset.aryaDirectory=showingCatalog?"catalog":"workspace";
+ setDirectoryView=(next)=>{
+  const showing=next==="catalog";
+  root.dataset.aryaDirectory=showing?"catalog":"workspace";
   region.hidden=false;
-  const readyOnly=region.querySelector(".ary-catalog-ready input");
-  if(readyOnly&&readyOnly.checked!==showingCatalog){
-   readyOnly.checked=showingCatalog;
-   readyOnly.dispatchEvent(new Event("change",{bubbles:true}));
-  }
-  const heading=region.querySelector("#aryToolCatalogTitle");
-  if(heading)heading.textContent=showingCatalog?"Katalog Alat":"Ruang Kerja";
-  const note=region.querySelector(".ary-directory-catalog-note");
-  if(note)note.textContent=showingCatalog
-   ?"Gunakan alat yang siap langsung di Aryanzz. Alat yang belum tersedia tidak membuka situs lain."
-   :"Semua 102 alat utama dan 7 alat tambahan tercantum di sini. Pilih alat yang siap; alat lain ditandai belum tersedia sampai fungsinya selesai.";
-  catalogButton.setAttribute("aria-pressed",String(showingCatalog));
-  studioButton.setAttribute("aria-pressed",String(!showingCatalog));
- }
- catalogButton.addEventListener("click",()=>setDirectory("catalog"));
- studioButton.addEventListener("click",()=>setDirectory("workspace"));
+  catalogButton.setAttribute("aria-pressed",String(showing));
+  studioButton.setAttribute("aria-pressed",String(!showing));
+ };
+ const showCatalog=()=>returnToCatalog(true);
+ catalogButton.addEventListener("click",showCatalog);
+ studioButton.addEventListener("click",()=>resumeWorkspace());
+ const revealTools=()=>{
+  const outer=root.closest("#toolsArea");
+  if(outer?.hidden)document.querySelector('nav[aria-label="Navigasi utama"] [data-nav="allTools"]')?.click();
+ };
+ const restoreAddress=()=>{
+  const slug=toolAddress();
+  if(slug){revealTools();openToolAddress(slug);}
+  else if(location.hash==="#ruang-alat"){revealTools();setDirectoryView("workspace");}
+  else if(location.hash==="#katalog-alat"||root.dataset.aryaDirectory==="workspace"){if(location.hash)revealTools();returnToCatalog();}
+ };
+ window.addEventListener("hashchange",restoreAddress);
+ window.addEventListener("popstate",restoreAddress);
+ document.querySelector("#toolsArea .ary-tools-back")?.addEventListener("click",showCatalog);
+ if(document.readyState==="complete")queueMicrotask(restoreAddress);
+ else window.addEventListener("load",restoreAddress,{once:true});
  effectsButton.addEventListener("click",()=>{
   const show=root.dataset.aryaDirectoryEffects!=="open";
   root.dataset.aryaDirectoryEffects=show?"open":"closed";
@@ -1352,7 +1452,7 @@ if(directoryHeading){
   effectsButton.setAttribute("aria-expanded",String(show));
  });
  root.dataset.aryaDirectoryEffects="closed";
- setDirectory("catalog");
+ setDirectoryView("catalog");
 }
 })();
 
