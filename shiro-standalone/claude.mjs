@@ -51,6 +51,22 @@ async function claimClaude(request,env,url){
  if(!used)return json({ok:false,summary:"Tautan sudah dipakai atau kedaluwarsa."},401);
  return json({ok:true},200,{"Set-Cookie":writeOCookie(claudeCookie,cookie,claudeAge,"Strict")});
 }
+const claudeUpstreamHeaders=env=>({Authorization:"Bearer "+env.ANTHROPIC_API_KEY,"anthropic-version":"2026-10-21","Content-Type":"application/json",...(typeof env.ANTHROPIC_WORKSPACE_ID==="string"&&/^wrkspc_[A-Za-z0-9]+$/.test(env.ANTHROPIC_WORKSPACE_ID)?{"anthropic-workspace-id":env.ANTHROPIC_WORKSPACE_ID}:{})});
+async function checkClaudeModel(request,env,url,fetcher=(u,o)=>fetch(u,o)){
+ if(request.method!=="POST")return json({ok:false},405,{Allow:"POST"});
+ if(url.origin!==GOOGLE_ORIGIN||request.headers.get("Origin")!==url.origin||request.headers.get("Sec-Fetch-Site")==="cross-site"||url.search)return json({ok:false},403);
+ if(!claudeReady(env))return json({ok:false,state:"not_configured"},503);
+ if(!(await env.SHIRO_CHECK_LIMITER.limit({key:"claude-check:"+(request.headers.get("CF-Connecting-IP")||"unknown")})).success)return json({ok:false},429);
+ if(!await hasClaudeSession(request,env)&&!await claudeOwner(request.headers.get("X-Shiro-Claude-Access"),env.SHIRO_CLAUDE_ACCESS))return json({ok:false},401);
+ const ctl=new AbortController();const tm=setTimeout(()=>ctl.abort(),10000);
+ try{
+  const r=await fetcher("https://api.anthropic.com/v1/models/"+claudeModelID,{method:"GET",redirect:"manual",headers:claudeUpstreamHeaders(env),signal:ctl.signal});
+  const data=await shortJson(r,14000),msg=data?.error?.message;
+  const state=r.ok&&data?.id===claudeModelID?"model_available":typeof msg==="string"&&/workspace.id|workspace.*required|not scoped to a workspace/i.test(msg)?"workspace_required":r.status===401||r.status===403?"key_or_access_rejected":r.status===404?"model_not_available":typeof msg==="string"&&/billing|credit|balance/i.test(msg)?"billing":"not_confirmed";
+  return json({ok:state==="model_available",state,providerStatus:r.status});
+ }catch{return json({ok:false,state:"not_confirmed"},502);}
+ finally{clearTimeout(tm);}
+}
 async function serveClaude(request,env,url,fetcher=(u,o)=>fetch(u,o)){
  if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{Allow:"POST"});
  if(url.origin!==GOOGLE_ORIGIN||request.headers.get("Origin")!==url.origin||request.headers.get("Sec-Fetch-Site")==="cross-site"||url.search)return json({ok:false,summary:"Buka Shiro untuk menggunakan mode Claude."},403);
@@ -69,7 +85,7 @@ async function serveClaude(request,env,url,fetcher=(u,o)=>fetch(u,o)){
  if(!permit)return json({ok:false,summary:"Batas penggunaan Claude hari ini sudah habis (reset pukul 07.00 WIB)."},429);
  const ctl=new AbortController();const timer=setTimeout(()=>ctl.abort(),39000);
  try{
-  const resp=await fetcher(claudeEndpoint,{method:"POST",redirect:"manual",headers:{Authorization:"Bearer "+env.ANTHROPIC_API_KEY,"anthropic-version":"2026-10-21","Content-Type":"application/json",...(typeof env.ANTHROPIC_WORKSPACE_ID==="string"&&/^wrkspc_[A-Za-z0-9]+$/.test(env.ANTHROPIC_WORKSPACE_ID)?{"anthropic-workspace-id":env.ANTHROPIC_WORKSPACE_ID}:{})},body:JSON.stringify({model:claudeModelID,system:claudeSystem,messages:input.turns,max_tokens:1200}),signal:ctl.signal});
+  const resp=await fetcher(claudeEndpoint,{method:"POST",redirect:"manual",headers:claudeUpstreamHeaders(env),body:JSON.stringify({model:claudeModelID,system:claudeSystem,messages:input.turns,max_tokens:1200}),signal:ctl.signal});
   if(!resp.ok){
    if(resp.body)void resp.body.cancel().catch(()=>{});
    return json({ok:false,summary:resp.status===401||resp.status===403?"Claude menolak akses API. Periksa akun dan kunci di server.":resp.status===429?"Claude membatasi permintaan. Tidak ada percobaan ulang otomatis.":"Claude belum memberi jawaban. Periksa akses model atau saldo API."},resp.status===429?429:502);
