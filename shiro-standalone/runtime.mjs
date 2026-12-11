@@ -14,10 +14,11 @@ export default {scheduled(_event,env,ctx){ctx.waitUntil(drainTasks(env).catch(()
  if(taskRoute)return serveTasks(request,env,ctx,url,taskRoute[1]).catch(()=>json({ok:false,summary:"Penyimpanan tugas belum bisa diakses."},503));
  if(path==="/api/animation/plan")return serveAnimation(request,env,url);
  if(path==="/api/research")return serveResearch(request,env,url).catch(()=>json({ok:false,summary:"Pencarian sedang tidak tersedia."},503));
+ if(path==="/api/claude/check")return checkClaudeModel(request,env,url).catch(()=>json({ok:false,state:"not_confirmed"},503));
  if(path==="/api/claude/claim")return claimClaude(request,env,url).catch(()=>json({ok:false,summary:"Akses Claude belum bisa diberikan."},503));
  if(path==="/api/claude")return serveClaude(request,env,url).catch(()=>json({ok:false,summary:"Mode Claude belum tersedia."},503));
  if(path==="/api/chat")return serveChat(request,env,url);
- if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),claude:claudeReady(env),claudeSession:await hasClaudeSession(request,env),release:"alpha-claude-prefs-1"});
+ if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),claude:claudeReady(env),claudeSession:await hasClaudeSession(request,env),release:"alpha-claude-prefs-2"});
  const task=path==="/api/check/github"?"github":path==="/api/check/cloudflare"?"cloudflare":null;
  if(task){
   if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"POST"});
