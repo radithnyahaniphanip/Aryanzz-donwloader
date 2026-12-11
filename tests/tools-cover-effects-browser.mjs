@@ -146,7 +146,7 @@ try{
   await controls.getByRole("button",{name:"Katalog",exact:true}).tap();
   assert.equal(await gallery.isVisible(),true,"Katalog uses the same native gallery with its ready-only filter.");
   assert.equal(await tools.locator("#toolGrid").isVisible(),false);
-  assert.equal(await gallery.locator(".ary-catalog-card").count(),54,"Katalog contains only 47 ready baseline tools and seven local tools.");
+  assert.equal(await gallery.locator(".ary-catalog-card").count(),55,"Katalog contains only 48 ready baseline tools and seven local tools.");
   await controls.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle"), preset=tools.locator("#aryaToolsMotionStyle");
   const readCover=()=>cover.evaluate(node=>{

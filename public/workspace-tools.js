@@ -511,6 +511,36 @@ function generatePassword(rawLength,mode){
  for(let i=output.length-1;i>0;i--){const j=secureRandomIndex(i+1);[output[i],output[j]]=[output[j],output[i]];}
  return output.join("");
 }
+const rubricLevels=["4 · Sangat baik","3 · Baik","2 · Cukup","1 · Perlu bimbingan"];
+function makeRubric(data){
+ if(data.length<1||data.length>8)throw Error("Isi 1–8 kriteria.");
+ const seen=new Set();
+ let total=0;
+ const rows=data.map(([criterion,weight,...levels],i)=>{
+  const title=criterion.trim(),key=title.normalize("NFKC").toLocaleLowerCase("id-ID");
+  if(!title||title.length>90||levels.length!==4||levels.some(t=>!t.trim()||t.length>240))throw Error("Lengkapi nama dan empat deskripsi pada kriteria "+(i+1)+".");
+  if(seen.has(key))throw Error("Nama kriteria harus berbeda.");
+  seen.add(key);
+  const value=weight.trim();
+  if(!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(value))throw Error("Bobot harus angka dengan maksimal dua desimal.");
+  const [integer,fraction=""]=value.replace(",",".").split(".");
+  const points=Number(integer)*100+Number(fraction.padEnd(2,"0"));
+  if(points<1||points>10000)throw Error("Bobot setiap kriteria harus lebih dari 0% dan maksimal 100%.");
+  total+=points;
+  return [title,(points/100).toFixed(2).replace(/\.?0+$/,""),...levels.map(t=>t.trim())];
+ });
+ if(total!==10000)throw Error("Total bobot harus 100%. Saat ini "+(total/100).toLocaleString("id-ID")+"%.");
+ return rows;
+}
+const rubricCsv=rows=>{
+ const escape=value=>{
+  const cell=String(value);
+  // Spreadsheet apps can execute formula-like user text in CSV cells.
+  const safe=/^[\s]*[=+@-]/u.test(cell)?"'"+cell:cell;
+  return '"'+safe.replace(/"/g,'""')+'"';
+ };
+ return "\uFEFF"+[["Kriteria","Bobot (%)",...rubricLevels],...rows].map(row=>row.map(escape).join(",")).join("\r\n")+"\r\n";
+};
 const localTools=Object.freeze({
   "hitung-karakter":{fields:[["Teks yang akan dihitung",null,"textarea"]],note:"Menghitung karakter Unicode, kata, baris, dan ukuran teks UTF-8. Pemrosesan berlangsung di browser.",run:([raw])=>textStatistics(raw)},
   "format-json":{fields:[["JSON",null,"textarea"],["Tindakan",["Rapikan","Minifikasi","Validasi"]]],note:"Memvalidasi JSON lalu merapikan atau meminifikasi struktur. Data tidak dikirim ke server.",run:([raw,mode])=>formatJson(raw,mode)},
@@ -591,6 +621,7 @@ const cardDetails=Object.freeze({
  "analisis-soal":["Pilihan ganda","Periksa sebaran jawaban siswa."],
  "rekap-kehadiran":["Kelas","Ringkas kehadiran siswa."],
  "papan-skor":["2–8 tim","Ubah dan urungkan skor."],
+ "rubrik":["4 tingkat · CSV","Susun kriteria dan bobot, lalu unduh tabel penilaian."],
  "qr-code":["QR","Buat QR dari teks atau tautan."],
  "terbilang":["Angka","Eja angka dalam bahasa Indonesia."],
  "penghitung-kata":["Teks","Hitung kata dan waktu baca."],
@@ -798,7 +829,66 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!(item.slug==="papan-skor"||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return !!((item.slug==="papan-skor"||item.slug==="rubrik")||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function openRubric(item){
+  hideWork();
+  const heading=el("h4","",item.title),help=el("p","muted","Tetapkan bobot hingga total 100%. Semua data tetap di perangkat.");
+  const form=el("form","ary-rubric-form"),rows=el("div","ary-rubric-rows");
+  const add=el("button","tag","Tambah kriteria");add.type="button";
+  const run=el("button","tag","Buat tabel rubrik");run.type="submit";
+  const download=el("a","tag","Unduh rubrik CSV");download.hidden=true;
+  const status=el("p");status.setAttribute("role","status");
+  const preview=el("div","ary-rubric-preview");
+  const back=el("button","tag","Tutup alat");back.type="button";
+  const state=[];
+  const reset=()=>{clearOutput();download.hidden=true;download.removeAttribute("href");status.textContent="";preview.replaceChildren();};
+  function numberRows(){
+   state.forEach((row,i)=>{
+    row.legend.textContent="Kriteria "+(i+1);
+    row.remove.hidden=state.length===1;
+    row.remove.setAttribute("aria-label","Hapus kriteria "+(i+1));
+   });
+   add.disabled=state.length>=8;
+  }
+  function addRow(focus=true){
+   if(state.length>=8)return;
+   const group=el("fieldset","ary-rubric-row"),legend=el("legend");
+   group.append(legend);
+   const fields=["Nama kriteria","Bobot (%)",...rubricLevels].map((name,i)=>{
+    const label=el("label","",name),field=el(i<2?"input":"textarea","field");
+    field.maxLength=i===0?90:i===1?6:240;
+    if(i===1)field.inputMode="decimal";
+    if(i>=2)field.rows=2;
+    label.append(field);group.append(label);return field;
+   });
+   const remove=el("button","tag","Hapus");remove.type="button";group.append(remove);
+   const entry={group,legend,fields,remove};state.push(entry);rows.append(group);
+   remove.addEventListener("click",()=>{if(state.length<2)return;state.splice(state.indexOf(entry),1);group.remove();numberRows();reset();add.focus();});
+   numberRows();reset();if(focus)fields[0].focus();
+  }
+  add.addEventListener("click",()=>addRow());
+  rows.addEventListener("input",reset);
+  back.addEventListener("click",()=>{hideWork();search.focus();});
+  form.addEventListener("submit",event=>{
+   event.preventDefault();reset();
+   try{
+    const results=makeRubric(state.map(row=>row.fields.map(field=>field.value)));
+    const table=el("table"),head=el("thead"),header=el("tr"),tbody=el("tbody");
+    table.setAttribute("aria-label","Pratinjau rubrik");
+    for(const label of ["Kriteria","Bobot (%)",...rubricLevels]){
+     const cell=el("th","",label);cell.scope="col";header.append(cell);
+    }
+    head.append(header);table.append(head,tbody);
+    for(const values of results){const tr=el("tr");values.forEach(value=>tr.append(el("td","",value)));tbody.append(tr);}
+    preview.append(table);
+    activeOutput=URL.createObjectURL(new Blob([rubricCsv(results)],{type:"text/csv;charset=utf-8"}));
+    download.href=activeOutput;download.download="aryanzz-rubrik.csv";download.hidden=false;
+    status.textContent=results.length+" kriteria · total bobot 100%.";
+   }catch(error){status.textContent=error instanceof Error?error.message:"Rubrik tidak dapat dibuat.";}
+  });
+  form.append(rows,add,run,download,status,preview,back);
+  work.replaceChildren(heading,help,form);work.hidden=false;addRow(false);state[0].fields[0].focus();
+ }
  function openLocal(item,tool){
   hideWork();
   const form=el("form");
@@ -858,6 +948,11 @@ function build(){
      button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
      inline(button,()=>openLocal(item,local));
+    }
+    if(item.slug==="rubrik"){
+     const button=el("button","tag","Buat rubrik");button.type="button";
+     button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
+     inline(button,()=>openRubric(item));
     }
     if(item.slug==="papan-skor"){
      const button=el("button","tag","Gunakan di Aryanzz");
@@ -1132,6 +1227,7 @@ const aPhoto=(x=42,y=24)=>[aRect(x,y,110,62),aPath("M"+(x+8)+" "+(y+52)+"l31-24 
 const aLines=(x,y,lengths,color=artInk)=>lengths.map((w,i)=>aPath("M"+x+" "+(y+10*i)+"h"+w,color,2));
 const aRouteArc="M54 68c20 15 31-9 48-7 17 2 18-20 46-21";
 const toolArt=Object.freeze({
+ "rubrik":[[aRect(43,22,114,63,"#3e324e"),aPath("M51 39h98m-98 15h98m-98 15h98M77 31v46m23-46v46m23-46v46",artInk,2),aRect(101,55,20,13,"#765034")],[aPath("m104 62 5 4 8-8",artWarm,3),aRound(143,80,12,"#5c4057",artWarm),aText(143,85,"%",10,artWarm)]],
  "pas-foto":[[aRect(64,13,72,86,"#193547"),aRect(77,24,46,60,"#405576"),aRound(100,44,10,artWarm),aPath("M83 73c1-18 33-18 34 0z",artAccent,2,artAccent)],[aPath("M78 34v-9h9m26 0h9v9m0 41v9h-9m-26 0h-9v-9",artWarm,2),aText(100,94,"3×4",9,artWarm)]],
  "rute-perjalanan":[[aRound(99,55,39,"#142c57"),aPath("M60 55h78m-67-23c14 11 37 11 53 0M71 77c14-11 37-11 53 0m-25-61c-21 24-21 54 0 78 21-24 21-54 0-78",artInk,2),aPath(aRouteArc,artWarm,4),aRound(148,40,4,artWarm,artWarm)],[aRound(54,68,5,"#ff955d",artWarm)],"route-marker"],
  "kompres-gambar":[[aPhoto(45,24)[0],aRect(76,37,47,35,"#2a6572")],[aPath("M49 37l23 12m-10 3 10-3-4-9m83-3-24 12m9 3-9-3 4-9M49 77l23-12m-10-3 10 3-4 9m83 3-24-12m9-3-9 3 4 9",artWarm)]],

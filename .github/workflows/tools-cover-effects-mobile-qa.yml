@@ -45,3 +45,5 @@ jobs:
           path: menu-alat-390.png
           if-no-files-found: error
           retention-days: 7
+
+      - run: node tests/ary-rubric-browser.mjs

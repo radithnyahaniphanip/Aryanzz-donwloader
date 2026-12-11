@@ -82,14 +82,14 @@ try{
   assert.ok(code.some(x=>x.clip!=="none"),"Code lines reveal within the cover");
   const clear=gallery.getByRole("button",{name:"Bersihkan pencarian"});if(await clear.isVisible())await clear.tap();
   const allScenes=await gallery.locator(".ary-catalog-card[data-catalog-ready] .ary-tool-cover[data-cover-scene]").evaluateAll(nodes=>nodes.map(node=>node.dataset.coverScene));
-  assert.equal(allScenes.length,54,"Every currently ready catalog tool has its own original cover scene");
-  assert.equal(new Set(allScenes).size,54,"Every ready tool cover scene is distinct");
+  assert.equal(allScenes.length,55,"Every currently ready catalog tool has its own original cover scene");
+  assert.equal(new Set(allScenes).size,55,"Every ready tool cover scene is distinct");
   for(const scene of allScenes){
    await cover(scene).scrollIntoViewIfNeeded();
    await page.waitForFunction(scene=>window.innerRuns.some(run=>run.scene===scene),scene);
   }
   const animatedScenes=await page.evaluate(()=>new Set(window.innerRuns.map(run=>run.scene)).size);
-  assert.equal(animatedScenes,54,"Every ready tool cover animates its own inner artwork when it enters view");
+  assert.equal(animatedScenes,55,"Every ready tool cover animates its own inner artwork when it enters view");
   await tools.locator(".ary-directory-switcher").getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle");
   await toggle.tap();
