@@ -119,3 +119,18 @@ html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list{display:gri
 html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list li{padding:.42rem .55rem;border:1px solid #99a7cf34;border-radius:.6rem}
 html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list a{color:#c6dfff;text-decoration:underline;font-size:.81rem}
 html[data-ary-workspace-page=shiro] #aiStudio .ary-shiro-engine-list small{display:block;color:#adb9cf;line-height:1.4}
+
+/* Local subtitle editor: native modal keeps mobile focus in one place. */
+#aryShiroSubtitle:not([open]){display:none}
+#aryShiroSubtitle[open]{position:fixed;inset:0;display:grid;gap:.55rem;width:min(34rem,calc(100% - 1.5rem));max-height:calc(100dvh - 1.5rem);overflow:auto;padding:1rem;margin:auto;color:#f3f1ff;background:#191c2c;border:1px solid #47475f;border-radius:18px;box-sizing:border-box;color-scheme:dark}
+#aryShiroSubtitle::backdrop{background:#090a13bb}
+#aryShiroSubtitle header{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+#aryShiroSubtitle h2,#aryShiroSubtitle p{margin:0}
+#aryShiroSubtitle h2{font-size:1.12rem}
+#aryShiroSubtitle p{font-size:.84rem;color:#c3c5d8}
+#aryShiroSubtitle textarea,#aryShiroSubtitle select,#aryShiroSubtitle button{max-width:100%;background:#24283b;border:1px solid #575c76;border-radius:10px;color:inherit;padding:.55rem .7rem;box-sizing:border-box;font:inherit}
+#aryShiroSubtitle textarea{width:100%;font-family:ui-monospace,monospace;font-size:1rem;resize:vertical}
+#aryShiroSubtitle textarea[hidden]{display:none}
+#aryShiroSubtitle button{min-height:40px}
+#aryShiroSubtitle button:disabled{opacity:.5}
+#aryShiroSubtitleDownload:not(:disabled){background:#58449d}
