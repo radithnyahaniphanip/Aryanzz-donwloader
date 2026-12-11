@@ -47,10 +47,23 @@ try{
    await to.selectOption("1");assert.equal(await play.isEnabled(),true);
    await page.waitForTimeout(200);
    const still=await screenshot();await page.waitForTimeout(200);assert.equal(await screenshot(),still,"No automatic motion");
-   await play.tap();await page.waitForTimeout(350);
+   await play.tap();await page.waitForTimeout(740);
    assert.notEqual(await screenshot(),still,"Route marker visibly changes the rendered frame");
    await pause.tap();const frozen=await screenshot();await page.waitForTimeout(250);assert.equal(await screenshot(),frozen);
    await again.tap();await page.waitForTimeout(160);assert.notEqual(await screenshot(),frozen);await pause.tap();
+   const size=form.getByRole("combobox",{name:"Ukuran video"});
+   const seconds=form.getByRole("combobox",{name:"Durasi video"});
+   const mapStyle=form.getByRole("combobox",{name:"Gaya peta"});
+   assert.equal(await seconds.inputValue(),"6");
+   await seconds.selectOption("10");assert.equal(await seconds.inputValue(),"10");
+   if(forceWebM){await size.selectOption("portrait");await seconds.selectOption("3");}
+   else{await seconds.selectOption("6");}
+   const beforeStyle=await screenshot();
+   await mapStyle.selectOption("Senja");
+   assert.notEqual(await screenshot(),beforeStyle,"Map styles must redraw the actual pixels");
+   await mapStyle.selectOption("Atlas");
+   const chosenSize=forceWebM?[540,960]:[960,540];
+   assert.deepEqual(await canvas.evaluate(c=>[c.width,c.height]),chosenSize);
    const select=form.getByRole("combobox",{name:"Format video"});
    const choices=await select.locator("option").evaluateAll(options=>options.map(o=>o.value));
    const expected=forceWebM?"webm":choices[0];assert.ok(["mp4","webm"].includes(expected));
@@ -70,9 +83,9 @@ try{
    const probe=JSON.parse(execFileSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",path],{encoding:"utf8"}));
    assert.match(probe.format.format_name,expected==="mp4"?/mp4/:/webm/);
    assert.equal(probe.streams.length,1,"Only one silent video stream");
-   const video=probe.streams[0];assert.equal(video.codec_type,"video");assert.equal(video.width,768);assert.equal(video.height,432);
+   const video=probe.streams[0];assert.equal(video.codec_type,"video");assert.deepEqual([video.width,video.height],chosenSize);
    const duration=Number(probe.format.duration);
-   if(Number.isFinite(duration))assert.ok(duration>=2.5&&duration<4.7,"Unexpected duration "+duration);
+   if(Number.isFinite(duration))assert.ok(duration>=(forceWebM?2.5:5.5)&&duration<(forceWebM?4.7:7.5),"Unexpected duration "+duration);
    const decode=execFileSync("ffmpeg",["-v","error","-xerror","-i",path,"-map","0:v:0","-f","framemd5","-"],{encoding:"utf8"});
    assert.ok(new Set(decode.split("\n").filter(x=>!x.startsWith("#")&&x.trim()).map(x=>x.split(",").at(-1).trim())).size>20,"Export contains moving frames, not a still");
    await form.getByRole("button",{name:"Tutup alat"}).tap();assert.equal(await form.isVisible(),false);
