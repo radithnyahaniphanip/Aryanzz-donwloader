@@ -54,7 +54,7 @@ assert.equal(reply.status,200);
 assert.equal((await reply.json()).answer,"Halo, ini fixture model.");
 assert.equal(fakeModelCalls.length,1);
 assert.deepEqual(fakeModelCalls[0][1].messages.map(x=>x.role),["system","user","assistant","user"]);
-assert.equal(fakeModelCalls[0][1].max_tokens,350);assert.equal(fakeModelCalls[0][1].tools,undefined);
+assert.equal(fakeModelCalls[0][1].max_tokens,670);assert.equal(fakeModelCalls[0][1].tools,undefined);
 chatBindings.SHIRO_TASK_DB.prepare=()=>({bind:()=>({first:async()=>null})});
 assert.equal((await sendChat({message:"jangan melebihi kuota"})).status,429);
 assert.equal(fakeModelCalls.length,1);
@@ -96,3 +96,15 @@ const own=signed.headers.getSetCookie().find(s=>s.startsWith("__Host-shiro-googl
 assert.deepEqual(await (await req(new Request(base+"/auth/google/session",{headers:{Cookie:own}}),conf)).json(),{ok:true,ready:true,signedIn:true});
 assert.equal((await req(new Request(base+"/auth/google/session",{headers:{Cookie:own.slice(0,-9)+"Invalid00"}}),conf).then(r=>r.json())).signedIn,false);
 console.log("Mock OIDC: PKCE/nonce, bogus state rejected and signed session verified; live credentials not required.");
+chatBindings.SHIRO_TASK_DB.prepare=()=>({bind:()=>({first:async()=>({used:3})})});
+chatBindings.SHIRO_AI.run=async(model,payload)=>{
+ assert.equal(model,"@cf/qwen/qwen3.8-27b");
+ assert.equal(payload.reasoning_effort,"low");
+ assert.equal(payload.messages.at(-1).content[1].type,"image_url");
+ return {choices:[{message:{content:"**Bukti**: lingkaran biru.",reasoning:"never expose this"},finish_reason:"stop"}]};
+};
+assert.equal((await sendChat({message:"Lihat foto",image:"https://untrusted.invalid/" })).status,400);
+const jpg="data:image/jpeg;base64,"+Buffer.from([255,216,255,224,255,217]).toString("base64");
+const ir=await sendChat({message:"Lihat foto",image:jpg});
+assert.equal(ir.status,200);assert.deepEqual(await ir.json(),{ok:true,answer:"**Bukti**: lingkaran biru.",truncated:false});
+console.log("Vision rejects external URLs; published response strips provider reasoning.");

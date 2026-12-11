@@ -221,24 +221,53 @@ function setAttachment(next){
  attached=next;$("#attachment-chip").hidden=!attached;$("#attachment-name").textContent=attached?.name||"";
 }
 $("#remove-attachment").addEventListener("click",()=>setAttachment(null));
+async function stageImage(file){
+ if(file.size>5*1024*1024)throw Error("Foto maksimal 5 MB.");
+ const url=URL.createObjectURL(file);
+ try{
+  const im=new Image();im.src=url;await im.decode();
+  const w=im.naturalWidth,h=im.naturalHeight;
+  if(!w||!h||w*h>24000000)throw Error("Dimensi foto terlalu besar.");
+  const r=Math.min(1,880/Math.max(w,h)),c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(w*r));c.height=Math.max(1,Math.round(h*r));
+  const context=c.getContext("2d");if(!context)throw Error("Foto belum bisa diproses.");
+  context.fillStyle="white";context.fillRect(0,0,c.width,c.height);context.drawImage(im,0,0,c.width,c.height);
+  for(const quality of [.82,.7,.54]){
+   const image=c.toDataURL("image/jpeg",quality);
+   if(image.startsWith("data:image/jpeg;base64,")&&image.length<=268000)return image;
+  }
+  throw Error("Foto masih terlalu besar untuk dianalisis.");
+ }finally{URL.revokeObjectURL(url);}
+}
 $("#file-picker").addEventListener("change",async event=>{
  const input=event.currentTarget,file=input.files?.[0],error=$("#attachment-error");input.value="";if(!file)return;
  try{
-  if(file.size>3600||!/[.](?:txt|md|csv|json|js|html|css|py|log)$/i.test(file.name))throw Error("Pilih file teks hingga 3.600 byte.");
-  const text=await file.text();
-  if(!text.trim()||/[\u0000-\u0008\u000e-\u001f]/.test(text))throw Error("File ini tidak berisi teks yang bisa dibaca.");
-  setAttachment({name:file.name.slice(0,120),text});error.hidden=true;attachmentDialog.close();prompt.focus();
- }catch(e){error.textContent=e.message;error.hidden=false;}
+  const name=file.name.slice(0,120);
+  if(/\.(?:jpe?g|png|webp)$/i.test(file.name)&&(!file.type||/^image\/(jpeg|png|webp)$/.test(file.type))){
+   setAttachment({name,image:await stageImage(file)});
+  }else{
+   if(file.size>3600||!/[.](?:txt|md|csv|json|js|html|css|py|log)$/i.test(file.name))throw Error("Pilih foto JPG, PNG, WebP atau file teks hingga 3.600 byte.");
+   const text=await file.text();
+   if(!text.trim()||/[\u0000-\u0008\u000e-\u001f]/.test(text))throw Error("File ini tidak berisi teks yang bisa dibaca.");
+   setAttachment({name,text});
+  }
+  error.hidden=true;attachmentDialog.close();prompt.focus();
+ }catch(e){error.textContent=e.message||"Lampiran belum bisa diproses.";error.hidden=false;}
 });
 $("#new").addEventListener("click",()=>{
  resetDraft(mode);syncView();prompt.value="";setAttachment(null);window.ShiroAvatar?.stop();avatar("idle");
  try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
  setMode(mode);
 });
+function paintReply(target,value){
+ if(window.ShiroFormat)window.ShiroFormat.renderReply(target,value);else target.replaceChildren(node("p",value));
+}
 function line(role,text){
  welcome.hidden=true;feed.hidden=false;
  const item=node("article","");item.className="chat-line";item.dataset.role=role;item.dataset.view=mode;
- item.append(node("strong",role==="user"?"Kamu":mode==="tasks"?"Shiro · Draf tugas":"Shiro"),node("p",text));feed.append(item);syncView();
+ const body=node("div","");body.className="reply-body";
+ if(role==="assistant")paintReply(body,text);else body.append(node("p",text));
+ item.append(node("strong",role==="user"?"Kamu":mode==="tasks"?"Shiro · Draf tugas":"Shiro"),body);feed.append(item);syncView();
  item.scrollIntoView({block:"nearest"});return item;
 }
 function modelHistory(extra){
@@ -258,20 +287,21 @@ async function talk(value){
  status.textContent="Menunggu model Cloudflare…";
  window.ShiroAvatar?.stop();avatar("working");
  try{
-  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:payloadAttachment?.text,mode}),signal:AbortSignal.timeout(33000)});
+  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:payloadAttachment?.text,image:payloadAttachment?.image,mode}),signal:AbortSignal.timeout(33000)});
   const x=await r.json();
   if(!r.ok||x.ok!==true||typeof x.answer!=="string"||!x.answer.trim()){
-   pending.querySelector("p").textContent=typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.";
+   paintReply(pending.querySelector(".reply-body"),typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.");
    prompt.value=value;avatar("error",3000);
   }else{
-   pending.querySelector("p").textContent=x.answer;avatar("success",3200);
-   appendReplyActions(pending,value,x.answer);
+   paintReply(pending.querySelector(".reply-body"),x.answer);avatar("success",3200);
+   if(x.truncated){const note=node("p","Jawaban ini belum lengkap. Minta Shiro melanjutkan.");note.className="reply-notice";pending.append(note);}
+   appendReplyActions(pending,x.truncated?"":value,x.answer);
    setAttachment(null);
    saveTurn(mode,value,x.answer);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
    if(convo.length>12)convo.splice(0,convo.length-12);
   }
- }catch{pending.querySelector("p").textContent="Koneksi terputus. Pesan belum mendapat jawaban.";prompt.value=value;avatar("error",3000);}
+ }catch{paintReply(pending.querySelector(".reply-body"),"Koneksi terputus. Pesan belum mendapat jawaban.");prompt.value=value;avatar("error",3000);}
  finally{
   pending.removeAttribute("aria-busy");busy=false;$("#send").disabled=$("#new").disabled=false;
 

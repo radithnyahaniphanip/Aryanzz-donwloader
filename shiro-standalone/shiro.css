@@ -70,3 +70,21 @@ main{height:calc(100dvh - 68px);overflow:hidden}
 @keyframes shiro-speaking{from{transform:scaleY(.65)}to{transform:scaleY(1.15)}}
 @media(prefers-reduced-motion:reduce){.avatar-launch,.avatar-art *{animation:none!important;transition:none!important}}
 @media(max-height:610px){.avatar-hero{width:82px}}
+
+.reply-body{margin-top:5px;overflow-wrap:anywhere}
+.chat-line .reply-body p{margin:0 0 .7em;white-space:pre-line}
+.chat-line .reply-body p:last-child{margin-bottom:0}
+.reply-body strong{font-size:inherit;color:inherit}
+.reply-body h3,.reply-body h4{margin:.8em 0 .34em;line-height:1.3}
+.reply-body h3{font-size:1.13em}
+.reply-body ul,.reply-body ol{margin:.35em 0 .7em;padding-left:1.42em}
+.reply-body li{margin:.18em 0}
+.reply-body a{color:#adc6ff;text-underline-offset:.14em}
+.reply-body code{font:.92em ui-monospace,monospace;background:#d5def21a;border-radius:5px;padding:2px 4px}
+.reply-body blockquote{margin:.5em 0;padding-left:.75em;border-left:3px solid #768ec4;color:#cdd8f1}
+.reply-code{margin:.7em 0;border:1px solid #ffffff24;border-radius:12px;background:#0e1320;overflow:hidden}
+.reply-code-header{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#1e293f;color:#cbd5f2;font-size:.84em}
+.reply-code-header button{font:inherit;min-height:34px;border:1px solid #ffffff28;background:#ffffff0a;color:inherit;border-radius:7px;padding:4px 8px}
+.reply-code pre{margin:0;max-width:100%;overflow-x:auto;padding:10px;font-size:.8em}
+.reply-code pre code{background:transparent;padding:0;white-space:pre}
+.chat-line p.reply-notice{font-size:.9em;color:#ffc085}
