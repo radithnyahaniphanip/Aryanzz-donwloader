@@ -50,7 +50,7 @@ jobs:
           sha256sum velora-artifact/Velora-QA.apk
           test -e /dev/kvm
           sudo chmod 666 /dev/kvm
-      - name: Verify coexistence, Android lyrics and retry, and reviewed native streams
+      - name: Verify coexistence, Android lyrics and retry, and native Funkwhale streaming
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -65,7 +65,6 @@ jobs:
             && adb shell pm path app.aryanzz.velora.preview.carihalaman | grep '^package:'
             && adb shell pm path "$VELORA_QA_PACKAGE" | grep '^package:'
             && adb uninstall "$VELORA_QA_PACKAGE" | grep -x Success
-            && VELORA_OPEN_QA_CASE=japin-sigam python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             && VELORA_OPEN_QA_CASE=funkwhale-page2 python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
             && adb shell pm path app.aryanzz.velora.preview.carihalaman | grep '^package:'
             && adb shell pm path "$VELORA_QA_PACKAGE" | grep '^package:'
@@ -82,7 +81,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        recording: [don-dapdape, link-dj-striden]
+        recording: [japin-sigam, don-dapdape, link-dj-striden]
     runs-on: ubuntu-24.04
     timeout-minutes: 17
     env:
