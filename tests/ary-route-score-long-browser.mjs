@@ -9,6 +9,13 @@ const app=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:p
 try{
  const page=await app.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
  const errors=[]; page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{
+  const fill=CanvasRenderingContext2D.prototype.fillText,events=window.routeLabels=[];
+  CanvasRenderingContext2D.prototype.fillText=function(text,...args){
+   if(this.canvas.isConnected&&/^(Berangkat · |Melintasi |Mendekati · |Tiba · |[0-9]+%$)/.test(text)&&events.at(-1)!==text)events.push(text);
+   return fill.call(this,text,...args);
+  };
+ });
  await page.route('**/*',r=>{
   const u=new URL(r.request().url());
   if(u.hostname!=='127.0.0.1')return r.abort();
@@ -43,38 +50,38 @@ try{
   assert.equal(meta.streams.filter(s=>s.codec_type==='audio').length,1);
   const video=meta.streams.find(s=>s.codec_type==='video');
   assert.deepEqual([video.width,video.height],name==='jakarta-tokyo-music'?[960,540]:[540,960]);
-  const nominal=name==='jakarta-tokyo-music'?6:60;
+  const nominal=name==='jakarta-tokyo-music'?6:30;
   let time=Number(meta.format.duration);
   if(!Number.isFinite(time)){
    const frames=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_packets','-show_entries','packet=pts_time,duration_time','-of','json',path],{encoding:'utf8'})).packets;
    time=Math.max(...frames.map(p=>Number(p.pts_time)+(Number(p.duration_time)||0)).filter(Number.isFinite));
   }
   assert.ok(time>nominal-.7&&time<nominal+2,`Wrong duration: ${time}`);
+  assert.equal(spawnSync('ffmpeg',['-v','error','-xerror','-i',path,'-f','null','-']).status,0);
+  if(process.env.ROUTE_QA_SAMPLE && name==='ubud-surabaya-30s')execFileSync('ffmpeg',['-v','error','-y','-i',path,'-c:v','libx264','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart',process.env.ROUTE_QA_SAMPLE]);
   const vol=spawnSync('ffmpeg',['-hide_banner','-v','info','-i',path,'-vn','-af','volumedetect','-f','null','-'],{encoding:'utf8'});
   assert.equal(vol.status,0); assert.ok(Number(/max_volume:\s*(-?\d+(?:\.\d+)?) dB/.exec(vol.stderr)?.[1])>-50,"The exported soundtrack must not be silent");
   assert.ok(meta.streams.some(s=>s.codec_type==='audio'&&['aac','opus'].includes(s.codec_name)));
   console.log('export:',name+'.'+ext,video.codec_name,meta.streams.find(s=>s.codec_type==='audio').codec_name,time);
  };
+ assert.deepEqual(await duration.locator('option').evaluateAll(x=>x.map(o=>Number(o.value))),[3,6,10,15,20,30]);
+ await duration.selectOption('6');
  await page.getByLabel('Musik video',{exact:true}).selectOption('Piano lembut');
  await makeFile('jakarta-tokyo-music',16000);
  await custom();
  await page.getByLabel('Ukuran video',{exact:true}).selectOption('portrait');
  await page.getByLabel('Musik video',{exact:true}).selectOption('Elektronik halus');
- await duration.selectOption('3000');
- assert.equal(await duration.inputValue(),'3000');
- await make.tap();
- await page.waitForTimeout(400);
- if(await cancel.isVisible()){await cancel.tap();assert.match(await status.textContent(),/dibatalkan/);}
- else {const why=await status.textContent(); console.log('50min guarded:',why);assert.match(why,/penyimpanan|browser tidak mendukung/i);}
- await duration.selectOption('60');
- await makeFile('ubud-surabaya-60s',88000);
- const diskNames=()=>page.evaluate(async()=>{
-  try{const o=await (await navigator.storage.getDirectory()).getDirectoryHandle("aryanzz-route-exports"); const names=[];for await(const [x] of o.entries())names.push(x);return names;}catch{return [];}
- });
- assert.equal((await diskNames()).length,1,"A completed long export uses one real OPFS file");
- await duration.selectOption('10');
- for(let i=0;i<15&&(await diskNames()).length;i++)await new Promise(r=>setTimeout(r,100));
- assert.equal((await diskNames()).length,0,"Old OPFS file is cleaned after replacing output");
+ await duration.selectOption('30');
+ await page.evaluate(()=>window.routeLabels.length=0);
+ await makeFile('ubud-surabaya-30s',44000);
+ const events=await page.evaluate(()=>window.routeLabels);
+ const marks=events.filter(x=>/^\d+%$/.test(x)).map(x=>parseInt(x,10));
+ assert.ok(marks.length>60&&marks[0]===0&&marks.at(-1)===100);
+ assert.ok(marks.every((x,i)=>!i||x>=marks[i-1]),'Progress never resets during recording');
+ const departure=events.indexOf('Berangkat · Ubud'),transit=events.findIndex(x=>x.startsWith('Melintasi ')),arrival=events.indexOf('Tiba · Surabaya');
+ assert.ok(departure>=0&&departure<transit&&transit<arrival,JSON.stringify(events.filter(x=>!x.includes('%')).slice(-18)));
+ assert.ok(!events.slice(transit).includes('Berangkat · Ubud')&&!events.slice(arrival).some(x=>x.startsWith('Melintasi ')));
  assert.deepEqual(errors,[]);
- console.log('PASS',cities,'cities, custom coords, 50min quota/cancel guard, 60s exact real export, storage cleanup, original audio');
+ console.log('PASS',cities,'cities; 30s maximum; monotonic departure, transit and arrival; original audio');
 }finally{await app.close();rmSync(outputDir,{recursive:true,force:true});}
+

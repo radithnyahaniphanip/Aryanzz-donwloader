@@ -70,23 +70,39 @@ function distanceKm(a,b){
  const u=Math.sin(rad(b[1]-a[1])/2)**2+Math.cos(rad(a[1]))*Math.cos(rad(b[1]))*Math.sin(rad(wrapLon(b[2]-a[2]))/2)**2;
  return Math.round(6371*2*Math.asin(Math.sqrt(clamp(u,0,1))));
 }
-function projection(start,end,W,H){
- const portrait=H>W,left=34,top=portrait?143:111,width=W-68,height=H-top-87;
- const lonSpan=wrapLon(end[2]-start[2]),lon=start[2]+lonSpan/2,lat=(start[1]+end[1])/2;
- const lonCorrection=Math.max(.42,Math.cos(rad(lat)));
- const fit=Math.min(width*.75/Math.max(11,Math.abs(lonSpan)*lonCorrection),
-                    height*.67/Math.max(10,Math.abs(end[1]-start[1])));
- const cx=W/2,cy=top+height*.54;
- const point=(x,y)=>({x:cx+(x-lon)*fit*lonCorrection,y:cy-(y-lat)*fit});
- const a=point(start[2],start[1]),b=point(start[2]+lonSpan,end[1]);
- const dx=b.x-a.x,dy=b.y-a.y,span=Math.hypot(dx,dy);
- const curve=clamp(span*.22,15,Math.min(W,H)*.16);
- const c={x:clamp((a.x+b.x)/2+dy/Math.max(1,span)*curve,left+31,W-left-31),
-          y:clamp((a.y+b.y)/2-dx/Math.max(1,span)*curve,top+36,H-115)};
- return {left,top,width,height,W,H,lon,lat,point,a,b,c};
+function journeyArc(start,end){
+ const unit=([,lat,lon])=>[Math.cos(rad(lat))*Math.cos(rad(lon)),Math.cos(rad(lat))*Math.sin(rad(lon)),Math.sin(rad(lat))];
+ const u=unit(start),v=unit(end),dot=clamp(u.reduce((n,x,i)=>n+x*v[i],0),-1,1);
+ const angle=Math.acos(dot),normal=v.map((x,i)=>x-dot*u[i]),norm=Math.hypot(...normal);
+ const side=norm>1e-7?normal.map(x=>x/norm):[-Math.sin(rad(start[2])),Math.cos(rad(start[2])),0],arc=[];
+ for(let i=0;i<=120;i++){
+  const angleAt=angle*i/120,x=u.map((a,j)=>a*Math.cos(angleAt)+side[j]*Math.sin(angleAt));
+  const lat=i===0?start[1]:i===120?end[1]:Math.atan2(x[2],Math.hypot(x[0],x[1]))*180/Math.PI;
+  const lon=i===0?start[2]:i===120?end[2]:Math.atan2(x[1],x[0])*180/Math.PI;
+  arc.push({lat,lon:i?arc[i-1].lon+wrapLon(lon-arc[i-1].lon):lon});
+ }
+ return arc;
 }
-function pointOn(a,b,c,t){
- return {x:(1-t)**2*a.x+2*(1-t)*t*c.x+t*t*b.x,y:(1-t)**2*a.y+2*(1-t)*t*c.y+t*t*b.y};
+function landAt(p){
+ const x=wrapLon(p.lon),y=p.lat;
+ for(const r of land){
+  if(x<r[0]||x>r[1]||y<r[2]||y>r[3])continue;
+  let hit=false;
+  for(let i=4,j=r.length-2;i<r.length;j=i,i+=2)
+   if((r[i+1]>y)!==(r[j+1]>y)&&x<(r[j]-r[i])*(y-r[i+1])/(r[j+1]-r[i+1])+r[i])hit=!hit;
+  if(hit)return true;
+ }
+ return false;
+}
+function projection(start,end,W,H){
+ const left=34,top=111,width=W-68,height=H-top-(H>W?277:184);
+ const arc=journeyArc(start,end),xs=arc.map(p=>p.lon),ys=arc.map(p=>p.lat);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const lon=(x0+x1)/2,lat=(y0+y1)/2,fac=Math.max(.42,Math.cos(rad(lat)));
+ const fit=Math.min(width*.76/Math.max(8,(x1-x0)*fac),height*.67/Math.max(7,y1-y0));
+ const point=(x,y)=>({x:W/2+(x-lon)*fit*fac,y:top+height*.53-(y-lat)*fit});
+ const path=arc.map(p=>point(p.lon,p.lat)),terrain=arc.map((p,i)=>i%3?null:landAt(p));
+ return {left,top,width,height,W,H,lon,lat,point,path,terrain,a:path[0],b:path.at(-1),mapEnd:top+height};
 }
 function backdrop(start,end,W,H,style){
  const canvas=document.createElement("canvas");canvas.width=W;canvas.height=H;
@@ -124,17 +140,16 @@ function backdrop(start,end,W,H,style){
  return {canvas,g,palette,style};
 }
 function draw(ctx,scene,start,end,t,seconds=6){
- const {g,palette}=scene,{a,b,c,W,H,left,width,top}=g;
+ const {g,palette}=scene,{a,b,W,H,left,width,top,path,terrain,mapEnd}=g;
  ctx.drawImage(scene.canvas,0,0);
- const reach=clamp((t-.07)/.84,0,1),p=pointOn(a,b,c,reach);
- ctx.lineCap="round";ctx.strokeStyle="#101824c9";ctx.lineWidth=7;
- ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(c.x,c.y,b.x,b.y);ctx.stroke();
- ctx.strokeStyle="#e6edfca0";ctx.lineWidth=2.5;ctx.setLineDash([5,8]);
- ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.quadraticCurveTo(c.x,c.y,b.x,b.y);ctx.stroke();ctx.setLineDash([]);
- ctx.strokeStyle=palette[6];ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(a.x,a.y);
- for(let i=1;i<=36;i++){const q=pointOn(a,b,c,reach*i/36);ctx.lineTo(q.x,q.y);}ctx.stroke();
+ const reach=clamp((t-.06)/.86,0,1),travel=reach*(path.length-1),index=Math.floor(travel),u=travel-index;
+ const q0=path[index],q1=path[Math.min(index+1,path.length-1)],p={x:q0.x+(q1.x-q0.x)*u,y:q0.y+(q1.y-q0.y)*u};
+ const trace=(count,tip)=>{ctx.beginPath();ctx.moveTo(a.x,a.y);for(let i=1;i<=count;i++)ctx.lineTo(path[i].x,path[i].y);if(tip)ctx.lineTo(tip.x,tip.y);ctx.stroke();};
+ ctx.lineCap="round";ctx.strokeStyle="#101824c9";ctx.lineWidth=7;trace(path.length-1);
+ ctx.strokeStyle="#e6edfca0";ctx.lineWidth=2.5;ctx.setLineDash([5,8]);trace(path.length-1);ctx.setLineDash([]);
+ ctx.strokeStyle=palette[6];ctx.lineWidth=4;trace(index,p);
  const badge=(label,q,outside)=>{
-  const y=clamp(q.y+(outside===1?29:-15),top+20,H-103);
+  const y=clamp(q.y+(outside===1?29:-15),top+20,mapEnd-4);
   ctx.font="750 15px system-ui, sans-serif";
   const w=ctx.measureText(label).width+16;
   const x=clamp(q.x+(outside===1?-w-13:12),left+3,W-left-w-3);
@@ -145,27 +160,25 @@ function draw(ctx,scene,start,end,t,seconds=6){
   ctx.fillStyle=on?palette[6]:palette[4];ctx.beginPath();ctx.arc(q.x,q.y,6.5,0,2*Math.PI);ctx.fill();
  }
  badge(start[0],a,1);badge(end[0],b,-1);
- const dx=2*(1-reach)*(c.x-a.x)+2*reach*(b.x-c.x),dy=2*(1-reach)*(c.y-a.y)+2*reach*(b.y-c.y);
+ const dx=q1.x-q0.x,dy=q1.y-q0.y;
  if(reach>0&&reach<1){
   ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(dy,dx));
   ctx.fillStyle=palette[6];ctx.shadowColor="#080a13";ctx.shadowBlur=8;
   ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-9,8);ctx.lineTo(-5,0);ctx.lineTo(-9,-8);ctx.closePath();ctx.fill();ctx.restore();
  }
- const portrait=H>W, edge=clamp(Math.min(W,H)*.6,290,430);
- const cardW=portrait?W-left*2-18:edge, cardH=Math.round(cardW*.45);
- const key=start[0]+" → "+end[0];
- // Longer cuts get intermittent beats with distinct schematic scenery,
- // not one repeated arrow and not a claim of actual stopovers.
- const departure=t<.20,arrival=t>.80;
- const chapterCount=seconds>=30?clamp(Math.ceil(seconds/35),2,24):0;
- const transit=((t-.20)/.60)*chapterCount,chapter=Math.max(0,Math.floor(transit));
- const transitPhase=transit-chapter,interlude=chapterCount>0&&!departure&&!arrival&&transitPhase>.12&&transitPhase<.62;
- if(departure||arrival||interlude){
-  const local=departure?clamp(t/.20,0,1):arrival?clamp((t-.80)/.20,0,1):clamp((transitPhase-.12)/.50,0,1);
-  const alpha=departure?clamp(1-local/.95,0,1):arrival?clamp(local/.72,0,1):Math.min(1,local*5,(1-local)*5);
-  const x=portrait?left+9:W-left-cardW-9,y=portrait?top+18:H-94-cardH;
-  drawJourneyVignette(ctx,{city:departure?start:arrival?end:chapter%2?end:start,width:W,height:H,t:local,style:scene.style||"Atlas",
-   alpha,phase:departure?"departure":arrival?"arrival":"transit-"+chapter,route:key,bounds:{x,y,width:cardW,height:cardH}});
+ const portrait=H>W,cardW=portrait?width:550,cardH=portrait?181:104;
+ const phase=t<.24?"departure":t<.78?"transit":"arrival";
+ const local=phase==="departure"?t/.24:phase==="transit"?(t-.24)/.54:(t-.78)/.22;
+ const sample=Math.round(index/3)*3;
+ const ground=terrain[Math.max(0,sample-6)]!==terrain[Math.min(120,sample+6)]?"coast":terrain[sample]?"land":"sea";
+ const place=phase==="arrival"?end:start;
+ const label=phase==="departure"?"Berangkat · "+start[0]:phase==="arrival"?(reach<1?"Mendekati · ":"Tiba · ")+end[0]:
+  ground==="coast"?"Melintasi pesisir":ground==="land"?"Melintasi daratan":"Melintasi perairan";
+ ctx.fillStyle=palette[4];ctx.font="750 16px system-ui,sans-serif";ctx.fillText(label,left,mapEnd+22,width);
+ drawJourneyVignette(ctx,{city:place,width:W,height:H,t:local,style:scene.style||"Atlas",ground,phase,
+  route:start[0]+" → "+end[0],bounds:{x:left,y:mapEnd+31,width:cardW,height:cardH}});
+ if(!portrait){ctx.font="700 18px system-ui,sans-serif";ctx.fillStyle=palette[5];
+  ctx.fillText(new Intl.NumberFormat("id-ID").format(Math.round(distanceKm(start,end)*(1-reach)))+" km tersisa",left+cardW+24,mapEnd+74,width-cardW-24);
  }
  const y=H-51;
  ctx.fillStyle="#e9faff30";ctx.fillRect(left,y,width,4);
@@ -185,13 +198,13 @@ function exportFormats(canvas,withAudio=false){
  if(withAudio&&!(window.AudioContext||window.webkitAudioContext))return [];
  return (withAudio?audioFormats:formats).filter(([mime])=>MediaRecorder.isTypeSupported?.(mime));
 }
-// A small original synthesized loop (no borrowed recording and no network).
-function makeRouteScore(start,end,style){
+// An original finite synthesized score (no borrowed recording and no network).
+function makeRouteScore(start,end,style,seconds){
  const Audio=window.AudioContext||window.webkitAudioContext;
  const ctx=new Audio(),dest=ctx.createMediaStreamDestination();
  let source;
  try{
-  const rate=ctx.sampleRate,len=Math.round(rate*8),buffer=ctx.createBuffer(1,len,rate),mix=buffer.getChannelData(0);
+  const rate=ctx.sampleRate,len=Math.round(rate*(seconds+.25)),buffer=ctx.createBuffer(1,len,rate),mix=buffer.getChannelData(0);
   const seed=(start[0]+"|"+end[0]).split("").reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
   const roots=[48,53,50,55], scale=style==="Elektronik halus"?[0,3,7,10]:[0,4,7,12];
   const add=(n,begin,span,amp)=>{
@@ -203,14 +216,15 @@ function makeRouteScore(start,end,style){
     mix[i]+=amp*env*(Math.sin(theta)+.17*Math.sin(2*theta)+.05*Math.sin(3*theta));
    }
   };
-  for(let i=0;i<4;i++){
-   const root=roots[(i+(seed%4))%4];
+  for(let i=0;i<Math.ceil(seconds/2);i++){
+   const root=roots[(i+(seed%4)+Math.floor(i/4))%4];
    for(const iv of scale.slice(0,3))add(root+iv,i*2,1.92,.052);
    for(let k=0;k<4;k++){const tone=scale[(seed+i*3+k*7)%scale.length];
     add(root+12+tone,i*2+k*.5,style==="Elektronik halus"?.28:.41,.081);
    }
   }
-  source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(dest);
+  source=ctx.createBufferSource();for(let i=0;i<len;i++)mix[i]*=Math.min(1,i/(rate*.15),Math.max(0,((seconds+.17)*rate-i)/(rate*.44)));
+   source.buffer=buffer;source.connect(dest);
   return {track:dest.stream.getAudioTracks()[0],async ready(){await ctx.resume();},
    start(){source.start();},dispose(){try{source.stop();}catch{}source.disconnect();dest.disconnect();ctx.close().catch(()=>{});}};
  }catch(error){ctx.close().catch(()=>{});throw error;}
@@ -238,7 +252,7 @@ const drawJourneyVignette = (() => {
       return ((v ^ v >>> 14) >>> 0) / 4294967296;
     };
   }
-  function makeLayer(key, p) {
+  function makeLayer(key, p, terrain) {
     const canvas = document.createElement('canvas');
     const w = canvas.width = 400, h = canvas.height = 184, c = canvas.getContext('2d');
     if (!c) return null;
@@ -258,8 +272,9 @@ const drawJourneyVignette = (() => {
     c.globalAlpha=1;
     const ridge=[[0,102],[0,76]];
     for(let x=22;x<w;x+=22) ridge.push([x,60+rnd()*32]);
-    ridge.push([w,70],[w,102]); poly(p[2],ridge);
+    ridge.push([w,70],[w,102]); if(terrain!=='sea')poly(p[2],ridge);
     const skylineLeft=rnd()>.5, start=skylineLeft?4:207;
+    if(terrain==='city'||terrain==='coast'){
     for(let x=start;x<start+190;) {
       const bw=11+rnd()*24, bh=19+rnd()*53, y=111-bh;
       rect(p[3],x,y,bw,bh); rect(p[2],x+bw-4,y+2,4,bh-2);
@@ -276,24 +291,30 @@ const drawJourneyVignette = (() => {
       poly(p[2],[[x-2,y],[x+bw*(.35+rnd()*.3),y-7-rnd()*7],[x+bw+2,y]]);
       rect(p[6],x+4,y+3,4,4); rect(p[2],x+bw-8,y+4,4,8); x+=bw+3;
     }
-    rect(p[4],0,112,w,48);
+    }
+    if(terrain==="land"){
+     poly(p[5],[[0,110],[95,89],[166,119],[266,91],[400,109],[400,160],[0,160]]);
+     poly(p[6],[[17,162],[118,122],[150,122],[86,162]]);
+     for(let j=0;j<14;j++){const x=26+rnd()*345,y=108+rnd()*42;rect(p[2],x,y,2,9);poly(p[4],[[x-6,y+3],[x,y-11],[x+7,y+3]]);}
+    }else rect(p[4],0,112,w,48);
     for(let j=0;j<82;j++) {
       c.globalAlpha=.14+rnd()*.32; rect(j%3===0?p[6]:p[7],rnd()*w,114+rnd()*46,3+rnd()*34,1);
     }
     c.globalAlpha=1;
-    poly(p[2],[[0,154],[106,152],[248,160],[400,152],[400,184],[0,184]]);
+    if(terrain!=='sea')poly(p[2],[[0,154],[106,152],[248,160],[400,152],[400,184],[0,184]]);
     c.globalAlpha=.35; rect(p[7],0,169,w,1);
-    for(let j=0;j<68;j++) rect(p[4],rnd()*w,159+rnd()*24,2+rnd()*9,1);
+    for(let j=0;j<68&&terrain!=='sea';j++) rect(p[4],rnd()*w,159+rnd()*24,2+rnd()*9,1);
     c.globalAlpha=1;
     return {canvas, people:Array.from({length:5},()=>[rnd(),rnd(),rnd()>.5]), boat:rnd()};
   }
-  return function draw(ctx,{city,width,height,t=0,style='atlas',phase='arrival',route='',alpha=1,bounds}={}) {
+  return function draw(ctx,{city,width,height,t=0,style='atlas',phase='arrival',ground='coast',route='',alpha=1,bounds}={}) {
     if (!city || !Number.isFinite(width) || !Number.isFinite(height) || width<150 || height<150 || alpha<=0) return;
     const styleKey=String(style).toLowerCase();
-    const key=JSON.stringify([city,route,phase,styleKey]);
+    const terrain=phase==='transit'?ground:'city';
+    const key=JSON.stringify([phase==='transit'?route:city,phase,terrain,styleKey]);
     if(!cache.has(key)) {
       if(cache.size>=24) cache.delete(cache.keys().next().value);
-      cache.set(key,makeLayer(key,Object.hasOwn(palettes,styleKey)?palettes[styleKey]:palettes.atlas));
+      cache.set(key,makeLayer(key,Object.hasOwn(palettes,styleKey)?palettes[styleKey]:palettes.atlas,terrain));
     }
     const layer=cache.get(key);
     if(!layer) return;
@@ -304,18 +325,18 @@ const drawJourneyVignette = (() => {
     const time=Number.isFinite(t)?Math.max(0,Math.min(1,t)):0;
     ctx.save(); ctx.globalAlpha*=Math.max(0,Math.min(1,alpha));
     ctx.translate(box.x,box.y); ctx.scale(box.width/400, box.height/184);
-    ctx.drawImage(layer.canvas,0,0);
     ctx.save(); ctx.beginPath(); ctx.rect(0,0,400,184); ctx.clip();
+    const zoom=1.04+.08*time,shift=phase==='arrival'?1-time:time;
+    ctx.drawImage(layer.canvas,-(zoom-1)*400*shift,-(zoom-1)*92,400*zoom,184*zoom);
     ctx.fillStyle=p[7];
-    for(let i=0;i<7;i++) {
-      const x=(i*59 + 103*time)%400;
+    for(let i=0;i<7&&terrain!=='land';i++) {
+      const x=i*53-24+79*time;
       ctx.globalAlpha*=.55; ctx.fillRect(x,119+(i*7)%34,10+(i*3)%20,1);ctx.globalAlpha/=.55;
     }
-    const bx=14+(layer.boat*210+156*time)%340;
-    ctx.fillStyle=p[2]; ctx.fillRect(bx,143,19,3);
-    ctx.fillStyle=p[6]; ctx.fillRect(bx+4,139,8,4);
-    for(const [pos,step,left] of layer.people) {
-      const x=(pos*400+(left?-1:1)*time*(22+step*45)+400)%400,y=166+step*7;
+    const bx=14+layer.boat*190+126*time;
+    if(terrain!=='land'){ctx.fillStyle=p[2];ctx.fillRect(bx,143,19,3);ctx.fillStyle=p[6];ctx.fillRect(bx+4,139,8,4);}
+    for(const [pos,step,left] of terrain==='sea'?[]:layer.people) {
+      const x=38+pos*320+(left?-1:1)*time*(22+step*45),y=166+step*7;
       ctx.fillStyle=p[6];ctx.beginPath();ctx.arc(x,y-6,1.6,0,Math.PI*2);ctx.fill();
       ctx.strokeStyle=p[7];ctx.lineWidth=1.4;
       const walk=Math.sin(time*94+step*12)*2;
@@ -429,16 +450,14 @@ async function createRouteRecordingSink(bytesBudget, preferredSuffix, preferDisk
 
 function mount(container){
  const title=node("h4","Animasi Rute Perjalanan");
- const note=node("p","Peta dasar Natural Earth. Bukan peta satelit atau jalur penerbangan nyata. Ilustrasi kota bergaya orisinal, bukan gambaran bangunan atau orang sebenarnya.");
+ const note=node("p","Ikuti perjalanan di peta dari asal sampai tujuan. Jalur perkiraan garis lurus; ilustrasi bukan rekaman lokasi asli.");
  const [fromLabel,from,fromMore,fromInputs,start]=selectCity("Kota asal",0),[toLabel,to,toMore,toInputs,end]=selectCity("Kota tujuan",1);
  const option=(label,values,initial)=>{
   const wrap=node("label",label),field=node("select");field.className="field";field.setAttribute("aria-label",label);
   for(const [value,text] of values){const v=node("option",text);v.value=value;field.append(v);}
   field.value=initial;wrap.append(field);return [wrap,field];
  };
- const hasDisk=typeof navigator.storage?.getDirectory==="function"&&typeof window.FileSystemFileHandle?.prototype?.createWritable==="function";
- const [durationLabel,duration]=option("Durasi video",[["3","3 detik"],["6","6 detik"],["10","10 detik"],["30","30 detik"],["60","60 detik"],["120","2 menit"],["300","5 menit"],["600","10 menit"],["900","15 menit"],["1800","30 menit"],["3000","50 menit"]],"6");
- if(!hasDisk)for(const option of duration.options)if(Number(option.value)>60)option.disabled=true;
+ const [durationLabel,duration]=option("Durasi video",[["3","3 detik"],["6","6 detik"],["10","10 detik"],["15","15 detik"],["20","20 detik"],["30","30 detik"]],"30");
  const [frameLabel,frameSize]=option("Ukuran video",[["landscape","16:9 • horizontal"],["portrait","9:16 • vertikal"]],"landscape");
  const [themeLabel,theme]=option("Gaya peta",Object.keys(themes).map(t=>[t,t]),"Atlas");
  const [musicLabel,music]=option("Musik video",[["off","Tanpa musik"],["Piano lembut","Piano lembut"],["Elektronik halus","Elektronik halus"]],"off");
@@ -467,7 +486,7 @@ function mount(container){
  controls.append(play,pause,replay,output,abort);
  const downloads=node("div");
  const progress=node("progress");progress.max=100;progress.value=0;progress.hidden=true;progress.style.width="100%";progress.setAttribute("aria-label","Progres rekaman");
- const limits=node("p",hasDisk?"Rute panjang direkam sesuai durasi, dengan tab tetap terbuka. Pastikan penyimpanan cukup.":"Browser ini membatasi rekaman hingga 60 detik karena penyimpanan video panjang tidak tersedia.");
+ const limits=node("p","Maks. 30 detik. Tetap di tab ini saat merekam.");
  limits.className="muted";
  container.append(title,note,fields,limits,canvas,controls,extLabel,progress,status,downloads);
  const ctx=canvas.getContext("2d");if(!ctx){status.textContent="Pratinjau tidak didukung di browser ini.";controls.hidden=true;extLabel.hidden=true;return ()=>{};}
@@ -475,7 +494,7 @@ function mount(container){
  let recording=null,completed=null,score=null,serial=0,wakeLock=null;
  const valid=()=>{const a=start(),b=end();return !!(a&&b&&(a[1]!==b[1]||a[2]!==b[2]));};
  const durationMs=()=>Number(duration.value)*1000;
- const durationLabelText=()=>Number(duration.value)>=120?(Number(duration.value)/60)+" menit":duration.value+" detik";
+ const durationLabelText=()=>duration.value+" detik";
  const rebuild=()=>{
   const portrait=frameSize.value==="portrait";
   const w=portrait?540:960,h=portrait?960:540;
@@ -537,22 +556,18 @@ function mount(container){
  output.addEventListener("click",async()=>{
   if(["preparing","recording","finishing"].includes(mode)||!valid())return;
   const ext=extSelect.value,format=supported.find(f=>f[1]===ext);if(!format)return;
-  if(Number(duration.value)>60&&!hasDisk){status.textContent="Penyimpanan untuk video panjang tidak tersedia.";return;}
+  if(![3,6,10,15,20,30].includes(Number(duration.value)))return;
   const key=++serial;
   cancelFrame();clear();time=0;paint();progress.value=0;
   mode="preparing";status.textContent="Menyiapkan penyimpanan dan perekam…";update();
   let sink;
   try{
    const audioRate=music.value==="off"?0:AUDIO_RATE;
-   if(audioRate){score=makeRouteScore(start(),end(),music.value);await score.ready();}
+   if(audioRate){score=makeRouteScore(start(),end(),music.value,Number(duration.value));await score.ready();}
    if(disposed||key!==serial)return;
-   const durationSec=Number(duration.value),disk=hasDisk&&durationSec>=60;
+   const durationSec=Number(duration.value);
    const budget=Math.ceil((VIDEO_RATE+audioRate)*durationSec/8*1.22+2*MIB);
-   try{sink=await createRouteRecordingSink(budget,ext,disk);}
-   catch(error){
-    if(!disk||durationSec>60||disposed||key!==serial)throw error;
-    sink=await createRouteRecordingSink(budget,ext,false);
-   }
+   sink=await createRouteRecordingSink(budget,ext,false);
    if(disposed||key!==serial){removeSink(sink);return;}
    recording=sink;
    const stream=canvas.captureStream(30);tracks=stream.getTracks();
@@ -580,10 +595,7 @@ function mount(container){
      encoder=null;mode="idle";stamp=null;update();
     }catch(error){if(encoder===rec)cancelRecording(error.message||"Gagal memeriksa hasil video.");}
    };
-   rec.start(disk?1000:200);if(score)score.start();
-   if(disk&&navigator.wakeLock?.request){
-    navigator.wakeLock.request("screen").then(lock=>{if(key===serial&&mode==="recording")wakeLock=lock;else lock.release().catch(()=>{});}).catch(()=>{});
-   }
+   rec.start(200);if(score)score.start();
    mode="recording";status.textContent="Merekam ilustrasi "+durationLabelText()+"…";update();frame=requestAnimationFrame(step);
   }catch(error){if(!disposed&&key===serial)cancelRecording(error.message||"Browser gagal menyiapkan video.");else if(sink)removeSink(sink);}
  });
