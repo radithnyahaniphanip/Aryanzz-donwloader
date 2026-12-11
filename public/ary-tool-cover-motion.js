@@ -1,64 +1,49 @@
 (() => {
 "use strict";
-const tools=document.querySelector("#toolsArea");
-const panel=tools?.querySelector("#allTools");
+const tools=document.querySelector("#toolsArea"),panel=tools?.querySelector("#allTools");
 const body=document.body,html=document.documentElement;
-if(!tools||!panel||!body||typeof IntersectionObserver==="undefined"||typeof MutationObserver==="undefined")return;
+if(!tools||!panel||!body||typeof MutationObserver==="undefined"||typeof matchMedia!=="function")return;
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-const coverSelector=".ary-catalog-card[data-catalog-ready] .ary-tool-cover[data-cover-scene]";
-const active=new Map();
-const watched=new Set();
-const seen=new Set();
-let current="",request=0;
-const coverId=cover=>cover.dataset.coverScene;
-function state(){
- if(document.hidden||tools.hidden||!panel.classList.contains("active")||
-    panel.dataset.aryaDirectory!=="catalog"||html.dataset.aryaEffects!=="full"||
-    body.dataset.motion!=="on"||reduced.matches)return "";
- return panel.dataset.aryaToolsMotion||"standard";
+const readySelector=".ary-catalog-card[data-catalog-ready='true']";
+const visible=()=>!document.hidden&&!tools.hidden&&panel.classList.contains("active")&&
+ ["catalog","workspace"].includes(panel.dataset.aryaDirectory);
+const enabled=()=>visible()&&html.dataset.aryaEffects==="full"&&body.dataset.motion==="on"&&!reduced.matches;
+let active=null,pending=null,clearTimer=0,openTimer=0;
+function finish(){
+ clearTimeout(clearTimer);clearTimer=0;
+ if(active)delete active.dataset.coverMotion;
+ active=null;
 }
-function finish(cover){
- clearTimeout(active.get(cover));
- active.delete(cover);
- delete cover.dataset.coverMotion;
+function cancelOpen(){clearTimeout(openTimer);openTimer=0;pending=null;}
+function sync(){
+ if(active&&(!enabled()||!active.isConnected))finish();
+ if(pending&&(!visible()||!pending.isConnected))cancelOpen();
 }
-function reset(){
- io.disconnect();watched.clear();seen.clear();
- for(const cover of active.keys())finish(cover);
-}
-const io=new IntersectionObserver(entries=>{
- if(!current||current!==state())return;
- for(const e of entries){
-  if(!e.isIntersecting||e.intersectionRatio<.35)continue;
-  const cover=e.target,id=coverId(cover);
-  io.unobserve(cover);watched.delete(cover);
-  if(!id||seen.has(id)||!cover.isConnected||!cover.getClientRects().length)continue;
-  seen.add(id);
-  cover.dataset.coverMotion="once";
-  active.set(cover,setTimeout(()=>finish(cover),1100));
- }
-},{threshold:[.35]});
-function update(){
- request=0;
- const next=state();
- if(next!==current){reset();current=next;}
- if(!current)return;
- for(const cover of watched){if(!cover.isConnected){io.unobserve(cover);watched.delete(cover);}}
- for(const cover of active.keys()){if(!cover.isConnected)finish(cover);}
- for(const cover of panel.querySelectorAll(coverSelector)){
-  if(!watched.has(cover)&&!seen.has(coverId(cover))){watched.add(cover);io.observe(cover);}
- }
-}
-function schedule(){
- if(!state()&&current){reset();current="";}
- if(!request)request=requestAnimationFrame(update);
-}
-const events=new MutationObserver(schedule);
-events.observe(html,{attributes:true,attributeFilter:["data-arya-effects"]});
-events.observe(body,{attributes:true,attributeFilter:["data-motion"]});
-events.observe(tools,{attributes:true,attributeFilter:["hidden"]});
-events.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:["class","data-arya-directory","data-arya-tools-motion"]});
-reduced.addEventListener?.("change",schedule);
-document.addEventListener("visibilitychange",schedule);
-schedule();
+panel.addEventListener("ary:tool-cover-activate",event=>{
+ const card=event.target;
+ if(!card?.matches(readySelector)||!enabled()||typeof event.detail?.activate!=="function")return;
+ const cover=card.querySelector(".ary-tool-cover[data-cover-scene]");
+ if(!cover?.getClientRects().length)return;
+ event.preventDefault();
+ cancelOpen();
+ const replay=active===cover;
+ finish();
+ // A second press on this same card is a new animation, not a continuation.
+ if(replay)cover.getBoundingClientRect();
+ cover.dataset.coverMotion="once";
+ active=cover;
+ clearTimer=setTimeout(finish,1100);
+ pending=card;
+ openTimer=setTimeout(()=>{
+  openTimer=0;pending=null;
+  if(card.isConnected&&visible())event.detail.activate();
+ },320);
+});
+const changes=new MutationObserver(sync);
+changes.observe(html,{attributes:true,attributeFilter:["data-arya-effects"]});
+changes.observe(body,{attributes:true,attributeFilter:["data-motion"]});
+changes.observe(tools,{attributes:true,attributeFilter:["hidden"]});
+changes.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:["class","data-arya-directory"]});
+reduced.addEventListener?.("change",sync);
+document.addEventListener("visibilitychange",sync);
 })();
