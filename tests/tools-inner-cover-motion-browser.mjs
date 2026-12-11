@@ -86,6 +86,10 @@ try{
   await closeTool();
 
   const find=async(title,slug)=>{
+   if(await search.inputValue()){
+    await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
+    assert.equal(await search.inputValue(),"","Clear resets previous title before the next tool search");
+   }
    await search.fill(title);assert.equal(await search.inputValue(),title);
    const old=await count();await show(slug);
    assert.equal(await count(),old,"Searching and showing "+slug+" do not play cover motion");
