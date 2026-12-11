@@ -81,7 +81,11 @@ try{
   const routeReady=gallery.locator(".ary-catalog-card[data-catalog-ready]");
   await routeReady.locator(".ary-tool-cover[data-cover-kind='route']").waitFor({state:"visible"});
   assert.equal(await routeReady.getByRole("button").count(),1);
-  assert.match(await routeReady.innerText(),/Peta skematis/);
+  assert.match(await routeReady.innerText(),/Gerakkan penanda antara dua kota/);
+  await routeReady.getByRole("button").tap();
+  const routePanel=gallery.locator("#aryDirectoryWork");
+  await routePanel.getByText(/Bukan peta satelit atau jalur penerbangan nyata/).waitFor({state:"visible"});
+  await routePanel.getByRole("button",{name:"Tutup alat",exact:true}).tap();
   assert.doesNotMatch(await routeReady.locator(".ary-cover-chip").allTextContents().then(x=>x.join(" ")),/Satelit|MP4/);
   await gallery.getByRole("button",{name:"Bersihkan pencarian"}).tap();
   assert.equal(await gallerySearch.inputValue(),"");
