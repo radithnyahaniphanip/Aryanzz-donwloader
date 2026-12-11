@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
-import {readFileSync} from "node:fs";
+import {copyFileSync,mkdtempSync,readFileSync,rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
 import {createRequire} from "node:module";
 import {chromium} from "playwright";
 const assets=new URL("../public/",import.meta.url);
 const origin="http://127.0.0.1:8272";
-const lib=createRequire(import.meta.url)("../public/vendor/ary-native-pdf/pdf-lib-1.17.1.min.js");
+// The shipped browser UMD bundle lives within a type:module package.
+const tmp=mkdtempSync(join(tmpdir(),"ary-cover-"));
+const libPath=join(tmp,"pdf-lib.cjs");
+let lib;
+try {
+ copyFileSync(new URL("vendor/ary-native-pdf/pdf-lib-1.17.1.min.js",assets),libPath);
+ lib=createRequire(import.meta.url)(libPath);
+}finally{rmSync(tmp,{recursive:true,force:true});}
 const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{channel:"chrome"}),args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
