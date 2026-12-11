@@ -158,3 +158,19 @@ body[data-shiro-expression="attentive"] [data-shiro-character="active"] .variant
 @keyframes shiro-float{48%{transform:translateY(-7px)}}
 @keyframes shiro-nod{45%{transform:translateY(2px) rotate(6deg)}}
 @keyframes shiro-squish{50%{transform:scale(1.05,.94) translateY(2px)}}
+
+.avatar-portrait{width:min(105px,38vw)}
+.avatar-expression-actions,.avatar-apply-actions{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:.45rem 0}
+.avatar-expression-actions label,#avatar-preview-status{font-size:.84rem}
+.avatar-expression-actions select,.avatar-apply-actions button{background:transparent;color:inherit;border:1px solid var(--line);border-radius:.6rem;padding:.4rem .5rem;font:inherit;font-size:.82rem}
+.avatar-apply-actions button[aria-pressed=true],.avatar-filters button[aria-pressed=true]{border-color:#a7beff;background:#5a68b43d}
+.avatar-apply-actions button:disabled{opacity:.48}
+.avatar-portrait[data-reply-expression="idle"] .variant-art .jelly-body{animation:var(--shiro-motion) var(--shiro-period) ease-in-out infinite}
+.avatar-portrait[data-reply-expression="attentive"] .pupils{transform:translateY(2px)}
+.avatar-portrait[data-reply-expression="working"] .jelly-body{animation:shiro-think 1.8s ease-in-out infinite}
+.avatar-portrait[data-reply-expression="working"] .pupils{transform:translateY(-4px)}
+.avatar-portrait[data-reply-expression="success"] :is(.pupils,.mouth-neutral),.avatar-portrait[data-reply-expression="speaking"] .mouth-neutral,.avatar-portrait[data-reply-expression="error"] .mouth-neutral{display:none}
+.avatar-portrait[data-reply-expression="success"] :is(.closed-eyes,.mouth-smile),.avatar-portrait[data-reply-expression="speaking"] .mouth-open,.avatar-portrait[data-reply-expression="error"] .mouth-worried{display:initial}
+.avatar-portrait[data-reply-expression="success"] .jelly-body{animation:shiro-pop .52s ease-out}
+.avatar-portrait[data-reply-expression="speaking"] .mouth-open{transform-origin:60px 70px;animation:shiro-speaking .44s ease-in-out infinite alternate}
+.avatar-portrait[data-reply-expression="error"] .pupils{transform-origin:60px 55px;transform:scale(1.06)}

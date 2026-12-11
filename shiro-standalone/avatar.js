@@ -13,7 +13,9 @@ const character=id=>Object.hasOwn(characters,id)?characters[id]:variants?.get(id
 const faces={idle:"Siap mengobrol",attentive:"Menunggu pesan",working:"Sedang memproses",success:"Selesai",error:"Butuh perhatian",speaking:"Sedang membacakan"};
 const key="shiro-character-v1",voiceKey="shiro-read-new-replies";
 const autoplay=$("#avatar-autoplay");
-let chosen="nebula",state="idle",timer=0,number=0,playing=null;
+let chosen="nebula",state="idle",timer=0,number=0,playing=null,preview=null,favoritesOnly=false;
+const favoriteKey="shiro-avatar-favorites-v1",faves=new Set();
+try{const list=JSON.parse(localStorage.getItem(favoriteKey)||"[]");if(Array.isArray(list))for(const id of list.slice(0,903))if(character(id))faves.add(id);}catch{}
 try{const v=localStorage.getItem(key);if(character(v))chosen=v;}catch{}
 function make(id){
  const c=character(id),svg=tpl.content.firstElementChild.cloneNode(true),n="shiro-avatar-"+(++number);
@@ -30,8 +32,7 @@ function refresh(){
   if(character(id))host.replaceChildren(make(id));
  }
  for(const host of document.querySelectorAll("[data-reply-character]"))host.replaceChildren(make(chosen));
- for(const btn of dialog.querySelectorAll("[data-choose-character]"))btn.setAttribute("aria-pressed",String(btn.dataset.chooseCharacter===chosen));
- const current=character(chosen);$("#current-character").textContent=current.name+(current.detail?" · "+current.detail:"");
+ renderPreview();
 }
 function set(next,restMs=0){
  if(!Object.hasOwn(faces,next))return;
@@ -43,10 +44,12 @@ function set(next,restMs=0){
 function focusPrompt(){
  if(state==="idle"||state==="attentive")set($("#prompt")?.value.trim()?"attentive":"idle");
 }
-const gallery=$("#variant-gallery"),filter=$("#variant-filter"),pageText=$("#variant-count"),previous=$("#variant-prev"),following=$("#variant-next"),random=$("#variant-random");
+const gallery=$("#variant-gallery"),filter=$("#variant-filter"),pageText=$("#variant-count"),previous=$("#variant-prev"),following=$("#variant-next"),random=$("#variant-random"),favoriteToggle=$("#variant-favorites");
+const previewArt=$("#avatar-preview-art"),emotion=$("#avatar-emote"),favButton=$("#avatar-favorite"),applyButton=$("#avatar-apply"),previewStatus=$("#avatar-preview-status");
 const perPage=24;let page=0,rendered=false;
 function filtered(){
  if(!variants)return [];
+ if(favoritesOnly)return [...faves];
  const family=filter?.value??"all";
  return family==="all"?Array.from({length:variants.total},(_,n)=>"v"+String(n).padStart(3,"0")):Array.from({length:60},(_,n)=>variants.id(Number(family),Math.floor(n/6),n%6));
 }
@@ -56,27 +59,45 @@ function renderGallery(){
  page=Math.min(last,Math.max(0,page));
  const part=document.createDocumentFragment();
  for(const id of ids.slice(page*perPage,(page+1)*perPage)){
-  const c=variants.get(id),b=document.createElement("button"),thumbnail=document.createElement("span"),name=document.createElement("strong"),detail=document.createElement("small");
-  b.type="button";b.dataset.chooseCharacter=id;b.setAttribute("aria-pressed",String(chosen===id));
+  const c=character(id),b=document.createElement("button"),thumbnail=document.createElement("span"),name=document.createElement("strong"),detail=document.createElement("small");
+  b.type="button";b.dataset.chooseCharacter=id;b.setAttribute("aria-pressed",String((preview||chosen)===id));
   thumbnail.setAttribute("aria-hidden","true");thumbnail.append(make(id));
-  name.textContent=c.name;detail.textContent=c.detail;b.append(thumbnail,name,detail);part.append(b);
+  name.textContent=c.name;detail.textContent=c.detail||"Karakter klasik";b.append(thumbnail,name,detail);part.append(b);
  }
- gallery.replaceChildren(part);pageText.textContent=(page*perPage+1)+"–"+Math.min((page+1)*perPage,ids.length)+" dari "+ids.length;
+ gallery.replaceChildren(part);pageText.textContent=ids.length?(page*perPage+1)+"–"+Math.min((page+1)*perPage,ids.length)+" dari "+ids.length:"0 favorit";$("#variant-empty").hidden=!!ids.length;random.disabled=!ids.length;
  previous.disabled=!page;following.disabled=page===last;rendered=true;
 }
 if(filter&&variants)for(const [i,name] of variants.families.entries()){const o=document.createElement("option");o.value=i;o.textContent=name;filter.append(o);}
 filter?.addEventListener("change",()=>{page=0;renderGallery();});
+favoriteToggle.addEventListener("click",()=>{favoritesOnly=!favoritesOnly;favoriteToggle.setAttribute("aria-pressed",String(favoritesOnly));filter.disabled=favoritesOnly;page=0;renderGallery();});
 previous?.addEventListener("click",()=>{page--;renderGallery();});
 following?.addEventListener("click",()=>{page++;renderGallery();});
 random?.addEventListener("click",()=>{
- const ids=filtered().filter(id=>id!==chosen);
+ const ids=filtered().filter(id=>id!==(preview||chosen));
  if(!ids.length)return;
- const id=ids[Math.floor(Math.random()*ids.length)];page=Math.floor(filtered().indexOf(id)/perPage);choose(id);renderGallery();
+ const id=ids[Math.floor(Math.random()*ids.length)];page=Math.floor(filtered().indexOf(id)/perPage);inspect(id);renderGallery();
 });
-function choose(id){if(!character(id))return;chosen=id;try{localStorage.setItem(key,id);}catch{}refresh();}
-function show(){if(!rendered){const selected=character(chosen);if(selected?.id&&/^v/.test(selected.id))page=Math.floor(Number(selected.id.slice(1))/perPage);renderGallery();}if(!dialog.open)dialog.showModal();}
+function renderPreview(){
+ const id=preview||chosen,c=character(id);
+ previewArt.replaceChildren(make(id));previewArt.dataset.replyExpression=emotion.value;
+ $("#current-character").textContent=c.name+(c.detail?" · "+c.detail:"");
+ previewStatus.textContent=id===chosen?"Sedang dipakai":"Pratinjau. Avatar Shiro belum diganti.";
+ favButton.setAttribute("aria-pressed",String(faves.has(id)));
+ favButton.textContent=faves.has(id)?"Lepas favorit":"Simpan favorit";
+ applyButton.disabled=id===chosen;
+ for(const btn of dialog.querySelectorAll("[data-choose-character]"))btn.setAttribute("aria-pressed",String(btn.dataset.chooseCharacter===id));
+}
+function inspect(id){if(!character(id))return;preview=id;renderPreview();}
+applyButton.addEventListener("click",()=>{if(!preview||!character(preview)||preview===chosen)return;chosen=preview;try{localStorage.setItem(key,chosen);}catch{}refresh();});
+favButton.addEventListener("click",()=>{const id=preview||chosen;if(faves.has(id))faves.delete(id);else faves.add(id);try{localStorage.setItem(favoriteKey,JSON.stringify([...faves]));}catch{}if(favoritesOnly)renderGallery();renderPreview();});
+emotion.addEventListener("change",()=>{if(Object.hasOwn(faces,emotion.value))previewArt.dataset.replyExpression=emotion.value;});
+function show(){if(!dialog.open){
+ preview=chosen;emotion.value="idle";renderPreview();
+ if(!rendered){const selected=character(chosen);if(selected?.id&&/^v/.test(selected.id))page=Math.floor(Number(selected.id.slice(1))/perPage);renderGallery();}
+ dialog.showModal();
+}}
 for(const el of document.querySelectorAll("[data-open-avatar]"))el.addEventListener("click",show);
-dialog.addEventListener("click",e=>{const button=e.target.closest?.("[data-choose-character]");if(button&&dialog.contains(button))choose(button.dataset.chooseCharacter);});
+dialog.addEventListener("click",e=>{const button=e.target.closest?.("[data-choose-character]");if(!button||!dialog.contains(button))return;inspect(button.dataset.chooseCharacter);previewArt.scrollIntoView({block:"nearest"});});
 $("#prompt")?.addEventListener("input",focusPrompt);
 function stop(){
  if(!playing)return;

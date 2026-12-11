@@ -273,3 +273,8 @@ assert.equal((await statusWithCookie.json()).claudeSession,true);
 const forgedClaude=await req(new Request(base+"/api/status",{headers:{Cookie:sessionCookie.split(";")[0]+"x"}}),claimEnv);
 assert.equal((await forgedClaude.json()).claudeSession,false);
 console.log("Claude enrollment: consume exactly once, signed host-only session and tamper denial.");
+const avatarHome=await (await req(new Request(base+"/"))).text();
+assert.match(avatarHome,/id="avatar-favorite"/);
+assert.match(avatarHome,/id="avatar-apply"/);
+assert.match(avatarHome,/id="avatar-emote"/);
+assert.match(avatarHome,/id="variant-favorites"/);
