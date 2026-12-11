@@ -966,6 +966,33 @@ if(!grid)return;
 grid.classList.add("ary-cover-grid");
 const ns="http://www.w3.org/2000/svg";let coverId=0;
 const scenes={
+ cutout:[
+ ["rect",{x:46,y:23,width:108,height:69,rx:9,fill:"#203243",stroke:"currentColor","stroke-width":1.5}],
+ ["path",{d:"M50 39h100M50 55h100M50 71h100M65 26v64M83 26v64M101 26v64M119 26v64M137 26v64",stroke:"currentColor",opacity:".13"}],
+ ["circle",{cx:99,cy:44,r:13,fill:"#e9bc92"}],["path",{d:"M73 85v-10q0-16 26-16t26 16v10",fill:"currentColor",opacity:".8"}],
+ ["path",{d:"M53 35v-6h12m70 0h12v8M53 78v8h12m70 0h12v-8",stroke:"#ffdaa0","stroke-width":2,fill:"none"}]
+ ],
+ upscale:[
+ ["rect",{x:32,y:45,width:48,height:42,rx:5,fill:"#24394d",stroke:"currentColor","stroke-width":1.5}],
+ ["path",{d:"M35 80l15-17 10 9 9-12 9 20",fill:"currentColor",opacity:".6"}],
+ ["rect",{x:102,y:20,width:66,height:65,rx:7,fill:"#1d314a",stroke:"currentColor","stroke-width":2}],
+ ["path",{d:"M107 77l17-23 13 13 12-19 14 29",fill:"currentColor",opacity:".8"}],
+ ["circle",{cx:151,cy:35,r:7,fill:"#ffda8e"}],
+ ["path",{d:"M76 51l21-13m-12 0h12v12",fill:"none",stroke:"#ffda8e","stroke-width":3,"stroke-linecap":"round"}]
+ ],
+ portrait:[
+ ["rect",{x:66,y:14,width:68,height:84,rx:5,fill:"#182c48",stroke:"currentColor","stroke-width":2}],
+ ["rect",{x:73,y:21,width:54,height:70,rx:3,fill:"currentColor",opacity:".16"}],
+ ["circle",{cx:100,cy:43,r:14,fill:"#efc59e"}],["path",{d:"M79 80v-9q0-15 21-15t21 15v9z",fill:"currentColor",opacity:".85"}],
+ ["path",{d:"M58 31v-12h12m60 0h12v12m0 49v12h-12m-60 0H58V80",fill:"none",stroke:"#ffe2a5","stroke-width":2}]
+ ],
+ subtitle:[
+ ["rect",{x:32,y:20,width:136,height:74,rx:9,fill:"#1e304b",stroke:"currentColor","stroke-width":2}],
+ ["path",{d:"M36 66l28-30 25 20 22-12 25 23 28-35v40H36z",fill:"currentColor",opacity:".24"}],
+ ["rect",{x:48,y:68,width:104,height:16,rx:4,fill:"#0c1425"}],
+ ["path",{d:"M60 74h80M75 79h50",stroke:"currentColor","stroke-width":2,"stroke-linecap":"round"}],
+ ["path",{d:"M42 25h116",stroke:"#ffdaa0","stroke-width":1.5,"stroke-linecap":"round"}]
+ ],
  catalog:[
   ["rect",{x:48,y:22,width:104,height:72,rx:10,fill:"#283347",stroke:"currentColor","stroke-width":2}],
   ["rect",{x:59,y:32,width:35,height:20,rx:5,fill:"currentColor",opacity:".7"}],
@@ -1074,6 +1101,10 @@ function kindFor(title,category){
  if(/avatar|profil|anggota/.test(t))return "avatar";
  if(/animasi teks|transisi/.test(t))return "kinetic";
  if(/rute|motion|animasi/.test(t))return "motion";
+ if(/hapus latar|remove background/.test(t))return "cutout";
+ if(/perbesar resolusi|upscale/.test(t))return "upscale";
+ if(/pas foto|pasfoto/.test(t))return "portrait";
+ if(/subtitle/.test(t))return "subtitle";
  if(/mp3|narasi|audio|musik|lagu/.test(t))return "audio";
  if(/pdf|ocr|tanda tangan/.test(t))return "pdf";
  if(/arsip|zip|rename|file|duplikat/.test(t))return "archive";
