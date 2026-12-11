@@ -54,63 +54,90 @@ try{
    return frames;
   };
   await first.waitFor({state:"visible"});
-  await cover("kompres-gambar").scrollIntoViewIfNeeded();
-  await run("kompres-gambar","aryaInnerSqueeze");
+  const work=gallery.locator("#aryDirectoryWork");
+  const button=scene=>gallery.locator('[data-catalog-slug="'+scene+'"] .ary-catalog-actions>button');
+  const closeTool=async()=>{await work.getByRole("button",{name:"Tutup alat",exact:true}).tap();await work.waitFor({state:"hidden"});};
+  const count=()=>page.evaluate(()=>window.innerRuns.length);
+  const waitIdle=()=>page.waitForTimeout(480);
+  const show=async scene=>{await cover(scene).scrollIntoViewIfNeeded();await waitIdle();};
+  const tap=async scene=>{await button(scene).tap();await work.waitFor({state:"visible"});};
+  await show("kompres-gambar");
+  assert.equal(await count(),0,"Opening Menu Alat and showing a cover do not start its animation");
   const route=cover("rute-perjalanan");
-  assert.equal(await route.evaluate(el=>{const r=el.getBoundingClientRect();return r.bottom>0&&r.top<innerHeight;}),false);
-  assert.equal(await page.evaluate(()=>window.innerRuns.some(x=>x.scene==="rute-perjalanan")),false,"Offscreen route not animated");
-  await route.scrollIntoViewIfNeeded();
+  await show("rute-perjalanan");
+  assert.equal(await count(),0,"Scrolling to a deep cover does not start its animation");
+  assert.equal(await button("rute-perjalanan").innerText(),"","Opening copy is not rendered");
+  assert.match(await button("rute-perjalanan").getAttribute("aria-label"),/Buka animasi rute/);
+
+  await tap("kompres-gambar");
+  await run("kompres-gambar","aryaInnerSqueeze");
+  await closeTool();
+  await tap("rute-perjalanan");
   const path=await run("rute-perjalanan","aryaInnerRoute","route-marker");
   const dx=path.map(x=>/matrix\([^,]+,[^,]+,[^,]+,[^,]+,\s*(-?[\d.]+),/.exec(x.transform)).filter(Boolean).map(x=>Number(x[1]));
-  assert.ok(dx.some(x=>x>65)&&dx.some(x=>x<18),"Marker travels across the arc, not just a small card shake");
+  assert.ok(dx.some(x=>x>65)&&dx.some(x=>x<18),"Marker travels across the arc");
   const countRoute=()=>page.evaluate(()=>window.innerRuns.filter(x=>x.name==="aryaInnerRoute").length);
-  const before=await countRoute();await first.scrollIntoViewIfNeeded();await route.scrollIntoViewIfNeeded();await page.waitForTimeout(1150);
-  assert.equal(await countRoute(),before,"No repeat when scrolling away and back in the same visit");
-  await search.scrollIntoViewIfNeeded();
+  await closeTool();
+  const before=await countRoute();
+  await show("kompres-gambar");await show("rute-perjalanan");
+  assert.equal(await countRoute(),before,"Scrolling out and back is not a repeat press");
+  await tap("rute-perjalanan");
+  await page.waitForFunction(before=>window.innerRuns.filter(x=>x.name==="aryaInnerRoute"&&x.done).length>before,before);
+  await closeTool();
+
   const find=async(title,slug)=>{
-   const clear=gallery.getByRole("button",{name:"Bersihkan pencarian"});
-   if(await clear.isVisible())await clear.tap();
    await search.fill(title);assert.equal(await search.inputValue(),title);
-   await cover(slug).scrollIntoViewIfNeeded();
+   const old=await count();await show(slug);
+   assert.equal(await count(),old,"Searching and showing "+slug+" do not play cover motion");
   };
-  await find("Buat gambar JPG ke PDF".replace("Buat ",""),"jpg-ke-pdf");
-  await run("jpg-ke-pdf","aryaInnerPage","pdf-page");
+  await find("gambar JPG ke PDF","jpg-ke-pdf");
+  await tap("jpg-ke-pdf");await run("jpg-ke-pdf","aryaInnerPage","pdf-page");await closeTool();
   await find("Ubah ukuran gambar","ubah-ukuran");
-  await run("ubah-ukuran","aryaInnerSqueeze","resize-arrow");
+  await tap("ubah-ukuran");await run("ubah-ukuran","aryaInnerSqueeze","resize-arrow");await closeTool();
   await find("Rapikan dan validasi JSON","format-json");
+  await button("format-json").focus();
+  await page.keyboard.press("Enter");await work.waitFor({state:"visible"});
   const code=await run("format-json","aryaInnerCode","code-lines");
-  assert.ok(code.some(x=>x.clip!=="none"),"Code lines reveal within the cover");
-  const clear=gallery.getByRole("button",{name:"Bersihkan pencarian"});if(await clear.isVisible())await clear.tap();
-  const allScenes=await gallery.locator(".ary-catalog-card[data-catalog-ready] .ary-tool-cover[data-cover-scene]").evaluateAll(nodes=>nodes.map(node=>node.dataset.coverScene));
-  assert.equal(allScenes.length,56,"Every currently ready catalog tool has its own original cover scene");
-  assert.equal(new Set(allScenes).size,56,"Every ready tool cover scene is distinct");
-  for(const scene of allScenes){
-   await cover(scene).scrollIntoViewIfNeeded();
-   await page.waitForFunction(scene=>window.innerRuns.some(run=>run.scene===scene),scene);
-  }
-  const animatedScenes=await page.evaluate(()=>new Set(window.innerRuns.map(run=>run.scene)).size);
-  assert.equal(animatedScenes,56,"Every ready tool cover animates its own inner artwork when it enters view");
-  await tools.locator(".ary-directory-switcher").getByRole("button",{name:"Efek",exact:true}).tap();
+  assert.ok(code.some(x=>x.clip!=="none"),"The keyboard activates the same in-cover motion");
+  await closeTool();
+
+  const clear=gallery.getByRole("button",{name:"Bersihkan pencarian"});
+  if(await clear.isVisible())await clear.tap();
+  const ready=gallery.locator(".ary-catalog-card[data-catalog-ready='true']");
+  const shape=await ready.evaluateAll(cards=>cards.map(card=>({
+   scene:card.querySelector(".ary-tool-cover")?.dataset.coverScene,
+   buttonCount:card.querySelectorAll(".ary-catalog-actions>button").length,
+   label:card.querySelector(".ary-catalog-actions>button")?.getAttribute("aria-label"),
+   text:card.querySelector(".ary-catalog-actions>button")?.textContent
+  })));
+  assert.equal(shape.length,56);
+  assert.equal(new Set(shape.map(x=>x.scene)).size,56);
+  assert.ok(shape.every(x=>x.scene&&x.buttonCount===1&&x.label&&x.text===""),"Every ready card exposes one named, copy-free button");
+  const switcher=tools.locator(".ary-directory-switcher");
+  await switcher.getByRole("button",{name:"Ruang kerja",exact:true}).tap();
+  let n=await count();await show("ubah-ukuran");assert.equal(await count(),n);
+  await tap("ubah-ukuran");await page.waitForFunction(n=>window.innerRuns.length>n,n);await closeTool();
+  await switcher.getByRole("button",{name:"Katalog",exact:true}).tap();
+
+  await switcher.getByRole("button",{name:"Efek",exact:true}).tap();
   const toggle=tools.locator("#aryaEffectsToggle");
   await toggle.tap();
   assert.equal(await page.locator("html").getAttribute("data-arya-effects"),"reduced");
-  let number=await page.evaluate(()=>window.innerRuns.length);
-  await route.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(220);
-  assert.equal(await page.evaluate(()=>window.innerRuns.length),number);
-  assert.equal(await gallery.locator("[data-cover-motion]").count(),0);
-  await toggle.scrollIntoViewIfNeeded();
+  n=await count();await tap("kompres-gambar");await waitIdle();
+  assert.equal(await count(),n,"App reduced setting opens the tool without motion");
+  await closeTool();
   await toggle.tap();
-  await page.waitForFunction(length=>window.innerRuns.length>length,number);
+  await waitIdle();assert.equal(await count(),n,"Re-enabling effects does not animate an unpressed cover");
+  await tap("kompres-gambar");
   await page.locator(".nav [data-nav='home']").tap();
   assert.equal(await page.locator("#toolsArea").isVisible(),false);
-  assert.equal(await page.locator("#toolsArea [data-cover-motion]").count(),0,"Leaving cancels the one-shot controller");
+  assert.equal(await page.locator("#toolsArea [data-cover-motion]").count(),0,"Leaving clears active animation");
   await page.emulateMedia({reducedMotion:"reduce"});
-  number=await page.evaluate(()=>window.innerRuns.length);
   await page.locator(".nav [data-nav='allTools']").tap();
-  await first.scrollIntoViewIfNeeded();await page.waitForTimeout(450);
-  assert.equal(await page.evaluate(()=>window.innerRuns.length),number,"OS reduced-motion overrides stored full setting");
+  if(await work.isVisible())await closeTool();
+  n=await count();await tap("kompres-gambar");await waitIdle();
+  assert.equal(await count(),n,"OS reduced-motion overrides stored full setting");
   assert.equal(await gallery.locator("[data-cover-motion]").count(),0);
-  console.log("PASS inner cover motion: actual compressor, route marker, PDF page, resize arrows and code lines at 390px. Only visible once, no hover, reduced and exit safe.");
+  console.log("PASS 390px: click and keyboard animate only the chosen ready cover; scrolling is still, a repeated press replays, both reduced settings preserve opening.");
  }finally{await ctx.close();}
 }finally{await browser.close();}
