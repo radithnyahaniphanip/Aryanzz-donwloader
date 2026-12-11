@@ -12,7 +12,7 @@ let mode="chat", busy=false, chatActive=null, jobsActive=false;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
 let accountStatus=null,animationMode=false;
-const animationViews=new WeakMap();
+const animationViews=new WeakMap(), lastVisual={chat:null,tasks:null};
 const attachedCount=()=>window.ShiroAttachments?.count()||0;
 const archiveKey="shiro-local-threads-v1", prefKey="shiro-local-save-v1";
 const activeThread={chat:null,tasks:null};
@@ -26,7 +26,7 @@ function listArchive(){
  try{
   const x=JSON.parse(localStorage.getItem(archiveKey)||"[]");
   if(!Array.isArray(x))return [];
-  return x.slice(0,6).filter(r=>validId(r?.id)&&validMode(r.view)&&Number.isFinite(r.updated)&&Array.isArray(r.turns)&&r.turns.length<=8&&r.turns.length>0&&r.turns.every(p=>typeof p?.user==="string"&&p.user.length<=1600&&typeof p.answer==="string"&&p.answer.length<=4800));
+  return x.slice(0,6).filter(r=>validId(r?.id)&&validMode(r.view)&&Number.isFinite(r.updated)&&Array.isArray(r.turns)&&r.turns.length<=8&&r.turns.length>0&&r.turns.every(p=>typeof p?.user==="string"&&p.user.length<=1600&&typeof p.answer==="string"&&p.answer.length<=9500));
  }catch{return [];}
 }
 function archive(view){
@@ -42,6 +42,7 @@ function saveTurn(view,user,answer,attachments){
  if(!archive(view))status.textContent="Riwayat tidak bisa disimpan di browser ini.";
 }
 function resetDraft(view){
+ lastVisual[view]=null;
  for(const el of feed.querySelectorAll(".chat-line"))if(el.dataset.view===view){window.ShiroAttachments?.releaseSent(el);animationViews.get(el)?.destroy();el.remove();}
  for(let i=convo.length-1;i>=0;i--)if(convo[i].view===view)convo.splice(i,1);
  activeThread[view]=null;activePairs[view]=[];
@@ -209,14 +210,14 @@ for(const b of modes)b.addEventListener("click",()=>{
 let signinFailed=new URLSearchParams(location.search).get("signin")==="failed";
 function showAccount(){
  const p=$("#account-message"),out=$("#sign-out"),providers=accountStatus?.providers,signedIn=accountStatus?.signedIn;
- for(const provider of ["google","github"]){
+ for(const provider of ["github"]){
   $("#"+provider+"-start").hidden=!!signedIn||providers?.[provider]!==true;
   $("#"+provider+"-pending").hidden=!!signedIn||!providers||providers[provider]===true;
  }
  $("#account-options").hidden=!!signedIn;
  out.hidden=!signedIn;
  const name=signedIn==="github"?"GitHub":"Google";
- p.textContent=signinFailed?"Masuk belum berhasil. Coba dari tombol akun.":signedIn?"Kamu sudah masuk dengan "+name+".":providers?"Pilihan masuk tidak memberi Shiro akses ke repo privat, Gmail, atau Drive.":"Memeriksa status masuk…";
+ p.textContent=signinFailed?"Masuk belum berhasil. Coba dari tombol akun.":signedIn?"Kamu sudah masuk dengan "+name+".":providers?"Masuk dengan GitHub tidak memberi Shiro akses ke repo privat.":"Memeriksa status masuk…";
 }
 $("#account").addEventListener("click",()=>{showAccount();if(!accountDialog.open)accountDialog.showModal();});
 $("#sign-out").addEventListener("click",async()=>{
@@ -306,9 +307,10 @@ function appendReplyActions(target,user,answer,latest=false){
  save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer,target.querySelector(".reply-face"),latest);
 }
 function downloadReply(request,answer){
- const ext=request.match(/\.(html|css|js|ts|tsx|jsx|py|json|csv|md|txt|lua|luau|sh|c|cpp|h|java|kt|swift|go|rs|sql|ya?ml|xml|toml|ino|ps1)\b/i)?.[1]?.toLowerCase()||"txt";
+ const specified=request.match(/\.(html|css|js|ts|tsx|jsx|py|json|csv|md|txt|lua|luau|sh|c|cpp|h|java|kt|swift|go|rs|sql|ya?ml|xml|toml|ino|ps1)\b/i)?.[1]?.toLowerCase();
  const aliases={js:["js","javascript"],ts:["ts","typescript"],tsx:["tsx","typescript"],jsx:["jsx","javascript"],lua:["lua","luau"],luau:["lua","luau"],sh:["sh","bash","shell"],c:["c"],cpp:["cpp","c++"],h:["c","cpp","h"],java:["java"],kt:["kt","kotlin"],swift:["swift"],go:["go","golang"],rs:["rs","rust"],sql:["sql"],yaml:["yaml","yml"],yml:["yaml","yml"],xml:["xml"],toml:["toml"],ino:["ino","cpp","arduino","c++"],ps1:["powershell","ps1"],py:["py","python"],md:["md","markdown"],html:["html"],css:["css"],json:["json"],csv:["csv"],txt:["txt","text"]};
  const fence=answer.match(/^\s*```([a-z0-9_+#.()-]*)\s*\n([\s\S]*?)\n```\s*$/i);
+ const lang=fence?.[1]?.toLowerCase(),ext=specified||(lang?Object.keys(aliases).find(k=>k===lang)||Object.keys(aliases).find(k=>aliases[k].includes(lang)):null)||"txt";
  const compatible=fence&&(!fence[1]||aliases[ext].includes(fence[1].toLowerCase()));
  const suffix=compatible?ext:"txt", contents=compatible?fence[2]+"\n":answer+"\n";
  const url=URL.createObjectURL(new Blob([contents],{type:"text/plain;charset=utf-8"}));
@@ -329,7 +331,26 @@ $("#start-animation").addEventListener("click",()=>{
 function animationRequest(text){
  return /^(?:\s*(?:tolong|coba|mau|aku mau)\s+)*(?:buat(?:kan)?|bikin(?:in)?|hasil(?:kan)?|generate|render)\b[^\n]{0,45}\b(?:animasi|animation|video)\b/i.test(text);
 }
-async function runAnimation(value){
+function musicRequest(text){
+ return /^(?:(?:tolong|coba|aku mau) )?(?:bikin(?:in)?|buat(?:kan)?|hasilkan|generate)(?: aku)? (?:musik|instrumental|audio instrumental)\b/i.test(text);
+}
+function runMusic(value){
+ if(busy)return;
+ const x=window.ShiroMusic?.parse(value);
+ if(!x?.ok){line("user",value);line("assistant",x?.summary||"Pembuat MP3 belum bisa dimuat.");return;}
+ line("user",value);prompt.value="";
+ const style={lofi:"Lo-fi",cinematic:"Sinematik",retro:"Retro 8-bit"}[x.plan.style];
+ const reply=line("assistant",style+" · "+x.plan.seconds+" detik · Instrumental");
+ const mounted=window.ShiroMusic.mount(reply,x.plan);
+ if(!mounted){paintReply(reply.querySelector(".reply-body"),"MP3 belum bisa disiapkan.");return;}
+ animationViews.set(reply,mounted);
+ if(/\bmp3\b/i.test(value))mounted.render();
+}
+function mp4Followup(text){
+ return /^(?:(?:tolong|coba|langsung) )?(?:(?:bikin(?:in)?|buat(?:kan)?)(?: (?:file|video))?|jadi(?:kan|in)|ubah|ekspor|export|render)(?: (?:itu|ini|yang tadi|animasi tadi|video tadi))?(?: (?:jadi|ke|format))? mp4(?: (?:ya|dong|aja))?[.!]?$/i.test(text);
+}
+async function runAnimation(value,{followup=false,exportNow=false}={}){
+
  if(busy)return;
  animationMode=false;setMode(mode);
  if(!window.ShiroAnimation){line("assistant","Pemutar animasi belum bisa dimuat.");return;}
@@ -339,14 +360,14 @@ async function runAnimation(value){
  const reply=line("assistant","Sebentar, aku siapkan adegannya…"),face=reply.querySelector(".reply-face");
  if(face)face.dataset.replyExpression="working";avatar("working");
  try{
-  const x=window.ShiroAnimation.parse(value);
-  if(!x.ok){prompt.value=value;paintReply(reply.querySelector(".reply-body"),x.summary);if(face)face.dataset.replyExpression="error";avatar("error",2700);return;}
+  const x=followup?(lastVisual[mode]?{ok:true,plan:lastVisual[mode]}:{ok:false,summary:"Belum ada adegan yang bisa diekspor di obrolan ini. Coba ketik «Buat video hujan ungu 3 detik jadi MP4»."}):window.ShiroAnimation.parse(value);
+  if(!x.ok){if(!followup)lastVisual[mode]=null;prompt.value=value;paintReply(reply.querySelector(".reply-body"),x.summary);if(face)face.dataset.replyExpression="error";avatar("error",2700);return;}
   const plan=window.ShiroAnimation.validate(x.plan);
   if(!plan)throw Error("Rencana animasi tidak valid.");
   const label={orbit:"Orbit planet",ball:"Bola memantul",rain:"Hujan"}[plan.theme];
   paintReply(reply.querySelector(".reply-body"),label+" · "+plan.seconds+" detik");
   const mounted=window.ShiroAnimation.mount(reply,plan);if(!mounted)throw Error("Browser belum bisa menampilkan animasi.");
-  animationViews.set(reply,mounted);if(face)face.dataset.replyExpression="success";avatar("success",2700);
+  animationViews.set(reply,mounted);lastVisual[mode]=plan;if(exportNow)void mounted.render();if(face)face.dataset.replyExpression="success";avatar("success",2700);
  }catch{
   paintReply(reply.querySelector(".reply-body"),"Animasi belum bisa disiapkan. Coba lagi sebentar.");
   if(face)face.dataset.replyExpression="error";avatar("error",2700);
@@ -357,7 +378,9 @@ $("#compose").addEventListener("submit",e=>{
  if(busy)return;
  const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
  const value=text.toLowerCase();
- if(animationMode||(!attachedCount()&&animationRequest(text))){void runAnimation(text);return;}
+ if(!attachedCount()&&musicRequest(text)){runMusic(text);return;}
+ if(!attachedCount()&&mp4Followup(text)){void runAnimation(text,{followup:true,exportNow:true});return;}
+ if(animationMode||(!attachedCount()&&animationRequest(text)&&!(/\b(?:kode|script|source code)\b/i.test(text)&&!window.ShiroAnimation?.parse(text)?.ok))){void runAnimation(text,{exportNow:/\bmp4\b/i.test(text)});return;}
  if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:(?:status|workflow) )?github[.!]?$/.test(value)){run("github");return;}
  if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
  void talk(text);

@@ -1,7 +1,7 @@
-const shared={"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
+const shared={"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self'; connect-src 'self'; img-src 'self' blob:; media-src blob:; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
 const cacheTime=90;
 const served=new Map([
- ["/",[PAGE,"text/html; charset=utf-8"]],["/shiro.css",[CSS,"text/css; charset=utf-8"]],["/shiro.js",[JS,"text/javascript; charset=utf-8"]],["/avatar.js",[AVATAR,"text/javascript; charset=utf-8"]],["/reply-format.js",[FORMAT,"text/javascript; charset=utf-8"]],["/attachments.js",[ATTACHMENTS,"text/javascript; charset=utf-8"]],["/code-preview.js",[PREVIEW,"text/javascript; charset=utf-8"]],["/animation.js",[ANIMATION,"text/javascript; charset=utf-8"]]
+ ["/",[PAGE,"text/html; charset=utf-8"]],["/shiro.css",[CSS,"text/css; charset=utf-8"]],["/shiro.js",[JS,"text/javascript; charset=utf-8"]],["/avatar.js",[AVATAR,"text/javascript; charset=utf-8"]],["/reply-format.js",[FORMAT,"text/javascript; charset=utf-8"]],["/attachments.js",[ATTACHMENTS,"text/javascript; charset=utf-8"]],["/code-preview.js",[PREVIEW,"text/javascript; charset=utf-8"]],["/animation.js",[ANIMATION,"text/javascript; charset=utf-8"]],["/music.js",[MUSIC,"text/javascript; charset=utf-8"]],["/lame.min.js",[LAME,"text/javascript; charset=utf-8"]],["/lame-notice.txt",[LAMENOTICE,"text/plain; charset=utf-8"]]
 ]);
 function json(data,status=200,headers={}){return Response.json(data,{status,headers:{...shared,"Cache-Control":"no-store",...headers}});}
 export default {scheduled(_event,env,ctx){ctx.waitUntil(drainTasks(env).catch(()=>console.warn("shiro_task_tick_deferred")));},async fetch(request,env,ctx){
@@ -14,7 +14,7 @@ export default {scheduled(_event,env,ctx){ctx.waitUntil(drainTasks(env).catch(()
  if(taskRoute)return serveTasks(request,env,ctx,url,taskRoute[1]).catch(()=>json({ok:false,summary:"Penyimpanan tugas belum bisa diakses."},503));
  if(path==="/api/animation/plan")return serveAnimation(request,env,url);
  if(path==="/api/chat")return serveChat(request,env,url);
- if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),release:"alpha-motion-3"});
+ if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),release:"alpha-studio-1"});
  const task=path==="/api/check/github"?"github":path==="/api/check/cloudflare"?"cloudflare":null;
  if(task){
   if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"POST"});

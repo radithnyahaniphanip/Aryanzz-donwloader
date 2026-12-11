@@ -144,7 +144,7 @@
       raf=requestAnimationFrame(tick);
     };
     cancel.onclick=()=>controller?.abort();
-    save.onclick=async()=>{
+    const render=save.onclick=async()=>{
       if(controller)return;
       cancelAnimationFrame(raf);clear();
       controller=new AbortController();play.disabled=save.disabled=true;cancel.hidden=false;
@@ -163,7 +163,7 @@
         if(!disposed)status.textContent=e.name==="AbortError"?"Render dibatalkan.":e.message||"Video gagal dibuat.";
       }finally{controller=null;play.disabled=save.disabled=false;cancel.hidden=true;}
     };
-    return {destroy(){disposed=true;controller?.abort();cancelAnimationFrame(raf);clear();root.remove();}};
+    return {render,destroy(){disposed=true;controller?.abort();cancelAnimationFrame(raf);clear();root.remove();}};
   }
   window.ShiroAnimation=Object.freeze({mount,parse:parseShiroPreset,validate:scene});
 })();

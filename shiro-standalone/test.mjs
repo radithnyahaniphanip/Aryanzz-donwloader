@@ -177,3 +177,17 @@ assert.equal((await makeAnimation("Buat animasi bola memantul 90 detik.")).statu
 assert.equal((await req(new Request(base+"/api/animation/plan",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({message:"Bikinin aku animasi hujan warna ungu 3 detik."})}))).status,200);
 assert.equal(planCalls,0);
 console.log("Animation router validates fixed scene and clipping scope; unsupported requests do not call provider.");
+
+const directVideo=await makeAnimation("Buat video hujan ungu 3 detik jadi MP4.");
+assert.deepEqual(await directVideo.json(),{ok:true,plan:{theme:"rain",palette:"violet",seconds:3}});
+const obbyResponse=await req(new Request(base+"/api/chat",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({message:"Buat map Roblox obby dengan aset bawaan .luau"})}),{});
+assert.equal(obbyResponse.status,200);
+const obby=await obbyResponse.json();
+assert.equal(obby.truncated,false);
+assert.match(obby.answer,/^```luau\n/);
+assert.match(obby.answer,/ServerScriptService/);
+assert.match(obby.answer,/Instance\.new\("Part"\)/);
+assert.match(obby.answer,/ShiroCheckpoint/);
+assert.match(obby.answer,/\n```$/);
+assert.doesNotMatch(obby.answer,/rbxassetid|HttpService|loadstring|\bTODO\b/i);
+console.log("Roblox starter includes its parts and checkpoint logic without an upstream model.");
