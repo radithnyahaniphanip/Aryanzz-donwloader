@@ -43,7 +43,7 @@
     root.scrollTop=0;document.body.scrollTop=0;window.scrollTo(0,0);
   }
   function bindNavigation(){
-    document.querySelectorAll("[data-nav], [data-panel]").forEach(btn=>{
+    if(typeof window.aryanzzShowPanel!=="function")document.querySelectorAll("[data-nav], [data-panel]").forEach(btn=>{
       btn.onclick=null;
       btn.addEventListener("click",()=>{goto(btn.dataset.nav||btn.dataset.panel||"")});
     });
@@ -223,7 +223,7 @@
   /* V15 finish. */
   function init(){
     bindNavigation();
-    goto("home");
+    if(typeof window.aryanzzShowPanel!=="function")goto("home");
     setupToolSearch();setupDownloader();setupImageLab();setupTextExtras();
     if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(r=>r.update().catch(()=>{})).catch(()=>{});
     document.querySelector(".pill")?.setAttribute("title","ARYANZZ V25 Premium Experience");

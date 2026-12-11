@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync,existsSync} from "node:fs";
 import {chromium} from "playwright";
 const root=new URL("../public/",import.meta.url);
-const first=new Set(["/workspace-navigation.js","/workspace-tools.js","/ai-studio.js"]);
+const first=new Set(["/workspace-navigation.js","/workspace-tools.js","/ai-studio.js","/v15.js"]);
 const style=new Set(["/desktop-workspace.css","/workspace-tools.css","/ai-studio.css","/ai-chat-modern.css","/shiro-workspace.css"]);
 const shell=readFileSync(new URL("index.html",root),"utf8").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,tag=>{
  const src=/\bsrc="([^"?]+)/i.exec(tag)?.[1];return first.has(src)?tag:"";
