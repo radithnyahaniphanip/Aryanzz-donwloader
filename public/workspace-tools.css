@@ -520,10 +520,7 @@
     pointer-events:none;
     box-shadow:inset 0 0 0 1px var(--arya-cover-glint);
   }
-  html[data-arya-effects="full"] body[data-motion="on"] #toolsArea:not([hidden]) #allTools.active :is(#toolGrid>.tool,.ary-catalog-list>.ary-catalog-card):nth-child(-n+4) .ary-tool-cover>svg{
-    animation:var(--arya-cover-motion) var(--arya-cover-duration) cubic-bezier(.22,.7,.18,1) 1 backwards;
-    transform-origin:center;
-  }
+
 }
 @keyframes aryaCoverStandard{
   from{opacity:.48;transform:translateY(9px) scale(.93)}
@@ -623,3 +620,35 @@
 .ary-score-team{min-width:0;margin:0;padding:.55rem;border:1px solid rgba(154,175,205,.35);border-radius:.65rem}
 .ary-score-team .ary-score-value{display:block;font-variant-numeric:tabular-nums;font-size:1.75rem;line-height:1.4;text-align:center}
 .ary-score-team .ary-score-controls button{flex:1 1 2.75rem}
+
+/* Tool gallery: artwork moves on activation only, independent of scroll position. */
+#toolsArea #allTools[data-arya-directory] .ary-directory-switcher>button{min-height:44px;margin-inline-start:0}
+#toolsArea #allTools .ary-quick-palette{padding:.65rem;margin:0 0 .65rem;border:1px solid color-mix(in srgb,var(--ary-accent,#8b5cf6) 30%,transparent);border-radius:12px;background:var(--ary-surface,#111c33);color:var(--ary-surface-ink,#fff)}
+#toolsArea #allTools .ary-quick-palette[hidden],#toolsArea #allTools .ary-quick-palette-custom[hidden]{display:none!important}
+#toolsArea #allTools .ary-quick-palette select{width:100%;min-height:44px}
+#toolsArea #allTools .ary-quick-palette-custom{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center;padding-top:.55rem}
+#toolsArea #allTools .ary-quick-palette-custom label{display:flex;gap:.35rem;align-items:center;min-height:44px}
+#toolsArea #allTools .ary-quick-palette-custom input{width:42px;height:36px;min-width:0}
+#toolsArea #allTools .ary-cover-tile .ary-tool-cover{background:
+ radial-gradient(ellipse at 28% 5%,color-mix(in srgb,var(--cover-ink) 24%,transparent),transparent 60%),
+ radial-gradient(ellipse at 82% 85%,var(--cover-a),transparent 65%),
+ linear-gradient(var(--cover-angle,145deg),var(--cover-b),#090d18)!important;
+ border:1px solid #ffffff19!important;box-shadow:inset 0 1px 1px #ffffff24,inset 0 -16px 22px #0003!important;
+ isolation:isolate;overflow:hidden}
+#toolsArea #allTools .ary-tool-cover::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.22;z-index:0}
+#toolsArea #allTools .ary-tool-cover[data-cover-texture=grain]::before{background-image:radial-gradient(#ffffff68 .5px,transparent .8px);background-size:5px 5px}
+#toolsArea #allTools .ary-tool-cover[data-cover-texture=mesh]::before{background-image:linear-gradient(45deg,#ffffff28 1px,transparent 1px),linear-gradient(-45deg,#ffffff28 1px,transparent 1px);background-size:14px 14px}
+#toolsArea #allTools .ary-tool-cover[data-cover-texture=ridges]::before{background-image:repeating-linear-gradient(118deg,transparent 0 8px,#ffffff20 9px 10px,transparent 11px 18px)}
+#toolsArea #allTools .ary-tool-cover>svg{z-index:1;transform-origin:50% 50%;filter:drop-shadow(0 5px 4px #0006)}
+#toolsArea #allTools .ary-tool-cover .ary-cover-model{filter:drop-shadow(0 1px 0 #ffffff22)}
+#toolsArea #allTools .ary-cover-chip,#toolsArea #allTools .ary-cover-tile>.v674-tool-category{display:none!important}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile,
+#toolsArea #allTools .v674-tool-grid.ary-cover-grid>.tool.ary-cover-tile{background:var(--ary-surface,#181f31)!important;border-color:color-mix(in srgb,var(--ary-accent,#8b5cf6) 25%,var(--ary-surface,#181f31))!important;color:var(--ary-surface-ink,#fff)!important;min-height:0!important;box-shadow:0 4px 12px #0003!important}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile>strong,
+#toolsArea #allTools .v674-tool-grid.ary-cover-grid>.tool.ary-cover-tile>b{color:var(--ary-surface-ink,#fff)!important;min-height:0!important}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions>button{font-size:0!important;line-height:0!important;color:transparent!important;background:transparent!important}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions>button::after{background:#151b28!important;color:#fff!important}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card:focus-within{outline:2px solid var(--ary-accent,#8b5cf6)!important;outline-offset:2px}
+#toolsArea #allTools[data-arya-directory] .ary-directory-switcher>button[aria-pressed="true"],
+#toolsArea #allTools[data-arya-directory] .ary-directory-switcher>button[aria-expanded="true"]{background:var(--ary-accent,#8b5cf6)!important;color:var(--ary-accent-ink,#fff)!important;border-color:var(--ary-accent,#8b5cf6)!important}
+#toolsArea #allTools input[type=checkbox]{accent-color:var(--ary-accent,#8b5cf6)}
