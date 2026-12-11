@@ -21,16 +21,30 @@ assert.equal(findAudio(video,[other,candidateA]),candidateA,"Old V1 fallback pai
 assert.equal(findAudio(video,[other]),null,"Do not merge unrelated providers");
 assert.equal(findAudio(video,[{...candidateA,url:""}]),null,"Do not select an unplayable audio URL");
 
+const sigStart=source.indexOf("function directMediaSignatureMatches(");
+const sigEnd=source.indexOf("\n  function ",sigStart+1);
+assert.ok(sigStart>=0&&sigEnd>sigStart,"Bind the production media signature checker");
+const signatureCheck=new Function(source.slice(sigStart,sigEnd)+"\nreturn directMediaSignatureMatches;")();
+const mockTrackBytes=item=>{
+  const bytes=new Uint8Array(2048);
+  if(item.ext==="webm")bytes.set([0x1a,0x45,0xdf,0xa3]);
+  else bytes.set([0,0,0,20,0x66,0x74,0x79,0x70]); // ISO BMFF ftyp prefix
+  return bytes;
+};
+assert.equal(signatureCheck(mockTrackBytes(video),"webm"),true);
+assert.equal(signatureCheck(mockTrackBytes(candidateA),"m4a"),true);
+assert.equal(signatureCheck(new Uint8Array(2048),"m4a"),false,"Empty synthetic media must not pass validation");
+
 const successes=[],attemptGroups=[];
 const mkMux=()=>new Function(
   "navigator","youtubeMuxMemoryBudget","downloadResumePrefix","probeYoutubeTrack","fetchYoutubeTrack",
   "loadBrowserFfmpeg","formatDownloadSize","formatDownloadRate","inspectMp4Blob","saveBrowserBlob",
-  "safeFilename","remember","clearDownloadChunks","activeDownloadController",
+  "safeFilename","remember","clearDownloadChunks","activeDownloadController","directMediaSignatureMatches",
   body+"\nreturn muxYoutubeMp4;"
 )(
   {deviceMemory:4},()=>({maxTrack:100*1024*1024,maxCombined:180*1024*1024}),
   ()=> "resume",async()=>({totalBytes:2048}),
-  async()=>new Uint8Array(2048),
+  async item=>mockTrackBytes(item),
   async()=>globalThis.__mockFfmpeg,bytes=>bytes+" bytes",()=> "128KB/s",
   async(blob,_duration,height)=>{
     assert.equal(blob.type,"video/mp4","Never falsely label a WebM container as MP4");
@@ -38,7 +52,7 @@ const mkMux=()=>new Function(
     assert.equal(blob.size,4096);
   },
   async(blob,filename)=>{successes.push({blob,filename});},
-  name=>name,()=>{},async()=>{},null
+  name=>name,()=>{},async()=>{},null,signatureCheck
 );
 const fakeProgress=()=>({
   bar:{style:{width:"0%"},parentElement:{classList:{add(){},remove(){}},setAttribute(){}}},

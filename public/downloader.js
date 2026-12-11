@@ -696,12 +696,15 @@
   let aryanzzFfmpegPromise=null;
   async function loadBrowserFfmpeg(progressText,progressMeta,bar,sizeNote=""){
     const engineStatus=progressMeta?.parentElement?.querySelector(".youtube-engine-status");
-    const showEngine=text=>{if(engineStatus){engineStatus.hidden=false;engineStatus.style.display="block";engineStatus.textContent=text;}};
+    const controller=activeDownloadController;
+    const showEngine=text=>{if(engineStatus&&activeDownloadController===controller&&!controller?.signal.aborted){engineStatus.hidden=false;engineStatus.style.display="block";engineStatus.textContent=text;}};
     if(aryanzzFfmpegPromise){
       progressText.textContent="Mesin perakit MP4 sedang disiapkan…";
       if(sizeNote)progressMeta.textContent=sizeNote+" Menunggu mesin FFmpeg yang sedang dimuat.";
       showEngine("Mesin MP4 · menunggu proses pemuatan yang sedang berjalan…");
       const engine=await aryanzzFfmpegPromise;
+      if(controller?.signal.aborted||activeDownloadController!==controller)throw new Error("Unduhan dibatalkan.");
+      showEngine("Mesin MP4 siap ✓ · menyiapkan penggabungan file.");
       activeDownloadFfmpeg=engine;publishDownloadState();
       return engine;
     }
@@ -717,7 +720,7 @@
     // a bootstrap worker can leave the initial LOAD without a registered handler.
     const workerUrl=new URL("/vendor/ffmpeg-0.12.10/worker.js",location.origin).href;
     const assertActive=()=>{
-      if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+      if(controller?.signal.aborted||activeDownloadController!==controller)throw new Error("Unduhan dibatalkan.");
     };
     const withTimeout=(promise,ms,message)=>{
       let timer;
@@ -801,7 +804,7 @@
             );
             assertActive();
             if(!ffmpeg.loaded)throw new Error("Worker merespons, tetapi mesin FFmpeg belum siap.");
-            showEngine("Mesin MP4 siap ✓ · lanjut mengunduh audio dan menyatukan file.");
+            showEngine("Mesin MP4 siap ✓ · menyiapkan penggabungan file.");
             return ffmpeg;
           }catch(error){
             lastError=error;
@@ -1052,23 +1055,31 @@
       }
       const measuredSizeNote=videoTotal&&audioTotal?"Ukuran terukur: video "+formatDownloadSize(videoTotal)+" + audio "+formatDownloadSize(audioTotal)+" = "+formatDownloadSize(videoTotal+audioTotal)+".":"Ukuran komponen belum diberikan provider.";
       progressMeta.textContent=measuredSizeNote+" Mode "+({1:"Speed",3:"Max Speed",5:"Mega Speed"}[Number(speed)]||"Max Speed")+" aktif jika sumber mendukung Range.";
-      progressText.textContent="Mengunduh video sambil menyiapkan mesin MP4…";
-      const videoTask=fetchYoutubeTrack(videoItem,info,maxTrack,bar,progressText,progressMeta,"Tahap 1/3 · Video",0,38,speed,videoProbe).then(bytes=>{
-        const track=bar.parentElement;track?.classList.add("is-indeterminate");
-        progressText.textContent="Tahap 1/3 · Video · 100% selesai";
-        progressMeta.textContent=measuredSizeNote+" Video selesai (38% dari total). Menunggu mesin MP4 siap sebelum mengambil audio…";
-        return bytes;
-      });
-      const [downloadedVideo,readyFfmpeg]=await Promise.all([videoTask,loadBrowserFfmpeg(progressText,progressMeta,bar,measuredSizeNote)]);
-      videoBytes=downloadedVideo;ffmpeg=readyFfmpeg;
-      const videoSize=videoBytes.byteLength,track=bar.parentElement;
-      progressMeta.textContent=measuredSizeNote+" Mesin MP4 disiapkan bersamaan dengan unduhan video agar waktu tunggu lebih singkat.";
-      await ffmpeg.writeFile(inputVideo,videoBytes);videoBytes=null;
+      const track=bar.parentElement;
+      const assertComponent=(bytes,item,label)=>{
+        if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
+        const ext=String(item.ext||"").toLowerCase();
+        if(!directMediaSignatureMatches(bytes?.subarray(0,256),ext)){
+          const error=new Error("Signature "+label+" tidak valid. Mesin MP4 tidak dimuat.");
+          error.code="MEDIA_VALIDATION_FAILED";
+          throw error;
+        }
+      };
+      // Keep the established transfer fallbacks when a Range probe gives no
+      // size, but do not run its duplicate probe before trying the actual file.
+      // Only valid source bytes can justify loading FFmpeg (large WASM assets).
+      progressText.textContent="Tahap 1/3 · Mengambil komponen video…";
+      videoBytes=await fetchYoutubeTrack(videoItem,info,maxTrack,bar,progressText,progressMeta,"Tahap 1/3 · Video",0,38,speed,videoProbe||{});
+      assertComponent(videoBytes,videoItem,"video");
+      const videoSize=videoBytes.byteLength;
       progressText.textContent="Tahap 2/3 · Mengambil komponen suara…";
-      progressMeta.textContent=measuredSizeNote+" Tahap video selesai 100%; sekarang mengunduh audio. Jangan tutup tab.";track?.classList.remove("is-indeterminate");
-      audioBytes=await fetchYoutubeTrack(audioItem,info,maxTrack,bar,progressText,progressMeta,"Tahap 2/3 · Audio",38,38,speed,audioProbe);
+      progressMeta.textContent=measuredSizeNote+" Video selesai; memeriksa file audio sumber.";
+      audioBytes=await fetchYoutubeTrack(audioItem,info,Math.min(maxTrack,maxCombined-videoSize),bar,progressText,progressMeta,"Tahap 2/3 · Audio",38,38,speed,audioProbe||{});
+      assertComponent(audioBytes,audioItem,"audio");
       const transferBytes=videoSize+audioBytes.byteLength,transferElapsed=Math.max(.25,(Date.now()-transferStartedAt)/1000),transferRate=transferBytes/transferElapsed;
-      if(videoSize+audioBytes.byteLength>maxCombined)throw new Error("Gabungan media "+formatDownloadSize(videoSize+audioBytes.byteLength)+" melewati batas aman memori HP. ARYANZZ mencoba kualitas lebih rendah.");
+      if(transferBytes>maxCombined)throw new Error("Gabungan media "+formatDownloadSize(transferBytes)+" melewati batas aman memori HP. Pilih kualitas lebih rendah.");
+      ffmpeg=await loadBrowserFfmpeg(progressText,progressMeta,bar,measuredSizeNote);
+      await ffmpeg.writeFile(inputVideo,videoBytes);videoBytes=null;
       await ffmpeg.writeFile(inputAudio,audioBytes);audioBytes=null;
       track?.classList.add("is-indeterminate");
       progressText.textContent="Tahap 3/3 · Menyatukan MP4…";
@@ -1133,7 +1144,6 @@
   async function waitForServiceWorkerController(timeoutMs=3500){
     if(navigator.serviceWorker?.controller)return true;
     if(!("serviceWorker" in navigator))return false;
-    try{await navigator.serviceWorker.ready;}catch{}
     if(navigator.serviceWorker.controller)return true;
     return new Promise(resolve=>{
       let settled=false;
@@ -3647,6 +3657,7 @@ function socialNetworkPlan(selected=0){
         actions.append(offlineSave);
       }
       const engineStatus=make("small","youtube-engine-status","");engineStatus.hidden=true;
+      const clearEngineStatus=()=>{engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";};
       box.append(progress, progressText, progressMeta, engineStatus, actions);
       if(showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
       if(isAudioOnlyCatalog){
@@ -3687,6 +3698,7 @@ function socialNetworkPlan(selected=0){
         box.dataset.downloadResultMode=mode.value;
         box.classList.remove("v851-download-complete");
         resetDownloadRate(progressMeta);
+        clearEngineStatus();
         delete progressText.dataset.downloadHandoff;
         delete progress.dataset.exactPreparation;
         progress.hidden=false;
@@ -3745,7 +3757,7 @@ function socialNetworkPlan(selected=0){
             (["FFMPEG_LOAD_FAILED","AUDIO_MP3_CONVERSION_FAILED"].includes(error?.code)||/FFmpeg|Encoder MP3/i.test(fullError));
           const deniedYoutubeAudio=isYouTube&&mode.value==="audio"&&!cancelled&&/HTTP 403|HTTP 404|HTTP 410|HTTP 429|stream tidak tersedia atau ditolak|provider menolak stream|expired|signature/i.test(fullError);
           const unavailableVideo=!cancelled&&mode.value==="video"&&error?.code==="VIDEO_SOURCE_UNAVAILABLE";
-          status(progressText,unavailableVideo?"File video belum tersedia dari sumber ini.":cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan. ARYANZZ sudah mencoba pembaruan sumber dengan kualitas yang sama.":deniedYoutubeAudio?"Audio sumber ditolak oleh provider. ARYANZZ sudah mencoba pembaruan sumber; tidak ada file MP3 yang dianggap selesai tanpa validasi.":fullError.slice(0,300),!cancelled);
+          status(progressText,unavailableVideo?"File video belum tersedia dari sumber ini.":cancelled?"Unduhan dibatalkan.":deniedYoutube?"MP4 "+(quality.value?quality.value+"p ":"")+"belum dapat disiapkan dari sumber yang tersedia.":deniedYoutubeAudio?"Audio sumber ditolak oleh provider. ARYANZZ sudah mencoba pembaruan sumber; tidak ada file MP3 yang dianggap selesai tanpa validasi.":fullError.slice(0,300),!cancelled);
           progressMeta.textContent=unavailableVideo?"":cancelled?"Proses dihentikan. Kamu bisa mulai lagi.":audioEncoderFailed
             ?(canSaveOriginalAudio?"Konversi tidak selesai. Pilih Audio asli untuk mengunduh format sumber tanpa mengubah bitrate.":"Konversi tidak selesai. Tidak ada file MP3 hasil yang dikirim.")
             :deniedYoutube?"Tidak ada MP4 valid pada kualitas ini. Pilih kualitas lain yang benar-benar terdeteksi atau gunakan pemutar resmi.":deniedYoutubeAudio?"Tidak ada file audio valid. Coba lagi nanti atau gunakan pemutar resmi YouTube.":(mode.value==="audio"?"Belum ada file audio hasil. Periksa apakah sumber menyediakan file; bitrate lain tidak membuka akses sumber.":"Tidak ada file siap. Coba kualitas lain.");
@@ -3778,6 +3790,7 @@ function socialNetworkPlan(selected=0){
             actions.after(help);
           }
         } finally {
+          clearEngineStatus();
           if(activeDownloadController===runController)activeDownloadController=null;
           activeDownloadFfmpeg=null;publishDownloadState();cancel.hidden=true;cancel.disabled=false;cancel.textContent="Batalkan";
         }
