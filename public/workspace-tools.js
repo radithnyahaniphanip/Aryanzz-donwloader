@@ -1420,7 +1420,7 @@ if(directoryHeading){
  studioButton.setAttribute("aria-controls","aryToolCatalog");
  effectsButton.setAttribute("aria-controls","aryaEffectsControl");
  effectsButton.setAttribute("aria-expanded","false");
- const shiro=el("a","ary-shiro-jump","✦ Shiro");shiro.href="/shiro";shiro.setAttribute("aria-label","Buka halaman Shiro Aryanzz");
+ const shiro=el("a","ary-shiro-jump","✦ Shiro");shiro.href="https://shiro-aryanzz.aryanz.workers.dev/";shiro.setAttribute("aria-label","Buka halaman Shiro Aryanzz");
  const homeLink=el("a","ary-workspace-home","← Beranda");homeLink.href="/";
  switcher.append(homeLink,catalogButton,studioButton,effectsButton,shiro);
  directoryHeading.after(switcher);

@@ -17,6 +17,8 @@ try{
   p.on("pageerror",e=>pageErrors.push(e.message));
   await p.route("**/*",async r=>{
    const u=new URL(r.request().url()),name=u.pathname;
+   if(u.origin==="https://shiro-aryanzz.aryanz.workers.dev"&&u.pathname==="/"&&r.request().resourceType()==="document")
+    return r.fulfill({body:readFileSync(new URL("../shiro-standalone/index.html",import.meta.url)),contentType:"text/html"});
    if(u.host!=="127.0.0.1:7998")return r.abort();
    if(r.request().method()==="POST")posts.push(name);
    if(r.request().resourceType()==="document"){
@@ -36,7 +38,9 @@ try{
   const origin="http://127.0.0.1:7998";
   await p.goto(origin+"/");
   await p.getByRole("link",{name:/Shiro Aryanzz/}).first().click();
-  await p.waitForURL(origin+"/shiro");
+  await p.waitForURL("https://shiro-aryanzz.aryanz.workers.dev/");
+  await p.getByRole("heading",{name:"Mau mulai dari mana?",exact:true}).waitFor();
+  await p.goto(origin+"/shiro"); // Existing bookmarked internal route stays usable.
   const prompt=p.getByRole("textbox",{name:/Tulis pesan; Enter/});
   await prompt.waitFor({state:"visible"});
   await p.getByText("Mau mulai dari mana?",{exact:true}).waitFor();
@@ -69,6 +73,7 @@ try{
   await p.waitForURL(origin+"/katalog-alat");
   const gallery=p.locator(".ary-catalog-results"),work=p.locator("#aryDirectoryWork");
   assert.equal(await gallery.isVisible(),true);assert.equal(await p.locator("#aiStudio").isVisible(),false);
+  assert.equal(await p.getByRole("link",{name:"Buka halaman Shiro Aryanzz"}).getAttribute("href"),"https://shiro-aryanzz.aryanz.workers.dev/");
   await p.getByRole("button",{name:"Proses di Aryanzz: Ubah ukuran gambar",exact:true}).click();
   await p.waitForURL(origin+"/ruang-alat/ubah-ukuran");
   assert.equal(await gallery.isVisible(),false);assert.equal(await work.isVisible(),true);

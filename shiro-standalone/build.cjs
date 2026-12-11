@@ -1,0 +1,4 @@
+const fs=require("node:fs");
+const s=p=>fs.readFileSync(p,"utf8");
+const assets="const PAGE="+JSON.stringify(s("index.html"))+",CSS="+JSON.stringify(s("shiro.css"))+",JS="+JSON.stringify(s("shiro.js"))+";\n";
+fs.writeFileSync("worker.mjs",assets+s("checks.mjs").replace("export async function","async function")+"\n"+s("runtime.mjs"));

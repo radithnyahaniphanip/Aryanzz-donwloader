@@ -92,7 +92,7 @@ document.addEventListener("click",event=>{
  if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
  const target=event.target instanceof Element?event.target.closest(".ary-shiro-back,.ary-shiro-jump,.ary-shiro-home-link,.ary-workspace-home"):null;
  const href=target?.getAttribute("href");
- if(!["/shiro","/katalog-alat","/"].includes(href))return;
+ if(!["/shiro","/katalog-alat","/","https://shiro-aryanzz.aryanz.workers.dev/"].includes(href))return;
  event.preventDefault();
  location.assign(href);
 },true);
@@ -113,7 +113,7 @@ document.addEventListener("click",event=>{
  const panelButton=event.target.closest("[data-panel]");
  if(panelButton){
   if(event.isTrusted&&panelButton.dataset.panel==="aiStudio"&&location.pathname.replace(/\/$/,"")!=="/shiro"){
-   location.assign("/shiro");return;
+   location.assign("https://shiro-aryanzz.aryanz.workers.dev/");return;
   }
   showPanel(panelButton.dataset.panel);
  }

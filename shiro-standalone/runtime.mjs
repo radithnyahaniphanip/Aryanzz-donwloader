@@ -1,0 +1,35 @@
+const shared={"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer","Permissions-Policy":"camera=(), microphone=(), geolocation=()","Content-Security-Policy":"default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"};
+const cacheTime=90;
+const served=new Map([
+ ["/",[PAGE,"text/html; charset=utf-8"]],["/shiro.css",[CSS,"text/css; charset=utf-8"]],["/shiro.js",[JS,"text/javascript; charset=utf-8"]]
+]);
+function json(data,status=200,headers={}){return Response.json(data,{status,headers:{...shared,"Cache-Control":"no-store",...headers}});}
+export default {async fetch(request,env,ctx){
+ const url=new URL(request.url),path=url.pathname;
+ if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:false,check:["github","cloudflare"],release:"alpha-5"});
+ const task=path==="/api/check/github"?"github":path==="/api/check/cloudflare"?"cloudflare":null;
+ if(task){
+  if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"POST"});
+  if(request.headers.get("Origin")!==url.origin||request.headers.get("Sec-Fetch-Site")==="cross-site")return json({ok:false,summary:"Buka Shiro untuk memulai pemeriksaan."},403);
+  if(url.search||request.headers.has("Content-Type")||Number(request.headers.get("Content-Length"))>0)return json({ok:false,summary:"Pemeriksaan ini tidak menerima URL, file, atau isi tambahan."},400);
+  if(env.SHIRO_CHECK_LIMITER&&!(await env.SHIRO_CHECK_LIMITER.limit({key:request.headers.get("CF-Connecting-IP")||"unknown"})).success)return json({ok:false,summary:"Terlalu banyak permintaan. Coba lagi sebentar."},429,{"Retry-After":"60"});
+  const key=new Request(url.origin+"/_internal/public-check-v1/"+task);
+  const store=globalThis.caches?.default;
+  const cached=store?await store.match(key).catch(()=>null):null;
+  if(cached){const data=await cached.json();return json({...data,cached:true});}
+  try{
+   const fetcher=task==="cloudflare"&&env.ARYANZZ_DOWNLOADER?((target,init)=>env.ARYANZZ_DOWNLOADER.fetch(new Request(target,init))):((target,init)=>fetch(target,init));
+   const data=await checkShiroTask(task,fetcher);
+   if(store)ctx.waitUntil(store.put(key,json(data,200,{"Cache-Control":"public, max-age="+cacheTime})).catch(()=>{}));
+   return json(data);
+  }catch(error){
+   console.warn("shiro_source_check",task,error?.name,String(error?.message).replace(/https?:\/\/[^ ]+/g,"[source]").slice(0,180));
+   const msg=typeof error?.message==="string"&&/^(?:Sumber |Respons |Identitas build |Hasil GitHub )/.test(error.message)?error.message:"Tidak dapat memastikan respons dari sumber.";
+   return json({ok:false,summary:msg,observedAt:new Date().toISOString()},502);
+  }
+ }
+ const file=served.get(path);
+ if(!file)return new Response("Halaman tidak ditemukan.",{status:404,headers:shared});
+ if(request.method!=="GET"&&request.method!=="HEAD")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"GET, HEAD"});
+ return new Response(request.method==="HEAD"?null:file[0],{headers:{...shared,"Content-Type":file[1],"Cache-Control":path==="/"?"no-store":"public, max-age=120"}});
+}};
