@@ -87,6 +87,15 @@ document.addEventListener("click",event=>{
 document.addEventListener("animationend",event=>{
  if(event.animationName==="aryTapPulse")event.target.classList.remove("ary-click-fx");
 },true);
+// Navigate explicitly before legacy link handlers can cancel the default action.
+document.addEventListener("click",event=>{
+ if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+ const target=event.target instanceof Element?event.target.closest(".ary-shiro-back,.ary-shiro-jump,.ary-shiro-home-link,.ary-workspace-home"):null;
+ const href=target?.getAttribute("href");
+ if(!["/shiro","/katalog-alat","/"].includes(href))return;
+ event.preventDefault();
+ location.assign(href);
+},true);
 document.addEventListener("click",event=>{
  const navButton=event.target.closest("[data-nav]");
  if(navButton&&nav.contains(navButton)){
