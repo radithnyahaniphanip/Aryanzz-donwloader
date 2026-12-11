@@ -260,3 +260,16 @@ try{
  assert.equal(claudeRequests,1);
 }finally{globalThis.fetch=savedFetch;}
 console.log("Claude: disabled by default; owner-only; text-only; no retry, no tools, hard daily gate before upstream.");
+const oneTime="a".repeat(64);let consume=0;
+const claimEnv={...claudeEnv,SHIRO_TASK_DB:{prepare(){return {bind(){return {first:async()=>consume++===0?{digest:"test"}:null};}};}}};
+const claim=(origin=base)=>req(new Request(base+"/api/claude/claim",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({token:oneTime})}),claimEnv);
+assert.equal((await claim("https://wrong.example")).status,403);
+assert.equal(consume,0);
+const enrolled=await claim();assert.equal(enrolled.status,200);
+const sessionCookie=enrolled.headers.getSetCookie()[0];assert.match(sessionCookie,/^__Host-shiro-claude=.+HttpOnly; Secure; SameSite=Strict$/);
+assert.equal((await claim()).status,401);
+const statusWithCookie=await req(new Request(base+"/api/status",{headers:{Cookie:sessionCookie.split(";")[0]}}),claimEnv);
+assert.equal((await statusWithCookie.json()).claudeSession,true);
+const forgedClaude=await req(new Request(base+"/api/status",{headers:{Cookie:sessionCookie.split(";")[0]+"x"}}),claimEnv);
+assert.equal((await forgedClaude.json()).claudeSession,false);
+console.log("Claude enrollment: consume exactly once, signed host-only session and tamper denial.");

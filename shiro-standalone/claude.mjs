@@ -31,12 +31,32 @@ function claudeMessage(input){
  if(new TextEncoder().encode(turns.map(t=>t.content).join("\n")).length>4200)return null;
  return {message,turns};
 }
+const claudeCookie="__Host-shiro-claude",claudeAge=604800;
+const claudeCookieEnv=env=>({SHIRO_TASK_SESSION_KEY:env.SHIRO_CLAUDE_ACCESS});
+async function hasClaudeSession(request,env){
+ return !!(claudeReady(env)&&await openCookie(claudeCookieEnv(env),"claude-owner-v1",oCookie(request,claudeCookie),claudeAge));
+}
+async function claimClaude(request,env,url){
+ if(request.method!=="POST")return json({ok:false},405,{Allow:"POST"});
+ if(url.origin!==GOOGLE_ORIGIN||request.headers.get("Origin")!==url.origin||request.headers.get("Sec-Fetch-Site")==="cross-site"||url.search)return json({ok:false},403);
+ if(!claudeReady(env))return json({ok:false,summary:"Mode Claude belum aktif."},503);
+ const x=await shortJson(request,512),token=x?.token;
+ if(typeof token!=="string"||!/^([a-f0-9]{64})$/.test(token))return json({ok:false,summary:"Tautan akses tidak valid."},400);
+ if(!(await env.SHIRO_CHECK_LIMITER.limit({key:"claude-claim:"+(request.headers.get("CF-Connecting-IP")||"unknown")})).success)return json({ok:false,summary:"Terlalu banyak percobaan."},429);
+ const now=Math.floor(Date.now()/1000);
+ const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+ const digest=[...new Uint8Array(bytes)].map(v=>v.toString(16).padStart(2,"0")).join("");
+ const cookie=await signedCookie(claudeCookieEnv(env),"claude-owner-v1",{exp:now+claudeAge,nonce:crypto.randomUUID()});
+ const used=await env.SHIRO_TASK_DB.prepare("DELETE FROM shiro_claude_claim WHERE digest = ? AND expires_at > ? RETURNING digest").bind(digest,now).first();
+ if(!used)return json({ok:false,summary:"Tautan sudah dipakai atau kedaluwarsa."},401);
+ return json({ok:true},200,{"Set-Cookie":writeOCookie(claudeCookie,cookie,claudeAge,"Strict")});
+}
 async function serveClaude(request,env,url,fetcher=(u,o)=>fetch(u,o)){
  if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{Allow:"POST"});
- if(request.headers.get("Origin")!==url.origin||request.headers.get("Sec-Fetch-Site")==="cross-site"||url.search)return json({ok:false,summary:"Buka Shiro untuk menggunakan mode Claude."},403);
+ if(url.origin!==GOOGLE_ORIGIN||request.headers.get("Origin")!==url.origin||request.headers.get("Sec-Fetch-Site")==="cross-site"||url.search)return json({ok:false,summary:"Buka Shiro untuk menggunakan mode Claude."},403);
  if(!claudeReady(env))return json({ok:false,summary:"Mode Claude belum aktif. Obrolan Shiro biasa tetap bisa dipakai."},503);
  if(!(await env.SHIRO_CHECK_LIMITER.limit({key:"claude:"+(request.headers.get("CF-Connecting-IP")||"unknown")})).success)return json({ok:false,summary:"Terlalu banyak permintaan. Coba lagi nanti."},429);
- if(!await claudeOwner(request.headers.get("X-Shiro-Claude-Access"),env.SHIRO_CLAUDE_ACCESS))return json({ok:false,summary:"Kode akses mode Claude tidak cocok."},401);
+ if(!await hasClaudeSession(request,env)&&!await claudeOwner(request.headers.get("X-Shiro-Claude-Access"),env.SHIRO_CLAUDE_ACCESS))return json({ok:false,summary:"Kode akses mode Claude tidak cocok."},401);
  const input=claudeMessage(await shortJson(request,9500));
  if(!input)return json({ok:false,summary:"Mode Claude sementara hanya menerima teks singkat."},400);
  if(input.turns.some(t=>t.role==="user"&&(privateRequest(t.content,claudeModelID)||/sk-ant-[\w-]{12,}|gh[pousr]_[\w-]{18,}|-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(t.content))))return json({ok:false,summary:"Hapus rahasia atau permintaan tentang konfigurasi internal sebelum mengirim."},422);
