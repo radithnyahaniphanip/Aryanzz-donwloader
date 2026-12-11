@@ -11,7 +11,8 @@ function rememberJob(id){try{localStorage.setItem(knownJobKey,JSON.stringify([..
 let mode="chat", busy=false, chatActive=null, jobsActive=false;
 const visibleTasks=new Map(),polling=new Set();
 const convo=[];
-let attached=null,accountStatus=null;
+let accountStatus=null;
+const attachedCount=()=>window.ShiroAttachments?.count()||0;
 const archiveKey="shiro-local-threads-v1", prefKey="shiro-local-save-v1";
 const activeThread={chat:null,tasks:null};
 const activePairs={chat:[],tasks:[]};
@@ -83,7 +84,7 @@ $("#history-clear-form").addEventListener("submit",e=>{
  catch{$("#history-empty").textContent="Belum bisa menghapus riwayat.";}
 });
 
-function chatCaption(){return chatActive===null?"Memeriksa kesiapan obrolan…":chatActive?"Uji AI terbatas. Pesan dikirim ke Cloudflare.":"Model obrolan belum tersedia. Tugas bisa dipakai.";}
+function chatCaption(){return chatActive===null?"Memeriksa kesiapan obrolan…":chatActive?"Pesan dan lampiran dikirim setelah kamu menekan Kirim.":"Model obrolan belum tersedia. Tugas bisa dipakai.";}
 function syncView(){
  let present=false;
  for(const el of feed.children){el.hidden=el.dataset.view!==mode;if(!el.hidden)present=true;}
@@ -225,46 +226,8 @@ $("#sign-out").addEventListener("click",async()=>{
  }catch{p.textContent="Belum berhasil keluar. Coba lagi.";}
 });
 $("#plus").addEventListener("click",()=>{if(!busy&&!attachmentDialog.open)attachmentDialog.showModal();});
-$("#pick-file").addEventListener("click",()=>$("#file-picker").click());
-function setAttachment(next){
- attached=next;$("#attachment-chip").hidden=!attached;$("#attachment-name").textContent=attached?.name||"";
-}
-$("#remove-attachment").addEventListener("click",()=>setAttachment(null));
-async function stageImage(file){
- if(file.size>5*1024*1024)throw Error("Foto maksimal 5 MB.");
- const url=URL.createObjectURL(file);
- try{
-  const im=new Image();im.src=url;await im.decode();
-  const w=im.naturalWidth,h=im.naturalHeight;
-  if(!w||!h||w*h>24000000)throw Error("Dimensi foto terlalu besar.");
-  const r=Math.min(1,880/Math.max(w,h)),c=document.createElement("canvas");
-  c.width=Math.max(1,Math.round(w*r));c.height=Math.max(1,Math.round(h*r));
-  const context=c.getContext("2d");if(!context)throw Error("Foto belum bisa diproses.");
-  context.fillStyle="white";context.fillRect(0,0,c.width,c.height);context.drawImage(im,0,0,c.width,c.height);
-  for(const quality of [.82,.7,.54]){
-   const image=c.toDataURL("image/jpeg",quality);
-   if(image.startsWith("data:image/jpeg;base64,")&&image.length<=268000)return image;
-  }
-  throw Error("Foto masih terlalu besar untuk dianalisis.");
- }finally{URL.revokeObjectURL(url);}
-}
-$("#file-picker").addEventListener("change",async event=>{
- const input=event.currentTarget,file=input.files?.[0],error=$("#attachment-error");input.value="";if(!file)return;
- try{
-  const name=file.name.slice(0,120);
-  if(/\.(?:jpe?g|png|webp)$/i.test(file.name)&&(!file.type||/^image\/(jpeg|png|webp)$/.test(file.type))){
-   setAttachment({name,image:await stageImage(file)});
-  }else{
-   if(file.size>3600||!/[.](?:txt|md|csv|json|js|html|css|py|log)$/i.test(file.name))throw Error("Pilih foto JPG, PNG, WebP atau file teks hingga 3.600 byte.");
-   const text=await file.text();
-   if(!text.trim()||/[\u0000-\u0008\u000e-\u001f]/.test(text))throw Error("File ini tidak berisi teks yang bisa dibaca.");
-   setAttachment({name,text});
-  }
-  error.hidden=true;attachmentDialog.close();prompt.focus();
- }catch(e){error.textContent=e.message||"Lampiran belum bisa diproses.";error.hidden=false;}
-});
 $("#new").addEventListener("click",()=>{
- resetDraft(mode);syncView();prompt.value="";setAttachment(null);window.ShiroAvatar?.stop();avatar("idle");
+ resetDraft(mode);syncView();prompt.value="";window.ShiroAttachments?.clear();window.ShiroAvatar?.stop();avatar("idle");
  try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
  setMode(mode);
 });
@@ -287,16 +250,23 @@ function modelHistory(extra){
 async function talk(value){
  if(busy)return;
  if(!chatActive){line("assistant","Model belum bisa menjawab saat ini. Coba lagi sebentar.");avatar("error",3000);return;}
- const payloadAttachment=attached;
- const history=modelHistory(payloadAttachment?.text||"");
+ const selected=window.ShiroAttachments?.names()||[];
+ let prepared={};
+ const draft=prompt.value;
  busy=true;$("#send").disabled=$("#new").disabled=true;
 
- prompt.value="";line("user",value+(payloadAttachment?"\nLampiran: "+payloadAttachment.name:""));
- const pending=line("assistant","Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
+ prompt.value="";line("user",value+(selected.length?"\n"+selected.length+" lampiran":""));
+ const pending=line("assistant",selected.length?"Sedang menyiapkan lampiran…":"Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
  status.textContent="Menunggu model Cloudflare…";
  window.ShiroAvatar?.stop();avatar("working");
  try{
-  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:payloadAttachment?.text,image:payloadAttachment?.image,mode}),signal:AbortSignal.timeout(33000)});
+  if(selected.length){
+   try{prepared=await window.ShiroAttachments.prepare();}
+   catch(e){paintReply(pending.querySelector(".reply-body"),e?.message||"Lampiran belum bisa disiapkan.");prompt.value=draft;avatar("error",3000);return;}
+   paintReply(pending.querySelector(".reply-body"),"Sedang membaca lampiran…");
+  }
+  const history=modelHistory(prepared.attachment||"");
+  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:prepared.attachment,image:prepared.image,videoSamples:prepared.hasVideo||false,mode}),signal:AbortSignal.timeout(55000)});
   const x=await r.json();
   if(!r.ok||x.ok!==true||typeof x.answer!=="string"||!x.answer.trim()){
    paintReply(pending.querySelector(".reply-body"),typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.");
@@ -305,7 +275,7 @@ async function talk(value){
    paintReply(pending.querySelector(".reply-body"),x.answer);avatar("success",3200);
    if(x.truncated){const note=node("p","Jawaban ini belum lengkap. Minta Shiro melanjutkan.");note.className="reply-notice";pending.append(note);}
    appendReplyActions(pending,x.truncated?"":value,x.answer);
-   setAttachment(null);
+   window.ShiroAttachments?.clear();
    saveTurn(mode,value,x.answer);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
    if(convo.length>12)convo.splice(0,convo.length-12);
@@ -346,10 +316,11 @@ fetch("/api/status",{cache:"no-store"}).then(r=>r.json()).then(x=>{chatActive=x.
  if(mode==="chat"&&!busy)status.textContent=chatCaption();}).catch(()=>{chatActive=false;if(mode==="chat"&&!busy)status.textContent=chatCaption();});
 $("#compose").addEventListener("submit",e=>{
  e.preventDefault();
- const text=prompt.value.trim();if(!text||busy)return;
+ if(busy)return;
+ const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
  const value=text.toLowerCase();
- if(!attached&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:(?:status|workflow) )?github[.!]?$/.test(value)){run("github");return;}
- if(!attached&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
+ if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:(?:status|workflow) )?github[.!]?$/.test(value)){run("github");return;}
+ if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
  void talk(text);
 });
 try{
