@@ -378,6 +378,10 @@ $("#compose").addEventListener("submit",e=>{
  if(busy)return;
  const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
  const value=text.toLowerCase();
+ if(!attachedCount()&&!convo.some(turn=>turn.view===mode)){
+  const obby=localShiroObby(text);
+  if(obby){line("user",text);prompt.value="";const reply=line("assistant",obby);appendReplyActions(reply,text,obby,true);saveTurn(mode,text,obby,[]);convo.push({role:"user",content:text,view:mode},{role:"assistant",content:obby.slice(0,1600),view:mode});return;}
+ }
  if(!attachedCount()&&musicRequest(text)){runMusic(text);return;}
  if(!attachedCount()&&mp4Followup(text)){void runAnimation(text,{followup:true,exportNow:true});return;}
  if(animationMode||(!attachedCount()&&animationRequest(text)&&!(/\b(?:kode|script|source code)\b/i.test(text)&&!window.ShiroAnimation?.parse(text)?.ok))){void runAnimation(text,{exportNow:/\bmp4\b/i.test(text)});return;}
