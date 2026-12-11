@@ -748,3 +748,75 @@
 #toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card[data-catalog-ready="true"] .ary-catalog-actions>button::after{
  text-indent:0;
 }
+
+
+/* ARYANZZ miniature art direction: handcrafted digital materials, not photos. */
+#toolsArea #allTools .ary-tool-cover[data-cover-material]{
+ isolation:isolate;
+ background:
+  radial-gradient(ellipse at 30% 14%,color-mix(in srgb,var(--cover-ink) 21%,transparent),transparent 58%),
+  radial-gradient(ellipse at 74% 80%,var(--cover-a),transparent 72%),
+  linear-gradient(145deg,var(--cover-a),var(--cover-b) 72%,#0b101b);
+}
+#toolsArea #allTools .ary-tool-cover[data-cover-material] .ary-cover-material{
+ background-image:var(--ary-material-pattern),radial-gradient(ellipse at 50% 0%,#fff2,transparent 66%);
+ background-size:var(--ary-material-size),100% 100%;
+ opacity:.65;
+}
+#allTools .ary-tool-cover[data-cover-material="paper"]{
+ --ary-material-pattern:radial-gradient(ellipse,#f5e9d25c .45px,transparent .8px);
+ --ary-material-size:4px 5px;
+}
+#allTools .ary-tool-cover[data-cover-material="mesh"]{
+ --ary-material-pattern:radial-gradient(circle,#030914a6 1px,#c7daea38 1.4px,transparent 1.9px);
+ --ary-material-size:6px 6px;
+}
+#allTools .ary-tool-cover[data-cover-material="screen"]{
+ --ary-material-pattern:repeating-linear-gradient(0deg,#e0edff13 0 1px,transparent 1px 5px);
+ --ary-material-size:100% 100%;
+}
+#allTools .ary-tool-cover[data-cover-material="grid"]{
+ --ary-material-pattern:linear-gradient(0deg,#cfebff1d 1px,transparent 1px),linear-gradient(90deg,#cfebff1d 1px,transparent 1px);
+ --ary-material-size:14px 14px;
+}
+#allTools .ary-tool-cover[data-cover-material="plastic"]{
+ --ary-material-pattern:repeating-linear-gradient(130deg,#dce6ff14 0 1px,transparent 1px 8px);
+ --ary-material-size:100% 100%;
+}
+#toolsArea #allTools .ary-tool-cover .ary-cover-stage{
+ opacity:.86;
+}
+#toolsArea #allTools .ary-tool-cover .ary-cover-support{
+ opacity:.94;
+}
+#toolsArea #allTools .ary-tool-cover .ary-cover-subject{
+ filter:drop-shadow(0 4px 1px #060b1699);
+}
+#toolsArea #allTools .ary-tool-cover .ary-cover-detail{
+ filter:drop-shadow(0 1px 0 #10192d);
+}
+/* Touch focus must not leave several orange selections; keyboard focus is
+   intentionally distinct from the one currently open tool. */
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile:not([data-catalog-selected="true"]):focus-within:not(:has(:focus-visible)){
+ outline:none!important;
+ border-color:color-mix(in srgb,var(--cover-ink,#9cb8d6) 24%,transparent)!important;
+ box-shadow:none!important;
+}
+#toolsArea #allTools[data-arya-directory] #aryToolCatalog .ary-catalog-card.ary-cover-tile:not([data-catalog-selected="true"]):has(:focus-visible){
+ outline:2px solid #9ecbff!important;
+ outline-offset:2px;
+ border-color:#9ecbff!important;
+}
+@media(prefers-reduced-motion:no-preference){
+ html[data-arya-effects="full"] body[data-motion="on"] #allTools .ary-tool-cover[data-cover-motion="once"] .ary-cover-support{
+  transform-box:fill-box;transform-origin:center;
+  animation:aryaSupportLift 640ms cubic-bezier(.22,.66,.25,1) 1 both;
+ }
+}
+@keyframes aryaSupportLift{
+ 0%,100%{transform:none;opacity:.94}
+ 42%{transform:translateY(-3px) scale(1.035);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+ #allTools .ary-tool-cover .ary-cover-support{animation:none!important}
+}
