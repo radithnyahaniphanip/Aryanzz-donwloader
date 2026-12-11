@@ -621,7 +621,7 @@ const cardDetails=Object.freeze({
  "analisis-soal":["Pilihan ganda","Periksa sebaran jawaban siswa."],
  "rekap-kehadiran":["Kelas","Ringkas kehadiran siswa."],
  "papan-skor":["2–8 tim","Ubah dan urungkan skor."],
- "cover-makalah":["A4 · PDF","Buat sampul makalah dengan logo opsional, lalu unduh PDF."],
+ "cover-makalah":["A4 · PDF","Buat sampul A4 dengan logo sekolah opsional."],
  "rubrik":["4 tingkat · CSV","Susun kriteria dan bobot, lalu unduh tabel penilaian."],
  "qr-code":["QR","Buat QR dari teks atau tautan."],
  "terbilang":["Angka","Eja angka dalam bahasa Indonesia."],
