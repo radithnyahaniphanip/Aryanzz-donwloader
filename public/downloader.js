@@ -2286,6 +2286,40 @@ function socialNetworkPlan(selected=0){
     return {...data,videoId:data.videoId||match};
   }
   // YouTube MP4 is offered only from verified provider streams; no separate server-side MP4 panel is exposed.
+  async function verifyTikTokDownloads(formats){
+    const seen=new Set(), groups=new Map();
+    for(const item of formats){
+      if(!["video","audio"].includes(item?.mode)||!item.downloadUrl)continue;
+      const target=safeUrl(item.downloadUrl);
+      if(!target||target.origin!==location.origin||target.pathname!=="/api/social-file"||target.username||target.password)continue;
+      target.searchParams.delete("preview");target.searchParams.delete("expected");
+      target.searchParams.set("probe","1");
+      const identity=target.searchParams.get("url")||target.href;
+      const seenKey=item.mode+"|"+identity;
+      if(seen.has(seenKey))continue;
+      seen.add(seenKey);
+      const group=item.mode==="audio"?"audio":"video:"+String(Number(item.height)||0);
+      if(!groups.has(group))groups.set(group,[]);
+      groups.get(group).push({item,target});
+    }
+    // One candidate per source quality (and one audio) first. Duplicates must
+    // not starve the other qualities or multiply requests for the same URL.
+    const buckets=[...groups.values()], queue=[];
+    for(let index=0;queue.length<6&&buckets.some(bucket=>bucket[index]);index++){
+      for(const bucket of buckets){if(bucket[index]&&queue.length<6)queue.push(bucket[index]);}
+    }
+    const checked=await Promise.all(queue.map(async ({item,target})=>{
+      try{
+        const response=await fetch(target.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(6500)});
+        const proof=await response.json().catch(()=>null);
+        if(!response.ok||proof?.valid!==true||proof.signature!=="valid"||
+           !String(proof.mimeType||"").startsWith(item.mode+"/"))return null;
+        return {...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext};
+      }catch{return null;}
+    }));
+    return checked.filter(Boolean);
+  }
+
   async function checkLink(url, button, options={}) {
     const fast=options.deep!==true;
     stopYouTubeLiveMonitor();
@@ -2539,6 +2573,18 @@ function socialNetworkPlan(selected=0){
           if(!info.error)info.error="Pemeriksaan cepat dan lengkap belum mendapatkan stream publik. "+String(error?.message||error).slice(0,140);
         }
         if(runId!==analysisRunId)return;
+      }
+      const checkedTikTokPage=isTikTokPlatform?safeUrl(info.canonicalUrl||url.href):null;
+      const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
+        ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
+        ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&
+        Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="video"||item?.mode==="audio")){
+        intro.textContent="Memeriksa file TikTok…";
+        const formats=await verifyTikTokDownloads(info.formats);
+        if(runId!==analysisRunId)return;
+        const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
+        info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
       }
       const hasVideoFormat=(info.formats||[]).some(item=>item?.mode==="video"||item?.type==="video"||/^video\//i.test(String(item?.mimeType||item?.mime_type||""))||["mp4","m4v","webm","mov","avi","3gp"].includes(String(item?.ext||"").toLowerCase()));
       // Threads posts may contain a video and a photo carousel in the same post.
@@ -2891,7 +2937,7 @@ function socialNetworkPlan(selected=0){
         wrap.style.setProperty("--ary-tiktok-width",Math.max(1,Math.min(420,window.innerWidth-48,window.innerHeight*.74*embedRatio))+"px");
         frame.allowFullscreen=true;
         frame.style.cssText="display:block;width:100%;height:100%;min-height:0;margin:0 auto;border:0;border-radius:14px;background:#000;aspect-ratio:"+embedAspect;
-        const status=make("small","muted","Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
+        const status=make("small","muted",info.downloadProbeChecked?"Pratinjau resmi TikTok.":"Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
         const onPlayerMessage=event=>{
           if(event.origin!=="https://www.tiktok.com"||event.source!==frame.contentWindow)return;
           const message=event.data;
@@ -2908,7 +2954,7 @@ function socialNetworkPlan(selected=0){
         };
         window.addEventListener("message",onPlayerMessage);
         wrap.append(frame);
-        const note=make("p","ary-player-note",photoEmbed?"Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
+        const note=make("p","ary-player-note",photoEmbed?"Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.":info.downloadProbeChecked?"File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
         const source=make("a","tag",photoEmbed?"Buka postingan di TikTok ↗":"Buka video di TikTok ↗");
         source.href=photoEmbed?photoSource:"https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
         source.target="_blank";source.rel="noopener noreferrer";
@@ -3137,7 +3183,7 @@ function socialNetworkPlan(selected=0){
             muteToggle.setAttribute("aria-label",preview.muted||preview.volume===0?"Aktifkan suara":"Bisukan video");
           };
           playToggle.addEventListener("click",()=>{
-            if(preview.paused)preview.play().catch(()=>{previewStatus.textContent="Browser belum dapat memutar stream ini.";previewStatus.className="warning";});
+            if(preview.paused)preview.play().catch(()=>{if(!isCurrentPreview())return;previewStatus.textContent="Browser belum dapat memutar stream ini.";previewStatus.className="warning";});
             else preview.pause();
           });
           seek.addEventListener("input",()=>{
@@ -3153,7 +3199,8 @@ function socialNetworkPlan(selected=0){
           });
           previewWrap.addEventListener("contextmenu",event=>event.preventDefault());
           ["loadedmetadata","durationchange","timeupdate","play","pause","ended","volumechange"].forEach(name=>preview.addEventListener(name,updatePlayerControls));
-          let previewCandidateIndex=0,previewDirectFallbackTried=false,previewWatchdog=null,previewDeepRetryTriggered=false,bufferRecoveryTimer=null;
+          let previewCandidateIndex=0,previewDirectFallbackTried=false,previewWatchdog=null,previewDeepRetryTriggered=false,bufferRecoveryTimer=null,previewReplaced=false;
+          const isCurrentPreview=()=>!previewReplaced&&runId===analysisRunId;
           const clearPreviewWatchdog=()=>{
             if(previewWatchdog){clearTimeout(previewWatchdog);previewWatchdog=null;}
             if(bufferRecoveryTimer){clearTimeout(bufferRecoveryTimer);bufferRecoveryTimer=null;}
@@ -3166,7 +3213,18 @@ function socialNetworkPlan(selected=0){
             source.searchParams.set("preview","1");
             return source;
           };
+          const detachNativePreview=()=>{
+            previewReplaced=true;
+            clearPreviewWatchdog();
+            window.removeEventListener("resize",applyIntrinsicRatio);
+            // load() can dispatch more events after the replacement. All native
+            // status handlers are guarded so those events cannot touch it.
+            preview.pause();
+            preview.removeAttribute("src");
+            preview.load();
+          };
           const showTikTokOfficialPlayer=()=>{
+            if(!isCurrentPreview()||!isTikTokPlatform)return false;
             let embedUrl=String(info.embedUrl||"");
             if(!embedUrl){
               let canonical=null;try{canonical=safeUrl(info.canonicalUrl||url.href)}catch{}
@@ -3193,6 +3251,10 @@ function socialNetworkPlan(selected=0){
             frame.allowFullscreen=true;
             frame.style.cssText="display:block;width:100%;height:100%;min-height:0;margin:0 auto;border:0;border-radius:14px;background:#000;aspect-ratio:"+embedAspect;
             const onPlayerMessage=event=>{
+              if(runId!==analysisRunId||!frame.isConnected){
+                window.removeEventListener("message",onPlayerMessage);
+                return;
+              }
               if(event.origin!=="https://www.tiktok.com"||event.source!==frame.contentWindow)return;
               const message=event.data;
               if(!message||message["x-tiktok-player"]!==true)return;
@@ -3205,13 +3267,16 @@ function socialNetworkPlan(selected=0){
                 }
               }
             };
+            detachNativePreview();
             window.addEventListener("message",onPlayerMessage);
             previewWrap.replaceChildren(frame);
-            previewStatus.textContent="Pratinjau memakai pemutar resmi TikTok. Ketersediaan file MP4 diperiksa terpisah saat kamu memilih Unduh.";
+            previewStatus.textContent="Pratinjau TikTok · file unduhan diperiksa terpisah.";
             previewStatus.className="ary-player-status";
             return true;
           };
           const showUnavailablePreview=()=>{
+            if(!isCurrentPreview())return;
+            detachNativePreview();
             if(fast&&!previewDeepRetryTriggered&&runId===analysisRunId){
               previewDeepRetryTriggered=true;
               previewStatus.textContent="Pratinjau jalur cepat belum berhasil. Mencoba pemeriksaan lengkap otomatis…";
@@ -3225,20 +3290,14 @@ function socialNetworkPlan(selected=0){
             previewStatus.className="warning";
           };
           const setPreviewCandidate=(index,direct=false,reason="")=>{
+            if(!isCurrentPreview())return false;
             const candidate=previewCandidates[index],source=previewSourceFor(candidate,direct);
             if(!source)return false;
             previewCandidateIndex=index;
             preview.src=source.href;preview.load();
             if(reason){previewStatus.textContent=reason+" · mencoba jalur pemutaran yang kompatibel…";previewStatus.className="muted";}
             clearPreviewWatchdog();
-            previewWatchdog=setTimeout(()=>{
-              if(preview.readyState>=1)return;
-              if(!previewDirectFallbackTried){
-                previewDirectFallbackTried=true;
-                if(setPreviewCandidate(previewCandidateIndex,true,"Proxy belum mengirim metadata; mencoba CDN sumber"))return;
-              }
-              if(!tryNextPreviewCandidate("Waktu tunggu metadata habis")&&!showTikTokOfficialPlayer())showUnavailablePreview();
-            },6500);
+            armPreviewWatchdog();
             return true;
           };
           const tryNextPreviewCandidate=reason=>{
@@ -3259,6 +3318,7 @@ function socialNetworkPlan(selected=0){
              }else if(preview.readyState<1)previewStatus.textContent="Menunggu metadata video dari sumber…";
            };
            preview.addEventListener("loadedmetadata",()=>{
+             if(!isCurrentPreview())return;
              clearPreviewWatchdog();
              applyIntrinsicRatio();
              const actual=Number(preview.duration),expected=Number(info.duration)||0;
@@ -3269,8 +3329,9 @@ function socialNetworkPlan(selected=0){
              }else previewStatus.className="muted";
            });
            preview.addEventListener("durationchange",applyIntrinsicRatio);
-           preview.addEventListener("loadeddata",()=>{clearPreviewWatchdog();if(preview.videoWidth&&preview.videoHeight)applyIntrinsicRatio()});
+           preview.addEventListener("loadeddata",()=>{if(!isCurrentPreview())return;clearPreviewWatchdog();if(preview.videoWidth&&preview.videoHeight)applyIntrinsicRatio()});
            preview.addEventListener("error",()=>{
+             if(!isCurrentPreview())return;
              clearPreviewWatchdog();
              if(!previewDirectFallbackTried){
                previewDirectFallbackTried=true;
@@ -3279,9 +3340,10 @@ function socialNetworkPlan(selected=0){
              if(tryNextPreviewCandidate("Stream sebelumnya gagal"))return;
              if(!showTikTokOfficialPlayer())showUnavailablePreview();
            });
-           preview.addEventListener("canplay",()=>{clearPreviewWatchdog();previewStatus.textContent="Video siap diputar · kontrol dan durasi aktif.";previewStatus.className="muted"});
-           preview.addEventListener("playing",()=>{clearPreviewWatchdog();previewStatus.textContent="Video sedang diputar.";previewStatus.className="muted"});
+           preview.addEventListener("canplay",()=>{if(!isCurrentPreview())return;clearPreviewWatchdog();previewStatus.textContent="Video siap diputar · kontrol dan durasi aktif.";previewStatus.className="muted"});
+           preview.addEventListener("playing",()=>{if(!isCurrentPreview())return;clearPreviewWatchdog();previewStatus.textContent="Video sedang diputar.";previewStatus.className="muted"});
            preview.addEventListener("waiting",()=>{
+             if(!isCurrentPreview())return;
              if(preview.readyState<1){
                previewStatus.textContent="Menunggu metadata video dari sumber…";
                armPreviewWatchdog();
@@ -3293,10 +3355,11 @@ function socialNetworkPlan(selected=0){
              if(bufferRecoveryTimer||preview.paused||previewDirectFallbackTried)return;
              bufferRecoveryTimer=setTimeout(()=>{
                bufferRecoveryTimer=null;
-               if(runId!==analysisRunId||preview.paused||preview.readyState>=3)return;
+               if(!isCurrentPreview()||preview.paused||preview.readyState>=3)return;
                const resume=Number(preview.currentTime)||0;
                previewDirectFallbackTried=true;
                preview.addEventListener("loadedmetadata",()=>{
+                 if(!isCurrentPreview())return;
                  if(resume>0&&Number.isFinite(preview.duration)&&resume<preview.duration){
                    try{preview.currentTime=resume}catch{}
                  }
@@ -3306,13 +3369,15 @@ function socialNetworkPlan(selected=0){
              },7000);
            });
            preview.addEventListener("stalled",()=>{
+             if(!isCurrentPreview())return;
              if(preview.readyState<1){previewStatus.textContent="Sumber lambat merespons; mencoba jalur lain…";armPreviewWatchdog();}
              else{previewStatus.textContent="Koneksi video tertahan. Pemutar mencoba melanjutkan secara otomatis.";previewStatus.className="warning";}
            });
            const armPreviewWatchdog=()=>{
-             clearPreviewWatchdog();
+             if(previewWatchdog||!isCurrentPreview())return;
              previewWatchdog=setTimeout(()=>{
-               if(preview.readyState>=1)return;
+               previewWatchdog=null;
+               if(!isCurrentPreview()||preview.readyState>=1)return;
                if(!previewDirectFallbackTried){
                  previewDirectFallbackTried=true;
                  if(setPreviewCandidate(previewCandidateIndex,true,"Metadata belum tiba; mencoba CDN sumber"))return;
