@@ -44,7 +44,8 @@ async function readDownload(download) {
     const subject = card.locator('[data-cover-part="subject"]');
     const detail = card.locator('[data-cover-part="detail"]');
     await subject.waitFor({ state: "attached" });
-    assert.equal(await detail.locator("text").textContent(), "3×4");
+    assert.equal(await detail.locator("path").count(), 2, "Portrait crop marks remain visible as artwork.");
+    assert.equal(await card.locator(".ary-tool-cover svg text,.ary-tool-cover .ary-cover-chip").count(), 0, "No labels inside the cover.");
     const makeFixture = mime => page.evaluate(type => {
       const canvas = document.createElement("canvas");
       canvas.width = 900; canvas.height = 300;
