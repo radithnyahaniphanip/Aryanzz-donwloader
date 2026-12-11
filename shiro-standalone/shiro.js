@@ -331,6 +331,54 @@ $("#start-animation").addEventListener("click",()=>{
 function animationRequest(text){
  return /^(?:\s*(?:tolong|coba|mau|aku mau)\s+)*(?:buat(?:kan)?|bikin(?:in)?|hasil(?:kan)?|generate|render)\b[^\n]{0,45}\b(?:animasi|animation|video)\b/i.test(text);
 }
+function researchRequest(text){
+ const picked=text.match(/^(?:(?:tolong|coba) )?(?:cari(?:kan)?|telusuri|cek) (?:di )?(internet|web|online|wikipedia|github|crossref|jurnal|riset|referensi)(?: (?:soal|tentang|untuk))?[: ]+(.+)$/i);
+ if(picked){
+  const source={wikipedia:"wiki",github:"github",crossref:"papers",jurnal:"papers",riset:"papers",referensi:"papers"}[picked[1].toLowerCase()]||"all";
+  return {source,query:picked[2].trim()};
+ }
+ const implicit=text.match(/^(?:(?:tolong|coba) )?(?:cari(?:kan)?|telusuri) (?:tentang|informasi (?:soal|tentang)|sumber (?:soal|tentang))[: ]+(.+)$/i);
+ if(implicit)return {source:"all",query:implicit[1].trim()};
+ return null;
+}
+function safeResearchLink(hit){
+ try{
+  const u=new URL(hit.url);
+  if(u.protocol!=="https:"||u.username||u.password||u.hash)return null;
+  if(hit.source==="Wikipedia"&&["id.wikipedia.org","en.wikipedia.org"].includes(u.hostname)&&u.pathname==="/"&&/^\?curid=\d+$/.test(u.search))return u.href;
+  if(hit.source==="GitHub"&&u.hostname==="github.com"&&!u.search&&/^\/[\w.-]+\/[\w.-]+$/.test(u.pathname))return u.href;
+  if(hit.source==="Crossref"&&u.hostname==="doi.org"&&!u.search&&/^\/10\.\d{4,9}\//.test(u.pathname))return u.href;
+ }catch{}
+ return null;
+}
+async function runResearch(value,query){
+ if(busy)return;
+ busy=true;$("#send").disabled=$("#new").disabled=true;prompt.value="";
+ line("user",value);
+ const pending=line("assistant","Lagi cari sumber publik…");pending.setAttribute("aria-busy","true");avatar("working");
+ try{
+  const r=await fetch("/api/research",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify(query),signal:AbortSignal.timeout(22500)});
+  const data=await r.json();
+  const body=pending.querySelector(".reply-body");
+  if(!r.ok||!data.ok){body.replaceChildren(node("p",data.summary||"Pencarian belum berhasil."));prompt.value=value;avatar("error",2200);return;}
+  const hits=Array.isArray(data.results)?data.results.slice(0,9):[];
+  body.replaceChildren(node("p",data.answer||(hits.length?"Ini sumber yang ketemu. Ringkasan AI belum tersedia.":"Belum ketemu hasil. Coba kata kunci yang lebih spesifik.")));
+  if(hits.length){
+   const list=node("ol","");list.className="research-hits";list.setAttribute("aria-label","Sumber hasil pencarian");
+   hits.forEach((hit,i)=>{const url=safeResearchLink(hit);if(!url)return;
+    const row=node("li",""),a=node("a",hit.title);row.value=i+1;a.href=url;a.target="_blank";a.rel="noopener noreferrer";
+    const label=node("small",hit.source);row.append(a,label);
+    if(hit.snippet)row.append(node("p",hit.snippet));
+    list.append(row);
+   });
+   body.append(list);
+  }
+  if(Array.isArray(data.unavailable)&&data.unavailable.length){const note=node("p","Belum merespons: "+data.unavailable.join(", ")+".");note.className="reply-notice";body.append(note);}
+  if(data.answer){convo.push({role:"user",content:value,view:mode},{role:"assistant",content:data.answer.slice(0,1000),view:mode});if(convo.length>12)convo.splice(0,convo.length-12);}
+  avatar(hits.length?"success":"idle",2400);
+ }catch{pending.querySelector(".reply-body").replaceChildren(node("p","Koneksi pencarian terputus. Coba lagi sebentar."));prompt.value=value;avatar("error",2200);}
+ finally{pending.removeAttribute("aria-busy");busy=false;$("#send").disabled=$("#new").disabled=false;pending.scrollIntoView({block:"nearest"});}
+}
 function musicRequest(text){
  return /^(?:(?:tolong|coba|aku mau) )?(?:bikin(?:in)?|buat(?:kan)?|hasilkan|generate)(?: aku)? (?:musik|instrumental|audio instrumental)\b/i.test(text);
 }
@@ -382,6 +430,8 @@ $("#compose").addEventListener("submit",e=>{
   const obby=localShiroObby(text);
   if(obby){line("user",text);prompt.value="";const reply=line("assistant",obby);appendReplyActions(reply,text,obby,true);saveTurn(mode,text,obby,[]);convo.push({role:"user",content:text,view:mode},{role:"assistant",content:obby.slice(0,1600),view:mode});return;}
  }
+ const research=attachedCount()?null:researchRequest(text);
+ if(research){void runResearch(text,research);return;}
  if(!attachedCount()&&musicRequest(text)){runMusic(text);return;}
  if(!attachedCount()&&mp4Followup(text)){void runAnimation(text,{followup:true,exportNow:true});return;}
  if(animationMode||(!attachedCount()&&animationRequest(text)&&!(/\b(?:kode|script|source code)\b/i.test(text)&&!window.ShiroAnimation?.parse(text)?.ok))){void runAnimation(text,{exportNow:/\bmp4\b/i.test(text)});return;}
