@@ -6,6 +6,7 @@ import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
+import { handleVeloraMusicCatalog, runVeloraMusicCatalogScheduled } from "./velora-music-catalog.js";
 import { handleMusicAiLyrics } from "./music-ai-lyrics.js";
 import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";
 import { handleVeloraOfficialMusic, handleVeloraOfficialPlayer } from "./velora-official-music.js";
@@ -6550,6 +6551,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/music/lyrics-ai")return handleMusicAiLyrics(request,env);
+  if(url.pathname.startsWith("/api/velora/catalog/"))return handleVeloraMusicCatalog(request,env);
   if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);
   if(url.pathname==="/api/velora/listen-together")return handleVeloraListenTogether(request,env);
   if(url.pathname==="/api/velora/official-music")return handleVeloraOfficialMusic(request,env,allowYoutubeDataApiSearch);
