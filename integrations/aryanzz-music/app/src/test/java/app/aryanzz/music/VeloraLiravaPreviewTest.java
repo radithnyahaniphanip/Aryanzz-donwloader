@@ -154,4 +154,13 @@ public class VeloraLiravaPreviewTest {
         assertFalse(VeloraAutoEqCatalog.validPath("results/./file"));
         assertEquals("headphone x",VeloraAutoEqCatalog.normalize(" Headphone  X "));
     }
+    @Test public void podcastDownloadsAcceptAudioNotWebPagesOrStreamingManifests() {
+        assertTrue(MusicOfflineDownloadManager.isPodcastAudioContent("audio/mpeg","/episode"));
+        assertTrue(MusicOfflineDownloadManager.isPodcastAudioContent("application/octet-stream","/episode.mp3"));
+        assertTrue(MusicOfflineDownloadManager.isPodcastAudioContent("audio/mp4; charset=utf-8","/episode.m4a"));
+        assertFalse(MusicOfflineDownloadManager.isPodcastAudioContent("text/html","/episode.mp3"));
+        assertFalse(MusicOfflineDownloadManager.isPodcastAudioContent("application/vnd.apple.mpegurl","/episode.mp3"));
+        assertFalse(MusicOfflineDownloadManager.isPodcastAudioContent("audio/x-mpegurl","/episode.m3u8"));
+        assertFalse(MusicOfflineDownloadManager.isPodcastAudioContent("application/octet-stream","/unknown"));
+    }
 }
