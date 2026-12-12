@@ -5,6 +5,9 @@ on:
     paths:
       - 'integrations/aryanzz-music/**'
       - '.github/workflows/velora-settings-parity-qa.yml'
+      - 'src/velora-official-music.js'
+      - 'src/index.js'
+      - 'tests/velora-official-music-test.mjs'
 permissions:
   contents: read
 jobs:
@@ -27,6 +30,8 @@ jobs:
         run: |
           node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
           node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
+      - name: Test official music API and visible playback fixtures
+        run: node tests/velora-official-music-test.mjs
       - name: Test release identity parser without signing secrets
         run: node integrations/aryanzz-music/scripts/velora-release-identity.mjs --self-test
       - name: Verify settings navigation and privacy contracts
