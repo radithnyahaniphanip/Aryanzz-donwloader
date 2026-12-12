@@ -53,21 +53,22 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 
 ### Phase 1 — safe execution foundation (current PR #821)
 
-- Tool registry is server-owned.
-- Model plans are bounded and validated.
-- Only registered tools can run.
-- Write/external actions require explicit approval.
-- Dry-run, cancellation, timeout, progress events and fail-closed errors exist.
-- No default tools are registered and production chat is not wired to this core yet.
+- Tool registry is server-owned; plans are bounded and validated against registered tools.
+- Only registered tools can run. Write/external actions require explicit approval before any step starts.
+- Dry-run, cancellation, timeout, sequential execution, progress events and sanitized failures are covered by tests.
+- One read-only `web.research` adapter is now registered by the server and connected to the existing Shiro chat route.
+- The adapter runs only for public-search intent or a pasted public URL; ordinary chat, private-looking prompts, explicit no-web requests, and Credits-only chat do not invoke it.
+- The chat response returns a sanitized execution summary, and the UI shows the work trace. Source text and tool outputs are not placed in progress events.
+- This is a synchronous, bounded first integration. There are still no write/external adapters, persistent agent jobs, repository writes, or always-on execution.
 
-### Phase 2 — connect Shiro chat to the execution engine
+### Phase 2 — persistent task execution and broader chat integration (in progress)
 
-- Add durable task and step storage with account ownership.
-- Add a server-side planner that emits a strict JSON plan.
-- Register only audited adapters: research, file processing and read-only repository inspection first.
-- Stream progress to the existing chat UI.
+- Add durable task and step storage with account ownership and idempotency keys.
+- Add a server-side planner that emits a strict JSON plan, with deterministic routing for simple tasks and model planning only behind schema validation.
+- Register audited file-processing and read-only repository-inspection adapters.
+- Stream real-time step progress to the existing chat UI rather than only a completed execution trace.
 - Store outputs as task artifacts and cite them in the final answer.
-- Add idempotency keys, bounded retries, cancellation and audit logs.
+- Add bounded retries, cancellation, approval records and audit logs.
 - Keep existing credit reservation/refund and membership checks authoritative.
 
 ### Phase 3 — GitHub coding agent
