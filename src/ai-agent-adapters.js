@@ -96,8 +96,8 @@ export async function runShiroReadOnlyAgent({
   console.warn("[ARYANZZ_AGENT] research_failed",String(error?.code||"AGENT_RESEARCH_FAILED").slice(0,48));
   return {
    lookup:unavailableLookup(message,effort),website:null,research:null,researchedPages:"",
-   agent:{id:plan.id,status:"failed",outcome:"unavailable",totalSteps:1,completedSteps:0,
-    steps:[{id:"gather-public-sources",tool:"web.research",status:"failed"}],events}
+   agent:{id:plan.id,goal:plan.goal,status:"failed",outcome:"unavailable",totalSteps:1,completedSteps:0,
+    steps:[{id:"gather-public-sources",tool:"web.research",risk:"read",status:"failed",startedAt:null,completedAt:null,failureCode:"AGENT_RESEARCH_FAILED"}],events}
   };
  }
  const output=result.completed?.[0]?.output||{};
