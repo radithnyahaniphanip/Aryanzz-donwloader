@@ -12,7 +12,7 @@ const profile=profileOf("hourfix"),effort=effortOf("astra-max");
 assert.ok(profile&&effort);
 assert.equal(resolveTierExecutionPlan(profile,effort,{active:false,tier:"free",period:"free"}),null);
 const plan=resolveTierExecutionPlan(profile,effort,{active:true,tier:"max",period:"yearly"});
-assert.ok(plan&&plan.maxTokens<=12000);
+assert.ok(plan&&plan.maxTokens===6000);
 const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
 const backend=read("src/ai-studio.js"),hub=read("public/ai-plugin-hub.js");
 assert.ok(backend.indexOf('const user=await session(request,env)')<backend.indexOf('if(path==="/api/ai/customise-catalog")'));
@@ -83,7 +83,7 @@ assert.equal(paidGuides.length,7,"An active member sees the seven Shiro reasonin
 assert.equal(freeGuides.filter(g=>g.allowed).length,7);
 assert.equal(paidGuides.filter(g=>g.allowed).length,7);
 assert.equal(modelCapabilityGuide(profileOf("topux"),effortOf("low"),creditOnlyAccount).chatCredits,1);
-assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,12000);
+assert.equal(modelCapabilityGuide(profileOf("hourfix"),effortOf("astra-max"),maxAccount).outputBudget,6000);
 assert.deepEqual(tierUpgradeHint(profileOf("hourfix"),effortOf("astra-max"),freeAccount),{kind:"membership",period:"yearly",tier:"max",model:"shiro",effort:"astra-max"});
 assert.equal(tierUpgradeHint(profileOf("topux"),effortOf("medium"),freeAccount).period,"weekly");
 assert.equal(tierUpgradeHint(profileOf("hourfix"),effortOf("low"),maxAccount),null);
@@ -91,7 +91,7 @@ assert.deepEqual([BASIC_EFFORT,...AI_EFFORTS].map(researchPageBudget),[1,1,2,2,3
 const {runChatInference}=await import("../src/ai-inference.js");
 let requestTokens=[];
 await runChatInference({AI:{run:async(engine,input)=>{requestTokens.push(input.max_completion_tokens);if(requestTokens.length===1)throw Object.assign(Error("unsupported model"),{code:410});return {response:"Cadangan berhasil."};}}},"primary",{messages:[],max_tokens:12000},{fallback:"backup",strictBudget:true});
-assert.deepEqual(requestTokens,[12000,4200]);
+assert.deepEqual(requestTokens,[6000,4200],"The primary and fallback provider calls must use their respective bounded budgets");
 requestTokens=[];
 await runChatInference({AI:{run:async(engine,input)=>{requestTokens.push(input.max_completion_tokens);return {response:"Dasar berhasil."};}}},"primary",{messages:[],max_tokens:1000},{strictBudget:true});
 assert.deepEqual(requestTokens,[1000]);

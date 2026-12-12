@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {generatedMediaUrl,publicMediaErrorCode} from "../src/ai-generated-media.js";
+import {generatedMediaUrl,publicMediaErrorCode,videoUnavailableCode} from "../src/ai-generated-media.js";
 import {verifyGeneratedMedia,verifyGeneratedMediaReady} from "../src/ai-media-probe.js";
 const music="https://cdn.example.com/files/original-clip.mp3";
 const video="https://cdn.example.com/files/short-video.mp4";
@@ -34,8 +34,14 @@ await assert.rejects(()=>verifyGeneratedMedia(music,"audio",{fetcher:async()=>ne
  status:200,headers:{"content-type":"text/html","content-length":"20"}
 })}),error=>error?.code==="AI_MEDIA_LINK_NOT_PLAYABLE");
 const source=readFileSync(new URL("../src/ai-studio.js",import.meta.url),"utf8");
-for(const p of ["music","voice","video"]){
+for(const p of ["music","voice"]){
  assert.ok(source.includes('code:"AI_'+p.toUpperCase()+'_UNAVAILABLE",category,diagnosticCode'));
 }
+assert.ok(source.includes("code:videoUnavailableCode(category,fallbackMissing),category,diagnosticCode"),
+ "The video route must expose the diagnostic while classifying provider quota");
+assert.equal(videoUnavailableCode("QUOTA",true),"AI_VIDEO_PROVIDER_QUOTA");
+assert.equal(videoUnavailableCode("QUOTA",false),"AI_VIDEO_UNAVAILABLE");
+assert.equal(videoUnavailableCode("INFERENCE",true),"AI_VIDEO_UNAVAILABLE");
+assert.equal(videoUnavailableCode("AUTH",true),"AI_VIDEO_UNAVAILABLE");
 assert.ok(source.includes('generatedMediaUrl(output,"audio")')&&source.includes('generatedMediaUrl(output,"video")'));
 console.log("PASS paid AI partner response parsing; HEAD/Range fallback; real MIME checks; safe diagnostics");

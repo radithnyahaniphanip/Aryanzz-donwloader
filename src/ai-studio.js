@@ -10,7 +10,7 @@ import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout,basicGreeting} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
 import {verifyGeneratedMediaReady} from "./ai-media-probe.js";
-import {generatedMediaUrl,publicMediaErrorCode} from "./ai-generated-media.js";
+import {generatedMediaUrl,publicMediaErrorCode,videoUnavailableCode} from "./ai-generated-media.js";
 import {requestedVideoSettings} from "./ai-video-options.js";
 import {needsImageReference,prepareImagePrompt,buildVisualRequest} from "./ai-image-intent.js";
 import {solveVerifiedElementaryMath,solveVerifiedArithmetic,isQuickChatQuestion,isCodeMergeRequest,isSeparateCodeRequest} from "./ai-math-verified.js";
@@ -1412,7 +1412,7 @@ export async function handleAIStudio(request,env){
    const fallbackMissing=isGatewayOwner(user)&&env.XAI_VIDEO_ENABLED==="true"&&!String(env.XAI_API_KEY||"").trim();
    const quotaNote=category==="QUOTA"&&fallbackMissing?
     " Cadangan xAI belum siap karena secret XAI_API_KEY belum terpasang di Cloudflare. Tambahkan key tersebut atau tunggu kuota model utama pulih.":"";
-   return reply({ok:false,code:category==="QUOTA"&&fallbackMissing?"AI_VIDEO_PROVIDER_QUOTA":"AI_VIDEO_UNAVAILABLE",category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
+   return reply({ok:false,code:videoUnavailableCode(category,fallbackMissing),category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
     error:"Video MP4 gagal: "+mediaErrorNote(category)+quotaNote+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
