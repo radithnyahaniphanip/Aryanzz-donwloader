@@ -35,6 +35,14 @@ public class VeloraDspTest {
         assertTrue(f[0]>.35 && f[0]<.6);
         assertTrue(VeloraDsp.Settings.decode(new VeloraDsp.Settings(true,null,100,true).encode()).soundCheck);
     }
+    @Test public void vocalFocusReducesStereoCentreAndKeepsNeutralSettings() {
+        VeloraDsp d=new VeloraDsp(48000,2,new VeloraDsp.Settings(true,null,100,false,-100));
+        double[] f=new double[2];double energy=0;
+        for(int i=0;i<48000;i++){f[0]=f[1]=.5*Math.sin(i*2*Math.PI*2000/48000);d.process(f);if(i>=24000)energy+=f[0]*f[0];}
+        assertTrue(energy/24000<.01);
+        assertEquals(-100,VeloraDsp.Settings.decode(new VeloraDsp.Settings(true,null,100,false,-100).encode()).vocalFocus);
+        assertEquals(0,VeloraDsp.Settings.decode("1,100,0,0,0,0,0,0,0,0,0,0,0").vocalFocus);
+    }
     @Test public void cutChangesAudioAndLowRateStable() {
         int[] g=new int[10];g[5]=-120;
         VeloraDsp d=new VeloraDsp(48000,1,new VeloraDsp.Settings(true,g,100));
