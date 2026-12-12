@@ -3090,7 +3090,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: kode klien dan server ruang privat tersedia, backend perlu diaktifkan.\nChromecast, Last.fm dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nChromecast, Last.fm dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
@@ -4263,24 +4263,31 @@ public final class MainActivity extends ComponentActivity {
         try{snapshot=guest?null:veloraListenSnapshot();}catch(Exception invalid){stopVeloraListenRoom(true);return;}
         if(!guest&&snapshot==null){stopVeloraListenRoom(true);toast("Ruang ditutup: sumber lagu tidak didukung.");return;}
         final String activeId=veloraListenGuestTrack;
+        final String currentMediaId=controller.getCurrentMediaItem()==null?"":controller.getCurrentMediaItem().mediaId;
         veloraListenPending=true;
         io.execute(()->{
             try{
+                final long sent=android.os.SystemClock.elapsedRealtime();
                 org.json.JSONObject result=VeloraListenClient.request(VeloraListenClient.action(guest?"read":"update",room,host,snapshot));
                 final long received=android.os.SystemClock.elapsedRealtime();
+                final long roundTrip=Math.max(0L,received-sent);
                 org.json.JSONObject state=guest?result.optJSONObject("state"):null;
                 MusicTrack resolved=null;
                 if(guest){
                     if(state==null)throw new java.io.IOException("Invalid state");
                     String id=state.optString("trackId");
                     if(!id.matches("[A-Za-z0-9]{3,24}"))throw new java.io.IOException("Invalid track");
-                    if(!("audius:"+id).equals(activeId))resolved=AudiusSource.fetchExactPublic(id);
+                    if(!("audius:"+id).equals(activeId)||!("audius:"+id).equals(currentMediaId))resolved=AudiusSource.fetchExactPublic(id);
                 }
                 final MusicTrack candidate=resolved;
                 main.post(()->{
                     if(gen!=veloraListenGeneration||activityDestroyed)return;
                     veloraListenPending=false;veloraListenFailures=0;
-                    if(guest)applyVeloraListenState(state,result.optLong("ageMs",Long.MAX_VALUE),received,candidate);
+                    if(guest){
+                        long age=result.optLong("ageMs",Long.MAX_VALUE);
+                        if(age>=0L&&age<=15000L)age+=Math.min(15000L,roundTrip/2L);
+                        applyVeloraListenState(state,age,received,candidate);
+                    }
                     if(!veloraListenRoom.isEmpty())main.postDelayed(veloraListenTick,3000L);
                 });
             }catch(Exception failure){main.post(()->{
