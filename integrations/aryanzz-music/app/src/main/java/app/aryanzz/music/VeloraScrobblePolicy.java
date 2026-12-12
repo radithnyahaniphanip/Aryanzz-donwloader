@@ -6,7 +6,7 @@ import java.util.Locale;
  * Counts elapsed listening, not playhead jumps. No network or account access. */
 final class VeloraScrobblePolicy {
     static long threshold(long durationMs){
-        return durationMs<=30000L?Long.MAX_VALUE:Math.min((durationMs+1L)/2L,240000L);
+        return durationMs<=30000L?Long.MAX_VALUE:Math.min(durationMs/2L+durationMs%2L,240000L);
     }
     static long add(long total,long elapsed){
         if(elapsed<=0||elapsed>15000L)return total;
@@ -23,7 +23,7 @@ final class VeloraScrobblePolicy {
     }
     static boolean allowedSource(String id){
         if(id==null||id.isEmpty())return false;
-        return !id.startsWith("podcast:")&&!id.startsWith("radio:")&&!id.startsWith("lirava_radio:")
+        return !id.startsWith("podcast:")&&!id.startsWith("radio:")&&!id.startsWith("lirava_radio:")&&!id.startsWith("lirava-radio:")
             &&!id.startsWith("apple_catalog:")&&!id.startsWith("youtube_music:");
     }
 }
