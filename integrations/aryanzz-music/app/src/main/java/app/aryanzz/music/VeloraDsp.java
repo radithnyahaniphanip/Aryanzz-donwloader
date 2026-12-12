@@ -55,6 +55,12 @@ final class VeloraDsp {
             a1=b1; a2=(1-alpha/a)/a0;
             z1=new double[channels]; z2=new double[channels];
         }
+        double response(double w) {
+            double c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
+            double nr=b0+b1*c1+b2*c2,ni=-b1*s1-b2*s2;
+            double dr=1+a1*c1+a2*c2,di=-a1*s1-a2*s2;
+            return Math.sqrt((nr*nr+ni*ni)/Math.max(1e-20,dr*dr+di*di));
+        }
         double sample(int c,double x) {
             double y=b0*x+z1[c]; z1[c]=b1*x-a1*y+z2[c]; z2[c]=b2*x-a2*y;
             return y;
@@ -77,12 +83,28 @@ final class VeloraDsp {
                 boost+=Math.max(0,g)/10.0;
             }
         }
-        headroom=Math.pow(10,-boost/20.0)/Math.max(1,width);
+        double peak=1;
+        if(boost>0) {
+            // Estimate the combined cascade peak, including the exact band centres.
+            for(int j=0;j<256;j++) {
+                double hz=20*Math.pow(rate*.49/20,j/255.0);
+                peak=Math.max(peak,responseAt(rate,hz));
+            }
+            for(int hz:FREQUENCIES) if(hz<rate*.45)peak=Math.max(peak,responseAt(rate,hz));
+            peak*=1.122; // about 1 dB additional safety margin
+        }
+        headroom=1/(peak*Math.max(1,width));
+    }
+    private double responseAt(int rate,double hz) {
+        double r=1,w=2*Math.PI*hz/rate;
+        for(Filter f:filters)if(f!=null)r*=f.response(w);
+        return r;
     }
     boolean bypass() { return bypass; }
     void process(double[] frame) {
         if(bypass)return;
-        double mix=Math.min(1,++ramp/128.0);
+        if(ramp<128)ramp++;
+        double mix=ramp/128.0;
         double l=0,r=0;
         for(int c=0;c<channels;c++) {
             double dry=frame[c],x=dry*headroom;
