@@ -1,0 +1,54 @@
+name: Velora native parametric EQ QA
+on:
+  pull_request:
+    branches: [feat/velora-settings-parity-20261212]
+    paths:
+      - 'integrations/aryanzz-music/**'
+      - '.github/workflows/velora-parametric-eq-qa.yml'
+  push:
+    branches: [feat/velora-native-parametric-eq-20261212]
+permissions:
+  contents: read
+jobs:
+  native-audio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Existing lyrics and retry contracts
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
+          node tests/velora-listen-together-test.mjs
+          node tests/velora-official-music-test.mjs
+      - name: Native DSP tests and Velora debug APK
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
+      - name: Verify APK identity
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/velora-badging"
+          grep -F "package: name='app.aryanzz.velora.preview.lirava'" "$RUNNER_TEMP/velora-badging"
+          "$(dirname "$aapt")/apksigner" verify "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Velora-Parametric-EQ-debug
+          path: integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Velora-Parametric-EQ-test-reports
+          path: integrations/aryanzz-music/app/build/test-results/
+          if-no-files-found: ignore
