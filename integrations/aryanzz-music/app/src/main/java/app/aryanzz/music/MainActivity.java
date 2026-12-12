@@ -9874,6 +9874,12 @@ public final class MainActivity extends ComponentActivity {
         TextView info = text("10 band • ±12 dB • pemrosesan PCM lokal. Saat nonaktif atau semua nilai netral, audio diteruskan tanpa perubahan oleh DSP ini.", 12, MUTED, false);
         info.setPadding(0, dp(6), 0, dp(12));
         controls.addView(info);
+        TextView paramStatus=text("",12,MUTED,false);
+        Runnable refreshParam=()->{
+            VeloraParametricEq profile=VeloraParametricEq.decode(prefs.getString(VeloraParametricEq.KEY,""));
+            paramStatus.setText(profile==null?"Mode: Graphic EQ 10 band":"Mode: parametrik · "+profile.bands.size()+" filter · preamp "+profile.preamp+" dB. Slider 10 band tidak diterapkan saat profil aktif.");
+        };
+        refreshParam.run();controls.addView(paramStatus);
         SeekBar[] sliders = new SeekBar[10];
         TextView[] labels = new TextView[10];
         for (int i = 0; i < 10; i++) {
@@ -9928,6 +9934,7 @@ public final class MainActivity extends ComponentActivity {
                     sliders[i].setProgress(gains[i]+120);
                     labels[i].setText(String.format(Locale.US, "%+.1f dB", gains[i]/10f));
                 }
+                prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();
                 enable.setChecked(true);
                 persist.run();
                 eqDialog.dismiss();
@@ -9939,9 +9946,30 @@ public final class MainActivity extends ComponentActivity {
         TextView catalogEq=pill("Cari headphone AutoEQ",PANEL_ALT,TEXT);catalogEq.setMinHeight(dp(48));
         catalogEq.setOnClickListener(v->showVeloraAutoEqCatalog(imported->{
             for(int i=0;i<gains.length;i++){gains[i]=imported[i];sliders[i].setProgress(gains[i]+120);labels[i].setText(String.format(Locale.US,"%+.1f dB",gains[i]/10f));}
+            prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();
             enable.setChecked(true);persist.run();toast("Profil AutoEQ diterapkan ke DSP 10 band.");
         }));
         controls.addView(catalogEq);
+        TextView paramEq=pill("Impor AutoEQ parametrik",PANEL_ALT,TEXT);paramEq.setMinHeight(dp(48));
+        paramEq.setOnClickListener(v->{
+            LinearLayout form=column();form.setPadding(dp(14),dp(8),dp(14),dp(8));
+            form.addView(text("Filter PK, LS, HS dengan frekuensi, gain dan Q; preamp negatif dipertahankan. Maksimal 32 filter. Pemrosesan PCM langsung di Velora.",12,MUTED,false));
+            EditText input=field("Preamp: -5 dB\\nFilter 1: ON PK Fc 1000 Hz Gain -3 dB Q 1.4".replace("\\n","\n"));
+            input.setSingleLine(false);input.setMinLines(5);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32768)});
+            input.setText(prefs.getString(VeloraParametricEq.KEY,""));form.addView(input);
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("AutoEQ · Parametric EQ").setView(form)
+                    .setNegativeButton("Batal",null).setPositiveButton("Terapkan",null).create();
+            dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+                String raw=input.getText().toString();
+                try{VeloraParametricEq.parse(raw);}catch(IllegalArgumentException invalid){input.setError(invalid.getMessage());return;}
+                prefs.edit().putString(VeloraParametricEq.KEY,raw).apply();
+                enable.setChecked(true);persist.run();refreshParam.run();dialog.dismiss();
+            }));dialog.show();
+        });controls.addView(paramEq);
+        TextView clearParam=pill("Kembali ke Graphic EQ 10 band",PANEL_ALT,TEXT);clearParam.setMinHeight(dp(48));
+        clearParam.setOnClickListener(v->{prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();});
+        controls.addView(clearParam);
         TextView widthLabel = text("Stereo width · " + width[0] + "%", 13, TEXT, true);
         controls.addView(widthLabel);
         SeekBar stereo = new SeekBar(this);
@@ -9977,6 +10005,7 @@ public final class MainActivity extends ComponentActivity {
         TextView reset = pill("Reset ke netral", PANEL_ALT, TEXT);
         reset.setMinHeight(dp(48));
         reset.setOnClickListener(v -> {
+            prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();
             for(int i=0;i<10;i++){gains[i]=0;sliders[i].setProgress(120);labels[i].setText("+0.0 dB");}
             width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");vocal[0]=0;vocalSlider.setProgress(100);leveler.setChecked(false);
             persist.run();
