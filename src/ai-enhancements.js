@@ -135,7 +135,7 @@ export function conversationContext(rows,maxChars=34000,{codeTask=false}={}){
   if(count+content.length>maxChars)break;
   newest.push({role:row.role,content});
   count+=content.length;
-  if(newest.length>=26)break;
+  if(newest.length>=40)break;
  }
  return newest.reverse();
 }
