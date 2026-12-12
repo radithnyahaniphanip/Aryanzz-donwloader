@@ -22,7 +22,7 @@ public final class MusicCatalogRepository {
     public static List<MusicTrack> searchAudius(String query) throws Exception {
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
         return filterPresetEvidence(query, AudiusSource.fetch(
-                "/tracks/search?query=" + encoded + "&limit=" + (BuildConfig.VELORA_LIRAVA_PREVIEW ? 24 : 100) + "&sort_method=relevant"));
+                "/tracks/search?query=" + encoded + "&limit=" + (BuildConfig.VELORA_LIRAVA_PREVIEW ? 50 : 100) + "&sort_method=relevant"));
     }
 
     /**
@@ -45,9 +45,9 @@ public final class MusicCatalogRepository {
 
     static String audiusLiravaPagePath(String query, int page) throws Exception {
         String clean = query == null ? "" : query.trim();
-        if (clean.length() < 2 || clean.length() > 256 || page < 1 || page > 6) return "";
+        if (clean.length() < 2 || clean.length() > 256 || page < 1 || page > 20) return "";
         return "/tracks/search?query=" + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
-                + "&limit=24&offset=" + ((page - 1) * 24) + "&sort_method=relevant";
+                + "&limit=50&offset=" + ((page - 1) * 50) + "&sort_method=relevant";
     }
 
     static String audiusNextPagePath(String query) throws Exception {
