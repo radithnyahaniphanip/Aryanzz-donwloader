@@ -11,6 +11,14 @@ public class VeloraTransitionPolicyTest {
         assertFalse(VeloraTransitionPolicy.eligible(10000,10000,0));
         assertTrue(VeloraTransitionPolicy.eligible(7000,7000,3));
     }
+    @Test public void continuousAlbumRequiresMatchingNonemptyArtistAndAlbum(){
+        assertTrue(VeloraTransitionPolicy.preserveAlbum(true," Live Album ","live album"," Artist ","artist"));
+        assertFalse(VeloraTransitionPolicy.preserveAlbum(false,"Album","Album","Artist","Artist"));
+        assertFalse(VeloraTransitionPolicy.preserveAlbum(true,"Album","Album","Artist","Other"));
+        assertFalse(VeloraTransitionPolicy.preserveAlbum(true,"","", "Artist","Artist"));
+        assertFalse(VeloraTransitionPolicy.preserveAlbum(true,"Album","Album",null,null));
+        assertFalse(VeloraTransitionPolicy.preserveAlbum(true,"Album","Other","Artist","Artist"));
+    }
     @Test public void overlapHasComplementaryGainWithoutBoost(){
         for(int i=0;i<=100;i++){
             float fraction=i/100f;
