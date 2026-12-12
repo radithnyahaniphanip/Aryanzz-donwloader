@@ -1,0 +1,100 @@
+package app.aryanzz.music;
+
+/** Original ten-band PCM equalizer and stereo-width DSP, inspired by Lirava's feature set.
+ * No external audio service or codec is involved. Gains are expressed in tenths of a dB.
+ * The conservative headroom protects against boosted bands; final saturation is a safety net.
+ */
+final class VeloraDsp {
+    static final int[] FREQUENCIES = {31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    static final int MAX_GAIN = 120;
+    static final class Settings {
+        final boolean enabled;
+        private final int[] gains;
+        final int width;
+        Settings(boolean enabled, int[] gains, int width) {
+            this.enabled = enabled;
+            this.gains = new int[10];
+            if (gains != null) for (int i = 0; i < Math.min(10, gains.length); i++)
+                this.gains[i] = Math.max(-MAX_GAIN, Math.min(MAX_GAIN, gains[i]));
+            this.width = Math.max(0, Math.min(200, width));
+        }
+        int gain(int i) { return gains[i]; }
+        int[] copyGains() { return gains.clone(); }
+        static Settings decode(String raw) {
+            int[] gains = new int[10];
+            if (raw == null || raw.length() > 180) return new Settings(false, gains, 100);
+            String[] p = raw.split(",", -1);
+            if (p.length != 12 || (!p[0].equals("0") && !p[0].equals("1")))
+                return new Settings(false, gains, 100);
+            try {
+                for (int i = 0; i < 10; i++) gains[i] = Integer.parseInt(p[i + 2]);
+                return new Settings(p[0].equals("1"), gains, Integer.parseInt(p[1]));
+            } catch (NumberFormatException e) { return new Settings(false, null, 100); }
+        }
+        String encode() {
+            StringBuilder b = new StringBuilder(enabled ? "1" : "0").append(',').append(width);
+            for (int g : gains) b.append(',').append(g);
+            return b.toString();
+        }
+        boolean neutral() {
+            if (!enabled) return true;
+            if (width != 100) return false;
+            for (int g : gains) if (g != 0) return false;
+            return true;
+        }
+    }
+    private static final class Filter {
+        final double b0,b1,b2,a1,a2;
+        final double[] z1,z2;
+        Filter(int rate, int channels, int frequency, int gain) {
+            double a = Math.pow(10, gain / 400.0);
+            double w = 2 * Math.PI * frequency / rate;
+            double alpha = Math.sin(w) / (2 * 1.4);
+            double a0 = 1 + alpha / a;
+            b0=(1+alpha*a)/a0; b1=(-2*Math.cos(w))/a0; b2=(1-alpha*a)/a0;
+            a1=b1; a2=(1-alpha/a)/a0;
+            z1=new double[channels]; z2=new double[channels];
+        }
+        double sample(int c,double x) {
+            double y=b0*x+z1[c]; z1[c]=b1*x-a1*y+z2[c]; z2[c]=b2*x-a2*y;
+            return y;
+        }
+    }
+    private final Filter[] filters = new Filter[10];
+    private final int channels;
+    private final double headroom, width;
+    private final boolean bypass;
+    private int ramp=0;
+    VeloraDsp(int rate,int channels,Settings settings) {
+        this.channels=channels;
+        bypass=settings.neutral() || rate<8000 || rate>384000 || channels<1 || channels>8;
+        width=channels==2 ? settings.width/100.0 : 1;
+        double boost=0;
+        if (!bypass) for (int i=0;i<10;i++) {
+            int g=settings.gain(i);
+            if(g!=0 && FREQUENCIES[i]<rate*.45) {
+                filters[i]=new Filter(rate,channels,FREQUENCIES[i],g);
+                boost+=Math.max(0,g)/10.0;
+            }
+        }
+        headroom=Math.pow(10,-boost/20.0)/Math.max(1,width);
+    }
+    boolean bypass() { return bypass; }
+    void process(double[] frame) {
+        if(bypass)return;
+        double mix=Math.min(1,++ramp/128.0);
+        double l=0,r=0;
+        for(int c=0;c<channels;c++) {
+            double dry=frame[c],x=dry*headroom;
+            for(Filter f:filters) if(f!=null)x=f.sample(c,x);
+            if(channels==2){if(c==0)l=x;else r=x;}
+            else frame[c]=clamp(dry+(x-dry)*mix);
+        }
+        if(channels==2){
+            double mid=(l+r)*.5,side=(l-r)*.5*width;
+            frame[0]=clamp(frame[0]+(mid+side-frame[0])*mix);
+            frame[1]=clamp(frame[1]+(mid-side-frame[1])*mix);
+        }
+    }
+    static double clamp(double x) { return Double.isFinite(x)?Math.max(-1,Math.min(1,x)):0; }
+}
