@@ -114,7 +114,9 @@ function speak(value,button,face=null){
  let voices;try{voices=os.getVoices();}catch{voices=[];}
  const voice=window.ShiroSettings?.voiceFor(voices)||(voices||[]).find(v=>v.localService===true);
  if(!voice){button.textContent="Suara lokal belum tersedia";return;}
- const words=value.replace(/```[\s\S]*?```/g," Kode terlampir. ").replace(/https?:\/\/[^\s]+/g," tautan ").replace(/[*#]/g,"").trim().slice(0,1600);
+ const words=value.replace(/^\s*\x60{3}[^\r\n]*\r?\n[\s\S]*?(?:^\s*\x60{3}[ \t]*(?=\r?$)|(?![\s\S]))/gm,"\nKode tersedia di chat.\n")
+  .replace(/\[([^\]\n]+)\]\(https?:\/\/[^\s)]+\)/g,"$1").replace(/https?:\/\/[^\s]+/g," tautan ")
+  .replace(/^\s*(?:#{1,6}|[-*+])\s+/gm,"").replace(/[*#]/g,"").trim().slice(0,1600);
  if(!words)return;
  const read=new Speech(words);read.voice=voice;read.lang=voice.lang;read.rate=window.ShiroSettings?.voice().rate??.96;
  const more=()=>{if(playing?.read===read){clearTimeout(playing.timeout);playing.timeout=setTimeout(()=>stop(),120000);button.textContent="Hentikan bacaan";button.setAttribute("aria-pressed","true");if(face)face.dataset.replyExpression="speaking";set("speaking");}};

@@ -148,3 +148,24 @@ function shiroNaturalStyleHint({ text, taskText = text, restricted = false } = {
  }
  return " " + SHIRO_NATURAL_STYLE;
 }
+
+const SHIRO_GUIDE_ROUTES=[
+ ["job_application_assistant",/\b(?:lowongan|wawancara kerja|lamaran kerja|cv kerja)\b/i],
+ ["ai_slop_visual",/\b(?:audit|nilai|evaluasi)\b.{0,120}\b(?:desain visual|layout|tampilan|landing page)\b/i],
+ ["open_notebook_research",/\bopen notebook\b/i],["gsap_animation",/\bgsap\b/i],
+ ["hyperframes_video",/\bhyperframes\b/i],["lemo_opuscar_video",/\b(?:lemo[- ]opuscar|film berbasis kode|film dari kode)\b/i],
+ ["animate_motion_design",/\b(?:motion design|easing|stagger|reduced motion|mikrointeraksi|animasi antarmuka|animasi kartu)\b/i],
+ ["deep_architect_coder",/\b(?:arsitektur perangkat lunak|debugging|refaktor|code review)\b/i],
+ ["multimodal_studio_director",/\b(?:storyboard|shot list|brief animasi|brief video)\b/i],
+ ["executive_doc_polisher",/\b(?:rapikan (?:surat|dokumen|laporan)|laporan eksekutif|ringkasan eksekutif|struktur proposal)\b/i],
+ ["focus_your_energy",/\b(?:susun jadwal|prioritas kerja|rencana kerja|atur waktu)\b/i],
+ ["generate_fresh_ideas",/\b(?:brainstorm|cari ide|beri ide|bikin ide|buat ide|ide kreatif)\b/i],
+ ["get_more_perspectives",/\b(?:bandingkan|plus minus|pro dan kontra|pertimbangkan alternatif)\b/i]
+];
+function shiroAutoGuide(text,{coding=false}={}){
+ if(typeof text!=="string"||shiroSkillFormatGuard.test(text)||/^[ "'\x60>/]|\b(?:jangan pakai skill|tanpa skill)\b/i.test(text))return "";
+ const ids=SHIRO_GUIDE_ROUTES.filter(([,rx])=>rx.test(text)).map(([id])=>id);
+ if(coding&&!ids.includes("deep_architect_coder"))ids.push("deep_architect_coder");
+ const instructions=ids.slice(0,2).map(id=>SHIRO_LEGACY_GUIDES.find(g=>g.id===id).instruction);
+ return instructions.length?"\nGunakan panduan ini jika relevan. Tidak ada izin atau alat baru; format pengguna tetap utama. Jangan sebut nama panduan kecuali ditanya.\n"+instructions.join("\n"):"";
+}

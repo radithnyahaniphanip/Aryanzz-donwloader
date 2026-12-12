@@ -8,7 +8,6 @@ const knownJobKey="shiro-command-jobs-v2";
 function knownJobs(){try{const a=JSON.parse(localStorage.getItem(knownJobKey)||"[]");return Array.isArray(a)?a:[];}catch{return [];}}
 function rememberJob(id){try{localStorage.setItem(knownJobKey,JSON.stringify([...new Set([id,...knownJobs()])].slice(0,5)));}catch{}}
 
-let selectedGuide=null,guideCatalog=null;
 let mode="chat", busy=false, chatActive=null, jobsActive=false, claudeActive=false, claudeSession=false;
 const claudeDialog=$("#claude-dialog"),claudeCode=$("#claude-code");
 const claudeHistory={chat:[],tasks:[]};
@@ -46,7 +45,6 @@ function saveTurn(view,user,answer,attachments){
  if(!archive(view))status.textContent="Riwayat tidak bisa disimpan di browser ini.";
 }
 function resetDraft(view){
- if(view===mode)setGuide(null);
  lastVisual[view]=null;claudeHistory[view]=[];
  for(const el of feed.querySelectorAll(".chat-line"))if(el.dataset.view===view){window.ShiroAttachments?.releaseSent(el);animationViews.get(el)?.destroy();el.remove();}
  for(let i=convo.length-1;i>=0;i--)if(convo[i].view===view)convo.splice(i,1);
@@ -99,7 +97,6 @@ function syncView(){
  welcome.querySelector("h1").textContent=mode==="tasks"?"Apa yang mau dikerjakan?":"Mau mulai dari mana?";
 }
 function setMode(next){
- if(next!==mode)setGuide(null);
  mode=next;
  for(const b of modes)b.setAttribute("aria-pressed",String(b.dataset.mode===mode));
  prompt.placeholder=mode==="tasks"?"Minta Shiro mengerjakan sesuatu…":"Tanya Shiro…";
@@ -239,8 +236,8 @@ $("#new").addEventListener("click",()=>{
  try{sessionStorage.removeItem(historyKey);localStorage.removeItem("shiro-clean-last-mode");}catch{}
  setMode(mode);
 });
-function paintReply(target,value){
- if(window.ShiroFormat)window.ShiroFormat.renderReply(target,value);else target.replaceChildren(node("p",value));
+function paintReply(target,value,options){
+ if(window.ShiroFormat)window.ShiroFormat.renderReply(target,value,options);else target.replaceChildren(node("p",value));
 }
 function line(role,text){
  welcome.hidden=true;feed.hidden=false;
@@ -261,17 +258,15 @@ function modelHistory(extra){
  while(h.length&&new TextEncoder().encode(h.map(t=>t.content).join("")+prompt.value.trim()+extra).byteLength>4800)h.splice(0,2);
  return h;
 }
-async function talk(value, guide=null){
+async function talk(value){
  if(busy)return;
  if(!chatActive){line("assistant","Model belum bisa menjawab saat ini. Coba lagi sebentar.");avatar("error",3000);return;}
- const wire=guide?"/skill "+guide.id+": "+value:value;
- if(wire.length>1600){status.textContent="Pesannya terlalu panjang untuk skill ini. Pendekkan sedikit.";prompt.focus();return;}
  const selected=window.ShiroAttachments?.snapshot()||[];
  let prepared={};
  const draft=prompt.value;
  busy=true;$("#send").disabled=$("#new").disabled=true;
 
- prompt.value="";const sent=line("user",value);if(guide){const label=node("small",guide.name);label.className="sent-skill";sent.querySelector(".reply-body").prepend(label);}if(selected.length)window.ShiroAttachments?.mountSent(sent,selected);
+ prompt.value="";const sent=line("user",value);if(selected.length)window.ShiroAttachments?.mountSent(sent,selected);
  const pending=line("assistant",selected.length?"Sedang menyiapkan lampiran…":"Sedang menyiapkan jawaban…");pending.setAttribute("aria-busy","true");
  const replyFace=pending.querySelector(".reply-face");if(replyFace)replyFace.dataset.replyExpression="working";
  status.textContent="Menunggu model Cloudflare…";
@@ -283,16 +278,15 @@ async function talk(value, guide=null){
    paintReply(pending.querySelector(".reply-body"),"Sedang membaca lampiran…");
   }
   const history=modelHistory(prepared.attachment||"");
-  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:wire,history,attachment:prepared.attachment,image:prepared.image,videoSamples:prepared.hasVideo||false,mode}),signal:AbortSignal.timeout(55000)});
+  const r=await fetch("/api/chat",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({message:value,history,attachment:prepared.attachment,image:prepared.image,videoSamples:prepared.hasVideo||false,mode}),signal:AbortSignal.timeout(55000)});
   const x=await r.json();
   if(!r.ok||x.ok!==true||typeof x.answer!=="string"||!x.answer.trim()){
    paintReply(pending.querySelector(".reply-body"),typeof x.summary==="string"?x.summary:"Belum ada jawaban dari model.");
    prompt.value=value;avatar("error",3000);
   }else{
-   paintReply(pending.querySelector(".reply-body"),x.answer);if(replyFace)replyFace.dataset.replyExpression="success";avatar("success",3200);
+   paintReply(pending.querySelector(".reply-body"),x.answer,{truncated:x.truncated===true});if(replyFace)replyFace.dataset.replyExpression="success";avatar("success",3200);
    if(x.truncated){const note=node("p","Jawaban ini belum lengkap. Minta Shiro melanjutkan.");note.className="reply-notice";pending.append(note);}
    appendReplyActions(pending,x.truncated?"":value,x.answer,true);
-   if(guide)setGuide(null);
    window.ShiroAttachments?.clear();
    saveTurn(mode,value,x.answer,selected);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
@@ -316,14 +310,8 @@ function appendReplyActions(target,user,answer,latest=false){
  save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer,target.querySelector(".reply-face"),latest);
 }
 function downloadReply(request,answer){
- const specified=request.match(/\.(html|css|js|ts|tsx|jsx|py|json|csv|md|txt|lua|luau|sh|c|cpp|h|java|kt|swift|go|rs|sql|ya?ml|xml|toml|ino|ps1)\b/i)?.[1]?.toLowerCase();
- const aliases={js:["js","javascript"],ts:["ts","typescript"],tsx:["tsx","typescript"],jsx:["jsx","javascript"],lua:["lua","luau"],luau:["lua","luau"],sh:["sh","bash","shell"],c:["c"],cpp:["cpp","c++"],h:["c","cpp","h"],java:["java"],kt:["kt","kotlin"],swift:["swift"],go:["go","golang"],rs:["rs","rust"],sql:["sql"],yaml:["yaml","yml"],yml:["yaml","yml"],xml:["xml"],toml:["toml"],ino:["ino","cpp","arduino","c++"],ps1:["powershell","ps1"],py:["py","python"],md:["md","markdown"],html:["html"],css:["css"],json:["json"],csv:["csv"],txt:["txt","text"]};
- const fence=answer.match(/^\s*```([a-z0-9_+#.()-]*)\s*\n([\s\S]*?)\n```\s*$/i);
- const lang=fence?.[1]?.toLowerCase(),ext=specified||(lang?Object.keys(aliases).find(k=>k===lang)||Object.keys(aliases).find(k=>aliases[k].includes(lang)):null)||"txt";
- const compatible=fence&&(!fence[1]||aliases[ext].includes(fence[1].toLowerCase()));
- const suffix=compatible?ext:"txt", contents=compatible?fence[2]+"\n":answer+"\n";
- const url=URL.createObjectURL(new Blob([contents],{type:"text/plain;charset=utf-8"}));
- const a=document.createElement("a");a.href=url;a.download="shiro-jawaban."+suffix;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+ const file=window.ShiroFormat.singleSource(request,answer);
+ window.ShiroFormat.saveSource(file||{name:"shiro-jawaban.txt",text:answer+"\n"});
 }
 fetch("/auth/session",{cache:"no-store"}).then(async r=>{
  if(!r.ok)throw Error();
@@ -492,7 +480,6 @@ $("#compose").addEventListener("submit",e=>{
  if(busy)return;
  const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
  if(/^\/skills?(?:\s|$)/i.test(text)||/^(?:(?:tampilkan|lihat)\s+)?daftar skill(?: shiro)?[.!?]?$/i.test(text)){void talk(text);return;}
- if(selectedGuide){void talk(text,selectedGuide);return;}
  const value=text.toLowerCase();
  const claude=text.match(/^(?:pakai|gunakan) claude(?:\s*:\s*([\s\S]*))?$/i);
  if(claude){startClaude(text,claude[1]?.trim());return;}
@@ -502,9 +489,10 @@ $("#compose").addEventListener("submit",e=>{
  }
  const research=attachedCount()?null:researchRequest(text);
  if(research){if(window.ShiroSettings?.searchEnabled()===false){line("assistant","Pencarian sumber publik dinonaktifkan di Pengaturan.");return;}void runResearch(text,research);return;}
- if(!attachedCount()&&musicRequest(text)){runMusic(text);return;}
+ const wantsCode=/\b(?:kode|script|skrip|source code|unity|unreal(?: engine)?|ue5|engine\s*5|godot|python(?:3)?|phyton(?:3)?|java(?:script)?|typescript|css|csharp|gsap|hyperframes)\b|\b(?:c\+\+|c#)(?!\w)/i.test(text);
+ if(!wantsCode&&!attachedCount()&&musicRequest(text)){runMusic(text);return;}
  if(!attachedCount()&&mp4Followup(text)){void runAnimation(text,{followup:true,exportNow:true});return;}
- if(animationMode||(!attachedCount()&&animationRequest(text)&&!(/\b(?:kode|script|source code)\b/i.test(text)&&!window.ShiroAnimation?.parse(text)?.ok))){void runAnimation(text,{exportNow:/\bmp4\b/i.test(text)});return;}
+ if(animationMode||(!attachedCount()&&animationRequest(text)&&!wantsCode&&!/^(?:\s*(?:tolong|coba)\s+)*(?:buat(?:kan)?|bikin(?:in)?)\s+(?:konsep|rencana|rancangan|brief|prompt|storyboard)\b/i.test(text))){void runAnimation(text,{exportNow:/\bmp4\b/i.test(text)});return;}
  if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:(?:status|workflow) )?github[.!]?$/.test(value)){run("github");return;}
  if(!attachedCount()&&/^(?:(?:tolong|coba) )?(?:cek|periksa|lihat|uji) (?:status )?cloudflare[.!]?$/.test(value)){run("cloudflare");return;}
  void talk(text);
@@ -518,39 +506,3 @@ try{
 
 const savedThreads=listArchive();
 for(const view of ["chat","tasks"]){const last=savedThreads.find(x=>x.view===view);if(last)openHistory(last,false);}
-
-const skillDialog=$("#skill-dialog"),skillFilter=$("#skill-filter"),skillList=$("#skill-list"),skillStatus=$("#skill-list-status");
-function setGuide(guide){
- selectedGuide=guide;
- $("#chosen-skill-name").textContent=guide?.name||"";
- $("#chosen-skill").hidden=!guide;
-}
-$("#clear-skill").addEventListener("click",()=>{if(!busy){setGuide(null);prompt.focus();}});
-function skillListMessage(message){
- skillStatus.textContent=message;skillStatus.hidden=!message;
-}
-function drawSkills(){
- skillList.replaceChildren();
- if(!guideCatalog)return;
- const q=skillFilter.value.toLowerCase().trim();
- const matches=guideCatalog.filter(g=>(g.name+" "+g.description).toLowerCase().includes(q));
- skillListMessage(matches.length?"":"Nggak ada skill yang cocok.");
- for(const g of matches){
-  const button=node("button","");button.type="button";button.append(node("strong",g.name),node("small",g.description));
-  button.addEventListener("click",()=>{animationMode=false;setGuide(g);skillDialog.close();prompt.focus();});
-  skillList.append(button);
- }
-}
-skillFilter.addEventListener("input",drawSkills);
-$("#open-skills").addEventListener("click",async()=>{
- if(busy||skillDialog.open)return;
- skillFilter.value="";skillDialog.showModal();
- if(guideCatalog){drawSkills();return;}
- skillListMessage("Memuat pilihan…");
- try{
-  const r=await fetch("/api/skills",{signal:AbortSignal.timeout(7000)});
-  const x=await r.json();
-  if(!r.ok||!Array.isArray(x.skills)||x.skills.length!==13||x.skills.some(g=>!g||typeof g.id!=="string"||!/^([a-z_]{2,45})$/.test(g.id)||typeof g.name!=="string"||typeof g.description!=="string"))throw Error("skills");
-  guideCatalog=x.skills;drawSkills();
- }catch{skillListMessage("Daftar belum bisa dimuat. Tutup lalu buka lagi untuk mencoba.");}
-});

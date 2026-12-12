@@ -314,3 +314,34 @@ assert.equal(new Set(catalog.skills.map(g=>g.id)).size,13);
 assert.deepEqual(Object.keys(catalog.skills[0]),["id","name","description"]);
 assert.ok(catalog.skills.some(g=>g.id==="gsap_animation"));
 console.log("Skill picker catalog: public labels only, all 13, no prompts or execution.");
+
+for(const message of ["Buat contoh Java dan CSS.", "Bikin sistem inventory Unity C# tingkat lanjut", "Susun modul Unreal Engine 5 C++", "Buat skrip Python 3."]){
+ assert.equal((await sendChat({message})).status,200);
+ const latest=fakeModelCalls.at(-1)[1];
+ assert.match(latest.messages[0].content,/Unreal Engine 5: gunakan C\+\+/);
+ assert.equal(latest.max_tokens,2850);
+ assert.equal(latest.tools,undefined);
+}
+await sendChat({message:"Tolong rancang animasi kartu dengan GSAP."});
+assert.match(fakeModelCalls.at(-1)[1].messages[0].content,/pilih tween to\/from/);
+await sendChat({message:"Halo, apa kabar?"});
+assert.doesNotMatch(fakeModelCalls.at(-1)[1].messages[0].content,/Gunakan panduan ini jika relevan/);
+await sendChat({message:"Tolong jawab JSON saja tentang GSAP"});
+assert.doesNotMatch(fakeModelCalls.at(-1)[1].messages[0].content,/pilih tween to\/from/);
+console.log("Code specialist routing: named languages/engines, automatic relevant guide, structured tasks unchanged, no new execution.");
+
+const vm=await import("node:vm");
+const fsDepth=await import("node:fs/promises");
+const sandbox={window:{}};
+vm.runInNewContext(await fsDepth.readFile(new URL("./reply-format.js",import.meta.url),"utf8"),sandbox);
+const source=(req,lang,code)=>sandbox.window.ShiroFormat.singleSource(req,"\x60\x60\x60"+lang+"\n"+code+"\n\x60\x60\x60");
+assert.equal(source("satu berkas","java","public class Main {}").name,"Main.java");
+assert.equal(source("Assets/Player.cs","csharp","class Player {}").name,"Player.cs");
+assert.equal(source("buat skrip","python3","print(42)").name,"shiro-kode.py");
+assert.equal(source("Source/Actor.h","cpp","#pragma once").name,"Actor.h");
+assert.equal(source("Source/Actor.cpp","cpp","int main() {}").name,"Actor.cpp");
+assert.equal(source("index.css","css","body { margin: 0 }").name,"index.css");
+assert.equal(source("module.mjs","javascript","export const x = 1").name,"module.mjs");
+assert.equal(source("nama.exe","bash","echo OK").name,"shiro-kode.sh");
+assert.equal(sandbox.window.ShiroFormat.singleSource(""," \x60\x60\x60python\nprint("),null);
+console.log("Source download: Java, Unity, UE headers and sources, CSS, Python 3, JS modules, no executable rename or partial fence.");
