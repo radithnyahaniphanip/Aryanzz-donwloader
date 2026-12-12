@@ -2349,6 +2349,38 @@ function socialNetworkPlan(selected=0){
     return checked.filter(Boolean);
   }
 
+  async function recoverTikTokBridgeMp4(sourceUrl){
+    const result=await postJson("/api/scrapr/resolve",{url:sourceUrl.href},24000);
+    if(result?.scraprBridge!==true||!Array.isArray(result.formats))return [];
+    // Try the original file rather than trusting a provider's HD label. Some
+    // public sources serve the whole file but fail a Range request.
+    const candidates=result.formats.filter(item=>item?.mode==="video"&&item.videoOnly!==true&&
+      item.hasAudio!==false&&["mp4","m4v"].includes(item.ext)&&item.downloadUrl)
+      .sort((a,b)=>Number(/^(normal|original|asli)$/i.test(String(b.label||"")))-Number(/^(normal|original|asli)$/i.test(String(a.label||""))))
+      .slice(0,2);
+    const used=new Set();
+    for(const item of candidates){
+      try{
+        const target=safeUrl(item.downloadUrl);
+        if(!target||target.origin!==location.origin||target.pathname!=="/api/social-file"||
+           target.username||target.password||target.searchParams.get("mode")!=="video"||
+           target.searchParams.get("source")!==sourceUrl.href||used.has(target.href))continue;
+        used.add(target.href);
+        target.searchParams.delete("preview");target.searchParams.delete("expected");
+        target.searchParams.delete("probe");
+        const downloadUrl=target.href,preview=new URL(downloadUrl);
+        preview.searchParams.set("preview","1");
+        target.searchParams.set("probe","full");
+        const response=await fetch(target.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(18000)});
+        const proof=await response.json().catch(()=>null);
+        if(!response.ok||proof?.valid!==true||proof.signature!=="valid"||proof.mimeType!=="video/mp4")continue;
+        return [{...item,label:"MP4 sumber asli",height:0,ext:"mp4",mimeType:proof.mimeType,
+          url:downloadUrl,downloadUrl,previewUrl:preview.href,verified:true,filesize:Number(proof.bytes)||null}];
+      }catch{}
+    }
+    return [];
+  }
+
   async function checkLink(url, button, options={}) {
     const fast=options.deep!==true;
     stopYouTubeLiveMonitor();
@@ -2607,11 +2639,18 @@ function socialNetworkPlan(selected=0){
       const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&
-        Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="video"||item?.mode==="audio")){
+      if(tikTokVideoId&&!isTikTokPhotoPost&&!info.isLive&&!info.isUpcoming){
         intro.textContent="Memeriksa file TikTok…";
-        let formats=await verifyTikTokDownloads(info.formats);
+        let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[]);
         if(runId!==analysisRunId)return;
+        if(!formats.some(item=>item.mode==="video"&&item.videoOnly!==true)){
+          intro.textContent="Mencoba file MP4 dari sumber cadangan TikTok…";
+          try{
+            const recovered=await recoverTikTokBridgeMp4(url);
+            if(recovered.length)formats=[...recovered,...formats.filter(item=>item.mode==="audio")];
+          }catch{}
+          if(runId!==analysisRunId)return;
+        }
         if(!formats.some(item=>item.mode==="video")&&/^DrummerDuck/i.test(String(info.providerName||""))){
           intro.textContent="File pertama gagal · mencoba sumber TikTok lain…";
           try{
