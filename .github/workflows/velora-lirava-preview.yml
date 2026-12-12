@@ -30,6 +30,15 @@ jobs:
       - name: Test DSP and assemble preview
         working-directory: integrations/aryanzz-music
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
+      - name: Probe actual Tabola Bale catalogue and public stream
+        continue-on-error: true
+        run: node integrations/aryanzz-music/scripts/velora-tabola-live.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velora-live-provider-report
+          path: velora-live-report/
+          if-no-files-found: ignore
       - name: Verify distinct identity and signing
         run: |
           set -euo pipefail

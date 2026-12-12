@@ -25,7 +25,7 @@ import java.util.Set;
 
 public final class MusicUpdateManager {
     private static final String RELEASES_API =
-            "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases?per_page=20";
+            "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases?per_page=100";
     private static final String TAG_PREFIX = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava-" : "aryanzz-music-";
     private static final String APK_NAME = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava.apk" : "aryanzz-music.apk";
     private static final String MANIFEST_NAME = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava-update.json" : "aryanzz-music-update.json";

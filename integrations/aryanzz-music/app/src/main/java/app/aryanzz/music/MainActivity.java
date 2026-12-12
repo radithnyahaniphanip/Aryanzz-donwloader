@@ -254,6 +254,7 @@ public final class MainActivity extends ComponentActivity {
     };
     private boolean recommendationsLoading = false;
     private boolean musicUpdateCheckPending = false;
+    private boolean musicUpdateDownloadPending = false;
     private String recommendationArtistSeed = "";
     private Future<?> recommendationTask;
     private String selectedPlaylist = null;
@@ -2878,6 +2879,9 @@ public final class MainActivity extends ComponentActivity {
                         () -> openVeloraSettingsGroup("Pustaka dan data"));
                 veloraSettingsAction(view, "♧", "Privasi dan keamanan", "Kunci aplikasi, riwayat, dan izin",
                         () -> openVeloraSettingsGroup("Privasi dan keamanan"));
+                if (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.DEBUG) {
+                    veloraSettingsAction(view, "↻", "Pembaruan aplikasi", "Versi " + BuildConfig.VERSION_NAME + " · cek dan pasang langsung", this::showVeloraUpdateSettings);
+                }
                 veloraSettingsAction(view, "◈", "Tentang Velora", "Sumber musik dan pemutaran",
                         () -> new AlertDialog.Builder(this).setTitle(APP_BRAND)
                                 .setMessage(APP_BRAND + " memutar file pribadi dan audio dari sumber yang mendukung pemutaran.")
@@ -3772,6 +3776,17 @@ public final class MainActivity extends ComponentActivity {
                 .setPositiveButton("Tutup", null).show();
     }
 
+    private void showVeloraUpdateSettings() {
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        boolean[] checked = {prefs.getBoolean("velora_update_auto_download", false)};
+        new AlertDialog.Builder(this).setTitle("Pembaruan Velora")
+                .setMultiChoiceItems(new String[]{"Unduh pembaruan otomatis ketika aplikasi dibuka"}, checked,
+                        (dialog, which, enabled) -> prefs.edit().putBoolean("velora_update_auto_download", enabled).apply())
+                .setNeutralButton("Versi " + BuildConfig.VERSION_NAME, null)
+                .setPositiveButton("Periksa sekarang", (dialog, which) -> checkForMusicUpdate(false))
+                .setNegativeButton("Tutup", null).show();
+    }
+
     private void checkForMusicUpdate(boolean automatic) {
         // Only Lirava has a separate signed update feed. Other QA variants stay isolated.
         if (BuildConfig.VELORA_STANDALONE && !BuildConfig.VELORA_LIRAVA_PREVIEW) return;
@@ -3780,7 +3795,7 @@ public final class MainActivity extends ComponentActivity {
         long now = System.currentTimeMillis();
         long lastCheck = preferences.getLong("music_update_last_check", 0L);
         if (automatic && (BuildConfig.DEBUG || now - lastCheck < 12L * 60L * 60L * 1000L)) return;
-        if (musicUpdateCheckPending) {
+        if (musicUpdateCheckPending || musicUpdateDownloadPending || pendingMusicUpdateApk != null) {
             if (!automatic) toast("Pemeriksaan pembaruan sedang berlangsung…");
             return;
         }
@@ -3819,7 +3834,10 @@ public final class MainActivity extends ComponentActivity {
                         }
                         return;
                     }
-                    showMusicUpdatePrompt(finalUpdate);
+                    if (BuildConfig.VELORA_LIRAVA_PREVIEW && automatic
+                            && preferences.getBoolean("velora_update_auto_download", false)) {
+                        downloadAndInstallMusicUpdate(finalUpdate);
+                    } else showMusicUpdatePrompt(finalUpdate);
                 });
             });
         } catch (RejectedExecutionException rejected) {
@@ -3844,6 +3862,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void downloadAndInstallMusicUpdate(MusicUpdateManager.UpdateInfo update) {
+        if (musicUpdateDownloadPending || activityDestroyed || io.isShutdown()) return;
+        musicUpdateDownloadPending = true;
         toast("Mengunduh dan memverifikasi pembaruan…");
         io.execute(() -> {
             File apk = null;
@@ -3857,6 +3877,7 @@ public final class MainActivity extends ComponentActivity {
             File finalApk = apk;
             Exception finalFailure = failure;
             main.post(() -> {
+                musicUpdateDownloadPending = false;
                 if (activityDestroyed || isFinishing() || isDestroyed()) return;
                 if (finalFailure != null) {
                     new AlertDialog.Builder(this).setTitle("Pembaruan tidak dapat dipasang")
