@@ -9,6 +9,9 @@ on:
     branches: [feat/velora-native-parametric-eq-20261212]
 permissions:
   contents: read
+concurrency:
+  group: velora-native-audio-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   native-audio:
     runs-on: ubuntu-24.04
