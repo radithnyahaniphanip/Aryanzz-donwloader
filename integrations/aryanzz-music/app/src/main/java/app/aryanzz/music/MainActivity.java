@@ -2964,6 +2964,7 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view,"♫","Podcast","Kelola langganan RSS dan Atom",()->startActivity(new Intent(this,PodcastActivity.class)));
                 veloraSettingsAction(view,"▣","Widget Android","Pasang widget dan lihat kontrol pemutar",this::showVeloraWidgetHelp);
                 veloraSettingsAction(view,"♫","Android Auto","Pustaka lokal di sistem infotainment",this::showVeloraAndroidAuto);
+                veloraSettingsAction(view,"♫","Chromecast","Pilih perangkat dan kontrol receiver",this::showVeloraCast);
                 veloraSettingsAction(view,"♫","Dengar Bersama","Ruang undangan privat · sinkronisasi Audius",this::showListenTogetherInfo);
                 veloraSettingsAction(view,"♫","Last.fm",VeloraLastFmAccount.display(this).isEmpty()?"Hubungkan akun":"Terhubung · "+VeloraLastFmAccount.display(this),this::showVeloraScrobbleOutbox);
                 veloraSettingsAction(view,"≡","Status integrasi","Android Auto, Cast, Last.fm, Discord, Dengar Bersama",this::showVeloraIntegrationStatus);
@@ -3195,8 +3196,18 @@ public final class MainActivity extends ComponentActivity {
             .setPositiveButton("Selesai",(d,w)->showPage("settings")).show();
     }
 
+    private void showVeloraCast(){
+        if(isPinEnabled()){toast("Chromecast tidak tersedia saat PIN aktif.");return;}
+        if(!veloraListenRoom.isEmpty()||veloraListenPending){toast("Keluar dari Dengar Bersama terlebih dahulu.");return;}
+        Intent intent=new Intent(this,VeloraCastActivity.class);
+        if(currentTrack!=null&&controller!=null&&controller.getCurrentMediaItem()!=null
+            &&currentTrack.key().equals(controller.getCurrentMediaItem().mediaId)&&isNativePlayableTrack(currentTrack))
+            intent.putExtra("track",currentTrack.toJson().toString());
+        startActivity(intent);
+    }
+
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nLast.fm: otorisasi dengan API account pribadi dan pengiriman scrobble tersedia. Chromecast dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nLast.fm: otorisasi dengan API account pribadi dan pengiriman scrobble tersedia. Chromecast: pemutaran receiver untuk sumber publik yang didukung; memerlukan perangkat Cast. Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
@@ -4860,6 +4871,8 @@ public final class MainActivity extends ComponentActivity {
         });
         timer.setOnClickListener(v -> showSleepTimerDialog());
         moreOptions.setOnClickListener(v -> showPlayerMoreDialog());
+        TextView castAction=pill("CHROMECAST",PANEL,TEXT);castAction.setMinHeight(dp(48));
+        castAction.setOnClickListener(v->showVeloraCast());view.addView(castAction);
         updateNowPlayButton();
         updateNowPlayingProgress();
         updatePlaybackAnimations();
