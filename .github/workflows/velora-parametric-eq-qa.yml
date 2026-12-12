@@ -142,31 +142,6 @@ jobs:
           name: Auralys-regression-test-reports
           path: integrations/aryanzz-music/app/build/test-results/
           if-no-files-found: ignore
-  auralys-regression:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.12.1'
-      - name: Build and unit-test original Auralys variant
-        working-directory: integrations/aryanzz-music
-        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=false
-      - name: Verify Auralys debug APK package
-        run: |
-          set -euo pipefail
-          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
-          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
-          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/auralys-badging"
-          grep -F "package: name='app.aryanzz.tube'" "$RUNNER_TEMP/auralys-badging"
-          "$(dirname "$aapt")/apksigner" verify "$apk"
       - uses: actions/upload-artifact@v4
         with:
           name: Auralys-regression-debug
