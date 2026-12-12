@@ -2965,6 +2965,7 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view,"▣","Widget Android","Pasang widget dan lihat kontrol pemutar",this::showVeloraWidgetHelp);
                 veloraSettingsAction(view,"♫","Android Auto","Pustaka lokal di sistem infotainment",this::showVeloraAndroidAuto);
                 veloraSettingsAction(view,"♫","Dengar Bersama","Ruang undangan privat · sinkronisasi Audius",this::showListenTogetherInfo);
+                veloraSettingsAction(view,"♫","Last.fm · antrean lokal",VeloraScrobbleOutbox.enabled(this)?"Pencatatan aktif · "+VeloraScrobbleOutbox.count(this)+" event":"Nonaktif · belum terhubung",this::showVeloraScrobbleOutbox);
                 veloraSettingsAction(view,"≡","Status integrasi","Android Auto, Cast, Last.fm, Discord, Dengar Bersama",this::showVeloraIntegrationStatus);
                 break;
             case "Penyimpanan & cadangan":
@@ -3091,8 +3092,36 @@ public final class MainActivity extends ComponentActivity {
             .setNegativeButton("Tutup",null).show();
     }
 
+    private void showVeloraScrobbleOutbox(){
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        form.addView(text("Antrean scrobble lokal. Belum terhubung ke akun Last.fm; tidak mengirim data ke server. Hanya lagu lebih dari 30 detik yang didengarkan setidaknya separuh durasi atau empat menit, maksimum 500 event.",12,MUTED,false));
+        CheckBox enabled=new CheckBox(this);enabled.setText("Catat pemutaran berikutnya");enabled.setTextColor(TEXT);
+        enabled.setChecked(VeloraScrobbleOutbox.enabled(this));form.addView(enabled);
+        enabled.setOnCheckedChangeListener((v,on)->VeloraScrobbleOutbox.enable(this,on));
+        TextView count=text("Antrean: "+VeloraScrobbleOutbox.count(this)+" / 500",14,TEXT,true);form.addView(count);
+        TextView export=pill("Bagikan antrean JSON",PANEL_ALT,TEXT);form.addView(export);
+        export.setOnClickListener(v->{
+            if(VeloraScrobbleOutbox.count(this)==0){toast("Antrean kosong.");return;}
+            new AlertDialog.Builder(this).setTitle("Bagikan data riwayat?")
+                .setMessage("File berisi artis, judul, album, waktu mulai, dan durasi lagu. Pilih sendiri aplikasi penerima. Ini bukan upload ke Last.fm.")
+                .setNegativeButton("Batal",null).setPositiveButton("Bagikan",(d,w)->{
+                    Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_TEXT,VeloraScrobbleOutbox.export(this));
+                    startActivity(Intent.createChooser(send,"Bagikan antrean scrobble"));
+                }).show();
+        });
+        TextView clear=pill("Hapus seluruh antrean",PANEL_ALT,TEXT);form.addView(clear);
+        clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Hapus antrean lokal?")
+            .setMessage("Semua event scrobble yang belum dikirim akan dihapus. Statistik pemutaran biasa tidak berubah.")
+            .setNegativeButton("Batal",null).setPositiveButton("Hapus",(d,w)->{
+                VeloraScrobbleOutbox.clear(this);count.setText("Antrean: 0 / 500");
+            }).show());
+        new AlertDialog.Builder(this).setTitle("Last.fm · persiapan scrobble").setView(form)
+            .setPositiveButton("Selesai",(d,w)->showPage("settings")).show();
+    }
+
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nChromecast, Last.fm dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nLast.fm: antrean scrobble lokal tersedia; belum terhubung akun. Chromecast dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
