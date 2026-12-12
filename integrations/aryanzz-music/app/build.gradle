@@ -26,7 +26,7 @@ if (veloraPreview && !veloraStandalone) {
     throw new GradleException("Velora Preview requires the standalone QA variant.")
 }
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-def ciVersionCode = 200000 + ciRunNumber
+def ciVersionCode = (veloraPreviewLirava && System.getenv("VELORA_SIGNED_CHANNEL") == "true" ? 300000 : 200000) + ciRunNumber
 def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
         ?: "https://aryanzz-donwloader.aryanz.workers.dev").toString().trim().replaceAll(/\/+$/, "")
 def configuredJamendoClientId = (project.findProperty("jamendoClientId")
@@ -76,6 +76,7 @@ android {
 
     if (veloraStandalone) {
         sourceSets.debug.manifest.srcFile "src/velora/AndroidManifest.xml"
+        if (veloraPreviewLirava) sourceSets.release.manifest.srcFile "src/liravaRelease/AndroidManifest.xml"
     }
 
     buildFeatures { buildConfig true }
@@ -92,6 +93,7 @@ android {
         }
         release {
             if (hasReleaseSigning) signingConfig signingConfigs.release
+            if (veloraPreviewLirava) applicationIdSuffix ".preview.lirava"
             minifyEnabled false
         }
     }
@@ -99,7 +101,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (veloraStandalone) variant.enable = false
+        if (veloraStandalone && !veloraPreviewLirava) variant.enable = false
     }
 }
 

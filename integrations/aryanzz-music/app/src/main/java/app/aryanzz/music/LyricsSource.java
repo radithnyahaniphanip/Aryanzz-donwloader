@@ -655,6 +655,11 @@ public final class LyricsSource {
             if ("LyricsPlus".equals(provider)) tasks.add(() -> raceLiravaLyrics(track));
             else if ("BetterLyrics".equals(provider)) tasks.add(() -> findBetterLyrics(track));
             else if ("LRCLIB".equals(provider)) tasks.add(() -> findCatalogLyrics(track, true));
+            else if ("KuGou".equals(provider)) tasks.add(() -> findKuGouLyrics(track));
+            else if ("Paxsenix".equals(provider)) tasks.add(() -> findPaxsenixLyrics(track));
+            else if ("Zemer".equals(provider)) tasks.add(() -> findZemerLyrics(track));
+            else if ("YouTubeMusic".equals(provider)) tasks.add(() -> findYouTubeMusicLyrics(track));
+            else if ("YouTubeSubtitle".equals(provider)) tasks.add(() -> findYouTubeSubtitleLyrics(track));
         }
         if (tasks.isEmpty()) return null;
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(tasks.size());

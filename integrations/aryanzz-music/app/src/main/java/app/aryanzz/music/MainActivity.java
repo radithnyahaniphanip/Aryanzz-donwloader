@@ -527,6 +527,9 @@ public final class MainActivity extends ComponentActivity {
         super.onResume();
         if (veloraPinPrompt != null) veloraPinPrompt.showIfRequired();
         else if (isPinEnabled() && !pinUnlocked) showPinUnlockIfRequired();
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.DEBUG && pendingMusicUpdateApk == null) {
+            main.postDelayed(() -> checkForMusicUpdate(true), 3500L);
+        }
         if (pendingMusicUpdateApk != null && MusicUpdateManager.canInstallPackages(this)) {
             File readyApk = pendingMusicUpdateApk;
             pendingMusicUpdateApk = null;
@@ -2919,7 +2922,7 @@ public final class MainActivity extends ComponentActivity {
         addProfileAction(view, "♧", "Privasi", "Persetujuan AI Lyrics dan pengenalan lagu", this::showPrivacySettingsDialog);
         addProfileAction(view, "◉", "Pengenalan lagu sekitar", "Mikrofon · maksimum 12 detik · persetujuan dapat dicabut", this::showMicrophonePrivacyDialog);
         addProfileAction(view, "♫", "Lirik", "AI Lyrics · sinkronisasi dan lirik manual", this::showLyrics);
-        if (!BuildConfig.VELORA_STANDALONE) {
+        if (!BuildConfig.VELORA_STANDALONE || BuildConfig.VELORA_LIRAVA_PREVIEW) {
             addProfileAction(view, "↻", "Pembaruan aplikasi", "Periksa dan pasang versi terbaru", () ->
                     checkForMusicUpdate(false));
         }
@@ -3499,9 +3502,10 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             String[] names={"Auto-scroll mengikuti lagu","Ketuk baris lirik untuk seek",
                 "Siapkan lirik saat lagu mulai","LyricsPlus (4 mirror)","BetterLyrics","LRCLIB",
-                "Sorot kata jika timestamp tersedia"};
+                "Sorot kata jika timestamp tersedia","KuGou","Paxsenix","Zemer","YouTube Music Lyrics","YouTube Subtitle"};
             boolean[] states={lyricsAutoScroll,lyricsTapToSeek,lyricsAutoOpen,lyricsLyricsPlusEnabled,
-                lyricsBetterLyricsEnabled,lyricsLrclibEnabled,lyricsWordHighlightEnabled};
+                lyricsBetterLyricsEnabled,lyricsLrclibEnabled,lyricsWordHighlightEnabled,lyricsKuGouEnabled,
+                lyricsPaxsenixEnabled,lyricsZemerEnabled,lyricsYouTubeMusicEnabled,lyricsYouTubeSubtitleEnabled};
             new AlertDialog.Builder(this).setTitle("Lirik · Velora")
                 .setMultiChoiceItems(names,states,(dialog,which,enabled)->{
                     switch(which){
@@ -3512,6 +3516,11 @@ public final class MainActivity extends ComponentActivity {
                         case 4:lyricsBetterLyricsEnabled=enabled;break;
                         case 5:lyricsLrclibEnabled=enabled;break;
                         case 6:lyricsWordHighlightEnabled=enabled;break;
+                        case 7:lyricsKuGouEnabled=enabled;break;
+                        case 8:lyricsPaxsenixEnabled=enabled;break;
+                        case 9:lyricsZemerEnabled=enabled;break;
+                        case 10:lyricsYouTubeMusicEnabled=enabled;break;
+                        case 11:lyricsYouTubeSubtitleEnabled=enabled;break;
                     }
                     persistAppearance();
                 }).setNegativeButton("Ukuran teks",(dialog,which)->showLyricsSizeDialog())
@@ -3764,8 +3773,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void checkForMusicUpdate(boolean automatic) {
-        // Velora QA has a separate package and no independent update feed yet.
-        if (BuildConfig.VELORA_STANDALONE) return;
+        // Only Lirava has a separate signed update feed. Other QA variants stay isolated.
+        if (BuildConfig.VELORA_STANDALONE && !BuildConfig.VELORA_LIRAVA_PREVIEW) return;
         if (activityDestroyed || isFinishing() || isDestroyed() || io.isShutdown()) return;
         SharedPreferences preferences = getSharedPreferences(PREFS, MODE_PRIVATE);
         long now = System.currentTimeMillis();
@@ -3776,7 +3785,7 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         musicUpdateCheckPending = true;
-        if (!automatic) toast("Memeriksa pembaruan Auralys…");
+        if (!automatic) toast("Memeriksa pembaruan " + APP_BRAND + "…");
 
         try {
             io.execute(() -> {
@@ -3804,7 +3813,7 @@ public final class MainActivity extends ComponentActivity {
                     preferences.edit().putLong("music_update_last_check", System.currentTimeMillis()).apply();
                     if (finalUpdate == null) {
                         if (!automatic) {
-                            new AlertDialog.Builder(this).setTitle("Auralys")
+                            new AlertDialog.Builder(this).setTitle(APP_BRAND)
                                     .setMessage("Belum ada rilis stabil yang lebih baru. Pembaruan otomatis aktif setelah APK rilis stabil diterbitkan dengan kunci tanda tangan yang tetap.")
                                     .setPositiveButton("Tutup", null).show();
                         }
@@ -3827,7 +3836,7 @@ public final class MainActivity extends ComponentActivity {
         String message = "Versi " + update.versionName + " tersedia.\n\n"
                 + (notes.isEmpty() ? "Peningkatan dan perbaikan aplikasi." : notes)
                 + "\n\nAPK akan diverifikasi SHA-256 dan tanda tangan digital sebelum Android membuka konfirmasi instalasi.";
-        new AlertDialog.Builder(this).setTitle("Pembaruan Auralys")
+        new AlertDialog.Builder(this).setTitle("Pembaruan " + APP_BRAND)
                 .setMessage(message)
                 .setPositiveButton("Unduh & pasang", (dialog, which) -> downloadAndInstallMusicUpdate(update))
                 .setNegativeButton("Nanti", null)
@@ -3858,7 +3867,7 @@ public final class MainActivity extends ComponentActivity {
                 if (finalApk == null) return;
                 if (!MusicUpdateManager.canInstallPackages(this)) {
                     new AlertDialog.Builder(this).setTitle("Izinkan pemasangan pembaruan")
-                            .setMessage("Aktifkan izin memasang aplikasi dari Auralys. Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
+                            .setMessage("Aktifkan izin memasang aplikasi dari " + APP_BRAND + ". Android tetap akan meminta konfirmasi sebelum mengganti aplikasi.")
                             .setPositiveButton("Buka pengaturan", (dialog, which) -> {
                                 pendingMusicUpdateApk = finalApk;
                                 try {
@@ -7332,6 +7341,11 @@ public final class MainActivity extends ComponentActivity {
             if (lyricsLyricsPlusEnabled) providers.add("LyricsPlus");
             if (lyricsBetterLyricsEnabled) providers.add("BetterLyrics");
             if (lyricsLrclibEnabled) providers.add("LRCLIB");
+            if (lyricsKuGouEnabled) providers.add("KuGou");
+            if (lyricsPaxsenixEnabled) providers.add("Paxsenix");
+            if (lyricsZemerEnabled) providers.add("Zemer");
+            if (lyricsYouTubeMusicEnabled) providers.add("YouTubeMusic");
+            if (lyricsYouTubeSubtitleEnabled) providers.add("YouTubeSubtitle");
             return providers;
         }
         return lyricsLrclibEnabled ? Collections.singletonList("LRCLIB") : Collections.emptyList();

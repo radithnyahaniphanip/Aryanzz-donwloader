@@ -26,9 +26,10 @@ import java.util.Set;
 public final class MusicUpdateManager {
     private static final String RELEASES_API =
             "https://api.github.com/repos/radithnyahaniphanip/Aryanzz-donwloader/releases?per_page=20";
-    private static final String TAG_PREFIX = "aryanzz-music-";
-    private static final String APK_NAME = "aryanzz-music.apk";
-    private static final String MANIFEST_NAME = "aryanzz-music-update.json";
+    private static final String TAG_PREFIX = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava-" : "aryanzz-music-";
+    private static final String APK_NAME = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava.apk" : "aryanzz-music.apk";
+    private static final String MANIFEST_NAME = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava-update.json" : "aryanzz-music-update.json";
+    private static final String PRODUCT = BuildConfig.VELORA_LIRAVA_PREVIEW ? "velora-lirava" : "music";
     private static final int MAX_MANIFEST_BYTES = 64 * 1024;
     private static final int MAX_RELEASES_BYTES = 2 * 1024 * 1024;
     private static final long MAX_APK_BYTES = 120L * 1024L * 1024L;
@@ -55,7 +56,7 @@ public final class MusicUpdateManager {
     }
 
     public static UpdateInfo checkForUpdate() throws Exception {
-        if (BuildConfig.VELORA_STANDALONE) return null;
+        if (BuildConfig.VELORA_STANDALONE && !BuildConfig.VELORA_LIRAVA_PREVIEW) return null;
         HttpURLConnection connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);
@@ -101,15 +102,15 @@ public final class MusicUpdateManager {
                     continue;
                 }
                 if (!manifest.optBoolean("ok", false)
-                        || !"music".equals(manifest.optString("product", ""))) continue;
+                        || !PRODUCT.equals(manifest.optString("product", ""))
+                        || (BuildConfig.VELORA_LIRAVA_PREVIEW && !BuildConfig.APPLICATION_ID.equals(manifest.optString("packageName", "")))) continue;
                 int versionCode = manifest.optInt("versionCode", 0);
                 String versionName = manifest.optString("versionName", "");
                 String declaredApkUrl = manifest.optString("apkUrl", "");
                 String sha256 = manifest.optString("sha256", "").toLowerCase();
                 if (versionCode < 200000 || versionName.isEmpty()
                         || !declaredApkUrl.equals(apkUrl)
-                        || !declaredApkUrl.startsWith(
-                        "https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/")
+                        || !declaredApkUrl.equals("https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/" + tag + "/" + APK_NAME)
                         || !sha256.matches("[a-f0-9]{64}")
                         || !tag.equals(TAG_PREFIX + versionCode)) continue;
                 if (versionCode <= BuildConfig.VERSION_CODE) continue;
@@ -162,7 +163,7 @@ public final class MusicUpdateManager {
         if (!directory.exists() && !directory.mkdirs()) {
             throw new IOException("Folder pembaruan tidak dapat dibuat.");
         }
-        File apk = new File(directory, "aryanzz-music-" + update.versionCode + ".apk");
+        File apk = new File(directory, PRODUCT + "-" + update.versionCode + ".apk");
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(60000);
@@ -174,6 +175,7 @@ public final class MusicUpdateManager {
         try {
             int status = connection.getResponseCode();
             if (status != 200) throw new IOException("Unduhan APK gagal (HTTP " + status + ").");
+            if (!"https".equalsIgnoreCase(connection.getURL().getProtocol())) throw new IOException("Redirect APK bukan HTTPS.");
             try (InputStream input = connection.getInputStream();
                  FileOutputStream output = new FileOutputStream(apk)) {
                 byte[] buffer = new byte[32 * 1024];

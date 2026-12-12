@@ -1,0 +1,102 @@
+name: Velora Lirava signed update channel
+on:
+  push:
+    branches: [preview/velora-lirava-20261212]
+    paths:
+      - 'integrations/aryanzz-music/**'
+      - '.github/workflows/velora-lirava-signed-update.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: velora-lirava-signed
+  cancel-in-progress: false
+jobs:
+  signed:
+    if: github.ref == 'refs/heads/preview/velora-lirava-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Prepare dedicated signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.VELORA_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.VELORA_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.VELORA_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.VELORA_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "::error::Dedicated Velora signing secrets are required. No debug or Auralys key fallback."
+            exit 1
+          fi
+          KEYSTORE_PATH="$RUNNER_TEMP/velora-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          chmod 600 "$KEYSTORE_PATH"
+          {
+            echo "ARYANZZ_ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH"
+            echo "ARYANZZ_ANDROID_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "ARYANZZ_ANDROID_KEY_ALIAS=$KEY_ALIAS"
+            echo "ARYANZZ_ANDROID_KEY_PASSWORD=$KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Test and build signed APK
+        env:
+          JAMENDO_CLIENT_ID: ${{ vars.JAMENDO_CLIENT_ID }}
+          VELORA_SIGNED_CHANNEL: "true"
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
+          gradle -p integrations/aryanzz-music --no-daemon :app:testReleaseUnitTest :app:assembleRelease -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
+      - name: Verify APK and prepare update manifest
+        run: |
+          set -euo pipefail
+          mkdir -p velora-signed
+          cp integrations/aryanzz-music/app/build/outputs/apk/release/app-release.apk velora-signed/velora-lirava.apk
+          apk=velora-signed/velora-lirava.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/badging"
+          grep -F "package: name='app.aryanzz.velora.preview.lirava'" "$RUNNER_TEMP/badging"
+          grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"
+          "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signing"
+          export VERSION_CODE="$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/badging")"
+          export VERSION_NAME="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging")"
+          export SHA256="$(sha256sum "$apk" | cut -d' ' -f1)"
+          export CERT_SHA="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signing")"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const v = Number(process.env.VERSION_CODE);
+          if (!Number.isSafeInteger(v) || v < 200000 || !process.env.VERSION_NAME || !/^[a-f0-9]{64}$/.test(process.env.SHA256) || !/^[a-f0-9]{64}$/.test(process.env.CERT_SHA)) throw Error('Invalid APK identity');
+          const tag = 'velora-lirava-' + v;
+          fs.writeFileSync('velora-signed/velora-lirava-update.json',JSON.stringify({ok:true,product:'velora-lirava',packageName:'app.aryanzz.velora.preview.lirava',versionCode:v,versionName:process.env.VERSION_NAME,apkUrl:'https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/'+tag+'/velora-lirava.apk',sha256:process.env.SHA256,signerSha256:process.env.CERT_SHA,releaseNotes:'Velora Lirava update '+process.env.VERSION_NAME,commit:process.env.GITHUB_SHA},null,2));
+          NODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velora-lirava-signed
+          path: velora-signed/
+          if-no-files-found: error
+      - name: Publish opt-in update channel
+        if: vars.VELORA_PUBLIC_UPDATE_CHANNEL == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_CERT: ${{ vars.VELORA_SIGNER_SHA256 }}
+        run: |
+          set -euo pipefail
+          manifest=velora-signed/velora-lirava-update.json
+          code=$(jq -r .versionCode "$manifest")
+          cert=$(jq -r .signerSha256 "$manifest")
+          test -n "$EXPECTED_CERT" && test "$cert" = "$EXPECTED_CERT"
+          tag="velora-lirava-$code"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Refusing to overwrite immutable published version."
+            exit 1
+          fi
+          gh release create "$tag" velora-signed/velora-lirava.apk "$manifest" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Velora Lirava $code" --notes "Signed update; automated build and unit tests passed. Live provider/device coverage is not implied." --latest=false
