@@ -61,6 +61,15 @@ jobs:
           assert.ok(service.includes('player.addListener(widgetListener)'));
           assert.ok(service.includes('if (service == null || VeloraMusicWidget.pinEnabled(service)) return;'));
           assert.ok(manifest.includes('android:name=".VeloraMusicWidget"'));
+          const lyricsUI = src.slice(src.indexOf('private void renderLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result, Dialog dialog,'),src.indexOf('private void styleLyricsWindow'));
+          assert.ok(src.includes('if (!BuildConfig.VELORA_LIRAVA_PREVIEW) {\n        LinearLayout personalActions = row();'));
+          assert.ok(lyricsUI.includes('if (!BuildConfig.VELORA_LIRAVA_PREVIEW) screen.addView(trackTitle)'));
+          assert.ok(lyricsUI.includes('if (!BuildConfig.VELORA_LIRAVA_PREVIEW && !result.note.isEmpty())'));
+          assert.ok(src.includes('ColorUtils.blendARGB(MUTED, TEXT, fill)'));
+          assert.ok(lyricsUI.includes('? 50L : 250L'));
+          const translate = fs.readFileSync(root + 'java/app/aryanzz/music/LyricsTransformSource.java','utf8');
+          assert.ok(translate.includes('MAX_BATCH_LINES = 8'));
+          assert.ok(translate.includes('occurrences.get(lines.get(batchIndexes.get(i)).trim())'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
