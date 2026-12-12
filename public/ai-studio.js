@@ -1270,18 +1270,21 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   longVideoRecovery.ratio===ratio&&(longVideoRecovery.initialThreadId===requestedThread||longVideoRecovery.threadId===requestedThread);
  resumeLongVideoNext=false;
  let targetThread=canResume?longVideoRecovery.threadId:requestedThread;
+ let renderer=canResume?longVideoRecovery.videoProvider||"auto":"auto";
  const clips=canResume?longVideoRecovery.clips.slice():[];
- if(!canResume)longVideoRecovery={text,duration,ratio,initialThreadId:requestedThread,threadId:requestedThread,clips:[]};
+ if(!canResume)longVideoRecovery={text,duration,ratio,initialThreadId:requestedThread,threadId:requestedThread,videoProvider:"auto",clips:[]};
  if(clips.length){progress?.stage(5+Math.round(clips.length/count*55),"Melanjutkan dari "+clips.length+" klip yang sudah tersimpan; tidak dibuat ulang.");}
  for(let i=clips.length;i<count;i++){
   const seconds=Math.min(15,duration-i*15);
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(styledText,i,count),
-   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"cloudflare",allowProviderFallback:false});
+   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,
+   videoProvider:renderer,allowProviderFallback:clips.length===0});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
   clips.push({url:part.video,messageId:part.history.message.id,userMessageId:part.history.userMessageId});
+  renderer=part.videoProvider||renderer;longVideoRecovery.videoProvider=renderer;
   longVideoRecovery.threadId=targetThread;longVideoRecovery.clips=clips.slice();
   updateCredits(part.credits);
   progress?.stage(5+Math.round((i+1)/count*55),"Klip "+(i+1)+"/"+count+" selesai · seluruh klip siap: "+(i+1)+"/"+count);
@@ -1565,7 +1568,7 @@ async function send(explicit=false){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
    const styledPrompt=videoStylePrompt(text);
    if(styledPrompt.length>1200){note("Deskripsi video maksimal 1.200 karakter termasuk arahan gaya visual.",true);return;}
-   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
+   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,allowProviderFallback:true});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
