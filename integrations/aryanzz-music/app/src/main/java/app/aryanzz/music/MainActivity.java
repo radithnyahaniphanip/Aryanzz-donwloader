@@ -2914,7 +2914,10 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "↗", "Gerakan antarmuka",
                         veloraInterfaceMotion ? "Aktif · mengikuti sistem Android" : "Mati",
                         this::showVeloraMotionSettingsDialog);
-                if (BuildConfig.VELORA_LIRAVA_PREVIEW) veloraSettingsAction(view,"◉","Dynamic Island & pemutar mini","Kapsul dan animasi di dalam aplikasi",this::showMiniPlayerSettingsDialog);
+                if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                    veloraSettingsAction(view,"◉","Dynamic Island & pemutar mini","Kapsul dan animasi di dalam aplikasi",this::showMiniPlayerSettingsDialog);
+                    veloraSettingsAction(view,"◉","Dynamic Island sistem","Kapsul saat aplikasi berada di latar belakang",this::showVeloraSystemIslandSettings);
+                }
                 else veloraSettingsAction(view, "◉", "Pemutar mini", "Animasi equalizer", this::showMiniPlayerSettingsDialog);
                 break;
             case "Pustaka dan data":
@@ -4111,6 +4114,23 @@ public final class MainActivity extends ComponentActivity {
         if(miniArtView!=null)miniArtView.setVisibility(p.getBoolean("velora_mini_cover",true)?View.VISIBLE:View.GONE);
         if(veloraMiniLyrics!=null)veloraMiniLyrics.setVisibility(p.getBoolean("velora_mini_lyrics",true)?View.VISIBLE:View.GONE);
         if(miniWaveformView!=null)miniWaveformView.setVisibility(miniWaveformEnabled?View.VISIBLE:View.GONE);
+    }
+
+    private void showVeloraSystemIslandSettings() {
+        if(android.os.Build.VERSION.SDK_INT<26){toast("Overlay membutuhkan Android 8 atau lebih baru.");return;}
+        SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+        boolean enabled=p.getBoolean(VeloraSystemIsland.ENABLED,false);
+        CheckBox paused=new CheckBox(this);paused.setText("Tetap tampil saat musik dijeda");paused.setTextColor(TEXT);paused.setChecked(p.getBoolean(VeloraSystemIsland.PAUSED,false));
+        LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        content.addView(text("Kapsul kecil dengan judul, putar/jeda, berikutnya dan tutup. Hanya saat aplikasi berada di latar belakang, layar tidak terkunci dan PIN nonaktif. Memerlukan izin tampil di atas aplikasi lain.",12,MUTED,false));content.addView(paused);
+        new AlertDialog.Builder(this).setTitle("Dynamic Island sistem").setView(content)
+            .setNegativeButton("Batal",null)
+            .setNeutralButton("Izin Android",(d,w)->{try{startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception ignored){toast("Buka pengaturan izin overlay Android.");}})
+            .setPositiveButton(enabled?"Nonaktifkan":"Aktifkan",(d,w)->{
+                if(!enabled&&!android.provider.Settings.canDrawOverlays(this)){toast("Berikan izin overlay Android terlebih dahulu.");return;}
+                p.edit().putBoolean(VeloraSystemIsland.ENABLED,!enabled).putBoolean(VeloraSystemIsland.PAUSED,paused.isChecked()).apply();
+                toast(enabled?"Dynamic Island sistem dinonaktifkan.":"Dynamic Island sistem diaktifkan.");
+            }).show();
     }
 
     private void showVeloraMiniPreferences() {
