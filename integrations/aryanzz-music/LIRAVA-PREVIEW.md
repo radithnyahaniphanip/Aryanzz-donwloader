@@ -21,6 +21,13 @@ Package: `app.aryanzz.velora.preview.lirava`. Debug QA only. Separate applicatio
 
 The DSP tests cover bounded/immutable settings, exact neutral bypass, stereo mono fold-down, channel isolation, finite boosted output, a 1 kHz cut and low-sample-rate stability. Actual device playback, latency, audio quality and UI screenshots still require verification.
 
-## Not included
+## Additional preview capabilities
 
-Lirava's desktop application, Link Sync, USB DAC routing, 24/32-bit bit-perfect guarantees, SoundCheck normalization, vocal attenuation, story poster exporter, online catalogue resolvers, and full Compose redesign are not implemented. No provider restrictions or DRM are bypassed. PCM passthrough/offload paths may skip DSP. No Cloudflare or Railway configuration changes.
+- Software processing accepts PCM 16/24/32-bit and float; this is not a guarantee of bit-perfect output or DAC negotiation.
+- Optional RMS leveler with channel-linked transient limiting, and stereo vocal focus from -100 to +100 (centre suppression/emphasis, not isolated vocal stems).
+- Four fixed Radio Paradise FLAC stations, with downloads disabled. Lyrics matching and timestamp validation are covered by fixtures.
+- Lyrics share-card renderer supports a 1080 x 1920 story layout. Full poster editing and on-device export validation are not yet established.
+
+## Release blockers
+
+Desktop application and Link Sync, USB DAC routing, full Compose redesign, full online catalogue resolver parity, and bit-perfect guarantees remain outside the verified preview. No provider restrictions or DRM are bypassed. PCM passthrough/offload paths may skip DSP. Actual device playback, live lyrics, poster sharing, audio routing and UI behavior require device verification before production release. The isolated debug APK is not a production-signed release. No Cloudflare or Railway configuration changes.

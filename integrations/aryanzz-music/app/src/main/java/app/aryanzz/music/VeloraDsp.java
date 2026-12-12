@@ -149,7 +149,12 @@ final class VeloraDsp {
             rmsEnvelope+=(rms>rmsEnvelope?rise:fall)*(rms-rmsEnvelope);
             double target=rmsEnvelope>.006?Math.max(.5,Math.min(2,.18/rmsEnvelope)):1;
             normalizationGain+=adjust*(target-normalizationGain);
-            for(int i=0;i<channels;i++)frame[i]=clamp(frame[i]*normalizationGain);
+            // Limit a transient with one gain for all channels, preserving stereo balance.
+            // Independent clipping after a quiet passage would distort the louder channel.
+            double peak=0;
+            for(int i=0;i<channels;i++)peak=Math.max(peak,Math.abs(frame[i]));
+            double linkedGain=peak>0?Math.min(normalizationGain,1.0/peak):normalizationGain;
+            for(int i=0;i<channels;i++)frame[i]=clamp(frame[i]*linkedGain);
         }
     }
     static double clamp(double x) { return Double.isFinite(x)?Math.max(-1,Math.min(1,x)):0; }
