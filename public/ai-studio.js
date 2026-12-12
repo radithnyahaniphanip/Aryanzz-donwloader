@@ -821,6 +821,32 @@ function addVerifiedDataSummary(card,data){
  const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
  (card.querySelector(".ary-ai-bubble")||card).append(details);
 }
+function addAgentStatus(card,agent){
+ if(!agent||!Array.isArray(agent.steps)||!agent.steps.length)return;
+ const labels={
+  sources_and_page_read:"Sumber ditemukan dan halaman dibaca",
+  page_read:"Halaman publik dibaca",
+  sources_found:"Sumber publik ditemukan",
+  page_read_search_unavailable:"Halaman terbaca; pencarian tidak tersedia",
+  unavailable:"Pencarian publik tidak tersedia",
+  no_sources:"Tidak ada sumber publik ditemukan"
+ };
+ const details=document.createElement("details");details.className="ary-ai-agent-status";
+ const summary=document.createElement("summary");
+ const completed=Math.max(0,Number(agent.completedSteps)||0),total=Math.max(0,Number(agent.totalSteps)||agent.steps.length);
+ summary.textContent="Jejak kerja Shiro Agent · "+completed+"/"+total+" langkah · "+
+  (labels[agent.outcome]|| (agent.status==="completed"?"Selesai":"Belum selesai"));
+ const list=document.createElement("ol");
+ const toolLabels={"web.research":"Mencari sumber publik dan membaca halaman yang relevan"};
+ for(const step of agent.steps.slice(0,8)){
+  const item=document.createElement("li");
+  item.textContent=(toolLabels[step.tool]||"Menjalankan alat terdaftar")+
+   (step.status==="completed"?" · selesai":step.status==="failed"?" · gagal":" · belum dijalankan");
+  list.append(item);
+ }
+ details.append(summary,list);
+ (card.querySelector(".ary-ai-bubble")||card).append(details);
+}
 function addResearchStatus(card,research){
  if(!research)return;
  const status=document.createElement("small");status.className="ary-ai-research-status";
@@ -1605,7 +1631,7 @@ async function send(explicit=false){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis);addAgentStatus(response,data.agent);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(!motionClaim){
      if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
