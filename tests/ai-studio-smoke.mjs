@@ -44,8 +44,11 @@ assert.ok(aiServer.includes("JSON.stringify(taskEvents)"),
 
 assert.ok(aiServer.includes("agent:agentSummary||undefined"),"Chat responses must expose only the safe Agent Core execution summary.");
 const agentAdapters=read("src/ai-agent-adapters.js");
-assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('risk:"read"'),
- "Only a server-owned read-only research adapter is connected in this phase.");
+assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('id:"data.inspect_csv"')&&
+ agentAdapters.includes('risk:"read"'),
+ "Only server-owned read-only public research and deterministic CSV tools are connected in this phase.");
+assert.ok(client.includes('"data.inspect_csv"')&&client.includes("CSV dianalisis"),
+ "The chat UI must identify deterministic CSV work in the agent trace.");
 assert.ok(client.includes("addAgentStatus(response,data.agent)"),
  "The chat UI must show the actual Agent Core work trace.");
 
