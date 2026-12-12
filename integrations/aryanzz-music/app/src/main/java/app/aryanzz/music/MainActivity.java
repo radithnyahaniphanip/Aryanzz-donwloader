@@ -2953,6 +2953,7 @@ public final class MainActivity extends ComponentActivity {
             case "Integrasi":
                 veloraSettingsAction(view,"♫","Podcast","Kelola langganan RSS dan Atom",()->startActivity(new Intent(this,PodcastActivity.class)));
                 veloraSettingsAction(view,"▣","Widget Android","Pasang widget dan lihat kontrol pemutar",this::showVeloraWidgetHelp);
+                veloraSettingsAction(view,"♫","Android Auto","Pustaka lokal di sistem infotainment",this::showVeloraAndroidAuto);
                 veloraSettingsAction(view,"≡","Status integrasi","Android Auto, Cast, Last.fm, Discord, Dengar Bersama",this::showVeloraIntegrationStatus);
                 break;
             case "Penyimpanan & cadangan":
@@ -3072,8 +3073,15 @@ public final class MainActivity extends ComponentActivity {
         }else new AlertDialog.Builder(this).setTitle("Widget Velora").setMessage("Tekan lama layar utama Android, pilih Widget, lalu pilih Velora Music.").setPositiveButton("Tutup",null).show();
     }
 
+    private void showVeloraAndroidAuto() {
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        new AlertDialog.Builder(this).setTitle("Android Auto").setMessage("Bagikan pustaka musik lokal dan unduhan ke klien otomotif tepercaya. PIN Velora mencegah akses. Dukungan kendaraan masih memerlukan uji perangkat.")
+            .setPositiveButton(prefs.getBoolean("velora_auto_enabled",false)?"Nonaktifkan":"Aktifkan",(d,w)->{prefs.edit().putBoolean("velora_auto_enabled",!prefs.getBoolean("velora_auto_enabled",false)).apply();toast("Pengaturan Android Auto disimpan. Sambungkan ulang kendaraan.");})
+            .setNegativeButton("Tutup",null).show();
+    }
+
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\n\nAndroid Auto, Chromecast, Last.fm, Discord dan Dengar Bersama belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nChromecast, Last.fm, Discord dan Dengar Bersama belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
