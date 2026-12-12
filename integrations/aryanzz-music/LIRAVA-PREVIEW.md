@@ -59,3 +59,7 @@ A catalogue row can now resolve and play directly in Velora. Six native sources 
 ## Multi-artist recording lookup
 
 Resolver queries use title-only, primary credit and complete billing for collaborations, but acceptance requires identical normalized full credits (order and punctuation may vary), matching title and duration, authorized source and successful audio probe. A partial credit is not accepted as an original. The live Audius probe now reports each query separately. Android QA has a longer job deadline and explicit KVM setup.
+
+## Release signing continuity and publication
+
+The owner requested full Velora distribution. The signed workflow uses a complete dedicated key set if configured, otherwise a complete existing ARYANZZ release key set. It never creates disposable keys or mixes credentials. Before publishing, the signing certificate must match the prior Velora APK, the explicitly pinned first Velora signer, or (for existing-key bootstrap only) the already published ARYANZZ Music 200355 APK. The signed build is tested for actual native playback on an emulator and upgrade installation over the previous signed APK when available. Automatic publication is scoped to Velora tags only and may be disabled with VELORA_PUBLIC_UPDATE_CHANNEL=false; it never changes the latest release pointer. Existing debug APKs still require one-time migration. If neither key set is available, publication fails closed. This does not grant commercial playback rights.

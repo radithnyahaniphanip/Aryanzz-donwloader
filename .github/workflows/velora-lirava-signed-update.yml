@@ -15,7 +15,7 @@ jobs:
   signed:
     if: github.ref == 'refs/heads/preview/velora-lirava-20261212'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,18 +27,32 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.12.1'
-      - name: Prepare dedicated signing key
+      - name: Prepare persistent release signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.VELORA_ANDROID_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.VELORA_ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.VELORA_ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.VELORA_ANDROID_KEY_PASSWORD }}
+          EXISTING_KEYSTORE: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_BASE64 }}
+          EXISTING_STORE_PASSWORD: ${{ secrets.ARYANZZ_ANDROID_KEYSTORE_PASSWORD }}
+          EXISTING_ALIAS: ${{ secrets.ARYANZZ_ANDROID_KEY_ALIAS }}
+          EXISTING_KEY_PASSWORD: ${{ secrets.ARYANZZ_ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
+          signing_source=dedicated
+          if [ -z "$KEYSTORE_BASE64" ] && [ -z "$KEYSTORE_PASSWORD" ] && [ -z "$KEY_ALIAS" ] && [ -z "$KEY_PASSWORD" ]; then
+            signing_source=existing
+            KEYSTORE_BASE64="$EXISTING_KEYSTORE"
+            KEYSTORE_PASSWORD="$EXISTING_STORE_PASSWORD"
+            KEY_ALIAS="$EXISTING_ALIAS"
+            KEY_PASSWORD="$EXISTING_KEY_PASSWORD"
+          fi
           if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Dedicated Velora signing secrets are required. No debug or Auralys key fallback."
+            echo "::error::No complete permanent signing secret set is available. Configure the four Velora secrets or the existing ARYANZZ release signing secrets."
             exit 1
           fi
+          echo "Signing source: $signing_source"
+          echo "VELORA_SIGNING_SOURCE=$signing_source" >> "$GITHUB_ENV"
           KEYSTORE_PATH="$RUNNER_TEMP/velora-release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
           chmod 600 "$KEYSTORE_PATH"
@@ -92,20 +106,70 @@ jobs:
           name: velora-lirava-signed
           path: velora-signed/
           if-no-files-found: error
-      - name: Publish opt-in update channel
-        if: vars.VELORA_PUBLIC_UPDATE_CHANNEL == 'true'
+      - name: Verify continuity of release signing
         env:
           GH_TOKEN: ${{ github.token }}
           EXPECTED_CERT: ${{ vars.VELORA_SIGNER_SHA256 }}
         run: |
           set -euo pipefail
           manifest=velora-signed/velora-lirava-update.json
-          code=$(jq -r .versionCode "$manifest")
           cert=$(jq -r .signerSha256 "$manifest")
-          test -n "$EXPECTED_CERT" && test "$cert" = "$EXPECTED_CERT"
+          latest=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft,isPrerelease --jq '[.[] | select(.isDraft == false and .isPrerelease == false and (.tagName | test("^velora-lirava-[0-9]+$")))] | sort_by(.tagName | sub("velora-lirava-";"") | tonumber) | last | .tagName // ""')
+          if [ -n "$latest" ]; then
+            gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern velora-lirava.apk --dir "$RUNNER_TEMP/previous"
+            previous="$RUNNER_TEMP/previous/velora-lirava.apk"
+            apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+            prior_cert=$("$apksigner" verify --print-certs "$previous" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            test "$cert" = "$prior_cert"
+            prior_code=${latest#velora-lirava-}
+            test "$(jq -r .versionCode "$manifest")" -gt "$prior_code"
+            cp "$previous" "$RUNNER_TEMP/previous-velora.apk"
+          elif [ -n "$EXPECTED_CERT" ]; then
+            test "$cert" = "$EXPECTED_CERT"
+          elif [ "$VELORA_SIGNING_SOURCE" = existing ]; then
+            # Establish continuity with the already-published ARYANZZ release key.
+            gh release download aryanzz-music-200355 --repo "$GITHUB_REPOSITORY" --pattern aryanzz-music.apk --dir "$RUNNER_TEMP/anchor"
+            apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+            prior_cert=$("$apksigner" verify --print-certs "$RUNNER_TEMP/anchor/aryanzz-music.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            test "$cert" = "$prior_cert"
+          else
+            echo "::error::Pin the initial dedicated signer in VELORA_SIGNER_SHA256 before first publication."
+            exit 1
+          fi
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Signed APK native playback and update acceptance
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            set -e
+            if [ -f "$RUNNER_TEMP/previous-velora.apk" ]; then
+              adb install "$RUNNER_TEMP/previous-velora.apk"
+              adb install -r velora-signed/velora-lirava.apk
+            fi
+            mkdir -p velora-artifact
+            cp velora-signed/velora-lirava.apk velora-artifact/Velora-QA.apk
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=reviewed-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
+      - name: Publish verified Velora update
+        if: success() && vars.VELORA_PUBLIC_UPDATE_CHANNEL != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          manifest=velora-signed/velora-lirava-update.json
+          code=$(jq -r .versionCode "$manifest")
           tag="velora-lirava-$code"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "::error::Refusing to overwrite immutable published version."
             exit 1
           fi
-          gh release create "$tag" velora-signed/velora-lirava.apk "$manifest" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Velora Lirava $code" --notes "Signed update; automated build and unit tests passed. Live provider/device coverage is not implied." --latest=false
+          gh release create "$tag" velora-signed/velora-lirava.apk "$manifest" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Velora Lirava $code" --notes "Signed update; build, unit tests and native playback emulator QA passed. Coverage of every commercial track is not implied." --latest=false
