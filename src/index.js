@@ -9,6 +9,7 @@ import { handleLyricSearch } from "./music-lyrics-search.js";
 import { handleMusicAiLyrics } from "./music-ai-lyrics.js";
 import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";
 import { handleVeloraOfficialMusic, handleVeloraOfficialPlayer } from "./velora-official-music.js";
+import { handleVeloraListenTogether, VeloraListenRoom } from "./velora-listen-together.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
@@ -6550,6 +6551,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/music/lyrics-ai")return handleMusicAiLyrics(request,env);
   if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);
+  if(url.pathname==="/api/velora/listen-together")return handleVeloraListenTogether(request,env);
   if(url.pathname==="/api/velora/official-music")return handleVeloraOfficialMusic(request,env,allowYoutubeDataApiSearch);
   if(url.pathname==="/api/velora/official-player")return handleVeloraOfficialPlayer(request,env);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
@@ -6911,6 +6913,6 @@ async function securityFetch(request,env){
     return securityError("Layanan sementara tidak tersedia. Coba lagi nanti.",500,requestId);
   }
 }
-export { MembershipStore };
+export { MembershipStore, VeloraListenRoom };
 export default {fetch:securityFetch};
 
