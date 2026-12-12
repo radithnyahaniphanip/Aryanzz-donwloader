@@ -121,7 +121,7 @@ export function contextualTaskText(message,prior=[]){
  if(!text)return text;
  const acknowledgement=/^(?:ok|oke|ya|iya|sip|siap|boleh|setuju|makasih|terima kasih|thanks)[.! ]*$/i;
  const continuation=/^(?:(?:tolong|coba|please|ya|oke|ok|dan|nah|terus|boleh|bisa)\s+)*(?:lanjut(?:kan|in)?|teruskan|continue|perbaiki(?:lah|in)?|rapikan|rapihin|benahi|revisi|sempurnakan|ulang(?:i)?|buat ulang|buat lebih (?:baik|bagus|lengkap|rinci|singkat|panjang|jelas)|tambah(?:kan)?(?:in)?(?:\s+(?:detail|contoh|penjelasan|fitur|animasi|efek|bagian))?|implementasikan|terapkan|samakan|gabungkan)(?:\s+[\s\S]{0,180})?[.!? ]*$/i;
- const referential=/\b(?:ini|itu|tadi|tersebut|sebelumnya|barusan|yang di atas|yg di atas|yg diatas|yang tadi|yang sebelumnya|hasilnya|jawabannya|versi sebelumnya|versi tadi|bagian tadi|bagian sebelumnya|kode tadi|kode sebelumnya|gambar tadi|gambar sebelumnya|website itu|project itu|proyek itu|progress(?:nya)?|progres(?:nya)?)\b/i;
+ const referential=/\b(?:ini|itu|tadi|tersebut|sebelumnya|barusan|yang di atas|yg di atas|yg diatas|yang tadi|yang sebelumnya|hasilnya|jawabannya|versi sebelumnya|versi tadi|bagian tadi|bagian sebelumnya|kode tadi|kode sebelumnya|gambar tadi|gambar sebelumnya|gambar pertama|gambar kedua|bagian pertama|bagian kedua|yang pertama|yang kedua|website itu|project itu|proyek itu|progress(?:nya)?|progres(?:nya)?)\b/i;
  const dependentAction=/^(?:(?:tolong|coba|please|dan|nah|bisa|boleh|terus)\s+)*(?:ubah|edit|rapikan|rapihin|benahi|perbaiki|revisi|sempurnakan|tambahkan|tambahin|hapus|kurangi|ganti|samakan|gabungkan|implementasikan|terapkan|jelaskan|perjelas|lanjutkan|buat|bikin)\b/i;
  const dependentQuestion=/^(?:kok|kenapa|mengapa|gimana|bagaimana|apa|yang|bagian|versi)\b/i;
  const dependent=continuation.test(text)||
