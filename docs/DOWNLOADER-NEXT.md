@@ -8,4 +8,9 @@ Run from repo root:
 - node tests/downloader-next-playlist.mjs
 - ARYANZZ_TAP_PLAYWRIGHT=<module path> ARYANZZ_CHROMIUM_PATH=<executable> node tests/downloader-next-browser.mjs (requires ffmpeg)
 
-Before cutover: test on physical Android, verify public-source behavior and restart/abort, add the legacy exact bitrate conversions and remaining gallery/media support, confirm coverage and attribution. Never replace production solely on fixture success.
+Before cutover: test on physical Android, verify public-source behavior and restart/abort, extend exact bitrate conversions beyond the scoped open source and add remaining gallery/media support, confirm coverage and attribution. Never replace production solely on fixture success.
+
+## Licensed audio conversion
+The exact original Sintel trailer FLAC (verified manifest and SHA-256) now offers 128, 192, 256, and 320 kbps CBR MP3. Encoder and original source attribution are embedded; the UI also links licensing for the unmodified LAME.js 1.2.1 distribution. The encoder runs on the device in a cancellable Web Worker. The application checks exact bitrate and complete browser decoding before any download. No MP3 transcode is offered for other sources by this change. Original FLAC download remains available.
+
+Optional browser test: set NEXT_TEST_FLAC and NEXT_TEST_MANIFEST to the exact open-audio file and manifest, set the Playwright/Chromium variables above, and run `node tests/downloader-next-mp3-browser.mjs`. Add NEXT_TEST_LIVE=1 for the deployed preview. It independently checks the output with FFmpeg and ffprobe.
