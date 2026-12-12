@@ -81,11 +81,22 @@ async function download(choice,title,bitrate=0){
 }
 async function inspect(item,requested="all"){
  const op=start("Memeriksa sumber dan file…");files.replaceChildren();
+ let embedded=false;
+ function showTikTok(href){
+  if(embedded||!href||current!==op||op.signal.aborted)return;
+  const u=new URL(href);
+  if(u.origin!=="https://www.tiktok.com"||!/^\/player\/v1\/\d{8,24}$/.test(u.pathname)||u.username||u.password)return;
+  u.search="";u.hash="";u.searchParams.set("controls","1");u.searchParams.set("autoplay","0");
+  const iframe=node("iframe");iframe.className="official-frame";iframe.title="Pemutar resmi TikTok";
+  iframe.loading="lazy";iframe.referrerPolicy="no-referrer";iframe.allow="fullscreen";
+  iframe.src=u.href;files.prepend(iframe);embedded=true;
+ }
  try{
-  const result=await inspectMedia(item,{signal:op.signal,kind:requested});
+  const result=await inspectMedia(item,{signal:op.signal,kind:requested,onPreview:showTikTok});
   if(current!==op||op.signal.aborted)return;
   announce(result.note||"File bisa diperiksa. Pilih yang ingin disimpan.");
-  files.append(node("h2",result.title));
+  showTikTok(result.embed);
+  files.prepend(node("h2",result.title));
   if(result.mediaLabel){
    const badge=node("p",result.mediaLabel);badge.className="media-kind";files.append(badge);
   }
@@ -102,16 +113,6 @@ async function inspect(item,requested="all"){
     const encoder=node("a","Lisensi encoder");encoder.href="./next-lame-license.txt";encoder.target="_blank";encoder.rel="noopener";disclosure.append(encoder);
     files.append(panel,disclosure);
    }
-  }
-  if(!result.options.length&&result.embed){
-   const player=button("Lihat pratinjau TikTok",()=>{
-    const u=new URL(result.embed);
-    if(u.origin!=="https://www.tiktok.com"||!/^\/player\/v1\/\d{8,24}$/.test(u.pathname))return;
-    const iframe=node("iframe");iframe.className="official-frame";iframe.title="Pratinjau resmi TikTok";
-    iframe.loading="lazy";iframe.referrerPolicy="no-referrer";iframe.allow="fullscreen";
-    iframe.src=u.href;player.replaceWith(iframe);
-   });
-   files.append(player);
   }
   if(result.attribution)files.append(node("p",result.attribution));
   if((!result.options.length||result.attribution)&&publicLink(result.source)){const a=node("a",result.attribution?"Sumber dan atribusi ↗":"Buka postingan asli ↗");a.href=result.source;a.target="_blank";a.rel="noopener noreferrer";files.append(a);}
