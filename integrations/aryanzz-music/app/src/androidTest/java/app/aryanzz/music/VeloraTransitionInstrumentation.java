@@ -44,6 +44,24 @@ public final class VeloraTransitionInstrumentation extends Instrumentation {
             await(()->ui(()->primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()
                 &&primary.getCurrentPosition()>2000&&field.get(transition)==null&&Math.abs(primary.getVolume()-.8f)<.01f),
                 12000,"primary queue handoff and restored volume");
+            // Pause during real overlap: both decoders must stop and user volume must be restored.
+            ui(()->{primary.setMediaItems(Arrays.asList(a,b),0,3000L);primary.prepare();primary.play();return null;});
+            await(()->ui(()->{
+                ExoPlayer second=(ExoPlayer)field.get(transition);
+                return second!=null&&second.isPlaying()&&primary.getCurrentMediaItemIndex()==0&&second.getVolume()>.1f;
+            }),12000,"overlap before pause");
+            ui(()->{primary.pause();return null;});
+            await(()->ui(()->!primary.isPlaying()&&field.get(transition)==null&&Math.abs(primary.getVolume()-.8f)<.01f),
+                3000,"pause releases incoming decoder");
+            // Manual next during overlap must discard the independent decoder and keep the selected item.
+            ui(()->{primary.setMediaItems(Arrays.asList(a,b),0,3000L);primary.prepare();primary.play();return null;});
+            await(()->ui(()->{
+                ExoPlayer second=(ExoPlayer)field.get(transition);
+                return second!=null&&second.isPlaying()&&primary.getCurrentMediaItemIndex()==0&&second.getVolume()>.1f;
+            }),12000,"overlap before manual next");
+            ui(()->{primary.seekTo(1,0);return null;});
+            await(()->ui(()->primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()&&field.get(transition)==null
+                &&Math.abs(primary.getVolume()-.8f)<.01f),5000,"manual next releases incoming decoder");
             // Crossfade off: confirm automatic queue continuity independently; this is not PCM gap measurement.
             ui(()->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,0).apply();
                 primary.setMediaItems(Arrays.asList(a,b),0,6500L);primary.prepare();primary.play();return null;});
@@ -52,7 +70,7 @@ public final class VeloraTransitionInstrumentation extends Instrumentation {
             await(()->ui(()->primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()
                 &&primary.getCurrentPosition()>300&&field.get(transition)==null),8000,"normal next item");
             long elapsed=SystemClock.elapsedRealtime()-start;
-            report.putString("stream","PASS native local crossfade: concurrent decoder playback, queue handoff, volume restoration; normal next track advanced in "+elapsed+" ms (playhead, not PCM gap measurement).\n");
+            report.putString("stream","PASS native local crossfade: concurrent decoder playback, queue handoff, volume restoration, pause and manual-next cancellation; normal next track advanced in "+elapsed+" ms (playhead, not PCM gap measurement).\n");
             result=Activity.RESULT_OK;
         }catch(Throwable error){report.putString("stream","FAIL native transition: "+android.util.Log.getStackTraceString(error));}
         finally{
