@@ -30,6 +30,9 @@ jobs:
           node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
           node tests/velora-listen-together-test.mjs
           node tests/velora-official-music-test.mjs
+      - name: Verify deployed Listen Together room lifecycle
+        if: github.event_name == 'push'
+        run: node tests/velora-listen-preview-live.mjs
       - name: Native DSP tests and Velora debug APK
         working-directory: integrations/aryanzz-music
         run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
