@@ -59,11 +59,12 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 - One read-only `web.research` adapter is now registered by the server and connected to the existing Shiro chat route.
 - The adapter runs only for public-search intent or a pasted public URL; ordinary chat, private-looking prompts, explicit no-web requests, and Credits-only chat do not invoke it.
 - The chat response returns a sanitized execution summary, and the UI shows the work trace. Source text and tool outputs are not placed in progress events.
-- This is a synchronous, bounded first integration. There are still no write/external adapters, persistent agent jobs, repository writes, or always-on execution.
+- Completed task/step metadata is stored in account- and conversation-scoped D1 tables, with owner-checked list/detail endpoints. Conversation or account deletion cascades to task history.
+- This is still a synchronous, bounded first integration. There are no write/external adapters, resumable background jobs, repository writes, or always-on execution.
 
 ### Phase 2 — persistent task execution and broader chat integration (in progress)
 
-- Add durable task and step storage with account ownership and idempotency keys.
+- Upgrade the completed-task ledger into resumable background jobs with leases, idempotency keys and account ownership.
 - Add a server-side planner that emits a strict JSON plan, with deterministic routing for simple tasks and model planning only behind schema validation.
 - Register audited file-processing and read-only repository-inspection adapters.
 - Stream real-time step progress to the existing chat UI rather than only a completed execution trace.
