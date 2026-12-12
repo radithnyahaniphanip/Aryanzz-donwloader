@@ -2,6 +2,14 @@ package app.aryanzz.music;
 
 import android.util.Log;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -18,6 +26,79 @@ public final class MusicCatalogRepository {
     private static final String TAG = "ARYANZZMusic";
 
     private MusicCatalogRepository() {}
+
+    /**
+     * Reads the pre-indexed D1 catalogue. This is an additional discovery source;
+     * native playback eligibility and the source-specific adapters remain authoritative.
+     */
+    public static List<MusicTrack> searchIndexedCatalog(String query, boolean djOnly, int limit)
+            throws Exception {
+        String clean = query == null ? "" : query.trim();
+        List<MusicTrack> tracks = new ArrayList<>();
+        if (clean.length() < 2) return tracks;
+        int safeLimit = Math.max(1, Math.min(limit, 50));
+        String address = BuildConfig.MUSIC_API_BASE_URL + "/api/velora/catalog/search?q="
+                + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
+                + "&limit=" + safeLimit + (djOnly ? "&dj=1" : "");
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setRequestMethod("GET");
+        connection.setConnectTimeout(BuildConfig.VELORA_STANDALONE ? 4500 : 8000);
+        connection.setReadTimeout(BuildConfig.VELORA_STANDALONE ? 6000 : 12000);
+        connection.setInstanceFollowRedirects(false);
+        connection.setRequestProperty("Accept", "application/json");
+        connection.setRequestProperty("User-Agent", BuildConfig.VELORA_STANDALONE
+                ? "Velora/1.0" : "ARYANZZMusic/1.0");
+        try {
+            int status = connection.getResponseCode();
+            InputStream stream = status >= 200 && status < 300
+                    ? connection.getInputStream() : connection.getErrorStream();
+            if (stream == null) throw new IllegalStateException("Velora catalogue returned HTTP " + status);
+            StringBuilder body = new StringBuilder();
+            try (InputStream input = stream;
+                 BufferedReader reader = new BufferedReader(
+                         new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    body.append(line);
+                    if (body.length() > 2_000_000) {
+                        throw new IllegalStateException("Velora catalogue response is too large");
+                    }
+                }
+            }
+            if (status < 200 || status >= 300) {
+                throw new IllegalStateException("Velora catalogue returned HTTP " + status);
+            }
+            JSONObject payload = new JSONObject(body.toString());
+            if (!payload.optBoolean("ok", false)) {
+                throw new IllegalStateException("Velora catalogue response is unavailable");
+            }
+            JSONArray items = payload.optJSONArray("items");
+            if (items == null) return tracks;
+            for (int i = 0; i < items.length() && tracks.size() < safeLimit; i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "").trim();
+                String title = item.optString("title", "").trim();
+                String artist = item.optString("artist", "").trim();
+                String source = item.optString("source", "").trim().toLowerCase(java.util.Locale.ROOT);
+                if (id.isEmpty() || title.isEmpty() || artist.isEmpty()
+                        || !("audius".equals(source) || "openverse".equals(source)
+                        || "internet_archive".equals(source))) continue;
+                long durationMs = item.optLong("durationMs", 0L);
+                if (durationMs <= 0L || durationMs > 86400000L) continue;
+                tracks.add(new MusicTrack(
+                        id, title, artist, item.optString("album", ""),
+                        item.optString("artworkUrl", ""), item.optString("streamUrl", ""),
+                        source, item.optString("sourceUrl", ""), durationMs, false,
+                        item.optString("provider", source), item.optString("license", ""),
+                        item.optString("licenseUrl", ""), item.optString("attribution", "")
+                ));
+            }
+            return tracks;
+        } finally {
+            connection.disconnect();
+        }
+    }
 
     public static List<MusicTrack> searchAudius(String query) throws Exception {
         String encoded = URLEncoder.encode(query.trim(), StandardCharsets.UTF_8.name());
