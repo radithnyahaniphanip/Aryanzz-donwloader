@@ -107,6 +107,13 @@ async function ensureTables(db){
  if(Number(v?.count)===3)return;
  for(const sql of ddl)await db.prepare(sql).run();
 }
+async function ensureAgentTables(db){
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_agent_tasks (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,thread_id TEXT,kind TEXT NOT NULL,goal TEXT NOT NULL,status TEXT NOT NULL CHECK(status IN ('planned','running','needs_approval','completed','failed','cancelled')),outcome TEXT,events_json TEXT NOT NULL DEFAULT '[]',created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE,FOREIGN KEY(thread_id) REFERENCES ai_threads(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS ai_agent_tasks_user_latest ON ai_agent_tasks(user_id,updated_at DESC)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS ai_agent_tasks_thread_latest ON ai_agent_tasks(thread_id,updated_at DESC)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_agent_steps (id TEXT PRIMARY KEY,task_id TEXT NOT NULL,step_id TEXT NOT NULL,tool_id TEXT NOT NULL,risk TEXT NOT NULL CHECK(risk IN ('read','write','external')),status TEXT NOT NULL CHECK(status IN ('pending','running','completed','failed','cancelled')),created_at INTEGER NOT NULL,started_at INTEGER,completed_at INTEGER,failure_code TEXT,UNIQUE(task_id,step_id),FOREIGN KEY(task_id) REFERENCES ai_agent_tasks(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE INDEX IF NOT EXISTS ai_agent_steps_task_order ON ai_agent_steps(task_id,created_at ASC)").run();
+}
 async function session(request,env){
  const token=cookie(request,"aryanzz_session");
  if(!/^[a-f0-9]{64}$/i.test(token)||!env.AUTH_DB)return null;
@@ -549,6 +556,26 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/threads"&&request.method==="GET"){
   const list=await db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM ai_threads WHERE user_id=?1 ORDER BY updated_at DESC LIMIT 80").bind(user.id).all();
   return reply({ok:true,threads:list.results||[]});
+ }
+ if(path==="/api/ai/agent/tasks"&&request.method==="GET"){
+  await ensureAgentTables(db);
+  const threadId=String(url.searchParams.get("threadId")||"");
+  if(threadId&&!isId(threadId))return reply({ok:false,error:"ID percakapan tidak valid."},400);
+  if(threadId&&!await ownerThread(db,user,threadId))return reply({ok:false,error:"Percakapan tidak ditemukan."},404);
+  const list=threadId?
+   await db.prepare("SELECT id,thread_id AS threadId,kind,goal,status,outcome,created_at AS createdAt,updated_at AS updatedAt FROM ai_agent_tasks WHERE user_id=?1 AND thread_id=?2 ORDER BY updated_at DESC LIMIT 50").bind(user.id,threadId).all():
+   await db.prepare("SELECT id,thread_id AS threadId,kind,goal,status,outcome,created_at AS createdAt,updated_at AS updatedAt FROM ai_agent_tasks WHERE user_id=?1 ORDER BY updated_at DESC LIMIT 50").bind(user.id).all();
+  return reply({ok:true,tasks:list.results||[]});
+ }
+ if(path==="/api/ai/agent/task"&&request.method==="GET"){
+  const id=String(url.searchParams.get("id")||"");
+  if(!/^[a-z0-9][a-z0-9._-]{0,90}$/i.test(id))return reply({ok:false,error:"ID tugas agent tidak valid."},400);
+  await ensureAgentTables(db);
+  const row=await db.prepare("SELECT id,thread_id AS threadId,kind,goal,status,outcome,events_json AS eventsJson,created_at AS createdAt,updated_at AS updatedAt FROM ai_agent_tasks WHERE id=?1 AND user_id=?2 LIMIT 1").bind(id,user.id).first();
+  if(!row)return reply({ok:false,error:"Tugas agent tidak ditemukan."},404);
+  let events=[];try{events=JSON.parse(String(row.eventsJson||"[]"));if(!Array.isArray(events))events=[];}catch{events=[];}
+  const steps=await db.prepare("SELECT step_id AS stepId,tool_id AS tool,risk,status,created_at AS createdAt,started_at AS startedAt,completed_at AS completedAt,failure_code AS failureCode FROM ai_agent_steps WHERE task_id=?1 ORDER BY created_at ASC").bind(id).all();
+  return reply({ok:true,task:{...row,events},steps:steps.results||[]});
  }
  if(path==="/api/ai/thread"&&request.method==="GET"){
   const id=url.searchParams.get("id");
@@ -1072,6 +1099,31 @@ export async function handleAIStudio(request,env){
     db.prepare("INSERT INTO ai_messages(id,thread_id,role,content,created_at) VALUES (?1,?2,'assistant',?3,?4)").bind(replyId,threadId,answer,now+1),
     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3").bind(now+1,threadId,user.id)
    ]);
+   // Persist only the sanitized task/step trace. Raw search results and page
+   // contents stay in the chat context; the task ledger contains no secrets.
+   if(agentSummary&&/^web-[a-f0-9-]{36}$/i.test(String(agentSummary.id||""))){
+    try{
+     await ensureAgentTables(db);
+     const taskEvents=Array.isArray(agentSummary.events)?agentSummary.events.slice(0,32):[];
+     const taskCreated=Number(taskEvents[0]?.at)||now;
+     const taskStatus=["planned","running","needs_approval","completed","failed","cancelled"].includes(agentSummary.status)?agentSummary.status:"failed";
+     const steps=Array.isArray(agentSummary.steps)?agentSummary.steps.slice(0,8):[];
+     const statements=[
+      db.prepare("INSERT OR REPLACE INTO ai_agent_tasks(id,user_id,thread_id,kind,goal,status,outcome,events_json,created_at,updated_at) VALUES (?1,?2,?3,'research',?4,?5,?6,?7,?8,?9)")
+       .bind(agentSummary.id,user.id,threadId,String(agentSummary.goal||"Public web research").slice(0,240),taskStatus,String(agentSummary.outcome||"").slice(0,64),JSON.stringify(taskEvents),taskCreated,now+1),
+      ...steps.map(step=>{
+       const stepStatus=["pending","running","completed","failed","cancelled"].includes(step.status)?step.status:"failed";
+       const startedAt=Number(step.startedAt)||null,completedAt=Number(step.completedAt)||null;
+       const risk=["read","write","external"].includes(step.risk)?step.risk:"read";
+       return db.prepare("INSERT OR REPLACE INTO ai_agent_steps(id,task_id,step_id,tool_id,risk,status,created_at,started_at,completed_at,failure_code) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)")
+        .bind(crypto.randomUUID(),agentSummary.id,String(step.id||"").slice(0,80),String(step.tool||"").slice(0,80),risk,stepStatus,startedAt||taskCreated,startedAt,completedAt,String(step.failureCode||"").slice(0,64)||null);
+      })
+     ];
+     await db.batch(statements);
+    }catch(error){
+     console.warn("[ARYANZZ_AGENT] task_history_persist_failed",String(error?.name||"D1_ERROR").slice(0,40));
+    }
+   }
    if(!scenePlan){if(model.providerContext)await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);}
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
     localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,agent:agentSummary||undefined,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
