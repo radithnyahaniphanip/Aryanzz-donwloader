@@ -87,6 +87,14 @@ function setSyncStatus(ok){
  syncStatus.textContent=ok?"Tersinkron · "+new Intl.DateTimeFormat("id-ID",{hour:"2-digit",minute:"2-digit"}).format(new Date()):"Menunggu koneksi";
 }
 const localBuild=String(document.querySelector('meta[name="aryanzz-build-id"]')?.content||"");
+const validBuild=value=>/^\d{1,9}(?:\.\d{1,9}){2}$/.test(String(value||""));
+const localBuildLabel=$("aryNotifLocalBuild"),serverBuildLabel=$("aryNotifServerBuild");
+if(localBuildLabel&&validBuild(localBuild))localBuildLabel.textContent=localBuild;
+function showServerBuild(version){
+ if(!serverBuildLabel||!validBuild(version))return;
+ serverBuildLabel.hidden=version===localBuild;
+ serverBuildLabel.textContent=serverBuildLabel.hidden?"":"Versi server: "+version;
+}
 let latestUpdate=null,updateState=null;
 const isUpdateAction=item=>item.action?.type==="update-install";
 const formatBytes=bytes=>((Number(bytes)||0)/1048576).toLocaleString("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2})+" MB";
@@ -139,7 +147,13 @@ function render(){
   card.className="ary-notif-item type-"+type+(n.read?"":" unread");
   const meta=node("span",({update:"PEMBARUAN",fix:"PERBAIKAN",feature:"FITUR BARU",maintenance:"PEMELIHARAAN",download:"AKTIVITAS UNDUHAN"}[type]||"INFORMASI"));
   meta.className="ary-notif-type";
-  const title=node("b",n.title),body=node("p",n.body);
+  const installed=String(n.id||"").match(/^installed-(\d{1,9}\.\d{1,9}\.\d{1,9})$/)?.[1];
+  const historicalInstall=installed&&installed!==localBuild;
+  if(historicalInstall)meta.textContent="RIWAYAT PEMBARUAN";
+  const title=node("b",historicalInstall?"Pembaruan terdahulu · "+installed:n.title);
+  const body=node("p",historicalInstall
+   ?"Versi ini pernah dipasang. Versi yang sedang dibuka tertera di atas."
+   :n.body);
   card.append(meta,title,body);
   if(Array.isArray(n.details)&&n.details.length){
    const more=node("details");more.className="ary-notif-changelog";
@@ -169,7 +183,7 @@ function render(){
    progressSection.append(progressBar,status,node("small"));
    card.append(action,progressSection);updateRow(card,action,n.action.version);
   }
-  if(String(n.id||"")==="installed-"+localBuild){
+  if(installed&&installed===localBuild){
    const done=node("progress");done.max=100;done.value=100;done.style.width="100%";
    done.setAttribute("aria-label","Pembaruan dipasang 100%");
    card.append(done,node("small","100% · Versi terverifikasi dan aktif"));
@@ -180,7 +194,7 @@ function render(){
   if(!n.read){
    const mark=()=>{n.read=true;store();card.classList.remove("unread");updateBadge()};
    card.tabIndex=0;card.setAttribute("role","button");
-   card.setAttribute("aria-label","Tandai dibaca: "+n.title);
+   card.setAttribute("aria-label","Tandai dibaca: "+title.textContent);
    card.addEventListener("click",mark);
    card.addEventListener("keydown",event=>{if(event.target===card&&(event.key==="Enter"||event.key===" ")){event.preventDefault();mark()}});
   }
@@ -304,6 +318,7 @@ window.addEventListener("aryanzz:update-latest",event=>{
  if(!state?.version)return;
  const changed=latestUpdate?.version!==state.version||latestUpdate?.pendingVersion!==state.pendingVersion;
  latestUpdate=state;
+ showServerBuild(state.version);
  let failureSaved=false,pruned=false;
  const keep=items.flatMap(item=>{
   const failure=String(item.id||"").match(/^update-failed-(\d+\.\d+\.\d+)(?:-|$)/);

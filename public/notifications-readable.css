@@ -7,6 +7,15 @@
  overflow-x:hidden!important;overscroll-behavior:contain;
  width:min(96vw,540px)!important;max-width:calc(100vw - 20px)!important;
 }
+#aryNotifications .ary-notif-build{
+ position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+ gap:4px 12px;margin:8px 0;padding:8px 12px;min-width:0;
+ border:1px solid rgba(138,173,202,.3);border-radius:12px;
+ font-size:13px;line-height:1.35;overflow-wrap:anywhere;
+}
+#aryNotifications .ary-notif-build strong{font-variant-numeric:tabular-nums}
+#aryNotifications .ary-notif-build small{flex-basis:100%;opacity:.85}
+#aryNotifications .ary-notif-build small[hidden]{display:none!important}
 #aryNotifList{
  display:flex!important;flex-direction:column!important;gap:10px!important;
  padding:8px!important;margin:0!important;max-height:min(72dvh,720px)!important;
