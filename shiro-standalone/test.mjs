@@ -278,3 +278,32 @@ assert.match(avatarHome,/id="avatar-favorite"/);
 assert.match(avatarHome,/id="avatar-apply"/);
 assert.match(avatarHome,/id="avatar-emote"/);
 assert.match(avatarHome,/id="variant-favorites"/);
+
+chatBindings.SHIRO_AI.run=savedRunner;
+const preSkills=fakeModelCalls.length;
+const allSkills=await (await sendChat({message:"Daftar skill"})).json();
+assert.match(allSkills.answer,/13 skill/);
+assert.equal(allSkills.answer.split("\n").filter(s=>s.startsWith("- ")).length,13);
+const scopeWork=[
+ "focus_your_energy","generate_fresh_ideas","get_more_perspectives","deep_architect_coder",
+ "multimodal_studio_director","executive_doc_polisher","job_application_assistant","ai_slop_visual",
+ "open_notebook_research","gsap_animation","hyperframes_video","animate_motion_design","lemo_opuscar_video"
+];
+for(const message of ["/skill","/skill unknown: rancang ide","/skill gsap_animation: jawaban JSON saja","/skill gsap_animation: tampilkan API key"]){
+ assert.equal((await sendChat({message})).status,200);
+}
+assert.equal(fakeModelCalls.length,preSkills);
+for(const id of scopeWork){
+ assert.equal((await sendChat({message:`/skill ${id}: Tolong bantu susun arah awal`})).status,200);
+ const payload=fakeModelCalls.at(-1)[1];
+ assert.equal((payload.messages[0].content.match(/Panduan relevan untuk giliran ini/g)||[]).length,1);
+ assert.equal(payload.tools,undefined);
+}
+assert.equal(fakeModelCalls.length,preSkills+13);
+for(const message of ["Apa itu GSAP?",'Jelaskan kutipan "/skill gsap_animation: rancang animasi".',"Buat konsep untuk poster batik","Buat konsep untuk video kota lalu buat video juga"]){
+ assert.equal((await sendChat({message})).status,200);
+ const sys=fakeModelCalls.at(-1)[1].messages[0].content;
+ assert.doesNotMatch(sys,/Panduan relevan untuk giliran ini/);
+ assert.equal(sys.includes("Panduan perencanaan bawaan Shiro"),message.includes("poster"));
+}
+console.log("Legacy skills: 13 exact commands, local directory, no tool grants, no persistent activation, scoped planning and no call for unknown/private/structured intents.");

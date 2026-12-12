@@ -18,7 +18,7 @@ export default {scheduled(_event,env,ctx){ctx.waitUntil(drainTasks(env).catch(()
  if(path==="/api/claude/claim")return claimClaude(request,env,url).catch(()=>json({ok:false,summary:"Akses Claude belum bisa diberikan."},503));
  if(path==="/api/claude")return serveClaude(request,env,url).catch(()=>json({ok:false,summary:"Mode Claude belum tersedia."},503));
  if(path==="/api/chat")return serveChat(request,env,url);
- if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),claude:claudeReady(env),claudeSession:await hasClaudeSession(request,env),release:"alpha-avatar-favorites-1"});
+ if(path==="/api/status"&&(request.method==="GET"||request.method==="HEAD"))return request.method==="HEAD"?new Response(null,{headers:shared}):json({app:"Shiro Aryanzz",separateSite:true,chat:chatReady(env),check:["github","cloudflare"],backgroundTasks:jobsReady(env),claude:claudeReady(env),claudeSession:await hasClaudeSession(request,env),release:"alpha-legacy-skills-1"});
  const task=path==="/api/check/github"?"github":path==="/api/check/cloudflare"?"cloudflare":null;
  if(task){
   if(request.method!=="POST")return json({ok:false,summary:"Metode tidak didukung."},405,{"Allow":"POST"});

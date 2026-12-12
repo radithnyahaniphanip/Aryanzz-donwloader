@@ -485,6 +485,7 @@ $("#compose").addEventListener("submit",e=>{
  e.preventDefault();
  if(busy)return;
  const text=prompt.value.trim()||(attachedCount()?"Jelaskan hal penting dari lampiran ini.":"");if(!text)return;
+ if(/^\/skills?(?:\s|$)/i.test(text)||/^(?:(?:tampilkan|lihat)\s+)?daftar skill(?: shiro)?[.!?]?$/i.test(text)){void talk(text);return;}
  const value=text.toLowerCase();
  const claude=text.match(/^(?:pakai|gunakan) claude(?:\s*:\s*([\s\S]*))?$/i);
  if(claude){startClaude(text,claude[1]?.trim());return;}
