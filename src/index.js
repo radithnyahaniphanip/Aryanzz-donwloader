@@ -6916,5 +6916,15 @@ async function securityFetch(request,env){
   }
 }
 export { MembershipStore, VeloraListenRoom };
-export default {fetch:securityFetch};
+function securityScheduled(controller,env,ctx){
+  const task=runVeloraMusicCatalogScheduled(env,controller?.scheduledTime||Date.now())
+    .then(result=>{
+      if(result?.ok)console.log("[VELORA_CATALOG] scheduled_sync",JSON.stringify(result));
+      else console.warn("[VELORA_CATALOG] scheduled_sync_skipped",result?.reason||"unknown");
+    })
+    .catch(error=>console.error("[VELORA_CATALOG] scheduled_sync_failed",error instanceof Error?error.name:"unknown"));
+  if(ctx?.waitUntil)ctx.waitUntil(task);
+  else return task;
+}
+export default {fetch:securityFetch,scheduled:securityScheduled};
 
