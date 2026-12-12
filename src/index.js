@@ -568,7 +568,7 @@ async function directTikTokPostIdentity(input){
   }
   return null;
 }
-async function scraprBridgeResolveResponse(request,env){
+async function scraprBridgeResolveResponse(request,env,{directTikTok=false}={}){
   if(socialRateLimited(request))return json({ok:false,error:"Batas pemeriksaan provider tercapai. Tunggu satu menit lalu coba lagi."},429);
   const contentLength=Number(request.headers.get("content-length")||0);
   if(contentLength>12000)return json({ok:false,error:"Body terlalu besar."},413);
@@ -578,7 +578,7 @@ async function scraprBridgeResolveResponse(request,env){
   let parsed;try{parsed=new URL(raw)}catch{return json({ok:false,error:"Tautan tidak valid."},400)}
   const platformEntry=platformForHost(parsed.hostname);
   if(!platformEntry||!isPlatformLink(parsed.href))return json({ok:false,error:"Domain platform tidak termasuk katalog ARYANZZ."},400);
-  if(body.directTikTok===true){
+  if(directTikTok){
     if(platformEntry.providerKey!=="tiktok")return json({ok:false,error:"Jalur ini khusus postingan publik TikTok."},400);
     const post=await directTikTokPostIdentity(parsed.href);
     if(!post)return json({ok:false,error:"Jenis postingan TikTok belum dapat dipastikan. Coba tautan lengkap dari TikTok.",formats:[]});
@@ -6769,6 +6769,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
   if(url.pathname==="/api/scrapr/status"&&request.method==="GET")return scraprBridgeStatusResponse(env);
   if(url.pathname==="/api/scrapr/catalog"&&request.method==="GET")return scraprBridgeCatalogResponse(env);
+  if(url.pathname==="/api/tiktok/direct"&&request.method==="POST")return scraprBridgeResolveResponse(request,env,{directTikTok:true});
   if(url.pathname==="/api/scrapr/resolve"&&request.method==="POST")return scraprBridgeResolveResponse(request,env);
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
   if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request,env);

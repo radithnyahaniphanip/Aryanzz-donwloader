@@ -2350,7 +2350,7 @@ function socialNetworkPlan(selected=0){
   }
 
   async function checkDirectTikTok(sourceUrl){
-    const result=await postJson("/api/scrapr/resolve",{url:sourceUrl.href,directTikTok:true},38000);
+    const result=await postJson("/api/tiktok/direct",{url:sourceUrl.href},38000);
     if(result?.scraprBridge!==true||result.type!=="video"||!Array.isArray(result.formats))
       return {...result,formats:[],downloadProbeChecked:result?.type==="video"};
     // Try the original file rather than trusting a provider's HD label. Some

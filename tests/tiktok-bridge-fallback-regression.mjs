@@ -17,7 +17,7 @@ const normal=candidate("original","Normal"), hd=candidate("hd","HD");
 let payload,requestCount,proofs,valid=true;
 const recover=runInNewContext(code.slice(start,end)+"\ncheckDirectTikTok",{
  URL,location:{origin},safeUrl:value=>new URL(value),downloadTimeoutSignal:()=>null,
- postJson:async(path,body)=>{assert.equal(path,"/api/scrapr/resolve");assert.equal(body.url,original.href);assert.equal(body.directTikTok,true);requestCount++;return payload;},
+ postJson:async(path,body)=>{assert.equal(path,"/api/tiktok/direct");assert.equal(body.url,original.href);requestCount++;return payload;},
  fetch:async(value,init)=>{const u=new URL(value);assert.equal(init.credentials,"same-origin");assert.equal(u.origin,origin);assert.equal(u.searchParams.get("probe"),"full");
   proofs.push(u.searchParams.get("url"));const okay=valid&&u.searchParams.get("url").endsWith("/original.mp4");
   return {ok:okay,json:async()=>okay?{valid:true,signature:"valid",mimeType:"video/mp4",bytes:1861217}:{valid:false,signature:"invalid"}};
@@ -70,8 +70,8 @@ globalThis.fetch=async(input,opts={})=>{
  throw Error("Unexpected fetch: "+u.href);
 };
 try{
- const req=url=>worker.fetch(new Request(host+"/api/scrapr/resolve",{method:"POST",headers:{"content-type":"application/json"},
-  body:JSON.stringify({url,directTikTok:true})}),env);
+ const req=url=>worker.fetch(new Request(host+"/api/tiktok/direct",{method:"POST",headers:{"content-type":"application/json"},
+  body:JSON.stringify({url})}),env);
  const ok=await req(video);
  assert.equal(ok.status,200);
  const data=await ok.json();
