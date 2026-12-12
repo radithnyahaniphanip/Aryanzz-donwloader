@@ -132,7 +132,7 @@ export async function runShiroReadOnlyAgent({
   website?"page_read":lookup.searched?"sources_found":"no_sources";
  const outcome=fileAnalysisRequested?
   (!dataAnalysis?.ok?"csv_invalid":
-   (searchRequested||readRequested)? "csv_and_"+webOutcome:"csv_analyzed"):
+   (searchRequested||readRequested)?"csv_and_research":"csv_analyzed"):
   webOutcome;
  const completedIds=new Set((result.completed||[]).map(item=>item.stepId));
  const failedIds=new Set((result.failures||[]).map(item=>item.stepId));
