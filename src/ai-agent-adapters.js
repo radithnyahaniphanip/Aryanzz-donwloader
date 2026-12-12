@@ -52,7 +52,7 @@ export async function runShiroReadOnlyAgent({
   id:"web.research",
   description:"Search public web sources and read a bounded number of public pages.",
   risk:"read",
-  timeoutMs:75000,
+  timeoutMs:45000,
   execute:async(_input,{signal}={})=>{
    if(signal?.aborted)throw Object.assign(new Error("AGENT_CANCELLED"),{code:"AGENT_CANCELLED"});
    const [found,direct]=await Promise.allSettled([
