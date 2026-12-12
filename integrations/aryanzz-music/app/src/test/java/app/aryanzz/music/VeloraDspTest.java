@@ -28,6 +28,13 @@ public class VeloraDspTest {
         for(int i=0;i<48000;i++){f[0]=Math.sin(i*2*Math.PI*1000/48000);f[1]=0;d.process(f);
             assertTrue(Double.isFinite(f[0]));assertTrue(Math.abs(f[0])<=1);assertEquals(0,f[1],1e-9);}
     }
+    @Test public void normalizationChangesLoudAudioGradually() {
+        VeloraDsp d=new VeloraDsp(48000,1,new VeloraDsp.Settings(true,null,100,true));
+        double[] f={.8};
+        for(int i=0;i<96000;i++){f[0]=.8;d.process(f);}
+        assertTrue(f[0]>.35 && f[0]<.6);
+        assertTrue(VeloraDsp.Settings.decode(new VeloraDsp.Settings(true,null,100,true).encode()).soundCheck);
+    }
     @Test public void cutChangesAudioAndLowRateStable() {
         int[] g=new int[10];g[5]=-120;
         VeloraDsp d=new VeloraDsp(48000,1,new VeloraDsp.Settings(true,g,100));
