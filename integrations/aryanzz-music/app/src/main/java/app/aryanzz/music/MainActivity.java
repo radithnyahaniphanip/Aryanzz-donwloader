@@ -385,6 +385,22 @@ public final class MainActivity extends ComponentActivity {
         }
 
         @Override
+        public void onPositionDiscontinuity(Player.PositionInfo oldPosition,Player.PositionInfo newPosition,int reason){
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW&&MusicAudioCaptureProcessor.isCaptureSessionActive()){
+                stopAiLyricsSession(aiLyricsSessionId);
+                if(veloraLyricsScreen!=null)closeVeloraLyricsScreen();
+            }
+        }
+
+        @Override
+        public void onPlaybackParametersChanged(PlaybackParameters parameters){
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW&&MusicAudioCaptureProcessor.isCaptureSessionActive()
+                &&(Math.abs(parameters.speed-1f)>.001f||Math.abs(parameters.pitch-1f)>.001f)){
+                stopAiLyricsSession(aiLyricsSessionId);closeVeloraLyricsScreen();
+            }
+        }
+
+        @Override
         public void onPlaybackStateChanged(int playbackState) {
             MediaItem item = controller == null ? null : controller.getCurrentMediaItem();
             Log.i(TAG, "Media3 playback state=" + playbackState
@@ -2907,6 +2923,7 @@ public final class MainActivity extends ComponentActivity {
                     veloraSettingsAction(view,"≡","Provider lirik","Aktifkan dan atur prioritas delapan sumber",this::showVeloraLyricsProviderList);
                     veloraSettingsAction(view,"Aa","Ukuran dan tata letak lirik","Ukuran, jarak, dan posisi teks",this::showVeloraLyricsLayout);
                     veloraSettingsAction(view,"文","Terjemahan & romanisasi","Bahasa tujuan dan bantuan pembacaan",this::showVeloraTranslationPreferences);
+                    veloraSettingsAction(view,"♫","Analisis vokal aktual","Analisis cuplikan audio setelah persetujuan",this::showVeloraVocalAlignment);
                 }
                 veloraSettingsAction(view, "≡", "Lirik lagu aktif",
                         currentTrack == null ? "Pilih lagu terlebih dahulu" : currentTrack.title, this::showLyrics);
@@ -3552,7 +3569,7 @@ public final class MainActivity extends ComponentActivity {
                     == PackageManager.PERMISSION_GRANTED;
             new AlertDialog.Builder(this).setTitle("Privasi & persetujuan Velora")
                     .setMessage("Izin mikrofon Android: " + (granted ? "diizinkan" : "belum diberikan")
-                            + "\n\nLirava mencari lirik online menggunakan metadata rekaman, tanpa menangkap PCM untuk AI Lyrics atau AudD."
+                            + "\n\nPencarian lirik biasa memakai metadata. Analisis vokal aktual hanya menangkap PCM setelah persetujuan tiap sesi; cuplikan dikirim ke Cloudflare Workers AI. AudD tidak digunakan pada Velora."
                             + "\nDikte judul hanya aktif setelah diminta; pengenalan suara mengikuti layanan Android yang tersedia."
                             + "\nRiwayat dan pustaka disimpan di perangkat. Izin mikrofon dapat dicabut melalui pengaturan Android.")
                     .setNeutralButton("Izin Android", (dialog, which) -> startActivity(
@@ -4873,6 +4890,10 @@ public final class MainActivity extends ComponentActivity {
         moreOptions.setOnClickListener(v -> showPlayerMoreDialog());
         TextView castAction=pill("CHROMECAST",PANEL,TEXT);castAction.setMinHeight(dp(48));
         castAction.setOnClickListener(v->showVeloraCast());view.addView(castAction);
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){
+            TextView vocalAction=pill("SINKRON VOKAL AI",PANEL,TEXT);vocalAction.setMinHeight(dp(48));
+            vocalAction.setOnClickListener(v->showVeloraVocalAlignment());view.addView(vocalAction);
+        }
         updateNowPlayButton();
         updateNowPlayingProgress();
         updatePlaybackAnimations();
@@ -8713,6 +8734,26 @@ public final class MainActivity extends ComponentActivity {
         toast("Riwayat pencarian dihapus.");
     }
 
+    private void showVeloraVocalAlignment(){
+        MusicTrack track=currentTrack;
+        if(!BuildConfig.VELORA_LIRAVA_PREVIEW||track==null||controller==null||!controller.isPlaying()
+            ||!isNativePlayableTrack(track)||"podcast".equals(track.source)||VeloraLiravaRadio.SOURCE.equals(track.source)
+            ||isPinEnabled()||!veloraListenRoom.isEmpty()||veloraListenPending){
+            toast("Putar lagu yang didukung, tanpa PIN atau Dengar Bersama.");return;
+        }
+        if(skipSilenceEnabled||Math.abs(controller.getPlaybackParameters().speed-1f)>.001f
+            ||Math.abs(controller.getPlaybackParameters().pitch-1f)>.001f){
+            toast("Gunakan kecepatan dan nada normal, matikan lewati keheningan.");return;
+        }
+        new AlertDialog.Builder(this).setTitle("Analisis vokal aktual")
+            .setMessage("Setiap cuplikan PCM 15 detik dari lagu aktif dikirim ke Cloudflare Workers AI untuk transkripsi dan pencocokan lirik LRCLIB, maksimal 5 menit. Bukan mikrofon dan bukan AudD. Crossfade ditangguhkan. Timestamp hasil analisis adalah perkiraan; hanya bagian yang cocok diberi waktu. Cuplikan tidak disimpan sebagai file oleh aplikasi.")
+            .setNegativeButton("Batal",null).setPositiveButton("Setuju & analisis",(d,w)->{
+                if(controller==null||!controller.isPlaying()||currentTrack==null||!track.key().equals(currentTrack.key()))return;
+                cancelVeloraLyricsLookup();closeVeloraLyricsScreen();stopAiLyricsSession(aiLyricsSessionId);
+                startAiLyricsListeningSession(track);
+            }).show();
+    }
+
     private void requestAiLyricsFallback(MusicTrack track) {
         requestAiLyricsFallback(track, false);
     }
@@ -8734,7 +8775,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
         if (BuildConfig.VELORA_STANDALONE) {
-            if (lyricsAutoOpen && track != null && !isVeloraDeviceTrack(track)
+            if (lyricsAutoOpen && !MusicAudioCaptureProcessor.isCaptureSessionActive() && track != null && !isVeloraDeviceTrack(track)
                     && !veloraRadioLocalKeys.contains(track.key())
                     && !VeloraLiravaRadio.SOURCE.equals(track.source)
                     && !"podcast".equals(track.source)
@@ -8830,7 +8871,9 @@ public final class MainActivity extends ComponentActivity {
         aiSessionTransferred = false;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · " + track.title)
-                .setMessage("Mengumpulkan 15 detik audio. Auralys mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
+                .setMessage(BuildConfig.VELORA_LIRAVA_PREVIEW
+                    ? "Mengumpulkan PCM 15 detik dari pemutar untuk analisis vokal dan pencocokan lirik. Sesi maksimal 5 menit."
+                    : "Mengumpulkan 15 detik audio. Auralys mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
                 .setNegativeButton("Berhenti", (ignored, which) -> stopAiLyricsSession(sessionId))
                 .create();
         dialog.setOnCancelListener(ignored -> stopAiLyricsSession(sessionId));
@@ -8914,7 +8957,7 @@ public final class MainActivity extends ComponentActivity {
         final MusicTrack startingTrack = currentTrack != null
                 && track.key().equals(currentTrack.key()) ? currentTrack : track;
         final boolean alreadyFingerprintMatched = aiSongFingerprintMatched;
-        final boolean recognitionAllowed = getSharedPreferences(PREFS, MODE_PRIVATE)
+        final boolean recognitionAllowed = !BuildConfig.VELORA_STANDALONE && getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("music_recognition_audio_consent", false);
         final boolean identifySong = recognitionAllowed && !alreadyFingerprintMatched
                 && aiSongRecognitionAttempts < 3
@@ -9541,7 +9584,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout lyricColumn = column();
         lyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
         lyricColumn.setPadding(0, dp(BuildConfig.VELORA_LIRAVA_PREVIEW ? 14 : 90), 0, dp(BuildConfig.VELORA_LIRAVA_PREVIEW ? 28 : 90));
-        if (!BuildConfig.VELORA_LIRAVA_PREVIEW && !result.note.isEmpty()) {
+        if ((!BuildConfig.VELORA_LIRAVA_PREVIEW || result.verified) && !result.note.isEmpty()) {
             String noteText = result.note;
             if (aiSnippet) noteText += " AI akan menambahkan waktu pada baris berikutnya saat lagu berjalan.";
             TextView note = text(noteText, 10, MUTED, false);
