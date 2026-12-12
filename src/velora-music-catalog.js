@@ -206,7 +206,7 @@ function archiveTrack(doc, file, query) {
   const mime = ({mp3:"audio/mpeg",m4a:"audio/mp4",ogg:"audio/ogg",oga:"audio/ogg",
     opus:"audio/ogg",flac:"audio/flac",wav:"audio/wav"})[extension] || "";
   if (!mime) return null;
-  const encodedName = name.split("/").map(encodeURIComponent).join("/");
+  const encodedName = encodeURIComponent(name);
   const streamUrl = safeHttpsUrl("https://archive.org/download/" +
     encodeURIComponent(id) + "/" + encodedName);
   if (!streamUrl) return null;
