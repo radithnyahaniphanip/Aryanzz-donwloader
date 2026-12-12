@@ -2812,8 +2812,12 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "◉", "Lewati keheningan",
                         skipSilenceEnabled ? "Aktif · memotong bagian hening" : "Nonaktif · pemutaran normal",
                         this::showSkipSilenceDialog);
-                veloraSettingsAction(view, "◷", "Timer tidur", "Preset · akhir lagu · fade-out",
+                veloraSettingsAction(view, "◷", "Timer tidur", "Preset · durasi khusus · akhir lagu · fade-out",
                         this::showSleepTimerDialog);
+                if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                    veloraSettingsAction(view, "↗", "Kecepatan & nada", playbackSpeedLabel(playbackSpeed) + (playbackPitchLock ? " · nada terkunci" : " · nada mengikuti kecepatan"), this::showPlaybackSpeedDialog);
+                    veloraSettingsAction(view, "◉", "Volume pemutar", "Atur volume audio aplikasi", this::showVolumeDialog);
+                }
                 break;
             case "Lirik":
                 veloraSettingsAction(view, "♫", "Tampilan dan sumber lirik",
@@ -2884,7 +2888,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void showVeloraSettingsSearch() {
         String[] entries = {
-                "Pemutaran · Audio, EQ, DSP, stereo, timer tidur, keheningan",
+                "Pemutaran · Audio, EQ, DSP, stereo, timer tidur, keheningan, volume, kecepatan, nada",
                 "Lirik · Sumber, sinkronisasi, ukuran, lagu aktif",
                 "Tampilan · Tema, warna, font, beranda, grid, animasi, mini player",
                 "Pustaka dan data · Penyimpanan, playlist, riwayat, statistik, cadangan",
@@ -7227,6 +7231,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showSleepTimerDialog() {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            showVeloraSleepTimerOptions();
+            return;
+        }
         final String[] labels = {
                 "15 menit", "30 menit", "45 menit", "60 menit", "90 menit",
                 "30 menit · fade-out 30 detik", "Setelah lagu ini selesai", "Matikan timer"
@@ -7251,6 +7259,65 @@ public final class MainActivity extends ComponentActivity {
                 })
                 .setNegativeButton("Batal", null)
                 .show();
+    }
+
+    private void showVeloraSleepTimerOptions() {
+        MusicPlaybackService.SleepTimerStatus status = MusicPlaybackService.getSleepTimerStatus();
+        String active = status.endOfTrack ? "Aktif · akhir lagu" : status.deadlineMs > 0L
+                ? "Aktif · sisa " + ((status.remainingMillis() + 59999L) / 60000L) + " menit"
+                : "Tidak aktif";
+        String[] labels = {"5 menit", "15 menit", "30 menit", "45 menit", "60 menit", "90 menit",
+                "Durasi khusus", "Setelah lagu ini selesai", "Matikan timer"};
+        int[] minutes = {5,15,30,45,60,90};
+        new AlertDialog.Builder(this).setTitle("Timer tidur · " + active)
+                .setItems(labels, (dialog, which) -> {
+                    if (which < minutes.length) showVeloraSleepTimerDuration(minutes[which], false);
+                    else if (which == 6) showVeloraSleepTimerDuration(30, true);
+                    else if (which == 7) {
+                        if (controller == null || controller.getCurrentMediaItem() == null) {
+                            toast("Pilih lagu terlebih dahulu.");
+                            return;
+                        }
+                        startSleepTimer(0L, 0L, true);
+                        toast("Musik akan berhenti setelah lagu ini selesai.");
+                    } else {
+                        cancelSleepTimer();
+                        toast("Timer tidur dimatikan.");
+                    }
+                }).setNegativeButton("Batal", null).show();
+    }
+
+    private void showVeloraSleepTimerDuration(int initialMinutes, boolean custom) {
+        LinearLayout content = column();
+        content.setPadding(dp(18), dp(10), dp(18), dp(6));
+        EditText minutes = field("Durasi 1–1440 menit");
+        minutes.setInputType(InputType.TYPE_CLASS_NUMBER);
+        minutes.setText(String.valueOf(initialMinutes));
+        minutes.setSingleLine(true);
+        if (custom) content.addView(minutes);
+        else content.addView(text("Musik akan dijeda dalam " + initialMinutes + " menit.", 14, TEXT, false));
+        CheckBox fade = new CheckBox(this);
+        fade.setText("Fade-out 30 detik terakhir");
+        fade.setTextColor(TEXT);
+        fade.setChecked(getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("velora_sleep_fade", false));
+        content.addView(fade);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Atur timer tidur")
+                .setView(content).setNegativeButton("Batal", null).setPositiveButton("Mulai", null).create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            int value;
+            try { value = Integer.parseInt(minutes.getText().toString().trim()); }
+            catch (NumberFormatException invalid) { value = -1; }
+            if (value < 1 || value > 1440) {
+                minutes.setError("Masukkan 1–1440 menit.");
+                return;
+            }
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putBoolean("velora_sleep_fade", fade.isChecked()).apply();
+            startSleepTimer(value * 60000L, fade.isChecked() ? 30000L : 0L, false);
+            dialog.dismiss();
+            toast("Timer tidur diatur untuk " + value + " menit.");
+        }));
+        dialog.show();
     }
 
     private void startSleepTimer(long delayMs, long fadeOutMs, boolean endOfTrack) {
