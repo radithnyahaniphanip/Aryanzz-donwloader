@@ -148,13 +148,27 @@ public final class MusicPlaybackService extends MediaLibraryService {
         }
     };
     private static MusicPlaybackService liveWidgetService;
+    private VeloraSystemIsland systemIsland;
+    private final Runnable islandTick = new Runnable(){
+        @Override public void run(){
+            if(systemIsland==null)return;
+            systemIsland.refresh(player);
+            if(getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean(VeloraSystemIsland.ENABLED,false))timerHandler.postDelayed(this,1000);
+        }
+    };
+    private void refreshSystemIsland(){
+        if(systemIsland==null)return;
+        timerHandler.removeCallbacks(islandTick);islandTick.run();
+    }
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener widgetPrefs =
             (prefs, key) -> {
                 if ("app_pin_hash".equals(key)) VeloraMusicWidget.refresh(this);
+                if ("app_pin_hash".equals(key)||VeloraSystemIsland.ENABLED.equals(key)||VeloraSystemIsland.PAUSED.equals(key))refreshSystemIsland();
             };
     private final Player.Listener widgetListener = new Player.Listener() {
         @Override public void onEvents(Player player, Player.Events events) {
             VeloraMusicWidget.refresh(MusicPlaybackService.this);
+            refreshSystemIsland();
         }
     };
     static Player widgetPlayer() {
@@ -316,6 +330,8 @@ public final class MusicPlaybackService extends MediaLibraryService {
         mediaSession = session.build();
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             liveWidgetService = this;
+            systemIsland = new VeloraSystemIsland(this);
+            refreshSystemIsland();
             timerHandler.post(weeklySleepCheck);
             player.addListener(widgetListener);
             getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetPrefs);
@@ -494,6 +510,8 @@ public final class MusicPlaybackService extends MediaLibraryService {
         savePodcastProgress(true);
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             if (liveWidgetService == this) liveWidgetService = null;
+            if(systemIsland!=null){systemIsland.hide();systemIsland=null;}
+            timerHandler.removeCallbacks(islandTick);
             if (player != null) player.removeListener(widgetListener);
             getSharedPreferences(PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(widgetPrefs);
             VeloraMusicWidget.refresh(this);
