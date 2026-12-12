@@ -75,6 +75,20 @@ jobs:
           const translate = fs.readFileSync(root + 'java/app/aryanzz/music/LyricsTransformSource.java','utf8');
           assert.ok(translate.includes('MAX_BATCH_LINES = 8'));
           assert.ok(translate.includes('occurrences.get(lines.get(batchIndexes.get(i)).trim())'));
+          for (const key of ['Konten','Alarm & timer','Integrasi','Penyimpanan & cadangan','Tentang & pembaruan']) {
+            assert.ok(group.includes('case "'+key+'":'), key);
+            assert.ok(group.includes('"'+key+' · '), key);
+          }
+          assert.ok(src.includes('Collections.swap(order,index,index-1)'));
+          assert.ok(src.includes('return getEnabledLyricsProviders();'));
+          assert.ok(src.includes('veloraPreference("velora_keep_repeat",true)'));
+          assert.ok(service.includes('getBoolean("velora_stop_on_task_clear",false)'));
+          assert.ok(src.includes('getInt("velora_lyrics_spacing",12)'));
+          assert.ok(src.includes('veloraPreference("velora_lyrics_center",false)'));
+          assert.ok(src.includes('veloraPreference("velora_expand_sparse",true)'));
+          assert.ok(src.includes('manager.requestPinAppWidget'));
+          const providerSource=fs.readFileSync(root+'java/app/aryanzz/music/LyricsSource.java','utf8');
+          assert.ok(providerSource.includes('priority<bestPriority'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
