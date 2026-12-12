@@ -5522,11 +5522,16 @@ public final class MainActivity extends ComponentActivity {
         final String providerQuery = veloraCatalogContinuation.take(requestId, searchQuery, editedQuery, searchScope);
         if (providerQuery.isEmpty()) return;
         final String query = searchQuery;
-        final int nextPage = VeloraCatalogContinuation.ADDITIONAL_PAGE;
+        final int nextPage = veloraCatalogContinuation.lastTakenPage();
         List<Callable<List<MusicTrack>>> loaders = new ArrayList<>();
         loaders.add(() -> MusicCatalogRepository.searchCcMixterPage(providerQuery, nextPage));
         loaders.add(() -> MusicCatalogRepository.searchFunkwhalePage(providerQuery, nextPage));
-        loaders.add(() -> MusicCatalogRepository.searchAudiusNextPage(providerQuery));
+        loaders.add(() -> MusicCatalogRepository.searchAudiusPage(providerQuery, nextPage));
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            for (String variant : VeloraSearchEdition.discoveryVariants(query)) {
+                loaders.add(() -> MusicCatalogRepository.searchAudiusPage(variant, nextPage));
+            }
+        }
         WikimediaSource.NextPage commonsNext = veloraCommonsNextPage;
         veloraCommonsNextPage = null;
         if (commonsNext != null)
