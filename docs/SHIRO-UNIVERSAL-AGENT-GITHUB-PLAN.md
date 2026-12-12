@@ -13,6 +13,7 @@ The existing codebase already contains substantial Shiro/ARYANZZ functionality:
 - src/ai-unified-core.js: a bounded perceive/plan/generate/verify/finalize response pipeline. It does not yet provide a persistent plan/execute loop.
 - src/ai-studio.js: account-scoped chat, credit reservation/refund, provider routing, conversation storage, media routes, and file handling. Public research now runs through the bounded Agent Core adapter.
 - src/ai-agent-adapters.js: server-owned read-only public search/page-reading workflow. It returns a sanitized execution trace; it does not register write or external tools.
+- migrations/0018_shiro_agent_tasks.sql: account- and thread-scoped task/step history, with cascade deletion and owner-checked read APIs. Records are written after synchronous chat work completes; this is not a background job queue.
 - public/ai-plugin-hub.js: Discover, Connectors and Skills sections. The server catalogue currently reports connectors as not configured.
 - src/shiro-native-planning.js: text-only planning hints for creative requests; it intentionally does not execute tools.
 - Existing tests cover model routing, prompt security, capability truthfulness, file handling, animation, media, and mobile UI.
@@ -42,9 +43,10 @@ Implemented in this branch:
 - Read-only tools may run without approval; write and external actions require explicit approval before any step starts.
 - Dry-run, cancellation, sequential execution, progress events, timeout metadata, and fail-closed error handling are provided.
 - Progress events do not include tool outputs or credentials.
-- tests/ai-agent-core-smoke.mjs covers the security and execution contract.
+- Completed research task/step metadata is persisted in D1 and exposed through account-owned list/detail routes. Raw page content and tool outputs are not copied into the task ledger.
+- tests/ai-agent-core-smoke.mjs and tests/ai-agent-chat-integration-smoke.mjs cover the security, execution and chat-adapter contract.
 
-The first adapter is now connected to the existing Shiro chat route for public search intent and pasted public URLs. It is read-only and server-owned. No repository-write, shell, browser-control, external side-effect, persistent-task, or always-on adapter is registered. The integration does not grant new account permissions or bypass chat credit, membership, moderation, or provider checks.
+The first adapter is now connected to the existing Shiro chat route for public search intent and pasted public URLs. It is read-only and server-owned. Completed execution metadata is stored as task history, but no resumable background task runner exists yet. No repository-write, shell, browser-control, external side-effect, or always-on adapter is registered. The integration does not grant new account permissions or bypass chat credit, membership, moderation, or provider checks.
 
 ## Phase 2 — GitHub App connection
 
