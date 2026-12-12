@@ -27,7 +27,7 @@ export function aiErrorCategory(error){
  const code=String(error?.status||error?.statusCode||error?.code||"");
  const message=String(error?.message||"").toLowerCase();
  if(["401","403"].includes(code)||/unauthor|permission|forbidden|api key|credential/.test(message))return "AUTH";
- if(["402","429","RESOURCE_EXHAUSTED"].includes(code)||/rate.?limit|quota|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
+ if(["402","429","RESOURCE_EXHAUSTED"].includes(code)||/rate.?limit|usage.?limit|limit.?exceeded|too many requests|resource.?exhausted|quota|insufficient.?balance|neuron|payment|billing/.test(message))return "QUOTA";
  if(code==="410"||code==="5028"||/deprecated|not found|unknown model|unsupported model|model not|gone/.test(message))return "MODEL";
  if(["408","500","502","503","504","DEADLINE_EXCEEDED"].includes(code)||/busy|overload|capacity|timeout|temporar|service unavailable/.test(message))return "CAPACITY";
  return "INFERENCE";
@@ -63,7 +63,7 @@ export async function runChatInference(env,primary,options,{fallback="@cf/google
  // Avoid unnecessarily huge output reservations that some supported engines
  // reject; original high effort was asking for 8,550 tokens on every response.
  // Explicit tier budgets are honored on the primary path; legacy callers retain conservative limits.
- const outputLimit=strictBudget?Math.max(200,Math.min(12000,requested)):Math.max(1000,Math.min(fast?3200:6000,requested+(fast?180:350)));
+ const outputLimit=strictBudget?Math.max(200,Math.min(6000,requested)):Math.max(1000,Math.min(fast?3200:6000,requested+(fast?180:350)));
  const input={...options,max_completion_tokens:outputLimit,stream:false};
  delete input.max_tokens;
  const first=primary||fallback;
