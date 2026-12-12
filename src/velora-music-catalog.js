@@ -89,7 +89,7 @@ export function decodeCatalogCursor(value) {
 export function classifyDj(title, artist, genre, tags = "") {
   return DJ_TERMS.test([title, artist, genre, tags].join(" "));
 }
-export function displayLicense(provider, code, url, publicStream) {
+function displayLicense(provider, code, url, publicStream) {
   if (publicStream) return PUBLIC_STREAM_LICENSE;
   const normalized = cleanText(code, 40).toLowerCase();
   const path = safeHttpsUrl(url) ? new URL(url).pathname.toLowerCase() : "";
@@ -103,7 +103,7 @@ export function displayLicense(provider, code, url, publicStream) {
   const label = normalized === "by-sa" ? "CC BY-SA" : "CC BY";
   return label + (version ? " " + version : "");
 }
-function normalizeTrack(input, query) {
+export function normalizeTrack(input, query) {
   const provider = String(input.provider || "");
   const providerId = cleanText(input.providerId, 180);
   const title = cleanText(input.title, 240);
