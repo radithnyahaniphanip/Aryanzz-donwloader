@@ -1368,24 +1368,30 @@ export async function handleAIStudio(request,env){
      videoPrompt=guide.text.slice(0,780)||prompt;
     }catch(error){console.warn("[ARYANZZ_AI] video_prompt_refinement_skipped",aiErrorCategory(error));}
    }
-   let videoUrl,videoFallback=false;
-   if(useXaiVideo){
+   let videoUrl,videoFallback=false,selectedVideoProvider=useXaiVideo?"xai":"cloudflare";
+   const renderXai=async()=>{
     const generated=await createXaiVideo(env,videoPrompt,{duration,aspectRatio:ratio,resolution});
-    videoUrl=generated.url;
+    return generated.url;
+   };
+   const renderCloudflare=async()=>{
+    const output=await env.AI.run("pruna/p-video",{
+     prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,fps:24,prompt_upsampling:true,draft,disable_safety_filter:false,save_audio:true
+    });
+    return generatedMediaUrl(output,"video");
+   };
+   if(useXaiVideo){
+    try{videoUrl=await renderXai();}
+    catch(primaryError){
+     const category=primaryError?.category||aiErrorCategory(primaryError);
+     if(category!=="QUOTA"||body?.allowProviderFallback!==true||!cloudflareVideoReady)throw primaryError;
+     videoUrl=await renderCloudflare();selectedVideoProvider="cloudflare";videoFallback=true;
+    }
    }else{
-    try{
-     const output=await env.AI.run("pruna/p-video",{
-      prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,fps:24,prompt_upsampling:true,draft,disable_safety_filter:false,save_audio:true
-     });
-     videoUrl=generatedMediaUrl(output,"video");
-    }catch(primaryError){
-     const primaryCategory=primaryError?.category||aiErrorCategory(primaryError);
-     // A provider quota is not retried against the same account. The only
-     // permitted alternate renderer is the separately configured Owner xAI
-     // video account, and its documented 15-second ceiling is enforced.
-     if(primaryCategory!=="QUOTA"||body?.allowProviderFallback===false||!isGatewayOwner(user)||!configuredXaiVideo(env)||duration>15)throw primaryError;
-     const generated=await createXaiVideo(env,videoPrompt,{duration,aspectRatio:ratio,resolution});
-     videoUrl=generated.url;videoFallback=true;
+    try{videoUrl=await renderCloudflare();}
+    catch(primaryError){
+     const category=primaryError?.category||aiErrorCategory(primaryError);
+     if(category!=="QUOTA"||body?.allowProviderFallback!==true||!isGatewayOwner(user)||!configuredXaiVideo(env)||duration>15)throw primaryError;
+     videoUrl=await renderXai();selectedVideoProvider="xai";videoFallback=true;
     }
    }
    let video;try{video=new URL(videoUrl);}catch{throw Error("AI_VIDEO_NO_URL");}
@@ -1394,7 +1400,7 @@ export async function handleAIStudio(request,env){
    const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
    return reply({ok:true,video:video.href,format:"mp4",prompt,effort:effort.id,duration,aspectRatio:ratio,
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,
-    usingFallback:videoFallback,fallbackReason:videoFallback?"PRIMARY_PROVIDER_QUOTA":null});
+    usingFallback:videoFallback,fallbackReason:videoFallback?"PRIMARY_PROVIDER_QUOTA":null,videoProvider:selectedVideoProvider});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
    const category=error?.category||aiErrorCategory(error),diagnosticCode=publicMediaErrorCode(error);
