@@ -6,7 +6,7 @@ const AUDIUS_HOSTS = ["https://api.audius.co/v1", "https://discoveryprovider.aud
 const OPENVERSE_ENDPOINT = "https://api.openverse.org/v1/audio/";
 const ARCHIVE_SEARCH_ENDPOINT = "https://archive.org/advancedsearch.php";
 const ARCHIVE_METADATA_ENDPOINT = "https://archive.org/metadata/";
-const PUBLIC_STREAM_LICENSE = "Public streaming only; download rights not asserted";
+const PUBLIC_STREAM_LICENSE = "Streaming publik Audius (bukan lisensi unduh)";
 const DJ_TERMS = /\b(dj|remix|remixed|mix|mashup|bootleg|edit|rework|breakbeat|koplo|jedag.?jedug|nightcore|phonk|bounce|disco|club|extended|festival|radio.?edit|sped.?up|slowed|bass.?boost)\b/i;
 const SEED_QUERIES = [
   "DJ Indonesia","DJ remix","DJ jedag jedug","DJ koplo","DJ breakbeat","DJ TikTok",
@@ -50,11 +50,12 @@ export function isReusableLicense(code, rawUrl) {
   if (parsed.hostname !== "creativecommons.org") return false;
   const path = parsed.pathname.toLowerCase();
   if (/\b(nc|nd)\b/.test(license) || /\/by-(?:nc|nd)(?:-|\/)/.test(path)) return false;
-  if (["cc0","publicdomain","public-domain","pdm"].includes(license)) {
-    return path.includes("/publicdomain/zero/") || path.includes("/publicdomain/mark/");
+  if (["cc0","publicdomain","public-domain"].includes(license)) {
+    return /^\/publicdomain\/zero\/1[.]0(?:\/.*)?$/.test(path);
   }
-  if (license === "by") return /\/licenses\/by\/\d/.test(path);
-  if (license === "by-sa") return /\/licenses\/by-sa\/\d/.test(path);
+  if (license === "pdm") return /^\/publicdomain\/mark\/1[.]0(?:\/.*)?$/.test(path);
+  if (license === "by") return /^\/licenses\/by\/(?:[1-4][.]0|2[.]5)(?:\/.*)?$/.test(path);
+  if (license === "by-sa") return /^\/licenses\/by-sa\/(?:[1-4][.]0|2[.]5)(?:\/.*)?$/.test(path);
   return false;
 }
 export function catalogFtsExpression(query) {
@@ -88,7 +89,21 @@ export function decodeCatalogCursor(value) {
 export function classifyDj(title, artist, genre, tags = "") {
   return DJ_TERMS.test([title, artist, genre, tags].join(" "));
 }
-export function normalizeTrack(input, query) {
+export function displayLicense(provider, code, url, publicStream) {
+  if (publicStream) return PUBLIC_STREAM_LICENSE;
+  const normalized = cleanText(code, 40).toLowerCase();
+  const path = safeHttpsUrl(url) ? new URL(url).pathname.toLowerCase() : "";
+  if (provider === "internet_archive") {
+    return path.includes("/publicdomain/") ? "Public Domain" : "Creative Commons (see license)";
+  }
+  if (normalized === "cc0") return "CC0";
+  if (normalized === "pdm") return "Public Domain Mark";
+  if (normalized === "publicdomain" || normalized === "public-domain") return "Public Domain";
+  const version = (path.match(/\/(?:by|by-sa)\/([^/]+)/) || [])[1] || "";
+  const label = normalized === "by-sa" ? "CC BY-SA" : "CC BY";
+  return label + (version ? " " + version : "");
+}
+function normalizeTrack(input, query) {
   const provider = String(input.provider || "");
   const providerId = cleanText(input.providerId, 180);
   const title = cleanText(input.title, 240);
@@ -108,7 +123,7 @@ export function normalizeTrack(input, query) {
   const artworkUrl = input.artworkUrl ? safeHttpsUrl(input.artworkUrl) : "";
   const genre = cleanText(input.genre, 100);
   const tags = cleanText(input.tags, 500);
-  const license = publicStream ? PUBLIC_STREAM_LICENSE : cleanText(input.licenseCode, 40).toUpperCase();
+  const license = displayLicense(provider, input.licenseCode, licenseUrl, publicStream);
   const searchable = [title, artist, input.album, genre, tags]
     .map(value => cleanText(value, 240)).filter(Boolean).join(" ");
   const metadata = { provider, providerId, genre, tags, license, sourceUrl };
@@ -197,7 +212,7 @@ function archiveTrack(doc, file, query) {
   if (!streamUrl) return null;
   const durationMs = parseArchiveDurationMs(file.length);
   return normalizeTrack({
-    provider: "internet_archive", providerId: id + ":" + name,
+    provider: "internet_archive", providerId: id + "-" + name,
     title: doc.title, artist: Array.isArray(doc.creator)
       ? doc.creator.join(", ") : (doc.creator || "Unknown creator"),
     album: String(doc.year || ""), durationMs,
