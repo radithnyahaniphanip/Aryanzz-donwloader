@@ -2894,6 +2894,8 @@ public final class MainActivity extends ComponentActivity {
                 if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
                     veloraSettingsAction(view, "↗", "Kecepatan & nada", playbackSpeedLabel(playbackSpeed) + (playbackPitchLock ? " · nada terkunci" : " · nada mengikuti kecepatan"), this::showPlaybackSpeedDialog);
                     veloraSettingsAction(view, "◉", "Volume pemutar", "Atur volume audio aplikasi", this::showVolumeDialog);
+                    int crossfade=VeloraTransitionPolicy.seconds(getSharedPreferences(PREFS,MODE_PRIVATE).getInt(VeloraTransitionPolicy.KEY,0));
+                    veloraSettingsAction(view,"♫","Crossfade lokal",crossfade==0?"Nonaktif · eksperimental":"Aktif · "+crossfade+" detik",this::showVeloraCrossfadeSettings);
                     veloraSettingsAction(view, "◷", "Jadwal tidur mingguan", "Atur jam dan hari berhenti otomatis", this::showVeloraWeeklySleep);
                     veloraSettingsAction(view, "≡", "Antrean & perilaku pemutar", "Shuffle, repeat, dan berhenti saat aplikasi ditutup", this::showVeloraQueuePreferences);
                 }
@@ -7654,6 +7656,22 @@ public final class MainActivity extends ComponentActivity {
             return String.format(Locale.US, "%.1f×", speed);
         }
         return String.format(Locale.US, "%.2f", speed).replaceAll("0+$", "") + "×";
+    }
+
+    private void showVeloraCrossfadeSettings(){
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        int current=VeloraTransitionPolicy.seconds(prefs.getInt(VeloraTransitionPolicy.KEY,0));
+        LinearLayout form=column();form.setPadding(dp(16),dp(10),dp(16),dp(10));
+        form.addView(text("Transisi dua decoder audio lokal. Eksperimental: hanya file lokal berurutan, kecepatan normal, tanpa shuffle, repeat satu lagu, skip silence atau timer tidur. Lagu pendek dilewati. Tidak menjamin gapless saat perpindahan decoder.",12,MUTED,false));
+        TextView value=text(current==0?"Nonaktif":current+" detik",14,TEXT,true);form.addView(value);
+        SeekBar slider=new SeekBar(this);slider.setMax(10);slider.setProgress(current);slider.setContentDescription("Durasi crossfade");form.addView(slider);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean user){value.setText(progress==0?"Nonaktif":progress+" detik");}
+            @Override public void onStartTrackingTouch(SeekBar bar){}
+            @Override public void onStopTrackingTouch(SeekBar bar){}
+        });
+        new AlertDialog.Builder(this).setTitle("Crossfade lokal").setView(form).setNegativeButton("Batal",null)
+            .setPositiveButton("Simpan",(d,w)->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,slider.getProgress()).apply();showPage("settings");}).show();
     }
 
     private void showPlaybackSpeedDialog() {
