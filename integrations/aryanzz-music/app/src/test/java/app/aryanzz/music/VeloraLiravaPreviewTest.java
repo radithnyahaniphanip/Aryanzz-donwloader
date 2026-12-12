@@ -163,4 +163,13 @@ public class VeloraLiravaPreviewTest {
         assertFalse(MusicOfflineDownloadManager.isPodcastAudioContent("audio/x-mpegurl","/episode.m3u8"));
         assertFalse(MusicOfflineDownloadManager.isPodcastAudioContent("application/octet-stream","/unknown"));
     }
+    @Test public void sharedListeningDriftIsBoundedAndPausedStateDoesNotAdvance() {
+        assertTrue(VeloraListenClient.validRoom("0123456789abcdef0123456789abcdef"));
+        assertFalse(VeloraListenClient.validRoom("1234"));
+        assertFalse(VeloraListenClient.validHost("0123456789abcdef0123456789abcdef"));
+        assertEquals(14000L,VeloraListenClient.targetPosition(10000L,2000L,2f,true,60000L));
+        assertEquals(10000L,VeloraListenClient.targetPosition(10000L,2000L,2f,false,60000L));
+        assertEquals(59900L,VeloraListenClient.targetPosition(59000L,2000L,1f,true,60000L));
+        assertEquals(30000L,VeloraListenClient.targetPosition(10000L,100000L,1f,true,0L));
+    }
 }
