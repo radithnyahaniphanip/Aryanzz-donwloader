@@ -166,6 +166,10 @@ public final class MainActivity extends ComponentActivity {
     private final ExecutorService io = Executors.newFixedThreadPool(3);
     // Interactive searches must not wait behind the startup/trending catalogue queue.
     private final ExecutorService searchIo = Executors.newFixedThreadPool(6);
+    private final ExecutorService liravaResolveIo = Executors.newSingleThreadExecutor();
+    private Future<?> liravaResolveTask;
+    private AlertDialog liravaResolveDialog;
+    private int liravaResolveGeneration;
     private final List<Future<?>> searchTasks = new ArrayList<>();
     // Keep artwork requests independent from slow catalogue lookups.
     private final ExecutorService artworkIo = Executors.newFixedThreadPool(4);
@@ -971,6 +975,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void cancelSearchTasks() {
+        cancelLiravaResolve();
         searchGeneration++;
         liravaCatalogueReferences.clear();
         for (Future<?> task : searchTasks) {
@@ -1859,16 +1864,9 @@ public final class MainActivity extends ComponentActivity {
                 addSection(view, "Katalog lagu", "", null);
                 view.addView(text("Judul ditemukan di katalog. Stream penuh belum terverifikasi.", 11, MUTED, false));
                 for (MusicTrack reference : references) {
-                    addProfileAction(view, "♪", reference.title, reference.artist + " · Katalog Apple Music", () -> {
-                        if (searchLoading) { toast("Pemeriksaan sumber audio masih berjalan."); return; }
-                        String exactQuery = reference.title + " - " + reference.artist;
-                        if (MusicSearchRelevance.normalize(searchQuery).equals(MusicSearchRelevance.normalize(exactQuery))) {
-                            toast("Belum ada stream penuh yang cocok. Sumber katalog tidak menyediakan audio penuh untuk Velora.");
-                            return;
-                        }
-                        searchQuery = exactQuery;
-                        searchAllSources(exactQuery);
-                    });
+                    addProfileAction(view, "▶", reference.title,
+                            reference.artist + " · Cari stream dan putar di Velora",
+                            () -> resolveLiravaAndPlay(reference));
                 }
             }
         }
@@ -4841,6 +4839,69 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void cancelLiravaResolve() {
+        liravaResolveGeneration++;
+        if (liravaResolveTask != null) { liravaResolveTask.cancel(true); liravaResolveTask = null; }
+        if (liravaResolveDialog != null) { liravaResolveDialog.dismiss(); liravaResolveDialog = null; }
+    }
+
+    private void resolveLiravaAndPlay(MusicTrack reference) {
+        if (reference == null || activityDestroyed || liravaResolveIo.isShutdown()) return;
+        cancelLiravaResolve();
+        final int generation = liravaResolveGeneration;
+        if (reference.durationMs <= 0) {
+            toast("Durasi rekaman belum diketahui. Cari judul lagu untuk mencocokkan rekaman.");
+            return;
+        }
+        // Existing verified matches can play immediately, without reopening a provider app.
+        for (MusicTrack candidate : searchResults) {
+            if (VeloraCatalogueMatch.sameRecordingMetadata(reference, candidate)
+                    && isVeloraAuthorizedSearchAudio(candidate)) {
+                playTrack(candidate, searchResults);
+                return;
+            }
+        }
+        liravaResolveDialog = new AlertDialog.Builder(this)
+                .setTitle("Menyiapkan pemutaran Velora")
+                .setMessage(reference.title + " — " + reference.artist
+                        + "\n\nMemeriksa sumber audio penuh. Lagu tidak akan diganti dengan versi lain.")
+                .setNegativeButton("Batal", (dialog, which) -> cancelLiravaResolve()).create();
+        liravaResolveDialog.setOnCancelListener(dialog -> cancelLiravaResolve());
+        liravaResolveDialog.show();
+        liravaResolveTask = liravaResolveIo.submit(() -> {
+            MusicTrack found = null;
+            try {
+                found = VeloraNativeResolver.resolve(reference, this::isVeloraAuthorizedSearchAudio);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception error) {
+                Log.w(TAG, "Native catalogue resolution failed", error);
+            }
+            final MusicTrack result = found;
+            if (Thread.currentThread().isInterrupted()) return;
+            main.post(() -> {
+                if (activityDestroyed || isFinishing() || isDestroyed()
+                        || generation != liravaResolveGeneration) return;
+                cancelLiravaResolve();
+                if (result != null && isVeloraAuthorizedSearchAudio(result)) {
+                    MusicTrack credited = veloraWithoutUnlicensedCover(result);
+                    trackIndex.put(credited.key(), credited);
+                    if ("search".equals(page) && searchResults.stream().noneMatch(t -> t.key().equals(credited.key()))) {
+                        searchResults.add(credited);
+                    }
+                    playTrack(credited, Collections.singletonList(credited));
+                } else {
+                    new AlertDialog.Builder(this).setTitle("Stream belum tersedia")
+                        .setMessage("Belum ditemukan audio penuh yang cocok untuk " + reference.title
+                                + " dari provider Velora saat ini. Tidak ada preview, rekaman pengganti, atau aplikasi lain yang dibuka.")
+                        .setPositiveButton("Tutup", null)
+                        .setNeutralButton("Coba lagi", (dialog, which) -> resolveLiravaAndPlay(reference)).show();
+                }
+            });
+        });
+    }
+
     private void showAppleCatalogActions(MusicTrack track) {
         if (track == null) return;
         // Resolve the metadata entry against authorized native streams; never launch the Apple Music app or site.
@@ -4849,6 +4910,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void resolveShazamChartTrack(MusicTrack chartTrack) {
         if (chartTrack == null) return;
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) { resolveLiravaAndPlay(chartTrack); return; }
         toast("Mencari stream audio yang cocok di dalam Auralys…");
         io.execute(() -> {
             MusicTrack selected = null;
@@ -5709,12 +5771,13 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) cancelLiravaResolve();
         Log.i(TAG, "playTrack invoked source=" + track.source + " key=" + track.key()
                 + " controllerReady=" + (controller != null));
         // A deliberate user retry is a new playback attempt, not a continuation of the old failure.
         playbackFallbackAttempted.remove(track.key());
         if (!isNativePlayableTrack(track)) {
-            toast("Lagu ini tidak memiliki stream audio langsung yang didukung Auralys.");
+            toast("Lagu ini tidak memiliki stream audio langsung yang didukung " + APP_BRAND + ".");
             return;
         }
         if (controller == null) {
@@ -9936,6 +9999,7 @@ public final class MainActivity extends ComponentActivity {
         microphoneIo.shutdownNow();
         io.shutdownNow();
         searchIo.shutdownNow();
+        liravaResolveIo.shutdownNow();
         artworkIo.shutdownNow();
         localAudioIo.shutdownNow();
         super.onDestroy();

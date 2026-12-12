@@ -57,3 +57,17 @@ jobs:
           name: velora-lirava-preview
           path: velora-lirava-artifact/
           if-no-files-found: error
+      - name: Native playback Android emulator QA
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            mkdir -p velora-artifact
+            cp velora-lirava-artifact/Velora-Lirava-Preview.apk velora-artifact/Velora-QA.apk
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=reviewed-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
