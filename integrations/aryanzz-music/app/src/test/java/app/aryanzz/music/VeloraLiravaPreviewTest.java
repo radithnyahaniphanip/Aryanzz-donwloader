@@ -104,4 +104,24 @@ public class VeloraLiravaPreviewTest {
             catch (IllegalArgumentException expected) {}
         }
     }
+    @Test public void libraryGroupingSeparatesSameNamedAlbumsAndNormalizesArtist() {
+        MusicTrack a=new MusicTrack("a","Song A","Example Artist","Greatest Hits","","","local","",1000,false);
+        MusicTrack b=new MusicTrack("b","Song B"," example  artist ","greatest hits","","","local","",1000,false);
+        MusicTrack c=new MusicTrack("c","Song C","Other Artist","Greatest Hits","","","local","",1000,false);
+        assertEquals(VeloraLibraryGroups.albumKey(a),VeloraLibraryGroups.albumKey(b));
+        assertFalse(VeloraLibraryGroups.albumKey(a).equals(VeloraLibraryGroups.albumKey(c)));
+        assertEquals("Greatest Hits",VeloraLibraryGroups.albumLabel(a));
+    }
+
+    @Test public void weeklySleepRespectsSelectedDaysAndOnlyFiresOnce() {
+        java.util.Calendar now=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        now.clear();now.set(2026,11,14,23,0,0);
+        int monday=1<<(java.util.Calendar.MONDAY-1);
+        assertTrue(VeloraWeeklySleep.due(now,1380,monday,""));
+        assertFalse(VeloraWeeklySleep.due(now,1380,monday,VeloraWeeklySleep.dayKey(now)));
+        assertFalse(VeloraWeeklySleep.due(now,1381,monday,""));
+        assertFalse(VeloraWeeklySleep.due(now,1380,1<<(java.util.Calendar.SUNDAY-1),""));
+        assertFalse(VeloraWeeklySleep.due(now,-1,monday,""));
+        assertFalse(VeloraWeeklySleep.due(now,1380,0,""));
+    }
 }
