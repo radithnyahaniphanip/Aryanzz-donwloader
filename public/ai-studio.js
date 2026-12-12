@@ -157,6 +157,7 @@ const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequ
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
+let longVideoRecovery=null;
 let membership={active:false,tier:null},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0},profileModeration={strikeCount:0,maxStrikes:6,muted:false,banned:false,blocked:false,mutedUntil:0};
 let walletLoading=false,walletRefreshPending=false;
 const COST={chat:1,image:5};
@@ -1220,7 +1221,12 @@ function createMediaProgress(kind){
    card.classList.add("is-error");
    const retry=document.createElement("button");retry.type="button";retry.className="ary-ai-download-link";
    retry.textContent="↻ Periksa prompt dan coba lagi";
-   retry.addEventListener("click",()=>{prompt.focus();note("Periksa saldo dan pesan error sebelum mengirim ulang. Permintaan baru dapat menggunakan kredit lagi.");});
+   retry.addEventListener("click",()=>{
+    if(busy){note("Shiro masih memproses permintaan sebelumnya.",true);return;}
+    if(!prompt.value.trim()){note("Prompt video tidak ditemukan. Masukkan kembali instruksi videonya.",true);prompt.focus();return;}
+    note("Mencoba lagi. Klip video yang sudah selesai akan dipakai kembali agar tidak dibuat dan ditagih ulang.");
+    void send(true);
+   });
    bubble.append(retry);
   },
   cancel(){window.clearInterval(timer);finished=true;card.remove();}
@@ -1257,8 +1263,13 @@ function videoContinuityPrompt(text,index,total){
 }
 async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
  const duration=videoRequestedDuration(text),count=Math.ceil(duration/15),styledText=videoStylePrompt(text);
- let targetThread=requestedThread;const clips=[];
- for(let i=0;i<count;i++){
+ const canResume=!!longVideoRecovery&&longVideoRecovery.text===text&&longVideoRecovery.duration===duration&&
+  longVideoRecovery.ratio===ratio&&(longVideoRecovery.initialThreadId===requestedThread||longVideoRecovery.threadId===requestedThread);
+ let targetThread=canResume?longVideoRecovery.threadId:requestedThread;
+ const clips=canResume?longVideoRecovery.clips.slice():[];
+ if(!canResume)longVideoRecovery={text,duration,ratio,initialThreadId:requestedThread,threadId:requestedThread,clips:[]};
+ if(clips.length){progress?.stage(5+Math.round(clips.length/count*55),"Melanjutkan dari "+clips.length+" klip yang sudah tersimpan; tidak dibuat ulang.");}
+ for(let i=clips.length;i<count;i++){
   const seconds=Math.min(15,duration-i*15);
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(styledText,i,count),
@@ -1267,6 +1278,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
   clips.push({url:part.video,messageId:part.history.message.id,userMessageId:part.history.userMessageId});
+  longVideoRecovery.threadId=targetThread;longVideoRecovery.clips=clips.slice();
   updateCredits(part.credits);
   progress?.stage(5+Math.round((i+1)/count*55),"Klip "+(i+1)+"/"+count+" selesai · seluruh klip siap: "+(i+1)+"/"+count);
  }
@@ -1294,8 +1306,9 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   download.textContent="↓ Unduh MP4 gabungan ("+duration+" detik)";
   bubble?.append(download);
   note("Video gabungan "+duration+" detik siap. Persentase 100% menandakan file MP4 selesai dirender. Unduh sebelum tautan kedaluwarsa.");
+  longVideoRecovery=null;
   await listThreads();
- }else note("Video gabungan siap. Hasil sementara ada di server, unduh sebelum kedaluwarsa.");
+ }else{note("Video gabungan siap. Hasil sementara ada di server, unduh sebelum kedaluwarsa.");longVideoRecovery=null;}
  return {ready:true,threadId:targetThread,jobId:joined.jobId};
 }
 function namedTool(text){
