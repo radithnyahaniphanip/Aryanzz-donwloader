@@ -1,0 +1,26 @@
+name: Shiro Universal Agent Core QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ai-agent-core.js'
+      - 'tests/ai-agent-core-smoke.mjs'
+      - 'docs/SHIRO-UNIVERSAL-AGENT-GITHUB-PLAN.md'
+      - '.github/workflows/shiro-universal-agent-core-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-agent-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate agent core syntax
+        run: node --check src/ai-agent-core.js
+      - name: Run agent core security and execution tests
+        run: node tests/ai-agent-core-smoke.mjs
