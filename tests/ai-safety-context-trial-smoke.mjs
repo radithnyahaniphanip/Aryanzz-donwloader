@@ -11,6 +11,14 @@ const latestFirst=[
 ];
 assert.deepEqual(conversationContext(latestFirst).map(m=>m.content),
  ["Berapa 2+3?","2+3=5.","Berapa ibu kota Jepang?"],"DB DESC messages must become chronological once, not twice");
+const manyShortTurns=Array.from({length:60},(_,i)=>({
+ role:i%2===0?"assistant":"user",content:"turn-"+i
+}));
+const expandedHistory=conversationContext(manyShortTurns,34000);
+assert.equal(expandedHistory.length,40,"Long conversations should retain up to 40 recent short turns within the same character budget.");
+assert.equal(expandedHistory[0].content,"turn-39","Retained turns must be chronological after selecting the latest 40.");
+assert.equal(expandedHistory.at(-1).content,"turn-0","The most recent prior turn must remain last.");
+
 assert.equal(classifyAiInput("Apa arti kata 'anjing' dalam bahasa Indonesia?"),null,"Quoted language-study request is benign");
 assert.equal(classifyAiInput("Tolong blokir https://pornhub.com/ untuk keamanan"),null,"Abuse report is benign");
 assert.equal(classifyAiInput("buat analisis ekonomi dan sejarah"),null);
