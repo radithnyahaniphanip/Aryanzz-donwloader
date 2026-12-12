@@ -50,6 +50,17 @@ jobs:
           assert.ok(src.includes('showVeloraSleepTimerDuration(30, true)'));
           assert.ok(src.includes('value < 1 || value > 1440'));
           assert.ok(src.includes('startSleepTimer(value * 60000L, fade.isChecked() ? 30000L : 0L, false)'));
+          assert.ok(src.includes('VeloraGraphicEqImport.parse(input.getText().toString())'));
+          const root = 'integrations/aryanzz-music/app/src/main/';
+          const widget = fs.readFileSync(root + 'java/app/aryanzz/music/VeloraMusicWidget.java','utf8');
+          const service = fs.readFileSync(root + 'java/app/aryanzz/music/MusicPlaybackService.java','utf8');
+          const manifest = fs.readFileSync(root + 'AndroidManifest.xml','utf8');
+          assert.ok(widget.includes('pinEnabled(context)'));
+          assert.ok(widget.includes('PendingIntent.FLAG_IMMUTABLE'));
+          assert.ok(widget.includes('MusicPlaybackService.handleWidgetAction(action)'));
+          assert.ok(service.includes('player.addListener(widgetListener)'));
+          assert.ok(service.includes('if (service == null || VeloraMusicWidget.pinEnabled(service)) return;'));
+          assert.ok(manifest.includes('android:name=".VeloraMusicWidget"'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
