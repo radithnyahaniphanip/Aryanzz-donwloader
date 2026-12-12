@@ -67,6 +67,7 @@ jobs:
           JAMENDO_CLIENT_ID: ${{ vars.JAMENDO_CLIENT_ID }}
           VELORA_SIGNED_CHANNEL: "true"
         run: |
+          node integrations/aryanzz-music/scripts/velora-release-identity.mjs --self-test
           node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
           node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
           gradle -p integrations/aryanzz-music --no-daemon :app:testReleaseUnitTest :app:assembleRelease -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
@@ -90,17 +91,9 @@ jobs:
           grep -F "package: name='app.aryanzz.velora.preview.lirava'" "$RUNNER_TEMP/badging"
           grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/badging"
           "$(dirname "$aapt")/apksigner" verify --print-certs "$apk" > "$RUNNER_TEMP/signing"
-          export VERSION_CODE="$(sed -n "s/^package:.*versionCode='\([0-9]*\)'.*/\1/p" "$RUNNER_TEMP/badging")"
-          export VERSION_NAME="$(sed -n "s/^package:.*versionName='\([^']*\)'.*/\1/p" "$RUNNER_TEMP/badging")"
-          export SHA256="$(sha256sum "$apk" | cut -d' ' -f1)"
-          export CERT_SHA="$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/signing")"
-          node --input-type=module <<'NODE'
-          import fs from 'node:fs';
-          const v = Number(process.env.VERSION_CODE);
-          if (!Number.isSafeInteger(v) || v < 200000 || !process.env.VERSION_NAME || !/^[a-f0-9]{64}$/.test(process.env.SHA256) || !/^[a-f0-9]{64}$/.test(process.env.CERT_SHA)) throw Error('Invalid APK identity');
-          const tag = 'velora-lirava-' + v;
-          fs.writeFileSync('velora-signed/velora-lirava-update.json',JSON.stringify({ok:true,product:'velora-lirava',packageName:'app.aryanzz.velora.preview.lirava',versionCode:v,versionName:process.env.VERSION_NAME,apkUrl:'https://github.com/radithnyahaniphanip/Aryanzz-donwloader/releases/download/'+tag+'/velora-lirava.apk',sha256:process.env.SHA256,signerSha256:process.env.CERT_SHA,releaseNotes:'Velora Lirava update '+process.env.VERSION_NAME,commit:process.env.GITHUB_SHA},null,2));
-          NODE
+          node integrations/aryanzz-music/scripts/velora-release-identity.mjs --manifest \
+            "$RUNNER_TEMP/badging" "$RUNNER_TEMP/signing" "$(sha256sum "$apk" | cut -d' ' -f1)" \
+            velora-signed/velora-lirava-update.json
       - uses: actions/upload-artifact@v4
         with:
           name: velora-lirava-signed
@@ -119,18 +112,18 @@ jobs:
             gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern velora-lirava.apk --dir "$RUNNER_TEMP/previous"
             previous="$RUNNER_TEMP/previous/velora-lirava.apk"
             apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-            prior_cert=$("$apksigner" verify --print-certs "$previous" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            prior_cert=$("$apksigner" verify --print-certs "$previous" | node integrations/aryanzz-music/scripts/velora-release-identity.mjs --certificate)
             test "$cert" = "$prior_cert"
             prior_code=${latest#velora-lirava-}
             test "$(jq -r .versionCode "$manifest")" -gt "$prior_code"
             cp "$previous" "$RUNNER_TEMP/previous-velora.apk"
           elif [ -n "$EXPECTED_CERT" ]; then
-            test "$cert" = "$EXPECTED_CERT"
+            test "$cert" = "$(node integrations/aryanzz-music/scripts/velora-release-identity.mjs --normalize-digest "$EXPECTED_CERT")"
           elif [ "$VELORA_SIGNING_SOURCE" = existing ]; then
             # Establish continuity with the already-published ARYANZZ release key.
             gh release download aryanzz-music-200355 --repo "$GITHUB_REPOSITORY" --pattern aryanzz-music.apk --dir "$RUNNER_TEMP/anchor"
             apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
-            prior_cert=$("$apksigner" verify --print-certs "$RUNNER_TEMP/anchor/aryanzz-music.apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+            prior_cert=$("$apksigner" verify --print-certs "$RUNNER_TEMP/anchor/aryanzz-music.apk" | node integrations/aryanzz-music/scripts/velora-release-identity.mjs --certificate)
             test "$cert" = "$prior_cert"
           else
             echo "::error::Pin the initial dedicated signer in VELORA_SIGNER_SHA256 before first publication."
