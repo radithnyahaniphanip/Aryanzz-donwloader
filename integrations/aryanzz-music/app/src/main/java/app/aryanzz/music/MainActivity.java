@@ -1874,7 +1874,8 @@ public final class MainActivity extends ComponentActivity {
             List<MusicTrack> unified = new ArrayList<>(localMatches);
             unified.addAll(displayResults);
             if (!unified.isEmpty() || hasOfficialResults) {
-                addSection(view, "Hasil pencarian", "", null);
+                addSection(view, "Hasil pencarian · "+unified.size()+" audio", "", null);
+                if(searchLoading)view.addView(text("Mencari lebih banyak musik dan DJ…",12,MUTED,false));
                 addTrackRows(view, unified, unified.size());
                 if (hasOfficialResults) addVeloraOfficialRows(view);
             }
@@ -1891,7 +1892,7 @@ public final class MainActivity extends ComponentActivity {
         }
         if (compactSearch && !searchLoading
                 && veloraCatalogContinuation.available(searchGeneration, searchQuery, query.getText().toString(), searchScope)) {
-            TextView more = pill("Muat lebih banyak", PANEL, accentColor);
+            TextView more = pill(BuildConfig.VELORA_LIRAVA_PREVIEW?"Muat lebih banyak musik & DJ":"Muat lebih banyak", PANEL, accentColor);
             more.setContentDescription("Muat lebih banyak");
             more.setOnClickListener(v -> loadVeloraCatalogContinuation(query.getText().toString()));
             view.addView(more, new LinearLayout.LayoutParams(-1, dp(46)));
@@ -6179,6 +6180,9 @@ public final class MainActivity extends ComponentActivity {
         loaders.add(() -> MusicCatalogRepository.searchFunkwhalePage(providerQuery, nextPage));
         loaders.add(() -> MusicCatalogRepository.searchAudiusPage(providerQuery, nextPage));
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            loaders.add(() -> MusicCatalogRepository.searchOpenversePage(providerQuery,"",nextPage));
+            loaders.add(() -> MusicCatalogRepository.searchInternetArchivePage(providerQuery,nextPage));
+            if(JamendoSource.isConfigured())loaders.add(() -> MusicCatalogRepository.searchJamendoPage(providerQuery,nextPage));
             for (String variant : VeloraSearchEdition.discoveryVariants(query)) {
                 loaders.add(() -> MusicCatalogRepository.searchAudiusPage(variant, nextPage));
             }
@@ -6285,7 +6289,7 @@ public final class MainActivity extends ComponentActivity {
         List<MusicCollection> collections = Collections.emptyList();
         List<MusicTrack> verifiedTracks = verifyServiceLink
                 ? MusicAudioUrlVerifier.filterVerifiedLink(tracks)
-                : BuildConfig.VELORA_LIRAVA_PREVIEW ? MusicAudioUrlVerifier.filterVerified(tracks, 24)
+                : BuildConfig.VELORA_LIRAVA_PREVIEW ? MusicAudioUrlVerifier.filterVerified(tracks, 50)
                 : MusicAudioUrlVerifier.filterVerified(tracks);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
@@ -6367,10 +6371,11 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
-            // One automatic continuation for sparse results; further pages stay user-triggered.
+            // Expand sparse native results across up to three pages automatically.
+            // More pages remain explicit user actions to limit bandwidth.
             if (BuildConfig.VELORA_LIRAVA_PREVIEW && veloraPreference("velora_expand_sparse",true) && completedSources[0] >= expectedSources
-                    && searchResults.size() + veloraOfficialResults.size() < 6 && searchVisible && !deferSearchRender
-                    && veloraCatalogContinuation.lastTakenPage() == 1
+                    && searchResults.size() < 20 && searchVisible && !deferSearchRender
+                    && veloraCatalogContinuation.lastTakenPage() < 3
                     && activeVeloraSearchInput != null
                     && veloraCatalogContinuation.available(requestId, searchQuery,
                         activeVeloraSearchInput.getText().toString(), searchScope)) {
