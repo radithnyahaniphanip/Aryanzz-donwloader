@@ -187,7 +187,6 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
-    private final List<MusicTrack> liravaCatalogueReferences = new ArrayList<>();
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
@@ -977,7 +976,6 @@ public final class MainActivity extends ComponentActivity {
     private void cancelSearchTasks() {
         cancelLiravaResolve();
         searchGeneration++;
-        liravaCatalogueReferences.clear();
         for (Future<?> task : searchTasks) {
             if (task != null) task.cancel(true);
         }
@@ -8612,7 +8610,8 @@ public final class MainActivity extends ComponentActivity {
                 : hasTimedProviderLines ? parsedLines : Collections.emptyList();
         String sourceLabel = result.source.isEmpty() ? "" : " · " + result.source
                 + (result.matchScore > 0 ? " · cocok " + result.matchScore + "%" : "");
-        String lyricsArtist = BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track)
+        String lyricsArtist = LyricsSource.isReferencePlainLyrics(result) ? result.artist
+                : BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track)
                 : result.artist.isEmpty() ? track.artist : result.artist;
 
         LinearLayout screen = column();
@@ -8651,7 +8650,8 @@ public final class MainActivity extends ComponentActivity {
             screen.addView(artist);
         }
         if (BuildConfig.VELORA_STANDALONE) {
-            String modeLabel = manualTimeline != null
+            String modeLabel = LyricsSource.isReferencePlainLyrics(result) ? "Lirik referensi · tanpa sinkron"
+                    : manualTimeline != null
                     ? ("licensed-timed".equals(result.syncMode) ? "Lirik rekaman ini · tersinkron"
                     : "embedded".equals(result.syncMode)
                     ? (hasTimedProviderLines ? "Lirik di file · mengikuti timestamp" : "Lirik di file · tanpa sinkron")
@@ -8670,7 +8670,7 @@ public final class MainActivity extends ComponentActivity {
         TextView translateAction = pill("TERJEMAHKAN", PANEL_ALT, TEXT);
         TextView romanizeAction = pill("ROMANISASI", PANEL_ALT, TEXT);
         TextView karaokeAction = pill("KARAOKE", PANEL_ALT, TEXT);
-        if (manualTimeline != null && timedLines.isEmpty()) karaokeAction.setEnabled(false);
+        if ((manualTimeline != null && timedLines.isEmpty()) || LyricsSource.isReferencePlainLyrics(result)) karaokeAction.setEnabled(false);
         for (TextView action : new TextView[]{translateAction, romanizeAction, karaokeAction}) {
             action.setTextSize(10);
             LinearLayout.LayoutParams actionParams = new LinearLayout.LayoutParams(0, dp(38), 1);
