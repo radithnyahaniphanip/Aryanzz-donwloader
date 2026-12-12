@@ -109,7 +109,11 @@ export async function runLiveChat(env,engine,options,onDelta,{timeoutMs=25000}={
  const deadline=Date.now()+timeoutMs;
  const remaining=()=>Math.max(1,deadline-Date.now());
  const input={...options,stream:true};
- if(/^@cf\/openai\/gpt-oss-/.test(engine)){input.max_tokens=input.max_completion_tokens||input.max_tokens||1000;input.reasoning_effort??="low";}
+ const requested=Number(input.max_completion_tokens||input.max_tokens||700);
+ const outputLimit=Math.max(200,Math.min(6000,Number.isFinite(requested)?Math.floor(requested):700));
+ input.max_completion_tokens=outputLimit;
+ if(input.max_tokens!==undefined)input.max_tokens=outputLimit;
+ if(/^@cf\/openai\/gpt-oss-/.test(engine)){input.max_tokens=outputLimit;input.reasoning_effort??="low";}
  const raw=await withInferenceDeadline(()=>env.AI.run(engine,input),remaining());
  const stream=raw?.body?.getReader?raw.body:raw;
  if(!stream?.getReader)throw Object.assign(new Error("AI_STREAM_UNAVAILABLE"),{category:"INFERENCE"});
