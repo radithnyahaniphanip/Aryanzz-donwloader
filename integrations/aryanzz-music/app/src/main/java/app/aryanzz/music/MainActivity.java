@@ -215,7 +215,7 @@ public final class MainActivity extends ComponentActivity {
     private String veloraTitleVoiceHint = "";
     private TextView headerTitle;
     private ScrollView scroll;
-    private TextView miniTitle, miniArtist, miniPlay;
+    private TextView miniTitle, miniArtist, miniPlay, veloraMiniLyrics;
     private ImageView miniArtView;
     private String miniArtworkKey = "";
     private String page = "home";
@@ -667,6 +667,7 @@ public final class MainActivity extends ComponentActivity {
         }
         miniPlayer.addView(miniWaveformView, new LinearLayout.LayoutParams(dp(28), dp(34)));
         TextView miniLyrics = text("♫", 19, accentColor, true);
+        veloraMiniLyrics = miniLyrics;
         miniLyrics.setGravity(Gravity.CENTER);
         miniLyrics.setContentDescription("Buka lirik lagu yang sedang diputar");
         miniLyrics.setOnClickListener(v -> showLyrics());
@@ -3086,9 +3087,11 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showVeloraLyricsLayout() {
-        String[] labels={"Ukuran teks","Jarak antarbaris","Posisi teks"};
+        String[] labels={"Ukuran teks","Jarak antarbaris","Posisi teks","Animasi dan glow","Koreksi waktu lirik"};
         new AlertDialog.Builder(this).setTitle("Tata letak lirik").setItems(labels,(d,i)->{
             if(i==0){showLyricsSizeDialog();return;}
+            if(i==3){showVeloraLyricEffects();return;}
+            if(i==4){showVeloraLyricsOffset();return;}
             if(i==1){
                 String[] spacing={"Rapat","Normal","Lapang"};int[] values={7,12,20};
                 int current=getSharedPreferences(PREFS,MODE_PRIVATE).getInt("velora_lyrics_spacing",12);
@@ -3096,6 +3099,30 @@ public final class MainActivity extends ComponentActivity {
                 new AlertDialog.Builder(this).setTitle("Jarak antarbaris").setSingleChoiceItems(spacing,selected,(x,w)->{getSharedPreferences(PREFS,MODE_PRIVATE).edit().putInt("velora_lyrics_spacing",values[w]).apply();x.dismiss();}).setNegativeButton("Tutup",null).show();
             }else new AlertDialog.Builder(this).setTitle("Posisi teks").setSingleChoiceItems(new String[]{"Kiri","Tengah"},veloraPreference("velora_lyrics_center",false)?1:0,(x,w)->{getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean("velora_lyrics_center",w==1).apply();x.dismiss();}).setNegativeButton("Tutup",null).show();
         }).setNegativeButton("Tutup",null).show();
+    }
+
+    private void showVeloraLyricEffects() {
+        String[] keys={"velora_lyrics_motion","velora_lyrics_glow"};
+        boolean[] values={veloraPreference(keys[0],true),veloraPreference(keys[1],false)};
+        new AlertDialog.Builder(this).setTitle("Efek lirik").setMultiChoiceItems(new String[]{"Animasi perpindahan baris dan sorotan progresif","Glow pada baris aktif"},values,(d,i,on)->getSharedPreferences(PREFS,MODE_PRIVATE).edit().putBoolean(keys[i],on).apply()).setPositiveButton("Selesai",null).show();
+    }
+
+    private int veloraLyricsOffsetMs() {
+        return BuildConfig.VELORA_LIRAVA_PREVIEW ? Math.max(-5000,Math.min(5000,getSharedPreferences(PREFS,MODE_PRIVATE).getInt("velora_lyrics_offset_ms",0))) : 0;
+    }
+    private void showVeloraLyricsOffset() {
+        LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        TextView value=text(String.format(Locale.US,"%+.1f detik",veloraLyricsOffsetMs()/1000f),15,TEXT,true);
+        content.addView(value);content.addView(text("Positif mempercepat sorotan; negatif memperlambat. Berlaku untuk lirik bertimestamp, bukan lirik referensi.",12,MUTED,false));
+        SeekBar seek=new SeekBar(this);seek.setMax(100);seek.setProgress((veloraLyricsOffsetMs()+5000)/100);seek.setContentDescription("Koreksi waktu lirik");content.addView(seek);
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){value.setText(String.format(Locale.US,"%+.1f detik",(progress-50)/10f));}
+            @Override public void onStartTrackingTouch(SeekBar bar){}
+            @Override public void onStopTrackingTouch(SeekBar bar){}
+        });
+        new AlertDialog.Builder(this).setTitle("Koreksi waktu lirik").setView(content)
+            .setNeutralButton("Reset",(d,w)->getSharedPreferences(PREFS,MODE_PRIVATE).edit().remove("velora_lyrics_offset_ms").apply())
+            .setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->getSharedPreferences(PREFS,MODE_PRIVATE).edit().putInt("velora_lyrics_offset_ms",(seek.getProgress()-50)*100).apply()).show();
     }
 
     private void showVeloraStorageSummary() {
@@ -4038,6 +4065,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showMiniPlayerSettingsDialog() {
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){showVeloraMiniPreferences();return;}
         boolean[] checked = {miniWaveformEnabled};
         new AlertDialog.Builder(this).setTitle(BuildConfig.VELORA_STANDALONE ? "Pemutar mini" : "Dynamic Island")
                 .setMessage("Kapsul mini-player " + APP_BRAND + " tampil di dalam aplikasi. Pengaturan ini tidak membuat overlay di atas aplikasi lain.")
@@ -4051,6 +4079,62 @@ public final class MainActivity extends ComponentActivity {
                             if (BuildConfig.VELORA_STANDALONE) updatePlaybackAnimations();
                         })
                 .setPositiveButton("Selesai", null).show();
+    }
+
+    private void applyVeloraMiniAppearance() {
+        if(miniPlayer==null)return;
+        SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+        int style=Math.max(0,Math.min(2,p.getInt("velora_mini_style",0)));
+        boolean compact=p.getBoolean("velora_mini_compact",false);
+        int opacity=Math.max(65,Math.min(100,p.getInt("velora_mini_opacity",100)));
+        int alpha=opacity*255/100;
+        int color=style==1?Color.BLACK:PANEL;
+        int fill=(color&0x00ffffff)|(alpha<<24);
+        // Background opacity does not reduce control/text readability.
+        miniPlayer.setBackground(outlined(fill,LINE,style==2?32:style==1?8:20));
+        miniPlayer.setPadding(dp(9),dp(compact?2:5),dp(8),dp(compact?2:5));
+        if(miniArtView!=null)miniArtView.setVisibility(p.getBoolean("velora_mini_cover",true)?View.VISIBLE:View.GONE);
+        if(veloraMiniLyrics!=null)veloraMiniLyrics.setVisibility(p.getBoolean("velora_mini_lyrics",true)?View.VISIBLE:View.GONE);
+        if(miniWaveformView!=null)miniWaveformView.setVisibility(miniWaveformEnabled?View.VISIBLE:View.GONE);
+    }
+
+    private void showVeloraMiniPreferences() {
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        String[] choices={"Tampilkan pemutar mini","Tampilkan sampul","Tampilkan artis","Tombol lirik","Animasi equalizer","Tata letak ringkas"};
+        String[] keys={"velora_mini_enabled","velora_mini_cover","velora_mini_artist","velora_mini_lyrics","mini_waveform","velora_mini_compact"};
+        boolean[] selected={prefs.getBoolean(keys[0],true),prefs.getBoolean(keys[1],true),prefs.getBoolean(keys[2],true),prefs.getBoolean(keys[3],true),miniWaveformEnabled,prefs.getBoolean(keys[5],false)};
+        new AlertDialog.Builder(this).setTitle("Dynamic Island · dalam aplikasi")
+            .setMultiChoiceItems(choices,selected,(d,i,on)->{
+                prefs.edit().putBoolean(keys[i],on).apply();
+                if(i==4){miniWaveformEnabled=on;persistAppearance();}
+                updateMiniPlayer();
+            }).setNeutralButton("Gaya kapsul",(d,w)->showVeloraMiniStyle())
+            .setNegativeButton("Opasitas",(d,w)->showVeloraMiniOpacity())
+            .setPositiveButton("Selesai",null).show();
+    }
+
+    private void showVeloraMiniStyle() {
+        SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+        new AlertDialog.Builder(this).setTitle("Gaya pemutar mini")
+            .setSingleChoiceItems(new String[]{"Standar","Pure black","Kapsul bulat"},Math.max(0,Math.min(2,p.getInt("velora_mini_style",0))),(d,i)->{
+                p.edit().putInt("velora_mini_style",i).apply();updateMiniPlayer();d.dismiss();
+            }).setNegativeButton("Tutup",null).show();
+    }
+
+    private void showVeloraMiniOpacity() {
+        SharedPreferences p=getSharedPreferences(PREFS,MODE_PRIVATE);
+        LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        int old=Math.max(65,Math.min(100,p.getInt("velora_mini_opacity",100)));
+        TextView value=text(old+"%",14,TEXT,true);content.addView(value);
+        SeekBar slider=new SeekBar(this);slider.setMax(35);slider.setProgress(old-65);content.addView(slider);
+        slider.setContentDescription("Opasitas latar pemutar mini");
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean fromUser){value.setText((progress+65)+"%");}
+            @Override public void onStartTrackingTouch(SeekBar bar){}
+            @Override public void onStopTrackingTouch(SeekBar bar){}
+        });
+        new AlertDialog.Builder(this).setTitle("Opasitas latar").setView(content).setNegativeButton("Batal",null)
+            .setPositiveButton("Simpan",(d,w)->{p.edit().putInt("velora_mini_opacity",slider.getProgress()+65).apply();updateMiniPlayer();}).show();
     }
 
     private void showListenTogetherInfo() {
@@ -6395,15 +6479,17 @@ public final class MainActivity extends ComponentActivity {
         boolean show = activeItem != null && currentTrack != null && !"now".equals(page)
                 && (!"home".equals(page) || canShowVeloraHomeTrack(currentTrack));
         boolean wasVisible = miniPlayer.getVisibility() == View.VISIBLE;
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) show &= veloraPreference("velora_mini_enabled",true);
         miniPlayer.setVisibility(show ? LinearLayout.VISIBLE : LinearLayout.GONE);
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW)applyVeloraMiniAppearance();
         if (show && !wasVisible) animateShellEntrance(miniPlayer, 0L);
         if (currentTrack != null) {
             miniTitle.setText(currentTrack.title);
             String creditedArtist = BuildConfig.VELORA_STANDALONE
                     ? veloraSearchArtist(currentTrack) : currentTrack.artist;
             miniArtist.setText(creditedArtist);
-            miniArtist.setVisibility(BuildConfig.VELORA_STANDALONE && creditedArtist.isEmpty()
-                    ? View.GONE : View.VISIBLE);
+            miniArtist.setVisibility((BuildConfig.VELORA_STANDALONE && creditedArtist.isEmpty())
+                    || (BuildConfig.VELORA_LIRAVA_PREVIEW && !veloraPreference("velora_mini_artist",true)) ? View.GONE : View.VISIBLE);
             String miniPlayLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
             if (!miniPlayLabel.equals(miniPlay.getText().toString())
                     && (!BuildConfig.VELORA_STANDALONE || show)) pulseControl(miniPlay);
@@ -9125,7 +9211,7 @@ public final class MainActivity extends ComponentActivity {
                     lyric.setOnClickListener(v -> {
                         if (BuildConfig.VELORA_STANDALONE && !veloraLyricsPlaybackMatches(track)) return;
                         if (line.timeMs != Long.MAX_VALUE && controller != null) {
-                            seekCurrentPlayback(line.timeMs);
+                            seekCurrentPlayback(Math.max(0L,line.timeMs-veloraLyricsOffsetMs()));
                         } else {
                             toast("Baris ini belum memiliki timestamp.");
                         }
@@ -9327,14 +9413,15 @@ public final class MainActivity extends ComponentActivity {
                 if (!BuildConfig.VELORA_STANDALONE || !elapsedLabel.contentEquals(elapsed.getText())) {
                     elapsed.setText(elapsedLabel);
                 }
+                long lyricPosition = position + veloraLyricsOffsetMs();
                 VeloraLyricTimeline.Cursor manualCursor = manualTimeline == null ? null
-                        : manualTimeline.cursorAt(position);
+                        : manualTimeline.cursorAt(lyricPosition);
                 int active = manualCursor == null ? -1 : manualCursor.lineIndex;
                 if (manualCursor == null) {
                     long latestTime = -1L;
                     for (int i = 0; i < timedLines.size(); i++) {
                         long lineTime = timedLines.get(i).timeMs;
-                        if (lineTime != Long.MAX_VALUE && lineTime <= position && lineTime >= latestTime) {
+                        if (lineTime != Long.MAX_VALUE && lineTime <= lyricPosition && lineTime >= latestTime) {
                             active = i;
                             latestTime = lineTime;
                         }
@@ -9342,8 +9429,8 @@ public final class MainActivity extends ComponentActivity {
                 }
                 int currentWord = active >= 0 && active < timedLines.size() && lyricsWordHighlightEnabled
                         ? (manualCursor != null ? manualCursor.wordIndex
-                        : findActiveLyricsWord(timedLines.get(active), position)) : -1;
-                boolean animateManual = BuildConfig.VELORA_LIRAVA_PREVIEW ? veloraMotionEnabled() : manualTimeline == null || veloraMotionEnabled();
+                        : findActiveLyricsWord(timedLines.get(active), lyricPosition)) : -1;
+                boolean animateManual = BuildConfig.VELORA_LIRAVA_PREVIEW ? veloraMotionEnabled() && veloraPreference("velora_lyrics_motion",true) : manualTimeline == null || veloraMotionEnabled();
                 boolean lineChanged = active != activeLine[0];
                 boolean wordChanged = currentWord != activeWord[0];
                 if (lineChanged) {
@@ -9354,11 +9441,13 @@ public final class MainActivity extends ComponentActivity {
                             lineView.setText(veloraManualLyricWord(manualTimeline.lines.get(i), currentWord));
                         } else if (selected && lyricsWordHighlightEnabled && i < timedLines.size()
                                 && !timedLines.get(i).words.isEmpty()) {
-                            lineView.setText(buildWordHighlightedLine(timedLines.get(i), position));
+                            lineView.setText(buildWordHighlightedLine(timedLines.get(i), lyricPosition));
                         } else if (i < timedLines.size()) {
                             lineView.setText(timedLines.get(i).text);
                         }
                         lineView.setTextColor(selected ? TEXT : MUTED);
+                        if(BuildConfig.VELORA_LIRAVA_PREVIEW && selected && veloraPreference("velora_lyrics_glow",false))lineView.setShadowLayer(dp(6),0,0,accentColor);
+                        else lineView.setShadowLayer(0,0,0,Color.TRANSPARENT);
                         lineView.setTypeface(Typeface.create(lyricsFont,
                                 selected ? Typeface.BOLD : Typeface.NORMAL));
                         lineView.setBackground(null);
@@ -9393,7 +9482,7 @@ public final class MainActivity extends ComponentActivity {
                     lyricViews.get(active).setText(veloraManualLyricWord(manualTimeline.lines.get(active), currentWord));
                 } else if ((wordChanged || BuildConfig.VELORA_LIRAVA_PREVIEW && animateManual && controller != null && controller.isPlaying()) && active >= 0 && active < timedLines.size()
                         && lyricsWordHighlightEnabled && !timedLines.get(active).words.isEmpty()) {
-                    lyricViews.get(active).setText(buildWordHighlightedLine(timedLines.get(active), position));
+                    lyricViews.get(active).setText(buildWordHighlightedLine(timedLines.get(active), lyricPosition));
                 }
                 activeWord[0] = currentWord;
 
