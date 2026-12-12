@@ -1,4 +1,4 @@
-import {inspectMedia,receiveFile,publicLink,pastedLinks,verifyResolution} from "./next-core.js?v=full-only-1";
+import {inspectMedia,receiveFile,publicLink,pastedLinks,verifyResolution,createTransferMeter} from "./next-core.js?v=byte-progress-1";
 import {findTitles,getTitlePlatforms} from "./next-discovery.js";
 import {findPlaylists,listPlaylist} from "./next-playlist.js";
 const $=id=>document.getElementById(id);
@@ -57,26 +57,44 @@ function endError(op,error){
  if(current===op)announce(op.signal.aborted?"Dibatalkan. Tidak ada file yang disimpan.":error?.name==="TimeoutError"?"Sumber terlalu lama merespons. Coba lagi.":error?.message||"Sumber belum bisa diproses.");
 }
 async function download(choice,title,bitrate=0){
- const op=start("Menerima file "+choice.ext.toUpperCase()+"…");
+ const op=start("Menunggu sumber · 0,00 MB/s");
+ const sample=createTransferMeter(),number=new Intl.NumberFormat("id-ID",{minimumFractionDigits:2,maximumFractionDigits:2});
+ const mb=n=>number.format(n/1e6);
+ let encoding="";
+ bar.setAttribute("aria-label","Data diterima");
+ bar.max=1;bar.value=0;
  try{
   let blob=await receiveFile(choice,{signal:op.signal,onProgress:(n,total)=>{
     if(current!==op)return;
-    bar.max=total;bar.value=n;const percent=Math.min(99,Math.round(n/total*100));
-    announce("Menerima file · "+percent+"% · "+(n/1048576).toFixed(1)+" / "+(total/1048576).toFixed(1)+" MB");
+    const m=sample(n,total);
+    if(!m.paint)return;
+    bar.max=total;bar.value=n;
+    announce("Transfer "+choice.ext.toUpperCase()+" · "+m.percent+"% · "+mb(n)+" / "+mb(total)+" MB · "+mb(m.rate)+" MB/s");
+  },onVerify:()=>{
+    if(current!==op)return;
+    bar.removeAttribute("value");bar.setAttribute("aria-label","Memeriksa file utuh");
+    announce("File diterima · memeriksa isi dan ukuran…");
   }});
   if(current!==op||op.signal.aborted)return;
-  announce("Memeriksa file utuh…");
   if(bitrate){
    bar.removeAttribute("value");
    const {convertNextMp3}=await import("./next-mp3.js");
    blob=await convertNextMp3(blob,choice,bitrate,{signal:op.signal,
-    onPhase:text=>{if(current===op){bar.removeAttribute("value");announce(text);}},
-    onProgress:value=>{if(current===op){bar.max=1;bar.value=value;}}});
+    onPhase:text=>{
+     if(current!==op)return;
+     encoding=text.startsWith("Mengonversi")?"Konversi MP3 "+bitrate+" kbps":"";
+     bar.setAttribute("aria-label",encoding||text);
+     if(encoding){bar.max=1;bar.value=0;announce(encoding+" · 0%");}
+     else{bar.removeAttribute("value");announce(text);}
+    },
+    onProgress:value=>{
+     if(current===op&&encoding){bar.max=1;bar.value=value;announce(encoding+" · "+Math.floor(value*100)+"%");}
+    }});
   }else await verifyResolution(blob,choice,op.signal);
   if(current!==op||op.signal.aborted)return;
   const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=safeFilename(bitrate?title+" "+bitrate+" kbps":title,bitrate?"mp3":choice.ext);
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-  bar.value=bar.max;announce("File lolos pemeriksaan dan diserahkan ke unduhan Chrome.");
+  bar.value=bar.max;announce((bitrate?"MP3 "+bitrate+" kbps":choice.ext.toUpperCase()+(choice.height?" "+choice.height+"p":""))+" · "+mb(blob.size)+" MB · Diserahkan ke unduhan Chrome.");
  }catch(error){endError(op,error);}finally{finish(op);}
 }
 async function inspect(item,requested="all"){
