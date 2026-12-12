@@ -2965,7 +2965,7 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view,"▣","Widget Android","Pasang widget dan lihat kontrol pemutar",this::showVeloraWidgetHelp);
                 veloraSettingsAction(view,"♫","Android Auto","Pustaka lokal di sistem infotainment",this::showVeloraAndroidAuto);
                 veloraSettingsAction(view,"♫","Dengar Bersama","Ruang undangan privat · sinkronisasi Audius",this::showListenTogetherInfo);
-                veloraSettingsAction(view,"♫","Last.fm · antrean lokal",VeloraScrobbleOutbox.enabled(this)?"Pencatatan aktif · "+VeloraScrobbleOutbox.count(this)+" event":"Nonaktif · belum terhubung",this::showVeloraScrobbleOutbox);
+                veloraSettingsAction(view,"♫","Last.fm",VeloraLastFmAccount.display(this).isEmpty()?"Hubungkan akun":"Terhubung · "+VeloraLastFmAccount.display(this),this::showVeloraScrobbleOutbox);
                 veloraSettingsAction(view,"≡","Status integrasi","Android Auto, Cast, Last.fm, Discord, Dengar Bersama",this::showVeloraIntegrationStatus);
                 break;
             case "Penyimpanan & cadangan":
@@ -3092,9 +3092,84 @@ public final class MainActivity extends ComponentActivity {
             .setNegativeButton("Tutup",null).show();
     }
 
+    private void showVeloraLastFmConnect(){
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        form.addView(text("Buat API account Last.fm sendiri. Kunci disimpan terenkripsi pada perangkat; login dan persetujuan dilakukan di situs resmi Last.fm.",12,MUTED,false));
+        TextView create=pill("Buat API account Last.fm",PANEL_ALT,TEXT);form.addView(create);
+        create.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.last.fm/api/account/create"))));
+        EditText key=field("API key");key.setSingleLine(true);form.addView(key);
+        EditText secret=field("Shared secret");secret.setSingleLine(true);
+        secret.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);form.addView(secret);
+        TextView status=text("Masukkan kedua kunci, lalu buka otorisasi.",12,MUTED,false);form.addView(status);
+        final String[] pending={null,null,null};
+        final boolean[] busy={false};
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Hubungkan Last.fm").setView(form)
+            .setNeutralButton("Buka otorisasi",null).setPositiveButton("Selesaikan",null).setNegativeButton("Batal",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                if(busy[0])return;
+                String k=key.getText().toString().trim(),sec=secret.getText().toString().trim();
+                if(!VeloraLastFmApi.validKey(k)||!VeloraLastFmApi.validKey(sec)){status.setText("API key dan shared secret harus 32 digit heksadesimal.");return;}
+                pending[0]=null;busy[0]=true;status.setText("Meminta token…");
+                io.execute(()->{
+                    try{
+                        String token=VeloraLastFmApi.token(k,sec);
+                        main.post(()->{
+                            busy[0]=false;if(!dialog.isShowing()||isFinishing())return;
+                            pending[0]=token;pending[1]=k;pending[2]=sec;
+                            status.setText("Setujui akses di browser, kembali lalu tekan Selesaikan.");
+                            try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.last.fm/api/auth/").buildUpon()
+                                .appendQueryParameter("api_key",k).appendQueryParameter("token",token).build()));}
+                            catch(Exception error){status.setText("Browser tidak tersedia.");}
+                        });
+                    }catch(Exception e){main.post(()->{busy[0]=false;if(dialog.isShowing())status.setText("Token gagal. Periksa kunci dan koneksi.");});}
+                });
+            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                if(busy[0])return;
+                if(pending[0]==null){status.setText("Buka otorisasi terlebih dahulu.");return;}
+                String token=pending[0],k=pending[1],sec=pending[2];busy[0]=true;status.setText("Memverifikasi akun…");
+                io.execute(()->{
+                    try{
+                        org.json.JSONObject session=VeloraLastFmApi.session(k,sec,token);
+                        main.post(()->{
+                            busy[0]=false;if(!dialog.isShowing()||isFinishing())return;
+                            try{
+                                org.json.JSONObject account=new org.json.JSONObject().put("key",k).put("secret",sec)
+                                    .put("session",session.optString("key")).put("name",session.optString("name"));
+                                VeloraLastFmAccount.store(this,account);dialog.dismiss();showVeloraScrobbleOutbox();
+                            }catch(Exception error){status.setText("Gagal menyimpan kredensial terenkripsi.");}
+                        });
+                    }catch(Exception error){main.post(()->{busy[0]=false;if(dialog.isShowing())status.setText("Otorisasi belum berhasil. Setujui di Last.fm atau minta token baru.");});}
+                });
+            });
+        });dialog.show();
+    }
+
     private void showVeloraScrobbleOutbox(){
         LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(8));
-        form.addView(text("Antrean scrobble lokal. Belum terhubung ke akun Last.fm; tidak mengirim data ke server. Hanya lagu lebih dari 30 detik yang didengarkan setidaknya separuh durasi atau empat menit, maksimum 500 event.",12,MUTED,false));
+        form.addView(text("Lagu yang memenuhi durasi scrobble disimpan ketika offline. Setelah akun dihubungkan, pengiriman dapat dilakukan langsung ke Last.fm. Tidak mengirim audio. Maksimum 500 event.",12,MUTED,false));
+        String account=VeloraLastFmAccount.display(this);
+        TextView connection=pill(account.isEmpty()?"Hubungkan akun Last.fm":"Terhubung: "+account,PANEL_ALT,TEXT);form.addView(connection);
+        connection.setOnClickListener(v->{
+            if(account.isEmpty()){showVeloraLastFmConnect();return;}
+            new AlertDialog.Builder(this).setTitle("Putuskan Last.fm?").setMessage("Pengiriman otomatis dihentikan. Antrean lokal dipertahankan; cabut akses aplikasi juga melalui pengaturan akun Last.fm.")
+                .setNegativeButton("Batal",null).setPositiveButton("Putuskan",(d,w)->{VeloraLastFmAccount.disconnect(this);toast("Akun diputuskan. Buka ulang menu untuk memperbarui status.");}).show();
+        });
+        CheckBox auto=new CheckBox(this);auto.setText("Kirim scrobble otomatis ke Last.fm");auto.setTextColor(TEXT);
+        auto.setEnabled(!account.isEmpty());auto.setChecked(VeloraLastFmAccount.auto(this));form.addView(auto);
+        auto.setOnCheckedChangeListener((v,on)->{
+            if(!on){VeloraLastFmAccount.setAuto(this,false);return;}
+            new AlertDialog.Builder(this).setTitle("Izinkan pengiriman riwayat?").setMessage("Antrean lama dan pemutaran berikutnya akan dikirim ke akun "+account+".")
+                .setNegativeButton("Batal",(d,w)->auto.setChecked(false))
+                .setPositiveButton("Izinkan",(d,w)->{if(account.equals(VeloraLastFmAccount.display(this))){VeloraLastFmAccount.setAuto(this,true);VeloraLastFmSync.request(this,false);}else auto.setChecked(false);})
+                .setOnCancelListener(d->auto.setChecked(false)).show();
+        });
+        TextView sync=pill("Kirim antrean sekarang",PANEL_ALT,TEXT);form.addView(sync);
+        sync.setEnabled(!account.isEmpty());sync.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Kirim ke Last.fm?")
+            .setMessage("Kirim event yang tersimpan ke akun "+account+".")
+            .setNegativeButton("Batal",null).setPositiveButton("Kirim",(d,w)->{if(account.equals(VeloraLastFmAccount.display(this))){VeloraLastFmSync.request(this,true);toast("Pengiriman dimulai; buka ulang menu untuk melihat hasil.");}}).show());
+        form.addView(text(VeloraLastFmSync.status(),12,MUTED,false));
         CheckBox enabled=new CheckBox(this);enabled.setText("Catat pemutaran berikutnya");enabled.setTextColor(TEXT);
         enabled.setChecked(VeloraScrobbleOutbox.enabled(this));form.addView(enabled);
         enabled.setOnCheckedChangeListener((v,on)->VeloraScrobbleOutbox.enable(this,on));
@@ -3103,7 +3178,7 @@ public final class MainActivity extends ComponentActivity {
         export.setOnClickListener(v->{
             if(VeloraScrobbleOutbox.count(this)==0){toast("Antrean kosong.");return;}
             new AlertDialog.Builder(this).setTitle("Bagikan data riwayat?")
-                .setMessage("File berisi artis, judul, album, waktu mulai, dan durasi lagu. Pilih sendiri aplikasi penerima. Ini bukan upload ke Last.fm.")
+                .setMessage("JSON berisi artis, judul, album, waktu mulai, dan durasi lagu. Pilih sendiri aplikasi penerima. Ini bukan upload ke Last.fm.")
                 .setNegativeButton("Batal",null).setPositiveButton("Bagikan",(d,w)->{
                     Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");
                     send.putExtra(Intent.EXTRA_TEXT,VeloraScrobbleOutbox.export(this));
@@ -3116,12 +3191,12 @@ public final class MainActivity extends ComponentActivity {
             .setNegativeButton("Batal",null).setPositiveButton("Hapus",(d,w)->{
                 VeloraScrobbleOutbox.clear(this);count.setText("Antrean: 0 / 500");
             }).show());
-        new AlertDialog.Builder(this).setTitle("Last.fm · persiapan scrobble").setView(form)
+        new AlertDialog.Builder(this).setTitle("Last.fm · scrobble").setView(form)
             .setPositiveButton("Selesai",(d,w)->showPage("settings")).show();
     }
 
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nLast.fm: antrean scrobble lokal tersedia; belum terhubung akun. Chromecast dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nLast.fm: otorisasi dengan API account pribadi dan pengiriman scrobble tersedia. Chromecast dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
