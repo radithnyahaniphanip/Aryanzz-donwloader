@@ -7,5 +7,13 @@
         android:label="Velora Lirava"
         android:icon="@drawable/ic_velora"
         android:roundIcon="@drawable/ic_velora"
-        tools:replace="android:label,android:icon,android:roundIcon" />
+        tools:replace="android:label,android:icon,android:roundIcon">
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/velora_automotive_app" />
+        <service android:name=".MusicPlaybackService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+    </application>
 </manifest>
