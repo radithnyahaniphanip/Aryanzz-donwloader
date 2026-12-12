@@ -15,4 +15,12 @@ public class VeloraCatalogueMatchTest {
         assertFalse(VeloraCatalogueMatch.sameRecordingMetadata(reference,track("Tabola Bale","Example Artist",30000)));
         assertFalse(VeloraCatalogueMatch.sameRecordingMetadata(reference,track("Tabola Bale","Example Artist",0)));
     }
+    @Test public void completeCollaborationCreditsAcrossOrderAndPunctuation() {
+        MusicTrack reference=track("Example Song","Alpha, Beta & Gamma",180000);
+        assertTrue(VeloraCatalogueMatch.sameRecordingMetadata(reference,track("Example Song","Gamma; Alpha feat. Beta",181000)));
+        assertFalse(VeloraCatalogueMatch.sameRecordingMetadata(reference,track("Example Song","Alpha",181000)));
+        assertFalse(VeloraCatalogueMatch.sameRecordingMetadata(reference,track("Example Song","Alpha, Beta & Other",181000)));
+        assertEquals("Example Song",VeloraCatalogueMatch.queries(reference).get(0));
+        assertTrue(VeloraCatalogueMatch.queries(reference).contains("Example Song Alpha"));
+    }
 }

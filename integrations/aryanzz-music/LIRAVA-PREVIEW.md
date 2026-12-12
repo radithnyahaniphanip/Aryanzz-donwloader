@@ -55,3 +55,7 @@ The signed Velora settings page exposes the updater, including optional automati
 ## Tap-to-play catalogue resolution
 
 A catalogue row can now resolve and play directly in Velora. Six native sources (plus configured Jamendo) race under a 25-second overall deadline using title/artist and title-only queries. Exact normalized title, artist and duration, existing permission gate, and live audio probe are required. Successful resolution calls the existing Media3 playback path, with no external intent. Cancellation/new selection prevents stale results from starting playback. No commercial entitlement is created by this change. The live Tabola Bale probe on run 48959609535 found its Apple catalogue entry (274381 ms) but zero matching public Audius recordings.
+
+## Multi-artist recording lookup
+
+Resolver queries use title-only, primary credit and complete billing for collaborations, but acceptance requires identical normalized full credits (order and punctuation may vary), matching title and duration, authorized source and successful audio probe. A partial credit is not accepted as an original. The live Audius probe now reports each query separately. Android QA has a longer job deadline and explicit KVM setup.

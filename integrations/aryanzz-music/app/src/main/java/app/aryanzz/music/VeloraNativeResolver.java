@@ -61,8 +61,7 @@ final class VeloraNativeResolver {
             throws InterruptedException {
         Set<String> tried = new HashSet<>();
         int probes = 0;
-        String refined = (reference.title + " " + reference.artist).trim();
-        for (String query : new String[]{refined,reference.title}) {
+        for (String query : VeloraCatalogueMatch.queries(reference)) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
             List<MusicTrack> candidates;
             try { candidates = provider.search(query); }

@@ -11,7 +11,7 @@ jobs:
   build-preview:
     if: github.head_ref == 'preview/velora-lirava-20261212' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -57,6 +57,10 @@ jobs:
           name: velora-lirava-preview
           path: velora-lirava-artifact/
           if-no-files-found: error
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
       - name: Native playback Android emulator QA
         timeout-minutes: 12
         uses: reactivecircus/android-emulator-runner@v2
