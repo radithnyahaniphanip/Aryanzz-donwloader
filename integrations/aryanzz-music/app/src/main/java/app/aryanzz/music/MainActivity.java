@@ -5330,6 +5330,14 @@ public final class MainActivity extends ComponentActivity {
             tracks.removeIf(track -> track == null || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         }
         if (BuildConfig.VELORA_STANDALONE) tracks.removeIf(track -> !isVeloraAuthorizedSearchAudio(track));
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !verifyServiceLink && !discoveryMode) {
+            // Probe the best exact-edition candidates first, before the bounded URL verifier.
+            tracks.sort((left, right) -> {
+                int score = Integer.compare(deviceTitleScore(edition, query, right),
+                        deviceTitleScore(edition, query, left));
+                return score != 0 ? score : Integer.compare(playbackPriority(left), playbackPriority(right));
+            });
+        }
         List<MusicCollection> collections = Collections.emptyList();
         List<MusicTrack> verifiedTracks = verifyServiceLink
                 ? MusicAudioUrlVerifier.filterVerifiedLink(tracks)
@@ -7044,6 +7052,12 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         MusicTrack track = currentTrack;
+        // Lirava online lyrics never fall back to the old stored/catalogue engine.
+        // Local recordings keep user-owned LRC/TXT and embedded lyrics.
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !isVeloraDeviceTrack(track)) {
+            startVeloraLyricsLookup(track, true);
+            return;
+        }
         String saved = manualLyrics.getOrDefault(track.key(), "");
         if (!saved.trim().isEmpty()) {
             if (BuildConfig.VELORA_STANDALONE) {
@@ -7266,7 +7280,7 @@ public final class MainActivity extends ComponentActivity {
         VeloraLyricsRequest request = new VeloraLyricsRequest(track, key);
         veloraLyricsRequest = request;
         request.timeout = () -> finishVeloraLyricsLookup(request, null, VeloraLyricsState.TEMPORARY);
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW) main.postDelayed(request.timeout, 45000L);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) main.postDelayed(request.timeout, 20000L);
         else main.postDelayed(request.timeout, 24000L);
         try {
             request.task = veloraLyricsIo.submit(() -> {
@@ -7377,7 +7391,7 @@ public final class MainActivity extends ComponentActivity {
         body.setGravity(Gravity.CENTER);
         body.setPadding(0, dp(12), 0, dp(18));
         content.addView(body, new LinearLayout.LayoutParams(-1, -2));
-        if (!loading) {
+        if (!loading && (!BuildConfig.VELORA_LIRAVA_PREVIEW || isVeloraDeviceTrack(track))) {
             TextView manual = pill("Tambah lirik", PANEL, accentColor);
             manual.setOnClickListener(v -> {
                 if (!isCurrentLyricsRecording(track)) return;
@@ -7532,6 +7546,10 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showManualLyricsDialog(MusicTrack track) {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && track != null && !isVeloraDeviceTrack(track)) {
+            showLyrics();
+            return;
+        }
         if (track == null) {
             toast("Pilih lagu terlebih dahulu.");
             return;
@@ -7637,7 +7655,8 @@ public final class MainActivity extends ComponentActivity {
                     && !VeloraLiravaRadio.SOURCE.equals(track.source)
                     && !"podcast".equals(track.source)
                     && controller != null && controller.isPlaying() && isNativePlayableTrack(track)
-                    && manualLyrics.getOrDefault(track.key(), "").trim().isEmpty()) {
+                    && (BuildConfig.VELORA_LIRAVA_PREVIEW
+                        || manualLyrics.getOrDefault(track.key(), "").trim().isEmpty())) {
                 startVeloraLyricsLookup(track, false);
             }
             return;
@@ -8575,7 +8594,9 @@ public final class MainActivity extends ComponentActivity {
             actions.addView(action, actionParams);
         }
         lyricsAction.setText("LIRIK MANUAL");
-        lyricsAction.setOnClickListener(v -> showManualLyricsDialog(track));
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !isVeloraDeviceTrack(track)) {
+            lyricsAction.setVisibility(View.GONE);
+        } else lyricsAction.setOnClickListener(v -> showManualLyricsDialog(track));
         queueAction.setOnClickListener(v -> showQueueDialog());
         shareAction.setOnClickListener(v -> showLyricsShareStudioDialog(track, result));
         timerAction.setOnClickListener(v -> showSleepTimerDialog());

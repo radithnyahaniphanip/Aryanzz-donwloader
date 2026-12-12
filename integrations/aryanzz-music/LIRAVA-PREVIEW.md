@@ -31,3 +31,7 @@ The DSP tests cover bounded/immutable settings, exact neutral bypass, stereo mon
 ## Release blockers
 
 Desktop application and Link Sync, USB DAC routing, full Compose redesign, full online catalogue resolver parity, and bit-perfect guarantees remain outside the verified preview. No provider restrictions or DRM are bypassed. PCM passthrough/offload paths may skip DSP. Actual device playback, live lyrics, poster sharing, audio routing and UI behavior require device verification before production release. The isolated debug APK is not a production-signed release. No Cloudflare or Railway configuration changes.
+
+## Playback and online lyrics consolidation
+
+The Lirava preview uses LyricsPlus (four mirrors), BetterLyrics and LRCLIB concurrently with a 17-second overall provider deadline and a 20-second UI deadline. Word-timed results outrank line-timed and plain text. Old online manual/AI/legacy-catalogue overrides are bypassed; local LRC/TXT and embedded user files remain available and are not deleted. PCM audio capture is excluded from the preview sink. Other variants retain their existing behavior. Authorized search candidates are ranked before URL probing; transient streaming failures retry the same resource with bounded backoff, terminal HTTP errors stop. No silent alternate-recording substitution, no authorization bypass. Device/live-provider validation remains required.

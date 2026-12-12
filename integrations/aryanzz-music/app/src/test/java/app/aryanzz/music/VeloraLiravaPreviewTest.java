@@ -27,6 +27,14 @@ public class VeloraLiravaPreviewTest {
             }
         }
     }
+    @Test public void rejectsWrongNestedMetadataAndRanksRealTiming() throws Exception {
+        MusicTrack track=new MusicTrack("fixture","Example Song","Example Artist","","","url","","",180000,false);
+        assertNull(LyricsSource.parseLiravaMirror(track,"{\"data\":{\"metadata\":{\"title\":\"Wrong Song\"},\"lyrics\":[{\"time\":1000,\"text\":\"sample\"}]}}"));
+        assertNull(LyricsSource.parseLiravaMirror(track,"{\"metadata\":{\"duration\":240},\"plain\":\"sample\"}"));
+        assertEquals(1,LyricsSource.liravaLyricsRank(LyricsSource.parseLiravaMirror(track,"{\"plain\":\"sample\"}")));
+        assertEquals(2,LyricsSource.liravaLyricsRank(LyricsSource.parseLiravaMirror(track,"{\"lyrics\":[{\"time\":1000,\"text\":\"sample\"}]}")));
+        assertEquals(3,LyricsSource.liravaLyricsRank(LyricsSource.parseLiravaMirror(track,"{\"lyrics\":[{\"time\":1000,\"text\":\"sample\",\"syllabus\":[{\"time\":1000,\"duration\":200,\"text\":\"sample\"}]}]}")));
+    }
     @Test public void lyricsMatchAndTiming() throws Exception {
         MusicTrack track=new MusicTrack("fixture","Example Song","Example Artist","","","","url","",180000,false);
         String mismatch="{\"metadata\":{\"title\":\"Wrong Song\",\"artist\":\"Example Artist\"},\"plain\":\"sample\"}";

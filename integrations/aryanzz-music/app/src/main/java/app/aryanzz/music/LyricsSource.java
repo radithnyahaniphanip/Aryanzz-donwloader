@@ -424,9 +424,13 @@ public final class LyricsSource {
                 if (body == null) continue;
                 JSONObject root = new JSONObject(body);
                 JSONObject metadata = root.optJSONObject("metadata");
+                if (metadata == null && root.optJSONObject("data") != null) metadata = root.optJSONObject("data").optJSONObject("metadata");
                 if (metadata != null) {
                     String returnedTitle = metadata.optString("title", "");
                     String returnedArtist = metadata.optString("artist", "");
+                    double durationSeconds = metadata.optDouble("duration", 0);
+                    if (track.durationMs > 0 && durationSeconds > 0 && durationSeconds < 86400
+                            && Math.abs(track.durationMs - durationSeconds * 1000) > 12000) return null;
                     if ((!returnedTitle.isEmpty()
                             && !normalizeLyricsMetadata(returnedTitle).equals(normalizeLyricsMetadata(track.title)))
                             || (!returnedArtist.isEmpty()
@@ -631,8 +635,8 @@ public final class LyricsSource {
                 try {
                     LyricsResult r = job.get();
                     if (r != null && r.hasLyrics()) {
-                        if (!r.syncedLyrics.trim().isEmpty()) return r;
-                        if (plain == null) plain = r;
+                        if (liravaLyricsRank(r) == 3) return r;
+                        if (plain == null || liravaLyricsRank(r) > liravaLyricsRank(plain)) plain = r;
                     }
                 } catch (java.util.concurrent.ExecutionException ignored) {}
             }
@@ -643,27 +647,57 @@ public final class LyricsSource {
         }
     }
 
+    /** Independent provider jobs: one slow or unavailable source cannot block the others. */
     public static LyricsResult findLiravaLyrics(MusicTrack track, List<String> providers) throws Exception {
         if (track == null || providers == null || providers.isEmpty()) return null;
-        LyricsResult plain = null;
-        Exception failure = null;
-        for (String provider : providers) {
-            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
-            try {
-                LyricsResult r = "LyricsPlus".equals(provider) ? raceLiravaLyrics(track)
-                    : "BetterLyrics".equals(provider) ? findBetterLyrics(track)
-                    : "LRCLIB".equals(provider) ? findCatalogLyrics(track, true) : null;
-                if (r != null && r.hasLyrics()) {
-                    if (!r.syncedLyrics.trim().isEmpty()) return r;
-                    if (plain == null) plain = r;
-                }
-            } catch (InterruptedException | java.io.InterruptedIOException e) { throw e; }
-            catch (LyricsException e) { if (!e.shouldRetry()) throw e; failure = e; }
-            catch (Exception e) { failure = e; }
+        List<java.util.concurrent.Callable<LyricsResult>> tasks = new ArrayList<>();
+        for (String provider : new java.util.LinkedHashSet<>(providers)) {
+            if ("LyricsPlus".equals(provider)) tasks.add(() -> raceLiravaLyrics(track));
+            else if ("BetterLyrics".equals(provider)) tasks.add(() -> findBetterLyrics(track));
+            else if ("LRCLIB".equals(provider)) tasks.add(() -> findCatalogLyrics(track, true));
         }
-        if (plain != null) return plain;
-        if (failure != null) throw failure;
-        return null;
+        if (tasks.isEmpty()) return null;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(tasks.size());
+        java.util.concurrent.CompletionService<LyricsResult> completion = new java.util.concurrent.ExecutorCompletionService<>(pool);
+        List<java.util.concurrent.Future<LyricsResult>> jobs = new ArrayList<>();
+        LyricsResult best = null;
+        Exception failure = null;
+        try {
+            for (java.util.concurrent.Callable<LyricsResult> task : tasks) jobs.add(completion.submit(task));
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(17);
+            for (int i = 0; i < jobs.size(); i++) {
+                long remain = deadline - System.nanoTime();
+                if (remain <= 0) { failure = new java.net.SocketTimeoutException("Lyrics lookup deadline"); break; }
+                java.util.concurrent.Future<LyricsResult> job = completion.poll(remain, java.util.concurrent.TimeUnit.NANOSECONDS);
+                if (job == null) { failure = new java.net.SocketTimeoutException("Lyrics lookup deadline"); break; }
+                try {
+                    LyricsResult result = job.get();
+                    if (result != null && result.hasLyrics()
+                            && (best == null || liravaLyricsRank(result) > liravaLyricsRank(best))) best = result;
+                    if (best != null && liravaLyricsRank(best) == 3) return best;
+                } catch (java.util.concurrent.ExecutionException error) {
+                    Throwable cause = error.getCause();
+                    if (cause instanceof Exception) {
+                        Exception next = (Exception) cause;
+                        // Prefer a retryable failure if any provider had a temporary outage.
+                        if (failure == null || failure instanceof LyricsException
+                                && !((LyricsException) failure).shouldRetry()) failure = next;
+                    }
+                }
+            }
+            if (best != null) return best;
+            if (failure != null) throw failure;
+            return null;
+        } finally {
+            for (java.util.concurrent.Future<?> job : jobs) job.cancel(true);
+            pool.shutdownNow();
+        }
+    }
+
+    static int liravaLyricsRank(LyricsResult result) {
+        if (result == null || !result.hasLyrics()) return 0;
+        for (TimedLine line : result.timedLines) if (!line.words.isEmpty()) return 3;
+        return result.syncedLyrics.trim().isEmpty() ? 1 : 2;
     }
 
     private static LyricsResult findPaxsenixLyrics(MusicTrack track) throws Exception {
