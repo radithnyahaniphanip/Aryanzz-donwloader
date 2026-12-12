@@ -85,11 +85,45 @@ assert.throws(()=>createAgentToolRegistry([
  {id:"repo.inspect",risk:"read",execute:async()=>({})},
  {id:"repo.inspect",risk:"write",execute:async()=>({})}
 ]),/AGENT_TOOL_DUPLICATE/);
+const writeCannotDisableApproval=createAgentToolRegistry([
+ {id:"repo.write",risk:"write",requiresApproval:false,execute:async()=>({ok:true})}
+]);
+const writeGate=await runAgentPlan({
+ id:"task-write-gate",goal:"A tool cannot disable its own approval requirement",
+ steps:[{id:"write",tool:"repo.write",input:{}}]
+},writeCannotDisableApproval);
+assert.equal(writeGate.status,"needs_approval");
+assert.deepEqual(writeGate.pendingApprovalStepIds,["write"]);
 assert.throws(()=>createAgentToolRegistry([
- {id:"repo.write",risk:"write",requiresApproval:false,execute:async()=>({})}
+ {id:"repo.read",risk:"admin",execute:async()=>({})}
 ]),/AGENT_TOOL_DEFINITION_INVALID/);
 assert.throws(()=>createAgentToolRegistry([
  {id:"repo.read",risk:"read",execute:"not a function"}
 ]),/AGENT_TOOL_DEFINITION_INVALID/);
+
+const timeoutRegistry=createAgentToolRegistry([
+ {id:"repo.slow",risk:"read",timeoutMs:1000,execute:async(_input,{signal})=>new Promise(resolve=>{
+  signal.addEventListener("abort",()=>resolve({stopped:true}),{once:true});
+ })}
+]);
+const timed=await runAgentPlan({
+ id:"task-timeout",goal:"A timed-out tool is interrupted",
+ steps:[{id:"slow",tool:"repo.slow",input:{}}]
+},timeoutRegistry);
+assert.equal(timed.status,"failed");
+assert.equal(timed.failures[0].code,"AGENT_TOOL_TIMEOUT");
+
+const abortController=new AbortController();
+const abortRegistry=createAgentToolRegistry([
+ {id:"repo.wait",risk:"read",execute:async(_input,{signal})=>new Promise(resolve=>{
+  signal.addEventListener("abort",()=>resolve({stopped:true}),{once:true});
+ })}
+]);
+const pendingRun=runAgentPlan({
+ id:"task-abort",goal:"An active tool receives cancellation",
+ steps:[{id:"wait",tool:"repo.wait",input:{}}]
+},abortRegistry,{signal:abortController.signal});
+setTimeout(()=>abortController.abort(),10);
+assert.equal((await pendingRun).status,"cancelled");
 
 console.log("PASS Shiro agent core: registered tools only, bounded plans, approval gate, dry-run, progress, cancellation, safe failures.");
