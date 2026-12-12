@@ -9617,6 +9617,47 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private <T> void loadVeloraAutoEq(String title,java.util.concurrent.Callable<T> task,java.util.function.Consumer<T> success) {
+        AlertDialog progress=new AlertDialog.Builder(this).setTitle(title).setMessage("Menghubungi repositori AutoEQ…").setNegativeButton("Batal",null).create();
+        final java.util.concurrent.Future<?>[] job={null};
+        final boolean[] finished={false};
+        progress.setOnDismissListener(d->{if(!finished[0]&&job[0]!=null)job[0].cancel(true);});
+        progress.show();
+        job[0]=io.submit(()->{
+            try{
+                T result=task.call();
+                main.post(()->{if(activityDestroyed||isFinishing()||!progress.isShowing())return;finished[0]=true;progress.dismiss();success.accept(result);});
+            }catch(Exception failure){
+                main.post(()->{if(activityDestroyed||isFinishing()||!progress.isShowing())return;finished[0]=true;progress.dismiss();toast("Profil AutoEQ tidak dapat dimuat. Coba lagi atau gunakan impor manual.");});
+            }
+        });
+    }
+
+    private void showVeloraAutoEqCatalog(java.util.function.Consumer<int[]> apply) {
+        loadVeloraAutoEq("Sumber pengukuran",VeloraAutoEqCatalog::sources,sources->{
+            if(sources.isEmpty()){toast("Sumber pengukuran belum tersedia.");return;}
+            String[] labels=new String[sources.size()];for(int i=0;i<labels.length;i++)labels[i]=sources.get(i).name;
+            new AlertDialog.Builder(this).setTitle("AutoEQ · pilih sumber pengukuran").setItems(labels,(d,i)->showVeloraAutoEqQuery(sources.get(i),apply)).setNegativeButton("Tutup",null).show();
+        });
+    }
+
+    private void showVeloraAutoEqQuery(VeloraAutoEqCatalog.Entry source,java.util.function.Consumer<int[]> apply){
+        LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        content.addView(text("Profil dari repositori AutoEQ, dipetakan ke 10 band. Tidak sama dengan filter parametrik asli.",12,MUTED,false));
+        EditText query=field("Model headphone");query.setSingleLine(true);content.addView(query);
+        AlertDialog search=new AlertDialog.Builder(this).setTitle("Cari headphone · "+source.name).setView(content).setNegativeButton("Batal",null).setPositiveButton("Cari",null).create();
+        search.setOnShowListener(d->search.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String term=query.getText().toString().trim();if(term.length()<2){query.setError("Minimal 2 karakter");return;}
+            search.dismiss();loadVeloraAutoEq("Mencari profil",()->VeloraAutoEqCatalog.search(source,term),matches->{
+                if(matches.entries.isEmpty()){toast("Tidak ada profil yang cocok di sumber ini.");return;}
+                String[] labels=new String[matches.entries.size()];for(int i=0;i<labels.length;i++)labels[i]=matches.entries.get(i).name;
+                new AlertDialog.Builder(this).setTitle(matches.truncated?"Hasil profil · sebagian":"Pilih profil headphone")
+                    .setItems(labels,(x,i)->loadVeloraAutoEq("Memuat kurva",()->VeloraAutoEqCatalog.profile(matches.entries.get(i)),apply))
+                    .setNegativeButton("Tutup",null).show();
+            });
+        }));search.show();
+    }
+
     private void showVeloraSoftwareDsp() {
         if (audioEffects != null) audioEffects.release();
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
@@ -9703,6 +9744,12 @@ public final class MainActivity extends ComponentActivity {
             eqDialog.show();
         });
         controls.addView(autoEq);
+        TextView catalogEq=pill("Cari headphone AutoEQ",PANEL_ALT,TEXT);catalogEq.setMinHeight(dp(48));
+        catalogEq.setOnClickListener(v->showVeloraAutoEqCatalog(imported->{
+            for(int i=0;i<gains.length;i++){gains[i]=imported[i];sliders[i].setProgress(gains[i]+120);labels[i].setText(String.format(Locale.US,"%+.1f dB",gains[i]/10f));}
+            enable.setChecked(true);persist.run();toast("Profil AutoEQ diterapkan ke DSP 10 band.");
+        }));
+        controls.addView(catalogEq);
         TextView widthLabel = text("Stereo width · " + width[0] + "%", 13, TEXT, true);
         controls.addView(widthLabel);
         SeekBar stereo = new SeekBar(this);
