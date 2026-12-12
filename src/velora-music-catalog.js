@@ -274,13 +274,23 @@ function archiveLucene(query) {
     '" OR creator:"' + term.replace(/"/g, "") + '" OR subject:"' +
     term.replace(/"/g, "") + '")');
   return "mediatype:audio AND licenseurl:http* AND NOT collection:librivox* " +
-    "AND NOT collection:audio_book* AND NOT collection:podcast* AND (" +
+    "AND NOT collection:audio_book* AND NOT collection:audiobook* AND NOT collection:podcast* " +
+    "AND NOT collection:lecture* AND NOT collection:speech* AND (" +
     clauses.join(" AND ") + ")";
+}
+function archiveDocAllowed(doc) {
+  const access = doc?.["access-restricted-item"];
+  const restricted = Array.isArray(access) ? access.some(value => /^(true|1|yes)$/i.test(String(value).trim()))
+    : /^(true|1|yes)$/i.test(String(access ?? "").trim());
+  if (restricted) return false;
+  const metadata = [doc?.identifier,doc?.title,doc?.collection,doc?.subject]
+    .map(value => Array.isArray(value) ? value.join(" ") : String(value ?? "")).join(" ").toLowerCase();
+  return !/\b(librivox|audio.?book|audiobook|podcast|spoken.?word|lecture|speech|talk.?radio)\b/.test(metadata);
 }
 async function fetchArchive(query, page) {
   const url = new URL(ARCHIVE_SEARCH_ENDPOINT);
   url.searchParams.set("q", archiveLucene(query));
-  for (const field of ["identifier","title","creator","licenseurl","collection","subject","year"]) {
+  for (const field of ["identifier","title","creator","licenseurl","collection","subject","year","access-restricted-item"]) {
     url.searchParams.append("fl[]", field);
   }
   url.searchParams.set("rows", "5");
@@ -292,6 +302,7 @@ async function fetchArchive(query, page) {
   const docs = payload.response?.docs || [];
   const tracks = [];
   const candidates = docs.filter(doc => {
+    if (!archiveDocAllowed(doc)) return false;
     const licenseUrl = safeHttpsUrl(doc?.licenseurl);
     const code = licenseUrl.includes("/publicdomain/zero/") ? "cc0"
       : licenseUrl.includes("/publicdomain/mark/") ? "pdm"
