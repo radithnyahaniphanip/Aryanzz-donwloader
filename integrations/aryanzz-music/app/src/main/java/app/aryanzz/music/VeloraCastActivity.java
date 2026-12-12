@@ -14,6 +14,10 @@ import com.google.common.util.concurrent.ListenableFuture;
 import com.google.android.gms.common.GoogleApiAvailability;
 import com.google.android.gms.common.ConnectionResult;
 import com.google.android.gms.cast.MediaInfo;
+import com.google.android.gms.cast.MediaQueueItem;
+import com.google.android.gms.cast.MediaStatus;
+import java.util.ArrayList;
+import java.util.List;
 import com.google.android.gms.cast.MediaLoadRequestData;
 import com.google.android.gms.cast.MediaMetadata;
 import com.google.android.gms.cast.MediaSeekOptions;
@@ -28,9 +32,10 @@ public final class VeloraCastActivity extends FragmentActivity {
     private MediaController local;
     private ListenableFuture<MediaController> future;
     private MusicTrack track;
+    private final List<MusicTrack> queue=new ArrayList<>();
     private String mime="";
     private TextView status,remoteTitle,time;
-    private Button send,toggle,stop,disconnect;
+    private Button send,toggle,stop,disconnect,sendQueue,previous,next,returnPhone;
     private SeekBar seek,volume;
     private boolean dragging,loading,visible;
     private String message="";
@@ -43,11 +48,20 @@ public final class VeloraCastActivity extends FragmentActivity {
         if(VeloraMusicWidget.pinEnabled(this)){finish();return;}
         try{track=MusicTrack.fromJson(new org.json.JSONObject(getIntent().getStringExtra("track")));}catch(Exception ignored){}
         if(track!=null)mime=VeloraCastPolicy.mime(track.source,track.playableUrl());
+        try{
+            org.json.JSONArray items=new org.json.JSONArray(getIntent().getStringExtra("castQueue"));
+            for(int i=0;i<Math.min(20,items.length());i++){
+                MusicTrack entry=MusicTrack.fromJson(items.optJSONObject(i));
+                if(entry==null||VeloraCastPolicy.live(entry.source)||VeloraCastPolicy.mime(entry.source,entry.playableUrl()).isEmpty())break;
+                queue.add(entry);
+            }
+            if(track==null||queue.isEmpty()||!track.key().equals(queue.get(0).key()))queue.clear();
+        }catch(Exception ignored){queue.clear();}
         LinearLayout panel=new LinearLayout(this);panel.setOrientation(LinearLayout.VERTICAL);
         int padding=(int)(20*getResources().getDisplayMetrics().density);panel.setPadding(padding,padding,padding,padding);
         ScrollView scroll=new ScrollView(this);scroll.addView(panel);setContentView(scroll);
         TextView title=new TextView(this);title.setText("Chromecast");title.setTextSize(25);panel.addView(title);
-        TextView info=new TextView(this);info.setText("Pilih perangkat di Wi-Fi yang sama. Audio diputar oleh receiver, bukan dikirim dari mikrofon. Efek DSP, lirik, crossfade dan antrean lokal tidak dipindahkan.");panel.addView(info);
+        TextView info=new TextView(this);info.setText("Pilih perangkat di Wi-Fi yang sama. Audio diputar oleh receiver, bukan dikirim dari mikrofon. Efek DSP, lirik dan crossfade tidak dipindahkan. Antrean Cast berisi maksimal 20 lagu publik berurutan yang kompatibel.");panel.addView(info);
         status=new TextView(this);panel.addView(status);
         remoteTitle=new TextView(this);remoteTitle.setTextSize(19);panel.addView(remoteTitle);
         time=new TextView(this);panel.addView(time);
@@ -80,25 +94,13 @@ public final class VeloraCastActivity extends FragmentActivity {
             @Override public void onStopTrackingTouch(SeekBar bar){}
         });
         send=button(panel,"Putar lagu aktif di Chromecast",()->load());
+        sendQueue=button(panel,"Putar antrean Cast ("+queue.size()+" lagu)",this::loadQueue);
+        previous=button(panel,"Lagu sebelumnya",()->{RemoteMediaClient r=remote();if(r!=null)r.queuePrev(null);});
+        next=button(panel,"Lagu berikutnya",()->{RemoteMediaClient r=remote();if(r!=null)r.queueNext(null);});
         toggle=button(panel,"Putar / jeda",()->{RemoteMediaClient r=remote();if(r!=null){if(r.isPlaying())r.pause();else r.play();}});
         stop=button(panel,"Hentikan audio receiver",()->{RemoteMediaClient r=remote();if(r!=null)r.stop();});
         disconnect=button(panel,"Putuskan Chromecast",()->{if(cast!=null)cast.getSessionManager().endCurrentSession(true);});
-        button(panel,"Putar kembali di HP",()->{
-            MediaItem active=local==null?null:local.getCurrentMediaItem();
-            if(local==null||track==null||active==null||!track.key().equals(active.mediaId)){message="Lagu HP berubah; buka kembali pemutar.";update();return;}
-            RemoteMediaClient r=remote();
-            if(r==null||r.getMediaInfo()==null){local.play();finish();return;}
-            MediaInfo loaded=r.getMediaInfo();
-            if(!track.playableUrl().equals(loaded.getContentId())){message="Receiver sedang memutar audio lain; hentikan secara eksplisit terlebih dahulu.";update();return;}
-            long position=r.getApproximateStreamPosition();
-            r.stop().setResultCallback(result->{
-                if(!result.getStatus().isSuccess()){message="Receiver gagal dihentikan.";if(visible)update();return;}
-                if(visible&&local!=null&&local.getCurrentMediaItem()!=null&&track.key().equals(local.getCurrentMediaItem().mediaId)){
-                    if(!VeloraCastPolicy.live(track.source)&&position>=0)local.seekTo(position);
-                    local.play();finish();
-                }
-            });
-        });
+        returnPhone=button(panel,"Putar kembali di HP",this::returnToPhone);
         button(panel,"Kembali",this::finish);
         if(track==null||mime.isEmpty()){TextView unsupported=new TextView(this);unsupported.setText("Lagu aktif tidak didukung Cast. Pilih rekaman Audius publik, file audio Wikimedia yang kompatibel, atau radio FLAC resmi. File privat/lokal tidak dikirim.");panel.addView(unsupported);}
         update();
@@ -110,17 +112,77 @@ public final class VeloraCastActivity extends FragmentActivity {
         return s!=null&&s.isConnected()?s:null;
     }
     private RemoteMediaClient remote(){CastSession s=session();return s==null?null:s.getRemoteMediaClient();}
+    private MediaInfo media(MusicTrack item){
+        MediaMetadata metadata=new MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);
+        metadata.putString(MediaMetadata.KEY_TITLE,item.title);metadata.putString(MediaMetadata.KEY_ARTIST,item.artist);
+        org.json.JSONObject tag=new org.json.JSONObject();
+        try{tag.put("veloraMediaId",item.key());}catch(Exception ignored){}
+        return new MediaInfo.Builder(item.playableUrl()).setContentType(VeloraCastPolicy.mime(item.source,item.playableUrl()))
+            .setStreamType(VeloraCastPolicy.live(item.source)?MediaInfo.STREAM_TYPE_LIVE:MediaInfo.STREAM_TYPE_BUFFERED)
+            .setMetadata(metadata).setCustomData(tag).build();
+    }
+    private boolean queueMatchesLocal(){
+        if(local==null||queue.size()<2||local.getShuffleModeEnabled()||local.getRepeatMode()==androidx.media3.common.Player.REPEAT_MODE_ONE)return false;
+        int start=local.getCurrentMediaItemIndex();
+        if(start<0||start+queue.size()>local.getMediaItemCount())return false;
+        for(int i=0;i<queue.size();i++)if(!queue.get(i).key().equals(local.getMediaItemAt(start+i).mediaId))return false;
+        return true;
+    }
+    private void loadQueue(){
+        if(loading||!queueMatchesLocal()||VeloraMusicWidget.pinEnabled(this))return;
+        RemoteMediaClient r=remote();if(r==null)return;
+        MediaQueueItem[] items=new MediaQueueItem[queue.size()];
+        for(int i=0;i<items.length;i++)items[i]=new MediaQueueItem.Builder(media(queue.get(i))).setAutoplay(i!=0).build();
+        loading=true;message="Menyiapkan antrean receiver…";update();
+        final long position=Math.max(0L,local.getCurrentPosition());
+        r.queueLoad(items,0,MediaStatus.REPEAT_MODE_REPEAT_OFF,position,null).setResultCallback(result->{
+            loading=false;
+            if(!result.getStatus().isSuccess())message="Receiver menolak antrean; audio HP tidak diubah.";
+            else if(!visible||remote()!=r||!queueMatchesLocal()||VeloraMusicWidget.pinEnabled(this)){
+                MediaInfo active=r.getMediaInfo();if(active!=null&&queue.get(0).playableUrl().equals(active.getContentId()))r.stop();
+                message="Antrean HP berubah; transfer dibatalkan.";
+            }else{
+                final boolean wasPlaying=local.getPlayWhenReady();local.pause();
+                r.play().setResultCallback(playResult->{
+                    if(!playResult.getStatus().isSuccess()){
+                        message="Receiver gagal memulai antrean.";
+                        if(visible&&wasPlaying&&queueMatchesLocal())local.play();
+                    }else message="Antrean dialihkan ke receiver.";
+                    if(visible)update();
+                });
+            }
+            if(visible)update();
+        });
+    }
+    private void returnToPhone(){
+        if(loading||local==null||VeloraMusicWidget.pinEnabled(this))return;
+        RemoteMediaClient r=remote();MediaInfo loaded=r==null?null:r.getMediaInfo();
+        if(loaded==null){local.play();finish();return;}
+        org.json.JSONObject tag=loaded.getCustomData();String id=tag==null?"":tag.optString("veloraMediaId");
+        MusicTrack matching=null;
+        for(MusicTrack entry:queue)if(entry.key().equals(id)&&entry.playableUrl().equals(loaded.getContentId())){matching=entry;break;}
+        if(matching==null&&track!=null&&track.key().equals(id)&&track.playableUrl().equals(loaded.getContentId()))matching=track;
+        if(matching==null){message="Audio receiver bukan antrean Velora ini. Hentikan receiver secara eksplisit.";update();return;}
+        final MusicTrack item=matching;
+        int index=-1;for(int i=0;i<local.getMediaItemCount();i++)if(item.key().equals(local.getMediaItemAt(i).mediaId)){index=i;break;}
+        if(index<0){message="Lagu receiver tidak ada di antrean HP.";update();return;}
+        final int target=index;final long position=r.getApproximateStreamPosition();
+        loading=true;update();
+        r.stop().setResultCallback(result->{
+            loading=false;
+            if(!result.getStatus().isSuccess()){message="Receiver gagal dihentikan.";if(visible)update();return;}
+            if(visible&&local!=null&&target<local.getMediaItemCount()&&item.key().equals(local.getMediaItemAt(target).mediaId)){
+                local.seekTo(target,VeloraCastPolicy.live(item.source)?0L:Math.max(0L,position));local.play();finish();
+            }
+        });
+    }
     private void load(){
         if(loading||local==null||track==null||mime.isEmpty()||VeloraMusicWidget.pinEnabled(this))return;
         RemoteMediaClient r=remote();MediaItem item=local.getCurrentMediaItem();
         if(r==null||item==null||!track.key().equals(item.mediaId)){message="Lagu aktif berubah atau perangkat belum terhubung.";update();return;}
         boolean live=VeloraCastPolicy.live(track.source);
         long position=live?0L:Math.max(0L,local.getCurrentPosition());
-        MediaMetadata metadata=new MediaMetadata(MediaMetadata.MEDIA_TYPE_MUSIC_TRACK);
-        metadata.putString(MediaMetadata.KEY_TITLE,track.title);metadata.putString(MediaMetadata.KEY_ARTIST,track.artist);
-        MediaInfo media=new MediaInfo.Builder(track.playableUrl()).setContentType(mime)
-            .setStreamType(live?MediaInfo.STREAM_TYPE_LIVE:MediaInfo.STREAM_TYPE_BUFFERED)
-            .setMetadata(metadata).build();
+        MediaInfo media=media(track);
         loading=true;message="Menyiapkan audio di receiver…";update();
         r.load(new MediaLoadRequestData.Builder().setMediaInfo(media).setAutoplay(false).setCurrentTime(position).build())
             .setResultCallback(result->{
@@ -161,6 +223,10 @@ public final class VeloraCastActivity extends FragmentActivity {
         if(s!=null&&!volume.isPressed())volume.setProgress((int)Math.round(s.getVolume()*100));
         time.setText(canSeek?(position/1000)+" / "+(duration/1000)+" detik":media==null?"":"Live / durasi tidak tersedia");
         send.setEnabled(!loading&&r!=null&&local!=null&&!mime.isEmpty());
+        sendQueue.setEnabled(!loading&&r!=null&&queueMatchesLocal());
+        boolean remoteQueue=media!=null&&r.getMediaStatus()!=null&&r.getMediaStatus().getQueueItemCount()>1;
+        previous.setEnabled(!loading&&remoteQueue);next.setEnabled(!loading&&remoteQueue);
+        returnPhone.setEnabled(!loading&&local!=null);
         toggle.setEnabled(media!=null&&!loading);stop.setEnabled(media!=null&&!loading);disconnect.setEnabled(s!=null&&!loading);
     }
     @Override protected void onStart(){
