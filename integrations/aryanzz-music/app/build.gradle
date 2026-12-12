@@ -9,6 +9,7 @@ def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
         .every { it != null && !it.isEmpty() }
 def veloraStandalone = providers.gradleProperty("veloraStandalone").orElse("false").get() == "true"
+def veloraCatalogApi = providers.gradleProperty("veloraCatalogApi").orElse("false").get() == "true"
 def veloraPreview = providers.gradleProperty("veloraPreview").orElse("false").get() == "true"
 def veloraPreviewNext = providers.gradleProperty("veloraPreviewNext").orElse("false").get() == "true"
 def veloraPreviewPutar = providers.gradleProperty("veloraPreviewPutar").orElse("false").get() == "true"
@@ -54,6 +55,7 @@ android {
         }
         manifestPlaceholders.veloraWidgetEnabled = veloraPreviewLirava.toString()
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
+        buildConfigField "boolean", "VELORA_CATALOG_API_ENABLED", veloraCatalogApi.toString()
         buildConfigField "boolean", "VELORA_LIRAVA_PREVIEW", veloraPreviewLirava.toString()
         minSdk 24
         targetSdk 35

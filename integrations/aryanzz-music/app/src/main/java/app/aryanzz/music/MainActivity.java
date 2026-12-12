@@ -6103,11 +6103,16 @@ public final class MainActivity extends ComponentActivity {
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
         final List<String> discoveryVariants = BuildConfig.VELORA_LIRAVA_PREVIEW
                 ? VeloraSearchEdition.discoveryVariants(query) : Collections.emptyList();
-        final int expected = 6 + (jamendoConfigured ? 1 : 0)
+        final boolean indexedCatalogEnabled = BuildConfig.VELORA_CATALOG_API_ENABLED
+                && (searchScope.isEmpty() || "all".equals(searchScope));
+        final int expected = 6 + (jamendoConfigured ? 1 : 0) + (indexedCatalogEnabled ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0)
                 + discoveryVariants.size() + (BuildConfig.VELORA_LIRAVA_PREVIEW && veloraPreference("velora_show_official_video",true) ? 1 : 0);
         if (BuildConfig.VELORA_LIRAVA_PREVIEW && veloraPreference("velora_show_official_video",true)) submitVeloraOfficialSearch(requestId, query, "", completed, expected);
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
+        if (indexedCatalogEnabled) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
+                () -> MusicCatalogRepository.searchIndexedCatalog(providerQuery,
+                        MusicSearchRelevance.requestsRemix(query), 40));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,

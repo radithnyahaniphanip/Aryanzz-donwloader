@@ -6,6 +6,7 @@ import { handleAryanzzPublicAPI } from "./aryanzz-api-keys.js";
 import { MembershipStore } from "./membership-store.js";
 import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
+import { handleVeloraMusicCatalog, runVeloraMusicCatalogScheduled } from "./velora-music-catalog.js";
 import { handleMusicAiLyrics } from "./music-ai-lyrics.js";
 import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";
 import { handleVeloraOfficialMusic, handleVeloraOfficialPlayer } from "./velora-official-music.js";
@@ -6550,6 +6551,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/i18n/"))return handleTranslationApi(request,env);
   if(url.pathname==="/api/music/lyrics-search")return handleLyricSearch(request);
   if(url.pathname==="/api/music/lyrics-ai")return handleMusicAiLyrics(request,env);
+  if(url.pathname.startsWith("/api/velora/catalog/"))return handleVeloraMusicCatalog(request,env);
   if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);
   if(url.pathname==="/api/velora/listen-together")return handleVeloraListenTogether(request,env);
   if(url.pathname==="/api/velora/official-music")return handleVeloraOfficialMusic(request,env,allowYoutubeDataApiSearch);
@@ -6914,5 +6916,15 @@ async function securityFetch(request,env){
   }
 }
 export { MembershipStore, VeloraListenRoom };
-export default {fetch:securityFetch};
+function securityScheduled(controller,env,ctx){
+  const task=runVeloraMusicCatalogScheduled(env,controller?.scheduledTime||Date.now())
+    .then(result=>{
+      if(result?.ok)console.log("[VELORA_CATALOG] scheduled_sync",JSON.stringify(result));
+      else console.warn("[VELORA_CATALOG] scheduled_sync_skipped",result?.reason||"unknown");
+    })
+    .catch(error=>console.error("[VELORA_CATALOG] scheduled_sync_failed",error instanceof Error?error.name:"unknown"));
+  if(ctx?.waitUntil)ctx.waitUntil(task);
+  else return task;
+}
+export default {fetch:securityFetch,scheduled:securityScheduled};
 
