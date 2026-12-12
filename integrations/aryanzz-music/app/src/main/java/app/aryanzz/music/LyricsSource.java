@@ -670,10 +670,15 @@ public final class LyricsSource {
         java.util.concurrent.CompletionService<LyricsResult> completion = new java.util.concurrent.ExecutorCompletionService<>(pool);
         List<java.util.concurrent.Future<LyricsResult>> jobs = new ArrayList<>();
         LyricsResult best = null;
+        int bestPriority = Integer.MAX_VALUE;
+        java.util.Map<java.util.concurrent.Future<LyricsResult>, Integer> priorities = new java.util.HashMap<>();
         LyricsResult referenceLyrics = null;
         Exception failure = null;
         try {
-            for (java.util.concurrent.Callable<LyricsResult> task : tasks) jobs.add(completion.submit(task));
+            for (int priority=0;priority<tasks.size();priority++) {
+                java.util.concurrent.Future<LyricsResult> job=completion.submit(tasks.get(priority));
+                jobs.add(job);priorities.put(job,priority);
+            }
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(17);
             for (int i = 0; i < jobs.size(); i++) {
                 long remain = deadline - System.nanoTime();
@@ -684,9 +689,14 @@ public final class LyricsSource {
                     LyricsResult result = job.get();
                     if (result != null && result.hasLyrics()) {
                         if (isReferencePlainLyrics(result)) referenceLyrics = result;
-                        else if (best == null || liravaLyricsRank(result) > liravaLyricsRank(best)) best = result;
+                        else {
+                            int priority=priorities.get(job);
+                            if(best==null || liravaLyricsRank(result)>liravaLyricsRank(best) || (liravaLyricsRank(result)==liravaLyricsRank(best)&&priority<bestPriority)) {
+                                best=result;bestPriority=priority;
+                            }
+                        }
                     }
-                    if (best != null && liravaLyricsRank(best) == 3) return best;
+                    if (best != null && liravaLyricsRank(best) == 3 && bestPriority == 0) return best;
                 } catch (java.util.concurrent.ExecutionException error) {
                     Throwable cause = error.getCause();
                     if (cause instanceof Exception) {
