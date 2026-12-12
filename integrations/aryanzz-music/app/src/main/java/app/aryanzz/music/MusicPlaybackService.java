@@ -193,6 +193,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
     }
     private ExoPlayer player;
     private VeloraDspProcessor veloraDsp;
+    private VeloraNativeCrossfade nativeCrossfade;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
     private long lastPodcastProgressWrite = 0L;
@@ -322,6 +323,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
         boolean skipSilenceEnabled = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("skip_silence", false);
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW)nativeCrossfade=new VeloraNativeCrossfade(this,player,getSharedPreferences(PREFS,MODE_PRIVATE),()->timerStatus!=TIMER_OFF);
         audioSessionId = player.getAudioSessionId();
         MediaLibrarySession.Builder session = new MediaLibrarySession.Builder(this, player, new VeloraAutoLibrary(this));
         if (BuildConfig.VELORA_STANDALONE) {
@@ -414,6 +416,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
 
     private void scheduleSleepTimer(long delayMs, long fadeOutMs, boolean endOfTrack) {
         cancelSleepTimer();
+        if (nativeCrossfade != null) nativeCrossfade.cancel(true);
         if (player == null) return;
         if (endOfTrack) {
             if (player.getCurrentMediaItem() == null) return;
@@ -465,6 +468,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
     }
 
     private void finishSleepTimer() {
+        if(nativeCrossfade!=null)nativeCrossfade.cancel(true);
         cancelSleepTimer();
         if (player != null) player.pause();
     }
@@ -508,6 +512,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
     @Override
     public void onDestroy() {
         savePodcastProgress(true);
+        if(nativeCrossfade!=null){nativeCrossfade.close();nativeCrossfade=null;}
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             if (liveWidgetService == this) liveWidgetService = null;
             if(systemIsland!=null){systemIsland.hide();systemIsland=null;}
