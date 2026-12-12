@@ -59,6 +59,42 @@ function saveSource(file){
  const url=URL.createObjectURL(new Blob([file.text],{type:"text/plain;charset=utf-8"}));
  const a=document.createElement("a");a.href=url;a.download=file.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
 }
+function continuationPath(path){
+ return typeof path==="string"&&path.length<=130&&path.split("/").every(x=>/^[A-Za-z0-9_$-][A-Za-z0-9_$.-]*$/.test(x))&&sourceName(path)?path:"";
+}
+function codeProgress(content,truncated=false){
+ const lines=String(content).replace(/\r\n?/g,"\n").split("\n"), done=new Set();
+ let open=false,current="",incomplete="",hasCode=false;
+ for(let i=0;i<lines.length;i++){
+  if(!open){
+   if(!/^\s*\x60{3}\s*[a-z0-9+#._-]{0,25}\s*$/i.test(lines[i]))continue;
+   open=hasCode=true;
+   current=continuationPath(fileHeading(lines.slice(Math.max(0,i-4),i).reverse().find(x=>x.trim())));
+  }else if(/^\s*\x60{3}\s*$/.test(lines[i])){
+   if(current){
+    if(truncated&&!lines.slice(i+1).some(x=>x.trim()))incomplete=current;
+    else done.add(current);
+   }
+   current="";open=false;
+  }
+ }
+ if(open)incomplete=current;
+ if(incomplete)done.delete(incomplete);
+ return {hasCode,open,incomplete,done:[...done].slice(0,8)};
+}
+function continuationDraft(request,answer){
+ const result=codeProgress(answer,true);
+ if(!result.hasCode)return "";
+ const original=String(request||"").trim();
+ const previous=original.startsWith("Lanjut kode proyek yang terpotong.")?original.split("\n\nPermintaan awal: ",2):[];
+ const scope=(previous[1]??original).slice(0,800);
+ const fromPrevious=previous[0]?.match(/Jangan ulangi file lengkap ini: ([^\n]+?)\. Pertahankan bahasa/)?.[1]?.split(", ")||[];
+ const completed=[...new Set([...fromPrevious,...result.done].map(continuationPath).filter(p=>p&&p!==result.incomplete))].slice(-8);
+ const keep=completed.length?" Jangan ulangi file lengkap ini: "+completed.join(", ").slice(0,340)+".":"";
+
+ const next=result.incomplete?" Tulis ulang "+result.incomplete+" sebagai satu file utuh.":" Mulai dari file pertama yang belum selesai dan tulis secara utuh.";
+ return ("Lanjut kode proyek yang terpotong."+next+keep+" Pertahankan bahasa dan struktur proyek.\n\nPermintaan awal: "+scope).slice(0,1500);
+}
 function renderReply(target,content,{truncated=false}={}){
  const out=document.createDocumentFragment(),lines=String(content||"").replace(/\r\n?/g,"\n").split("\n");
  let i=0;
@@ -102,5 +138,5 @@ function renderReply(target,content,{truncated=false}={}){
  }
  target.replaceChildren(out);
 }
-window.ShiroFormat={renderReply,singleSource,saveSource};
+window.ShiroFormat={renderReply,singleSource,saveSource,codeProgress,continuationDraft};
 })();

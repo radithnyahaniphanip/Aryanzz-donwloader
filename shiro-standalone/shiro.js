@@ -29,7 +29,7 @@ function listArchive(){
  try{
   const x=JSON.parse(localStorage.getItem(archiveKey)||"[]");
   if(!Array.isArray(x))return [];
-  return x.slice(0,6).filter(r=>validId(r?.id)&&validMode(r.view)&&Number.isFinite(r.updated)&&Array.isArray(r.turns)&&r.turns.length<=8&&r.turns.length>0&&r.turns.every(p=>typeof p?.user==="string"&&p.user.length<=1600&&typeof p.answer==="string"&&p.answer.length<=9500));
+  return x.slice(0,6).filter(r=>validId(r?.id)&&validMode(r.view)&&Number.isFinite(r.updated)&&Array.isArray(r.turns)&&r.turns.length<=8&&r.turns.length>0&&r.turns.every(p=>typeof p?.user==="string"&&p.user.length<=1600&&typeof p.answer==="string"&&p.answer.length<=15500));
  }catch{return [];}
 }
 function archive(view){
@@ -39,8 +39,8 @@ function archive(view){
  const all=[row,...listArchive().filter(r=>r.id!==row.id)].slice(0,6);
  try{localStorage.setItem(archiveKey,JSON.stringify(all));return true;}catch{return false;}
 }
-function saveTurn(view,user,answer,attachments){
- activePairs[view].push({user,answer,attachments:window.ShiroAttachments.metadata(attachments||[])});
+function saveTurn(view,user,answer,attachments,truncated=false){
+ activePairs[view].push({user,answer,truncated:truncated===true,attachments:window.ShiroAttachments.metadata(attachments||[])});
  if(activePairs[view].length>8)activePairs[view].shift();
  if(!archive(view))status.textContent="Riwayat tidak bisa disimpan di browser ini.";
 }
@@ -56,7 +56,8 @@ function openHistory(row,focus=true){
  activeThread[row.view]=row.id;activePairs[row.view]=row.turns.slice();
  for(const pair of row.turns){
   const restored=line("user",pair.user);if(Array.isArray(pair.attachments))window.ShiroAttachments?.mountSent(restored,pair.attachments);
-  const answer=line("assistant",pair.answer);appendReplyActions(answer,pair.user,pair.answer);
+  const incomplete=pair.truncated===true||window.ShiroFormat?.codeProgress(pair.answer).open===true;
+  const answer=line("assistant",pair.answer,{truncated:incomplete});appendReplyActions(answer,pair.user,pair.answer,false,incomplete,true);
   convo.push({role:"user",content:pair.user,view:row.view},{role:"assistant",content:pair.answer.slice(0,1600),view:row.view});
  }
  if(focus){histDialog.close();prompt.focus();}else setMode(current);
@@ -239,11 +240,11 @@ $("#new").addEventListener("click",()=>{
 function paintReply(target,value,options){
  if(window.ShiroFormat)window.ShiroFormat.renderReply(target,value,options);else target.replaceChildren(node("p",value));
 }
-function line(role,text){
+function line(role,text,options){
  welcome.hidden=true;feed.hidden=false;
  const item=node("article","");item.className="chat-line";item.dataset.role=role;item.dataset.view=mode;
  const body=node("div","");body.className="reply-body";
- if(role==="assistant")paintReply(body,text);else body.append(node("p",text));
+ if(role==="assistant")paintReply(body,text,options);else body.append(node("p",text));
  const title=node("strong",role==="user"?"Kamu":mode==="tasks"?"Shiro · Draf tugas":"Shiro");
  if(role==="assistant"){
   const head=node("div","");head.className="reply-speaker";
@@ -285,10 +286,9 @@ async function talk(value){
    prompt.value=value;avatar("error",3000);
   }else{
    paintReply(pending.querySelector(".reply-body"),x.answer,{truncated:x.truncated===true});if(replyFace)replyFace.dataset.replyExpression="success";avatar("success",3200);
-   if(x.truncated){const note=node("p","Jawaban ini belum lengkap. Minta Shiro melanjutkan.");note.className="reply-notice";pending.append(note);}
-   appendReplyActions(pending,x.truncated?"":value,x.answer,true);
+   appendReplyActions(pending,value,x.answer,true,x.truncated===true,true);
    window.ShiroAttachments?.clear();
-   saveTurn(mode,value,x.answer,selected);
+   saveTurn(mode,value,x.answer,selected,x.truncated===true);
    convo.push({role:"user",content:value,view:mode},{role:"assistant",content:x.answer.slice(0,1600),view:mode});
    if(convo.length>12)convo.splice(0,convo.length-12);
   }
@@ -299,15 +299,32 @@ async function talk(value){
   status.textContent=chatCaption();pending.scrollIntoView({block:"nearest"});
  }
 }
-function appendReplyActions(target,user,answer,latest=false){
+function appendReplyActions(target,user,answer,latest=false,truncated=false,canContinue=false){
+ if(truncated&&canContinue){
+  const note=node("p","Jawaban terpotong. Unduh hanya berkas dengan blok kode yang sudah utuh.");
+  note.className="reply-notice";target.append(note);
+ }
  const actions=node("div","");actions.className="reply-actions";target.append(actions);
  if(navigator.clipboard){
   const copy=node("button","Salin jawaban");copy.type="button";copy.className="copy-reply";
   copy.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(answer);copy.textContent="Disalin";}catch{copy.textContent="Tidak bisa menyalin";}});
   actions.append(copy);
  }
- const save=node("button","Unduh jawaban");save.className="copy-reply";save.type="button";
- save.addEventListener("click",()=>downloadReply(user,answer));actions.append(save);window.ShiroAvatar?.addVoice(actions,answer,target.querySelector(".reply-face"),latest);
+ const save=node("button",truncated?"Unduh transkrip":"Unduh jawaban");save.className="copy-reply";save.type="button";
+ save.addEventListener("click",()=>truncated?window.ShiroFormat.saveSource({name:"shiro-transkrip-belum-lengkap.txt",text:answer+"\\n"}):downloadReply(user,answer));actions.append(save);
+ const draft=truncated&&canContinue?window.ShiroFormat?.continuationDraft(user,answer):"";
+ if(draft){
+  const resume=node("button","Lanjut kode");resume.type="button";resume.className="copy-reply";
+  resume.addEventListener("click",()=>{
+   if(busy)return;
+   if(prompt.value.trim()){
+    status.textContent="Masih ada draf di kolom pesan. Kirim atau kosongkan dulu.";prompt.focus();return;
+   }
+   prompt.value=draft;prompt.focus();
+   status.textContent="Draf siap. Periksa dulu, lalu tekan Kirim.";
+  });
+  actions.append(resume);
+ }window.ShiroAvatar?.addVoice(actions,answer,target.querySelector(".reply-face"),latest);
 }
 function downloadReply(request,answer){
  const file=window.ShiroFormat.singleSource(request,answer);
@@ -376,9 +393,9 @@ async function talkClaude(value,message){
   const data=await r.json();
   if(r.status===401){claudeAccess="";claudeSession=false;}
   if(!r.ok||!data.ok||typeof data.answer!=="string"){paintReply(body,data.summary||"Claude belum memberi jawaban.");prompt.value=value;avatar("error",2600);return;}
-  paintReply(body,data.answer);
+  paintReply(body,data.answer,{truncated:data.truncated===true});
   if(data.truncated){const note=node("p","Jawaban terpotong. Kalau mau lanjut, awali lagi dengan «Pakai Claude:».");note.className="reply-notice";reply.append(note);}
-  appendReplyActions(reply,data.truncated?"":message,data.answer,true);
+  appendReplyActions(reply,message,data.answer,true,data.truncated===true);
   claudeHistory[view].push({role:"user",content:message},{role:"assistant",content:data.answer.slice(0,1600)});
   claudeHistory[view]=claudeHistory[view].slice(-4);
   avatar("success",2300);

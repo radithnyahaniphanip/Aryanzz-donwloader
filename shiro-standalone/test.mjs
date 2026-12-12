@@ -374,3 +374,24 @@ for(const [prompt,name] of [["Buat map obby lava Roblox","MapObbyLava.luau"],["B
  assert.equal(sandbox.window.ShiroFormat.singleSource(prompt,data.answer).name,name);
 }
 console.log("New Roblox exports: fully local with distinct source filenames.");
+
+const f3="\x60\x60\x60";
+const partial=["Berkas: src/core.py",f3+"python","def total(a,b): return a+b",f3,"Berkas: app/main.py",f3+"python","from core import total","print("].join("\n");
+const complete="Berkas: app/main.py\n"+f3+"python\nprint(2+2)\n"+f3;
+chatBindings.SHIRO_AI.run=async()=>({choices:[{finish_reason:"stop",message:{content:partial}}]});
+const pResult=await (await sendChat({message:"Tulis proyek Python dua file."})).json();
+assert.equal(pResult.truncated,true);
+chatBindings.SHIRO_AI.run=async()=>({choices:[{finish_reason:"stop",message:{content:complete}}]});
+assert.equal((await(await sendChat({message:"Tulis file Python."})).json()).truncated,false);
+const prog=sandbox.window.ShiroFormat.codeProgress(partial,true);
+assert.equal(prog.incomplete,"app/main.py");
+assert.equal(prog.done.join(","),"src/core.py");
+const draft=sandbox.window.ShiroFormat.continuationDraft("Proyek Python untuk tes penjumlahan.",partial);
+assert.match(draft,/Tulis ulang app\/main\.py sebagai satu file utuh/);
+assert.match(draft,/Jangan ulangi file lengkap ini: src\/core\.py/);
+assert.doesNotMatch(draft,/print\(/);
+const later=sandbox.window.ShiroFormat.continuationDraft(draft,partial.replace("src/core.py","next/core.py"));
+assert.match(later,/src\/core\.py, next\/core\.py/);
+assert.match(later,/Permintaan awal: Proyek Python untuk tes penjumlahan/);
+assert.equal(sandbox.window.ShiroFormat.continuationDraft("pedoman","Teks saja"),"");
+console.log("Incomplete code: detects open fence even on nominal stop; continuation names intact files without copying partial code.");
