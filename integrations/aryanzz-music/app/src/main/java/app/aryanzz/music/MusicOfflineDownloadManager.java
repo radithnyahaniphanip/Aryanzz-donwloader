@@ -24,9 +24,17 @@ public final class MusicOfflineDownloadManager {
     private MusicOfflineDownloadManager() {}
 
     public static File download(Context context, String address) throws IOException {
+        return downloadTo(context,address,"music-downloads");
+    }
+
+    static File downloadPodcast(Context context,String address) throws IOException {
+        return downloadTo(context,address,"podcast-downloads");
+    }
+
+    private static File downloadTo(Context context,String address,String folder) throws IOException {
         if (context == null) throw new IOException("Application context is unavailable.");
         URL current = requireHttps(address);
-        File directory = new File(context.getApplicationContext().getFilesDir(), "music-downloads");
+        File directory = new File(context.getApplicationContext().getFilesDir(), folder);
         if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
             throw new IOException("Could not create the offline music directory.");
         }
@@ -78,6 +86,7 @@ public final class MusicOfflineDownloadManager {
                     byte[] buffer = new byte[32 * 1024];
                     int read;
                     while ((read = input.read(buffer)) != -1) {
+                        if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException("Download cancelled");
                         copied += read;
                         if (copied > MAX_DOWNLOAD_BYTES) {
                             throw new IOException("Audio file exceeds the 150 MB offline limit.");
@@ -123,7 +132,7 @@ public final class MusicOfflineDownloadManager {
         }
         URL url = new URL(address.trim());
         if (!"https".equalsIgnoreCase(url.getProtocol()) || url.getHost() == null
-                || url.getHost().trim().isEmpty()) {
+                || url.getHost().trim().isEmpty() || url.getUserInfo()!=null) {
             throw new IOException("Offline downloads require an HTTPS media URL.");
         }
         return url;
