@@ -1,11 +1,40 @@
 import {inspectMedia,receiveFile,publicLink,pastedLinks,verifyResolution} from "./next-core.js";
-import {findTitles} from "./next-discovery.js";
+import {findTitles,getTitlePlatforms} from "./next-discovery.js";
 import {findPlaylists,listPlaylist} from "./next-playlist.js";
 const $=id=>document.getElementById(id);
 const [matches,files,notice,submit,query,kind]=["matches","files","notice","submit","query","kind"].map($);
 let tab="link", current=null, playlist=null;
+const platform=$("platform"), platformHelp=$("platformHelp"), filters=$("searchFilters"), kindLabel=$("kindLabel");
+const remembered={playlist:"all",video:"all",audio:"all",image:"all"};
+let titles=[],titlesLoading=null,titlesFailed=false;
+const collections=[{id:"youtube",name:"YouTube"},{id:"spotify",name:"Spotify"}];
+function selectedName(value){return [...titles,...collections].find(x=>x.id===value)?.name||value;}
+function refreshFilters(){
+ filters.hidden=platformHelp.hidden=tab==="link";kindLabel.hidden=tab!=="title";
+ if(tab==="link")return;
+ const key=tab==="playlist"?"playlist":kind.value;
+ const providers=tab==="playlist"?collections:titles.filter(x=>x.modes?.includes(kind.value));
+ const option=(id,label)=>{const el=node("option",label);el.value=id;return el;};
+ platform.replaceChildren(option("all",tab==="playlist"?"Semua sumber playlist":"Semua platform yang didukung"),
+  ...providers.map(x=>option(x.id,x.name)));
+ platform.value=providers.some(x=>x.id===remembered[key])?remembered[key]:"all";
+ platformHelp.textContent=tab==="playlist"
+  ?platform.value==="spotify"?"Cari playlist Spotify perlu akses katalog. Tautan playlist tetap bisa dicoba.":"Pencarian playlist YouTube dan Spotify. Tautan langsung diperiksa sesuai platformnya."
+  :titlesFailed?"Daftar platform belum termuat. Mode Semua masih bisa dicoba."
+  :titlesLoading?"Memuat daftar sumber…":"Hasil dari katalog publik, bukan jaminan file bisa diunduh.";
+}
+function fetchPlatforms(){
+ if(titles.length||titlesLoading)return;
+ titlesFailed=false;
+ titlesLoading=getTitlePlatforms().then(rows=>{titles=rows;titlesFailed=!rows.length;},()=>{titlesFailed=true;})
+ .finally(()=>{titlesLoading=null;if(tab==="title")refreshFilters();});
+}
+function resetResults(){
+ current?.abort();current=null;submit.disabled=false;transfers.hidden=true;
+ matches.replaceChildren();files.replaceChildren();announce("");
+}
 const transfers=document.querySelector(".transfer"),bar=transfers.querySelector("progress");
-const labels={link:["Tautan publik atau file langsung","https://…","Periksa"],title:["Judul video atau audio","Contoh: Sintel official trailer","Cari"],playlist:["Nama atau tautan playlist","Contoh: Blender Open Movies","Cari playlist"]};
+const labels={link:["Tautan publik atau file langsung","https://…","Periksa"],title:["Judul video, audio, atau foto","Contoh: Sintel official trailer","Cari"],playlist:["Nama atau tautan playlist","Contoh: Blender Open Movies","Cari playlist"]};
 function node(tag,text=""){const n=document.createElement(tag);n.textContent=text;return n;}
 function button(text,handler){const b=node("button",text);b.type="button";b.onclick=handler;return b;}
 function announce(text){notice.textContent=text;}
@@ -106,9 +135,11 @@ async function viewPlaylist(url,append=false){
 for(const control of document.querySelectorAll("[data-tab]"))control.onclick=()=>{
  current?.abort();current=null;submit.disabled=false;transfers.hidden=true;tab=control.dataset.tab;
  for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-pressed",String(b===control));
- const [label,placeholder,action]=labels[tab];$("inputLabel").textContent=label;query.placeholder=placeholder;submit.textContent=action;kind.hidden=tab!=="title";
+ const [label,placeholder,action]=labels[tab];$("inputLabel").textContent=label;query.placeholder=placeholder;submit.textContent=action;if(tab==="title")fetchPlatforms();refreshFilters();
  matches.replaceChildren();files.replaceChildren();announce("");query.value="";
 };
+platform.onchange=()=>{remembered[tab==="playlist"?"playlist":kind.value]=platform.value;resetResults();refreshFilters();};
+kind.onchange=()=>{resetResults();refreshFilters();};
 $("abort").onclick=()=>{current?.abort();if(current){announce("Dibatalkan. Tidak ada file yang disimpan.");finish(current);}};
 function showLinkQueue(links){
   current?.abort();current=null;submit.disabled=false;transfers.hidden=true;matches.replaceChildren();files.replaceChildren();
@@ -128,11 +159,15 @@ $("search").onsubmit=async event=>{
  if(tab==="link"){const links=pastedLinks(q);return links.length>1?showLinkQueue(links):inspect(links[0]||q);}
  if(tab==="playlist"&&publicLink(q))return viewPlaylist(q);
  if(tab==="title"&&publicLink(q))return inspect(q,requested);
- const op=start("Mencari "+(tab==="playlist"?"playlist":"judul")+"…");
+ const source=platform.value||"all",searchTab=tab;
+ const op=start("Mencari "+(searchTab==="playlist"?"playlist":"judul")+(source==="all"?"":" di "+selectedName(source))+"…");
  try{
-  const items=tab==="playlist"?await findPlaylists(q,op.signal):await findTitles(q,requested,op.signal);
+  const items=searchTab==="playlist"?await findPlaylists(q,op.signal,source):await findTitles(q,requested,op.signal,source);
   if(current!==op||op.signal.aborted)return;
-  for(const item of items)entry(matches,item.title,item.license||item.platform||"",button(tab==="playlist"?"Buka":"Periksa",()=>tab==="playlist"?viewPlaylist(item.url):inspect(item,requested)));
-  announce(items.length?items.length+" hasil. Pilih satu untuk lanjut.":"Belum menemukan hasil dari sumber yang merespons.");
+  if(Array.isArray(items.warnings))for(const warning of items.warnings.slice(0,4)){
+   const hint=node("p",warning);hint.className="search-warning";hint.setAttribute("role","status");matches.append(hint);
+  }
+  for(const item of items)entry(matches,item.title,item.license||item.media?.license||(item.platform==="original"?"Sumber asli":selectedName(item.platform))||"",button(searchTab==="playlist"?"Buka":"Periksa",()=>searchTab==="playlist"?viewPlaylist(item.url):inspect(item,requested)));
+  announce(items.length?items.length+" hasil. Pilih satu untuk lanjut.":items.warnings?.length?"Belum ada hasil yang bisa ditampilkan. Lihat status sumber di bawah.":"Belum menemukan hasil dari sumber yang merespons.");
  }catch(error){endError(op,error);}finally{finish(op);}
 };

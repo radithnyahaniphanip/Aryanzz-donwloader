@@ -46,7 +46,7 @@ async function request(path,signal,body){
     response=await fetch(path,{method:body?"POST":"GET",cache:"no-store",credentials:"same-origin",redirect:"error",
       headers:{accept:"application/json",...(body?{"content-type":"application/json"}:{})},
       ...(body?{body:JSON.stringify(body)}:{}),signal:active});
-    data=await response.json();
+    if(response.status!==429)data=await response.json();
   }catch(error){
     if(signal?.aborted)signal.throwIfAborted();
     if(deadline.aborted)throw new Error("Penyedia playlist terlalu lama merespons.");
@@ -69,30 +69,59 @@ function normalizeRows(rows,normalize,fallback){
   return results;
 }
 
-export async function findPlaylists(query,signal){
-  const term=typeof query==="string"?query.trim():"";
-  if(term.length<3||term.length>140||/^https?:\/\//i.test(term))throw new Error("Masukkan judul playlist sepanjang 3–140 karakter.");
-  const args=new URLSearchParams({query:term,platform:"youtube"});
-  // Title search is currently YouTube-only. Spotify playlist/album URLs can be pasted.
-  let firstError=null;
+const searchProviders={youtube:"YouTube",spotify:"Spotify"};
+function requiredRows(data,key){
+  if(!Array.isArray(data?.[key]))throw new Error("Respons pencarian playlist tidak lengkap.");
+  return data[key];
+}
+async function searchPlaylistProvider(term,signal,platform){
+  const label=searchProviders[platform];
   const normalize=raw=>{
     const ref=playlistLink(raw);
-    return ref?.platform==="youtube"?ref.url:null;
+    return ref?.platform===platform?ref.url:null;
   };
+  const items=rows=>normalizeRows(rows,normalize,"Playlist "+label).map(item=>({...item,platform}));
+  const args=new URLSearchParams({query:term,platform});
+  let primary=null,firstError=null;
   try{
     const data=await request("/api/playlist/search?"+args,signal);
-    const items=normalizeRows(data.items,normalize,"Playlist YouTube");
-    if(items.length)return items;
-  }catch(error){firstError=error;}
-  if(signal?.aborted)signal.throwIfAborted();
-  if(firstError?.message.startsWith("Terlalu banyak permintaan"))throw firstError;
+    primary=items(requiredRows(data,"items"));
+    if(platform!=="youtube"||primary.length)return {items:primary};
+  }catch(error){
+    signal?.throwIfAborted();
+    firstError=error;
+    if(platform!=="youtube"||error.message.startsWith("Terlalu banyak permintaan"))throw error;
+  }
   try{
     const data=await request("/api/media/playlist-search",signal,{query:term});
-    return normalizeRows(data.results,normalize,"Playlist YouTube");
+    return {items:items(requiredRows(data,"results"))};
   }catch(error){
-    if(signal?.aborted)signal.throwIfAborted();
+    signal?.throwIfAborted();
+    if(primary)return {items:primary,warning:"Pencarian cadangan YouTube belum tersedia."};
     throw firstError||error;
   }
+}
+
+export async function findPlaylists(query,signal,platform="all"){
+  const term=typeof query==="string"?query.trim():"";
+  if(term.length<3||term.length>140||/^https?:\/\//i.test(term))throw new Error("Masukkan judul playlist sepanjang 3–140 karakter.");
+  if(platform!=="all"&&!Object.hasOwn(searchProviders,platform))throw new Error("Cari judul playlist mendukung YouTube dan Spotify.");
+  const sources=platform==="all"?Object.keys(searchProviders):[platform];
+  const raw=await Promise.allSettled(sources.map(source=>searchPlaylistProvider(term,signal,source)));
+  signal?.throwIfAborted();
+  const out=[],warnings=[];
+  let successes=0;
+  raw.forEach((value,index)=>{
+    if(value.status==="fulfilled"){
+      successes++;
+      out.push(...value.value.items);
+      if(value.value.warning)warnings.push(value.value.warning);
+    }else {
+      warnings.push(searchProviders[sources[index]]+": "+titleOf(value.reason?.message,"Pencarian playlist belum tersedia.").slice(0,155));
+    }
+  });
+  if(!successes)throw new Error(warnings.join(" "));
+  return Object.assign(out,{warnings});
 }
 
 export async function listPlaylist(url,signal,pageToken=""){

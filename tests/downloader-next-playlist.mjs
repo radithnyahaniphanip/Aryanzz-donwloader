@@ -31,7 +31,7 @@ try{
     if(step===3)return json({ok:false,error:"Terlalu banyak permintaan"},429);
     throw new Error("Unexpected request");
   };
-  assert.deepEqual(await findPlaylists("Blender"),[{title:"Hasil",url:playlist}]);
+  assert.deepEqual([...(await findPlaylists("Blender",undefined,"youtube"))],[{title:"Hasil",url:playlist,platform:"youtube"}]);
   step=1;
   assert.deepEqual(await listPlaylist("https://m.youtube.com/playlist?list=PLabcdefghijk&tracking=1",null,"Next_12"),
     {items:[{title:"Video",url:watch}],nextPageToken:"Next_13"});
@@ -40,7 +40,7 @@ try{
   step=2;
   await assert.rejects(listPlaylist("https://open.spotify.com/playlist/"+spotifyId),/API Spotify/);
   step=3;const before=calls.length;
-  await assert.rejects(findPlaylists("Blender"),/Terlalu banyak/);
+  await assert.rejects(findPlaylists("Blender",undefined,"youtube"),/Terlalu banyak/);
   assert.equal(calls.length,before+1,"Rate limit must not trigger another request");
   console.log("PASS Next playlist: title fallback, URL guards, trusted tracks, page tokens, Spotify unavailable, rate limit.");
 }finally{globalThis.fetch=originalFetch;}

@@ -128,13 +128,14 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
   // Never use a URL on another host as a TikTok creator/post handoff.
   if(/(?:^|\.)tiktok\.com$/.test(url.hostname)&&!/(?:^|\.)tiktok\.com$/.test(new URL(source).hostname))source=href;
   if(detail.isLive||detail.isUpcoming)return {title:detail.title||"Siaran langsung",source,options:[],note:"Siaran aktif atau terjadwal bukan file unduhan. Gunakan arsip resmi jika terbit."};
-  if(tiktokPost(source)?.kind==="photo"){
+  if(tiktokPost(source)?.kind==="photo"||kind==="image"){
     const files=new URL("/api/image/extract",origin); files.searchParams.set("url",source);
     const result=await json(await fetcher(files,checked(signal,28000))).catch(error=>({error:error.message,code:error.detail?.code}));
     signal?.throwIfAborted();
     const options=capResults((Array.isArray(result.images)?result.images:[]).slice(0,12).map((x,i)=>candidate(x.ext==="jpeg"?"jpg":x.ext,route(x.downloadUrl,origin,"/api/social-image-file"),{label:"Foto "+(i+1)+" · periksa saat simpan"})));
-    const note=options.length?"Ini galeri foto, bukan MP4.":result.code==="CREATOR_DOWNLOAD_DISABLED"?"Kreator menonaktifkan penyimpanan foto.":(result.error?result.error+" ":"")+"Di TikTok, pilih Bagikan → Simpan foto jika opsi itu ada.";
-    return officialResult({...detail,title:detail.title||"TikTok Photo Mode"},source,options,note);
+    const isTikTokPhoto=tiktokPost(source)?.kind==="photo";
+    const note=options.length?"Foto diperiksa saat disimpan.":result.code==="CREATOR_DOWNLOAD_DISABLED"?"Kreator menonaktifkan penyimpanan foto.":(result.error?result.error+" ":"")+(isTikTokPhoto?"Di TikTok, pilih Bagikan → Simpan foto jika opsi itu ada.":"Foto asli belum tersedia untuk disimpan.");
+    return officialResult({...detail,title:detail.title||(isTikTokPhoto?"TikTok Photo Mode":"Hasil foto")},source,options,note);
   }
   async function verify(formats){
     const rows=[];
