@@ -93,6 +93,30 @@ assert.equal(contextualTaskText("Buat gambar gunung",previousCode),"Buat gambar 
 assert.equal(contextualTaskText("Lanjutkan",[]),"Lanjutkan");
 console.log("PASS current task inheritance and explicit topic change isolation");
 
+// Follow-up phrasing should inherit the active task even when users write naturally.
+const websiteHistory=[
+ {role:"assistant",content:"Website HTML/CSS/JS sebelumnya sudah dibuat."},
+ {role:"user",content:"Buat website toko buku dengan katalog dan keranjang."}
+];
+assert.match(contextualTaskText("ubah bagian tadi agar lebih rapi",websiteHistory),/Buat website toko buku/);
+assert.match(contextualTaskText("bisa tambahkan animasi ke website itu?",websiteHistory),/Buat website toko buku/);
+assert.match(contextualTaskText("kenapa hasilnya beda?",websiteHistory),/Buat website toko buku/);
+assert.match(contextualTaskText("lanjutkan progress yg sblmnya",websiteHistory),/Buat website toko buku/);
+assert.match(contextualTaskText("rapihin dulu",websiteHistory),/Buat website toko buku/);
+assert.match(contextualTaskText("yang gambar pertama",websiteHistory),/Buat website toko buku/);
+assert.equal(contextualTaskText("Sekarang jelaskan kesehatan mata",websiteHistory),"Sekarang jelaskan kesehatan mata",
+ "An explicit topic change must not inherit the previous website task.");
+assert.equal(contextualTaskText("Apa itu AI?",websiteHistory),"Apa itu AI?",
+ "A standalone definition question must remain a new topic.");
+assert.equal(contextualTaskText("buat gambar gunung",websiteHistory),"buat gambar gunung");
+assert.equal(contextualTaskText("lanjutkan",[]),"lanjutkan");
+assert.equal(contextualTaskText("ubah bagian tadi",[
+ {role:"user",content:"iya"},
+ {role:"user",content:"lanjutkan"}
+]),"ubah bagian tadi","Acknowledgements and unresolved follow-ups must not become false task anchors.");
+console.log("PASS natural-language conversational follow-ups, referential edits and explicit topic changes");
+
+
 for(const [q,level] of [["Matematika kelas 4 SD","primary"],["IPA SMP kelas 8","lower-secondary"],["Fisika kelas 12 SMA","upper-secondary"],["Teknik mesin SMK","vocational"],["Jurusan D3 teknik elektro","vocational"],["S1 teknik informatika","undergraduate"],["Tesis S2 farmasi","graduate"],["Disertasi S3","doctoral"],["SOP operator industri","professional"]]){assert.equal(learningLevel(q),level);assert.ok(learningDepthGuidance(q).length>100);}
 assert.equal(learningLevel("Vitamin D3"),"adaptive");
 console.log("PASS adaptive learning depth across academic and vocational levels");
