@@ -110,6 +110,20 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     private final Handler timerHandler = new Handler(Looper.getMainLooper());
     private final Handler statsHandler = new Handler(Looper.getMainLooper());
+    private final Runnable weeklySleepCheck = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            if (player.getPlayWhenReady() && player.getCurrentMediaItem() != null
+                    && VeloraWeeklySleep.due(now,p.getInt(VeloraWeeklySleep.MINUTE,-1),
+                            p.getInt(VeloraWeeklySleep.DAYS,0),p.getString(VeloraWeeklySleep.LAST,""))) {
+                p.edit().putString(VeloraWeeklySleep.LAST,VeloraWeeklySleep.dayKey(now)).apply();
+                finishSleepTimer();
+            }
+            timerHandler.postDelayed(this,15000L);
+        }
+    };
     private Runnable sleepTimerRunnable;
     private Runnable sleepFadeRunnable;
     private boolean sleepUntilCurrentTrackEnds;
@@ -281,6 +295,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         mediaSession = session.build();
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             liveWidgetService = this;
+            timerHandler.post(weeklySleepCheck);
             player.addListener(widgetListener);
             getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetPrefs);
             VeloraMusicWidget.refresh(this);
