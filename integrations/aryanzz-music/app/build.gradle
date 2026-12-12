@@ -52,6 +52,7 @@ android {
             applicationId "app.aryanzz.velora"
             manifestPlaceholders = [veloraQaLabel: veloraPreviewLirava ? "Velora Lirava Preview" : veloraPreviewPutar ? "Velora Preview Putar" : veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
         }
+        manifestPlaceholders.veloraWidgetEnabled = veloraPreviewLirava.toString()
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         buildConfigField "boolean", "VELORA_LIRAVA_PREVIEW", veloraPreviewLirava.toString()
         minSdk 24
