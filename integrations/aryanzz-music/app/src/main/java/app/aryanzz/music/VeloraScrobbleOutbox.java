@@ -7,7 +7,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.UUID;
 
-/** Optional local scrobble outbox. No data leaves the device. */
+/** Local scrobble outbox; events are removed only after explicit export/delete or acknowledged upload. */
 final class VeloraScrobbleOutbox {
     private static final String PREFS="velora_scrobble_private_v1";
     private static final String ENABLED="enabled",QUEUE="queue";
@@ -24,6 +24,21 @@ final class VeloraScrobbleOutbox {
     static int count(Context context){synchronized(LOCK){return read(prefs(context)).length();}}
     static void clear(Context context){synchronized(LOCK){prefs(context).edit().remove(QUEUE).apply();}}
     static String export(Context context){synchronized(LOCK){return read(prefs(context)).toString();}}
+    static JSONObject first(Context context){
+        synchronized(LOCK){return read(prefs(context)).optJSONObject(0);}
+    }
+    static boolean acknowledge(Context context,String id){
+        synchronized(LOCK){
+            SharedPreferences p=prefs(context);JSONArray previous=read(p),next=new JSONArray();boolean found=false;
+            for(int i=0;i<previous.length();i++){
+                JSONObject event=previous.optJSONObject(i);
+                if(event==null)continue;
+                if(id.equals(event.optString("id"))){found=true;continue;}
+                next.put(event);
+            }
+            return found&&p.edit().putString(QUEUE,next.toString()).commit();
+        }
+    }
     static boolean enqueue(Context context,MediaItem item,long startedAt,long durationMs){
         synchronized(LOCK){
             SharedPreferences p=prefs(context);
