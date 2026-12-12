@@ -56,10 +56,10 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 - Tool registry is server-owned; plans are bounded and validated against registered tools.
 - Only registered tools can run. Write/external actions require explicit approval before any step starts.
 - Dry-run, cancellation, timeout, sequential execution, progress events and sanitized failures are covered by tests.
-- One read-only `web.research` adapter is now registered by the server and connected to the existing Shiro chat route.
-- The adapter runs only for public-search intent or a pasted public URL; ordinary chat, private-looking prompts, explicit no-web requests, and Credits-only chat do not invoke it.
+- Two read-only tools are now registered by the server and connected to the existing Shiro chat route: `web.research` for public search/page reading and `data.inspect_csv` for deterministic statistics on an explicitly attached CSV.
+- Public research runs only for search intent or a pasted public URL; CSV analysis runs only when a CSV is attached and the prompt asks for analysis/statistics. Ordinary chat, private-looking prompts, explicit no-web requests, and Credits-only chat do not invoke public search.
 - The chat response returns a sanitized execution summary, and the UI shows the work trace. Source text and tool outputs are not placed in progress events.
-- Completed task/step metadata is stored in account- and conversation-scoped D1 tables, with owner-checked list/detail endpoints. Conversation or account deletion cascades to task history.
+- Completed task/step metadata is stored in account- and conversation-scoped D1 tables, with owner-checked list/detail endpoints. Conversation or account deletion cascades to task history. Only tool names, status, timestamps and safe event metadata are stored; file contents and page text are not copied into the task ledger.
 - This is still a synchronous, bounded first integration. There are no write/external adapters, resumable background jobs, repository writes, or always-on execution.
 
 ### Phase 2 — persistent task execution and broader chat integration (in progress)
