@@ -7,7 +7,7 @@ import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PR
 import {buildVisualRequest,needsImageReference} from "../src/ai-image-intent.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js"),css=read("public/ai-studio.css"),api=read("src/index.js");
-const wrangler=read("wrangler.toml"),mig=read("migrations/0009_ai_studio.sql");
+const wrangler=read("wrangler.toml"),mig=read("migrations/0009_ai_studio.sql"),agentMigration=read("migrations/0018_shiro_agent_tasks.sql");
 assert.match(wrangler,/\[ai\]\s*binding\s*=\s*"AI"/);
 assert.ok(wrangler.includes('binding = "AUTH_DB"'));
 assert.ok(html.includes('id="aiStudio"')&&html.includes('data-panel="aiStudio"'));
@@ -30,6 +30,18 @@ assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path=
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
 assert.ok(aiServer.includes('runShiroReadOnlyAgent({'),"Real public research must execute through the registered Agent Core adapter.");
+assert.ok(agentMigration.includes("ai_agent_tasks")&&agentMigration.includes("ai_agent_steps"),
+ "Agent task history must have separate account-owned task and step records.");
+assert.ok(agentMigration.includes("FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE")&&
+ agentMigration.includes("FOREIGN KEY(thread_id) REFERENCES ai_threads(id) ON DELETE CASCADE"),
+ "Agent history must be deleted with its account or conversation.");
+assert.ok(aiServer.includes('path==="/api/ai/agent/tasks"')&&aiServer.includes('path==="/api/ai/agent/task"'),
+ "Account-owned agent task list and detail endpoints must exist.");
+assert.ok(aiServer.includes("WHERE id=?1 AND user_id=?2 LIMIT 1"),
+ "Agent task detail must enforce account ownership in the database query.");
+assert.ok(aiServer.includes("JSON.stringify(taskEvents)"),
+ "Only the sanitized agent event trace, not page text or tool output, is stored in task history.");
+
 assert.ok(aiServer.includes("agent:agentSummary||undefined"),"Chat responses must expose only the safe Agent Core execution summary.");
 const agentAdapters=read("src/ai-agent-adapters.js");
 assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('risk:"read"'),
