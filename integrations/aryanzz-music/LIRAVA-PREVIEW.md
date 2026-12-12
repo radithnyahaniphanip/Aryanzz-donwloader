@@ -39,3 +39,7 @@ The Lirava preview uses LyricsPlus (four mirrors), BetterLyrics and LRCLIB concu
 ## Auralys public streaming compatibility
 
 Lirava now also accepts Audius records explicitly marked publicly streamable by the provider, even without a reusable Creative Commons license or verified uploader badge. These are stream-only, not downloadable, and excluded from the open-license filter. Gated, private, unlisted, restricted API-key, cover and non-streamable records remain excluded. The official Audius streaming route is probed before displaying results. No commercial catalogue entitlement or exact availability of a particular song is implied. Lyrics validation is applied in the Lirava parser, not the legacy adapter.
+
+## Catalogue-assisted search
+
+The existing Auralys Apple catalogue adapter supplies separate reference-only results for ordinary Lirava searches. Reference entries are never enqueued. The highest-ranked reference can refine the public Audius query; title, full artist credit and duration within 12 seconds must match before a candidate goes through the existing authorized audio gate and URL probe. A reference can also launch a more specific search at the user's request. No Apple preview audio is used. The Tabola Bale regression fixture uses synthetic artist/duration values and does not prove availability of the real recording.

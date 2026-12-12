@@ -183,6 +183,7 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
+    private final List<MusicTrack> liravaCatalogueReferences = new ArrayList<>();
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
@@ -967,6 +968,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void cancelSearchTasks() {
         searchGeneration++;
+        liravaCatalogueReferences.clear();
         for (Future<?> task : searchTasks) {
             if (task != null) task.cancel(true);
         }
@@ -1839,6 +1841,33 @@ public final class MainActivity extends ComponentActivity {
                     : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
             addTrackRows(view, displayResults, displayResults.size());
         }
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !singleSource && !openCatalogOnly && !serviceLink
+                && !"local".equals(searchScope) && !liravaCatalogueReferences.isEmpty()) {
+            List<MusicTrack> references = new ArrayList<>();
+            for (MusicTrack reference : liravaCatalogueReferences) {
+                boolean alreadyPlayable = false;
+                for (MusicTrack audio : displayResults) {
+                    if (VeloraCatalogueMatch.sameRecordingMetadata(reference, audio)) { alreadyPlayable = true; break; }
+                }
+                if (!alreadyPlayable) references.add(reference);
+            }
+            if (!references.isEmpty()) {
+                addSection(view, "Katalog lagu", "", null);
+                view.addView(text("Judul ditemukan di katalog. Stream penuh belum terverifikasi.", 11, MUTED, false));
+                for (MusicTrack reference : references) {
+                    addProfileAction(view, "♪", reference.title, reference.artist + " · Katalog Apple Music", () -> {
+                        if (searchLoading) { toast("Pemeriksaan sumber audio masih berjalan."); return; }
+                        String exactQuery = reference.title + " - " + reference.artist;
+                        if (MusicSearchRelevance.normalize(searchQuery).equals(MusicSearchRelevance.normalize(exactQuery))) {
+                            toast("Belum ada stream penuh yang cocok. Sumber katalog tidak menyediakan audio penuh untuk Velora.");
+                            return;
+                        }
+                        searchQuery = exactQuery;
+                        searchAllSources(exactQuery);
+                    });
+                }
+            }
+        }
         if (compactSearch && !searchLoading
                 && veloraCatalogContinuation.available(searchGeneration, searchQuery, query.getText().toString(), searchScope)) {
             TextView more = pill("Muat lebih banyak", PANEL, accentColor);
@@ -1868,6 +1897,10 @@ public final class MainActivity extends ComponentActivity {
                         && VeloraServiceLink.looksLikeLink(searchQuery) && !veloraServiceLinkStatus.isEmpty()) {
                     message = veloraServiceLinkStatus;
                 }
+            }
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW && !liravaCatalogueReferences.isEmpty() && !searchLoading
+                    && !singleSource && !openCatalogOnly && !serviceLink && !"local".equals(searchScope)) {
+                message = "Lagu ditemukan di katalog, tetapi belum ada stream penuh yang cocok dan dapat diputar.";
             }
             view.addView(emptyCard(message));
         }
@@ -5233,8 +5266,11 @@ public final class MainActivity extends ComponentActivity {
                                              boolean discoveryMode, VeloraOpenRecording exact,
                                              VeloraIncompetech exactCreator, int[] completed) {
         final boolean jamendoConfigured = JamendoSource.isConfigured();
+        final boolean referenceSearch = BuildConfig.VELORA_LIRAVA_PREVIEW && !discoveryMode
+                && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
         final int expected = 6 + (jamendoConfigured ? 1 : 0)
-                + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0);
+                + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
+        if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
@@ -5262,6 +5298,54 @@ public final class MainActivity extends ComponentActivity {
                 () -> MusicCatalogRepository.searchJamendo(providerQuery));
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);
         if (exactCreator != null) submitVeloraPlayableSource(requestId, query, false, completed, expected, exactCreator::load);
+    }
+
+    private void submitLiravaCatalogueSearch(int requestId, String query, int[] completed, int expected) {
+        searchTasks.add(searchIo.submit(() -> {
+            List<MusicTrack> matches = new ArrayList<>();
+            List<MusicTrack> resolved = new ArrayList<>();
+            boolean failed = false;
+            try {
+                VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(query);
+                for (MusicTrack candidate : MusicCatalogRepository.searchAppleCatalog(query)) {
+                    if (candidate != null && VeloraSearchEdition.score(edition, query, candidate.title, candidate.artist) >= 0)
+                        matches.add(candidate);
+                }
+                matches.sort((left, right) -> Integer.compare(
+                        VeloraSearchEdition.score(edition, query, right.title, right.artist),
+                        VeloraSearchEdition.score(edition, query, left.title, left.artist)));
+                if (matches.size() > 12) matches.subList(12, matches.size()).clear();
+                if (Thread.currentThread().isInterrupted()) return;
+                main.post(() -> {
+                    if (activityDestroyed || requestId != searchGeneration) return;
+                    liravaCatalogueReferences.clear();
+                    liravaCatalogueReferences.addAll(matches);
+                    if ("search".equals(page)) {
+                        if (shouldDeferVeloraSearchRender()) veloraSearchRenderDeferred = true;
+                        else refreshCurrentPagePreservingScroll();
+                    }
+                });
+                // Use the catalogue credit to refine the official Audius query.
+                // Never enqueue a different artist, edition or short preview.
+                if (!matches.isEmpty()) {
+                    MusicTrack reference = matches.get(0);
+                    String refined = (reference.title + " " + reference.artist).trim();
+                    if (!MusicSearchRelevance.normalize(refined).equals(MusicSearchRelevance.normalize(query))) {
+                        for (MusicTrack candidate : MusicCatalogRepository.searchAudius(refined)) {
+                            if (VeloraCatalogueMatch.sameRecordingMetadata(reference, candidate)) resolved.add(candidate);
+                        }
+                    }
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                return;
+            } catch (Exception unavailable) {
+                failed = true;
+                Log.w(TAG, "Lirava reference catalogue unavailable", unavailable);
+            }
+            if (!Thread.currentThread().isInterrupted())
+                publishSearchResults(requestId, query, false, resolved, completed, failed, expected);
+        }));
     }
 
     private void loadVeloraCatalogContinuation(String editedQuery) {
