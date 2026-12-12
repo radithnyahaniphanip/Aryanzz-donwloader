@@ -157,7 +157,7 @@ const videoCostNow=()=>Math.ceil((videoPriceMap[videoEffortNow()]||20)*videoRequ
 let selectedThreadIds=new Set(),selectAllHistory=false,threadRows=[];
 let localVisualOnly=true;
 let threadId=null,busy=false,lastAnswer="",credits=0,lastImage="",preferencesLoaded=false,videoEnabled=false,voiceEnabled=false,musicEnabled=false,viewVersion=0,openingThread=false;
-let longVideoRecovery=null;
+let longVideoRecovery=null,resumeLongVideoNext=false;
 let membership={active:false,tier:null},catalog={models:[],efforts:[],costs:[]},moderation={warnings:0,blocked:false,disabledUntil:0},profileModeration={strikeCount:0,maxStrikes:6,muted:false,banned:false,blocked:false,mutedUntil:0};
 let walletLoading=false,walletRefreshPending=false;
 const COST={chat:1,image:5};
@@ -1165,6 +1165,7 @@ async function deleteSelectedThreads(){
 
 async function openThread(id){
  if(busy&&mode.value!=="chat")return;
+ resumeLongVideoNext=false;
  const requestedView=++viewVersion;openingThread=true;
  window.ARYANZZShiroMotionBridge?.resetDraft();
  try{
@@ -1185,6 +1186,7 @@ async function openThread(id){
 }
 function newChat(){
  if(busy&&mode.value!=="chat")return;
+ resumeLongVideoNext=false;
  viewVersion++;openingThread=false;window.ARYANZZShiroMotionBridge?.resetDraft();
  window.ARYANZZFileWorkspace?.clear();
  threadId=null;rememberThread(null);followReply=true;lastAnswer="";lastImage="";prompt.value="";showEmpty();toggleHistory(false);
@@ -1224,6 +1226,7 @@ function createMediaProgress(kind){
    retry.addEventListener("click",()=>{
     if(busy){note("Shiro masih memproses permintaan sebelumnya.",true);return;}
     if(!prompt.value.trim()){note("Prompt video tidak ditemukan. Masukkan kembali instruksi videonya.",true);prompt.focus();return;}
+    resumeLongVideoNext=true;
     note("Mencoba lagi. Klip video yang sudah selesai akan dipakai kembali agar tidak dibuat dan ditagih ulang.");
     void send(true);
    });
@@ -1263,8 +1266,9 @@ function videoContinuityPrompt(text,index,total){
 }
 async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
  const duration=videoRequestedDuration(text),count=Math.ceil(duration/15),styledText=videoStylePrompt(text);
- const canResume=!!longVideoRecovery&&longVideoRecovery.text===text&&longVideoRecovery.duration===duration&&
+ const canResume=resumeLongVideoNext&&!!longVideoRecovery&&longVideoRecovery.text===text&&longVideoRecovery.duration===duration&&
   longVideoRecovery.ratio===ratio&&(longVideoRecovery.initialThreadId===requestedThread||longVideoRecovery.threadId===requestedThread);
+ resumeLongVideoNext=false;
  let targetThread=canResume?longVideoRecovery.threadId:requestedThread;
  const clips=canResume?longVideoRecovery.clips.slice():[];
  if(!canResume)longVideoRecovery={text,duration,ratio,initialThreadId:requestedThread,threadId:requestedThread,clips:[]};
