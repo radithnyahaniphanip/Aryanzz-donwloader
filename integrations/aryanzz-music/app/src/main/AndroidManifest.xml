@@ -38,6 +38,10 @@
             android:exported="false"
             android:label="Podcast" />
 
+        <activity android:name=".VeloraOfficialPlayerActivity"
+            android:exported="false" android:enabled="${veloraWidgetEnabled}"
+            android:label="Velora · Pemutar resmi" />
+
         <service
             android:name=".MusicPlaybackService"
             android:exported="true"
