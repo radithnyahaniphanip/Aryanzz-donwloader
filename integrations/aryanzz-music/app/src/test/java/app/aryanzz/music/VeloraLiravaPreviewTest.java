@@ -132,4 +132,26 @@ public class VeloraLiravaPreviewTest {
         assertEquals(45000L,PodcastStore.resumablePosition(45000,0));
         assertEquals(0L,PodcastStore.resumablePosition(Long.MAX_VALUE,0));
     }
+    @Test public void musicAlarmSelectsNextDayAndDoesNotRepeatCurrentMinute() {
+        java.util.Calendar now=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        now.clear();now.set(2026,11,14,6,59,0);
+        int monday=1<<(java.util.Calendar.MONDAY-1);
+        java.util.Calendar expected=(java.util.Calendar)now.clone();expected.set(java.util.Calendar.MINUTE,0);expected.set(java.util.Calendar.HOUR_OF_DAY,7);
+        assertEquals(expected.getTimeInMillis(),VeloraMusicAlarm.next(now,420,monday));
+        now.setTimeInMillis(expected.getTimeInMillis());
+        expected.add(java.util.Calendar.DAY_OF_YEAR,7);
+        assertEquals(expected.getTimeInMillis(),VeloraMusicAlarm.next(now,420,monday));
+        assertEquals(0L,VeloraMusicAlarm.next(now,1440,monday));
+        assertEquals(0L,VeloraMusicAlarm.next(now,420,0));
+        assertEquals(0L,VeloraMusicAlarm.next(now,420,128));
+    }
+
+    @Test public void autoEqCatalogOnlyAcceptsRepositoryResultPaths() {
+        assertTrue(VeloraAutoEqCatalog.validPath("results/measurement/Headphone X GraphicEQ.txt"));
+        assertFalse(VeloraAutoEqCatalog.validPath("README.md"));
+        assertFalse(VeloraAutoEqCatalog.validPath("results/../private"));
+        assertFalse(VeloraAutoEqCatalog.validPath("results//file"));
+        assertFalse(VeloraAutoEqCatalog.validPath("results/./file"));
+        assertEquals("headphone x",VeloraAutoEqCatalog.normalize(" Headphone  X "));
+    }
 }
