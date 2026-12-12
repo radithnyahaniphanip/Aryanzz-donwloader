@@ -514,7 +514,11 @@ public final class LyricsSource {
                 }
                 if (!track.album.trim().isEmpty()) address.appendQueryParameter("album", track.album);
                 String body = fetchLiravaLyricsBody(address.build().toString());
-                if (body == null) return null;
+                return parseLiravaMirror(track, body);
+    }
+
+    static LyricsResult parseLiravaMirror(MusicTrack track, String body) throws Exception {
+                if (track == null || body == null || body.length() > MAX_EXTERNAL_LYRICS_BYTES) return null;
                 JSONObject root = new JSONObject(body);
                 JSONObject metadata = root.optJSONObject("metadata");
                 if (metadata != null) {
@@ -537,8 +541,9 @@ public final class LyricsSource {
                         JSONObject item = lyrics.optJSONObject(i);
                         if (item == null) continue;
                         long start = item.optLong("time", -1L);
-                        if (start < 0L) continue;
-                        long duration = Math.max(0L, item.optLong("duration", 0L));
+                        long maxTime = track.durationMs > 0L ? Math.min(86400000L, track.durationMs) + 12000L : 86400000L;
+                        if (start < 0L || start > maxTime) continue;
+                        long duration = Math.min(maxTime-start, Math.max(0L, item.optLong("duration", 0L)));
                         JSONArray syllabus = item.optJSONArray("syllabus");
                         List<TimedWord> words = new ArrayList<>();
                         if (syllabus != null) {
@@ -547,8 +552,8 @@ public final class LyricsSource {
                                 if (word == null) continue;
                                 String wordText = word.optString("text", "");
                                 long wordStart = word.optLong("time", -1L);
-                                long wordDuration = Math.max(0L, word.optLong("duration", 0L));
-                                if (!wordText.trim().isEmpty() && wordStart >= 0L) {
+                                long wordDuration = Math.min(maxTime, Math.max(0L, word.optLong("duration", 0L)));
+                                if (!wordText.trim().isEmpty() && wordStart >= 0L && wordStart <= maxTime && wordDuration <= maxTime-wordStart) {
                                     words.add(new TimedWord(wordStart,
                                             wordDuration > 0L ? wordStart + wordDuration : -1L,
                                             wordText));
