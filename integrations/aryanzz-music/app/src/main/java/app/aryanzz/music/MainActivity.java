@@ -187,6 +187,8 @@ public final class MainActivity extends ComponentActivity {
     private final List<MusicTrack> djMixes = new ArrayList<>();
     private final List<MusicTrack> recommendations = new ArrayList<>();
     private final List<MusicTrack> searchResults = new ArrayList<>();
+    private final List<MusicTrack> veloraOfficialResults = new ArrayList<>();
+    private String veloraOfficialNextPage = "";
     private final List<MusicTrack> collectionTracks = new ArrayList<>();
     private final List<MusicCollection> collectionResults = new ArrayList<>();
     private final List<MusicTrack> history = new ArrayList<>();
@@ -1735,6 +1737,8 @@ public final class MainActivity extends ComponentActivity {
                     clearVeloraOnlineBrowse();
                 }
                 searchResults.clear();
+        veloraOfficialResults.clear();
+        veloraOfficialNextPage = "";
                 collectionResults.clear();
                 selectedCollectionTitle = "";
                 collectionTracks.clear();
@@ -1841,12 +1845,14 @@ public final class MainActivity extends ComponentActivity {
             view.addView(onlineHeading);
             view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
         }
+        boolean hasOfficialResults = BuildConfig.VELORA_LIRAVA_PREVIEW && !serviceLink && !veloraOfficialResults.isEmpty();
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             List<MusicTrack> unified = new ArrayList<>(localMatches);
             unified.addAll(displayResults);
-            if (!unified.isEmpty()) {
+            if (!unified.isEmpty() || hasOfficialResults) {
                 addSection(view, "Hasil pencarian", "", null);
                 addTrackRows(view, unified, unified.size());
+                if (hasOfficialResults) addVeloraOfficialRows(view);
             }
         } else {
             if (!localMatches.isEmpty()) {
@@ -1866,10 +1872,10 @@ public final class MainActivity extends ComponentActivity {
             more.setOnClickListener(v -> loadVeloraCatalogContinuation(query.getText().toString()));
             view.addView(more, new LinearLayout.LayoutParams(-1, dp(46)));
         }
-        if (localMatches.isEmpty() && displayResults.isEmpty() && compactSearch && searchLoading
+        if (localMatches.isEmpty() && displayResults.isEmpty() && !hasOfficialResults && compactSearch && searchLoading
                 && !"local".equals(searchScope)) {
             addVeloraSearchProgress(view, query, searchGeneration);
-        } else if (localMatches.isEmpty() && displayResults.isEmpty()) {
+        } else if (localMatches.isEmpty() && displayResults.isEmpty() && !hasOfficialResults) {
             String message = "local".equals(searchScope)
                     ? "Tidak ada lagu tersimpan yang cocok."
                     : searchLoading ? "Mencari audio yang dapat diputar langsung…"
@@ -1896,6 +1902,38 @@ public final class MainActivity extends ComponentActivity {
             view.addView(emptyCard(message));
         }
         return view;
+    }
+
+    private void addVeloraOfficialRows(LinearLayout target) {
+        for (MusicTrack track : veloraOfficialResults) {
+            LinearLayout item = row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(9),dp(8),dp(7),dp(8));
+            item.setBackground(outlined(PANEL,LINE,15));
+            ImageView art = coverView(50);
+            if (!track.artworkUrl.isEmpty()) loadArtwork(art,track.artworkUrl);
+            item.addView(art);
+            LinearLayout meta = column();
+            meta.setPadding(dp(10),0,dp(4),0);
+            TextView title = text(track.title,12,TEXT,true);
+            title.setMaxLines(2);
+            meta.addView(title);
+            TextView source = text(track.artist+" · "+formatDuration(track.durationMs),10,MUTED,false);
+            source.setMaxLines(1);
+            meta.addView(source);
+            meta.addView(text("YouTube · Video resmi",10,accentColor,false));
+            item.addView(meta,new LinearLayout.LayoutParams(0,-2,1));
+            TextView playVideo = text("▶",20,accentColor,true);
+            playVideo.setContentDescription("Putar video resmi di Velora");
+            item.addView(playVideo);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,-2);
+            params.setMargins(0,0,0,dp(7));
+            target.addView(item,params);
+            item.setOnClickListener(v -> {
+                if(controller != null) controller.pause();
+                startActivity(new Intent(this,VeloraOfficialPlayerActivity.class).putExtra("video_id",track.id));
+            });
+        }
     }
 
     private void addVeloraOnlineBrowse(LinearLayout target) {
@@ -5274,6 +5312,8 @@ public final class MainActivity extends ComponentActivity {
         selectedCollectionTitle = "";
         collectionTracks.clear();
         searchResults.clear();
+        veloraOfficialResults.clear();
+        veloraOfficialNextPage = "";
         collectionResults.clear();
         searchResultsAutoScrolled = false;
         searchLoading = true;
@@ -5441,7 +5481,8 @@ public final class MainActivity extends ComponentActivity {
                 ? VeloraSearchEdition.discoveryVariants(query) : Collections.emptyList();
         final int expected = 6 + (jamendoConfigured ? 1 : 0)
                 + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0)
-                + discoveryVariants.size();
+                + discoveryVariants.size() + (BuildConfig.VELORA_LIRAVA_PREVIEW ? 1 : 0);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) submitVeloraOfficialSearch(requestId, query, "", completed, expected);
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
@@ -5540,8 +5581,36 @@ public final class MainActivity extends ComponentActivity {
         searchLoading = true;
         veloraSearchStartedAtMs = android.os.SystemClock.elapsedRealtime();
         refreshCurrentPagePreservingScroll();
+        final String officialToken = veloraOfficialNextPage;
+        final boolean officialPage = BuildConfig.VELORA_LIRAVA_PREVIEW && !officialToken.isEmpty();
+        final int expected = loaders.size() + (officialPage ? 1 : 0);
+        if (officialPage) submitVeloraOfficialSearch(requestId,query,officialToken,completed,expected);
         for (Callable<List<MusicTrack>> loader : loaders)
-            submitVeloraPlayableSource(requestId, query, searchDiscoveryMode, completed, loaders.size(), loader);
+            submitVeloraPlayableSource(requestId, query, searchDiscoveryMode, completed, expected, loader);
+    }
+
+    private void submitVeloraOfficialSearch(int requestId, String query, String token, int[] completed, int expected) {
+        searchTasks.add(searchIo.submit(() -> {
+            try {
+                VeloraOfficialMusicSource.Page result = VeloraOfficialMusicSource.search(query,token);
+                if (Thread.currentThread().isInterrupted()) return;
+                main.post(() -> {
+                    if (activityDestroyed || requestId != searchGeneration) return;
+                    veloraOfficialNextPage = result.next.equals(token) ? "" : result.next;
+                    Set<String> seen = new HashSet<>();
+                    for (MusicTrack track : veloraOfficialResults) seen.add(track.key());
+                    for (MusicTrack track : result.tracks)
+                        if (seen.add(track.key())) veloraOfficialResults.add(track);
+                });
+            } catch (InterruptedException cancelled) {
+                Thread.currentThread().interrupt();return;
+            } catch (Exception unavailable) {
+                Log.w(TAG,"Official music provider unavailable",unavailable);
+            }
+            // Use the common search-completion contract, but never place official video in Media3.
+            if (!Thread.currentThread().isInterrupted())
+                publishSearchResults(requestId,query,false,new ArrayList<>(),completed,false,expected);
+        }));
     }
 
     private void submitVeloraPlayableSource(int requestId, String query, boolean discoveryMode, int[] completed,
