@@ -19,7 +19,7 @@ function safeSourcePage(page,index){
   "\nContent:\n"+page.text.slice(0,2500)+"\nEND WEB PAGE\n";
 }
 function publicEvent(event){
- const allowed=["type","planId","stepId","tool","index","total","completed","failed"];
+ const allowed=["type","planId","stepId","tool","index","total","completed","failed","code","at"];
  const result={};
  for(const key of allowed)if(event&&Object.hasOwn(event,key))result[key]=event[key];
  return result;
@@ -91,7 +91,7 @@ export async function runShiroReadOnlyAgent({
  const events=[];
  let result;
  try{
-  result=await runAgentPlan(plan,registry,{onEvent:event=>events.push(publicEvent(event))});
+  result=await runAgentPlan(plan,registry,{onEvent:event=>events.push(publicEvent({...event,at:Date.now()}))});
  }catch(error){
   console.warn("[ARYANZZ_AGENT] research_failed",String(error?.code||"AGENT_RESEARCH_FAILED").slice(0,48));
   return {
@@ -113,12 +113,19 @@ export async function runShiroReadOnlyAgent({
   lookup,website,research:output.research||null,
   researchedPages:String(output.researchedPages||""),
   agent:{
-   id:plan.id,status:result.status,outcome,totalSteps:plan.steps.length,
+   id:plan.id,goal:plan.goal,status:result.status,outcome,totalSteps:plan.steps.length,
    completedSteps:result.completed?.length||0,
-   steps:plan.steps.map(step=>({
-    id:step.id,tool:step.tool,
-    status:completedIds.has(step.id)?"completed":failedIds.has(step.id)?"failed":"pending"
-   })),
+   steps:plan.steps.map(step=>{
+    const started=events.find(event=>event.type==="step_started"&&event.stepId===step.id);
+    const completed=events.find(event=>event.type==="step_completed"&&event.stepId===step.id);
+    const failed=events.find(event=>event.type==="step_failed"&&event.stepId===step.id);
+    return {
+     id:step.id,tool:step.tool,risk:"read",
+     status:completedIds.has(step.id)?"completed":failedIds.has(step.id)?"failed":"pending",
+     startedAt:started?.at||null,completedAt:completed?.at||failed?.at||null,
+     failureCode:failed?.code||null
+    };
+   }),
    events
   }
  };
