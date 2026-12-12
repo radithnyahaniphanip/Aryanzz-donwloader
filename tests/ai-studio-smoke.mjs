@@ -289,7 +289,7 @@ await assert.rejects(runLiveChat({AI:{run:async()=>new ReadableStream({start(){}
 const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\n\ndata: [DONE]\n\n'));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
 assert.equal(doneStream.text,"Halo!");
 let streamedInput;
-await runLiveChat({AI:{run:async(_engine,input)=>{streamedInput=input;return new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Batas."}}]}\\n\\ndata: [DONE]\\n\\n'));}});}}},"primary",{messages:[],max_completion_tokens:12000},()=>{},{timeoutMs:100});
+await runLiveChat({AI:{run:async(_engine,input)=>{streamedInput=input;return new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Batas."}}]}\n\ndata: [DONE]\n\n'));}});}}},"primary",{messages:[],max_completion_tokens:12000},()=>{},{timeoutMs:100});
 assert.equal(streamedInput.max_completion_tokens,6000,"Streaming output must share the 6000-token ceiling");
 console.log("PASS greeting bypass, inference deadlines, terminal stream event and 6000-token streaming ceiling");
 
