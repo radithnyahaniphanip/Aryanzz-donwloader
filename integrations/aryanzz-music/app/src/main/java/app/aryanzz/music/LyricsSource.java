@@ -424,13 +424,9 @@ public final class LyricsSource {
                 if (body == null) continue;
                 JSONObject root = new JSONObject(body);
                 JSONObject metadata = root.optJSONObject("metadata");
-                if (metadata == null && root.optJSONObject("data") != null) metadata = root.optJSONObject("data").optJSONObject("metadata");
                 if (metadata != null) {
                     String returnedTitle = metadata.optString("title", "");
                     String returnedArtist = metadata.optString("artist", "");
-                    double durationSeconds = metadata.optDouble("duration", 0);
-                    if (track.durationMs > 0 && durationSeconds > 0 && durationSeconds < 86400
-                            && Math.abs(track.durationMs - durationSeconds * 1000) > 12000) return null;
                     if ((!returnedTitle.isEmpty()
                             && !normalizeLyricsMetadata(returnedTitle).equals(normalizeLyricsMetadata(track.title)))
                             || (!returnedArtist.isEmpty()
@@ -525,9 +521,13 @@ public final class LyricsSource {
                 if (track == null || body == null || body.length() > MAX_EXTERNAL_LYRICS_BYTES) return null;
                 JSONObject root = new JSONObject(body);
                 JSONObject metadata = root.optJSONObject("metadata");
+                if (metadata == null && root.optJSONObject("data") != null) metadata = root.optJSONObject("data").optJSONObject("metadata");
                 if (metadata != null) {
                     String returnedTitle = metadata.optString("title", "");
                     String returnedArtist = metadata.optString("artist", "");
+                    double durationSeconds = metadata.optDouble("duration", 0);
+                    if (track.durationMs > 0 && durationSeconds > 0 && durationSeconds < 86400
+                            && Math.abs(track.durationMs - durationSeconds * 1000) > 12000) return null;
                     if ((!returnedTitle.isEmpty()
                             && !normalizeLyricsMetadata(returnedTitle).equals(normalizeLyricsMetadata(track.title)))
                             || (!returnedArtist.isEmpty()

@@ -37,6 +37,26 @@ public final class VeloraAudiusSourceTest {
         assertNull(AudiusSource.parseVeloraTrack(recording().put("user",
                 new JSONObject().put("name", "Unverified uploader"))));
     }
+    @Test public void publicStreamingDoesNotRequireReusableLicenseButNeverAllowsDownload() throws Exception {
+        JSONObject item = recording().put("license","All rights reserved")
+                .put("user",new JSONObject().put("name","Public artist").put("is_verified",false));
+        assertNull(AudiusSource.parseVeloraTrack(item));
+        MusicTrack stream = AudiusSource.parsePublicStream(item);
+        assertNotNull(stream);
+        assertTrue(AudiusSource.isPublicStream(stream));
+        assertFalse(stream.downloadable);
+        assertTrue(stream.licenseUrl.isEmpty());
+        assertEquals("Public artist",stream.artist);
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_stream_gated",true)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_streamable",false)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_private",true)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("is_unlisted",true)));
+        assertNull(AudiusSource.parsePublicStream(recording().put("allowed_api_keys",new JSONArray().put("fixture"))));
+        assertNull(AudiusSource.parsePublicStream(recording().put("stream_conditions",new JSONObject().put("gated",true))));
+        JSONObject missingFlag = recording(); missingFlag.remove("is_streamable");
+        assertNull(AudiusSource.parsePublicStream(missingFlag));
+    }
+
     private static JSONObject reviewedCreatorRecording() throws Exception {
         return new JSONObject().put("id", "4gd4y").put("title", "Our Feet Will Have Wings")
                 .put("permalink", "/pamelayuen/our-feet-will-have-wings")

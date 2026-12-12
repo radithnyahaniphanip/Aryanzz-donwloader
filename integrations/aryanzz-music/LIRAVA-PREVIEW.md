@@ -35,3 +35,7 @@ Desktop application and Link Sync, USB DAC routing, full Compose redesign, full 
 ## Playback and online lyrics consolidation
 
 The Lirava preview uses LyricsPlus (four mirrors), BetterLyrics and LRCLIB concurrently with a 17-second overall provider deadline and a 20-second UI deadline. Word-timed results outrank line-timed and plain text. Old online manual/AI/legacy-catalogue overrides are bypassed; local LRC/TXT and embedded user files remain available and are not deleted. PCM audio capture is excluded from the preview sink. Other variants retain their existing behavior. Authorized search candidates are ranked before URL probing; transient streaming failures retry the same resource with bounded backoff, terminal HTTP errors stop. No silent alternate-recording substitution, no authorization bypass. Device/live-provider validation remains required.
+
+## Auralys public streaming compatibility
+
+Lirava now also accepts Audius records explicitly marked publicly streamable by the provider, even without a reusable Creative Commons license or verified uploader badge. These are stream-only, not downloadable, and excluded from the open-license filter. Gated, private, unlisted, restricted API-key, cover and non-streamable records remain excluded. The official Audius streaming route is probed before displaying results. No commercial catalogue entitlement or exact availability of a particular song is implied. Lyrics validation is applied in the Lirava parser, not the legacy adapter.

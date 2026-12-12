@@ -1813,7 +1813,7 @@ public final class MainActivity extends ComponentActivity {
                         && (serviceLink || VeloraSearchEdition.permitsDisplay(edition, searchQuery, track.title, track.artist)))
                         && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
-                        && !track.license.isEmpty()) || VeloraIncompetech.match(track) != null)
+                        && !track.license.isEmpty() && !AudiusSource.isPublicStream(track)) || VeloraIncompetech.match(track) != null)
                         && displayedKeys.add(track.key())) displayResults.add(track);
             }
         }
@@ -4582,6 +4582,7 @@ public final class MainActivity extends ComponentActivity {
                     || (exactCredit != null && exactCredit.matches(track))))
                     || (BuildConfig.VELORA_STANDALONE && "browse".equals(page)
                     && "added".equals(veloraDiscoveryPanel)));
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW && AudiusSource.isPublicStream(track)) showOpenAttribution = true;
             if (showOpenAttribution) details += (details.isEmpty() ? "" : "\n")
                     + track.provider + " · " + track.license;
             if (!compactResult && isDiscoveryMetadataTrack(track)) {
@@ -4618,6 +4619,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private String veloraSearchArtist(MusicTrack track) {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && "audius".equals(track.source)) {
+            return VeloraByline.trustedArtist(track.artist, "local", track.provider, track.title, track.license);
+        }
         return VeloraByline.trustedArtist(track.artist, track.source, track.provider, track.title, track.license);
     }
 
@@ -4669,6 +4673,9 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private boolean isVeloraAuthorizedSearchAudio(MusicTrack track) {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && AudiusSource.isPublicStream(track)) {
+            return !"open".equals(searchScope) && isNativePlayableTrack(track);
+        }
         if (VeloraIncompetech.SOURCE.equals(track == null ? "" : track.source)) {
             return VeloraIncompetech.match(track) != null;
         }
@@ -4714,7 +4721,8 @@ public final class MainActivity extends ComponentActivity {
             return BuildConfig.VELORA_STANDALONE && VeloraIncompetech.match(track) != null;
         }
         if (BuildConfig.VELORA_STANDALONE && "audius".equals(source)
-                && OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()) return false;
+                && OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty()
+                && !(BuildConfig.VELORA_LIRAVA_PREVIEW && AudiusSource.isPublicStream(track))) return false;
         boolean supportedSource = "local".equals(source) || "offline".equals(source)
                 || "url".equals(source) || "audius".equals(source) || "funkwhale".equals(source)
                 || "jamendo".equals(source) || "ccmixter".equals(source)
