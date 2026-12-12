@@ -96,6 +96,25 @@ public final class VeloraTransitionInstrumentation extends Instrumentation {
                 &&primary.getCurrentPosition()>300&&field.get(transition)==null),8000,"normal next item");
             long elapsed=SystemClock.elapsedRealtime()-start;
             report.putString("stream","PASS native local crossfade: concurrent decoder playback, queue handoff, volume restoration, pause and manual-next cancellation; normal next track advanced in "+elapsed+" ms (playhead, not PCM gap measurement).\n");
+            // Fresh player and an observational PCM processor: verify the two source WAVs
+            // arrive at the audio sink in exact order, without inserted or discarded PCM.
+            ui(()->{transition.close();transition=null;primary.release();primary=null;return null;});
+            PcmBoundaryProbe probe=new PcmBoundaryProbe();
+            ui(()->{
+                androidx.media3.exoplayer.DefaultRenderersFactory renderers=new androidx.media3.exoplayer.DefaultRenderersFactory(context){
+                    @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context c,boolean floatOutput,boolean playbackParams){
+                        return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
+                            .setEnableFloatOutput(false)
+                            .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{probe}).build();
+                    }
+                };
+                primary=new ExoPlayer.Builder(context,renderers).build();
+                primary.setMediaItems(Arrays.asList(a,b));primary.prepare();primary.play();return null;
+            });
+            await(()->ui(()->primary.getPlaybackState()==Player.STATE_ENDED),30000,"PCM boundary playback completes");
+            if(probe.samples!=256000L||probe.mismatches!=0L||probe.badFormat)
+                throw new AssertionError("PCM boundary mismatch: samples="+probe.samples+", differences="+probe.mismatches+", format="+probe.badFormat);
+            report.putString("stream",report.getString("stream")+"PASS exact decoded PCM sequence: 256000 samples, zero inserted/dropped/changed samples at source boundary; hardware timing not measured.\n");
             result=Activity.RESULT_OK;
         }catch(Throwable error){report.putString("stream","FAIL native transition: "+android.util.Log.getStackTraceString(error));}
         finally{
@@ -103,6 +122,41 @@ public final class VeloraTransitionInstrumentation extends Instrumentation {
             if(prefs!=null)prefs.edit().clear().apply();
             finish(result,report);
         }
+    }
+    @androidx.media3.common.util.UnstableApi
+    private static final class PcmBoundaryProbe implements androidx.media3.common.audio.AudioProcessor{
+        private AudioFormat pending=AudioFormat.NOT_SET;
+        private java.nio.ByteBuffer output=EMPTY_BUFFER;
+        private boolean ended;
+        volatile long samples,mismatches;
+        volatile boolean badFormat;
+        @Override public AudioFormat configure(AudioFormat in){
+            if(in.sampleRate!=16000||in.channelCount!=1||in.encoding!=androidx.media3.common.C.ENCODING_PCM_16BIT){
+                badFormat=true;pending=AudioFormat.NOT_SET;
+            }else pending=in;
+            return pending;
+        }
+        @Override public boolean isActive(){return pending!=AudioFormat.NOT_SET;}
+        @Override public void queueInput(java.nio.ByteBuffer input){
+            java.nio.ByteBuffer read=input.duplicate().order(java.nio.ByteOrder.nativeOrder());
+            while(read.remaining()>=2){
+                long n=samples;
+                int hz=n<128000?440:660;
+                long i=n<128000?n:n-128000;
+                short expected=(short)(2600*Math.sin(2*Math.PI*i*hz/16000));
+                short actual=read.getShort();
+                if(n>=256000||actual!=expected)mismatches++;
+                samples=n+1;
+            }
+            if(read.hasRemaining())badFormat=true;
+            output=input.slice().order(java.nio.ByteOrder.nativeOrder());
+            input.position(input.limit());
+        }
+        @Override public void queueEndOfStream(){ended=true;}
+        @Override public java.nio.ByteBuffer getOutput(){java.nio.ByteBuffer result=output;output=EMPTY_BUFFER;return result;}
+        @Override public boolean isEnded(){return ended&&!output.hasRemaining();}
+        @Override public void flush(){ended=false;output=EMPTY_BUFFER;}
+        @Override public void reset(){flush();pending=AudioFormat.NOT_SET;}
     }
     private MediaItem tone(Context context,String id,int hz)throws Exception{
         int rate=16000,samples=rate*8;
