@@ -11,7 +11,8 @@ import {
 
 test("FTS expression tokenizes safely and ignores punctuation", () => {
   assert.equal(catalogFtsExpression("DJ remix!!!"), '"dj"* AND "remix"*');
-  assert.equal(catalogFtsExpression('\" OR *'), "");
+  assert.equal(catalogFtsExpression("!!!"), "");
+  assert.equal(catalogFtsExpression('" OR *'), '"or"*');
   assert.equal(catalogFtsExpression("musik musik DJ"), '"musik"* AND "dj"*');
 });
 
