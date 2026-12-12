@@ -3463,6 +3463,31 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsSettingsDialog() {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            String[] names={"Auto-scroll mengikuti lagu","Ketuk baris lirik untuk seek",
+                "Siapkan lirik saat lagu mulai","LyricsPlus (4 mirror)","BetterLyrics","LRCLIB",
+                "Sorot kata jika timestamp tersedia"};
+            boolean[] states={lyricsAutoScroll,lyricsTapToSeek,lyricsAutoOpen,lyricsLyricsPlusEnabled,
+                lyricsBetterLyricsEnabled,lyricsLrclibEnabled,lyricsWordHighlightEnabled};
+            new AlertDialog.Builder(this).setTitle("Lirik · Velora")
+                .setMultiChoiceItems(names,states,(dialog,which,enabled)->{
+                    switch(which){
+                        case 0:lyricsAutoScroll=enabled;break;
+                        case 1:lyricsTapToSeek=enabled;break;
+                        case 2:lyricsAutoOpen=enabled;break;
+                        case 3:lyricsLyricsPlusEnabled=enabled;break;
+                        case 4:lyricsBetterLyricsEnabled=enabled;break;
+                        case 5:lyricsLrclibEnabled=enabled;break;
+                        case 6:lyricsWordHighlightEnabled=enabled;break;
+                    }
+                    persistAppearance();
+                }).setNegativeButton("Ukuran teks",(dialog,which)->showLyricsSizeDialog())
+                .setPositiveButton("Selesai",(dialog,which)->{
+                    cancelVeloraLyricsLookup();veloraLastPrefetch="";
+                    if(lyricsAutoOpen)maybeStartAutomaticAiLyrics(currentTrack);
+                }).show();
+            return;
+        }
         String[] options = {
                 "Auto-scroll mengikuti lagu",
                 "Ketuk baris lirik untuk seek",
@@ -8142,7 +8167,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showLyricsShareStudioDialog(MusicTrack track, LyricsSource.LyricsResult result) {
-        String[] themes = {"Midnight", "Amber", "Paper"};
+        String[] themes = BuildConfig.VELORA_LIRAVA_PREVIEW ? new String[]{"Midnight · 4:5","Amber · 4:5","Paper · 4:5","Midnight · Story 9:16","Amber · Story 9:16","Paper · Story 9:16"} : new String[]{"Midnight", "Amber", "Paper"};
         new AlertDialog.Builder(this).setTitle("Studio Bagikan Lirik")
                 .setMessage("Pilih tema kartu lirik yang akan dibuat.")
                 .setItems(themes, (dialog, which) -> {
@@ -8179,7 +8204,7 @@ public final class MainActivity extends ComponentActivity {
                         try {
                             String artist = BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track) : track.artist;
                             File card = LyricsShareCardRenderer.render(this, track.title, artist,
-                                    lines, result.source, accentColor, which);
+                                    lines, result.source, accentColor, which%3, which>=3);
                             Uri uri = androidx.core.content.FileProvider.getUriForFile(
                                     this, getPackageName() + ".fileprovider", card);
                             runOnUiThread(() -> {
@@ -8713,6 +8738,7 @@ public final class MainActivity extends ComponentActivity {
         VeloraDsp.Settings old = VeloraDsp.Settings.decode(prefs.getString(VeloraDspProcessor.KEY, ""));
         int[] gains = old.copyGains();
         int[] width = {old.width};
+        int[] vocal = {old.vocalFocus};
         CheckBox enable = new CheckBox(this);
         enable.setText("Aktifkan DSP");
         enable.setTextColor(TEXT);
@@ -8721,7 +8747,7 @@ public final class MainActivity extends ComponentActivity {
         leveler.setText("Normalisasi volume otomatis (RMS)");
         leveler.setTextColor(TEXT);leveler.setChecked(old.soundCheck);
         Runnable persist = () -> prefs.edit().putString(VeloraDspProcessor.KEY,
-                new VeloraDsp.Settings(enable.isChecked(), gains, width[0],leveler.isChecked()).encode()).apply();
+                new VeloraDsp.Settings(enable.isChecked(), gains, width[0],leveler.isChecked(),vocal[0]).encode()).apply();
         LinearLayout controls = column();
         controls.setPadding(dp(16), dp(8), dp(16), dp(16));
         controls.setBackgroundColor(BG);
@@ -8776,12 +8802,28 @@ public final class MainActivity extends ComponentActivity {
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         controls.addView(stereo);
+        TextView vocalLabel=text("Fokus vokal · "+vocal[0]+"%",13,TEXT,true);
+        controls.addView(vocalLabel);
+        SeekBar vocalSlider=new SeekBar(this);
+        vocalSlider.setMax(200);vocalSlider.setProgress(vocal[0]+100);
+        vocalSlider.setContentDescription("Fokus vokal stereo, kiri reduksi, kanan penekanan");
+        vocalSlider.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        vocalSlider.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        vocalSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s,int p,boolean user) {
+                vocal[0]=p-100;vocalLabel.setText("Fokus vokal · "+vocal[0]+"%");if(user)persist.run();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        controls.addView(vocalSlider);
+        controls.addView(text("Mengatur komponen tengah stereo, bukan pemisahan stem AI. Hasil bergantung pada mixing rekaman.",11,MUTED,false));
         enable.setOnCheckedChangeListener((v,checked)->persist.run());
         TextView reset = pill("Reset ke netral", PANEL_ALT, TEXT);
         reset.setMinHeight(dp(48));
         reset.setOnClickListener(v -> {
             for(int i=0;i<10;i++){gains[i]=0;sliders[i].setProgress(120);labels[i].setText("+0.0 dB");}
-            width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");leveler.setChecked(false);
+            width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");vocal[0]=0;vocalSlider.setProgress(100);leveler.setChecked(false);
             persist.run();
         });
         controls.addView(reset);
