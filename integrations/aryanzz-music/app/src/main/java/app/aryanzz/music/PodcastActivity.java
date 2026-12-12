@@ -32,12 +32,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class PodcastActivity extends Activity {
-    private static final int BG = Color.rgb(25, 24, 22);
-    private static final int PANEL = Color.rgb(36, 33, 30);
-    private static final int PANEL_ALT = Color.rgb(49, 44, 39);
-    private static final int TEXT = Color.rgb(244, 237, 226);
-    private static final int MUTED = Color.rgb(151, 143, 132);
-    private static final int ACCENT = Color.rgb(207, 107, 68);
+    private static final int BG = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(20,20,22) : Color.rgb(25, 24, 22);
+    private static final int PANEL = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(30,30,34) : Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(39,39,44) : Color.rgb(49, 44, 39);
+    private static final int TEXT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(245,245,247) : Color.rgb(244, 237, 226);
+    private static final int MUTED = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(171,171,178) : Color.rgb(151, 143, 132);
+    private static final int ACCENT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(239,70,91) : Color.rgb(207, 107, 68);
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
@@ -104,6 +104,7 @@ public final class PodcastActivity extends Activity {
         status = label("Podcast RSS/Atom · stream HTTPS langsung", 11, MUTED, false);
         status.setPadding(dp(2), dp(4), dp(2), dp(10));
         root.addView(status);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) addPodcastControls(root);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -120,6 +121,42 @@ public final class PodcastActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (veloraPinPrompt != null) veloraPinPrompt.showIfRequired();
+    }
+
+    private boolean hasActivePodcast() {
+        if (controller != null && controller.getCurrentMediaItem()!=null
+                && controller.getCurrentMediaItem().mediaId.startsWith("podcast:")) return true;
+        Toast.makeText(this,"Putar episode podcast terlebih dahulu.",Toast.LENGTH_SHORT).show();
+        return false;
+    }
+    private void addPodcastControls(LinearLayout root) {
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = button("−15 dtk",PANEL_ALT,TEXT);
+        TextView forward = button("+30 dtk",PANEL_ALT,TEXT);
+        TextView speed = button("Kecepatan",PANEL_ALT,TEXT);
+        for(TextView action:new TextView[]{back,forward,speed}){
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(42),1f);
+            params.setMargins(dp(3),0,dp(3),dp(8));controls.addView(action,params);
+        }
+        root.addView(controls);
+        back.setOnClickListener(v->{if(hasActivePodcast())controller.seekTo(Math.max(0,controller.getCurrentPosition()-15000L));});
+        forward.setOnClickListener(v->{
+            if(!hasActivePodcast())return;
+            long position=controller.getCurrentPosition()+30000L,duration=controller.getDuration();
+            controller.seekTo(duration>0?Math.min(position,duration):position);
+        });
+        speed.setOnClickListener(v->{
+            if(!hasActivePodcast())return;
+            String[] labels={"0.75×","1×","1.25×","1.5×","1.75×","2×"};
+            float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};
+            new AlertDialog.Builder(this).setTitle("Kecepatan podcast").setItems(labels,(d,i)->{
+                if(hasActivePodcast()){
+                    controller.setPlaybackParameters(new androidx.media3.common.PlaybackParameters(values[i],1f));
+                    speed.setText(labels[i]);
+                }
+            }).setNegativeButton("Batal",null).show();
+        });
     }
 
     private void connectPlayback() {
