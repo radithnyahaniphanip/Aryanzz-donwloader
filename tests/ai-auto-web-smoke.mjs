@@ -50,7 +50,7 @@ const client=read("public/ai-studio.js"),html=read("public/index.html"),api=read
 assert.ok(!html.includes('id="aryAiWeb"'),"Web search checkbox must be removed");
 assert.ok(!client.includes("web.checked")&&!client.includes("aryAiWeb"),"No hidden client-side search toggle allowed");
 assert.ok(!api.includes("body?.web===true"),"Server must not rely on an explicit web flag");
-assert.ok(api.includes("researchLookup(searchCurrentWeb,env,text,effort,prior)"),"Web auto lookup must route into chat");
+assert.ok(api.includes("runShiroReadOnlyAgent({")&&api.includes("readFn:readPublicWebsite")&&api.includes("./ai-agent-adapters.js"),"Public web auto lookup must route through the server-owned Agent Core adapter into chat");
 assert.ok(html.includes("Internet otomatis saat dibutuhkan"));
 assert.ok(!html.includes("pencarian web opsional"),"Web search is automatic, not an optional manual setting");
 assert.ok(html.includes('id="aryAiAdvancedSummary">Shiro ARYANZZ · Otomatis'),"Initial AI summary must show the unified Shiro identity and automatic reasoning.");
