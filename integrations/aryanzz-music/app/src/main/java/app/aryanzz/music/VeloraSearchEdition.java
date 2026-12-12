@@ -148,6 +148,11 @@ final class VeloraSearchEdition {
         java.util.List<String> variants = new java.util.ArrayList<>();
         Search query = parse(typed);
         String raw = typed == null ? "" : typed.trim();
+        if (query.broad && "dj".equals(norm(raw))) {
+            variants.add("DJ remix");
+            variants.add("DJ set");
+            return variants;
+        }
         if (query.kind == ORIGINAL || raw.startsWith("\"") || raw.startsWith("“")
                 || QUALIFIED_SEPARATOR.matcher(raw).find() || query.core.isEmpty()
                 || MusicSearchRelevance.isEvidencePreset(raw)
