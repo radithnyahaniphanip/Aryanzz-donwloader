@@ -2354,9 +2354,9 @@ public final class MainActivity extends ComponentActivity {
                     || "artists".equals(libraryFilter)
                     || ("favorites".equals(libraryFilter) && favorites.contains(track.key()))
                     || ("downloads".equals(libraryFilter) && "offline".equals(track.source))
-                    || (albumDetail && (track.album == null || track.album.trim().isEmpty()
-                            ? "Single / Tanpa album" : track.album.trim()).equals(selectedAlbum))
-                    || (artistDetail && track.artist.equals(selectedArtist))
+                    || (albumDetail && (BuildConfig.VELORA_LIRAVA_PREVIEW ? VeloraLibraryGroups.albumKey(track).equals(selectedAlbum)
+                            : (track.album == null || track.album.trim().isEmpty() ? "Single / Tanpa album" : track.album.trim()).equals(selectedAlbum)))
+                    || (artistDetail && (BuildConfig.VELORA_LIRAVA_PREVIEW ? VeloraLibraryGroups.artistKey(track).equals(selectedArtist) : track.artist.equals(selectedArtist)))
                     || (localArtistDetail && canBrowseVeloraDeviceArtist(track)
                             && selectedArtist.equalsIgnoreCase(veloraSearchArtist(track)));
             if (include) list.add(track);
@@ -2374,7 +2374,8 @@ public final class MainActivity extends ComponentActivity {
         } else if ("albums".equals(libraryFilter) || "artists".equals(libraryFilter)) {
             java.util.Map<String, List<MusicTrack>> groups = new java.util.TreeMap<>();
             for (MusicTrack track : list) {
-                String key = "albums".equals(libraryFilter)
+                String key = BuildConfig.VELORA_LIRAVA_PREVIEW ? ("albums".equals(libraryFilter) ? VeloraLibraryGroups.albumKey(track) : VeloraLibraryGroups.artistKey(track))
+                        : "albums".equals(libraryFilter)
                         ? (track.album == null || track.album.trim().isEmpty()
                                 ? "Single / Tanpa album" : track.album.trim())
                         : track.artist;
@@ -2382,9 +2383,31 @@ public final class MainActivity extends ComponentActivity {
             }
             addLibraryGroupRows(view, groups, "albums".equals(libraryFilter));
         } else {
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW) addVeloraLibraryPlaybackActions(view,list);
             addTrackRows(view, list, list.size());
         }
         return view;
+    }
+
+    private void addVeloraLibraryPlaybackActions(LinearLayout target, List<MusicTrack> tracks) {
+        if (tracks.isEmpty()) return;
+        LinearLayout actions = row();
+        TextView playAll = pill("▶ Putar semua",accentColor,Color.rgb(25,21,18));
+        TextView shuffleAll = pill("⤨ Acak",PANEL,TEXT);
+        actions.addView(playAll,new LinearLayout.LayoutParams(0,dp(44),1));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,dp(44),1);
+        params.leftMargin=dp(8);actions.addView(shuffleAll,params);
+        target.addView(actions);
+        playAll.setOnClickListener(v -> {
+            if(controller!=null)controller.setShuffleModeEnabled(false);
+            playTrack(tracks.get(0),new ArrayList<>(tracks));
+        });
+        shuffleAll.setOnClickListener(v -> {
+            List<MusicTrack> shuffled=new ArrayList<>(tracks);
+            Collections.shuffle(shuffled);
+            if(controller!=null)controller.setShuffleModeEnabled(false);
+            playTrack(shuffled.get(0),shuffled);
+        });
     }
 
     private void addVeloraLibraryFilters(LinearLayout target) {
@@ -2490,7 +2513,8 @@ public final class MainActivity extends ComponentActivity {
             card.addView(artwork);
             LinearLayout meta = column();
             meta.setPadding(dp(11), 0, dp(5), 0);
-            meta.addView(text(entry.getKey(), 14, TEXT, true));
+            String groupLabel = BuildConfig.VELORA_LIRAVA_PREVIEW ? (albums ? VeloraLibraryGroups.albumLabel(first) : first.artist) : entry.getKey();
+            meta.addView(text(groupLabel, 14, TEXT, true));
             String detail = albums
                     ? first.artist + " · " + tracks.size() + " lagu"
                     : tracks.size() + " lagu di pustaka";
@@ -2500,7 +2524,7 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
             params.setMargins(0, 0, 0, dp(7));
             target.addView(card, params);
-            card.setContentDescription((albums ? "Album " : "Artis ") + entry.getKey()
+            card.setContentDescription((albums ? "Album " : "Artis ") + groupLabel
                     + ", " + tracks.size() + " lagu");
             card.setOnClickListener(v -> {
                 libraryGroupParentFilter = albums ? "albums" : "artists";
@@ -2979,8 +3003,12 @@ public final class MainActivity extends ComponentActivity {
                         + "\nFile perangkat di pustaka: " + local
                         + "\nPlaylist: " + playlists.size()
                         + "\nEntri riwayat: " + history.size()
-                        + "\n\nIni adalah jumlah entri, bukan ukuran penyimpanan. File musik asli tetap berada di lokasi perangkatnya.")
-                .setNeutralButton("Cadangan", (dialog, which) -> showBackupRestoreDialog())
+                        + "\nCache gambar dalam RAM: " + String.format(Locale.US,"%.1f MB", artworkCache.size()/1048576.0)
+                        + "\n\nFile musik asli tetap berada di lokasi perangkatnya.")
+                .setNeutralButton("Bersihkan cache gambar", (dialog, which) -> {
+                    artworkCache.evictAll(); artworkLookupCache.clear();
+                    toast("Cache gambar dibersihkan. Lagu dan unduhan tidak dihapus.");
+                })
                 .setPositiveButton("Buka pustaka", (dialog, which) -> showPage("library"))
                 .setNegativeButton("Tutup", null).show();
     }
