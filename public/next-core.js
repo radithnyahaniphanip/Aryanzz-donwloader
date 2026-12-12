@@ -13,6 +13,11 @@ export function pastedLinks(value){
 function route(value,origin,path){
   try{const u=new URL(value,origin);return u.origin===origin&&u.pathname===path&&!u.hash&&!u.username&&!u.password?u:null;}catch{return null;}
 }
+function commonsFile(value){
+ try{const u=new URL(value);return u.origin==="https://upload.wikimedia.org"&&
+ /^\/wikipedia\/commons\/[a-f0-9]\/[a-f0-9]{2}\/[^/]+$/i.test(u.pathname)&&
+ !u.username&&!u.password&&!u.search&&!u.hash?u:null;}catch{return null;}
+}
 async function json(res){
   const data=await res.json().catch(()=>null);
   if(!res.ok||data?.ok===false||!data){
@@ -92,9 +97,10 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
   const direct=suffix==="jpeg"?"jpg":suffix;
   if(Object.hasOwn(KINDS,direct)){
     const image=KINDS[direct].startsWith("image/");
-    const target=new URL(image?"/api/image/file":"/api/direct-file",origin);
-    target.searchParams.set("url",href);target.searchParams.set("filename","aryanzz."+direct);
-    const res=await fetcher(target,{...checked(signal,12000),headers:image?{}:{Range:"bytes=0-63"}});
+    const open=commonsFile(href);
+    const target=open||new URL(image?"/api/image/file":"/api/direct-file",origin);
+    if(!open){target.searchParams.set("url",href);target.searchParams.set("filename","aryanzz."+direct);}
+    const res=await fetcher(target,{...checked(signal,12000),credentials:open?"omit":"same-origin",headers:image?{}:{Range:"bytes=0-63"}});
     if(!res.ok||!mimeFor(res.headers.get("content-type"),direct)||!await prefix(res,direct)){
       await res.body?.cancel().catch(()=>{});
       return {title:"File tidak dapat diperiksa",source:href,options:[],note:"Sumber tidak mengirim file "+direct.toUpperCase()+" yang valid."};
@@ -163,9 +169,11 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
 export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{},origin=location.origin}={}){
   let target;
   for(const name of ["/api/social-file","/api/direct-file","/api/open-video/file","/api/open-audio/file","/api/social-image-file","/api/image/file"])target ||= route(choice?.href,origin,name);
+  const open=!target?commonsFile(choice?.href):null;
+  target||=open;
   if(!target||KINDS[choice.ext]!==choice.mime)throw new Error("Pilihan file tidak sah.");
   target.searchParams.delete("probe");target.searchParams.delete("preview");
-  const res=await fetcher(target,checked(signal,120000));
+  const res=await fetcher(target,{...checked(signal,120000),credentials:open?"omit":"same-origin"});
   if(res.status!==200||!res.body||res.headers.has("content-range"))throw new Error("Sumber tidak mengirim file utuh (HTTP "+res.status+").");
   const mime=(res.headers.get("content-type")||"").split(";")[0].trim();
   if(!mimeFor(mime,choice.ext))throw new Error("Sumber mengirim jenis file yang berbeda.");

@@ -33,4 +33,13 @@ assert.equal(result.options.length,0);
 const wave=Uint8Array.from([82,73,70,70,24,0,0,0,87,65,86,69,1,2,3,4]);
 result=await inspectMedia("https://licensed-fixture.example/owned.wav",{origin,fetcher:use(()=>new Response(wave,{headers:{"content-type":"audio/x-wav","content-length":String(wave.length)}}))});
 assert.equal(result.options[0].ext,"wav");
+const commons="https://upload.wikimedia.org/wikipedia/commons/4/47/PNG_transparency_demonstration_1.png";
+const publicFile=async(url,opts)=>{
+ assert.equal(new URL(url).href,commons);assert.equal(opts.credentials,"omit");
+ return new Response(png,{headers:{"content-type":"image/png","content-length":String(png.length)}});
+};
+result=await inspectMedia(commons,{origin,fetcher:publicFile});
+assert.equal(result.options[0].ext,"png");
+assert.equal((await receiveFile(result.options[0],{origin,fetcher:publicFile})).size,png.length);
+await assert.rejects(receiveFile({...result.options[0],href:commons.replace(".org",".org.invalid")},{origin,fetcher:publicFile}),/tidak sah/);
 console.log("PASS TikTok canonical retry, denied no retry, official preview-only, PNG/WAV, no HTML as media or third-party file URL.");
