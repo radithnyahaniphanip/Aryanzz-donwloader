@@ -32,6 +32,38 @@ const r=await inspectMedia(photo,{origin:base,fetcher});
 assert.equal(r.mediaLabel,"Slideshow foto");assert.equal(r.options.length,2);
 assert.match(r.note,/2 dari 3/);
 for(const item of r.options)assert.equal((await receiveFile(item,{origin:base,fetcher})).size,png.length);
+const mp3=Uint8Array.from([255,251,144,100,0,0,0,0,0,0,0,0,0,0,0,0]);
+let full=0;
+const galleryWithAudio=async (url,init)=>{
+ const u=new URL(url);
+ if(u.pathname==="/api/platform/info")return Response.json({ok:true,canonicalUrl:photo,title:"Galeri dengan audio",formats:[
+   {ext:"mp4",downloadUrl:base+"/api/social-file?n=must-not-probe"},
+   {ext:"mp3",downloadUrl:"https://unexpected.example/api/social-file?n=must-not-probe"},
+   {ext:"mp3",downloadUrl:base+"/api/social-file?n=audio"},
+   {ext:"m4a",downloadUrl:base+"/api/social-file?n=invalid"}
+ ]});
+ if(u.pathname==="/api/social-file"){
+   const name=u.searchParams.get("n");
+   assert.notEqual(name,"must-not-probe");
+   if(u.searchParams.get("probe"))return Response.json({valid:name==="audio",signature:"valid",mimeType:"audio/mpeg",totalBytes:mp3.length});
+   full++;
+   return new Response(mp3,{headers:{"content-type":"audio/mpeg","content-length":String(mp3.length)}});
+ }
+ return fetcher(url,init);
+};
+const gallery=await inspectMedia(photo,{origin:base,fetcher:galleryWithAudio});
+assert.equal(gallery.mediaLabel,"Slideshow foto");
+assert.equal(gallery.options.length,3);
+assert.match(gallery.options[2].label,/Audio slideshow.*MP3/);
+assert.equal(full,0);
+assert.equal((await receiveFile(gallery.options[2],{origin:base,fetcher:galleryWithAudio})).size,mp3.length);
+assert.equal(full,1);
+const imageOnly=await inspectMedia(photo,{origin:base,kind:"video",fetcher:galleryWithAudio});
+assert.equal(imageOnly.options.length,2,"video mode does not expose the soundtrack");
+const soundtrackOnly=await inspectMedia(photo,{origin:base,fetcher:(url,init)=>new URL(url).pathname==="/api/image/extract"?Promise.resolve(Response.json({images:[]})):galleryWithAudio(url,init)});
+assert.equal(soundtrackOnly.mediaLabel,"Tautan Photo Mode");
+assert.match(soundtrackOnly.note,/Simpan foto.*Audio slideshow tersedia/);
+assert.equal(soundtrackOnly.options.length,1,"audio does not count as a recovered photograph");
 let cancelled=false;
 const realTimeout=globalThis.setTimeout;
 try{
