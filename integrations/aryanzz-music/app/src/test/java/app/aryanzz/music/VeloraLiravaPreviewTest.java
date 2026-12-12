@@ -45,4 +45,38 @@ public class VeloraLiravaPreviewTest {
         LyricsSource.LyricsResult result=LyricsSource.parseLiravaMirror(track,valid);
         assertNotNull(result);assertTrue(result.hasLyrics());assertFalse(result.syncedLyrics.isEmpty());
     }
+    @Test public void duplicateUploadsKeepOtherArtistsAndProviders() {
+        MusicTrack a = new MusicTrack("a","Example Song - Artist","Uploader","","","url","audius","",180000,false);
+        MusicTrack b = new MusicTrack("b","Example Song - Artist","Uploader","","","url","audius","",181000,false);
+        MusicTrack cover = new MusicTrack("c","Example Song - Artist","Other singer","","","url","audius","",181000,false);
+        MusicTrack longer = new MusicTrack("d","Example Song - Artist","Uploader","","","url","audius","",184000,false);
+        MusicTrack otherProvider = new MusicTrack("e","Example Song - Artist","Uploader","","","url","funkwhale","",180000,false);
+        assertTrue(VeloraCatalogueMatch.sameProviderDuplicate(a,b));
+        assertFalse(VeloraCatalogueMatch.sameProviderDuplicate(a,cover));
+        assertFalse(VeloraCatalogueMatch.sameProviderDuplicate(a,longer));
+        assertFalse(VeloraCatalogueMatch.sameProviderDuplicate(a,otherProvider));
+    }
+
+    @Test public void referenceLyricsNeverBorrowRecordingTimestamps() {
+        MusicTrack upload = new MusicTrack("a","Teh Hijau - Tulus","Arif Project","","","url","audius","",180000,false);
+        MusicTrack ref = VeloraCatalogueMatch.explicitLyricsReference(upload);
+        assertNotNull(ref);
+        assertEquals("Teh Hijau",ref.title);
+        assertEquals("Tulus",ref.artist);
+        assertEquals("Arif Project",upload.artist);
+        assertEquals(0L,ref.durationMs);
+        LyricsSource.LyricsResult fixture = new LyricsSource.LyricsResult("Teh Hijau","Tulus",
+                "[00:01.00]Synthetic fixture text","",180000,"LRCLIB","",false,0,"provider",0L);
+        LyricsSource.LyricsResult plain = LyricsSource.asReferencePlainLyrics(ref,fixture);
+        assertNotNull(plain);
+        assertTrue(LyricsSource.isReferencePlainLyrics(plain));
+        assertEquals("Synthetic fixture text",plain.plainLyrics);
+        assertEquals("",plain.syncedLyrics);
+        assertTrue(plain.timedLines.isEmpty());
+        LyricsSource.LyricsResult wrong = new LyricsSource.LyricsResult("Teh Hijau","Other Artist",
+                "","Synthetic fixture text",180000,"LRCLIB","",false,0,"plain",0L);
+        assertNull(LyricsSource.asReferencePlainLyrics(ref,wrong));
+        MusicTrack remix = new MusicTrack("r","Teh Hijau - Tulus Remix","Uploader","","","url","audius","",180000,false);
+        assertNull(VeloraCatalogueMatch.explicitLyricsReference(remix));
+    }
 }
