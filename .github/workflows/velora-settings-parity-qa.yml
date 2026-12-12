@@ -89,6 +89,14 @@ jobs:
           assert.ok(src.includes('manager.requestPinAppWidget'));
           const providerSource=fs.readFileSync(root+'java/app/aryanzz/music/LyricsSource.java','utf8');
           assert.ok(providerSource.includes('priority<bestPriority'));
+          assert.ok(src.includes('showVeloraMiniPreferences();return;'));
+          assert.ok(src.includes('show &= veloraPreference("velora_mini_enabled",true)'));
+          assert.ok(src.includes('p.getBoolean("velora_mini_cover",true)'));
+          assert.ok(src.includes('veloraMiniAppearanceKey!=appearanceKey'));
+          assert.ok(src.includes('long lyricPosition = position + veloraLyricsOffsetMs();'));
+          assert.ok(src.includes('line.timeMs-veloraLyricsOffsetMs()'));
+          assert.ok(src.includes('lineView.setShadowLayer(dp(6),0,0,accentColor)'));
+          assert.ok(src.includes('!veloraPreference("velora_lyrics_motion",true)'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
