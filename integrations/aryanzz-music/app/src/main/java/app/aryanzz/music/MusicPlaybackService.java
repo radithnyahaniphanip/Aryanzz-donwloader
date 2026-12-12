@@ -214,7 +214,8 @@ public final class MusicPlaybackService extends MediaLibraryService {
         scrobbleListened=VeloraScrobblePolicy.add(scrobbleListened,elapsed);
         if(scrobbleListened>=VeloraScrobblePolicy.threshold(scrobbleDuration)){
             scrobbleRecorded=true;
-            VeloraScrobbleOutbox.enqueue(this,statsCurrentItem,scrobbleStartWall,scrobbleDuration);
+            if(VeloraScrobbleOutbox.enqueue(this,statsCurrentItem,scrobbleStartWall,scrobbleDuration))
+                VeloraLastFmSync.request(this,false);
         }
     }
     private long lastPodcastProgressWrite = 0L;
@@ -242,6 +243,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
                 addScrobbleTime(delta);
             }
             savePodcastProgress(false);
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW)VeloraLastFmSync.request(MusicPlaybackService.this,false);
             statsHandler.postDelayed(this, 5000L);
         }
     };
