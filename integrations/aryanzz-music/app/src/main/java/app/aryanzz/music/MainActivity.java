@@ -1819,7 +1819,7 @@ public final class MainActivity extends ComponentActivity {
             for (MusicTrack track : searchResults) {
                 if (isDisplayableTrack(track)
                         && (!compactSearch || isVeloraAuthorizedSearchAudio(track)
-                        && (serviceLink || VeloraSearchEdition.permitsDisplay(edition, searchQuery, track.title, track.artist)))
+                        && (serviceLink || (BuildConfig.VELORA_LIRAVA_PREVIEW ? deviceTitleScore(edition, searchQuery, track) >= 0 : VeloraSearchEdition.permitsDisplay(edition, searchQuery, track.title, track.artist))))
                         && (!singleSource || VeloraSearchSource.accepts(searchScope, track.source, track.license))
                         && (!openCatalogOnly || (OpenverseMusicContract.isOpenCatalogSource(track.source)
                         && !track.license.isEmpty() && !AudiusSource.isPublicStream(track)) || VeloraIncompetech.match(track) != null)
@@ -4839,7 +4839,8 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private int deviceTitleScore(VeloraSearchEdition.Search edition, String query, MusicTrack track) {
-        return BuildConfig.VELORA_STANDALONE ? VeloraSearchEdition.score(edition, query, track.title, track.artist)
+        return BuildConfig.VELORA_LIRAVA_PREVIEW ? VeloraSearchEdition.discoveryScore(edition, query, track.title, track.artist)
+                : BuildConfig.VELORA_STANDALONE ? VeloraSearchEdition.score(edition, query, track.title, track.artist)
                 : MusicSearchRelevance.score(query, track.title, track.artist);
     }
 
@@ -5430,8 +5431,11 @@ public final class MainActivity extends ComponentActivity {
         final boolean jamendoConfigured = JamendoSource.isConfigured();
         final boolean referenceSearch = BuildConfig.VELORA_LIRAVA_PREVIEW && !discoveryMode
                 && !MusicSearchRelevance.isEvidencePreset(query) && !"open".equals(searchScope);
+        final List<String> discoveryVariants = BuildConfig.VELORA_LIRAVA_PREVIEW
+                ? VeloraSearchEdition.discoveryVariants(query) : Collections.emptyList();
         final int expected = 6 + (jamendoConfigured ? 1 : 0)
-                + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0);
+                + (exact != null ? 1 : 0) + (exactCreator != null ? 1 : 0) + (referenceSearch ? 1 : 0)
+                + discoveryVariants.size();
         if (referenceSearch) submitLiravaCatalogueSearch(requestId, query, completed, expected);
         submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchOpenverse(providerQuery, ""));
@@ -5458,6 +5462,10 @@ public final class MainActivity extends ComponentActivity {
                 () -> MusicCatalogRepository.searchAudius(providerQuery));
         if (jamendoConfigured) submitVeloraPlayableSource(requestId, query, discoveryMode, completed, expected,
                 () -> MusicCatalogRepository.searchJamendo(providerQuery));
+        for (String variant : discoveryVariants) {
+            submitVeloraPlayableSource(requestId, query, false, completed, expected,
+                    () -> MusicCatalogRepository.searchAudius(variant));
+        }
         if (exact != null) submitVeloraPlayableSource(requestId, exact.title, false, completed, expected, exact::load);
         if (exactCreator != null) submitVeloraPlayableSource(requestId, query, false, completed, expected, exactCreator::load);
     }
@@ -5571,7 +5579,7 @@ public final class MainActivity extends ComponentActivity {
         VeloraSearchEdition.Search edition = VeloraSearchEdition.parse(query);
         if (BuildConfig.VELORA_STANDALONE && !verifyServiceLink) {
             tracks.removeIf(track -> track == null
-                    || VeloraSearchEdition.score(edition, query, track.title, track.artist) < 0);
+                    || deviceTitleScore(edition, query, track) < 0);
         } else if (!discoveryMode) {
             tracks.removeIf(track -> track == null || MusicSearchRelevance.score(query, track.title, track.artist) < 0);
         }
@@ -5587,6 +5595,7 @@ public final class MainActivity extends ComponentActivity {
         List<MusicCollection> collections = Collections.emptyList();
         List<MusicTrack> verifiedTracks = verifyServiceLink
                 ? MusicAudioUrlVerifier.filterVerifiedLink(tracks)
+                : BuildConfig.VELORA_LIRAVA_PREVIEW ? MusicAudioUrlVerifier.filterVerified(tracks, 24)
                 : MusicAudioUrlVerifier.filterVerified(tracks);
         main.post(() -> {
             if (activityDestroyed || isFinishing() || isDestroyed()) return;
