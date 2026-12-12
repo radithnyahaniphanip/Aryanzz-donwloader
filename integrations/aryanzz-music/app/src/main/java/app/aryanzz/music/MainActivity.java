@@ -265,6 +265,10 @@ public final class MainActivity extends ComponentActivity {
     private Future<?> recommendationTask;
     private String selectedPlaylist = null;
     private MusicTrack currentTrack;
+    private int veloraListenGeneration,veloraListenFailures;
+    private boolean veloraListenPending,veloraListenGuest;
+    private String veloraListenRoom="",veloraListenHost="",veloraListenGuestTrack="";
+    private final Runnable veloraListenTick=()->pollVeloraListenRoom();
     private MediaController controller;
     private ListenableFuture<MediaController> controllerFuture;
     private MusicTrack pendingTrack;
@@ -554,6 +558,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     protected void onStop() {
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW&&(!veloraListenRoom.isEmpty()||veloraListenPending))stopVeloraListenRoom(false);
         if (BuildConfig.VELORA_STANDALONE && veloraLyricsRequest != null) {
             cancelVeloraLyricsLookup();
             closeVeloraLyricsScreen();
@@ -2957,6 +2962,7 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view,"♫","Podcast","Kelola langganan RSS dan Atom",()->startActivity(new Intent(this,PodcastActivity.class)));
                 veloraSettingsAction(view,"▣","Widget Android","Pasang widget dan lihat kontrol pemutar",this::showVeloraWidgetHelp);
                 veloraSettingsAction(view,"♫","Android Auto","Pustaka lokal di sistem infotainment",this::showVeloraAndroidAuto);
+                veloraSettingsAction(view,"♫","Dengar Bersama","Ruang undangan privat · sinkronisasi Audius",this::showListenTogetherInfo);
                 veloraSettingsAction(view,"≡","Status integrasi","Android Auto, Cast, Last.fm, Discord, Dengar Bersama",this::showVeloraIntegrationStatus);
                 break;
             case "Penyimpanan & cadangan":
@@ -3084,7 +3090,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nChromecast, Last.fm, Discord dan Dengar Bersama belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: kode klien dan server ruang privat tersedia, backend perlu diaktifkan.\nChromecast, Last.fm dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
@@ -4174,9 +4180,161 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showListenTogetherInfo() {
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){showVeloraListenRoom();return;}
         new AlertDialog.Builder(this).setTitle("Dengar bersama")
                 .setMessage("Tampilan sesi bersama mengikuti referensi Auralys. Sinkronisasi playback antarperangkat belum terhubung ke server pada build ini.")
                 .setPositiveButton("Tutup", null).show();
+    }
+
+    private boolean veloraListenTrackAllowed(MusicTrack track){
+        return track!=null&&"audius".equals(track.source)&&track.id.matches("[A-Za-z0-9]{3,24}")
+            &&(AudiusSource.isPublicStream(track)||!OpenverseMusicContract.reusableLicenseUrl(track.licenseUrl).isEmpty())
+            &&isNativePlayableTrack(track);
+    }
+
+    private org.json.JSONObject veloraListenSnapshot()throws Exception{
+        if(controller==null||controller.getCurrentMediaItem()==null||!veloraListenTrackAllowed(currentTrack)
+            ||!controller.getCurrentMediaItem().mediaId.equals(currentTrack.key()))return null;
+        float speed=controller.getPlaybackParameters().speed;
+        if(speed<.5f||speed>2f)return null;
+        return VeloraListenClient.state(currentTrack.id,controller.getCurrentPosition(),controller.getPlayWhenReady()&&controller.getPlaybackState()!=Player.STATE_ENDED,speed);
+    }
+
+    private void showVeloraListenRoom(){
+        if(isPinEnabled()){toast("Dengar Bersama tidak tersedia saat PIN aktif.");return;}
+        if(veloraListenPending&&veloraListenRoom.isEmpty()){toast("Menghubungkan ruang…");return;}
+        if(!veloraListenRoom.isEmpty()){
+            final String code=veloraListenRoom;
+            new AlertDialog.Builder(this).setTitle(veloraListenGuest?"Dengar Bersama · peserta":"Dengar Bersama · host")
+                .setMessage("Kode undangan:\n"+code+"\n\nHanya rekaman publik Audius. Jangan bagikan kode di tempat umum. Ruang berakhir saat host keluar atau setelah dua jam. Sinkronisasi berjalan saat Velora terbuka.")
+                .setNeutralButton("Salin kode",(d,w)->{
+                    android.content.ClipboardManager clipboard=(android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE);
+                    if(clipboard!=null){clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Velora invite",code));toast("Kode undangan disalin.");}
+                }).setNegativeButton("Kembali",null)
+                .setPositiveButton("Keluar",(d,w)->stopVeloraListenRoom(true)).show();return;
+        }
+        new AlertDialog.Builder(this).setTitle("Dengar Bersama")
+            .setMessage("Buat ruang privat dari lagu Audius publik yang sedang aktif, atau bergabung dengan kode undangan. Peserta mengikuti putar, jeda, lagu dan posisi host. Audio diambil masing-masing dari provider; file lokal tidak dibagikan.")
+            .setPositiveButton("Buat ruang",(d,w)->startVeloraListenHost())
+            .setNeutralButton("Gabung",(d,w)->showVeloraListenJoin()).setNegativeButton("Batal",null).show();
+    }
+
+    private void startVeloraListenHost(){
+        if(veloraListenPending||!veloraListenRoom.isEmpty()||isPinEnabled())return;
+        final org.json.JSONObject snapshot;
+        try{snapshot=veloraListenSnapshot();}catch(Exception invalid){toast("Pemutar belum siap.");return;}
+        if(snapshot==null){toast("Putar rekaman publik Audius terlebih dahulu, dengan kecepatan 0,5–2×.");return;}
+        veloraListenPending=true;final int gen=++veloraListenGeneration;
+        io.execute(()->{
+            try{
+                org.json.JSONObject result=VeloraListenClient.request(VeloraListenClient.action("create","","",snapshot));
+                String room=result.optString("room"),host=result.optString("host");
+                if(!VeloraListenClient.validRoom(room)||!VeloraListenClient.validHost(host))throw new java.io.IOException("Invalid room");
+                main.post(()->{
+                    if(gen!=veloraListenGeneration||activityDestroyed||isFinishing()){
+                        closeVeloraListenHost(room,host);return;
+                    }
+                    veloraListenPending=false;veloraListenGuest=false;veloraListenRoom=room;veloraListenHost=host;veloraListenFailures=0;
+                    showVeloraListenRoom();main.postDelayed(veloraListenTick,3000L);
+                });
+            }catch(Exception unavailable){main.post(()->{if(gen!=veloraListenGeneration)return;veloraListenPending=false;toast("Server Dengar Bersama belum tersedia atau kuota ruang tercapai.");});}
+        });
+    }
+
+    private void showVeloraListenJoin(){
+        EditText code=field("Kode undangan (32 karakter)");code.setSingleLine(true);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Gabung Dengar Bersama").setView(code)
+            .setMessage("Pemutar akan mengikuti host sampai kamu keluar.").setNegativeButton("Batal",null).setPositiveButton("Gabung",null).create();
+        dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String room=code.getText().toString().trim().toLowerCase(Locale.ROOT);
+            if(!VeloraListenClient.validRoom(room)){code.setError("Kode undangan tidak valid.");return;}
+            if(controller==null||isPinEnabled()||veloraListenPending||!veloraListenRoom.isEmpty()){toast("Pemutar atau ruang belum siap.");return;}
+            dialog.dismiss();veloraListenGeneration++;veloraListenRoom=room;veloraListenGuest=true;veloraListenFailures=0;veloraListenGuestTrack="";
+            pollVeloraListenRoom();
+        }));dialog.show();
+    }
+
+    private void pollVeloraListenRoom(){
+        if(veloraListenRoom.isEmpty()||veloraListenPending||activityDestroyed)return;
+        if(controller==null||isPinEnabled()){stopVeloraListenRoom(false);return;}
+        final int gen=veloraListenGeneration;final String room=veloraListenRoom,host=veloraListenHost;
+        final boolean guest=veloraListenGuest;
+        final org.json.JSONObject snapshot;
+        try{snapshot=guest?null:veloraListenSnapshot();}catch(Exception invalid){stopVeloraListenRoom(true);return;}
+        if(!guest&&snapshot==null){stopVeloraListenRoom(true);toast("Ruang ditutup: sumber lagu tidak didukung.");return;}
+        final String activeId=veloraListenGuestTrack;
+        veloraListenPending=true;
+        io.execute(()->{
+            try{
+                org.json.JSONObject result=VeloraListenClient.request(VeloraListenClient.action(guest?"read":"update",room,host,snapshot));
+                final long received=android.os.SystemClock.elapsedRealtime();
+                org.json.JSONObject state=guest?result.optJSONObject("state"):null;
+                MusicTrack resolved=null;
+                if(guest){
+                    if(state==null)throw new java.io.IOException("Invalid state");
+                    String id=state.optString("trackId");
+                    if(!id.matches("[A-Za-z0-9]{3,24}"))throw new java.io.IOException("Invalid track");
+                    if(!("audius:"+id).equals(activeId))resolved=AudiusSource.fetchExactPublic(id);
+                }
+                final MusicTrack candidate=resolved;
+                main.post(()->{
+                    if(gen!=veloraListenGeneration||activityDestroyed)return;
+                    veloraListenPending=false;veloraListenFailures=0;
+                    if(guest)applyVeloraListenState(state,result.optLong("ageMs",Long.MAX_VALUE),received,candidate);
+                    if(!veloraListenRoom.isEmpty())main.postDelayed(veloraListenTick,3000L);
+                });
+            }catch(Exception failure){main.post(()->{
+                if(gen!=veloraListenGeneration||activityDestroyed)return;
+                veloraListenPending=false;
+                if(guest&&controller!=null&&controller.getCurrentMediaItem()!=null&&veloraListenGuestTrack.equals(controller.getCurrentMediaItem().mediaId))controller.pause();
+                if(++veloraListenFailures>=3||(failure instanceof VeloraListenClient.RoomError&&(((VeloraListenClient.RoomError)failure).status==404||((VeloraListenClient.RoomError)failure).status==503))){
+                    stopVeloraListenRoom(false);toast("Ruang tidak tersedia atau sudah berakhir.");
+                }else main.postDelayed(veloraListenTick,5000L);
+            });}
+        });
+    }
+
+    private void applyVeloraListenState(org.json.JSONObject state,long age,long received,MusicTrack candidate){
+        if(controller==null||!veloraListenGuest||isPinEnabled())return;
+        String id=state.optString("trackId"),key="audius:"+id;
+        long position=state.optLong("positionMs",-1L);
+        float speed=(float)state.optDouble("speed",0);
+        boolean playing=state.optBoolean("playing",false);
+        long elapsed=android.os.SystemClock.elapsedRealtime()-received;
+        boolean already=controller.getCurrentMediaItem()!=null&&key.equals(controller.getCurrentMediaItem().mediaId)&&key.equals(veloraListenGuestTrack);
+        if(position<0||position>86400000L||!Float.isFinite(speed)||speed<.5f||speed>2f||age<0||age>15000L||elapsed>15000L||age+elapsed>15000L){
+            if(controller.getCurrentMediaItem()!=null&&veloraListenGuestTrack.equals(controller.getCurrentMediaItem().mediaId))controller.pause();
+            return;
+        }
+        if(!already){
+            if(!veloraListenTrackAllowed(candidate)||!candidate.id.equals(id)){
+                if(controller.getCurrentMediaItem()!=null&&veloraListenGuestTrack.equals(controller.getCurrentMediaItem().mediaId))controller.pause();
+                veloraListenGuestTrack="";return;
+            }
+            trackIndex.put(candidate.key(),candidate);currentTrack=candidate;
+            controller.pause();controller.setShuffleModeEnabled(false);controller.setRepeatMode(Player.REPEAT_MODE_OFF);
+            controller.setMediaItem(candidate.toMediaItem(),VeloraListenClient.targetPosition(position,age+elapsed,speed,playing,candidate.durationMs));
+            veloraListenGuestTrack=key;controller.prepare();showPage("now");
+        }else{
+            long target=VeloraListenClient.targetPosition(position,age+elapsed,speed,playing,controller.getDuration());
+            if(Math.abs(controller.getCurrentPosition()-target)>1500L)controller.seekTo(target);
+        }
+        controller.setPlaybackParameters(new androidx.media3.common.PlaybackParameters(speed,1f));
+        if(playing)controller.play();else controller.pause();
+    }
+
+    private void closeVeloraListenHost(String room,String host){
+        if(!VeloraListenClient.validRoom(room)||!VeloraListenClient.validHost(host)||io.isShutdown())return;
+        try{io.execute(()->{try{VeloraListenClient.request(VeloraListenClient.action("close",room,host,null));}catch(Exception ignored){}});}catch(Exception ignored){}
+    }
+
+    private void stopVeloraListenRoom(boolean notify){
+        String room=veloraListenRoom,host=veloraListenHost;
+        if(veloraListenGuest&&controller!=null&&controller.getCurrentMediaItem()!=null&&veloraListenGuestTrack.equals(controller.getCurrentMediaItem().mediaId))controller.pause();
+        veloraListenGeneration++;main.removeCallbacks(veloraListenTick);veloraListenPending=false;
+        veloraListenRoom="";veloraListenHost="";veloraListenGuestTrack="";veloraListenGuest=false;
+        closeVeloraListenHost(room,host);
+        if(notify)toast("Keluar dari Dengar Bersama.");
     }
 
     private void showVeloraUpdateSettings() {
@@ -6228,6 +6386,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void playTrack(MusicTrack track, List<MusicTrack> queue) {
         if (track == null) return;
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW&&veloraListenGuest)stopVeloraListenRoom(false);
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) cancelLiravaResolve();
         Log.i(TAG, "playTrack invoked source=" + track.source + " key=" + track.key()
                 + " controllerReady=" + (controller != null));
