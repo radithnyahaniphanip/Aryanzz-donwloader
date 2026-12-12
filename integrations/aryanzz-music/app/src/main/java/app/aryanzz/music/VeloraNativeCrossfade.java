@@ -60,6 +60,11 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
             &&Math.abs(primary.getPlaybackParameters().speed-1f)<.001f
             &&Math.abs(primary.getPlaybackParameters().pitch-1f)<.001f;
     }
+    private boolean preserveAlbum(MediaItem first,MediaItem second){
+        return VeloraTransitionPolicy.preserveAlbum(prefs.getBoolean(VeloraTransitionPolicy.KEEP_ALBUM,true),
+            first.mediaMetadata.albumTitle,second.mediaMetadata.albumTitle,
+            first.mediaMetadata.artist,second.mediaMetadata.artist);
+    }
     private boolean queueMatches(){
         return fromIndex>=0&&nextIndex>=0&&nextIndex<primary.getMediaItemCount()
             &&fromIndex<primary.getMediaItemCount()
@@ -69,7 +74,7 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
         int configured=VeloraTransitionPolicy.seconds(prefs.getInt(VeloraTransitionPolicy.KEY,0));
         if(!allowed()||configured==0){cancel(true);return;}
         if(secondary!=null){
-            if(configured!=seconds||!queueMatches()||secondary.getPlayerError()!=null){cancel(true);return;}
+            if(configured!=seconds||!queueMatches()||preserveAlbum(from,to)||secondary.getPlayerError()!=null){cancel(true);return;}
             if((mixing||handoff)&&Math.abs(primary.getVolume()-lastVolume)>.005f){cancel(false);return;}
             if(handoff){
                 if(primary.getCurrentMediaItemIndex()!=nextIndex){cancel(true);return;}
@@ -111,7 +116,7 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
         int index=primary.getCurrentMediaItemIndex(), next=primary.getNextMediaItemIndex();
         if(next==C.INDEX_UNSET||next==index)return;
         MediaItem first=primary.getCurrentMediaItem(), second=primary.getMediaItemAt(next);
-        if(!local(first)||!local(second)||first.equals(second))return;
+        if(!local(first)||!local(second)||first.equals(second)||preserveAlbum(first,second))return;
         long duration=primary.getDuration(),remaining=duration-primary.getCurrentPosition();
         if(duration<configured*2000L+1000L||remaining<450L||remaining>configured*1000L+8000L)return;
         from=first;to=second;fromIndex=index;nextIndex=next;seconds=configured;
@@ -150,6 +155,9 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
         cancel(true);
     }
     @Override public void onPlayWhenReadyChanged(boolean ready,int reason){if(!ready)cancel(true);}
+    @Override public void onShuffleModeEnabledChanged(boolean enabled){if(enabled)cancel(true);}
+    @Override public void onRepeatModeChanged(int mode){if(mode==Player.REPEAT_MODE_ONE)cancel(true);}
+    @Override public void onTimelineChanged(androidx.media3.common.Timeline timeline,int reason){if(secondary!=null&&!queueMatches())cancel(true);}
     @Override public void onTimelineChanged(androidx.media3.common.Timeline timeline,int reason){
         if(secondary!=null&&!queueMatches())cancel(true);
     }
@@ -163,9 +171,11 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
         retryAfter=SystemClock.elapsedRealtime()+2000L;
         boolean wasMixing=mixing||handoff;
         ExoPlayer old=secondary;secondary=null;mixing=false;handoff=false;from=null;to=null;fromIndex=-1;nextIndex=-1;
-        if(old!=null){old.setVolume(0f);old.release();}
-        if(secondaryDsp!=null){secondaryDsp.close();secondaryDsp=null;}
+        // Mute the old decoder first, restore the primary before potentially blocking release.
+        if(old!=null)old.setVolume(0f);
         if(wasMixing&&restore&&Math.abs(primary.getVolume()-lastVolume)<=.005f)primary.setVolume(baseVolume);
+        if(old!=null)old.release();
+        if(secondaryDsp!=null){secondaryDsp.close();secondaryDsp=null;}
     }
     @Override public void close(){closed=true;handler.removeCallbacks(tick);primary.removeListener(this);cancel(true);}
 }
