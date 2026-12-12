@@ -8,6 +8,9 @@ on:
       - 'src/velora-official-music.js'
       - 'src/index.js'
       - 'tests/velora-official-music-test.mjs'
+      - 'src/velora-listen-together.js'
+      - 'tests/velora-listen-together-test.mjs'
+      - 'wrangler.toml'
 permissions:
   contents: read
 jobs:
@@ -31,7 +34,9 @@ jobs:
           node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
           node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
       - name: Test official music API and visible playback fixtures
-        run: node tests/velora-official-music-test.mjs
+        run: |
+          node tests/velora-official-music-test.mjs
+          node tests/velora-listen-together-test.mjs
       - name: Test release identity parser without signing secrets
         run: node integrations/aryanzz-music/scripts/velora-release-identity.mjs --self-test
       - name: Verify settings navigation and privacy contracts
@@ -116,6 +121,17 @@ jobs:
           assert.ok(island.includes('!key.isKeyguardLocked()'));
           assert.ok(island.includes('WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY'));
           assert.ok(service.includes('systemIsland.hide();systemIsland=null;'));
+          const podcast=fs.readFileSync(root+'java/app/aryanzz/music/PodcastActivity.java','utf8');
+          const offline=fs.readFileSync(root+'java/app/aryanzz/music/VeloraPodcastDownloads.java','utf8');
+          const listen=fs.readFileSync(root+'java/app/aryanzz/music/VeloraListenClient.java','utf8');
+          assert.ok(podcast.includes('VeloraPodcastDownloads.save(getApplicationContext(),track)'));
+          assert.ok(podcast.includes('VeloraPodcastDownloads.validLocal(this,track)'));
+          assert.ok(offline.includes('MAX_BYTES=1024L*1024L*1024L'));
+          assert.ok(src.includes('VeloraPodcastDownloads.validLocal(this,track)'));
+          assert.ok(listen.includes('/api/velora/listen-together'));
+          assert.ok(src.includes('AudiusSource.fetchExactPublic(id)'));
+          assert.ok(src.includes('age+elapsed>15000L'));
+          assert.ok(src.includes('stopVeloraListenRoom(false)'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
