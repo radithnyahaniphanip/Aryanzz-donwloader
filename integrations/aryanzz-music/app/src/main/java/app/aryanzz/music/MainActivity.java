@@ -2946,6 +2946,7 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view,"▤","Rak Beranda","Atur rekomendasi dan penemuan musik",this::showVeloraHomeSettingsDialog);
                 break;
             case "Alarm & timer":
+                veloraSettingsAction(view,"◷","Alarm musik","Lagu lokal, playlist, jam dan hari",this::showVeloraMusicAlarm);
                 veloraSettingsAction(view,"◷","Timer tidur","Durasi, fade-out, dan akhir lagu",this::showSleepTimerDialog);
                 veloraSettingsAction(view,"◷","Jadwal tidur mingguan","Jam dan hari berulang",this::showVeloraWeeklySleep);
                 break;
@@ -7638,6 +7639,46 @@ public final class MainActivity extends ComponentActivity {
                         toast("Timer tidur dimatikan.");
                     }
                 }).setNegativeButton("Batal", null).show();
+    }
+
+    private void showVeloraMusicAlarm() {
+        SharedPreferences p=VeloraMusicAlarm.prefs(this);
+        if(isPinEnabled()){
+            new AlertDialog.Builder(this).setTitle("Alarm musik").setMessage("Alarm otomatis tidak memutar musik saat PIN aplikasi aktif. Nonaktifkan PIN jika kamu menginginkan alarm musik otomatis.").setPositiveButton("Tutup",null).show();return;
+        }
+        LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        int oldMinute=p.getInt(VeloraMusicAlarm.MINUTE,420),oldDays=p.getInt(VeloraMusicAlarm.DAYS,127);
+        long next=p.getLong(VeloraMusicAlarm.NEXT,0);
+        content.addView(text(p.getBoolean(VeloraMusicAlarm.ENABLED,false)&&next>System.currentTimeMillis()?"Alarm berikutnya: "+java.text.DateFormat.getDateTimeInstance().format(new java.util.Date(next)):"Alarm belum dijadwalkan",13,TEXT,true));
+        android.widget.TimePicker time=new android.widget.TimePicker(this);time.setIs24HourView(true);
+        time.setHour(oldMinute/60);time.setMinute(oldMinute%60);content.addView(time);
+        String[] days={"Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"};CheckBox[] selected=new CheckBox[7];
+        for(int i=0;i<7;i++){selected[i]=new CheckBox(this);selected[i].setText(days[i]);selected[i].setTextColor(TEXT);selected[i].setChecked((oldDays&(1<<i))!=0);content.addView(selected[i]);}
+        List<String> names=new ArrayList<>();names.add("");names.addAll(playlists.keySet());
+        List<String> labels=new ArrayList<>(names);labels.set(0,"Semua musik lokal dan unduhan");
+        android.widget.Spinner playlist=new android.widget.Spinner(this);playlist.setContentDescription("Playlist alarm");
+        android.widget.ArrayAdapter<String> adapter=new android.widget.ArrayAdapter<>(this,android.R.layout.simple_spinner_item,labels);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);playlist.setAdapter(adapter);
+        playlist.setSelection(Math.max(0,names.indexOf(p.getString(VeloraMusicAlarm.PLAYLIST,""))));content.addView(playlist);
+        CheckBox random=new CheckBox(this);random.setText("Acak lagu");random.setTextColor(TEXT);random.setChecked(p.getBoolean(VeloraMusicAlarm.RANDOM,false));content.addView(random);
+        content.addView(text("Saat alarm berbunyi, Velora mengganti antrean dengan lagu lokal pilihan dan memutar pada volume media saat ini. Alarm tidak melewati PIN, mode senyap, atau pembatasan Android. Uji alarm sebelum mengandalkannya.",12,MUTED,false));
+        ScrollView scroll=new ScrollView(this);scroll.addView(content);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Alarm musik").setView(scroll)
+            .setNeutralButton("Nonaktifkan",(d,w)->{p.edit().putBoolean(VeloraMusicAlarm.ENABLED,false).apply();VeloraMusicAlarm.cancel(this);toast("Alarm dinonaktifkan.");})
+            .setNegativeButton("Batal",null).setPositiveButton("Aktifkan",null).create();
+        dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            int mask=0;for(int i=0;i<7;i++)if(selected[i].isChecked())mask|=1<<i;
+            if(mask==0){toast("Pilih setidaknya satu hari.");return;}
+            String list=names.get(Math.max(0,playlist.getSelectedItemPosition()));
+            if(VeloraMusicAlarm.tracks(this,list).isEmpty()){toast("Pilih pustaka atau playlist berisi file lokal yang tersedia.");return;}
+            if(!VeloraMusicAlarm.permitted(this)){
+                if(android.os.Build.VERSION.SDK_INT>=31)try{startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,Uri.parse("package:"+getPackageName())));}catch(Exception ignoredSettings){}
+                toast("Izinkan alarm tepat waktu di Android, lalu tekan Aktifkan lagi.");return;
+            }
+            p.edit().putBoolean(VeloraMusicAlarm.ENABLED,true).putInt(VeloraMusicAlarm.MINUTE,time.getHour()*60+time.getMinute()).putInt(VeloraMusicAlarm.DAYS,mask).putString(VeloraMusicAlarm.PLAYLIST,list).putBoolean(VeloraMusicAlarm.RANDOM,random.isChecked()).apply();
+            if(VeloraMusicAlarm.schedule(this)){dialog.dismiss();toast("Alarm musik dijadwalkan.");}
+            else{p.edit().putBoolean(VeloraMusicAlarm.ENABLED,false).apply();toast("Alarm tidak dapat dijadwalkan.");}
+        }));dialog.show();
     }
 
     private void showVeloraWeeklySleep() {
