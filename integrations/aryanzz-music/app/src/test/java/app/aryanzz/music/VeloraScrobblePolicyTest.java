@@ -10,6 +10,7 @@ public class VeloraScrobblePolicyTest {
         assertEquals(15001,VeloraScrobblePolicy.threshold(30001));
         assertEquals(90000,VeloraScrobblePolicy.threshold(180000));
         assertEquals(240000,VeloraScrobblePolicy.threshold(600000));
+        assertEquals(240000,VeloraScrobblePolicy.threshold(Long.MAX_VALUE));
     }
     @Test public void countsOnlyBoundedListeningIntervals(){
         assertEquals(5000,VeloraScrobblePolicy.add(0,5000));
@@ -26,6 +27,7 @@ public class VeloraScrobblePolicyTest {
         assertTrue(VeloraScrobblePolicy.allowedSource("audius:abc"));
         assertFalse(VeloraScrobblePolicy.allowedSource("podcast:abc"));
         assertFalse(VeloraScrobblePolicy.allowedSource("lirava_radio:abc"));
+        assertFalse(VeloraScrobblePolicy.allowedSource("lirava-radio:rp-0"));
         assertFalse(VeloraScrobblePolicy.allowedSource("apple_catalog:abc"));
     }
 }
