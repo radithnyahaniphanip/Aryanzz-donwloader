@@ -27,10 +27,10 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.MediaSession;
-import androidx.media3.session.MediaSessionService;
+import androidx.media3.session.MediaLibraryService;
 
 @UnstableApi
-public final class MusicPlaybackService extends MediaSessionService {
+public final class MusicPlaybackService extends MediaLibraryService {
     public static final String ACTION_SET_SLEEP_TIMER = "app.aryanzz.music.action.SET_SLEEP_TIMER";
     public static final String ACTION_CANCEL_SLEEP_TIMER = "app.aryanzz.music.action.CANCEL_SLEEP_TIMER";
     public static final String EXTRA_SLEEP_TIMER_DELAY_MS = "sleep_timer_delay_ms";
@@ -248,7 +248,7 @@ public final class MusicPlaybackService extends MediaSessionService {
             }
         }
     };
-    private MediaSession mediaSession;
+    private MediaLibrarySession mediaSession;
     private static volatile int audioSessionId = 0;
 
     public static int getAudioSessionId() { return audioSessionId; }
@@ -309,7 +309,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
         audioSessionId = player.getAudioSessionId();
-        MediaSession.Builder session = new MediaSession.Builder(this, player);
+        MediaLibrarySession.Builder session = new MediaLibrarySession.Builder(this, player, new VeloraAutoLibrary(this));
         if (BuildConfig.VELORA_STANDALONE) {
             session.setBitmapLoader(new VeloraMediaCardArtwork(this));
         }
@@ -475,7 +475,7 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     @Nullable
     @Override
-    public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
+    public MediaLibrarySession onGetSession(MediaSession.ControllerInfo controllerInfo) {
         return mediaSession;
     }
 
