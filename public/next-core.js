@@ -103,7 +103,9 @@ export function classifyNextMedia(detail={},source="",options=[]){
 function officialResult(detail,source,options,note){
   const post=tiktokPost(source);
   const player=detail.embedUrl||(detail.ok===true&&post?"https://www.tiktok.com/player/v1/"+post.id:null);
-  return {title:detail.title||"Tautan diperiksa",source,options,note,mediaLabel:classifyNextMedia(detail,source,options),embed:officialTikTok(player,post)};
+  // A normal TikTok video is offered with sound, never as a silent fallback.
+  const checkedOptions=post?.kind==="video"?options.map(x=>x.ext==="mp4"?{...x,requiresAudio:true}:x):options;
+  return {title:detail.title||"Tautan diperiksa",source,options:checkedOptions,note,mediaLabel:classifyNextMedia(detail,source,checkedOptions),embed:officialTikTok(player,post)};
 }
 export async function inspectMedia(input,{signal,origin=location.origin,fetcher=fetch,kind="all"}={}){
   if(input?.platform==="original"&&input.media)input={...input.media,platform:"original",title:input.title||input.media.title};
@@ -216,6 +218,33 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
   const note=options.length?"Pemeriksaan awal lolos. File utuh masih dicek sebelum disimpan.":attemptError?.message||(tiktokPost(source)?"Tautan TikTok terbaca, tapi sumber tidak mengirim file yang bisa diunduh.":"Tautan terbaca, tapi tidak ada file asli yang lolos pemeriksaan.");
   return officialResult(detail,source,options,note);
 }
+// Inspect real MP4 track headers without decoding or copying the entire file.
+export function mp4AudioVideoTracks(bytes){
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const fourcc=i=>String.fromCharCode(bytes[i],bytes[i+1],bytes[i+2],bytes[i+3]);
+  let budget=8192,audio=false,video=false;
+  function boxes(start,end,path){
+    for(let i=start;i<end;){
+      if(--budget<0||end-i<8)throw new Error("bad box");
+      let size=view.getUint32(i),head=8;
+      if(size===1){
+        if(end-i<16||view.getUint32(i+8)!==0)throw new Error("large box");
+        size=view.getUint32(i+12);head=16;
+      }else if(size===0)size=end-i;
+      if(size<head||size>end-i)throw new Error("bad size");
+      const type=fourcc(i+4),body=i+head,next=i+size;
+      if((path===""&&type==="moov")||(path==="moov"&&type==="trak")||(path==="trak"&&type==="mdia"))
+        boxes(body,next,type);
+      if(path==="mdia"&&type==="hdlr"){
+        if(next-body<12)throw new Error("bad handler");
+        const handler=fourcc(body+8);audio||=handler==="soun";video||=handler==="vide";
+      }
+      i=next;
+    }
+  }
+  try{boxes(0,bytes.byteLength,"");return {audio,video};}
+  catch{return {audio:false,video:false};}
+}
 export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{},origin=location.origin}={}){
   let target;
   for(const name of ["/api/social-file","/api/direct-file","/api/open-video/file","/api/open-audio/file","/api/social-image-file","/api/image/file"])target ||= route(choice?.href,origin,name);
@@ -249,6 +278,10 @@ export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{}
     }
   }finally{if(!done)await reader.cancel().catch(()=>{});reader.releaseLock();}
   if(n!==expected||!signature(data,choice.ext))throw new Error("File terpotong atau isinya tidak valid. Tidak disimpan.");
+  if(choice.ext==="mp4"&&choice.requiresAudio===true){
+    const tracks=mp4AudioVideoTracks(data);
+    if(!tracks.audio||!tracks.video)throw new Error("MP4 TikTok tidak punya trek video dan audio yang valid. File tidak disimpan.");
+  }
   if(choice.sha256){
     const digest=[...new Uint8Array(await crypto.subtle.digest("SHA-256",data))].map(b=>b.toString(16).padStart(2,"0")).join("");
     if(digest!==choice.sha256)throw new Error("Checksum file tidak cocok. Tidak disimpan.");
