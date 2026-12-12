@@ -159,8 +159,13 @@ export async function runAgentPlan(rawPlan,registry,{
   event(onEvent,{type:"step_started",planId:plan.id,stepId:step.id,tool:step.tool,index:index+1,total:plan.steps.length});
   let timer,timedOut=false;
   const controller=new AbortController();
-  const relayAbort=()=>controller.abort();
-  if(signal?.aborted)controller.abort();
+  let rejectAbort;
+  const aborted=new Promise((_,reject)=>{rejectAbort=reject;});
+  const relayAbort=()=>{
+   controller.abort();
+   rejectAbort(Object.assign(new Error("AGENT_CANCELLED"),{code:"AGENT_CANCELLED"}));
+  };
+  if(signal?.aborted)relayAbort();
   else signal?.addEventListener?.("abort",relayAbort,{once:true});
   try{
    const timeout=new Promise((_,reject)=>{
@@ -170,10 +175,9 @@ export async function runAgentPlan(rawPlan,registry,{
      reject(Object.assign(new Error("AGENT_TOOL_TIMEOUT"),{code:"AGENT_TOOL_TIMEOUT"}));
     },tool.timeoutMs);
    });
-   const output=await Promise.race([
-    Promise.resolve().then(()=>tool.execute(step.input,{...context,signal:controller.signal,planId:plan.id,stepId:step.id})),
-    timeout
-   ]);
+   const pending=[Promise.resolve().then(()=>tool.execute(step.input,{...context,signal:controller.signal,planId:plan.id,stepId:step.id})),timeout];
+   if(signal?.addEventListener)pending.push(aborted);
+   const output=await Promise.race(pending);
    if(output?.ok===false)throw Object.assign(new Error("AGENT_TOOL_REPORTED_FAILURE"),{code:"AGENT_TOOL_REPORTED_FAILURE"});
    completed.push({stepId:step.id,tool:step.tool,output});
    event(onEvent,{type:"step_completed",planId:plan.id,stepId:step.id,index:index+1,total:plan.steps.length});
