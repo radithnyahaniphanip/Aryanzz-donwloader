@@ -112,6 +112,20 @@ public final class AudiusSource {
         return new ArrayList<>();
     }
 
+    static MusicTrack fetchExactPublic(String id) {
+        if(id==null||!id.matches("[A-Za-z0-9]{3,24}"))return null;
+        for(String host:DISCOVERY_HOSTS)try{
+            JSONObject response=new JSONObject(httpGet(host+"/tracks/"+id+"?app_name=Velora"));
+            JSONObject item=response.optJSONObject("data");
+            if(item==null){JSONArray rows=response.optJSONArray("data");if(rows!=null&&rows.length()==1)item=rows.optJSONObject(0);}
+            if(item==null||!id.equals(item.optString("id",item.optString("track_id",""))))continue;
+            MusicTrack track=parsePublicStream(item);
+            if(track==null)track=parseVeloraTrack(item);
+            if(track!=null&&id.equals(track.id))return track;
+        }catch(Exception ignored){}
+        return null;
+    }
+
     /** Public, explicitly licensed recordings only. Never requests gated access or a preview clip. */
     static MusicTrack parseVeloraTrack(JSONObject item) {
         if (item == null || !item.optBoolean("is_streamable", item.optBoolean("isStreamable", true))

@@ -32,15 +32,16 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class PodcastActivity extends Activity {
-    private static final int BG = Color.rgb(25, 24, 22);
-    private static final int PANEL = Color.rgb(36, 33, 30);
-    private static final int PANEL_ALT = Color.rgb(49, 44, 39);
-    private static final int TEXT = Color.rgb(244, 237, 226);
-    private static final int MUTED = Color.rgb(151, 143, 132);
-    private static final int ACCENT = Color.rgb(207, 107, 68);
+    private static final int BG = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(20,20,22) : Color.rgb(25, 24, 22);
+    private static final int PANEL = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(30,30,34) : Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(39,39,44) : Color.rgb(49, 44, 39);
+    private static final int TEXT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(245,245,247) : Color.rgb(244, 237, 226);
+    private static final int MUTED = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(171,171,178) : Color.rgb(151, 143, 132);
+    private static final int ACCENT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(239,70,91) : Color.rgb(207, 107, 68);
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService downloadIo=Executors.newSingleThreadExecutor();
     private final Map<String, PodcastFeedParser.Feed> cache = new ConcurrentHashMap<>();
     private LinearLayout content;
     private TextView status;
@@ -104,6 +105,12 @@ public final class PodcastActivity extends Activity {
         status = label("Podcast RSS/Atom · stream HTTPS langsung", 11, MUTED, false);
         status.setPadding(dp(2), dp(4), dp(2), dp(10));
         root.addView(status);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            addPodcastControls(root);
+            TextView downloads=button("Unduhan podcast",PANEL_ALT,TEXT);
+            root.addView(downloads,new LinearLayout.LayoutParams(-1,dp(44)));
+            downloads.setOnClickListener(v->showPodcastDownloads());
+        }
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
@@ -120,6 +127,42 @@ public final class PodcastActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (veloraPinPrompt != null) veloraPinPrompt.showIfRequired();
+    }
+
+    private boolean hasActivePodcast() {
+        if (controller != null && controller.getCurrentMediaItem()!=null
+                && controller.getCurrentMediaItem().mediaId.startsWith("podcast:")) return true;
+        Toast.makeText(this,"Putar episode podcast terlebih dahulu.",Toast.LENGTH_SHORT).show();
+        return false;
+    }
+    private void addPodcastControls(LinearLayout root) {
+        LinearLayout controls = new LinearLayout(this);
+        controls.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = button("−15 dtk",PANEL_ALT,TEXT);
+        TextView forward = button("+30 dtk",PANEL_ALT,TEXT);
+        TextView speed = button("Kecepatan",PANEL_ALT,TEXT);
+        for(TextView action:new TextView[]{back,forward,speed}){
+            LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,dp(42),1f);
+            params.setMargins(dp(3),0,dp(3),dp(8));controls.addView(action,params);
+        }
+        root.addView(controls);
+        back.setOnClickListener(v->{if(hasActivePodcast())controller.seekTo(Math.max(0,controller.getCurrentPosition()-15000L));});
+        forward.setOnClickListener(v->{
+            if(!hasActivePodcast())return;
+            long position=controller.getCurrentPosition()+30000L,duration=controller.getDuration();
+            controller.seekTo(duration>0?Math.min(position,duration):position);
+        });
+        speed.setOnClickListener(v->{
+            if(!hasActivePodcast())return;
+            String[] labels={"0.75×","1×","1.25×","1.5×","1.75×","2×"};
+            float[] values={.75f,1f,1.25f,1.5f,1.75f,2f};
+            new AlertDialog.Builder(this).setTitle("Kecepatan podcast").setItems(labels,(d,i)->{
+                if(hasActivePodcast()){
+                    controller.setPlaybackParameters(new androidx.media3.common.PlaybackParameters(values[i],1f));
+                    speed.setText(labels[i]);
+                }
+            }).setNegativeButton("Batal",null).show();
+        });
     }
 
     private void connectPlayback() {
@@ -293,10 +336,16 @@ public final class PodcastActivity extends Activity {
         metadata.addView(subtitle);
         row.addView(metadata, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView play = button("Putar", ACCENT, Color.rgb(25, 21, 18));
+        MusicTrack episodeTrack = PodcastSource.toTrack(feed,episode);
+        long saved = BuildConfig.VELORA_LIRAVA_PREVIEW ? PodcastStore.resumePosition(this,episodeTrack.key(),episodeTrack.durationMs) : 0L;
+        TextView play = button(saved > 0L ? "Lanjut" : "Putar", ACCENT, Color.rgb(25, 21, 18));
+        if (saved > 0L) metadata.addView(label("Terakhir · "+formatDuration(saved),10,ACCENT,false));
         play.setContentDescription("Putar episode " + episode.title);
         row.addView(play, new LinearLayout.LayoutParams(-2, dp(36)));
         play.setOnClickListener(v -> playEpisode(feed, episode));
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW)play.setOnLongClickListener(v->{
+            new AlertDialog.Builder(this).setTitle("Mulai ulang episode?").setPositiveButton("Putar dari awal",(d,w)->playEpisode(feed,episode,false)).setNegativeButton("Batal",null).show();return true;
+        });
 
         TextView queue = button("＋", PANEL_ALT, TEXT);
         queue.setContentDescription("Tambahkan episode ke antrean");
@@ -304,10 +353,20 @@ public final class PodcastActivity extends Activity {
         queueParams.setMargins(dp(6), 0, 0, 0);
         row.addView(queue, queueParams);
         queue.setOnClickListener(v -> queueEpisode(feed, episode));
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){
+            boolean stored=VeloraPodcastDownloads.find(this,episodeTrack.key())!=null;
+            TextView save=button(stored?"✓":"↓",PANEL_ALT,TEXT);save.setContentDescription(stored?"Episode tersimpan":"Unduh episode");
+            LinearLayout.LayoutParams saveParams=new LinearLayout.LayoutParams(dp(38),dp(36));saveParams.leftMargin=dp(6);row.addView(save,saveParams);
+            save.setOnClickListener(v->{if(VeloraPodcastDownloads.find(this,episodeTrack.key())!=null)showPodcastDownloads();else confirmPodcastDownload(episodeTrack,save);});
+        }
         return row;
     }
 
     private void playEpisode(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode) {
+        playEpisode(feed,episode,true);
+    }
+
+    private void playEpisode(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode, boolean resume) {
         if (controller == null) {
             Toast.makeText(this, "Pemutar sedang disiapkan. Coba lagi sebentar.", Toast.LENGTH_SHORT).show();
             return;
@@ -315,7 +374,10 @@ public final class PodcastActivity extends Activity {
         try {
             MusicTrack track = PodcastSource.toTrack(feed, episode);
             PodcastStore.rememberTrack(getApplicationContext(), track);
-            controller.setMediaItem(track.toMediaItem());
+            long start = BuildConfig.VELORA_LIRAVA_PREVIEW && resume ? PodcastStore.resumePosition(this,track.key(),track.durationMs) : 0L;
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW && !resume) PodcastStore.saveProgress(this,track.key(),0L,track.durationMs);
+            MusicTrack local=BuildConfig.VELORA_LIRAVA_PREVIEW?VeloraPodcastDownloads.find(this,track.key()):null;
+            controller.setMediaItem((local==null?track:local).toMediaItem(),start);
             controller.prepare();
             controller.play();
             Toast.makeText(this, "Memutar " + episode.title, Toast.LENGTH_SHORT).show();
@@ -333,7 +395,8 @@ public final class PodcastActivity extends Activity {
             boolean empty = controller.getMediaItemCount() == 0;
             MusicTrack track = PodcastSource.toTrack(feed, episode);
             PodcastStore.rememberTrack(getApplicationContext(), track);
-            controller.addMediaItem(track.toMediaItem());
+            MusicTrack local=BuildConfig.VELORA_LIRAVA_PREVIEW?VeloraPodcastDownloads.find(this,track.key()):null;
+            controller.addMediaItem((local==null?track:local).toMediaItem());
             if (empty) {
                 controller.prepare();
                 controller.play();
@@ -344,10 +407,52 @@ public final class PodcastActivity extends Activity {
         }
     }
 
+    private void confirmPodcastDownload(MusicTrack track,TextView button) {
+        new AlertDialog.Builder(this).setTitle("Unduh episode?")
+            .setMessage("Simpan audio dari enclosure RSS publik jika diizinkan penerbit. Maksimum 150 MB per episode dan 1 GB total. Unduhan menggunakan koneksi internet saat ini.")
+            .setNegativeButton("Batal",null).setPositiveButton("Unduh",(d,w)->{
+                button.setEnabled(false);button.setText("…");
+                downloadIo.submit(()->{
+                    try{
+                        VeloraPodcastDownloads.save(getApplicationContext(),track);
+                        main.post(()->{if(isFinishing()||isDestroyed())return;button.setEnabled(true);button.setText("✓");Toast.makeText(this,"Episode tersimpan.",Toast.LENGTH_SHORT).show();});
+                    }catch(Exception failed){
+                        main.post(()->{if(isFinishing()||isDestroyed())return;button.setEnabled(true);button.setText("↓");Toast.makeText(this,"Unduhan gagal atau batas penyimpanan tercapai.",Toast.LENGTH_LONG).show();});
+                    }
+                });
+            }).show();
+    }
+
+    private void showPodcastDownloads(){
+        List<MusicTrack> tracks=VeloraPodcastDownloads.load(this);
+        String[] labels=new String[tracks.size()];
+        for(int i=0;i<labels.length;i++)labels[i]=tracks.get(i).title+" · "+tracks.get(i).artist;
+        if(tracks.isEmpty()){new AlertDialog.Builder(this).setTitle("Unduhan podcast").setMessage("Belum ada episode tersimpan.").setPositiveButton("Tutup",null).show();return;}
+        new AlertDialog.Builder(this).setTitle("Unduhan podcast · "+tracks.size()+" episode")
+            .setItems(labels,(d,i)->showDownloadedEpisode(tracks.get(i))).setNegativeButton("Tutup",null).show();
+    }
+
+    private void showDownloadedEpisode(MusicTrack track){
+        new AlertDialog.Builder(this).setTitle(track.title)
+            .setItems(new String[]{"Putar offline","Putar dari awal","Hapus unduhan"},(d,i)->{
+                if(i==2){
+                    if(controller!=null){for(int j=0;j<controller.getMediaItemCount();j++)if(track.key().equals(controller.getMediaItemAt(j).mediaId)){Toast.makeText(this,"Keluarkan episode dari antrean sebelum menghapus.",Toast.LENGTH_LONG).show();return;}}
+                    else{Toast.makeText(this,"Tunggu pemutar terhubung.",Toast.LENGTH_SHORT).show();return;}
+                    new AlertDialog.Builder(this).setTitle("Hapus unduhan?").setNegativeButton("Batal",null).setPositiveButton("Hapus",(x,w)->{
+                        boolean removed=VeloraPodcastDownloads.remove(this,track.key());Toast.makeText(this,removed?"Unduhan dihapus.":"Unduhan gagal dihapus.",Toast.LENGTH_SHORT).show();
+                        if(removed)refreshFeeds();
+                    }).show();return;
+                }
+                if(controller==null||!VeloraPodcastDownloads.validLocal(this,track)){Toast.makeText(this,"Episode atau pemutar belum tersedia.",Toast.LENGTH_SHORT).show();return;}
+                long position=i==0?PodcastStore.resumePosition(this,track.key(),track.durationMs):0L;
+                controller.setMediaItem(track.toMediaItem(),position);controller.prepare();controller.play();
+            }).setNegativeButton("Tutup",null).show();
+    }
+
     private void confirmRemove(String url, String title) {
         new AlertDialog.Builder(this)
                 .setTitle("Hapus langganan?")
-                .setMessage("Hapus " + title + " dari daftar podcast? File audio tidak diunduh atau dihapus.")
+                .setMessage("Hapus " + title + " dari daftar podcast? Unduhan yang tersimpan tidak dihapus.")
                 .setNegativeButton("Batal", null)
                 .setPositiveButton("Hapus", (dialog, which) -> {
                     PodcastStore.remove(getApplicationContext(), url);
@@ -408,6 +513,7 @@ public final class PodcastActivity extends Activity {
     protected void onDestroy() {
         generation++;
         io.shutdownNow();
+        downloadIo.shutdownNow();
         if (controller != null) {
             controller.release();
             controller = null;

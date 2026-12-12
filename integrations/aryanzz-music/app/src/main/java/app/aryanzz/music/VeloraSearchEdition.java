@@ -109,6 +109,65 @@ final class VeloraSearchEdition {
         return general == 70 || general == 80 ? -1 : general;
     }
 
+    /** Broader discovery for Lirava only. Explicit original/artist intent still wins;
+     * related editions are selectable results, never automatic playback substitutes. */
+    static int discoveryScore(Search query, String typed, String title, String artist) {
+        int exact = score(query, typed, title, artist);
+        if (exact >= 0) return exact;
+        String t = norm(title), a = norm(artist);
+        String raw = typed == null ? "" : typed.trim();
+        if (t.isEmpty() || query.kind == ORIGINAL
+                || raw.startsWith("\"") || raw.startsWith("“")) return -1;
+        if (query.kind == DJ) {
+            if (norm(typed).equals(a)) return 100; // DJ stage name, not a remix requirement.
+            Recording recording = describe(title, artist, null);
+            boolean djTitle = recording.dj || !NEGATED.matcher(t).find()
+                    && (containsTokenPhrase(t, "dj") || containsTokenPhrase(t, "jedag jedug")
+                        || containsTokenPhrase(t, "jj") || containsTokenPhrase(t, "mashup"));
+            if (!query.creditedDj.isEmpty()) {
+                return containsTokenPhrase(a, query.creditedDj) && containsTokenPhrase(t, query.core)
+                        ? 95 : -1;
+            }
+            if (!djTitle) return -1;
+            if (!query.style.isEmpty() && !containsTokenPhrase(t + " " + recording.styleEvidence, query.style)) return -1;
+            if (query.broad) return 65;
+            return containsTokenPhrase(t, query.core) || containsTokenPhrase(recording.core, query.core)
+                    ? 80 : -1;
+        }
+        if (QUALIFIED_SEPARATOR.matcher(raw).find()) return -1;
+        if (MusicSearchRelevance.isEvidencePreset(raw)
+                || MusicSearchRelevance.requiresIndonesianTitleEvidence(raw)) return -1;
+        if (query.core.isEmpty()) return -1;
+        // Named songs can show both originals and alternate editions; exact results rank first.
+        if (containsTokenPhrase(t, query.core)) return 78;
+        if (containsTokenPhrase(a, query.core)) return 72;
+        return -1;
+    }
+
+    static java.util.List<String> discoveryVariants(String typed) {
+        java.util.List<String> variants = new java.util.ArrayList<>();
+        Search query = parse(typed);
+        String raw = typed == null ? "" : typed.trim();
+        if (query.broad && "dj".equals(norm(raw))) {
+            variants.add("DJ remix");
+            variants.add("DJ set");
+            return variants;
+        }
+        if (query.kind == ORIGINAL || raw.startsWith("\"") || raw.startsWith("“")
+                || QUALIFIED_SEPARATOR.matcher(raw).find() || query.core.isEmpty()
+                || MusicSearchRelevance.isEvidencePreset(raw)
+                || MusicSearchRelevance.requiresIndonesianTitleEvidence(raw)) return variants;
+        if (query.kind == DJ) {
+            if (!norm(raw).equals(query.core)) variants.add(query.core);
+            String alternate = query.core + (query.style.isEmpty() ? " remix" : " " + query.style);
+            if (!norm(raw).equals(alternate) && !variants.contains(alternate)) variants.add(alternate);
+        } else {
+            variants.add(raw + " remix");
+            variants.add("DJ " + raw);
+        }
+        return variants;
+    }
+
     static boolean permitsDisplay(Search query, String typed, String title, String artist) {
         // Keep verified aliases playable for unqualified queries, but never leak an edit.
         if (query.kind != PLAIN) return score(query, typed, title, artist) >= 0;

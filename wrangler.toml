@@ -29,6 +29,15 @@ tag = "v3"
 new_sqlite_classes = ["MembershipStore"]
 
 
+# Private invite rooms; disabled until explicitly approved and deployed.
+[[durable_objects.bindings]]
+name = "VELORA_LISTEN_ROOMS"
+class_name = "VeloraListenRoom"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["VeloraListenRoom"]
+
 # Existing D1 database confirmed by the owner in Cloudflare Dashboard.
 # Database IDs identify resources; never put AUTH_SESSION_SECRET in this file.
 [[d1_databases]]
@@ -38,6 +47,7 @@ database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
 
 [vars]
+VELORA_LISTEN_TOGETHER_ENABLED = "false"
 # ARYANZZ Music remains in private development until playback, UI, privacy and release QA are approved.
 ARYANZZ_TUBE_PUBLIC_RELEASE = "true"
 ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"
@@ -89,6 +99,7 @@ binding = "AI"
 binding = "AI"
 
 [previews.vars]
+VELORA_LISTEN_TOGETHER_ENABLED = "false"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"

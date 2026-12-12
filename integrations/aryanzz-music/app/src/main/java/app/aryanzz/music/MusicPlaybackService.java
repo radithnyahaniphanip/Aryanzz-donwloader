@@ -27,10 +27,10 @@ import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.session.MediaSession;
-import androidx.media3.session.MediaSessionService;
+import androidx.media3.session.MediaLibraryService;
 
 @UnstableApi
-public final class MusicPlaybackService extends MediaSessionService {
+public final class MusicPlaybackService extends MediaLibraryService {
     public static final String ACTION_SET_SLEEP_TIMER = "app.aryanzz.music.action.SET_SLEEP_TIMER";
     public static final String ACTION_CANCEL_SLEEP_TIMER = "app.aryanzz.music.action.CANCEL_SLEEP_TIMER";
     public static final String EXTRA_SLEEP_TIMER_DELAY_MS = "sleep_timer_delay_ms";
@@ -110,6 +110,20 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     private final Handler timerHandler = new Handler(Looper.getMainLooper());
     private final Handler statsHandler = new Handler(Looper.getMainLooper());
+    private final Runnable weeklySleepCheck = new Runnable() {
+        @Override public void run() {
+            if (player == null) return;
+            android.content.SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            java.util.Calendar now = java.util.Calendar.getInstance();
+            if (player.getPlayWhenReady() && player.getCurrentMediaItem() != null
+                    && VeloraWeeklySleep.due(now,p.getInt(VeloraWeeklySleep.MINUTE,-1),
+                            p.getInt(VeloraWeeklySleep.DAYS,0),p.getString(VeloraWeeklySleep.LAST,""))) {
+                p.edit().putString(VeloraWeeklySleep.LAST,VeloraWeeklySleep.dayKey(now)).apply();
+                finishSleepTimer();
+            }
+            timerHandler.postDelayed(this,15000L);
+        }
+    };
     private Runnable sleepTimerRunnable;
     private Runnable sleepFadeRunnable;
     private boolean sleepUntilCurrentTrackEnds;
@@ -133,10 +147,64 @@ public final class MusicPlaybackService extends MediaSessionService {
             }
         }
     };
+    private static MusicPlaybackService liveWidgetService;
+    private VeloraSystemIsland systemIsland;
+    private final Runnable islandTick = new Runnable(){
+        @Override public void run(){
+            if(systemIsland==null)return;
+            systemIsland.refresh(player);
+            if(getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean(VeloraSystemIsland.ENABLED,false))timerHandler.postDelayed(this,1000);
+        }
+    };
+    private void refreshSystemIsland(){
+        if(systemIsland==null)return;
+        timerHandler.removeCallbacks(islandTick);islandTick.run();
+    }
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener widgetPrefs =
+            (prefs, key) -> {
+                if ("app_pin_hash".equals(key)) VeloraMusicWidget.refresh(this);
+                if ("app_pin_hash".equals(key)||VeloraSystemIsland.ENABLED.equals(key)||VeloraSystemIsland.PAUSED.equals(key))refreshSystemIsland();
+            };
+    private final Player.Listener widgetListener = new Player.Listener() {
+        @Override public void onEvents(Player player, Player.Events events) {
+            VeloraMusicWidget.refresh(MusicPlaybackService.this);
+            refreshSystemIsland();
+        }
+    };
+    static Player widgetPlayer() {
+        return liveWidgetService == null ? null : liveWidgetService.player;
+    }
+    static void handleWidgetAction(String action) {
+        MusicPlaybackService service = liveWidgetService;
+        if (service == null || VeloraMusicWidget.pinEnabled(service)) return;
+        Player p = service.player;
+        if (p == null || p.getCurrentMediaItem() == null) return;
+        if (VeloraMusicWidget.PREVIOUS.equals(action) && p.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+            p.seekToPrevious();
+        else if (VeloraMusicWidget.NEXT.equals(action) && p.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+            p.seekToNext();
+        else if (VeloraMusicWidget.TOGGLE.equals(action) && p.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) {
+            if (p.getPlayWhenReady() && p.getPlaybackState() != Player.STATE_ENDED) p.pause();
+            else {
+                if (p.getPlaybackState() == Player.STATE_ENDED) p.seekToDefaultPosition();
+                p.play();
+            }
+        }
+    }
     private ExoPlayer player;
     private VeloraDspProcessor veloraDsp;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
+    private long lastPodcastProgressWrite = 0L;
+    private void savePodcastProgress(boolean force) {
+        if (!BuildConfig.VELORA_LIRAVA_PREVIEW || player == null || player.getCurrentMediaItem() == null) return;
+        MediaItem item = player.getCurrentMediaItem();
+        if (!item.mediaId.startsWith("podcast:")) return;
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - lastPodcastProgressWrite < 15000L) return;
+        lastPodcastProgressWrite = now;
+        PodcastStore.saveProgress(this,item.mediaId,player.getPlaybackState()==Player.STATE_ENDED?0L:player.getCurrentPosition(),player.getDuration());
+    }
     private long statsLastTickElapsedMs = 0L;
     private final Runnable statsTick = new Runnable() {
         @Override public void run() {
@@ -150,10 +218,19 @@ public final class MusicPlaybackService extends MediaSessionService {
             if (delta > 0L && statsCurrentItem != null) {
                 MusicStatsStore.recordListeningTime(MusicPlaybackService.this, statsCurrentItem, delta);
             }
+            savePodcastProgress(false);
             statsHandler.postDelayed(this, 5000L);
         }
     };
     private final Player.Listener statsListener = new Player.Listener() {
+        @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+            if (!BuildConfig.VELORA_LIRAVA_PREVIEW || oldPosition.mediaItem == null) return;
+            String oldId=oldPosition.mediaItem.mediaId;
+            if (!oldId.startsWith("podcast:")) return;
+            if (newPosition.mediaItem == null || !oldId.equals(newPosition.mediaItem.mediaId)) {
+                PodcastStore.saveProgress(MusicPlaybackService.this,oldId,reason==Player.DISCONTINUITY_REASON_AUTO_TRANSITION?0L:oldPosition.positionMs,0L);
+            } else savePodcastProgress(true);
+        }
         @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
             if (player != null && player.isPlaying()) {
                 boolean repeatedPlay = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
@@ -171,6 +248,7 @@ public final class MusicPlaybackService extends MediaSessionService {
                 statsHandler.removeCallbacks(statsTick);
                 statsHandler.postDelayed(statsTick, 5000L);
             } else {
+                savePodcastProgress(true);
                 flushStatsTime();
                 statsHandler.removeCallbacks(statsTick);
             }
@@ -178,12 +256,13 @@ public final class MusicPlaybackService extends MediaSessionService {
 
         @Override public void onPlaybackStateChanged(int playbackState) {
             if (playbackState == Player.STATE_ENDED) {
+                savePodcastProgress(true);
                 flushStatsTime();
                 statsHandler.removeCallbacks(statsTick);
             }
         }
     };
-    private MediaSession mediaSession;
+    private MediaLibrarySession mediaSession;
     private static volatile int audioSessionId = 0;
 
     public static int getAudioSessionId() { return audioSessionId; }
@@ -244,11 +323,20 @@ public final class MusicPlaybackService extends MediaSessionService {
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
         audioSessionId = player.getAudioSessionId();
-        MediaSession.Builder session = new MediaSession.Builder(this, player);
+        MediaLibrarySession.Builder session = new MediaLibrarySession.Builder(this, player, new VeloraAutoLibrary(this));
         if (BuildConfig.VELORA_STANDALONE) {
             session.setBitmapLoader(new VeloraMediaCardArtwork(this));
         }
         mediaSession = session.build();
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            liveWidgetService = this;
+            systemIsland = new VeloraSystemIsland(this);
+            refreshSystemIsland();
+            timerHandler.post(weeklySleepCheck);
+            player.addListener(widgetListener);
+            getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetPrefs);
+            VeloraMusicWidget.refresh(this);
+        }
     }
 
     @Override
@@ -403,12 +491,31 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     @Nullable
     @Override
-    public MediaSession onGetSession(MediaSession.ControllerInfo controllerInfo) {
+    public MediaLibrarySession onGetSession(MediaSession.ControllerInfo controllerInfo) {
         return mediaSession;
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW && getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean("velora_stop_on_task_clear",false)){
+            if(player!=null){savePodcastProgress(true);player.pause();}
+            stopSelf();
+            return;
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
+        savePodcastProgress(true);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            if (liveWidgetService == this) liveWidgetService = null;
+            if(systemIsland!=null){systemIsland.hide();systemIsland=null;}
+            timerHandler.removeCallbacks(islandTick);
+            if (player != null) player.removeListener(widgetListener);
+            getSharedPreferences(PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(widgetPrefs);
+            VeloraMusicWidget.refresh(this);
+        }
         cancelSleepTimer();
         flushStatsTime();
         statsHandler.removeCallbacksAndMessages(null);

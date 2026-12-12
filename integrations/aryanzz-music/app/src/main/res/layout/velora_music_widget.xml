@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:gravity="center_vertical"
+    android:background="#202024">
+    <TextView android:id="@+id/widget_title" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="Velora" android:textColor="#FAFAFA"
+        android:textSize="16sp" android:textStyle="bold" android:maxLines="1" android:ellipsize="end" />
+    <TextView android:id="@+id/widget_artist" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:text="Buka pemutar" android:textColor="#AEAEB7"
+        android:textSize="12sp" android:maxLines="1" android:ellipsize="end" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+        android:gravity="center" android:orientation="horizontal">
+        <TextView android:id="@+id/widget_prev" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="|◀" android:textColor="#FA4A5B"
+            android:textSize="22sp" android:contentDescription="Lagu sebelumnya" />
+        <TextView android:id="@+id/widget_play" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="▶" android:textColor="#FA4A5B"
+            android:textSize="24sp" android:contentDescription="Putar" />
+        <TextView android:id="@+id/widget_next" android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="1" android:gravity="center" android:text="▶|" android:textColor="#FA4A5B"
+            android:textSize="22sp" android:contentDescription="Lagu berikutnya" />
+    </LinearLayout>
+</LinearLayout>

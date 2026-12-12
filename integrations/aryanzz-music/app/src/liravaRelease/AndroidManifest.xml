@@ -1,9 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <application
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <application android:name=".VeloraApplication"
         android:label="Velora Lirava"
         android:icon="@drawable/ic_velora"
         android:roundIcon="@drawable/ic_velora"
-        tools:replace="android:label,android:icon,android:roundIcon" />
+        tools:replace="android:label,android:icon,android:roundIcon">
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/velora_automotive_app" />
+        <service android:name=".MusicPlaybackService">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+    </application>
 </manifest>

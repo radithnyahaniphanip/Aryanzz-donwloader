@@ -6,16 +6,22 @@ final class VeloraCatalogContinuation {
 
     private int generation = -1;
     private String query = "", providerQuery = "", scope = "";
-    private boolean consumed;
+    private int nextPage = ADDITIONAL_PAGE;
+    private int lastTakenPage = 1;
 
-    static boolean validPage(int page) { return page >= 1 && page <= ADDITIONAL_PAGE; }
+    static int maxPage() { return BuildConfig.VELORA_LIRAVA_PREVIEW ? 6 : ADDITIONAL_PAGE; }
+
+    static boolean validPage(int page) { return page >= 1 && page <= maxPage(); }
+
+    int lastTakenPage() { return lastTakenPage; }
 
     void clear() {
         generation = -1;
         query = "";
         providerQuery = "";
         scope = "";
-        consumed = false;
+        nextPage = ADDITIONAL_PAGE;
+        lastTakenPage = 1;
     }
 
     void open(int generation, String query, String providerQuery, String scope) {
@@ -23,18 +29,19 @@ final class VeloraCatalogContinuation {
         this.query = clean(query);
         this.providerQuery = clean(providerQuery);
         this.scope = clean(scope);
-        consumed = false;
+        nextPage = ADDITIONAL_PAGE;
+        lastTakenPage = 1;
     }
 
     boolean available(int generation, String query, String editedQuery, String scope) {
-        return !consumed && this.generation == generation && !this.query.isEmpty()
+        return validPage(nextPage) && this.generation == generation && !this.query.isEmpty()
                 && this.query.equals(clean(query)) && this.query.equals(clean(editedQuery))
                 && this.scope.equals(clean(scope)) && !"local".equals(this.scope);
     }
 
     String take(int generation, String query, String editedQuery, String scope) {
         if (!available(generation, query, editedQuery, scope)) return "";
-        consumed = true;
+        lastTakenPage = nextPage++;
         return providerQuery;
     }
 

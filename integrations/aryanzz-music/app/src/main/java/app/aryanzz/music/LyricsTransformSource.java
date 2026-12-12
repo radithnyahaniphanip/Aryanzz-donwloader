@@ -22,9 +22,9 @@ import java.util.Locale;
 public final class LyricsTransformSource {
     private static final String TRANSLATE_ENDPOINT =
             BuildConfig.MUSIC_API_BASE_URL + "/api/i18n/translate";
-    private static final int MAX_BATCH_LINES = 24;
+    private static final int MAX_BATCH_LINES = 8;
     private static final int MAX_LINE_CHARS = 400;
-    private static final int MAX_BATCH_CHARS = 6500;
+    private static final int MAX_BATCH_CHARS = 1800;
     private static final int MAX_RESPONSE_CHARS = 16000;
 
     private LyricsTransformSource() {}
@@ -59,13 +59,20 @@ public final class LyricsTransformSource {
 
         List<String> result = new ArrayList<>(Collections.nCopies(lines.size(), ""));
         List<Integer> pending = new ArrayList<>();
+        java.util.Map<String, List<Integer>> occurrences = new java.util.LinkedHashMap<>();
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i) == null ? "" : lines.get(i).trim();
             if (line.isEmpty()) continue;
             if (line.length() > MAX_LINE_CHARS) {
                 throw new IOException("Ada baris lirik lebih dari 400 karakter; terjemahan dibatalkan agar susunan baris tetap akurat.");
             }
-            pending.add(i);
+            List<Integer> indexes = occurrences.get(line);
+            if (indexes == null) {
+                indexes = new ArrayList<>();
+                occurrences.put(line, indexes);
+                pending.add(i);
+            }
+            indexes.add(i);
         }
 
         int cursor = 0;
@@ -82,6 +89,7 @@ public final class LyricsTransformSource {
                 chars += line.length();
                 cursor++;
             }
+            if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException("Terjemahan dibatalkan.");
             JSONArray translated = translateBatch(language, texts);
             if (translated.length() != batchIndexes.size()) {
                 throw new IOException("Jumlah baris hasil terjemahan tidak sesuai dengan lirik asli.");
@@ -89,7 +97,9 @@ public final class LyricsTransformSource {
             for (int i = 0; i < batchIndexes.size(); i++) {
                 String value = translated.optString(i, "").trim();
                 if (value.isEmpty()) throw new IOException("Layanan terjemahan mengembalikan baris kosong.");
-                result.set(batchIndexes.get(i), value);
+                for (int index : occurrences.get(lines.get(batchIndexes.get(i)).trim())) {
+                    result.set(index, value);
+                }
             }
         }
         return result;
@@ -99,11 +109,11 @@ public final class LyricsTransformSource {
         HttpURLConnection connection = (HttpURLConnection) new URL(TRANSLATE_ENDPOINT).openConnection();
         connection.setRequestMethod("POST");
         connection.setConnectTimeout(10000);
-        connection.setReadTimeout(30000);
+        connection.setReadTimeout(65000);
         connection.setDoOutput(true);
         connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
         connection.setRequestProperty("Accept", "application/json");
-        connection.setRequestProperty("User-Agent", "ARYANZZMusic/2.2 (lyrics translation)");
+        connection.setRequestProperty("User-Agent", BuildConfig.VELORA_LIRAVA_PREVIEW ? "Velora/2.0 (lyrics translation)" : "ARYANZZMusic/2.2 (lyrics translation)");
 
         JSONObject payload = new JSONObject();
         try {

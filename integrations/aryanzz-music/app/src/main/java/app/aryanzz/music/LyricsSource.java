@@ -661,14 +661,24 @@ public final class LyricsSource {
             else if ("YouTubeMusic".equals(provider)) tasks.add(() -> findYouTubeMusicLyrics(track));
             else if ("YouTubeSubtitle".equals(provider)) tasks.add(() -> findYouTubeSubtitleLyrics(track));
         }
+        MusicTrack reference = VeloraCatalogueMatch.explicitLyricsReference(track);
+        if (reference != null && providers.contains("LRCLIB")) {
+            tasks.add(() -> findReferencePlainLyrics(reference));
+        }
         if (tasks.isEmpty()) return null;
         java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(tasks.size());
         java.util.concurrent.CompletionService<LyricsResult> completion = new java.util.concurrent.ExecutorCompletionService<>(pool);
         List<java.util.concurrent.Future<LyricsResult>> jobs = new ArrayList<>();
         LyricsResult best = null;
+        int bestPriority = Integer.MAX_VALUE;
+        java.util.Map<java.util.concurrent.Future<LyricsResult>, Integer> priorities = new java.util.HashMap<>();
+        LyricsResult referenceLyrics = null;
         Exception failure = null;
         try {
-            for (java.util.concurrent.Callable<LyricsResult> task : tasks) jobs.add(completion.submit(task));
+            for (int priority=0;priority<tasks.size();priority++) {
+                java.util.concurrent.Future<LyricsResult> job=completion.submit(tasks.get(priority));
+                jobs.add(job);priorities.put(job,priority);
+            }
             long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(17);
             for (int i = 0; i < jobs.size(); i++) {
                 long remain = deadline - System.nanoTime();
@@ -677,9 +687,16 @@ public final class LyricsSource {
                 if (job == null) { failure = new java.net.SocketTimeoutException("Lyrics lookup deadline"); break; }
                 try {
                     LyricsResult result = job.get();
-                    if (result != null && result.hasLyrics()
-                            && (best == null || liravaLyricsRank(result) > liravaLyricsRank(best))) best = result;
-                    if (best != null && liravaLyricsRank(best) == 3) return best;
+                    if (result != null && result.hasLyrics()) {
+                        if (isReferencePlainLyrics(result)) referenceLyrics = result;
+                        else {
+                            int priority=priorities.get(job);
+                            if(best==null || liravaLyricsRank(result)>liravaLyricsRank(best) || (liravaLyricsRank(result)==liravaLyricsRank(best)&&priority<bestPriority)) {
+                                best=result;bestPriority=priority;
+                            }
+                        }
+                    }
+                    if (best != null && liravaLyricsRank(best) == 3 && bestPriority == 0) return best;
                 } catch (java.util.concurrent.ExecutionException error) {
                     Throwable cause = error.getCause();
                     if (cause instanceof Exception) {
@@ -691,12 +708,42 @@ public final class LyricsSource {
                 }
             }
             if (best != null) return best;
+            if (referenceLyrics != null) return referenceLyrics;
             if (failure != null) throw failure;
             return null;
         } finally {
             for (java.util.concurrent.Future<?> job : jobs) job.cancel(true);
             pool.shutdownNow();
         }
+    }
+
+    static boolean isReferencePlainLyrics(LyricsResult result) {
+        return result != null && "reference-plain".equals(result.syncMode);
+    }
+
+    private static LyricsResult findReferencePlainLyrics(MusicTrack reference) throws Exception {
+        LyricsResult matched = findCatalogLyrics(reference, true);
+        if (matched == null || !matched.hasLyrics()) return null;
+        return asReferencePlainLyrics(reference, matched);
+    }
+
+    static LyricsResult asReferencePlainLyrics(MusicTrack reference, LyricsResult matched) {
+        if (reference == null || matched == null || !matched.hasLyrics()
+                || !normalizeCatalogText(reference.title).equals(normalizeCatalogText(matched.title))
+                || !VeloraCatalogueMatch.sameArtistCredits(reference.artist, matched.artist)) return null;
+        String plain = matched.plainLyrics.trim();
+        if (plain.isEmpty()) {
+            StringBuilder lines = new StringBuilder();
+            for (TimedLine line : parseSyncedLyrics(matched.syncedLyrics)) {
+                if (lines.length() > 0) lines.append('\n');
+                lines.append(line.text);
+            }
+            plain = lines.toString().trim();
+        }
+        if (plain.isEmpty()) return null;
+        return new LyricsResult(reference.title, reference.artist, "", plain, 0L,
+                matched.source + " · Referensi lagu", "Lirik berdasarkan kredit dalam judul unggahan. Rekaman dan waktu vokal belum dicocokkan, sehingga sinkronisasi dinonaktifkan.",
+                false, 0, "reference-plain", 0L);
     }
 
     static int liravaLyricsRank(LyricsResult result) {

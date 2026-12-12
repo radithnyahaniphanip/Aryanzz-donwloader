@@ -72,6 +72,7 @@ public final class PodcastStore {
 
     public static MusicTrack findTrack(Context context, String mediaId) {
         if (mediaId == null || mediaId.trim().isEmpty()) return null;
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){MusicTrack local=VeloraPodcastDownloads.find(context,mediaId);if(local!=null)return local;}
         for (MusicTrack track : loadTracks(context)) {
             if (mediaId.equals(track.key())) return track;
         }
@@ -89,6 +90,43 @@ public final class PodcastStore {
         for (MusicTrack item : tracks) values.put(item.toJson());
         context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
                 .edit().putString(KEY_TRACKS, values.toString()).commit();
+    }
+
+    private static final String KEY_PROGRESS = "velora_podcast_progress_v1";
+
+    static long resumablePosition(long position,long duration) {
+        if (position < 5000L || position > 604800000L) return 0L;
+        if (duration > 0L && position >= Math.max(0L,duration-10000L)) return 0L;
+        return position;
+    }
+
+    static synchronized long resumePosition(Context context,String mediaId,long duration) {
+        if (mediaId == null || !mediaId.startsWith("podcast:")) return 0L;
+        try {
+            JSONArray rows = new JSONArray(context.getSharedPreferences(PREFERENCES,Context.MODE_PRIVATE).getString(KEY_PROGRESS,"[]"));
+            for(int i=0;i<rows.length()&&i<MAX_TRACKS;i++){
+                org.json.JSONObject row=rows.optJSONObject(i);
+                if(row!=null&&mediaId.equals(row.optString("id")))return resumablePosition(row.optLong("position"),duration);
+            }
+        } catch(Exception ignored){}
+        return 0L;
+    }
+
+    static synchronized void saveProgress(Context context,String mediaId,long position,long duration) {
+        if(mediaId==null||!mediaId.startsWith("podcast:")||mediaId.length()>8192)return;
+        SharedPreferences prefs=context.getSharedPreferences(PREFERENCES,Context.MODE_PRIVATE);
+        long value=resumablePosition(position,duration);
+        if(resumePosition(context,mediaId,0L)==value)return;
+        try {
+            JSONArray previous=new JSONArray(prefs.getString(KEY_PROGRESS,"[]"));
+            JSONArray next=new JSONArray();
+            if(value>0)next.put(new org.json.JSONObject().put("id",mediaId).put("position",value));
+            for(int i=0;i<previous.length()&&next.length()<MAX_TRACKS;i++){
+                org.json.JSONObject row=previous.optJSONObject(i);
+                if(row!=null&&!mediaId.equals(row.optString("id")))next.put(row);
+            }
+            prefs.edit().putString(KEY_PROGRESS,next.toString()).apply();
+        }catch(Exception ignored){}
     }
 
     private static boolean save(Context context, List<String> feeds) {
