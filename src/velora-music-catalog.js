@@ -387,13 +387,15 @@ async function recordMetric(db, key, amount, now) {
 }
 async function processCatalogJobs(db, now = Date.now(), maximum = JOBS_PER_TICK) {
   const selected = await db.prepare("SELECT id,provider,query_key,cursor,attempts FROM catalog_sync_jobs " +
-    "WHERE status IN ('pending','retry') AND run_after<=? AND lease_until<=? " +
-    "ORDER BY priority DESC,created_at ASC LIMIT ?").bind(now,now,maximum).all();
+    "WHERE ((status IN ('pending','retry') AND run_after<=? AND lease_until<=?) " +
+    "OR (status='processing' AND lease_until<=?)) " +
+    "ORDER BY priority DESC,created_at ASC LIMIT ?").bind(now,now,now,maximum).all();
   const jobs = selected.results || [];
   let processed = 0, indexed = 0, failed = 0;
   for (const job of jobs) {
     const claim = await db.prepare("UPDATE catalog_sync_jobs SET status='processing',lease_until=?," +
-      "attempts=attempts+1,updated_at=? WHERE id=? AND status IN ('pending','retry') AND lease_until<=?")
+      "attempts=attempts+1,updated_at=? WHERE id=? AND lease_until<=? AND " +
+      "(status IN ('pending','retry') OR status='processing')")
       .bind(now+LEASE_MS,now,job.id,now).run();
     if (Number(claim.meta?.changes || 0) !== 1) continue;
     try {
@@ -484,7 +486,7 @@ async function searchCatalog(request,env,djOnly=false) {
   const params = [];
   if (query) { where.push("music_tracks_fts MATCH ?"); params.push(expression); }
   if (dj) where.push("t.is_dj=1");
-  if (genre) { where.push("t.genre = ?"); params.push(genre); }
+  if (genre) { where.push("LOWER(t.genre) = LOWER(?)"); params.push(genre); }
   if (cursor) {
     where.push("(t.updated_at < ? OR (t.updated_at = ? AND t.id < ?))");
     params.push(cursor.updated_at,cursor.updated_at,cursor.id);
