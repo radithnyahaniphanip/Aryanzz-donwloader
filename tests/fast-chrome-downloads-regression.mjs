@@ -33,7 +33,7 @@ const providerMp3=providerDownload.slice(
 );
 assert.ok(providerMp3.startsWith('if(mode==="audio"&&requestedAudioFormat==="mp3"){'),
   "Explicit MP3 conversion must not be skipped when the source extension already equals MP3");
-assert.match(providerMp3,/convertYoutubeAudioStreamToMp3\(input,check\.extension,info,bar,progressText,progressMeta,audioBitrate\)/,
+assert.match(providerMp3,/convertYoutubeAudioStreamToMp3\(input,result\.check\.extension,info,bar,progressText,progressMeta,audioBitrate\)/,
   "Forward the selected output bitrate to the encoder");
 assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\)\s*return nativeHandoff\("Audio asli tervalidasi\. Chrome mengunduh langsung/,
   "Keep selected original non-MP3 provider audio as native Chrome transfers");
