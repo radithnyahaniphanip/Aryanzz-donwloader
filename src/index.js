@@ -8,7 +8,7 @@ import { handleTranslationApi } from "./i18n-translate.js";
 import { handleLyricSearch } from "./music-lyrics-search.js";
 import { handleMusicAiLyrics } from "./music-ai-lyrics.js";
 import { handleAppleMusicDeveloperToken } from "./music-provider-auth.js";
-import { handleVeloraOfficialMusic } from "./velora-official-music.js";
+import { handleVeloraOfficialMusic, handleVeloraOfficialPlayer } from "./velora-official-music.js";
 import { handleApkBuilderRequest } from "./apk-builder-proxy.js";
 import { handleApifyStore } from "./apify-store.js";
 import { playlistApi } from "./playlist-workspace.js";
@@ -6551,6 +6551,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/lyrics-ai")return handleMusicAiLyrics(request,env);
   if(url.pathname==="/api/music/apple/developer-token")return handleAppleMusicDeveloperToken(request,env);
   if(url.pathname==="/api/velora/official-music")return handleVeloraOfficialMusic(request,env,allowYoutubeDataApiSearch);
+  if(url.pathname==="/api/velora/official-player")return handleVeloraOfficialPlayer(request,env);
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
   if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
     const primary=await playlistApi(request,env);
