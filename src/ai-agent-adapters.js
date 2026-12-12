@@ -98,7 +98,7 @@ export async function runShiroReadOnlyAgent({
   });
   steps.push({id:"gather-public-sources",tool:"web.research",input:{}});
  }
- const goal=fileAnalysisRequested&&searchRequested?
+ const goal=fileAnalysisRequested&&(searchRequested||readRequested)?
   "Menganalisis CSV pengguna dan mengumpulkan sumber publik untuk menjawab pertanyaan.":
   fileAnalysisRequested?"Menganalisis CSV yang diberikan pengguna secara deterministik.":
   "Mengumpulkan sumber publik yang relevan untuk menjawab pesan pengguna.";
