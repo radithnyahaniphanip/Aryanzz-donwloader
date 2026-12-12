@@ -102,13 +102,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class MainActivity extends ComponentActivity {
-    private static final int BG = BuildConfig.VELORA_STANDALONE ? Color.rgb(23, 21, 20) : Color.rgb(25, 24, 22);
-    private static final int PANEL = BuildConfig.VELORA_STANDALONE ? Color.rgb(35, 31, 29) : Color.rgb(36, 33, 30);
-    private static final int PANEL_ALT = BuildConfig.VELORA_STANDALONE ? Color.rgb(46, 40, 37) : Color.rgb(49, 44, 39);
-    private static final int TEXT = BuildConfig.VELORA_STANDALONE ? Color.rgb(249, 245, 248) : Color.rgb(244, 237, 226);
-    private static final int MUTED = BuildConfig.VELORA_STANDALONE ? Color.rgb(187, 185, 204) : Color.rgb(151, 143, 132);
-    private static final int ACCENT = BuildConfig.VELORA_STANDALONE ? Color.rgb(250, 166, 128) : Color.rgb(207, 107, 68);
-    private static final int LINE = BuildConfig.VELORA_STANDALONE ? Color.rgb(80, 68, 60) : Color.rgb(66, 58, 50);
+    private static final int BG = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(18, 18, 20) : BuildConfig.VELORA_STANDALONE ? Color.rgb(23, 21, 20) : Color.rgb(25, 24, 22);
+    private static final int PANEL = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(27, 27, 30) : BuildConfig.VELORA_STANDALONE ? Color.rgb(35, 31, 29) : Color.rgb(36, 33, 30);
+    private static final int PANEL_ALT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(39, 39, 44) : BuildConfig.VELORA_STANDALONE ? Color.rgb(46, 40, 37) : Color.rgb(49, 44, 39);
+    private static final int TEXT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(249, 249, 250) : BuildConfig.VELORA_STANDALONE ? Color.rgb(249, 245, 248) : Color.rgb(244, 237, 226);
+    private static final int MUTED = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(174, 174, 183) : BuildConfig.VELORA_STANDALONE ? Color.rgb(187, 185, 204) : Color.rgb(151, 143, 132);
+    private static final int ACCENT = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(250, 74, 91) : BuildConfig.VELORA_STANDALONE ? Color.rgb(250, 166, 128) : Color.rgb(207, 107, 68);
+    private static final int LINE = BuildConfig.VELORA_LIRAVA_PREVIEW ? Color.rgb(59, 59, 64) : BuildConfig.VELORA_STANDALONE ? Color.rgb(80, 68, 60) : Color.rgb(66, 58, 50);
     private int accentColor = Color.rgb(207, 107, 68);
     private String uiFont = "serif";
     private String lyricsFont = "serif";
@@ -733,8 +733,8 @@ public final class MainActivity extends ComponentActivity {
     private void loadAppearancePreferences() {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         accentColor = prefs.getInt("ui_accent", ACCENT);
-        uiFont = prefs.getString("ui_font", "serif");
-        lyricsFont = prefs.getString("lyrics_font", "serif");
+        uiFont = prefs.getString("ui_font", BuildConfig.VELORA_LIRAVA_PREVIEW ? "sans-serif" : "serif");
+        lyricsFont = prefs.getString("lyrics_font", BuildConfig.VELORA_LIRAVA_PREVIEW ? "sans-serif" : "serif");
         lyricsTextSize = prefs.getInt("lyrics_text_size", 26);
         lyricsAutoScroll = prefs.getBoolean("lyrics_auto_scroll", true);
         lyricsTapToSeek = prefs.getBoolean("lyrics_tap_to_seek", true);
@@ -2767,7 +2767,7 @@ public final class MainActivity extends ComponentActivity {
         switch (veloraSettingsGroup) {
             case "Pemutaran":
                 veloraSettingsAction(view, "♫", "Audio",
-                        "Preset EQ · bass boost · reverb", this::showEqualizer);
+                        BuildConfig.VELORA_LIRAVA_PREVIEW ? "DSP 10-band · stereo width" : "Preset EQ · bass boost · reverb", this::showEqualizer);
                 veloraSettingsAction(view, "◉", "Lewati keheningan",
                         skipSilenceEnabled ? "Aktif · memotong bagian hening" : "Nonaktif · pemutaran normal",
                         this::showSkipSilenceDialog);
@@ -8677,7 +8677,88 @@ public final class MainActivity extends ComponentActivity {
         }
     }
 
+    private void showVeloraSoftwareDsp() {
+        if (audioEffects != null) audioEffects.release();
+        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        VeloraDsp.Settings old = VeloraDsp.Settings.decode(prefs.getString(VeloraDspProcessor.KEY, ""));
+        int[] gains = old.copyGains();
+        int[] width = {old.width};
+        CheckBox enable = new CheckBox(this);
+        enable.setText("Aktifkan DSP");
+        enable.setTextColor(TEXT);
+        enable.setChecked(old.enabled);
+        Runnable persist = () -> prefs.edit().putString(VeloraDspProcessor.KEY,
+                new VeloraDsp.Settings(enable.isChecked(), gains, width[0]).encode()).apply();
+        LinearLayout controls = column();
+        controls.setPadding(dp(16), dp(8), dp(16), dp(16));
+        controls.setBackgroundColor(BG);
+        controls.addView(enable);
+        TextView info = text("10 band • ±12 dB • pemrosesan PCM lokal. Saat nonaktif atau semua nilai netral, audio diteruskan tanpa perubahan oleh DSP ini.", 12, MUTED, false);
+        info.setPadding(0, dp(6), 0, dp(12));
+        controls.addView(info);
+        SeekBar[] sliders = new SeekBar[10];
+        TextView[] labels = new TextView[10];
+        for (int i = 0; i < 10; i++) {
+            final int band = i;
+            int hz = VeloraDsp.FREQUENCIES[i];
+            String name = hz < 1000 ? hz + " Hz" : String.format(Locale.US, "%.0f kHz", hz / 1000f);
+            LinearLayout heading = row();
+            TextView bandName = text(name, 13, TEXT, true);
+            TextView value = text(String.format(Locale.US, "%+.1f dB", gains[i]/10f), 12, MUTED, false);
+            labels[i] = value;
+            heading.addView(bandName, new LinearLayout.LayoutParams(0, -2, 1));
+            heading.addView(value);
+            controls.addView(heading);
+            SeekBar slider = new SeekBar(this);
+            sliders[i] = slider;
+            slider.setMax(240);
+            slider.setProgress(gains[i] + 120);
+            slider.setContentDescription("Equalizer " + name);
+            slider.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            slider.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
+            slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                    gains[band] = p - 120;
+                    value.setText(String.format(Locale.US, "%+.1f dB", gains[band]/10f));
+                    if (user) persist.run();
+                }
+                @Override public void onStartTrackingTouch(SeekBar s) {}
+                @Override public void onStopTrackingTouch(SeekBar s) {}
+            });
+            controls.addView(slider);
+        }
+        TextView widthLabel = text("Stereo width · " + width[0] + "%", 13, TEXT, true);
+        controls.addView(widthLabel);
+        SeekBar stereo = new SeekBar(this);
+        stereo.setMax(200);stereo.setProgress(width[0]);
+        stereo.setContentDescription("Lebar stereo");
+        stereo.setProgressTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        stereo.setThumbTintList(android.content.res.ColorStateList.valueOf(accentColor));
+        stereo.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                width[0]=p;widthLabel.setText("Stereo width · "+p+"%");if(user)persist.run();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        controls.addView(stereo);
+        enable.setOnCheckedChangeListener((v,checked)->persist.run());
+        TextView reset = pill("Reset ke netral", PANEL_ALT, TEXT);
+        reset.setMinHeight(dp(48));
+        reset.setOnClickListener(v -> {
+            for(int i=0;i<10;i++){gains[i]=0;sliders[i].setProgress(120);labels[i].setText("+0.0 dB");}
+            width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");
+            persist.run();
+        });
+        controls.addView(reset);
+        controls.addView(text("Lebar stereo hanya untuk dua kanal. Jalur audio yang melewati pemrosesan PCM (misalnya passthrough) mungkin tidak mendukung efek. Ini bukan sertifikasi lossless atau bit-perfect. Pengaturan EQ perangkat lama tetap tersimpan, tetapi tidak ditumpuk dengan DSP preview.", 11, MUTED, false));
+        ScrollView scrollDsp = new ScrollView(this);scrollDsp.addView(controls);
+        new AlertDialog.Builder(this).setTitle("Audio DSP").setView(scrollDsp)
+            .setPositiveButton("Selesai",(dialog,which)->persist.run()).show();
+    }
+
     private void showEqualizer() {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) { showVeloraSoftwareDsp(); return; }
         int sessionId = MusicPlaybackService.getAudioSessionId();
         if (sessionId <= 0) {
             toast("Putar lagu terlebih dahulu untuk mengaktifkan equalizer.");
