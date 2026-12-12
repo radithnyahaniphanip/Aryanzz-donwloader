@@ -3820,6 +3820,47 @@ public final class MainActivity extends ComponentActivity {
                 .show();
     }
 
+    private void showVeloraLyricsProviderList() {
+        final String[] ids={"LyricsPlus","BetterLyrics","LRCLIB","KuGou","Paxsenix","Zemer","YouTubeMusic","YouTubeSubtitle"};
+        final List<String> order=new ArrayList<>();
+        for(String item:lyricsProviderOrder.split(","))for(String id:ids)
+            if(id.equalsIgnoreCase(item.trim())&&!order.contains(id))order.add(id);
+        for(String id:ids)if(!order.contains(id))order.add(id);
+        List<String> enabled=new ArrayList<>(getEnabledLyricsProviders());
+        LinearLayout content=column();content.setPadding(dp(12),dp(6),dp(12),dp(6));
+        LinearLayout rows=column();content.addView(rows);
+        Runnable redraw=new Runnable(){
+            @Override public void run(){
+                rows.removeAllViews();
+                for(int i=0;i<order.size();i++){
+                    final int index=i;String id=order.get(i);
+                    LinearLayout line=row();line.setGravity(Gravity.CENTER_VERTICAL);
+                    CheckBox toggle=new CheckBox(MainActivity.this);toggle.setText(id);toggle.setTextColor(TEXT);toggle.setChecked(enabled.contains(id));
+                    line.addView(toggle,new LinearLayout.LayoutParams(0,dp(48),1));
+                    toggle.setOnCheckedChangeListener((button,on)->{if(on&&!enabled.contains(id))enabled.add(id);else if(!on)enabled.remove(id);});
+                    TextView up=pill("↑",PANEL_ALT,TEXT),down=pill("↓",PANEL_ALT,TEXT);
+                    up.setContentDescription("Naikkan "+id);down.setContentDescription("Turunkan "+id);
+                    up.setEnabled(index>0);down.setEnabled(index<order.size()-1);
+                    up.setAlpha(index>0?1f:.35f);down.setAlpha(index<order.size()-1?1f:.35f);
+                    line.addView(up,new LinearLayout.LayoutParams(dp(48),dp(48)));line.addView(down,new LinearLayout.LayoutParams(dp(48),dp(48)));
+                    up.setOnClickListener(v->{if(index>0){Collections.swap(order,index,index-1);run();}});
+                    down.setOnClickListener(v->{if(index<order.size()-1){Collections.swap(order,index,index+1);run();}});
+                    rows.addView(line);
+                }
+            }
+        };redraw.run();
+        ScrollView scroll=new ScrollView(this);scroll.addView(content);
+        new AlertDialog.Builder(this).setTitle("Provider lirik").setView(scroll).setNegativeButton("Batal",null).setPositiveButton("Simpan",(d,w)->{
+            lyricsProviderOrder=android.text.TextUtils.join(",",order);
+            lyricsLyricsPlusEnabled=enabled.contains("LyricsPlus");lyricsBetterLyricsEnabled=enabled.contains("BetterLyrics");
+            lyricsLrclibEnabled=enabled.contains("LRCLIB");lyricsKuGouEnabled=enabled.contains("KuGou");
+            lyricsPaxsenixEnabled=enabled.contains("Paxsenix");lyricsZemerEnabled=enabled.contains("Zemer");
+            lyricsYouTubeMusicEnabled=enabled.contains("YouTubeMusic");lyricsYouTubeSubtitleEnabled=enabled.contains("YouTubeSubtitle");
+            persistAppearance();cancelVeloraLyricsLookup();veloraLastPrefetch="";
+            if(lyricsAutoOpen)maybeStartAutomaticAiLyrics(currentTrack);
+        }).show();
+    }
+
     private void showLyricsProviderOrderDialog() {
         String[] labels = {
                 "Zemer → Better Lyrics → LRCLIB → LyricsPlus → KuGou → Paxsenix → YouTube Music → Subtitle",
@@ -7814,18 +7855,7 @@ public final class MainActivity extends ComponentActivity {
     // This preview uses the existing title/artist-matched catalogue, not audio matching
     // or video captions. Keep saved provider preferences intact for other builds.
     private List<String> getVeloraLyricsProviders() {
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
-            List<String> providers = new ArrayList<>();
-            if (lyricsLyricsPlusEnabled) providers.add("LyricsPlus");
-            if (lyricsBetterLyricsEnabled) providers.add("BetterLyrics");
-            if (lyricsLrclibEnabled) providers.add("LRCLIB");
-            if (lyricsKuGouEnabled) providers.add("KuGou");
-            if (lyricsPaxsenixEnabled) providers.add("Paxsenix");
-            if (lyricsZemerEnabled) providers.add("Zemer");
-            if (lyricsYouTubeMusicEnabled) providers.add("YouTubeMusic");
-            if (lyricsYouTubeSubtitleEnabled) providers.add("YouTubeSubtitle");
-            return providers;
-        }
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) return getEnabledLyricsProviders();
         return lyricsLrclibEnabled ? Collections.singletonList("LRCLIB") : Collections.emptyList();
     }
 
