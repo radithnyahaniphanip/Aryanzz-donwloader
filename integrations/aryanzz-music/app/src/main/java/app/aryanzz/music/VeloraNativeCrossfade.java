@@ -150,6 +150,11 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
         cancel(true);
     }
     @Override public void onPlayWhenReadyChanged(boolean ready,int reason){if(!ready)cancel(true);}
+    @Override public void onTimelineChanged(androidx.media3.common.Timeline timeline,int reason){
+        if(secondary!=null&&!queueMatches())cancel(true);
+    }
+    @Override public void onShuffleModeEnabledChanged(boolean enabled){if(enabled)cancel(true);}
+    @Override public void onRepeatModeChanged(int mode){if(mode==Player.REPEAT_MODE_ONE)cancel(true);}
     @Override public void onPlaybackSuppressionReasonChanged(int reason){if(reason!=Player.PLAYBACK_SUPPRESSION_REASON_NONE)cancel(true);}
     @Override public void onPlaybackParametersChanged(androidx.media3.common.PlaybackParameters p){if(!allowed())cancel(true);}
     @Override public void onPlayerError(androidx.media3.common.PlaybackException error){cancel(true);}
