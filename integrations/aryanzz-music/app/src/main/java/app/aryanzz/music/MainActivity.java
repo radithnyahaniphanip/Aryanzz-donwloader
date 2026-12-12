@@ -3218,8 +3218,20 @@ public final class MainActivity extends ComponentActivity {
         if(!veloraListenRoom.isEmpty()||veloraListenPending){toast("Keluar dari Dengar Bersama terlebih dahulu.");return;}
         Intent intent=new Intent(this,VeloraCastActivity.class);
         if(currentTrack!=null&&controller!=null&&controller.getCurrentMediaItem()!=null
-            &&currentTrack.key().equals(controller.getCurrentMediaItem().mediaId)&&isNativePlayableTrack(currentTrack))
+            &&currentTrack.key().equals(controller.getCurrentMediaItem().mediaId)&&isNativePlayableTrack(currentTrack)){
             intent.putExtra("track",currentTrack.toJson().toString());
+            JSONArray castQueue=new JSONArray();
+            int start=controller.getCurrentMediaItemIndex();
+            // A contiguous compatible run only; never jump over private or unsupported entries.
+            for(int i=start;i<controller.getMediaItemCount()&&castQueue.length()<20;i++){
+                MusicTrack item=i==start?currentTrack:trackIndex.get(controller.getMediaItemAt(i).mediaId);
+                if(item==null||!item.key().equals(controller.getMediaItemAt(i).mediaId)||!isNativePlayableTrack(item)
+                    ||VeloraCastPolicy.live(item.source)||VeloraCastPolicy.mime(item.source,item.playableUrl()).isEmpty())break;
+                castQueue.put(item.toJson());
+            }
+            if(!controller.getShuffleModeEnabled()&&controller.getRepeatMode()!=Player.REPEAT_MODE_ONE)
+                intent.putExtra("castQueue",castQueue.toString());
+        }
         startActivity(intent);
     }
 
