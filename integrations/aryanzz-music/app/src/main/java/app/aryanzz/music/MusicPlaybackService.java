@@ -193,8 +193,31 @@ public final class MusicPlaybackService extends MediaLibraryService {
     }
     private ExoPlayer player;
     private VeloraDspProcessor veloraDsp;
+    private VeloraNativeCrossfade nativeCrossfade;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
+    private long scrobbleStartWall,scrobbleDuration,scrobbleListened;
+    private boolean scrobbleRecorded,scrobbleConsentAtStart;
+    private void startScrobble(MediaItem item){
+        scrobbleStartWall=System.currentTimeMillis();scrobbleListened=0;
+        scrobbleDuration=player==null?0:player.getDuration();scrobbleRecorded=false;
+        scrobbleConsentAtStart=BuildConfig.VELORA_LIRAVA_PREVIEW&&VeloraScrobbleOutbox.enabled(this)
+                &&item!=null&&VeloraScrobblePolicy.allowedSource(item.mediaId);
+    }
+    private void addScrobbleTime(long elapsed){
+        if(!scrobbleConsentAtStart||scrobbleRecorded||statsCurrentItem==null)return;
+        if(!VeloraScrobbleOutbox.enabled(this)){scrobbleConsentAtStart=false;return;}
+        if(player!=null&&player.getCurrentMediaItem()!=null&&statsCurrentItem.mediaId.equals(player.getCurrentMediaItem().mediaId)){
+            long duration=player.getDuration();
+            if(duration>0)scrobbleDuration=duration;
+        }
+        scrobbleListened=VeloraScrobblePolicy.add(scrobbleListened,elapsed);
+        if(scrobbleListened>=VeloraScrobblePolicy.threshold(scrobbleDuration)){
+            scrobbleRecorded=true;
+            if(VeloraScrobbleOutbox.enqueue(this,statsCurrentItem,scrobbleStartWall,scrobbleDuration))
+                VeloraLastFmSync.request(this,false);
+        }
+    }
     private long lastPodcastProgressWrite = 0L;
     private void savePodcastProgress(boolean force) {
         if (!BuildConfig.VELORA_LIRAVA_PREVIEW || player == null || player.getCurrentMediaItem() == null) return;
@@ -217,8 +240,10 @@ public final class MusicPlaybackService extends MediaLibraryService {
             statsLastTickElapsedMs = now;
             if (delta > 0L && statsCurrentItem != null) {
                 MusicStatsStore.recordListeningTime(MusicPlaybackService.this, statsCurrentItem, delta);
+                addScrobbleTime(delta);
             }
             savePodcastProgress(false);
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW)VeloraLastFmSync.request(MusicPlaybackService.this,false);
             statsHandler.postDelayed(this, 5000L);
         }
     };
@@ -301,7 +326,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .setAudioProcessors(veloraDsp == null ? new AudioProcessor[]{lyricsCapture}
-                                : new AudioProcessor[]{veloraDsp})
+                                : new AudioProcessor[]{lyricsCapture,veloraDsp})
                         .build();
             }
         };
@@ -322,6 +347,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
         boolean skipSilenceEnabled = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("skip_silence", false);
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW)nativeCrossfade=new VeloraNativeCrossfade(this,player,getSharedPreferences(PREFS,MODE_PRIVATE),()->timerStatus!=TIMER_OFF||MusicAudioCaptureProcessor.isCaptureSessionActive());
         audioSessionId = player.getAudioSessionId();
         MediaLibrarySession.Builder session = new MediaLibrarySession.Builder(this, player, new VeloraAutoLibrary(this));
         if (BuildConfig.VELORA_STANDALONE) {
@@ -393,6 +419,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
         statsMediaId = id;
         statsCurrentItem = item;
         MusicStatsStore.recordPlayStarted(this, item);
+        startScrobble(item);
         statsLastTickElapsedMs = SystemClock.elapsedRealtime();
     }
 
@@ -401,6 +428,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
             long delta = SystemClock.elapsedRealtime() - statsLastTickElapsedMs;
             if (delta > 0L) {
                 MusicStatsStore.recordListeningTime(this, statsCurrentItem, delta);
+                addScrobbleTime(delta);
             }
         }
         statsLastTickElapsedMs = 0L;
@@ -410,10 +438,12 @@ public final class MusicPlaybackService extends MediaLibraryService {
         flushStatsTime();
         statsMediaId = "";
         statsCurrentItem = null;
+        scrobbleConsentAtStart=false;
     }
 
     private void scheduleSleepTimer(long delayMs, long fadeOutMs, boolean endOfTrack) {
         cancelSleepTimer();
+        if (nativeCrossfade != null) nativeCrossfade.cancel(true);
         if (player == null) return;
         if (endOfTrack) {
             if (player.getCurrentMediaItem() == null) return;
@@ -465,6 +495,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
     }
 
     private void finishSleepTimer() {
+        if(nativeCrossfade!=null)nativeCrossfade.cancel(true);
         cancelSleepTimer();
         if (player != null) player.pause();
     }
@@ -508,6 +539,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
     @Override
     public void onDestroy() {
         savePodcastProgress(true);
+        if(nativeCrossfade!=null){nativeCrossfade.close();nativeCrossfade=null;}
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             if (liveWidgetService == this) liveWidgetService = null;
             if(systemIsland!=null){systemIsland.hide();systemIsland=null;}

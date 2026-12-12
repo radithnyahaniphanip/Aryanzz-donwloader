@@ -1,0 +1,22 @@
+name = "velora-listen-preview"
+main = "src/velora-listen-preview-worker.js"
+compatibility_date = "2026-12-12"
+workers_dev = true
+preview_urls = false
+
+[vars]
+VELORA_LISTEN_TOGETHER_ENABLED = "true"
+
+[[durable_objects.bindings]]
+name = "VELORA_LISTEN_ROOMS"
+class_name = "VeloraListenRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["VeloraListenRoom"]
+
+[observability]
+enabled = true
+head_sampling_rate = 0.1
+[observability.traces]
+enabled = true

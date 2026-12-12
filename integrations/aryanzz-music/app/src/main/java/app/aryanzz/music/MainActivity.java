@@ -385,6 +385,22 @@ public final class MainActivity extends ComponentActivity {
         }
 
         @Override
+        public void onPositionDiscontinuity(Player.PositionInfo oldPosition,Player.PositionInfo newPosition,int reason){
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW&&MusicAudioCaptureProcessor.isCaptureSessionActive()){
+                stopAiLyricsSession(aiLyricsSessionId);
+                if(veloraLyricsScreen!=null)closeVeloraLyricsScreen();
+            }
+        }
+
+        @Override
+        public void onPlaybackParametersChanged(PlaybackParameters parameters){
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW&&MusicAudioCaptureProcessor.isCaptureSessionActive()
+                &&(Math.abs(parameters.speed-1f)>.001f||Math.abs(parameters.pitch-1f)>.001f)){
+                stopAiLyricsSession(aiLyricsSessionId);closeVeloraLyricsScreen();
+            }
+        }
+
+        @Override
         public void onPlaybackStateChanged(int playbackState) {
             MediaItem item = controller == null ? null : controller.getCurrentMediaItem();
             Log.i(TAG, "Media3 playback state=" + playbackState
@@ -2894,6 +2910,8 @@ public final class MainActivity extends ComponentActivity {
                 if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
                     veloraSettingsAction(view, "↗", "Kecepatan & nada", playbackSpeedLabel(playbackSpeed) + (playbackPitchLock ? " · nada terkunci" : " · nada mengikuti kecepatan"), this::showPlaybackSpeedDialog);
                     veloraSettingsAction(view, "◉", "Volume pemutar", "Atur volume audio aplikasi", this::showVolumeDialog);
+                    int crossfade=VeloraTransitionPolicy.seconds(getSharedPreferences(PREFS,MODE_PRIVATE).getInt(VeloraTransitionPolicy.KEY,0));
+                    veloraSettingsAction(view,"♫","Crossfade lokal",crossfade==0?"Nonaktif · eksperimental":"Aktif · "+crossfade+" detik",this::showVeloraCrossfadeSettings);
                     veloraSettingsAction(view, "◷", "Jadwal tidur mingguan", "Atur jam dan hari berhenti otomatis", this::showVeloraWeeklySleep);
                     veloraSettingsAction(view, "≡", "Antrean & perilaku pemutar", "Shuffle, repeat, dan berhenti saat aplikasi ditutup", this::showVeloraQueuePreferences);
                 }
@@ -2905,6 +2923,7 @@ public final class MainActivity extends ComponentActivity {
                     veloraSettingsAction(view,"≡","Provider lirik","Aktifkan dan atur prioritas delapan sumber",this::showVeloraLyricsProviderList);
                     veloraSettingsAction(view,"Aa","Ukuran dan tata letak lirik","Ukuran, jarak, dan posisi teks",this::showVeloraLyricsLayout);
                     veloraSettingsAction(view,"文","Terjemahan & romanisasi","Bahasa tujuan dan bantuan pembacaan",this::showVeloraTranslationPreferences);
+                    veloraSettingsAction(view,"♫","Analisis vokal aktual","Analisis cuplikan audio setelah persetujuan",this::showVeloraVocalAlignment);
                 }
                 veloraSettingsAction(view, "≡", "Lirik lagu aktif",
                         currentTrack == null ? "Pilih lagu terlebih dahulu" : currentTrack.title, this::showLyrics);
@@ -2962,7 +2981,9 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view,"♫","Podcast","Kelola langganan RSS dan Atom",()->startActivity(new Intent(this,PodcastActivity.class)));
                 veloraSettingsAction(view,"▣","Widget Android","Pasang widget dan lihat kontrol pemutar",this::showVeloraWidgetHelp);
                 veloraSettingsAction(view,"♫","Android Auto","Pustaka lokal di sistem infotainment",this::showVeloraAndroidAuto);
+                veloraSettingsAction(view,"♫","Chromecast","Pilih perangkat dan kontrol receiver",this::showVeloraCast);
                 veloraSettingsAction(view,"♫","Dengar Bersama","Ruang undangan privat · sinkronisasi Audius",this::showListenTogetherInfo);
+                veloraSettingsAction(view,"♫","Last.fm",VeloraLastFmAccount.display(this).isEmpty()?"Hubungkan akun":"Terhubung · "+VeloraLastFmAccount.display(this),this::showVeloraScrobbleOutbox);
                 veloraSettingsAction(view,"≡","Status integrasi","Android Auto, Cast, Last.fm, Discord, Dengar Bersama",this::showVeloraIntegrationStatus);
                 break;
             case "Penyimpanan & cadangan":
@@ -3089,8 +3110,133 @@ public final class MainActivity extends ComponentActivity {
             .setNegativeButton("Tutup",null).show();
     }
 
+    private void showVeloraLastFmConnect(){
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        form.addView(text("Buat API account Last.fm sendiri. Kunci disimpan terenkripsi pada perangkat; login dan persetujuan dilakukan di situs resmi Last.fm.",12,MUTED,false));
+        TextView create=pill("Buat API account Last.fm",PANEL_ALT,TEXT);form.addView(create);
+        create.setOnClickListener(v->startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.last.fm/api/account/create"))));
+        EditText key=field("API key");key.setSingleLine(true);form.addView(key);
+        EditText secret=field("Shared secret");secret.setSingleLine(true);
+        secret.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);form.addView(secret);
+        TextView status=text("Masukkan kedua kunci, lalu buka otorisasi.",12,MUTED,false);form.addView(status);
+        final String[] pending={null,null,null};
+        final boolean[] busy={false};
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Hubungkan Last.fm").setView(form)
+            .setNeutralButton("Buka otorisasi",null).setPositiveButton("Selesaikan",null).setNegativeButton("Batal",null).create();
+        dialog.setOnShowListener(d->{
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
+                if(busy[0])return;
+                String k=key.getText().toString().trim(),sec=secret.getText().toString().trim();
+                if(!VeloraLastFmApi.validKey(k)||!VeloraLastFmApi.validKey(sec)){status.setText("API key dan shared secret harus 32 digit heksadesimal.");return;}
+                pending[0]=null;busy[0]=true;status.setText("Meminta token…");
+                io.execute(()->{
+                    try{
+                        String token=VeloraLastFmApi.token(k,sec);
+                        main.post(()->{
+                            busy[0]=false;if(!dialog.isShowing()||isFinishing())return;
+                            pending[0]=token;pending[1]=k;pending[2]=sec;
+                            status.setText("Setujui akses di browser, kembali lalu tekan Selesaikan.");
+                            try{startActivity(new Intent(Intent.ACTION_VIEW,android.net.Uri.parse("https://www.last.fm/api/auth/").buildUpon()
+                                .appendQueryParameter("api_key",k).appendQueryParameter("token",token).build()));}
+                            catch(Exception error){status.setText("Browser tidak tersedia.");}
+                        });
+                    }catch(Exception e){main.post(()->{busy[0]=false;if(dialog.isShowing())status.setText("Token gagal. Periksa kunci dan koneksi.");});}
+                });
+            });
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+                if(busy[0])return;
+                if(pending[0]==null){status.setText("Buka otorisasi terlebih dahulu.");return;}
+                String token=pending[0],k=pending[1],sec=pending[2];busy[0]=true;status.setText("Memverifikasi akun…");
+                io.execute(()->{
+                    try{
+                        org.json.JSONObject session=VeloraLastFmApi.session(k,sec,token);
+                        main.post(()->{
+                            busy[0]=false;if(!dialog.isShowing()||isFinishing())return;
+                            try{
+                                org.json.JSONObject account=new org.json.JSONObject().put("key",k).put("secret",sec)
+                                    .put("session",session.optString("key")).put("name",session.optString("name"));
+                                VeloraLastFmAccount.store(this,account);dialog.dismiss();showVeloraScrobbleOutbox();
+                            }catch(Exception error){status.setText("Gagal menyimpan kredensial terenkripsi.");}
+                        });
+                    }catch(Exception error){main.post(()->{busy[0]=false;if(dialog.isShowing())status.setText("Otorisasi belum berhasil. Setujui di Last.fm atau minta token baru.");});}
+                });
+            });
+        });dialog.show();
+    }
+
+    private void showVeloraScrobbleOutbox(){
+        LinearLayout form=column();form.setPadding(dp(16),dp(8),dp(16),dp(8));
+        form.addView(text("Lagu yang memenuhi durasi scrobble disimpan ketika offline. Setelah akun dihubungkan, pengiriman dapat dilakukan langsung ke Last.fm. Tidak mengirim audio. Maksimum 500 event.",12,MUTED,false));
+        String account=VeloraLastFmAccount.display(this);
+        TextView connection=pill(account.isEmpty()?"Hubungkan akun Last.fm":"Terhubung: "+account,PANEL_ALT,TEXT);form.addView(connection);
+        connection.setOnClickListener(v->{
+            if(account.isEmpty()){showVeloraLastFmConnect();return;}
+            new AlertDialog.Builder(this).setTitle("Putuskan Last.fm?").setMessage("Pengiriman otomatis dihentikan. Antrean lokal dipertahankan; cabut akses aplikasi juga melalui pengaturan akun Last.fm.")
+                .setNegativeButton("Batal",null).setPositiveButton("Putuskan",(d,w)->{VeloraLastFmAccount.disconnect(this);toast("Akun diputuskan. Buka ulang menu untuk memperbarui status.");}).show();
+        });
+        CheckBox auto=new CheckBox(this);auto.setText("Kirim scrobble otomatis ke Last.fm");auto.setTextColor(TEXT);
+        auto.setEnabled(!account.isEmpty());auto.setChecked(VeloraLastFmAccount.auto(this));form.addView(auto);
+        auto.setOnCheckedChangeListener((v,on)->{
+            if(!on){VeloraLastFmAccount.setAuto(this,false);return;}
+            new AlertDialog.Builder(this).setTitle("Izinkan pengiriman riwayat?").setMessage("Antrean lama dan pemutaran berikutnya akan dikirim ke akun "+account+".")
+                .setNegativeButton("Batal",(d,w)->auto.setChecked(false))
+                .setPositiveButton("Izinkan",(d,w)->{if(account.equals(VeloraLastFmAccount.display(this))){VeloraLastFmAccount.setAuto(this,true);VeloraLastFmSync.request(this,false);}else auto.setChecked(false);})
+                .setOnCancelListener(d->auto.setChecked(false)).show();
+        });
+        TextView sync=pill("Kirim antrean sekarang",PANEL_ALT,TEXT);form.addView(sync);
+        sync.setEnabled(!account.isEmpty());sync.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Kirim ke Last.fm?")
+            .setMessage("Kirim event yang tersimpan ke akun "+account+".")
+            .setNegativeButton("Batal",null).setPositiveButton("Kirim",(d,w)->{if(account.equals(VeloraLastFmAccount.display(this))){VeloraLastFmSync.request(this,true);toast("Pengiriman dimulai; buka ulang menu untuk melihat hasil.");}}).show());
+        form.addView(text(VeloraLastFmSync.status(),12,MUTED,false));
+        CheckBox enabled=new CheckBox(this);enabled.setText("Catat pemutaran berikutnya");enabled.setTextColor(TEXT);
+        enabled.setChecked(VeloraScrobbleOutbox.enabled(this));form.addView(enabled);
+        enabled.setOnCheckedChangeListener((v,on)->VeloraScrobbleOutbox.enable(this,on));
+        TextView count=text("Antrean: "+VeloraScrobbleOutbox.count(this)+" / 500",14,TEXT,true);form.addView(count);
+        TextView export=pill("Bagikan antrean JSON",PANEL_ALT,TEXT);form.addView(export);
+        export.setOnClickListener(v->{
+            if(VeloraScrobbleOutbox.count(this)==0){toast("Antrean kosong.");return;}
+            new AlertDialog.Builder(this).setTitle("Bagikan data riwayat?")
+                .setMessage("JSON berisi artis, judul, album, waktu mulai, dan durasi lagu. Pilih sendiri aplikasi penerima. Ini bukan upload ke Last.fm.")
+                .setNegativeButton("Batal",null).setPositiveButton("Bagikan",(d,w)->{
+                    Intent send=new Intent(Intent.ACTION_SEND);send.setType("text/plain");
+                    send.putExtra(Intent.EXTRA_TEXT,VeloraScrobbleOutbox.export(this));
+                    startActivity(Intent.createChooser(send,"Bagikan antrean scrobble"));
+                }).show();
+        });
+        TextView clear=pill("Hapus seluruh antrean",PANEL_ALT,TEXT);form.addView(clear);
+        clear.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Hapus antrean lokal?")
+            .setMessage("Semua event scrobble yang belum dikirim akan dihapus. Statistik pemutaran biasa tidak berubah.")
+            .setNegativeButton("Batal",null).setPositiveButton("Hapus",(d,w)->{
+                VeloraScrobbleOutbox.clear(this);count.setText("Antrean: 0 / 500");
+            }).show());
+        new AlertDialog.Builder(this).setTitle("Last.fm · scrobble").setView(form)
+            .setPositiveButton("Selesai",(d,w)->showPage("settings")).show();
+    }
+
+    private void showVeloraCast(){
+        if(isPinEnabled()){toast("Chromecast tidak tersedia saat PIN aktif.");return;}
+        if(!veloraListenRoom.isEmpty()||veloraListenPending){toast("Keluar dari Dengar Bersama terlebih dahulu.");return;}
+        Intent intent=new Intent(this,VeloraCastActivity.class);
+        if(currentTrack!=null&&controller!=null&&controller.getCurrentMediaItem()!=null
+            &&currentTrack.key().equals(controller.getCurrentMediaItem().mediaId)&&isNativePlayableTrack(currentTrack)){
+            intent.putExtra("track",currentTrack.toJson().toString());
+            JSONArray castQueue=new JSONArray();
+            int start=controller.getCurrentMediaItemIndex();
+            // A contiguous compatible run only; never jump over private or unsupported entries.
+            for(int i=start;i<controller.getMediaItemCount()&&castQueue.length()<20;i++){
+                MusicTrack item=i==start?currentTrack:trackIndex.get(controller.getMediaItemAt(i).mediaId);
+                if(item==null||!item.key().equals(controller.getMediaItemAt(i).mediaId)||!isNativePlayableTrack(item)
+                    ||VeloraCastPolicy.live(item.source)||VeloraCastPolicy.mime(item.source,item.playableUrl()).isEmpty())break;
+                castQueue.put(item.toJson());
+            }
+            if(!controller.getShuffleModeEnabled()&&controller.getRepeatMode()!=Player.REPEAT_MODE_ONE)
+                intent.putExtra("castQueue",castQueue.toString());
+        }
+        startActivity(intent);
+    }
+
     private void showVeloraIntegrationStatus() {
-        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: kode klien dan server ruang privat tersedia, backend perlu diaktifkan.\nChromecast, Last.fm dan Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
+        new AlertDialog.Builder(this).setTitle("Status integrasi").setMessage("Widget pemutar dan podcast RSS tersedia.\nAndroid Auto: pustaka lokal (uji kendaraan diperlukan).\n\nDengar Bersama: server preview terpisah sudah disiapkan; hanya Audius publik dan koneksi internet.\nLast.fm: otorisasi dengan API account pribadi dan pengiriman scrobble tersedia. Chromecast: pemutaran receiver untuk sumber publik yang didukung; memerlukan perangkat Cast. Discord belum terhubung pada build ini.").setPositiveButton("Tutup",null).show();
     }
 
     private void showVeloraChangelog() {
@@ -3435,7 +3581,7 @@ public final class MainActivity extends ComponentActivity {
                     == PackageManager.PERMISSION_GRANTED;
             new AlertDialog.Builder(this).setTitle("Privasi & persetujuan Velora")
                     .setMessage("Izin mikrofon Android: " + (granted ? "diizinkan" : "belum diberikan")
-                            + "\n\nLirava mencari lirik online menggunakan metadata rekaman, tanpa menangkap PCM untuk AI Lyrics atau AudD."
+                            + "\n\nPencarian lirik biasa memakai metadata. Analisis vokal aktual hanya menangkap PCM setelah persetujuan tiap sesi; cuplikan dikirim ke Cloudflare Workers AI. AudD tidak digunakan pada Velora."
                             + "\nDikte judul hanya aktif setelah diminta; pengenalan suara mengikuti layanan Android yang tersedia."
                             + "\nRiwayat dan pustaka disimpan di perangkat. Izin mikrofon dapat dicabut melalui pengaturan Android.")
                     .setNeutralButton("Izin Android", (dialog, which) -> startActivity(
@@ -4263,24 +4409,31 @@ public final class MainActivity extends ComponentActivity {
         try{snapshot=guest?null:veloraListenSnapshot();}catch(Exception invalid){stopVeloraListenRoom(true);return;}
         if(!guest&&snapshot==null){stopVeloraListenRoom(true);toast("Ruang ditutup: sumber lagu tidak didukung.");return;}
         final String activeId=veloraListenGuestTrack;
+        final String currentMediaId=controller.getCurrentMediaItem()==null?"":controller.getCurrentMediaItem().mediaId;
         veloraListenPending=true;
         io.execute(()->{
             try{
+                final long sent=android.os.SystemClock.elapsedRealtime();
                 org.json.JSONObject result=VeloraListenClient.request(VeloraListenClient.action(guest?"read":"update",room,host,snapshot));
                 final long received=android.os.SystemClock.elapsedRealtime();
+                final long roundTrip=Math.max(0L,received-sent);
                 org.json.JSONObject state=guest?result.optJSONObject("state"):null;
                 MusicTrack resolved=null;
                 if(guest){
                     if(state==null)throw new java.io.IOException("Invalid state");
                     String id=state.optString("trackId");
                     if(!id.matches("[A-Za-z0-9]{3,24}"))throw new java.io.IOException("Invalid track");
-                    if(!("audius:"+id).equals(activeId))resolved=AudiusSource.fetchExactPublic(id);
+                    if(!("audius:"+id).equals(activeId)||!("audius:"+id).equals(currentMediaId))resolved=AudiusSource.fetchExactPublic(id);
                 }
                 final MusicTrack candidate=resolved;
                 main.post(()->{
                     if(gen!=veloraListenGeneration||activityDestroyed)return;
                     veloraListenPending=false;veloraListenFailures=0;
-                    if(guest)applyVeloraListenState(state,result.optLong("ageMs",Long.MAX_VALUE),received,candidate);
+                    if(guest){
+                        long age=result.optLong("ageMs",Long.MAX_VALUE);
+                        if(age>=0L&&age<=15000L)age+=Math.min(15000L,roundTrip/2L);
+                        applyVeloraListenState(state,age,received,candidate);
+                    }
                     if(!veloraListenRoom.isEmpty())main.postDelayed(veloraListenTick,3000L);
                 });
             }catch(Exception failure){main.post(()->{
@@ -4747,6 +4900,12 @@ public final class MainActivity extends ComponentActivity {
         });
         timer.setOnClickListener(v -> showSleepTimerDialog());
         moreOptions.setOnClickListener(v -> showPlayerMoreDialog());
+        TextView castAction=pill("CHROMECAST",PANEL,TEXT);castAction.setMinHeight(dp(48));
+        castAction.setOnClickListener(v->showVeloraCast());view.addView(castAction);
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){
+            TextView vocalAction=pill("SINKRON VOKAL AI",PANEL,TEXT);vocalAction.setMinHeight(dp(48));
+            vocalAction.setOnClickListener(v->showVeloraVocalAlignment());view.addView(vocalAction);
+        }
         updateNowPlayButton();
         updateNowPlayingProgress();
         updatePlaybackAnimations();
@@ -7649,6 +7808,25 @@ public final class MainActivity extends ComponentActivity {
         return String.format(Locale.US, "%.2f", speed).replaceAll("0+$", "") + "×";
     }
 
+    private void showVeloraCrossfadeSettings(){
+        SharedPreferences prefs=getSharedPreferences(PREFS,MODE_PRIVATE);
+        int current=VeloraTransitionPolicy.seconds(prefs.getInt(VeloraTransitionPolicy.KEY,0));
+        LinearLayout form=column();form.setPadding(dp(16),dp(10),dp(16),dp(10));
+        form.addView(text("Transisi dua decoder audio lokal. Eksperimental: hanya file lokal berurutan, kecepatan normal, tanpa shuffle, repeat satu lagu, skip silence atau timer tidur. Lagu pendek dilewati. Tidak menjamin gapless saat perpindahan decoder.",12,MUTED,false));
+        TextView value=text(current==0?"Nonaktif":current+" detik",14,TEXT,true);form.addView(value);
+        SeekBar slider=new SeekBar(this);slider.setMax(10);slider.setProgress(current);slider.setContentDescription("Durasi crossfade");form.addView(slider);
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean user){value.setText(progress==0?"Nonaktif":progress+" detik");}
+            @Override public void onStartTrackingTouch(SeekBar bar){}
+            @Override public void onStopTrackingTouch(SeekBar bar){}
+        });
+        CheckBox album=new CheckBox(this);album.setText("Pertahankan urutan album tanpa overlap");album.setTextColor(TEXT);
+        album.setChecked(prefs.getBoolean(VeloraTransitionPolicy.KEEP_ALBUM,true));form.addView(album);
+        form.addView(text("Lagu dari album dan artis yang sama menggunakan antrean Media3 biasa, tanpa memotong intro atau outro untuk crossfade. Hasil gapless tetap bergantung pada format dan perangkat.",12,MUTED,false));
+        new AlertDialog.Builder(this).setTitle("Crossfade lokal").setView(form).setNegativeButton("Batal",null)
+            .setPositiveButton("Simpan",(d,w)->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,slider.getProgress()).putBoolean(VeloraTransitionPolicy.KEEP_ALBUM,album.isChecked()).apply();showPage("settings");}).show();
+    }
+
     private void showPlaybackSpeedDialog() {
         if (controller == null) { toast("Pemutar belum siap."); return; }
         LinearLayout content = column();
@@ -8568,6 +8746,26 @@ public final class MainActivity extends ComponentActivity {
         toast("Riwayat pencarian dihapus.");
     }
 
+    private void showVeloraVocalAlignment(){
+        MusicTrack track=currentTrack;
+        if(!BuildConfig.VELORA_LIRAVA_PREVIEW||track==null||controller==null||!controller.isPlaying()
+            ||!isNativePlayableTrack(track)||"podcast".equals(track.source)||VeloraLiravaRadio.SOURCE.equals(track.source)
+            ||isPinEnabled()||!veloraListenRoom.isEmpty()||veloraListenPending){
+            toast("Putar lagu yang didukung, tanpa PIN atau Dengar Bersama.");return;
+        }
+        if(skipSilenceEnabled||Math.abs(controller.getPlaybackParameters().speed-1f)>.001f
+            ||Math.abs(controller.getPlaybackParameters().pitch-1f)>.001f){
+            toast("Gunakan kecepatan dan nada normal, matikan lewati keheningan.");return;
+        }
+        new AlertDialog.Builder(this).setTitle("Analisis vokal aktual")
+            .setMessage("Setiap cuplikan PCM 15 detik dari lagu aktif dikirim ke Cloudflare Workers AI untuk transkripsi dan pencocokan lirik LRCLIB, maksimal 5 menit. Bukan mikrofon dan bukan AudD. Crossfade ditangguhkan. Timestamp hasil analisis adalah perkiraan; hanya bagian yang cocok diberi waktu. Cuplikan tidak disimpan sebagai file oleh aplikasi.")
+            .setNegativeButton("Batal",null).setPositiveButton("Setuju & analisis",(d,w)->{
+                if(controller==null||!controller.isPlaying()||currentTrack==null||!track.key().equals(currentTrack.key()))return;
+                cancelVeloraLyricsLookup();closeVeloraLyricsScreen();stopAiLyricsSession(aiLyricsSessionId);
+                startAiLyricsListeningSession(track);
+            }).show();
+    }
+
     private void requestAiLyricsFallback(MusicTrack track) {
         requestAiLyricsFallback(track, false);
     }
@@ -8589,7 +8787,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void maybeStartAutomaticAiLyrics(MusicTrack track) {
         if (BuildConfig.VELORA_STANDALONE) {
-            if (lyricsAutoOpen && track != null && !isVeloraDeviceTrack(track)
+            if (lyricsAutoOpen && !MusicAudioCaptureProcessor.isCaptureSessionActive() && track != null && !isVeloraDeviceTrack(track)
                     && !veloraRadioLocalKeys.contains(track.key())
                     && !VeloraLiravaRadio.SOURCE.equals(track.source)
                     && !"podcast".equals(track.source)
@@ -8685,7 +8883,9 @@ public final class MainActivity extends ComponentActivity {
         aiSessionTransferred = false;
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle("AI Lyrics · " + track.title)
-                .setMessage("Mengumpulkan 15 detik audio. Auralys mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
+                .setMessage(BuildConfig.VELORA_LIRAVA_PREVIEW
+                    ? "Mengumpulkan PCM 15 detik dari pemutar untuk analisis vokal dan pencocokan lirik. Sesi maksimal 5 menit."
+                    : "Mengumpulkan 15 detik audio. Auralys mencoba mengenali judul dan artis melalui fingerprint lagu jika layanan tersedia, lalu memverifikasi lirik. Pemeriksaan dapat diulang saat lirik belum cocok; sesi maksimal 5 menit.")
                 .setNegativeButton("Berhenti", (ignored, which) -> stopAiLyricsSession(sessionId))
                 .create();
         dialog.setOnCancelListener(ignored -> stopAiLyricsSession(sessionId));
@@ -8769,7 +8969,7 @@ public final class MainActivity extends ComponentActivity {
         final MusicTrack startingTrack = currentTrack != null
                 && track.key().equals(currentTrack.key()) ? currentTrack : track;
         final boolean alreadyFingerprintMatched = aiSongFingerprintMatched;
-        final boolean recognitionAllowed = getSharedPreferences(PREFS, MODE_PRIVATE)
+        final boolean recognitionAllowed = !BuildConfig.VELORA_STANDALONE && getSharedPreferences(PREFS, MODE_PRIVATE)
                 .getBoolean("music_recognition_audio_consent", false);
         final boolean identifySong = recognitionAllowed && !alreadyFingerprintMatched
                 && aiSongRecognitionAttempts < 3
@@ -9396,7 +9596,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout lyricColumn = column();
         lyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
         lyricColumn.setPadding(0, dp(BuildConfig.VELORA_LIRAVA_PREVIEW ? 14 : 90), 0, dp(BuildConfig.VELORA_LIRAVA_PREVIEW ? 28 : 90));
-        if (!BuildConfig.VELORA_LIRAVA_PREVIEW && !result.note.isEmpty()) {
+        if ((!BuildConfig.VELORA_LIRAVA_PREVIEW || result.verified) && !result.note.isEmpty()) {
             String noteText = result.note;
             if (aiSnippet) noteText += " AI akan menambahkan waktu pada baris berikutnya saat lagu berjalan.";
             TextView note = text(noteText, 10, MUTED, false);
@@ -9825,26 +10025,30 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
+    private interface VeloraAutoEqLoader<T>{T load(VeloraAutoEqCatalog.Entry entry)throws Exception;}
     private void showVeloraAutoEqCatalog(java.util.function.Consumer<int[]> apply) {
+        showVeloraAutoEqCatalog(false,VeloraAutoEqCatalog::profile,apply);
+    }
+    private <T> void showVeloraAutoEqCatalog(boolean parametric,VeloraAutoEqLoader<T> loader,java.util.function.Consumer<T> apply) {
         loadVeloraAutoEq("Sumber pengukuran",VeloraAutoEqCatalog::sources,sources->{
             if(sources.isEmpty()){toast("Sumber pengukuran belum tersedia.");return;}
             String[] labels=new String[sources.size()];for(int i=0;i<labels.length;i++)labels[i]=sources.get(i).name;
-            new AlertDialog.Builder(this).setTitle("AutoEQ · pilih sumber pengukuran").setItems(labels,(d,i)->showVeloraAutoEqQuery(sources.get(i),apply)).setNegativeButton("Tutup",null).show();
+            new AlertDialog.Builder(this).setTitle("AutoEQ · pilih sumber pengukuran").setItems(labels,(d,i)->showVeloraAutoEqQuery(sources.get(i),parametric,loader,apply)).setNegativeButton("Tutup",null).show();
         });
     }
 
-    private void showVeloraAutoEqQuery(VeloraAutoEqCatalog.Entry source,java.util.function.Consumer<int[]> apply){
+    private <T> void showVeloraAutoEqQuery(VeloraAutoEqCatalog.Entry source,boolean parametric,VeloraAutoEqLoader<T> loader,java.util.function.Consumer<T> apply){
         LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
-        content.addView(text("Profil dari repositori AutoEQ, dipetakan ke 10 band. Tidak sama dengan filter parametrik asli.",12,MUTED,false));
+        content.addView(text(parametric?"Profil parametrik asli dari repositori AutoEQ. Filter PK, LS dan HS dengan Q diproses dalam PCM.":"Profil dari repositori AutoEQ, dipetakan ke 10 band. Tidak sama dengan filter parametrik asli.",12,MUTED,false));
         EditText query=field("Model headphone");query.setSingleLine(true);content.addView(query);
         AlertDialog search=new AlertDialog.Builder(this).setTitle("Cari headphone · "+source.name).setView(content).setNegativeButton("Batal",null).setPositiveButton("Cari",null).create();
         search.setOnShowListener(d->search.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String term=query.getText().toString().trim();if(term.length()<2){query.setError("Minimal 2 karakter");return;}
-            search.dismiss();loadVeloraAutoEq("Mencari profil",()->VeloraAutoEqCatalog.search(source,term),matches->{
+            search.dismiss();loadVeloraAutoEq("Mencari profil",()->VeloraAutoEqCatalog.search(source,term,parametric),matches->{
                 if(matches.entries.isEmpty()){toast("Tidak ada profil yang cocok di sumber ini.");return;}
                 String[] labels=new String[matches.entries.size()];for(int i=0;i<labels.length;i++)labels[i]=matches.entries.get(i).name;
                 new AlertDialog.Builder(this).setTitle(matches.truncated?"Hasil profil · sebagian":"Pilih profil headphone")
-                    .setItems(labels,(x,i)->loadVeloraAutoEq("Memuat kurva",()->VeloraAutoEqCatalog.profile(matches.entries.get(i)),apply))
+                    .setItems(labels,(x,i)->loadVeloraAutoEq("Memuat kurva",()->loader.load(matches.entries.get(i)),apply))
                     .setNegativeButton("Tutup",null).show();
             });
         }));search.show();
@@ -9874,6 +10078,12 @@ public final class MainActivity extends ComponentActivity {
         TextView info = text("10 band • ±12 dB • pemrosesan PCM lokal. Saat nonaktif atau semua nilai netral, audio diteruskan tanpa perubahan oleh DSP ini.", 12, MUTED, false);
         info.setPadding(0, dp(6), 0, dp(12));
         controls.addView(info);
+        TextView paramStatus=text("",12,MUTED,false);
+        Runnable refreshParam=()->{
+            VeloraParametricEq profile=VeloraParametricEq.decode(prefs.getString(VeloraParametricEq.KEY,""));
+            paramStatus.setText(profile==null?"Mode: Graphic EQ 10 band":"Mode: parametrik · "+profile.bands.size()+" filter · preamp "+profile.preamp+" dB. Slider 10 band tidak diterapkan saat profil aktif.");
+        };
+        refreshParam.run();controls.addView(paramStatus);
         SeekBar[] sliders = new SeekBar[10];
         TextView[] labels = new TextView[10];
         for (int i = 0; i < 10; i++) {
@@ -9928,6 +10138,7 @@ public final class MainActivity extends ComponentActivity {
                     sliders[i].setProgress(gains[i]+120);
                     labels[i].setText(String.format(Locale.US, "%+.1f dB", gains[i]/10f));
                 }
+                prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();
                 enable.setChecked(true);
                 persist.run();
                 eqDialog.dismiss();
@@ -9939,9 +10150,35 @@ public final class MainActivity extends ComponentActivity {
         TextView catalogEq=pill("Cari headphone AutoEQ",PANEL_ALT,TEXT);catalogEq.setMinHeight(dp(48));
         catalogEq.setOnClickListener(v->showVeloraAutoEqCatalog(imported->{
             for(int i=0;i<gains.length;i++){gains[i]=imported[i];sliders[i].setProgress(gains[i]+120);labels[i].setText(String.format(Locale.US,"%+.1f dB",gains[i]/10f));}
+            prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();
             enable.setChecked(true);persist.run();toast("Profil AutoEQ diterapkan ke DSP 10 band.");
         }));
         controls.addView(catalogEq);
+        TextView paramEq=pill("Impor AutoEQ parametrik",PANEL_ALT,TEXT);paramEq.setMinHeight(dp(48));
+        paramEq.setOnClickListener(v->{
+            LinearLayout form=column();form.setPadding(dp(14),dp(8),dp(14),dp(8));
+            form.addView(text("Filter PK, LS, HS dengan frekuensi, gain dan Q; preamp negatif dipertahankan. Maksimal 32 filter. Pemrosesan PCM langsung di Velora.",12,MUTED,false));
+            EditText input=field("Preamp: -5 dB\\nFilter 1: ON PK Fc 1000 Hz Gain -3 dB Q 1.4".replace("\\n","\n"));
+            input.setSingleLine(false);input.setMinLines(5);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32768)});
+            input.setText(prefs.getString(VeloraParametricEq.KEY,""));form.addView(input);
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("AutoEQ · Parametric EQ").setView(form)
+                    .setNegativeButton("Batal",null).setPositiveButton("Terapkan",null).create();
+            dialog.setOnShowListener(d->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(b->{
+                String raw=input.getText().toString();
+                try{VeloraParametricEq.parse(raw);}catch(IllegalArgumentException invalid){input.setError(invalid.getMessage());return;}
+                prefs.edit().putString(VeloraParametricEq.KEY,raw).apply();
+                enable.setChecked(true);persist.run();refreshParam.run();dialog.dismiss();
+            }));dialog.show();
+        });controls.addView(paramEq);
+        TextView paramCatalog=pill("Cari headphone · Parametric EQ",PANEL_ALT,TEXT);paramCatalog.setMinHeight(dp(48));
+        paramCatalog.setOnClickListener(v->showVeloraAutoEqCatalog(true,VeloraAutoEqCatalog::parametricProfile,raw->{
+            prefs.edit().putString(VeloraParametricEq.KEY,raw).apply();
+            enable.setChecked(true);persist.run();refreshParam.run();toast("Profil parametrik diterapkan.");
+        }));controls.addView(paramCatalog);
+        TextView clearParam=pill("Kembali ke Graphic EQ 10 band",PANEL_ALT,TEXT);clearParam.setMinHeight(dp(48));
+        clearParam.setOnClickListener(v->{prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();});
+        controls.addView(clearParam);
         TextView widthLabel = text("Stereo width · " + width[0] + "%", 13, TEXT, true);
         controls.addView(widthLabel);
         SeekBar stereo = new SeekBar(this);
@@ -9977,6 +10214,7 @@ public final class MainActivity extends ComponentActivity {
         TextView reset = pill("Reset ke netral", PANEL_ALT, TEXT);
         reset.setMinHeight(dp(48));
         reset.setOnClickListener(v -> {
+            prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();
             for(int i=0;i<10;i++){gains[i]=0;sliders[i].setProgress(120);labels[i].setText("+0.0 dB");}
             width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");vocal[0]=0;vocalSlider.setProgress(100);leveler.setChecked(false);
             persist.run();

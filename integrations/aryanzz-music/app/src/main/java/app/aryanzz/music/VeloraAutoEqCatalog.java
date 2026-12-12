@@ -28,6 +28,9 @@ final class VeloraAutoEqCatalog {
         return out;
     }
     static Matches search(Entry source,String query) throws Exception {
+        return search(source,query,false);
+    }
+    static Matches search(Entry source,String query,boolean parametric) throws Exception {
         if(!source.sha.matches("[0-9a-f]{40}")||!validPath(source.path))throw new IOException("Invalid AutoEq source");
         String q=normalize(query);if(q.length()<2)throw new IOException("Masukkan minimal dua karakter.");
         JSONObject data=new JSONObject(read(API+"/git/trees/"+source.sha+"?recursive=1",12*1024*1024));
@@ -35,10 +38,10 @@ final class VeloraAutoEqCatalog {
         if(tree!=null)for(int i=0;i<tree.length();i++){
             JSONObject row=tree.optJSONObject(i);if(row==null||!"blob".equals(row.optString("type")))continue;
             String relative=row.optString("path"),sha=row.optString("sha");
-            if(!relative.toLowerCase(Locale.ROOT).endsWith("graphiceq.txt")||!sha.matches("[0-9a-f]{40}"))continue;
+            if(!relative.toLowerCase(Locale.ROOT).endsWith(parametric?"parametriceq.txt":"graphiceq.txt")||!sha.matches("[0-9a-f]{40}"))continue;
             String full=source.path+"/"+relative;
             if(!validPath(full)||!normalize(relative).contains(q))continue;
-            String model=relative.substring(relative.lastIndexOf('/')+1).replaceFirst("(?i)\\s*GraphicEQ\\.txt$","");
+            String model=relative.substring(relative.lastIndexOf('/')+1).replaceFirst("(?i)\\s*(Graphic|Parametric)EQ\\.txt$","");
             result.add(new Entry(model+" · "+relative,full,sha));
         }
         result.sort(Comparator.comparing(e->e.name,String.CASE_INSENSITIVE_ORDER));
@@ -46,12 +49,20 @@ final class VeloraAutoEqCatalog {
         return new Matches(result.size()>60?new ArrayList<>(result.subList(0,60)):result,truncated);
     }
     static int[] profile(Entry entry) throws Exception {
-        if(!validPath(entry.path)||!entry.sha.matches("[0-9a-f]{40}")||!entry.path.toLowerCase(Locale.ROOT).endsWith("graphiceq.txt"))throw new IOException("Invalid AutoEq file");
+        return VeloraGraphicEqImport.parse(profileText(entry,false));
+    }
+    static String parametricProfile(Entry entry) throws Exception {
+        String raw=profileText(entry,true);
+        VeloraParametricEq.parse(raw);
+        return raw;
+    }
+    private static String profileText(Entry entry,boolean parametric) throws Exception {
+        if(!validPath(entry.path)||!entry.sha.matches("[0-9a-f]{40}")||!entry.path.toLowerCase(Locale.ROOT).endsWith(parametric?"parametriceq.txt":"graphiceq.txt"))throw new IOException("Invalid AutoEq file");
         JSONObject blob=new JSONObject(read(API+"/git/blobs/"+entry.sha,96*1024));
         if(!"base64".equals(blob.optString("encoding")))throw new IOException("Unsupported AutoEq response");
         byte[] bytes=android.util.Base64.decode(blob.optString("content"),android.util.Base64.DEFAULT);
         if(bytes.length>32768)throw new IOException("Profil terlalu besar.");
-        return VeloraGraphicEqImport.parse(new String(bytes,StandardCharsets.UTF_8));
+        return new String(bytes,StandardCharsets.UTF_8);
     }
     static boolean validPath(String path){
         if(path==null||!path.startsWith("results/")||path.length()>700||path.indexOf('\\')>=0)return false;
