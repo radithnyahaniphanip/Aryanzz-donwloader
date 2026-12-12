@@ -12,7 +12,7 @@ const {randomUUID}=require("node:crypto");
 const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
-const TTL=20*60*1000,MAX_CLIPS=6,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+const TTL=20*60*1000,MAX_CLIPS=8,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
 // Railway never receives a user's cookie or the upstream AI provider key.
 // A Cloudflare-issued, single-use authorization must match the exact clip list.
 // No unverified browser-supplied URLs may reach the downloader/FFmpeg process.
