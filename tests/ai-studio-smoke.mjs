@@ -29,6 +29,14 @@ const aiServer=read("src/ai-studio.js");
 assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path==="/api/ai/profile"'),
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
+assert.ok(aiServer.includes('runShiroReadOnlyAgent({'),"Real public research must execute through the registered Agent Core adapter.");
+assert.ok(aiServer.includes("agent:agentSummary||undefined"),"Chat responses must expose only the safe Agent Core execution summary.");
+const agentAdapters=read("src/ai-agent-adapters.js");
+assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('risk:"read"'),
+ "Only a server-owned read-only research adapter is connected in this phase.");
+assert.ok(client.includes("addAgentStatus(response,data.agent)"),
+ "The chat UI must show the actual Agent Core work trace.");
+
 assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API must be account-owned");
 assert.ok(aiServer.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:"high"})')&&
  aiServer.includes("function chatEntitlementFor(membership)")&&
