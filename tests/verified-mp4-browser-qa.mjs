@@ -84,7 +84,7 @@ try{
     const result=page.locator("#downloadResult");
     await page.locator("#url").fill(photoPost);
     await page.locator("#analyze").tap();
-    await result.getByText("Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.",{exact:true}).waitFor();
+    await result.getByText("Ini unggahan foto, bukan video MP4. Foto belum bisa diunduh lewat ARYANZZ. Di TikTok, pilih Bagikan → Simpan foto jika tersedia.",{exact:true}).waitFor();
     const frame=result.getByTitle("Pemutar resmi TikTok · TikTok Photo Mode");
     assert.equal(await frame.getAttribute("src"),"https://www.tiktok.com/player/v1/1234567890123456788?controls=1");
     assert.equal(await result.getByRole("link",{name:/Buka postingan di TikTok/}).getAttribute("href"),photoPost);

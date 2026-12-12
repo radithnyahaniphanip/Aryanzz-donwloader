@@ -30,10 +30,16 @@ let failRelay=false;
 let failReader=false;
 let failDirectReader=false;
 let tikwmMode="empty";
+let officialItem=null;
 
 try{
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
+    if(url.hostname==="www.tiktok.com"&&url.pathname.includes("/photo/")&&officialItem){
+      assert.equal(init.redirect,"manual");
+      const json=JSON.stringify({__DEFAULT_SCOPE__:{"webapp.video-detail":{statusCode:0,itemInfo:{itemStruct:officialItem}}}});
+      return new Response('<meta property="og:image" content="https://other.example/cover.jpg"><script id="__UNIVERSAL_DATA_FOR_REHYDRATION__" type="application/json">'+json+'</script>',{headers:{"content-type":"text/html"}});
+    }
     if(url.hostname==="proxy.cors.dev"){
       corsDevCalls++;
       if(failCorsDev)return new Response("cors.dev unavailable",{status:502});
@@ -148,6 +154,26 @@ try{
   assert.ok(unavailable.error.includes("membatasi permintaan"));
   assert.equal(unavailable.sourceUrl,noGalleryUrl);
   assert.equal(tikwmCalls,6);
+  const relayCount=readerCalls, providerCount=tikwmCalls;
+  officialItem={id:"1234567890123456789",desc:"Official gallery fixture",videoControl:{allowDownload:true},imagePost:{images:images.map(url=>({imageURL:{urlList:[url]}}))}};
+  const official=await extract();
+  assert.equal(official.status,200);
+  assertGallery(await official.json());
+  assert.equal(readerCalls,relayCount,"authorized exact gallery skips relays");
+  assert.equal(tikwmCalls,providerCount);
+  officialItem.videoControl.allowDownload=false;
+  const disabled=await extract();
+  assert.equal(disabled.status,403);
+  assert.equal((await disabled.json()).code,"CREATOR_DOWNLOAD_DISABLED");
+  assert.equal(readerCalls,relayCount,"explicit refusal stops fallback");
+  officialItem.id="9999999999999999999";
+  const wrongPost=await extract();
+  assert.notEqual((await wrongPost.json()).title,"Official gallery fixture","an unrelated item does not override the requested post");
+  officialItem.id="1234567890123456789";
+  officialItem.videoControl.allowDownload=true;
+  officialItem.imagePost.images[1].imageURL.urlList=["https://other.example/photomode-second.jpg"];
+  const partial=await extract();
+  assert.notEqual((await partial.json()).title,"Official gallery fixture","an unrelated image host cannot complete a partial gallery");
   console.log("ARYANZZ TikTok Photo Mode layered relays, TikWM fallback and honest retryable provider-outage response regression passed.");
 }finally{
   globalThis.fetch=originalFetch;

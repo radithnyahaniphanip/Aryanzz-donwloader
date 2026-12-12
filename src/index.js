@@ -578,6 +578,18 @@ async function platformMediaInfo(request,env){
     return json({ok:false,error:"GAGAL — tautan "+platformEntry.name+" tidak sesuai dengan platform yang dipilih."},400);
   const normalizedExpected=expectedEntry?.providerKey||({x:"twitter",twitter:"twitter",instagramlite:"instagram",facebooklite:"facebook",tiktoklite:"tiktok"})[expected]||expected;
   if(expectedEntry&&canonicalPlatformId(expectedEntry.id)!==canonicalPlatformId(platformEntry.id))return json({ok:false,error:"GAGAL — tautan "+key+" ditolak karena endpoint ini khusus untuk "+normalizedExpected+"."},400);
+  if(key==="tiktok"&&body?.verifyTikTokAlternates===true){
+    if(parsed.origin!=="https://www.tiktok.com"||!/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(parsed.pathname))
+      return json({ok:false,error:"Tautan pemulihan harus berupa video TikTok publik."},400);
+    if(socialRateLimited(request))return json({ok:false,error:"Terlalu banyak pemeriksaan. Tunggu sebentar."},429);
+    parsed.search="";parsed.hash="";
+    try{
+      const result=await tikwmFallbackMediaInfo(parsed.href,request.url,[],{fast:true,verifiedAlternates:true});
+      return json({...result,canonicalUrl:parsed.href,verifiedAlternates:true});
+    }catch{
+      return json({ok:false,error:"Sumber alternatif belum mengirim file MP4 yang lolos pemeriksaan."},502);
+    }
+  }
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
   if(key==="aio"){
     const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
@@ -2212,6 +2224,7 @@ async function imagePostMetadata(rawUrl,requestUrl){
   }catch(error){return {ok:false,error:"Platform tidak mengizinkan pembacaan otomatis atau sedang membatasi akses. "+String(error?.message||error).slice(0,100)}}
 }
 function socialImageProviderFailure(diagnostics,sourceUrl){
+  if(diagnostics?.creatorDownloadDisabled===true)return json({ok:false,code:"CREATOR_DOWNLOAD_DISABLED",retryable:false,error:"Kreator tidak mengizinkan penyimpanan foto ini di TikTok.",sourceUrl:sourceUrl||null},403);
   const details=diagnostics||null;
   const serialized=JSON.stringify(details||{});
   const retryable=/HTTP\s*429|Free Api Limit|quota|timed.?out|timeout|aborted|HTTP\s*5\d\d|upstream_timeout/i.test(serialized);
@@ -3134,11 +3147,28 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
     }},
     {name:"TikWM",run:()=>fetchTikwmData(targetUrl,providerTimeout)}
   ];
-  const tasks=targets.flatMap(targetUrl=>providersFor(targetUrl).map(provider=>({targetUrl,...provider})));
+  const tasks=targets.flatMap(targetUrl=>providersFor(targetUrl)
+    .filter(provider=>!options.verifiedAlternates||provider.name!=="DrummerDuck").map(provider=>({targetUrl,...provider})));
   if(fast){
-    const attempts=tasks.map(task=>task.run().then(value=>{
+    const attempts=tasks.map(task=>task.run().then(async value=>{
       const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
       if(!normalized?.formats?.some(item=>item?.mode==="video"&&item?.downloadUrl))throw new Error(task.name+" tidak memberikan stream video.");
+      if(options.verifiedAlternates){
+        const candidates=normalized.formats.filter(i=>i.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
+        const checked=await Promise.all(candidates.map(async item=>{
+          try{
+            const probe=new URL(item.downloadUrl);
+            if(probe.origin!==new URL(requestUrl).origin||probe.pathname!=="/api/social-file")return null;
+            probe.searchParams.set("probe","1");
+            const response=await socialMediaFile(new Request(probe.href));
+            const proof=await response.json();
+            return response.ok&&proof.valid===true&&proof.signature==="valid"&&proof.mimeType==="video/mp4"
+              ?{...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext}:null;
+          }catch{return null;}
+        }));
+        normalized.formats=checked.filter(Boolean);
+        if(!normalized.formats.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
+      }
       return normalized;
     }).catch(error=>{
       errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(error?.message||error).slice(0,100));
@@ -3325,6 +3355,51 @@ function normalizeWeirdDlInstagramData(data,rawUrl,requestUrl){
   }
   return null;
 }
+async function readTikTokOfficialPhotoGallery(canonicalUrl,requestUrl){
+  const source=new URL(canonicalUrl);
+  const id=source.pathname.match(/^\/(?:@[\w.-]+\/)?photo\/(\d{8,24})\/?$/)?.[1];
+  if(source.origin!=="https://www.tiktok.com"||!id)return null;
+  source.search="";source.hash="";
+  const response=await fetch(source.href,{headers:{accept:"text/html"},cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(4200)});
+  const limit=2_500_000;
+  if(!response.ok||!response.body||!response.headers.get("content-type")?.includes("text/html")||Number(response.headers.get("content-length"))>limit){
+    await response.body?.cancel().catch(()=>{});return null;
+  }
+  const reader=response.body.getReader(),decoder=new TextDecoder();let html="",bytes=0;
+  try{while(true){const part=await reader.read();if(part.done)break;
+    bytes+=part.value.byteLength;if(bytes>limit){await reader.cancel();return null;}
+    html+=decoder.decode(part.value,{stream:true});
+  }}finally{reader.releaseLock();}
+  html+=decoder.decode();
+  const script=html.match(/<script\b[^>]*\bid=["']__UNIVERSAL_DATA_FOR_REHYDRATION__["'][^>]*>([\s\S]*?)<\/script>/i);
+  if(!script)return null;
+  const scoped=JSON.parse(script[1])?.__DEFAULT_SCOPE__?.["webapp.video-detail"];
+  const item=scoped?.itemInfo?.itemStruct;
+  if(String(item?.id)!==id||Number(scoped?.statusCode||0)!==0||item.privateItem===true||item.secret===true||item.forFriend===true)return null;
+  const control=item.videoControl||{};
+  if(control.allowDownload===false)return {downloadDisallowed:true};
+  // A public preview alone is not evidence of permission to download.
+  if(control.allowDownload!==true||!Array.isArray(item.imagePost?.images))return null;
+  const images=[],seen=new Set(),title=String(item.desc||"TikTok Photo Mode").slice(0,240);
+  for(const slide of item.imagePost.images.slice(0,35)){
+    for(const raw of collectTikTokUrlValues(slide?.imageURL||slide?.imageUrl||slide?.displayImage||slide?.originImage)){
+      const safe=safePublicMediaUrl(raw);
+      if(!safe||!/(?:^|\.)(?:tiktokcdn\.com|tiktokcdn-us\.com|tiktokcdn-eu\.com)$/.test(safe.hostname)||!/photomode/i.test(safe.pathname))continue;
+      const identity=safe.origin+safe.pathname;if(seen.has(identity))break;
+      const ext=imageExtensionFromUrl(safe.href)||"jpg";
+      if(!SOCIAL_IMAGE_EXTENSIONS.has(ext))continue;
+      seen.add(identity);
+      const filename="aryanzz-"+(images.length+1)+"."+ext;
+      images.push({title,url:safe.href,ext,filename,sourceUrl:source.href,
+        previewUrl:socialImageProxyUrl(safe.href,requestUrl,filename,false,source.href),
+        downloadUrl:socialImageProxyUrl(safe.href,requestUrl,filename,true,source.href)});
+      break;
+    }
+  }
+  // Do not substitute a cover or a partial gallery for all of the slides.
+  if(!images.length||images.length!==Math.min(35,item.imagePost.images.length))return null;
+  return {title,url:source.href,platform:"tiktok",provider:"tiktok-public-post",verified:true,images};
+}
 async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const providerKey=freePlatformKey(rawUrl);
   const key=platformIdForUrl(rawUrl)||providerKey;
@@ -3332,6 +3407,14 @@ async function resolveSocialImagePost(rawUrl,requestUrl,options={}){
   const canonicalUrl=await resolveSocialShortLink(rawUrl,key);
   let providerTitle="",providerImages=[],publicApiImages=[],tikwmImages=[],tikwmDiagnostic=null;
   const isTikTokPhotoRoute=key==="tiktok"&&(()=>{try{return /\/photo\//i.test(new URL(canonicalUrl).pathname)}catch{return false}})();
+  if(isTikTokPhotoRoute){
+    const official=await readTikTokOfficialPhotoGallery(canonicalUrl,requestUrl).catch(()=>null);
+    if(official?.downloadDisallowed){
+      if(options.diagnostics)options.diagnostics.value={source:"TikTok public post",creatorDownloadDisabled:true};
+      return null;
+    }
+    if(official)return official;
+  }
   const providerUrl=FREE_MEDIA_API+"/api/download/"+(providerKey||key)+"?url="+encodeURIComponent(canonicalUrl);
   // Experimental catalogue entries still get safe public-page metadata extraction;
   // only established provider keys are sent to the community extractor API.

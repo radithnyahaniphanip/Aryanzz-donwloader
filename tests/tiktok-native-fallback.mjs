@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
+let alternateEnabled=false,drummerRecoveryCalls=0;
 const shortUrl="https://vt.tiktok.com/ZSpWr1b8a/";
 const canonicalUrl="https://www.tiktok.com/@givydev/video/7681592254049307924";
 const videoBytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
@@ -60,6 +61,10 @@ try{
     }
     if(url.hostname==="btch-downloader-api-green.vercel.app")
       return new Response(JSON.stringify({success:false,error:"provider unavailable"}),{status:502,headers:{"content-type":"application/json"}});
+    if(alternateEnabled&&url.hostname==="download-tktk-video.drummerduck.com")drummerRecoveryCalls++;
+    if(alternateEnabled&&url.hostname==="tk.seekubo.com")return Response.json({success:true,data:{title:"Alternate fixture",play:"https://cdn.example/tiktok-video.mp4"}});
+    if(alternateEnabled&&url.hostname==="tdownv4.sl-bjs.workers.dev")return Response.json({content_type:"video",download_url:"https://cdn.example/expired.mp4"});
+    if(alternateEnabled&&url.pathname==="/api/fetch-media")return new Response("not found",{status:404});
     if(url.hostname==="download-tktk-video.drummerduck.com")
       return new Response(JSON.stringify({ok:false,error:{message:"provider blocked"}}),{status:403,headers:{"content-type":"application/json"}});
     if(url.hostname==="tk.seekubo.com")
@@ -133,6 +138,20 @@ try{
   assert.equal(apiProbe.status,200);
   assert.equal((await apiProbe.json()).valid,true);
   console.log("✔ TikTok public item-detail endpoint extracts video metadata and passes MP4 signature preflight");
+  alternateEnabled=true;
+  const recovered=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.229"},
+    body:JSON.stringify({url:canonicalUrl,expectedPlatform:"tiktok",verifyTikTokAlternates:true})
+  }),{});
+  assert.equal(recovered.status,200);
+  const verified=await recovered.json();
+  assert.equal(verified.verifiedAlternates,true);
+  assert.equal(verified.providerName,"Seekubo fallback");
+  assert.equal(verified.formats.length,1);
+  assert.equal(verified.formats[0].verified,true);
+  assert.equal(verified.formats[0].mimeType,"video/mp4");
+  assert.equal(drummerRecoveryCalls,0);
+  console.log("✔ TikTok alternate recovery rejects stale candidates and returns only a verified MP4");
 }finally{
   globalThis.fetch=originalFetch;
 }

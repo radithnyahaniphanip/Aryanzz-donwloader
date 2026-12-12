@@ -77,7 +77,7 @@
   function verifiedTikTokPhotoSource(value){
     const source=safeUrl(value);
     if(!source||source.origin!=="https://www.tiktok.com"||
-      !/^\/@[\w.-]+\/photo\/\d{8,}\/?$/.test(source.pathname))return null;
+      !/^\/(?:@[\w.-]+\/)?photo\/\d{8,24}\/?$/.test(source.pathname))return null;
     source.search="";source.hash="";
     return source.href;
   }
@@ -2610,8 +2610,21 @@ function socialNetworkPlan(selected=0){
       if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&
         Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="video"||item?.mode==="audio")){
         intro.textContent="Memeriksa file TikTok…";
-        const formats=await verifyTikTokDownloads(info.formats);
+        let formats=await verifyTikTokDownloads(info.formats);
         if(runId!==analysisRunId)return;
+        if(!formats.some(item=>item.mode==="video")&&/^DrummerDuck/i.test(String(info.providerName||""))){
+          intro.textContent="File pertama gagal · mencoba sumber TikTok lain…";
+          try{
+            const alternate=await postJson("/api/platform/info",{url:checkedTikTokPage.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},14000);
+            const verified=alternate.verifiedAlternates===true&&Array.isArray(alternate.formats)
+              ?alternate.formats.filter(item=>item.mode==="video"&&item.verified===true&&item.mimeType==="video/mp4"&&item.downloadUrl):[];
+            if(verified.length){
+              info={...info,...alternate};
+              formats=[...verified,...formats.filter(item=>item.mode==="audio")];
+            }
+          }catch{}
+          if(runId!==analysisRunId)return;
+        }
         const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
         info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
       }
@@ -2967,11 +2980,15 @@ function socialNetworkPlan(selected=0){
         wrap.style.setProperty("--ary-tiktok-width",Math.max(1,Math.min(420,window.innerWidth-48,window.innerHeight*.74*embedRatio))+"px");
         frame.allowFullscreen=true;
         frame.style.cssText="display:block;width:100%;height:100%;min-height:0;margin:0 auto;border:0;border-radius:14px;background:#000;aspect-ratio:"+embedAspect;
-        const status=make("small","muted",info.downloadProbeChecked?"Pratinjau resmi TikTok.":"Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
+        const status=make("small","muted",photoEmbed?"Geser untuk melihat foto di pratinjau TikTok.":info.downloadProbeChecked?"Pratinjau resmi TikTok.":"Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
         const onPlayerMessage=event=>{
           if(event.origin!=="https://www.tiktok.com"||event.source!==frame.contentWindow)return;
           const message=event.data;
           if(!message||message["x-tiktok-player"]!==true)return;
+          if(photoEmbed){
+            if(message.type==="onPlayerError")status.textContent="Pratinjau foto gagal dimuat. Buka postingan di TikTok.";
+            return;
+          }
           if(message.type==="onCurrentTime"&&message.value&&typeof message.value==="object"){
             const current=Number(message.value.currentTime),total=Number(message.value.duration);
             if(Number.isFinite(total)&&total>0){
@@ -2984,11 +3001,11 @@ function socialNetworkPlan(selected=0){
         };
         window.addEventListener("message",onPlayerMessage);
         wrap.append(frame);
-        const note=make("p","ary-player-note",photoEmbed?"Hanya pratinjau resmi. Foto asli dan file MP4 belum tersedia untuk diunduh.":info.downloadProbeChecked?"File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
+        const note=make("p","ary-player-note",photoEmbed?(imageData.code==="CREATOR_DOWNLOAD_DISABLED"?"Kreator menonaktifkan simpan foto.":"Ini unggahan foto, bukan video MP4. Foto belum bisa diunduh lewat ARYANZZ. Di TikTok, pilih Bagikan → Simpan foto jika tersedia."):info.downloadProbeChecked?"File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
         const source=make("a","tag",photoEmbed?"Buka postingan di TikTok ↗":"Buka video di TikTok ↗");
         source.href=photoEmbed?photoSource:"https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
         source.target="_blank";source.rel="noopener noreferrer";
-        box.append(title,meta,wrap,status,note,source);
+        if(photoEmbed)box.append(title,note,source,wrap,status);else box.append(title,meta,wrap,status,note,source);
         return;
       }
       if(info.isLive&&!hasVideoFormat&&!imageGallery){
