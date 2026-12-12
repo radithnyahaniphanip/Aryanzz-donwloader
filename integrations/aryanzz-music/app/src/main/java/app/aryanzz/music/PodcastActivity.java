@@ -330,10 +330,16 @@ public final class PodcastActivity extends Activity {
         metadata.addView(subtitle);
         row.addView(metadata, new LinearLayout.LayoutParams(0, -2, 1f));
 
-        TextView play = button("Putar", ACCENT, Color.rgb(25, 21, 18));
+        MusicTrack episodeTrack = PodcastSource.toTrack(feed,episode);
+        long saved = BuildConfig.VELORA_LIRAVA_PREVIEW ? PodcastStore.resumePosition(this,episodeTrack.key(),episodeTrack.durationMs) : 0L;
+        TextView play = button(saved > 0L ? "Lanjut" : "Putar", ACCENT, Color.rgb(25, 21, 18));
+        if (saved > 0L) metadata.addView(label("Terakhir · "+formatDuration(saved),10,ACCENT,false));
         play.setContentDescription("Putar episode " + episode.title);
         row.addView(play, new LinearLayout.LayoutParams(-2, dp(36)));
         play.setOnClickListener(v -> playEpisode(feed, episode));
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW)play.setOnLongClickListener(v->{
+            new AlertDialog.Builder(this).setTitle("Mulai ulang episode?").setPositiveButton("Putar dari awal",(d,w)->playEpisode(feed,episode,false)).setNegativeButton("Batal",null).show();return true;
+        });
 
         TextView queue = button("＋", PANEL_ALT, TEXT);
         queue.setContentDescription("Tambahkan episode ke antrean");
@@ -345,6 +351,10 @@ public final class PodcastActivity extends Activity {
     }
 
     private void playEpisode(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode) {
+        playEpisode(feed,episode,true);
+    }
+
+    private void playEpisode(PodcastFeedParser.Feed feed, PodcastFeedParser.Episode episode, boolean resume) {
         if (controller == null) {
             Toast.makeText(this, "Pemutar sedang disiapkan. Coba lagi sebentar.", Toast.LENGTH_SHORT).show();
             return;
@@ -352,7 +362,9 @@ public final class PodcastActivity extends Activity {
         try {
             MusicTrack track = PodcastSource.toTrack(feed, episode);
             PodcastStore.rememberTrack(getApplicationContext(), track);
-            controller.setMediaItem(track.toMediaItem());
+            long start = BuildConfig.VELORA_LIRAVA_PREVIEW && resume ? PodcastStore.resumePosition(this,track.key(),track.durationMs) : 0L;
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW && !resume) PodcastStore.saveProgress(this,track.key(),0L,track.durationMs);
+            controller.setMediaItem(track.toMediaItem(),start);
             controller.prepare();
             controller.play();
             Toast.makeText(this, "Memutar " + episode.title, Toast.LENGTH_SHORT).show();
