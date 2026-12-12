@@ -345,3 +345,22 @@ assert.equal(source("module.mjs","javascript","export const x = 1").name,"module
 assert.equal(source("nama.exe","bash","echo OK").name,"shiro-kode.sh");
 assert.equal(sandbox.window.ShiroFormat.singleSource(""," \x60\x60\x60python\nprint("),null);
 console.log("Source download: Java, Unity, UE headers and sources, CSS, Python 3, JS modules, no executable rename or partial fence.");
+
+const askBefore=fakeModelCalls.length;
+for(const [message,expected] of [["Hitung 3/4 + 1/8","7/8"],["Belajar: 2/3 × 9/10","3/5"],["1/2 − 3/4","-1/4"],["1/3 ÷ 2/3","1/2"],["1/3 ÷ 0/3","tidak terdefinisi"],["1/0 + 1/3","Penyebut tidak boleh 0"]]){
+ const r=await sendChat({message});
+ assert.equal(r.status,200);
+ assert.ok((await r.json()).answer.includes(expected),message);
+}
+assert.equal(fakeModelCalls.length,askBefore);
+for(const message of ["Kenapa daun butuh cahaya saat fotosintesis? Jelaskan untuk kelas 4 SD.","Belajar: apa bedanya simple present dan past tense?","Bantu jawab soal PAI tentang rukun iman."]){
+ await sendChat({message});
+ const p=fakeModelCalls.at(-1)[1];
+ assert.match(p.messages[0].content,/Pendamping belajar Shiro/);
+ assert.equal(p.max_tokens,1050);
+}
+for(const message of ["Halo, apa kabar?","Tulis kode Python untuk kuis pecahan.","Tampilkan JSON saja tentang fotosintesis."]){
+ await sendChat({message});
+ assert.doesNotMatch(fakeModelCalls.at(-1)[1].messages[0].content,/Pendamping belajar Shiro/);
+}
+console.log("Study: exact fraction arithmetic, zero guards, school context, standard/code/strict-format turns separated.");

@@ -73,6 +73,8 @@ async function serveChat(request,env,url){
  if(privateRequest(turn.requestText,model))return json({ok:true,answer:privateReply,truncated:false});
  const skill=shiroSkillIntent(turn.requestText);
  if(skill?.answer)return json({ok:true,answer:skill.answer,truncated:false});
+ const fraction=turn.canUseLocal&&!skill&&schoolFraction(turn.requestText);
+ if(fraction)return json({ok:true,answer:fraction,truncated:false});
  const obby=turn.canUseLocal&&!skill&&localShiroObby(turn.requestText);
  if(obby)return json({ok:true,answer:obby,truncated:false});
  if(!chatReady(env))return json({ok:false,summary:"Model obrolan belum aktif. Tugas tetap bisa dipakai."},503);
@@ -86,10 +88,11 @@ async function serveChat(request,env,url){
   const style=shiroNaturalStyleHint({text:turn.requestText,taskText,restricted:turn.projectCode||turn.artifact});
   const account=" Status login GitHub saat ini: "+(githubReady(env)?"sudah dikonfigurasi":"belum aktif")+". Shiro punya pembuat animasi 2D lokal untuk tema orbit, bola memantul, dan hujan (3–10 detik). Untuk fitur itu, anjurkan pengguna ketik «Buat video hujan ungu 3 detik jadi MP4», bukan merekam layar. Ini bukan generator video bebas. Shiro juga dapat membuat instrumental lokal 5–20 detik dalam gaya lo-fi, sinematik, dan retro 8-bit. Contoh «Bikin musik instrumental gaya lo-fi 5 detik MP3». Ini tidak bisa meniru lagu atau membuat vokal. Pratinjau HTML/CSS tidak menjalankan JavaScript. Jangan klaim telah menjalankan kode atau alat di luar fitur. Tulis jawaban dengan irama bahasa Indonesia sehari-hari; gunakan aku/kamu kalau sesuai gaya pengguna, langsung jawab tanpa mukadimah atau penutup baku. Jika satu kata ambigu atau foto tidak jelas, bilang bagian yang belum terbaca dan tanya satu hal yang membantu; jangan isi dengan daftar spekulasi. MCP publik hanya baca. Untuk mencari sumber publik, pengguna bisa ketik «Cari di internet …», «Cari GitHub …», atau «Cari jurnal …». Jangan klaim sudah menjalankan pencarian jika hasilnya tidak ada di percakapan.";
   const coding=turn.projectCode||turn.artifact;
+  const school=skill?"":shiroStudyPrompt(taskText,{coding});
   const project=coding?" Pakai bahasa dan engine yang diminta, jangan alihkan ke HTML. Java berbeda dari JavaScript. Gunakan Python 3 untuk Python kecuali versi lain diminta. Sesuaikan kedalaman pemula, menengah, atau lanjut dengan brief. Unity: gunakan C#, nama kelas sesuai nama .cs, lokasi Assets dan langkah pasang ke GameObject. Unreal Engine 5: gunakan C++ atau Blueprints sesuai permintaan; bila C++, pisahkan header .h dan implementasi .cpp, sertakan modul/build bila relevan. Untuk Blueprints, berikan langkah node dan koneksi; jangan mengaku menghasilkan .uasset. Jangan mengklaim telah menjalankan Unity, Unreal, atau build. Untuk banyak berkas, beri judul 'Berkas: jalur/nama.ext' tepat di atas setiap blok kode, satu blok lengkap per berkas. Kalau ruang jawab tidak cukup, kurangi jumlah berkas dan jangan potong satu berkas di tengah. Untuk pekerjaan pemrograman: hasilkan satu bagian fungsional dan utuh yang memenuhi permintaan. Jangan ganti isi penting dengan TODO atau elipsis. Untuk proyek multi-file, tulis nama/lokasi file, kode tiap file yang ditawarkan, dependensi, cara menjalankan dan satu tes yang bisa dicoba. Jika terlalu besar, kirim bagian pertama yang utuh dan jelas sebutkan yang belum dikirim; jangan klaim lengkap. Bila pengguna meminta tepat satu file ekstensi tertentu, jawab satu blok kode sesuai format dan letakkan instruksi yang kompatibel di dalam komentar; jangan sisipkan komentar ke JSON atau format data tanpa komentar. Untuk Roblox Studio gunakan Luau, bedakan Script server, LocalScript dan ModuleScript, sebutkan lokasi di Explorer. Buat aset dari Part/Model/material bawaan bila masuk akal; jangan mengarang ID aset atau mengatakan sudah terpasang. Aset luar hanya alternatif bila hak penggunaan dan asal jelas. Jangan mengklaim telah menjalankan kode atau menguji Studio.":"";
   const deep=/^(?:(?:tolong|coba)\s+)?(?:pikir(?:kan)?\s+(?:lebih\s+)?(?:dalam|mendalam|matang)|analisis\s+(?:lebih\s+)?mendalam|teliti\s+(?:lebih\s+)?dalam)\b/i.test(turn.requestText);
   const check=deep?" Untuk permintaan ini, cek premis, pertimbangkan alternatif yang relevan, dan tinjau potensi kesalahan. Beri kesimpulan dan alasan ringkas yang bisa diperiksa; pisahkan fakta dari perkiraan. Jika bukti tidak cukup, jelaskan apa yang belum diketahui. Jangan tampilkan proses berpikir internal atau mengaku telah memverifikasi sesuatu yang tidak dilakukan.":" Utamakan alasan yang bisa diperiksa dan sebutkan asumsi penting bila ada.";
-  const result=await env.SHIRO_AI.run(model,{messages:[{role:"system",content:env.SHIRO_CHAT_POLICY+account+project+check+style+planning+guide+auto},...turn.messages],max_tokens:coding?2850:deep||skill||planning?1050:670,reasoning_effort:"low",temperature:0.3});
+  const result=await env.SHIRO_AI.run(model,{messages:[{role:"system",content:env.SHIRO_CHAT_POLICY+account+project+check+style+planning+guide+auto+school},...turn.messages],max_tokens:coding?2850:deep||skill||planning||school?1050:670,reasoning_effort:"low",temperature:0.3});
   const choice=result?.choices?.[0],message=visibleShiroText(choice?.message?.content??result?.response);
   const outputCap=coding?15500:4800;
   const answer=typeof message==="string"?message.trim().slice(0,outputCap):"";
@@ -103,4 +106,39 @@ async function serveChat(request,env,url){
   if(publicCode==="3036"||/daily (?:free )?(?:allocation|quota|limit)|10,?000 neurons/i.test(msg))return json({ok:false,summary:"Jatah harian server sedang habis. Chat bisa dicoba lagi setelah jatah server tersedia."},429);
   return json({ok:false,summary:"Model belum bisa menjawab saat ini. Coba lagi nanti."},503);
  }
+}
+
+const studyLead=/^(?:tolong\s+|coba\s+)?(?:belajar\s*:|(?:bantu(?: aku| saya)?|mau|ingin|ayo)\s+belajar\b|(?:jelaskan|bahas|kerjakan|bantu jawab|selesaikan)\s+(?:soal|materi|pelajaran)\b)/iu;
+const studyTopic=/\b(?:matematika|matematika dasar|pecahan|persamaan kuadrat|teorema pythagoras|fotosintesis|hukum newton|ekosistem|ide pokok|kalimat utama|simple present|past tense|ilmu pengetahuan alam|ilmu pengetahuan sosial|pendidikan agama|rukun iman|rukun islam|pancasila)\b/iu;
+function shiroStudyPrompt(text,{coding=false}={}){
+ if(coding||!/^\s*\S/u.test(text))return "";
+ const explicit=studyLead.test(text);
+ const school=/\b(?:kelas\s*(?:[1-9]|1[0-2])\b|(?:anak|siswa)\s+(?:sd|smp|sma|smk)\b|\b(?:soal|pelajaran|materi)\b.{0,20}\b(?:ipa|ips|ip[a-s]s|pai|ppkn)\b)/iu.test(text);
+ if(!explicit&&!school&&!studyTopic.test(text))return "";
+ if(shiroSkillFormatGuard.test(text))return "";
+ return "\nPendamping belajar Shiro: sesuaikan bahasa dengan jenjang yang diminta (kalau tidak disebut, mulai sederhana). Jawab inti terlebih dulu lalu jelaskan langkah atau alasan yang bisa siswa ikuti. Definisikan istilah baru, pakai contoh sederhana yang benar dan relevan. Untuk hitungan, tulis satuan dan cek kembali tiap operasi serta hasil; jangan menebak angka dari foto yang tidak terbaca. Bila diminta petunjuk saja, jangan bocorkan hasil; bila diminta kuis atau latihan, berikan jumlah yang diminta sebatas ruang dan pisahkan kunci bila diminta. Untuk IPA/IPS, bedakan fakta, penyederhanaan dan asumsi; untuk bahasa beri penggunaan dan contoh. Untuk PAI atau topik sejarah, jangan mengarang kutipan, ayat, nomor, atau rujukan. Jangan mengaku sudah mencari sumber atau memeriksa kurikulum jika belum. Jika soal bergantung konteks yang hilang, sebutkan asumsi atau minta bagian spesifik. Jawab singkat bila diminta; tidak wajib selalu pakai format sama.";
+}
+function schoolFraction(text){
+ const m=/^(?:belajar\s*:\s*)?(?:tolong\s+)?(?:(?:berapa|hitung|hasil dari)\s+)?(-?\d{1,6})\s*\/\s*(\d{1,6})\s*([+\-−×x*÷:])\s*(-?\d{1,6})\s*\/\s*(\d{1,6})\s*[?=.]?$/iu.exec(text);
+ if(!m)return "";
+ let [a,b,c,d]=[m[1],m[2],m[4],m[5]].map(BigInt);
+ if(b===0n||d===0n)return "Penyebut tidak boleh 0. Periksa kembali pecahannya.";
+ const gcd=(a,b)=>{a=a<0n?-a:a;b=b<0n?-b:b;while(b)[a,b]=[b,a%b];return a;};
+ const op=m[3].toLowerCase();
+ let n,q,steps;
+ if(/^[+\-−]$/u.test(op)){
+  const plus=op==="+", den=b/gcd(b,d)*d, an=a*(den/b), cn=c*(den/d);
+  n=plus?an+cn:an-cn;q=den;
+  steps="Samakan penyebut ke "+den+": "+a+"/"+b+" menjadi "+an+"/"+den+" dan "+c+"/"+d+" menjadi "+cn+"/"+den+". Lalu "+(plus?"jumlahkan":"kurangkan")+" pembilangnya: "+n+"/"+den+".";
+ }else if(/^[×x*]$/u.test(op)){
+  n=a*c;q=b*d;
+  steps="Kalikan pembilang dengan pembilang dan penyebut dengan penyebut: ("+a+" × "+c+") / ("+b+" × "+d+") = "+n+"/"+q+".";
+ }else{
+  if(c===0n)return "Pecahan kedua nilainya 0. Pembagian dengan 0 tidak terdefinisi.";
+  n=a*d;q=b*c;
+  steps="Balik pecahan kedua, lalu kalikan: "+a+"/"+b+" × "+d+"/"+c+" = "+n+"/"+q+".";
+ }
+ if(q<0n){n=-n;q=-q;}
+ const g=gcd(n,q), result=(q/g===1n)?String(n/g):n/g+"/"+q/g;
+ return steps+"\n\n**Hasil: "+result+".**";
 }
