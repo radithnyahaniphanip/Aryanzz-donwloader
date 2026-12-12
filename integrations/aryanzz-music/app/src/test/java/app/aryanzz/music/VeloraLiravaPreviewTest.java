@@ -79,4 +79,16 @@ public class VeloraLiravaPreviewTest {
         MusicTrack remix = new MusicTrack("r","Teh Hijau - Tulus Remix","Uploader","","","url","audius","",180000,false);
         assertNull(VeloraCatalogueMatch.explicitLyricsReference(remix));
     }
+    @Test public void discoverySupportsSongsDjsAndRemixesWithoutHardcodedTitles() {
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("Contoh Lagu"),"Contoh Lagu","Contoh Lagu (Koplo Remix)","Example DJ") >= 0);
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("DJ Contoh Lagu"),"DJ Contoh Lagu","DJ Contoh Lagu Viral 2026","Example Uploader") >= 0);
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("DJ Example"),"DJ Example","Different Track","DJ Example") >= 0);
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("DJ Contoh Lagu"),"DJ Contoh Lagu","DJ Another Song","Example Uploader") < 0);
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("Contoh Lagu versi asli"),"Contoh Lagu versi asli","Contoh Lagu (Koplo Remix)","Example DJ") < 0);
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("Contoh Lagu koplo"),"Contoh Lagu koplo","DJ Contoh Lagu Nightcore","Example DJ") < 0);
+        assertTrue(VeloraSearchEdition.discoveryVariants("Contoh Lagu").contains("DJ Contoh Lagu"));
+        assertTrue(VeloraSearchEdition.discoveryVariants("DJ Contoh Lagu").contains("contoh lagu"));
+        assertTrue(VeloraSearchEdition.discoveryVariants("Contoh Lagu versi asli").isEmpty());
+        assertTrue(VeloraSearchEdition.discoveryVariants("DJ").contains("DJ set"));
+    }
 }
