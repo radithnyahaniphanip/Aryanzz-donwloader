@@ -59,11 +59,16 @@ public final class MusicCatalogRepository {
 
     public static List<MusicTrack> searchOpenverse(String query, String sourceFilter)
             throws Exception {
+        return searchOpenversePage(query,sourceFilter,1);
+    }
+
+    static List<MusicTrack> searchOpenversePage(String query,String sourceFilter,int page)throws Exception{
+        if(!VeloraCatalogContinuation.validPage(page))return new ArrayList<>();
         List<MusicTrack> results = new ArrayList<>();
         Exception lastError = null;
         for (String variant : queryVariants(query, 2)) {
             try {
-                addUnique(results, OpenverseSource.search(variant, 20, sourceFilter), 40);
+                addUnique(results, OpenverseSource.searchPage(variant, 20, sourceFilter,page), 40);
             } catch (Exception error) {
                 lastError = error;
                 Log.w(TAG, "Openverse query variant failed.", error);
@@ -74,11 +79,16 @@ public final class MusicCatalogRepository {
     }
 
     public static List<MusicTrack> searchInternetArchive(String query) throws Exception {
+        return searchInternetArchivePage(query,1);
+    }
+
+    static List<MusicTrack> searchInternetArchivePage(String query,int page)throws Exception{
+        if(!VeloraCatalogContinuation.validPage(page))return new ArrayList<>();
         List<MusicTrack> results = new ArrayList<>();
         Exception lastError = null;
         for (String variant : queryVariants(query, 2)) {
             try {
-                addUnique(results, ArchiveSource.search(variant, 10), 20);
+                addUnique(results, ArchiveSource.searchPage(variant, 10,page), 20);
             } catch (Exception error) {
                 lastError = error;
                 Log.w(TAG, "Internet Archive query variant failed.", error);
@@ -154,12 +164,17 @@ public final class MusicCatalogRepository {
     }
 
     public static List<MusicTrack> searchJamendo(String query) throws Exception {
+        return searchJamendoPage(query,1);
+    }
+
+    static List<MusicTrack> searchJamendoPage(String query,int page)throws Exception{
+        if(!VeloraCatalogContinuation.validPage(page))return new ArrayList<>();
         List<MusicTrack> results = new ArrayList<>();
         if (!JamendoSource.isConfigured()) return results;
         Exception lastError = null;
         for (String variant : queryVariants(query, 2)) {
             try {
-                addUnique(results, JamendoSource.search(variant, 20), 40);
+                addUnique(results, JamendoSource.searchPage(variant, 20,page), 40);
             } catch (Exception error) {
                 lastError = error;
                 Log.w(TAG, "Jamendo query variant failed.", error);
