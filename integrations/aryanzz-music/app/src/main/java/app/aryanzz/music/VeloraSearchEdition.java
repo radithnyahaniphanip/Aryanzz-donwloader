@@ -151,6 +151,10 @@ final class VeloraSearchEdition {
         if (query.broad && "dj".equals(norm(raw))) {
             variants.add("DJ remix");
             variants.add("DJ set");
+            variants.add("DJ Indonesia");
+            variants.add("DJ jedag jedug");
+            variants.add("DJ koplo");
+            variants.add("DJ breakbeat");
             return variants;
         }
         if (query.kind == ORIGINAL || raw.startsWith("\"") || raw.startsWith("“")
@@ -161,9 +165,15 @@ final class VeloraSearchEdition {
             if (!norm(raw).equals(query.core)) variants.add(query.core);
             String alternate = query.core + (query.style.isEmpty() ? " remix" : " " + query.style);
             if (!norm(raw).equals(alternate) && !variants.contains(alternate)) variants.add(alternate);
+            if(query.style.isEmpty()&&query.creditedDj.isEmpty()){
+                variants.add(query.core+" mix");
+                variants.add(query.core+" jedag jedug");
+            }
         } else {
             variants.add(raw + " remix");
             variants.add("DJ " + raw);
+            variants.add(raw + " mix");
+            variants.add(raw + " koplo");
         }
         return variants;
     }
