@@ -1,0 +1,97 @@
+import {inspectMedia,receiveFile,publicLink,verifyResolution} from "./next-core.js";
+import {findTitles} from "./next-discovery.js";
+import {findPlaylists,listPlaylist} from "./next-playlist.js";
+const $=id=>document.getElementById(id);
+const [matches,files,notice,submit,query,kind]=["matches","files","notice","submit","query","kind"].map($);
+let tab="link", current=null, playlist=null;
+const transfers=document.querySelector(".transfer"),bar=transfers.querySelector("progress");
+const labels={link:["Tautan publik atau file langsung","https://…","Periksa"],title:["Judul video atau audio","Contoh: Sintel official trailer","Cari"],playlist:["Nama atau tautan playlist","Contoh: Blender Open Movies","Cari playlist"]};
+function node(tag,text=""){const n=document.createElement(tag);n.textContent=text;return n;}
+function button(text,handler){const b=node("button",text);b.type="button";b.onclick=handler;return b;}
+function announce(text){notice.textContent=text;}
+function start(status){
+ current?.abort();const op=new AbortController();current=op;submit.disabled=true;
+ transfers.hidden=false;bar.removeAttribute("value");announce(status);
+ return op;
+}
+function finish(op){
+ if(current!==op)return;
+ current=null;submit.disabled=false;transfers.hidden=true;
+}
+function safeFilename(title,ext){return (String(title).replace(/[\u0000-\u001f\\/:*?"<>|]+/g,"_").replace(/\.[a-z0-9]{2,6}$/i,"").trim().slice(0,90)||"aryanzz")+"."+ext;}
+function entry(parent,title,secondary,action){
+ const row=node("article");row.className="entry";const p=node("p");
+ p.append(node("strong",title));if(secondary)p.append(node("small",secondary));
+ row.append(p,action);parent.append(row);return row;
+}
+function endError(op,error){
+ if(current===op)announce(op.signal.aborted?"Dibatalkan. Tidak ada file yang disimpan.":error?.name==="TimeoutError"?"Sumber terlalu lama merespons. Coba lagi.":error?.message||"Sumber belum bisa diproses.");
+}
+async function download(choice,title){
+ const op=start("Menerima file "+choice.ext.toUpperCase()+"…");
+ try{
+  const blob=await receiveFile(choice,{signal:op.signal,onProgress:(n,total)=>{
+    if(current!==op)return;
+    bar.max=total;bar.value=n;const percent=Math.min(99,Math.round(n/total*100));
+    announce("Menerima file · "+percent+"% · "+(n/1048576).toFixed(1)+" / "+(total/1048576).toFixed(1)+" MB");
+  }});
+  if(current!==op||op.signal.aborted)return;
+  announce("Memeriksa file utuh…");
+  await verifyResolution(blob,choice,op.signal);
+  if(current!==op||op.signal.aborted)return;
+  const url=URL.createObjectURL(blob),a=node("a");a.href=url;a.download=safeFilename(title,choice.ext);
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  bar.value=bar.max;announce("File lolos pemeriksaan dan diserahkan ke unduhan Chrome.");
+ }catch(error){endError(op,error);}finally{finish(op);}
+}
+async function inspect(item,requested="all"){
+ const op=start("Memeriksa sumber dan file…");files.replaceChildren();
+ try{
+  const result=await inspectMedia(item,{signal:op.signal,kind:requested});
+  if(current!==op||op.signal.aborted)return;
+  announce(result.note||"File bisa diperiksa. Pilih yang ingin disimpan.");
+  files.append(node("h2",result.title));
+  for(const option of result.options)entry(files,option.label,option.bytes?(option.bytes/1048576).toFixed(1)+" MB":"",button("Simpan",()=>download(option,result.title)));
+  if(result.attribution)files.append(node("p",result.attribution));
+  if((!result.options.length||result.attribution)&&publicLink(result.source)){const a=node("a",result.attribution?"Sumber dan atribusi ↗":"Buka postingan asli ↗");a.href=result.source;a.target="_blank";a.rel="noopener noreferrer";files.append(a);}
+ }catch(error){endError(op,error);}finally{finish(op);}
+}
+async function viewPlaylist(url,append=false){
+ const op=start("Memuat daftar playlist…");
+ try{
+  const token=append?playlist?.token:"";
+  const data=await listPlaylist(url,op.signal,token);
+  if(current!==op||op.signal.aborted)return;
+  if(!append){matches.replaceChildren();playlist={url,token:"",seen:new Set()};}
+  playlist.token=data.nextPageToken===token?"":data.nextPageToken;
+  matches.querySelector("[data-more]")?.remove();
+  for(const item of data.items){
+   if(playlist.seen.has(item.url))continue;
+   playlist.seen.add(item.url);
+   entry(matches,item.title,"Belum diperiksa",button("Periksa",()=>inspect(item)));
+  }
+  if(playlist.token){const more=button("Halaman berikutnya",()=>viewPlaylist(url,true));more.dataset.more="true";matches.append(more);}
+  announce(playlist.seen.size+" item terbaca. Pilih satu untuk memeriksa file.");
+ }catch(error){endError(op,error);}finally{finish(op);}
+}
+for(const control of document.querySelectorAll("[data-tab]"))control.onclick=()=>{
+ current?.abort();current=null;submit.disabled=false;transfers.hidden=true;tab=control.dataset.tab;
+ for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-pressed",String(b===control));
+ const [label,placeholder,action]=labels[tab];$("inputLabel").textContent=label;query.placeholder=placeholder;submit.textContent=action;kind.hidden=tab!=="title";
+ matches.replaceChildren();files.replaceChildren();announce("");query.value="";
+};
+$("abort").onclick=()=>{current?.abort();if(current){announce("Dibatalkan. Tidak ada file yang disimpan.");finish(current);}};
+$("search").onsubmit=async event=>{
+ event.preventDefault();const q=query.value.trim(),requested=kind.value;if(!q)return;
+ matches.replaceChildren();files.replaceChildren();playlist=null;
+ if(tab==="link")return inspect(q);
+ if(tab==="playlist"&&publicLink(q))return viewPlaylist(q);
+ if(tab==="title"&&publicLink(q))return inspect(q,requested);
+ const op=start("Mencari "+(tab==="playlist"?"playlist":"judul")+"…");
+ try{
+  const items=tab==="playlist"?await findPlaylists(q,op.signal):await findTitles(q,requested,op.signal);
+  if(current!==op||op.signal.aborted)return;
+  for(const item of items)entry(matches,item.title,item.license||item.platform||"",button(tab==="playlist"?"Buka":"Periksa",()=>tab==="playlist"?viewPlaylist(item.url):inspect(item,requested)));
+  announce(items.length?items.length+" hasil. Pilih satu untuk lanjut.":"Belum menemukan hasil dari sumber yang merespons.");
+ }catch(error){endError(op,error);}finally{finish(op);}
+};
