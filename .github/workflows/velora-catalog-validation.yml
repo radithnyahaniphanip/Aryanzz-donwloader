@@ -1,0 +1,39 @@
+name: Velora catalog validation
+
+on:
+  push:
+    branches: [feat/velora-music-catalog-d1-v2]
+  pull_request:
+    branches: [feat/velora-native-parametric-eq-20261212]
+    paths:
+      - "src/velora-music-catalog.js"
+      - "src/index.js"
+      - "wrangler.toml"
+      - "migrations/velora-music-catalog/**"
+      - "tests/velora-music-catalog-smoke.mjs"
+      - "integrations/aryanzz-music/app/**"
+      - ".github/workflows/velora-catalog-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check Worker syntax
+        run: |
+          node --check src/velora-music-catalog.js
+          node --check src/index.js
+      - name: Run regression tests
+        run: npm test
+      - name: Validate Wrangler bundle without deployment
+        run: npx --yes wrangler@4 deploy --dry-run --outdir /tmp/velora-catalog-worker
