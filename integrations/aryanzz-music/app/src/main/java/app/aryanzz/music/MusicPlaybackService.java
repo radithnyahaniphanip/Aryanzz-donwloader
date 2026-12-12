@@ -181,6 +181,16 @@ public final class MusicPlaybackService extends MediaSessionService {
     private VeloraDspProcessor veloraDsp;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
+    private long lastPodcastProgressWrite = 0L;
+    private void savePodcastProgress(boolean force) {
+        if (!BuildConfig.VELORA_LIRAVA_PREVIEW || player == null || player.getCurrentMediaItem() == null) return;
+        MediaItem item = player.getCurrentMediaItem();
+        if (!item.mediaId.startsWith("podcast:")) return;
+        long now = SystemClock.elapsedRealtime();
+        if (!force && now - lastPodcastProgressWrite < 15000L) return;
+        lastPodcastProgressWrite = now;
+        PodcastStore.saveProgress(this,item.mediaId,player.getPlaybackState()==Player.STATE_ENDED?0L:player.getCurrentPosition(),player.getDuration());
+    }
     private long statsLastTickElapsedMs = 0L;
     private final Runnable statsTick = new Runnable() {
         @Override public void run() {
@@ -194,10 +204,19 @@ public final class MusicPlaybackService extends MediaSessionService {
             if (delta > 0L && statsCurrentItem != null) {
                 MusicStatsStore.recordListeningTime(MusicPlaybackService.this, statsCurrentItem, delta);
             }
+            savePodcastProgress(false);
             statsHandler.postDelayed(this, 5000L);
         }
     };
     private final Player.Listener statsListener = new Player.Listener() {
+        @Override public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+            if (!BuildConfig.VELORA_LIRAVA_PREVIEW || oldPosition.mediaItem == null) return;
+            String oldId=oldPosition.mediaItem.mediaId;
+            if (!oldId.startsWith("podcast:")) return;
+            if (newPosition.mediaItem == null || !oldId.equals(newPosition.mediaItem.mediaId)) {
+                PodcastStore.saveProgress(MusicPlaybackService.this,oldId,reason==Player.DISCONTINUITY_REASON_AUTO_TRANSITION?0L:oldPosition.positionMs,0L);
+            } else savePodcastProgress(true);
+        }
         @Override public void onMediaItemTransition(MediaItem mediaItem, int reason) {
             if (player != null && player.isPlaying()) {
                 boolean repeatedPlay = reason == Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT
@@ -215,6 +234,7 @@ public final class MusicPlaybackService extends MediaSessionService {
                 statsHandler.removeCallbacks(statsTick);
                 statsHandler.postDelayed(statsTick, 5000L);
             } else {
+                savePodcastProgress(true);
                 flushStatsTime();
                 statsHandler.removeCallbacks(statsTick);
             }
@@ -222,6 +242,7 @@ public final class MusicPlaybackService extends MediaSessionService {
 
         @Override public void onPlaybackStateChanged(int playbackState) {
             if (playbackState == Player.STATE_ENDED) {
+                savePodcastProgress(true);
                 flushStatsTime();
                 statsHandler.removeCallbacks(statsTick);
             }
@@ -460,6 +481,7 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        savePodcastProgress(true);
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
             if (liveWidgetService == this) liveWidgetService = null;
             if (player != null) player.removeListener(widgetListener);
