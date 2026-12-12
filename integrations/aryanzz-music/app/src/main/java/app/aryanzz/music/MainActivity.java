@@ -2881,6 +2881,7 @@ public final class MainActivity extends ComponentActivity {
                 if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
                     veloraSettingsAction(view, "↗", "Kecepatan & nada", playbackSpeedLabel(playbackSpeed) + (playbackPitchLock ? " · nada terkunci" : " · nada mengikuti kecepatan"), this::showPlaybackSpeedDialog);
                     veloraSettingsAction(view, "◉", "Volume pemutar", "Atur volume audio aplikasi", this::showVolumeDialog);
+                    veloraSettingsAction(view, "◷", "Jadwal tidur mingguan", "Atur jam dan hari berhenti otomatis", this::showVeloraWeeklySleep);
                 }
                 break;
             case "Lirik":
@@ -7398,6 +7399,41 @@ public final class MainActivity extends ComponentActivity {
                         toast("Timer tidur dimatikan.");
                     }
                 }).setNegativeButton("Batal", null).show();
+    }
+
+    private void showVeloraWeeklySleep() {
+        android.content.SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        int oldMinute=prefs.getInt(VeloraWeeklySleep.MINUTE,-1);
+        int oldDays=prefs.getInt(VeloraWeeklySleep.DAYS,127);
+        LinearLayout content=column();
+        content.setPadding(dp(16),dp(8),dp(16),dp(8));
+        android.widget.TimePicker time=new android.widget.TimePicker(this);
+        time.setIs24HourView(true);
+        time.setHour(oldMinute<0?23:oldMinute/60);
+        time.setMinute(oldMinute<0?0:oldMinute%60);
+        content.addView(time);
+        String[] days={"Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"};
+        CheckBox[] selected=new CheckBox[7];
+        for(int i=0;i<7;i++){
+            selected[i]=new CheckBox(this);selected[i].setText(days[i]);selected[i].setTextColor(TEXT);
+            selected[i].setChecked((oldDays&(1<<i))!=0);content.addView(selected[i]);
+        }
+        content.addView(text("Berhenti saat layanan pemutar aktif. Bukan alarm bangun tidur; waktu dapat bergeser jika Android menangguhkan aplikasi.",11,MUTED,false));
+        ScrollView scroll=new ScrollView(this);scroll.addView(content);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Jadwal tidur mingguan").setView(scroll)
+            .setNegativeButton("Batal",null).setNeutralButton("Nonaktifkan",(d,w)->{
+                prefs.edit().putInt(VeloraWeeklySleep.MINUTE,-1).remove(VeloraWeeklySleep.LAST).apply();
+                toast("Jadwal tidur dinonaktifkan.");
+            }).setPositiveButton("Simpan",null).create();
+        dialog.setOnShowListener(ignored->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            int mask=0;
+            for(int i=0;i<7;i++)if(selected[i].isChecked())mask|=1<<i;
+            if(mask==0){toast("Pilih setidaknya satu hari.");return;}
+            prefs.edit().putInt(VeloraWeeklySleep.MINUTE,time.getHour()*60+time.getMinute())
+                .putInt(VeloraWeeklySleep.DAYS,mask).remove(VeloraWeeklySleep.LAST).apply();
+            dialog.dismiss();toast("Jadwal tidur mingguan disimpan.");
+        }));
+        dialog.show();
     }
 
     private void showVeloraSleepTimerDuration(int initialMinutes, boolean custom) {
