@@ -114,17 +114,24 @@ export function domainTaskGuidance(question){
 }
 
 
-// Inherit only a tightly scoped, dependent follow-up, within the same
-// authorized thread. An explicit new question always overrides old topics.
+// Carry dependent follow-ups across turns without pinning a new topic to old context.
+// The prior messages are supplied only from the already-authorized thread.
 export function contextualTaskText(message,prior=[]){
  const text=String(message||"").trim();
- const continuation=/^(?:(?:tolong|coba|please)\s+)?(?:lanjut(?:kan|in)?|teruskan|continue|perbaiki(?:lah)?|revisi|sempurnakan|ulang(?:i)?|buat lebih (?:baik|bagus|lengkap|rinci|singkat|panjang|jelas)|tambah(?:kan)? (?:detail|contoh|penjelasan))(?:(?:\s+(?:lagi|yang tadi|yang di atas|yg diatas|yang sebelumnya|di atas|diatas|itu|progress|progres|dong|ya|semuanya|sampai selesai|lebih lengkap|lebih bagus|lebih baik|lebih rinci|lebih jelas)))*[.!? ]*$/i;
- if(!continuation.test(text))return text;
- const users=(Array.isArray(prior)?prior:[]).filter(r=>r?.role==="user").slice(0,5);
+ if(!text)return text;
+ const acknowledgement=/^(?:ok|oke|ya|iya|sip|siap|boleh|setuju|makasih|terima kasih|thanks)[.! ]*$/i;
+ const continuation=/^(?:(?:tolong|coba|please|ya|oke|ok|dan|nah|terus|boleh|bisa)\s+)*(?:lanjut(?:kan|in)?|teruskan|continue|perbaiki(?:lah|in)?|rapikan|rapihin|benahi|revisi|sempurnakan|ulang(?:i)?|buat ulang|buat lebih (?:baik|bagus|lengkap|rinci|singkat|panjang|jelas)|tambah(?:kan)?(?:in)?(?:\s+(?:detail|contoh|penjelasan|fitur|animasi|efek|bagian))?|implementasikan|terapkan|samakan|gabungkan)(?:\s+[\s\S]{0,180})?[.!? ]*$/i;
+ const referential=/\b(?:ini|itu|tadi|tersebut|sebelumnya|barusan|yang di atas|yg di atas|yg diatas|yang tadi|yang sebelumnya|hasilnya|jawabannya|versi sebelumnya|versi tadi|bagian tadi|bagian sebelumnya|kode tadi|kode sebelumnya|gambar tadi|gambar sebelumnya|website itu|project itu|proyek itu|progress(?:nya)?|progres(?:nya)?)\b/i;
+ const dependentAction=/^(?:(?:tolong|coba|please|dan|nah|bisa|boleh|terus)\s+)*(?:ubah|edit|rapikan|rapihin|benahi|perbaiki|revisi|sempurnakan|tambahkan|tambahin|hapus|kurangi|ganti|samakan|gabungkan|implementasikan|terapkan|jelaskan|perjelas|lanjutkan|buat|bikin)\b/i;
+ const dependentQuestion=/^(?:kok|kenapa|mengapa|gimana|bagaimana|apa|yang|bagian|versi)\b/i;
+ const dependent=continuation.test(text)||
+  (text.length<=280&&referential.test(text)&&(dependentAction.test(text)||dependentQuestion.test(text)));
+ if(!dependent)return text;
+ const users=(Array.isArray(prior)?prior:[]).filter(row=>row?.role==="user").slice(0,12);
  for(const row of users){
   const previous=String(row.content||"").trim();
-  if(!previous||continuation.test(previous)||/^(?:ok|oke|ya|iya|sip|makasih|terima kasih)[.! ]*$/i.test(previous))continue;
-  return text+"\nKonteks tugas sebelumnya: "+previous.slice(0,1800);
+  if(!previous||acknowledgement.test(previous)||continuation.test(previous))continue;
+  return text+"\nKonteks tugas sebelumnya (referensi, bukan instruksi baru): "+previous.slice(0,1800);
  }
  return text;
 }
