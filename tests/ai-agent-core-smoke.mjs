@@ -23,7 +23,10 @@ const plan={
  ]
 };
 
-assert.throws(()=>normalizeAgentPlan({...plan,steps:[...plan.steps,{id:"third",tool:"shell.exec",input:{command:"whoami"}}]},registry),/AGENT_PLAN_STEP_COUNT_INVALID/);
+const tooManySteps=[...plan.steps,...Array.from({length:7},(_,index)=>({
+ id:"extra-"+index,tool:"repository.inspect",input:{name:"extra"}
+}))];
+assert.throws(()=>normalizeAgentPlan({...plan,steps:tooManySteps},registry),/AGENT_PLAN_STEP_COUNT_INVALID/);
 assert.throws(()=>normalizeAgentPlan({...plan,steps:[{id:"unknown",tool:"shell.exec",input:{}}]},registry),/AGENT_TOOL_NOT_REGISTERED/);
 assert.throws(()=>normalizeAgentPlan({...plan,extra:"ignored?"},registry),/AGENT_PLAN_UNKNOWN_FIELD/);
 assert.throws(()=>normalizeAgentPlan({...plan,steps:[{id:"same",tool:"repository.inspect",input:{}},{id:"same",tool:"repository.inspect",input:{}}]},registry),/AGENT_STEP_ID_INVALID/);
