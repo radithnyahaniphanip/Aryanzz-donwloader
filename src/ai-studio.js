@@ -5,6 +5,7 @@ import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,persona
 import {providerOf,providerStatus,providerDirectory,selectChatProvider,canUseExternal,isGatewayOwner,allowedChatProviders,runFederatedChat,callExternalChat,streamGeminiChat,analyzeGeminiMedia} from "./aryanzz-provider-router.js";
 import {createOpenAIImage,configuredOpenAIImage,createXaiImage,configuredXaiImage} from "./aryanzz-external-image.js";
 import {createXaiVideo,configuredXaiVideo} from "./aryanzz-external-video.js";
+import {handleAiVideoStitch} from "./ai-video-stitch.js";
 import {manageAryanzzKeys} from "./aryanzz-api-keys.js";
 import {aiResponseText,runChatInference,runLiveChat,aiErrorCategory,isInferenceTimeout,basicGreeting} from "./ai-inference.js";
 import {firstWebsiteLink,readPublicWebsite,validatePublicUrl} from "./ai-website-reader.js";
@@ -95,6 +96,14 @@ async function sha(value){return hex(await crypto.subtle.digest("SHA-256",new Te
 function cookie(request,name){return String(request.headers.get("cookie")||"").split(";").map(v=>v.trim()).find(v=>v.startsWith(name+"="))?.slice(name.length+1)||"";}
 function isId(s){return /^[a-f0-9-]{36}$/i.test(String(s||""));}
 function dayUTC(){return new Date().toISOString().slice(0,10);}
+const AI_DAILY_LIMITS=Object.freeze({chat:400,video:12,music:8,voice:40,image:50});
+const AI_NETWORK_LIMITS=Object.freeze({chat:700,video:40,music:20,voice:90,image:150});
+async function aiUsageSnapshot(db,userId){
+ const rows=await db.prepare("SELECT action,used FROM ai_daily_usage WHERE subject=?1 AND day=?2").bind("user:"+userId,dayUTC()).all();
+ const used={};for(const row of rows.results||[])used[String(row.action)]=Math.max(0,Number(row.used)||0);
+ return {day:dayUTC(),limits:{...AI_DAILY_LIMITS},used,outputTokenLimit:6000,
+  note:"Riset publik memakai kuota chat. Batas provider eksternal tetap mengikuti akun penyedia."};
+}
 const ddl=[
  "CREATE TABLE IF NOT EXISTS ai_threads (id TEXT PRIMARY KEY,user_id TEXT NOT NULL,title TEXT NOT NULL,created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)",
  "CREATE INDEX IF NOT EXISTS ai_threads_user_latest ON ai_threads(user_id,updated_at DESC)",
@@ -126,13 +135,12 @@ async function releaseQuota(db,subject,action){
  await db.prepare("UPDATE ai_daily_usage SET used=MAX(0,used-1) WHERE subject=?1 AND day=?2 AND action=?3").bind(subject,dayUTC(),action).run();
 }
 async function charge(db,user,request,env,action){
- const isGuest=user.role==="guest";
- const perUser=action==="video"?8:action==="music"?8:action==="voice"?40:action==="image"?50:400;
+ const perUser=AI_DAILY_LIMITS[action]??AI_DAILY_LIMITS.chat;
  const ip=String(request.headers.get("cf-connecting-ip")||"unknown").slice(0,100);
  const ipSubject="ip:"+await sha(String(env.AUTH_SESSION_SECRET||"aryanzz")+"|ai|"+ip);
  const person="user:"+user.id;
- if(!await quota(db,person,action,perUser))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai. Coba kembali besok."};
- if(!await quota(db,ipSubject,action,action==="video"?30:action==="music"?20:action==="voice"?90:action==="image"?150:700)){
+ if(!await quota(db,person,action,perUser))return {ok:false,code:"AI_DAILY_LIMIT",error:"Batas AI harian akun tercapai ("+perUser+" permintaan untuk "+action+"). Coba kembali besok."};
+ if(!await quota(db,ipSubject,action,AI_NETWORK_LIMITS[action]??AI_NETWORK_LIMITS.chat)){
   await releaseQuota(db,person,action);
   return {ok:false,code:"AI_NETWORK_LIMIT",error:"Batas permintaan AI jaringan sementara tercapai."};
  }
@@ -421,7 +429,7 @@ export async function handleAIStudio(request,env){
   return reply({ok:false,code:banned?"SHIRO_PROFILE_BANNED":"SHIRO_MUTED",profileModeration,
    error:banned?"Akses Shiro ARYANZZ diblokir permanen karena pelanggaran profil berulang. Obrolan Dunia tetap tersedia.":"Shiro ARYANZZ sedang mute hingga "+new Date(profileModeration.mutedUntil).toLocaleString("id-ID")+". Obrolan Dunia tetap tersedia."},banned?403:423);
  }
- if(path==="/api/ai/video/stitch")return reply({ok:false,code:"AI_STITCH_UNAVAILABLE",error:"Penyatuan video server-side belum tersedia pada Worker mandiri."},503);
+ if(path==="/api/ai/video/stitch")return handleAiVideoStitch(request,env,db,user);
  const enforceContent=async value=>{
   const profileViolation=classifyShiroProfileContent(value);
   if(profileViolation){
@@ -528,6 +536,7 @@ export async function handleAIStudio(request,env){
   return reply({ok:true,model:"shiro",effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
    gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(configuredOpenAIImage(env)||configuredXaiImage(env))&&isGatewayOwner(user),
    membership:membership.tier,requiresMembership:false,creditOnly:!membership.active,savedModel:saved.saved?"shiro":null,savedEffort:"auto",
+   usage:await aiUsageSnapshot(db,user.id),outputTokenLimit:6000,
    notice:saved.saved&&!selected.ok?"Preferensi lama diselaraskan ke Shiro ARYANZZ.":null});
  }
  if(path==="/api/ai/settings"&&request.method==="POST"){
@@ -954,6 +963,7 @@ export async function handleAIStudio(request,env){
    // Search and explicit site reading are independent network operations.
    // Run them in parallel so pasting a URL does not wait for search first.
    const suppliedUrl=creditOnly||scenePlan?null:firstWebsiteLink(text);
+   const researchStartedAt=Date.now();
    const [found,siteResult]=await Promise.allSettled([
     scenePlan?Promise.resolve({sources:[],searched:false}):creditOnly?Promise.resolve({sources:[],searched:false,reason:"WEB_UNAVAILABLE"}):researchLookup(searchCurrentWeb,env,text,effort,prior),
     suppliedUrl?readPublicWebsite(env,suppliedUrl):Promise.resolve(null)
@@ -984,6 +994,7 @@ export async function handleAIStudio(request,env){
       "URL: "+p.value.url+"\nTitle: "+p.value.title+"\nContent:\n"+p.value.text.slice(0,2500)+"\nEND WEB PAGE\n"]:[]
     ).join("\n");
    }
+   if(research)research.elapsedMs=Math.max(0,Date.now()-researchStartedAt);
    const context=(sources.length?"\nCuplikan hasil pencarian/sumber publik:\n"+sources.map((v,i)=>(i+1)+". "+v.title+" | "+v.url+" | "+v.description).join("\n"):"")+websiteContext+researchedPages+(research?"\nRiset publik aktual: "+JSON.stringify(research)+". Bedakan cuplikan pencarian dari halaman yang benar-benar dibaca; jangan menyebut semua sumber telah diverifikasi.\n":"");
    const tools=scenePlan?{context:"",recommendations:[]}:toolBrainFor(text,await listToolConfig(db).catch(()=>[]));
    const skillPreferences=scenePlan?"":personalSkillContext(await readPersonalSkills(db,user.id).catch(()=>null),text,{restrictImported:!!(securityCommand||verifiedMath||isPdf)});
@@ -1357,22 +1368,33 @@ export async function handleAIStudio(request,env){
      videoPrompt=guide.text.slice(0,780)||prompt;
     }catch(error){console.warn("[ARYANZZ_AI] video_prompt_refinement_skipped",aiErrorCategory(error));}
    }
-   let videoUrl;
+   let videoUrl,videoFallback=false;
    if(useXaiVideo){
     const generated=await createXaiVideo(env,videoPrompt,{duration,aspectRatio:ratio,resolution});
     videoUrl=generated.url;
    }else{
-    const output=await env.AI.run("pruna/p-video",{
-     prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,fps:24,prompt_upsampling:true,draft,disable_safety_filter:false,save_audio:true
-    });
-    videoUrl=generatedMediaUrl(output,"video");
+    try{
+     const output=await env.AI.run("pruna/p-video",{
+      prompt:videoPrompt,duration,resolution,aspect_ratio:ratio,fps:24,prompt_upsampling:true,draft,disable_safety_filter:false,save_audio:true
+     });
+     videoUrl=generatedMediaUrl(output,"video");
+    }catch(primaryError){
+     const primaryCategory=primaryError?.category||aiErrorCategory(primaryError);
+     // A provider quota is not retried against the same account. The only
+     // permitted alternate renderer is the separately configured Owner xAI
+     // video account, and its documented 15-second ceiling is enforced.
+     if(primaryCategory!=="QUOTA"||!isGatewayOwner(user)||!configuredXaiVideo(env)||duration>15)throw primaryError;
+     const generated=await createXaiVideo(env,videoPrompt,{duration,aspectRatio:ratio,resolution});
+     videoUrl=generated.url;videoFallback=true;
+    }
    }
    let video;try{video=new URL(videoUrl);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    await verifyGeneratedMediaReady(video.href,"video");
    const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
    return reply({ok:true,video:video.href,format:"mp4",prompt,effort:effort.id,duration,aspectRatio:ratio,
-    resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
+    resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,
+    usingFallback:videoFallback,fallbackReason:videoFallback?"PRIMARY_PROVIDER_QUOTA":null});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
    const category=error?.category||aiErrorCategory(error),diagnosticCode=publicMediaErrorCode(error);
