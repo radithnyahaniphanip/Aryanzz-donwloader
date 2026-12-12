@@ -160,6 +160,10 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
   if(/(?:^|\.)tiktok\.com$/.test(url.hostname)&&!/(?:^|\.)tiktok\.com$/.test(new URL(source).hostname))source=href;
   if(detail.isLive||detail.isUpcoming)return officialResult({...detail,title:detail.title||"Siaran langsung"},source,[],"Siaran aktif atau terjadwal bukan file unduhan. Gunakan arsip resmi jika terbit.");
   if(tiktokPost(source)?.kind==="photo"||kind==="image"){
+    const isTikTokPhoto=tiktokPost(source)?.kind==="photo";
+    // A slideshow's soundtrack is a separate file. Only check the declared,
+    // signed audio candidates from the metadata response; never infer from embed.
+    const soundtrack=isTikTokPhoto&&kind!=="video"?verify(detail.formats,"audio",2):Promise.resolve([]);
     const files=new URL("/api/image/extract",origin); files.searchParams.set("url",source);
     const result=await json(await fetcher(files,checked(signal,28000))).catch(error=>({error:error.message,code:error.detail?.code}));
     signal?.throwIfAborted();
@@ -183,19 +187,20 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
     const photos=inspected.flat().sort((a,b)=>a.i-b.i).map(x=>x.picture);
     const motionPhoto=detail.isLivePhoto===true||["live-photo","photo-live"].includes(String(detail.contentKind||"").toLowerCase());
     const motion=motionPhoto&&photos.length?(await verify(detail.formats)).filter(x=>x.mime.startsWith("video/")):[];
-    const options=[...photos,...motion];
-    const isTikTokPhoto=tiktokPost(source)?.kind==="photo";
+    const sounds=(await soundtrack).map(x=>({...x,label:"Audio slideshow · "+x.ext.toUpperCase()+" · asli"}));
+    signal?.throwIfAborted();
+    const options=[...photos,...motion,...sounds];
     const note=photos.length?photos.length+" dari "+pending.length+" foto lolos pemeriksaan awal; file utuh tetap dicek saat disimpan."+(motion.length?" Foto dan klip geraknya disimpan terpisah.":""):result.code==="CREATOR_DOWNLOAD_DISABLED"?"Kreator menonaktifkan penyimpanan foto.":(result.error?result.error+" ":"")+(isTikTokPhoto?"Di TikTok, pilih Bagikan → Simpan foto jika opsi itu ada.":"Foto asli belum tersedia untuk disimpan.");
-    return officialResult({...detail,title:detail.title||(isTikTokPhoto?"TikTok Photo Mode":"Hasil foto")},source,options,note);
+    return officialResult({...detail,title:detail.title||(isTikTokPhoto?"TikTok Photo Mode":"Hasil foto")},source,options,note+(sounds.length?" Audio slideshow tersedia sebagai file terpisah.":""));
   }
-  async function verify(formats){
+  async function verify(formats,requestedKind=kind,maxCandidates=6){
     const rows=[];
     for(const f of Array.isArray(formats)?formats:[]){
       const ext=String(f?.ext||"").toLowerCase(),target=route(f.downloadUrl,origin,"/api/social-file");
-      if(!["mp4","mp3","flac","m4a","webm","wav","ogg"].includes(ext)||!target||f.videoOnly||(kind==="video"&&!KINDS[ext].startsWith("video/"))||(kind==="audio"&&!KINDS[ext].startsWith("audio/")))continue;
+      if(!["mp4","mp3","flac","m4a","webm","wav","ogg"].includes(ext)||!target||f.videoOnly||(requestedKind==="video"&&!KINDS[ext].startsWith("video/"))||(requestedKind==="audio"&&!KINDS[ext].startsWith("audio/")))continue;
       if(rows.some(x=>x.href===target.href))continue;
       rows.push({href:target.href,url:target,ext,f});
-      if(rows.length>=6)break;
+      if(rows.length>=maxCandidates)break;
     }
     const one=async row=>{try{
       const p=new URL(row.href);p.searchParams.set("probe","1");p.searchParams.delete("preview");
