@@ -107,7 +107,7 @@ function officialResult(detail,source,options,note){
   const checkedOptions=post?.kind==="video"?options.map(x=>x.ext==="mp4"?{...x,requiresAudio:true}:x):options;
   return {title:detail.title||"Tautan diperiksa",source,options:checkedOptions,note,mediaLabel:classifyNextMedia(detail,source,checkedOptions),embed:officialTikTok(player,post)};
 }
-export async function inspectMedia(input,{signal,origin=location.origin,fetcher=fetch,kind="all"}={}){
+export async function inspectMedia(input,{signal,origin=location.origin,fetcher=fetch,kind="all",onPreview=()=>{}}={}){
   if(input?.platform==="original"&&input.media)input={...input.media,platform:"original",title:input.title||input.media.title};
   if(input?.platform==="original"&&Array.isArray(input.formats)&&input.license){
     const options=capResults(input.formats.map(f=>{
@@ -140,27 +140,23 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
     const options=[candidate(direct,target,{bytes})].filter(Boolean);
     return {title,source:href,options,mediaLabel:classifyNextMedia({},href,options),note:bytes>MAX?"File melebihi batas 96 MB di pratinjau.":"File asli terdeteksi. Isi lengkap diperiksa saat disimpan."};
   }
-  async function info(url,fast,timeout=23000){
-    return json(await fetcher(new URL("/api/platform/info",origin),{
-      ...checked(signal,timeout),method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({url,expectedPlatform:"all",fast})}));
-  }
-  let detail,attemptError,deepTried=false;
+  let detail,attemptError;
   const canEscalate=error=>error?.status==null||[500,502,503,504].includes(error.status);
-  try{detail=await info(href,true);}
-  catch(error){
-    signal?.throwIfAborted();attemptError=error;
-    const host=url.hostname, canonical=publicLink(error.detail?.canonicalUrl);
-    if(canEscalate(error)&&/(?:^|\.)tiktok\.com$/.test(host)&&tiktokPost(canonical||href)?.kind!=="photo"){
-      deepTried=true;
-      try{detail=await info(canonical||href,false,20000);}catch(second){signal?.throwIfAborted();attemptError=second;}
-    }
-    if(!detail)detail={...(error.detail||{}),...(attemptError?.detail||{})};
+  try{
+    detail=await json(await fetcher(new URL("/api/platform/info",origin),{
+      ...checked(signal,42000),method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url:href,expectedPlatform:"all",fast:false})}));
+  }catch(error){
+    signal?.throwIfAborted();attemptError=error;detail=error.detail||{};
   }
   let source=publicLink(detail.canonicalUrl)||href;
   // Never use a URL on another host as a TikTok creator/post handoff.
   if(/(?:^|\.)tiktok\.com$/.test(url.hostname)&&!/(?:^|\.)tiktok\.com$/.test(new URL(source).hostname))source=href;
   if(detail.isLive||detail.isUpcoming)return officialResult({...detail,title:detail.title||"Siaran langsung"},source,[],"Siaran aktif atau terjadwal bukan file unduhan. Gunakan arsip resmi jika terbit.");
+  if(!canEscalate(attemptError))
+    return officialResult({title:detail.title},source,[],attemptError.message);
+  const preview=officialResult(detail,source,[],"").embed;
+  if(preview){signal?.throwIfAborted();onPreview(preview);}
   if(tiktokPost(source)?.kind==="photo"||kind==="image"){
     const isTikTokPhoto=tiktokPost(source)?.kind==="photo";
     // A slideshow's soundtrack is a separate file. Only check the declared,
@@ -218,25 +214,6 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
   const c=new URL(source),isTikTokVideo=tiktokPost(source)?.kind==="video";
   const usable=list=>list.some(f=>kind==="audio"?f.mime.startsWith("audio/"):
     (kind==="video"||isTikTokVideo)?f.mime.startsWith("video/"):true);
-  // A 200 preview, expired format or video-only result is not a playable
-  // download. Like V1, let the platform-specific full resolver try once.
-  if(!usable(options)&&!deepTried&&canEscalate(attemptError)){
-    deepTried=true;
-    try{
-      const deep=await info(source,false,24000);
-      const deepCanonical=publicLink(deep.canonicalUrl);
-      const normalized=u=>{const key=new URL(u);key.search="";key.hash="";return key.href.replace(/\/$/,"");};
-      // With a known canonical from the fast response, don't take media for
-      // a different post. Keep the initial result on an ambiguous redirect.
-      const same=!detail.canonicalUrl||!deepCanonical||normalized(deepCanonical)===normalized(source);
-      if(same&&!deep.isLive&&!deep.isUpcoming&&tiktokPost(deepCanonical||source)?.kind!=="photo"){
-        const previous=new Set((Array.isArray(detail.formats)?detail.formats:[]).map(f=>f?.downloadUrl));
-        const newFormats=(Array.isArray(deep.formats)?deep.formats:[]).filter(f=>!previous.has(f?.downloadUrl));
-        const verified=await verify(newFormats);
-        if(verified.length){options=capResults([...options,...verified]);detail={...detail,...deep};}
-      }
-    }catch(error){signal?.throwIfAborted();if(!canEscalate(error))attemptError=error;}
-  }
   if(!usable(options)&&kind!=="audio"&&canEscalate(attemptError)&&c.origin==="https://www.tiktok.com"&&/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(c.pathname)){
     const alternate=await json(await fetcher(new URL("/api/platform/info",origin),{
       ...checked(signal,14000),method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:source,expectedPlatform:"tiktok",verifyTikTokAlternates:true})})).catch(()=>null);
