@@ -21,6 +21,10 @@ assert.equal(classify({info:{isLive:true,formats:[validVideo]},photos:2}).id,"vi
 assert.equal(classify({info:{isLive:true,formats:[validVideo]}}).id,"video-live");
 assert.equal(classify({info:{isLive:true},photos:2}).id,"photo-live");
 assert.equal(classify({info:{isLive:true}}).id,"live");
+assert.equal(classify({info:{isLive:true,liveEmbedUrl:"https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ"}}).id,"video-live");
+assert.equal(classify({info:{isLive:true,liveEmbedUrl:"https://www.youtube-nocookie.com.example.net/embed/aqz-KE-bpKQ"}}).id,"live");
+assert.equal(classify({info:{isUpcoming:true,liveEmbedUrl:"https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ"}}).id,"upcoming-live");
+
 assert.equal(classify({info:{isUpcoming:true}}).id,"upcoming-live");
 assert.equal(classify({info:{isLiveArchive:true}}).id,"live-replay");
 assert.equal(classify({photos:1}).id,"photo");
@@ -48,6 +52,26 @@ assert.equal(classify({info:{directMedia:true,formats:[{...directVideo,verified:
  "The byte-verified direct MP4 must be labeled video instead of remaining unidentified");
 assert.equal(classify({info:{directMedia:true,formats:[{mode:"audio",url:"https://cdn.example.org/direct.mp3",ext:"mp3",verified:true}]}}).id,"audio",
  "The byte-verified direct MP3 must be labeled audio");
+for(const [url,hint] of [
+ ["https://www.tiktok.com/@public/photo/712345678901","photo-mode"],
+ ["https://www.tiktok.com/@public/video/712345678901","video"],
+ ["https://www.tiktok.com/@public/live","live-route"],
+ ["https://www.youtube.com/post/UgkxExample","post"],
+ ["https://www.youtube.com/live/aqz-KE-bpKQ","video"],
+ ["https://www.instagram.com/reel/ABCDEFG/","video"],
+ ["https://tiktok.com.example.com/@public/video/712345678901",""],
+ ["https://vm.tiktok.com/shortId/",""],
+ ["https://www.instagram.com/p/ABCDEFG/",""]
+]){
+ assert.equal(kinds.routeHint(url),hint);
+ const preview=classify({route:hint});
+ assert.equal(preview.known,false);
+ assert.equal(preview.video,false);
+ assert.equal(preview.photos,0);
+ assert.equal(!!preview.hintLabel,!!hint);
+}
+assert.equal(classify({route:"video",photos:4}).id,"photo-slide","Actual gallery evidence overrides route hints");
+assert.equal(classify({route:"live-route",info:{isLive:true},photos:2}).id,"photo-live");
 const html=read("public/index.html");
 const css=read("public/downloader.css");
 const downloader=read("public/downloader.js");
@@ -181,3 +205,49 @@ if(process.env.ARYANZZ_PHOTO_PLAYWRIGHT){
   console.log("PASS Android-sized Chromium reports refusal and decode distinctly; verified PNG unlocks photo actions only.");
  }finally{await browser.close();}
 }
+
+// Use the real downloader functions with bounded, first-party fixture responses.
+const transferCode=downloader.slice(downloader.indexOf("  async function readSocialMp3Input"),
+ downloader.indexOf("  async function checkLink"));
+let fixtureFetch,encoded=[],handed=[];
+const fixture=vm.runInNewContext(transferCode+";downloadFile",{
+ URL,Response,Blob,Uint8Array,DOMException,AbortSignal,Date,Number,
+ location:{origin},navigator:{deviceMemory:2},activeDownloadController:null,
+ safeUrl:raw=>new URL(raw),downloadTimeoutSignal:ms=>AbortSignal.timeout(ms),
+ fetch:(url,opts)=>fixtureFetch(new URL(url),opts),
+ providerAudioForVideo:()=>null,canStageExactMp4:()=>false,
+ safeFilename:s=>s,handoffDownloadToChrome:(_container,href,filename)=>handed.push([href,filename]),
+ remember:()=>{},updateDownloadProgress:()=>{},
+ convertYoutubeAudioStreamToMp3:async(bytes,ext,_info,_bar,_text,_meta,rate)=>{
+  encoded.push({bytes:[...bytes],ext,rate});return "fixture.mp3";
+ }
+});
+const videoCandidates=["valid","slow"].map(id=>({mode:"video",ext:"mp4",height:1080,
+ downloadUrl:origin+"/api/social-file?id="+id}));
+let slowStarted=false;
+fixtureFetch=async u=>{
+ if(u.searchParams.get("id")==="slow"){slowStarted=true;return new Promise(()=>{});}
+ return Response.json({valid:true,extension:"mp4",bytes:50});
+};
+let fastTimer;
+try{
+ await Promise.race([fixture("https://source.example/video","video",1080,{},{},{title:"fixture",formats:videoCandidates},"mp3",{}),
+  new Promise((_,reject)=>{fastTimer=setTimeout(()=>reject(new Error("Valid MP4 blocked by an unrelated slow probe")),500);})]);
+}finally{clearTimeout(fastTimer);}
+assert.ok(slowStarted);
+assert.equal(handed.length,1);
+assert.match(handed[0][0],/id=valid/);
+await assert.rejects(fixture("https://source.example/video","video",2160,{},{},{formats:videoCandidates},"mp3",{}),/2160p/);
+const audioCandidates=["broken","valid"].map((id,i)=>({mode:"audio",ext:i?"m4a":"mp3",downloadUrl:origin+"/api/social-file?id="+id}));
+fixtureFetch=async u=>u.searchParams.has("probe")
+ ?Response.json({valid:true,extension:u.searchParams.get("id")==="broken"?"mp3":"m4a",bytes:3})
+ :u.searchParams.get("id")==="broken"?new Response("Gone",{status:410}):new Response(new Uint8Array([2,4,6]),{headers:{"Content-Type":"audio/mp4"}});
+for(const rate of [128,192,256,320])
+ await fixture("https://source.example/video","audio",0,{},{},{title:"fixture",formats:audioCandidates},"mp3",{},rate);
+assert.equal(encoded.length,4);
+for(const [i,rate] of [128,192,256,320].entries()){
+ assert.equal(encoded[i].rate,rate);
+ assert.equal(encoded[i].ext,"m4a");
+ assert.equal(encoded[i].bytes.join(","),"2,4,6");
+}
+console.log("Exact social MP4 doesn't wait for unrelated slow probes; MP3 recovers from expired source at selected bitrate");

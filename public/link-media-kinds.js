@@ -24,10 +24,31 @@
  const selected=()=> "auto";
  const choose=()=>mode("auto");
  const count=v=>Math.max(0,Math.min(100,Number(v)||0));
+ // These are routing hints only. They never create formats or download buttons.
+ function routeHint(raw){
+  let u;
+  try{u=new URL(raw);}catch{return "";}
+  if(u.protocol!=="https:"||u.username||u.password)return "";
+  const h=u.hostname.toLowerCase(),p=u.pathname;
+  if(/^(?:(?:www|m)\.)?tiktok\.com$/.test(h)){
+   if(/^\/@[^/]+\/photo\/\d{8,}\/?$/.test(p))return "photo-mode";
+   if(/^\/@[^/]+\/video\/\d{8,}\/?$/.test(p))return "video";
+   if(/^\/@[^/]+\/live\/?$/.test(p))return "live-route";
+  }
+  if(/^(?:(?:www|m|music)\.)?youtube\.com$/.test(h)){
+   if(/^\/(?:shorts|live)\/[\w-]{11}\/?$/.test(p))return "video";
+   if(/^\/post\/[\w-]+\/?$/.test(p))return "post";
+  }
+  if(/^(?:www\.)?instagram\.com$/.test(h)&&/^\/reels?\/[\w-]+\/?$/.test(p))return "video";
+  return "";
+ }
  function classify(evidence={}){
   const info=evidence.info||{};
   const formats=Array.isArray(info.formats)?info.formats:[];
-  const verifiedVideo=evidence.video===true||formats.some(f=>
+  // Live player metadata identifies a video broadcast without authorizing a download.
+  const officialLiveVideo=info.isLive===true&&
+   /^https:\/\/www\.youtube-nocookie\.com\/embed\/[\w-]{11}(?:[?#]|$)/.test(String(info.liveEmbedUrl||""));
+  const verifiedVideo=officialLiveVideo||evidence.video===true||formats.some(f=>
    (f?.mode==="video"||f?.type==="video")&&
    (f?.downloadUrl||f?.previewUrl||f?.verified===true))||
    (info.type==="video"&&typeof info.embedUrl==="string"&&info.embedUrl.startsWith("https://"));
@@ -64,6 +85,8 @@
   else if(hasVideo){id="video";label="Video";}
   else if(recognizedVideo){id="video-source";label="Video YouTube dikenali";}
   else if(verifiedAudio){id="audio";label="Audio / MP3";}
+  const hint=id==="unknown"?evidence.route:"";
+  const hintLabel={video:"Tautan video","photo-mode":"Tautan Photo Mode","live-route":"Tautan LIVE","post":"Tautan postingan"}[hint]||"";
   const known=id!=="unknown";
   const available=[hasVideo?"video":"",hasPhoto?photos+" foto":"",verifiedAudio?"audio":""].filter(Boolean).join(" · ");
   const detail=recognizedVideo&&!hasVideo
@@ -71,8 +94,10 @@
    :known
    ?label+(available?" · "+available:"")+(live?" · siaran aktif":"")+
      ". Unduhan hanya tersedia jika file asli lolos pemeriksaan."
+   :hintLabel
+   ?hintLabel+" dikenali, tetapi media asli belum terverifikasi. Belum ada file yang bisa ditawarkan."
    :"Jenis media belum dapat dipastikan dari sumber publik. Coba tautan postingan asli atau pemeriksaan ulang.";
-  return {id,label,known,video:hasVideo,photos,live,replay,audio:Boolean(verifiedAudio),photoMode,detail};
+  return {id,label,known,hintLabel,video:hasVideo,photos,live,replay,audio:Boolean(verifiedAudio),photoMode,detail};
  }
  function inspect(_id,evidence={}){
   const result=classify(evidence);
@@ -102,7 +127,7 @@
  }
  function report(evidence={}){
   const result=classify(evidence);
-  setStatus(result.known?"Terdeteksi: "+result.label:"Jenis belum dapat dipastikan",result.detail,result.known?"success":"unknown");
+  setStatus(result.known?"Terdeteksi: "+result.label:result.hintLabel||"Jenis belum dapat dipastikan",result.detail,result.known?"success":"unknown");
   return result;
  }
  function init(){
@@ -113,7 +138,7 @@
    preview(input.value);
   }
  }
- const api=Object.freeze({MODES,mode,choose,selected,inspect,classify,preview,start,report});
+ const api=Object.freeze({MODES,mode,choose,selected,inspect,classify,routeHint,preview,start,report});
  if(root)root.ARYANZZLinkMediaKinds=api;
  if(typeof module!=="undefined"&&module.exports)module.exports=api;
  if(typeof document!=="undefined"){

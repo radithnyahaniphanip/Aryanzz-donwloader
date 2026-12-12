@@ -107,6 +107,14 @@ try{
     assert.equal(await start.count(),0);assert.equal(downloads.length,0);assert.equal(scenario.probes,0);
     console.log("PASS official TikTok preview only, no MP4 action or transfer");continue;
    }
+   if(name==="404"){
+    await result.getByText("File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.",{exact:true}).waitFor({timeout:12000});
+    assert.equal(await result.locator('iframe[src^="https://www.tiktok.com/player/v1/"]').count(),1);
+    assert.equal(await result.locator("#aryQuality").count(),0,"Preflight failures must not offer a resolution");
+    assert.equal(await start.count(),0);
+    assert.equal(scenario.probes,3);assert.equal(scenario.started,0);assert.equal(downloads.length,0);
+    console.log("PASS triple controlled HTTP 404 at link inspection: official preview only, no download");continue;
+   }
    await page.locator("#aryQuality").selectOption("1080",{timeout:10000});
    if(name==="valid"){
     const offered=await result.locator("#aryQuality option").evaluateAll(options=>options.map(option=>[option.value,option.textContent]));
@@ -135,26 +143,7 @@ try{
     assert.equal(await result.locator(".v851-complete-panel").count(),0);
     console.log("PASS native Chrome handoff, fixture SHA, long filename at 320/360/393px");continue;
    }
-   if(name==="404"){
-    await result.getByText("Pratinjau memakai pemutar resmi TikTok. Ketersediaan file MP4 diperiksa terpisah saat kamu memilih Unduh.",{exact:true}).waitFor({timeout:12000});
-    assert.equal(await result.locator("iframe[src^=\"https://www.tiktok.com/player/v1/\"]").count(),1);
-    assert.match(await result.locator("#aryQuality option:checked").textContent(),/1080p · uji file saat unduh/);
-    assert.match(await result.innerText(),/Fixture Creator/);
-    assert.doesNotMatch(await result.innerText(),/\[object Object\]/);
-    assert.equal(await start.isEnabled(),true,"Preview failure does not prevent an explicit attachment check");
-   }
    await start.tap();
-   if(name==="404"){
-    await result.getByText("File video belum tersedia dari sumber ini.",{exact:true}).waitFor();
-    const details=result.locator(".ary-video-result-details");
-    assert.equal(await details.evaluate(node=>node.open),false);
-    assert.equal((await result.innerText()).includes("HTTP 404"),false);
-    assert.equal(await result.getByRole("button",{name:"Coba lagi",exact:true}).count(),1);
-    await details.locator("summary").tap();
-    assert.equal((await details.innerText()).match(/HTTP 404/g)?.length,1);
-    assert.equal(scenario.probes,3);assert.equal(scenario.started,0);assert.equal(downloads.length,0);
-    console.log("PASS triple controlled HTTP 404: one visible status, one diagnostic, no download");continue;
-   }
    const progress=result.locator(".download-progress-meta");
    try{
     await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:10000});

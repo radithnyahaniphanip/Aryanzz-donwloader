@@ -35,7 +35,7 @@ try {
   const probes=[],handoffs=[],history=[];
   let refusedHeight=0;
   const download=runInNewContext(source.slice(start,end)+"\ndownloadFile",{
-    URL, location:{origin}, safeUrl:raw=>new URL(raw),safeFilename:String,
+    URL, DOMException, activeDownloadController:null, canStageExactMp4:()=>false, location:{origin}, safeUrl:raw=>new URL(raw),safeFilename:String,
     downloadTimeoutSignal:()=>null,
     fetch:async input=>{
       const u=new URL(input);
