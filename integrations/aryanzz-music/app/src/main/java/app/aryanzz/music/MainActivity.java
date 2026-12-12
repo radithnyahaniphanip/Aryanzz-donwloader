@@ -9210,6 +9210,37 @@ public final class MainActivity extends ComponentActivity {
             });
             controls.addView(slider);
         }
+        TextView autoEq = pill("Impor profil AutoEQ", PANEL_ALT, TEXT);
+        autoEq.setMinHeight(dp(48));
+        autoEq.setOnClickListener(v -> {
+            LinearLayout importView = column();
+            importView.setPadding(dp(14), dp(8), dp(14), dp(8));
+            importView.addView(text("Tempel profil GraphicEQ headphone milikmu. Kurva dipetakan ke 10 band ±12 dB; hasilnya pendekatan, bukan filter parametrik asli.", 12, MUTED, false));
+            EditText input = field("GraphicEQ: 31 -2; 1000 0; 16000 3");
+            input.setSingleLine(false);
+            input.setMinLines(4);
+            input.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(32768)});
+            importView.addView(input);
+            AlertDialog eqDialog = new AlertDialog.Builder(this).setTitle("AutoEQ · GraphicEQ")
+                    .setView(importView).setNegativeButton("Batal", null)
+                    .setPositiveButton("Terapkan", null).create();
+            eqDialog.setOnShowListener(ignored -> eqDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+                final int[] imported;
+                try { imported = VeloraGraphicEqImport.parse(input.getText().toString()); }
+                catch (IllegalArgumentException invalid) { input.setError(invalid.getMessage()); return; }
+                for (int i=0;i<gains.length;i++) {
+                    gains[i] = imported[i];
+                    sliders[i].setProgress(gains[i]+120);
+                    labels[i].setText(String.format(Locale.US, "%+.1f dB", gains[i]/10f));
+                }
+                enable.setChecked(true);
+                persist.run();
+                eqDialog.dismiss();
+                toast("Profil AutoEQ diterapkan ke DSP 10 band.");
+            }));
+            eqDialog.show();
+        });
+        controls.addView(autoEq);
         TextView widthLabel = text("Stereo width · " + width[0] + "%", 13, TEXT, true);
         controls.addView(widthLabel);
         SeekBar stereo = new SeekBar(this);
