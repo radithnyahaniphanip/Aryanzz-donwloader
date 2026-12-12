@@ -86,6 +86,9 @@ async function inspect(item,requested="all"){
   if(current!==op||op.signal.aborted)return;
   announce(result.note||"File bisa diperiksa. Pilih yang ingin disimpan.");
   files.append(node("h2",result.title));
+  if(result.mediaLabel){
+   const badge=node("p",result.mediaLabel);badge.className="media-kind";files.append(badge);
+  }
   for(const option of result.options){
    entry(files,option.label,option.bytes?(option.bytes/1048576).toFixed(1)+" MB":"",button("Simpan",()=>download(option,result.title)));
    if(option.openAudioId){

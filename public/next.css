@@ -4,3 +4,5 @@
 .official-frame{display:block;border:0;width:min(100%,360px);aspect-ratio:9/16;border-radius:14px;margin:12px 0;background:#101018}
 
 .search-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.search-filters label{margin:0;font-size:.82rem;color:var(--sub);min-width:0}.search-filters select{width:100%;display:block;margin-top:4px}.platform-help{font-size:.82rem;color:var(--sub);margin:8px 0 0}.search-warning{font-size:.86rem;color:#f8e6bd;margin:8px 0 12px}.search-filters:has(label[hidden]){grid-template-columns:minmax(0,1fr)}
+
+.media-kind{display:inline-block;border:1px solid #59776c;color:#bdf6df;border-radius:999px;padding:4px 9px;margin:0 0 10px;font-size:.82rem}
