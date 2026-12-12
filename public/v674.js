@@ -981,8 +981,29 @@ const requestUrl=spotifyAudioSearch?endpoint+"?query="+encodeURIComponent(q):end
 const requestOptions=spotifyAudioSearch
  ?{method:"GET",cache:"no-store",signal}
  :{...options,body:JSON.stringify(directYoutubeVideoSearch?{query:q}:requestBody),signal};
-const response=await fetch(requestUrl,requestOptions);
-data=await response.json().catch(()=>({}));
+// Start the supplemental index beside the primary request. Only shorten
+// the primary wait after there is an actual YouTube candidate to display.
+const parallelYoutube=selected==="all"&&kind==="video";
+const primaryController=parallelYoutube?new AbortController():null;
+let primaryGraceTimer;
+const supplemental=parallelYoutube?fetch("/api/search",{...options,body:JSON.stringify({query:q}),
+ signal:AbortSignal.any([signal,AbortSignal.timeout(11000)])}).then(async response=>{
+ const payload=await response.json().catch(()=>({}));
+ if(!response.ok||payload.ok===false)return null;
+ const valid=(Array.isArray(payload.results)?payload.results:[]).some(item=>searchResultBelongsTo(item,"youtube"));
+ if(valid&&!signal.aborted)primaryGraceTimer=setTimeout(()=>primaryController.abort(),6500);
+ return payload;
+}).catch(()=>null):null;
+let response;
+try{
+ response=await fetch(requestUrl,primaryController
+  ?{...requestOptions,signal:AbortSignal.any([signal,primaryController.signal])}:requestOptions);
+ data=await response.json().catch(()=>({}));
+}catch(error){
+ if(!parallelYoutube||signal.aborted)throw error;
+ response={ok:false,status:503};
+ data={ok:false,error:"Pencarian lintas platform belum merespons."};
+}
 primaryNonYoutubeCount=Array.isArray(data.results)?data.results.filter(item=>!searchResultBelongsTo(item,"youtube")).length:0;
 primaryYoutubeFallbackCount=Array.isArray(data.results)?data.results.filter(item=>searchResultBelongsTo(item,"youtube")).length:0;
 primaryYoutubeFallback=selected==="all"&&data.searchScope==="selected-platform-with-youtube-fallback"&&primaryYoutubeFallbackCount>0;
@@ -1046,9 +1067,9 @@ if(shouldTryYoutube){
 // supplemental source. It is not used when the user explicitly selected YouTube.
 if(selected==="all"&&kind==="video"){
  try{
-  const youtubeResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q}),signal});
-  const youtubeData=await youtubeResponse.json().catch(()=>({}));
-  if(youtubeResponse.ok&&youtubeData.ok!==false){
+  const youtubeData=await supplemental;
+  clearTimeout(primaryGraceTimer);
+  if(youtubeData&&youtubeData.ok!==false){
    const youtubeItems=(Array.isArray(youtubeData.results)?youtubeData.results:[])
     .filter(item=>searchResultBelongsTo(item,"youtube"));
    const fresh=youtubeItems.filter(item=>!mediaItems.some(existing=>existing?.url===item?.url));
@@ -1127,6 +1148,7 @@ next.onclick=async()=>{
  try{
   const pageResponse=await fetch("/api/search",{...options,body:JSON.stringify({query:q,continuation:youtubeContinuation}),signal});
   const pageData=await pageResponse.json().catch(()=>({}));
+  if(requestId!==searchRequestId)return;
   if(!pageResponse.ok||pageData.ok===false)throw new Error(pageData.error||"Halaman YouTube berikutnya belum tersedia.");
   const known=new Set(mediaItems.map(item=>item?.url).filter(Boolean));
   const fresh=(Array.isArray(pageData.results)?pageData.results:[])

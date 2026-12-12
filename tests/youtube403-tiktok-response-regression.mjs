@@ -51,7 +51,7 @@ assert.ok(feedback.includes("fullError.slice(0,1200)"),"Technical error details 
 
 assert.ok(searchUI.includes('const searchTimeoutMs=searchType?.value==="audio"?(selected==="all"?55000:30000):') && searchUI.includes('["tiktok","tiktoklite","all"].includes(selected)?60000:34000'),"Audio has a bounded provider-aware timeout; TikTok video discovery retains sixty seconds");
 assert.ok(searchUI.includes('response.status===429'),"A TikTok rate-limit must be distinguished from an absent video");
-const failStart=searchUI.indexOf("const response=await fetch(requestUrl,requestOptions)");
+const failStart=searchUI.indexOf("response=await fetch(requestUrl,primaryController");
 const failEnd=searchUI.indexOf("let mediaItems=[]",failStart);
 const failSection=searchUI.slice(failStart,failEnd);
 assert.ok(failSection.includes("throw searchFailure"),"Frontend must surface genuine provider errors instead of hiding them");

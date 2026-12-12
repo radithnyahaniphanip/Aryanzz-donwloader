@@ -12,13 +12,14 @@ const setStatus=(message,warning=false)=>{status.textContent=message;status.clas
 const sourceOf=(value)=>{
  try{
   const u=new URL(value),host=u.hostname.toLowerCase().replace(/^www\./,"");
-  if(["youtube.com","m.youtube.com","music.youtube.com","youtu.be"].includes(host)&&u.searchParams.get("list"))return "youtube";
-  if(host==="open.spotify.com"&&/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\//.test(u.pathname))return "spotify";
+  if(u.protocol!=="https:"||u.username||u.password||u.port||u.href.length>2000)return null;
+  if(["youtube.com","m.youtube.com","music.youtube.com","youtu.be","youtube-nocookie.com"].includes(host)&&/^[A-Za-z0-9_-]{10,90}$/.test(u.searchParams.get("list")||""))return "youtube";
+  if(host==="open.spotify.com"&&/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\/[A-Za-z0-9]{22}\/?$/i.test(u.pathname))return "spotify";
  }catch{}
  return null;
 };
 const selectedPlatform=()=>window.aryanzzSelectedPlatform?.()||"all";
-const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;current=null;seenItems.clear();};
+const reset=()=>{requestId++;controller?.abort();controller=null;searchResults.replaceChildren();items.replaceChildren();next.hidden=true;next.disabled=false;current=null;seenItems.clear();};
 function activate(shouldActivate=true){
  if(shouldActivate){
   if(!modeOn){reset();setStatus("Cari playlist melalui tautan atau judul.");}
@@ -58,15 +59,6 @@ async function api(url){
  const data=await response.json().catch(()=>({ok:false,error:"Server playlist tidak mengirim respons yang dapat dibaca."}));
  if(!response.ok||data.ok===false)throw new Error(data.error||"HTTP "+response.status);
  return data;
-}
-function getAllowed(ref){
- const chosen=selectedPlatform();
- const target=sourceOf(ref);
- if(target&&chosen!=="all"&&chosen!==target){
-  setStatus("🚫 Tautan kamu berasal dari media lain, perhatikan lagi untuk memeriksa tautan yg benar.",true);
-  return false;
- }
- return true;
 }
 function openAudio(item){
  const src=String(item.url||"");
@@ -207,26 +199,43 @@ function renderItems(data,append=false){
  const suffix=data.limited
   ?" "+String(data.note||"Hanya metadata terbatas dari sumber publik yang tersedia.").slice(0,200)
   :data.partial||data.hasMore?" Sebagian item sudah dimuat; sisanya bergantung pada akses API sumber.":"";
- setStatus(count+" item playlist berhasil ditampilkan."+suffix);
+ setStatus(append?seenItems.size+" item playlist ditampilkan · "+count+" item baru."+suffix:
+  count+" item playlist berhasil ditampilkan."+suffix);
  next.hidden=!(data.hasMore&&data.platform==="youtube");
  next.disabled=false;
 }
 async function resolvePlaylist(url,page=1,pageToken=""){
- if(!getAllowed(url))return;
+ const target=sourceOf(url);
+ if(!target){setStatus("Gunakan tautan playlist YouTube atau Spotify yang valid.",true);return;}
  const append=page>1;
- if(!append)reset();else controller?.abort();
- const id=++requestId;setStatus("Membaca metadata playlist dari sumber…");
+ if(!append){
+  reset();
+  // A recognized playlist link selects its own provider, just like a media link.
+  if(selectedPlatform()!==target)window.aryanzzAutoSelectPlatform?.(target);
+ }else{
+  if(next.disabled)return;
+  next.disabled=true;controller?.abort();
+ }
+ const id=++requestId;setStatus(append?"Memuat item berikutnya…":"Membaca metadata playlist dari sumber…");
  try{
   const params=new URLSearchParams({url,page:String(page)});if(pageToken)params.set("pageToken",pageToken);
   const response=await api("/api/playlist/resolve?"+params);
   if(id!==requestId||!modeOn)return;
-  current=response;renderItems(response,append);
- }catch(error){if(id===requestId&&modeOn)showMetadataFallback(url,error);}
+  renderItems(response,append);
+ }catch(error){
+  if(id!==requestId||!modeOn)return;
+  if(!append){showMetadataFallback(url,error);return;}
+  // Keep the previous page, player, and continuation token available for retry.
+  next.hidden=false;next.disabled=false;
+  setStatus("Item berikutnya gagal dimuat. "+seenItems.size+" item sebelumnya tetap tampil. Tekan Muat lagu berikutnya untuk mencoba lagi.",true);
+ }
 }
 async function findPlaylists(term){
- reset();const id=++requestId;setStatus("Mencari playlist publik yang sesuai judul…");
+ reset();const id=++requestId;
+ const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
+ const provider=chosen==="spotify"?"Spotify":"YouTube";
+ setStatus("Mencari playlist "+provider+" yang sesuai judul…");
  try{
-  const chosen=selectedPlatform()==="spotify"?"spotify":"youtube";
   let response,usedFallback=false;
   try{
    response=await api("/api/playlist/search?query="+encodeURIComponent(term)+"&platform="+chosen);
@@ -254,14 +263,16 @@ async function findPlaylists(term){
   }
   if(id!==requestId||!modeOn)return;
   searchResults.replaceChildren();
-  for(const item of response.items||[]){
+  const matches=(Array.isArray(response.items)?response.items:[]).filter(item=>sourceOf(item?.url)===chosen);
+  for(const item of matches){
    const card=element("article","ary-playlist-result");
    card.append(element("b","",item.title||"Playlist"));
    const open=element("button","primary","Lihat semua item");open.type="button";
    open.addEventListener("click",()=>{query.value=item.url;resolvePlaylist(item.url)});
    card.append(open);searchResults.append(card);
   }
-  setStatus((response.items||[]).length+" playlist dari judul berhasil ditemukan."+(usedFallback?" · memakai sumber cadangan YouTube.":""));
+  setStatus(matches.length?matches.length+" playlist "+provider+" ditemukan."+(usedFallback?" · memakai sumber cadangan YouTube.":""):
+   "Belum ada playlist "+provider+" yang cocok. Coba judul lain atau tempel tautannya.");
  }catch(error){
   if(id!==requestId||!modeOn)return;
   setStatus("Pencarian otomatis belum tersedia dari penyedia saat ini. Kamu tetap bisa menemukan playlist di sumber resmi, kemudian tempel tautannya di sini.",true);
