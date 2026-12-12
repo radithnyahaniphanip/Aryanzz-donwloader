@@ -3116,6 +3116,35 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
   normalized.author=data.author?.nickname||data.author?.username||data.author?.unique_id||data.author||null;
   return normalized;
 }
+async function confirmTikTokProviderMp4(info,requestUrl,serve=socialMediaFile){
+  const candidates=(Array.isArray(info?.formats)?info.formats:[]).filter(i=>i?.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
+  const checked=await Promise.all(candidates.map(async item=>{
+    try{
+      const probe=new URL(item.downloadUrl);
+      if(probe.origin!==new URL(requestUrl).origin||probe.pathname!=="/api/social-file")return null;
+      probe.searchParams.set("probe","1");
+      probe.searchParams.delete("preview");
+      const response=await serve(new Request(probe.href));
+      const proof=await response.json();
+      return response.ok&&proof.valid===true&&proof.signature==="valid"&&proof.mimeType==="video/mp4"
+        ?{...item,verified:true,mimeType:proof.mimeType,bytes:Number(proof.bytes)||item.bytes||null}:null;
+    }catch{return null;}
+  }));
+  return checked.filter(Boolean);
+}
+async function preferVerifiedTikTokProvider(infos,requestUrl,serve=socialMediaFile){
+  // One result per existing provider; at most two files each.
+  const chosen=[];
+  const seen=new Set();
+  for(const item of infos){
+    if(seen.has(item.name)||!item.info?.formats?.some(f=>f?.mode==="video"&&f.ext==="mp4"&&f.downloadUrl))continue;
+    seen.add(item.name);chosen.push(item.info);
+    if(chosen.length===4)break;
+  }
+  const checked=await Promise.all(chosen.map(async info=>({info,formats:await confirmTikTokProviderMp4(info,requestUrl,serve)})));
+  const match=checked.find(x=>x.formats.length);
+  return match?{...match.info,formats:[...match.formats,...match.info.formats.filter(i=>i?.mode==="audio")]}:null;
+}
 async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options={}){
   const fast=options.fast===true;
   const providerTimeout=fast?Math.max(1200,Math.min(5000,Number(options.timeoutMs)||4800)):9000;
@@ -3154,19 +3183,7 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
       const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
       if(!normalized?.formats?.some(item=>item?.mode==="video"&&item?.downloadUrl))throw new Error(task.name+" tidak memberikan stream video.");
       if(options.verifiedAlternates){
-        const candidates=normalized.formats.filter(i=>i.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
-        const checked=await Promise.all(candidates.map(async item=>{
-          try{
-            const probe=new URL(item.downloadUrl);
-            if(probe.origin!==new URL(requestUrl).origin||probe.pathname!=="/api/social-file")return null;
-            probe.searchParams.set("probe","1");
-            const response=await socialMediaFile(new Request(probe.href));
-            const proof=await response.json();
-            return response.ok&&proof.valid===true&&proof.signature==="valid"&&proof.mimeType==="video/mp4"
-              ?{...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext}:null;
-          }catch{return null;}
-        }));
-        normalized.formats=checked.filter(Boolean);
+        normalized.formats=await confirmTikTokProviderMp4(normalized,requestUrl);
         if(!normalized.formats.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
       }
       return normalized;
@@ -3177,13 +3194,15 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
     try{return await Promise.any(attempts)}
     catch{throw new Error("Quick fallback: "+errors.slice(0,6).join("; ").slice(0,480)||"Semua provider TikTok alternatif tidak merespons.");}
   }
-  const results=await Promise.allSettled(tasks.map(task=>task.run()));
+  const results=await Promise.allSettled(tasks.map(task=>task.run())),infos=[];
   for(let i=0;i<results.length;i++){
     const result=results[i],task=tasks[i];
     if(result.status!=="fulfilled"){errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(result.reason?.message||result.reason).slice(0,95));continue;}
-    try{return normalizeTikTokFallbackPayload(result.value,task.targetUrl,requestUrl,task.name)}
+    try{infos.push({name:task.name,info:normalizeTikTokFallbackPayload(result.value,task.targetUrl,requestUrl,task.name)});}
     catch(error){errors.push(task.name+": "+String(error?.message||error).slice(0,95));}
   }
+  const verified=await preferVerifiedTikTokProvider(infos,requestUrl);
+  if(verified)return verified;
   const nativeErrors=[];
   const nativeResults=await Promise.allSettled(targets.slice(0,2).map(targetUrl=>tikTokNativePageFallback(targetUrl,requestUrl,8000)));
   for(let index=0;index<nativeResults.length;index++){
