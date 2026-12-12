@@ -97,6 +97,25 @@ jobs:
           assert.ok(src.includes('line.timeMs-veloraLyricsOffsetMs()'));
           assert.ok(src.includes('lineView.setShadowLayer(dp(6),0,0,accentColor)'));
           assert.ok(src.includes('!veloraPreference("velora_lyrics_motion",true)'));
+          const alarm=fs.readFileSync(root+'java/app/aryanzz/music/VeloraMusicAlarm.java','utf8');
+          const alarmReceiver=fs.readFileSync(root+'java/app/aryanzz/music/VeloraMusicAlarmReceiver.java','utf8');
+          const catalog=fs.readFileSync(root+'java/app/aryanzz/music/VeloraAutoEqCatalog.java','utf8');
+          const island=fs.readFileSync(root+'java/app/aryanzz/music/VeloraSystemIsland.java','utf8');
+          const car=fs.readFileSync(root+'java/app/aryanzz/music/VeloraAutoLibrary.java','utf8');
+          assert.ok(alarm.includes('setAlarmClock(new AlarmManager.AlarmClockInfo'));
+          assert.ok(alarm.includes('manager.canScheduleExactAlarms()'));
+          assert.ok(alarmReceiver.includes('if(VeloraMusicWidget.pinEnabled(app))return'));
+          assert.ok(alarmReceiver.includes('c.setMediaItems(items,0,0L);c.prepare();c.play()'));
+          assert.ok(catalog.includes('https://api.github.com/repos/jaakkopasanen/AutoEq'));
+          assert.ok(src.includes('showVeloraAutoEqCatalog(imported->'));
+          assert.ok(car.includes('controller.isTrusted()'));
+          assert.ok(car.includes('!VeloraMusicWidget.pinEnabled(context)'));
+          assert.ok(service.includes('extends MediaLibraryService'));
+          assert.ok(island.includes('Settings.canDrawOverlays(context)'));
+          assert.ok(island.includes('VeloraApplication.isVisible()'));
+          assert.ok(island.includes('!key.isKeyguardLocked()'));
+          assert.ok(island.includes('WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY'));
+          assert.ok(service.includes('systemIsland.hide();systemIsland=null;'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
