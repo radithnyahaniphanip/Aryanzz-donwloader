@@ -533,3 +533,10 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
   font-size:.6875rem;border-radius:7px;box-sizing:border-box}
  #aiStudio .ary-ai-credit-pill strong{overflow:visible;text-overflow:clip}
 }
+
+
+/* Transparent, compact trace for real read-only agent work. */
+#aiStudio .ary-ai-agent-status{margin:9px 0 0;padding:8px 10px;border:1px solid rgba(139,164,204,.24);border-radius:10px;background:rgba(35,52,79,.24);color:#b8c8e1;font-size:11px;line-height:1.5}
+#aiStudio .ary-ai-agent-status>summary{cursor:pointer;font-weight:700;color:#cbdaf0}
+#aiStudio .ary-ai-agent-status>ol{margin:7px 0 0;padding-left:20px}
+#aiStudio .ary-ai-agent-status li{margin:3px 0}
