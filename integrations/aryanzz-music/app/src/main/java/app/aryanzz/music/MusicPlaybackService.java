@@ -133,6 +133,36 @@ public final class MusicPlaybackService extends MediaSessionService {
             }
         }
     };
+    private static MusicPlaybackService liveWidgetService;
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener widgetPrefs =
+            (prefs, key) -> {
+                if ("app_pin_hash".equals(key)) VeloraMusicWidget.refresh(this);
+            };
+    private final Player.Listener widgetListener = new Player.Listener() {
+        @Override public void onEvents(Player player, Player.Events events) {
+            VeloraMusicWidget.refresh(MusicPlaybackService.this);
+        }
+    };
+    static Player widgetPlayer() {
+        return liveWidgetService == null ? null : liveWidgetService.player;
+    }
+    static void handleWidgetAction(String action) {
+        MusicPlaybackService service = liveWidgetService;
+        if (service == null || VeloraMusicWidget.pinEnabled(service)) return;
+        Player p = service.player;
+        if (p == null || p.getCurrentMediaItem() == null) return;
+        if (VeloraMusicWidget.PREVIOUS.equals(action) && p.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+            p.seekToPrevious();
+        else if (VeloraMusicWidget.NEXT.equals(action) && p.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+            p.seekToNext();
+        else if (VeloraMusicWidget.TOGGLE.equals(action) && p.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) {
+            if (p.getPlayWhenReady() && p.getPlaybackState() != Player.STATE_ENDED) p.pause();
+            else {
+                if (p.getPlaybackState() == Player.STATE_ENDED) p.seekToDefaultPosition();
+                p.play();
+            }
+        }
+    }
     private ExoPlayer player;
     private VeloraDspProcessor veloraDsp;
     private String statsMediaId = "";
@@ -249,6 +279,12 @@ public final class MusicPlaybackService extends MediaSessionService {
             session.setBitmapLoader(new VeloraMediaCardArtwork(this));
         }
         mediaSession = session.build();
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            liveWidgetService = this;
+            player.addListener(widgetListener);
+            getSharedPreferences(PREFS, MODE_PRIVATE).registerOnSharedPreferenceChangeListener(widgetPrefs);
+            VeloraMusicWidget.refresh(this);
+        }
     }
 
     @Override
@@ -409,6 +445,12 @@ public final class MusicPlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            if (liveWidgetService == this) liveWidgetService = null;
+            if (player != null) player.removeListener(widgetListener);
+            getSharedPreferences(PREFS, MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(widgetPrefs);
+            VeloraMusicWidget.refresh(this);
+        }
         cancelSleepTimer();
         flushStatsTime();
         statsHandler.removeCallbacksAndMessages(null);
