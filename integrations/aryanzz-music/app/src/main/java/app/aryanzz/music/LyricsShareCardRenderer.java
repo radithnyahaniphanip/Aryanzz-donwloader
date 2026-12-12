@@ -30,6 +30,11 @@ public final class LyricsShareCardRenderer {
     public static File render(Context context, String title, String artist,
                               List<String> lyrics, String source,
                               int userAccent, int theme) throws IOException {
+        return render(context,title,artist,lyrics,source,userAccent,theme,false);
+    }
+
+    public static File render(Context context,String title,String artist,List<String> lyrics,String source,int userAccent,int theme,boolean story) throws IOException {
+        final int height=story?1920:HEIGHT;
         int background;
         int surface;
         int foreground;
@@ -55,8 +60,9 @@ public final class LyricsShareCardRenderer {
             accent = userAccent == Color.TRANSPARENT ? Color.rgb(218, 137, 74) : userAccent;
         }
 
-        Bitmap bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = Bitmap.createBitmap(WIDTH, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
+        if(story){canvas.drawColor(background);canvas.translate(0,(height-HEIGHT)/2f);}
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         paint.setShader(new LinearGradient(0, 0, WIDTH, HEIGHT,
                 background, surface, Shader.TileMode.CLAMP));
@@ -81,7 +87,7 @@ public final class LyricsShareCardRenderer {
         paint.setTextSize(24);
         paint.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         paint.setLetterSpacing(0.18f);
-        canvas.drawText("ARYANZZ MUSIC  /  LYRICS", 108, 150, paint);
+        canvas.drawText(BuildConfig.VELORA_STANDALONE ? "VELORA  /  LYRICS" : "ARYANZZ MUSIC  /  LYRICS", 108, 150, paint);
 
         paint.setColor(foreground);
         paint.setTextSize(62);
@@ -111,7 +117,7 @@ public final class LyricsShareCardRenderer {
                 if (line.isEmpty()) continue;
                 y = drawWrapped(canvas, line, paint, 108, y, 820, 50, 2) + 14;
                 renderedLines++;
-                if (renderedLines >= 11 || y > 1110) break;
+                if (renderedLines >= (story?4:11) || y > 1110) break;
             }
         }
         if (renderedLines == 0) {
