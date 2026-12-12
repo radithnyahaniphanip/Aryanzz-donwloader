@@ -216,6 +216,7 @@ public final class MainActivity extends ComponentActivity {
     private TextView headerTitle;
     private ScrollView scroll;
     private TextView miniTitle, miniArtist, miniPlay, veloraMiniLyrics;
+    private int veloraMiniAppearanceKey = Integer.MIN_VALUE;
     private ImageView miniArtView;
     private String miniArtworkKey = "";
     private String page = "home";
@@ -620,6 +621,7 @@ public final class MainActivity extends ComponentActivity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         miniPlayer = row();
+        veloraMiniAppearanceKey = Integer.MIN_VALUE;
         miniPlayer.setGravity(Gravity.CENTER_VERTICAL);
         miniPlayer.setPadding(dp(11), dp(9), dp(10), dp(9));
         miniPlayer.setBackground(glassCard(
@@ -4090,9 +4092,13 @@ public final class MainActivity extends ComponentActivity {
         int alpha=opacity*255/100;
         int color=style==1?Color.BLACK:PANEL;
         int fill=(color&0x00ffffff)|(alpha<<24);
-        // Background opacity does not reduce control/text readability.
-        miniPlayer.setBackground(outlined(fill,LINE,style==2?32:style==1?8:20));
-        miniPlayer.setPadding(dp(9),dp(compact?2:5),dp(8),dp(compact?2:5));
+        // Avoid allocating a new drawable for every playback callback.
+        int appearanceKey=style*10000+opacity*10+(compact?1:0);
+        if(veloraMiniAppearanceKey!=appearanceKey){
+            veloraMiniAppearanceKey=appearanceKey;
+            miniPlayer.setBackground(outlined(fill,LINE,style==2?32:style==1?8:20));
+            miniPlayer.setPadding(dp(9),dp(compact?2:5),dp(8),dp(compact?2:5));
+        }
         if(miniArtView!=null)miniArtView.setVisibility(p.getBoolean("velora_mini_cover",true)?View.VISIBLE:View.GONE);
         if(veloraMiniLyrics!=null)veloraMiniLyrics.setVisibility(p.getBoolean("velora_mini_lyrics",true)?View.VISIBLE:View.GONE);
         if(miniWaveformView!=null)miniWaveformView.setVisibility(miniWaveformEnabled?View.VISIBLE:View.GONE);
@@ -8742,6 +8748,10 @@ public final class MainActivity extends ComponentActivity {
                 else endMs = word.startMs + 900L;
             }
             if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                if(!veloraMotionEnabled() || !veloraPreference("velora_lyrics_motion",true)){
+                    styled.setSpan(new ForegroundColorSpan(positionMs>=word.startMs?TEXT:MUTED),start,end,Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    cursor=end;continue;
+                }
                 // Animate only within the provider's actual word interval; completed words stay lit.
                 float progress = Math.max(0f, Math.min(1f,
                         (positionMs - word.startMs) / (float)Math.max(1L, endMs - word.startMs)));
@@ -8777,9 +8787,10 @@ public final class MainActivity extends ComponentActivity {
             line.setTextSize(enabled ? (selected ? Math.min(42, baseTextSize + 12)
                     : Math.max(18, baseTextSize - 2)) : baseTextSize);
             line.setMinHeight(dp(enabled && selected ? 104 : 58));
-            line.setPadding(dp(8), dp(enabled && selected ? 24 : 15),
-                    dp(8), dp(enabled && selected ? 24 : 15));
-            line.setAlpha(enabled ? (selected ? 1f : 0.42f) : (selected ? 1f : 0.28f));
+            int normalSpacing=BuildConfig.VELORA_LIRAVA_PREVIEW?Math.max(7,Math.min(20,getSharedPreferences(PREFS,MODE_PRIVATE).getInt("velora_lyrics_spacing",12))):15;
+            line.setPadding(dp(8), dp(enabled && selected ? 24 : normalSpacing),
+                    dp(8), dp(enabled && selected ? 24 : normalSpacing));
+            line.setAlpha(enabled ? (selected ? 1f : 0.42f) : (selected ? 1f : BuildConfig.VELORA_LIRAVA_PREVIEW?0.58f:0.28f));
 
             if (i < auxiliaryViews.size()) {
                 TextView auxiliary = auxiliaryViews.get(i);
