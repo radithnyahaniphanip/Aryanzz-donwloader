@@ -25,6 +25,7 @@ test("license gate accepts only explicit reusable CC and public-domain URLs", ()
   assert.equal(isReusableLicense("by-nd", "https://creativecommons.org/licenses/by-nd/4.0/"), false);
   assert.equal(isReusableLicense("by", "https://example.com/licenses/by/4.0/"), false);
   assert.equal(isReusableLicense("by", "http://creativecommons.org/licenses/by/4.0/"), false);
+  assert.equal(isReusableLicense("by", "https://creativecommons.org/licenses/by/5.0/"), false);
 });
 
 test("DJ classification uses track metadata, not the search seed", () => {
@@ -69,6 +70,6 @@ test("Audius public-stream metadata never asserts download permission", () => {
   }, "DJ remix");
   assert.ok(track);
   assert.equal(track.streamUrl, "");
-  assert.equal(track.license, "Public streaming only; download rights not asserted");
+  assert.equal(track.license, "Streaming publik Audius (bukan lisensi unduh)");
   assert.equal(track.isDj, 1);
 });
