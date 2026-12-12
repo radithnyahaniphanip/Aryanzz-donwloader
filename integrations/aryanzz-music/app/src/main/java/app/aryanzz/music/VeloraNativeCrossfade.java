@@ -34,12 +34,12 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
     private int nextIndex=-1, fromIndex=-1, seconds;
     private boolean mixing, handoff, ownSeek, closed;
     private float baseVolume=1f, lastVolume=1f;
-    private long fadeStart, fadeLength, handoffAt, seekPosition;
+    private long fadeStart, fadeLength, handoffAt, seekPosition, retryAfter;
     private final Runnable tick=new Runnable(){
         @Override public void run(){
             if(closed)return;
             try{step();}catch(RuntimeException unavailable){cancel(true);}
-            if(!closed)handler.postDelayed(this,50);
+            if(!closed)handler.postDelayed(this,secondary!=null?50L:500L);
         }
     };
     VeloraNativeCrossfade(Context context,ExoPlayer primary,SharedPreferences prefs,BooleanSupplier blocked){
@@ -107,7 +107,7 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
             if(remaining<=100L||fraction>=.99f)beginHandoff();
             return;
         }
-        if(!primary.isPlaying())return;
+        if(!primary.isPlaying()||SystemClock.elapsedRealtime()<retryAfter)return;
         int index=primary.getCurrentMediaItemIndex(), next=primary.getNextMediaItemIndex();
         if(next==C.INDEX_UNSET||next==index)return;
         MediaItem first=primary.getCurrentMediaItem(), second=primary.getMediaItemAt(next);
@@ -116,11 +116,12 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
         if(duration<configured*2000L+1000L||remaining<450L||remaining>configured*1000L+8000L)return;
         from=first;to=second;fromIndex=index;nextIndex=next;seconds=configured;
         secondaryDsp=new VeloraDspProcessor(context);
+        final VeloraDspProcessor decoderDsp=secondaryDsp;
         DefaultRenderersFactory renderers=new DefaultRenderersFactory(context){
             @Override protected AudioSink buildAudioSink(Context c,boolean floatOutput,boolean playbackParams){
                 return new DefaultAudioSink.Builder(c).setEnableFloatOutput(floatOutput)
                     .setEnableAudioTrackPlaybackParams(playbackParams)
-                    .setAudioProcessors(new AudioProcessor[]{secondaryDsp}).build();
+                    .setAudioProcessors(new AudioProcessor[]{decoderDsp}).build();
             }
         };
         secondary=new ExoPlayer.Builder(context,renderers)
@@ -154,6 +155,7 @@ final class VeloraNativeCrossfade implements Player.Listener, AutoCloseable {
     @Override public void onPlayerError(androidx.media3.common.PlaybackException error){cancel(true);}
     void cancel(boolean restore){
         if(secondary==null&&secondaryDsp==null)return;
+        retryAfter=SystemClock.elapsedRealtime()+2000L;
         boolean wasMixing=mixing||handoff;
         ExoPlayer old=secondary;secondary=null;mixing=false;handoff=false;from=null;to=null;fromIndex=-1;nextIndex=-1;
         if(old!=null){old.setVolume(0f);old.release();}
