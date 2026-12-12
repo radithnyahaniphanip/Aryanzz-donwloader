@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import {runShiroReadOnlyAgent} from "../src/ai-agent-adapters.js";
 import {searchCurrentWeb} from "../src/ai-enhancements.js";
+import {analysisCSVResult} from "../src/ai-data-analysis.js";
 
 const searchCalls=[],readCalls=[];
 const items=[
@@ -89,3 +90,44 @@ assert.equal(unavailable.lookup.reason,"WEB_UNAVAILABLE");
 assert.equal(unavailable.agent.status,"completed");
 assert.equal(unavailable.agent.outcome,"unavailable");
 console.log("PASS unavailable public search degrades safely without blocking ordinary chat");
+
+const csvFile={name:"sales.csv",content:"product,revenue\nA,100\nB,200\nC,300"};
+const csvOnly=await runShiroReadOnlyAgent({
+ env,message:"Analisis statistik dataset sales",
+ effort:{id:"medium"},prior:[],file:csvFile,fileAnalyzer:analysisCSVResult,
+ searchFn:searchCurrentWeb,readFn,pageBudget:0
+});
+assert.equal(csvOnly.agent.kind,"csv_analysis");
+assert.equal(csvOnly.agent.outcome,"csv_analyzed");
+assert.equal(csvOnly.agent.steps.length,1);
+assert.equal(csvOnly.agent.steps[0].tool,"data.inspect_csv");
+assert.equal(csvOnly.agent.steps[0].risk,"read");
+assert.equal(csvOnly.dataAnalysis.ok,true);
+assert.equal(csvOnly.dataAnalysis.rowCount,3);
+assert.equal(csvOnly.dataAnalysis.columns.find(column=>column.name==="revenue").mean,200);
+assert.ok(!JSON.stringify(csvOnly.agent.events).includes("product"),
+ "CSV contents must not leak into agent progress events.");
+console.log("PASS deterministic CSV analysis runs as a read-only Agent Core tool without uploading file contents to the task trace");
+
+const combined=await runShiroReadOnlyAgent({
+ env,message:"Analisis statistik dataset ini dan cari berita terbaru tentang industrinya",
+ effort:{id:"medium"},prior:[],file:csvFile,fileAnalyzer:analysisCSVResult,
+ searchFn:searchCurrentWeb,readFn,pageBudget:0
+});
+assert.equal(combined.agent.kind,"research_and_csv");
+assert.deepEqual(combined.agent.steps.map(step=>step.tool),["data.inspect_csv","web.research"]);
+assert.equal(combined.dataAnalysis.ok,true);
+assert.equal(combined.lookup.searched,true);
+console.log("PASS multi-step CSV and public research plans run in the server-defined order");
+
+const invalidCsv=await runShiroReadOnlyAgent({
+ env,message:"Analisis statistik dataset invalid",
+ effort:{id:"medium"},prior:[],
+ file:{name:"invalid.csv",content:'name,value\n"unterminated,10'},
+ fileAnalyzer:analysisCSVResult,searchFn:searchCurrentWeb,readFn,pageBudget:0
+});
+assert.equal(invalidCsv.agent.status,"completed");
+assert.equal(invalidCsv.agent.outcome,"csv_invalid");
+assert.equal(invalidCsv.dataAnalysis.ok,false);
+console.log("PASS invalid CSV is reported honestly without failing the surrounding chat task");
+
