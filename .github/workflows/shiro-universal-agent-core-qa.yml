@@ -8,6 +8,7 @@ on:
       - 'src/ai-studio.js'
       - 'public/ai-studio.js'
       - 'public/ai-studio.css'
+      - 'migrations/0018_shiro_agent_tasks.sql'
       - 'tests/ai-agent-core-smoke.mjs'
       - 'tests/ai-agent-chat-integration-smoke.mjs'
       - 'tests/ai-studio-smoke.mjs'
