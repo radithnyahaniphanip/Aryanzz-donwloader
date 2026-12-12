@@ -1227,6 +1227,7 @@ public final class MainActivity extends ComponentActivity {
 
         }
 
+        if (!BuildConfig.VELORA_LIRAVA_PREVIEW) {
         LinearLayout personalActions = row();
         TextView addMp3 = pill("＋ Tambah musik", PANEL, accentColor);
         TextView addUrl = pill("URL stream", PANEL, TEXT);
@@ -1240,6 +1241,7 @@ public final class MainActivity extends ComponentActivity {
         pageView.addView(personalActions, actionsParams);
         addMp3.setOnClickListener(v -> openAudioPicker());
         addUrl.setOnClickListener(v -> showAddStreamDialog());
+        }
 
         return pageView;
     }
@@ -8370,9 +8372,23 @@ public final class MainActivity extends ComponentActivity {
                 else if (line.endTimeMs > word.startMs) endMs = line.endTimeMs;
                 else endMs = word.startMs + 900L;
             }
-            int color = positionMs >= word.startMs && positionMs < endMs ? accentColor : TEXT;
-            styled.setSpan(new ForegroundColorSpan(color), start, end,
-                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                // Animate only within the provider's actual word interval; completed words stay lit.
+                float progress = Math.max(0f, Math.min(1f,
+                        (positionMs - word.startMs) / (float)Math.max(1L, endMs - word.startMs)));
+                int glyphs = line.text.codePointCount(start, end);
+                int offset = start;
+                for (int glyph = 0; glyph < glyphs; glyph++) {
+                    int nextOffset = offset + Character.charCount(line.text.codePointAt(offset));
+                    float fill = Math.max(0f, Math.min(1f, progress * glyphs - glyph));
+                    int color = androidx.core.graphics.ColorUtils.blendARGB(MUTED, TEXT, fill);
+                    styled.setSpan(new ForegroundColorSpan(color), offset, nextOffset, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    offset = nextOffset;
+                }
+            } else {
+                int color = positionMs >= word.startMs && positionMs < endMs ? accentColor : TEXT;
+                styled.setSpan(new ForegroundColorSpan(color), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
             cursor = end;
         }
         return styled;
@@ -8464,12 +8480,12 @@ public final class MainActivity extends ComponentActivity {
                                                       Map<String, List<String>> cache,
                                                       int[] activeMode, TextView action) {
         String[] labels = {
-                "Bahasa Indonesia", "English", "Bahasa Melayu", "日本語", "한국어",
+                "Bahasa Indonesia", "English", "Bahasa Melayu", "Basa Jawa", "Basa Sunda", "日本語", "한국어",
                 "中文（简体）", "中文（繁體）", "Español", "Français", "Deutsch",
                 "العربية", "हिन्दी", "Tiếng Việt", "ไทย"
         };
         String[] codes = {
-                "id", "en", "ms", "ja", "ko", "zh-cn", "zh-tw",
+                "id", "en", "ms", "jv", "su", "ja", "ko", "zh-cn", "zh-tw",
                 "es", "fr", "de", "ar", "hi", "vi", "th"
         };
         int selected = 0;
@@ -8484,7 +8500,7 @@ public final class MainActivity extends ComponentActivity {
                     List<String> cached = cache.get(lyricsTranslationLanguage);
                     if (cached != null) {
                         applyLyricsAuxiliary(auxiliaryViews, sourceLines, cached, activeMode, 1);
-                        action.setText("SEMBUNYIKAN TERJEMAHAN");
+                        action.setText(BuildConfig.VELORA_LIRAVA_PREVIEW ? "Terjemahan ✓" : "SEMBUNYIKAN TERJEMAHAN");
                         return;
                     }
                     action.setEnabled(false);
@@ -8498,13 +8514,13 @@ public final class MainActivity extends ComponentActivity {
                                 cache.put(language, translated);
                                 applyLyricsAuxiliary(auxiliaryViews, sourceLines, translated, activeMode, 1);
                                 action.setEnabled(true);
-                                action.setText("SEMBUNYIKAN TERJEMAHAN");
+                                action.setText(BuildConfig.VELORA_LIRAVA_PREVIEW ? "Terjemahan ✓" : "SEMBUNYIKAN TERJEMAHAN");
                             });
                         } catch (Exception error) {
                             runOnUiThread(() -> {
                                 if (!parent.isShowing()) return;
                                 action.setEnabled(true);
-                                action.setText("TERJEMAHKAN");
+                                action.setText(BuildConfig.VELORA_LIRAVA_PREVIEW ? "Terjemahan" : "TERJEMAHKAN");
                                 toast("Terjemahan gagal: " + error.getMessage());
                             });
                         }
@@ -8700,7 +8716,7 @@ public final class MainActivity extends ComponentActivity {
         back.setGravity(Gravity.CENTER);
         back.setContentDescription("Tutup lirik");
         header.addView(back, new LinearLayout.LayoutParams(dp(42), dp(46)));
-        TextView heading = serifText(BuildConfig.VELORA_STANDALONE ? "Lirik · Velora" : "Lirik", 25, TEXT, false);
+        TextView heading = serifText(BuildConfig.VELORA_LIRAVA_PREVIEW ? "Lirik" : BuildConfig.VELORA_STANDALONE ? "Lirik · Velora" : "Lirik", BuildConfig.VELORA_LIRAVA_PREVIEW ? 20 : 25, TEXT, false);
         header.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
         TextView sourceInfo = text("⋯", 24, MUTED, false);
         sourceInfo.setGravity(Gravity.CENTER);
@@ -8718,8 +8734,8 @@ public final class MainActivity extends ComponentActivity {
         trackTitle.setMaxLines(2);
         trackTitle.setGravity(Gravity.CENTER);
         trackTitle.setPadding(0, dp(3), 0, 0);
-        screen.addView(trackTitle);
-        if (!lyricsArtist.isEmpty()) {
+        if (!BuildConfig.VELORA_LIRAVA_PREVIEW) screen.addView(trackTitle);
+        if (!BuildConfig.VELORA_LIRAVA_PREVIEW && !lyricsArtist.isEmpty()) {
             TextView artist = text(lyricsArtist, 12, MUTED, false);
             artist.setGravity(Gravity.CENTER);
             artist.setPadding(0, 0, 0, dp(8));
@@ -8738,12 +8754,21 @@ public final class MainActivity extends ComponentActivity {
             TextView timingMode = text(modeLabel, 12, accentColor, true);
             timingMode.setGravity(Gravity.CENTER);
             timingMode.setPadding(0, 0, 0, dp(8));
-            screen.addView(timingMode);
+            if (!BuildConfig.VELORA_LIRAVA_PREVIEW || !hasTimedProviderLines) {
+                if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                    timingMode.setText("Tanpa sinkron");
+                    timingMode.setTextColor(MUTED);
+                    timingMode.setTextSize(11);
+                    timingMode.setPadding(0, 0, 0, dp(3));
+                    timingMode.setGravity(Gravity.START);
+                }
+                screen.addView(timingMode);
+            }
         }
 
         LinearLayout transformActions = row();
         transformActions.setGravity(Gravity.CENTER);
-        TextView translateAction = pill("TERJEMAHKAN", PANEL_ALT, TEXT);
+        TextView translateAction = pill(BuildConfig.VELORA_LIRAVA_PREVIEW ? "Terjemahan" : "TERJEMAHKAN", PANEL_ALT, TEXT);
         TextView romanizeAction = pill("ROMANISASI", PANEL_ALT, TEXT);
         TextView karaokeAction = pill("KARAOKE", PANEL_ALT, TEXT);
         if ((manualTimeline != null && timedLines.isEmpty()) || LyricsSource.isReferencePlainLyrics(result)) karaokeAction.setEnabled(false);
@@ -8757,8 +8782,8 @@ public final class MainActivity extends ComponentActivity {
 
         LinearLayout lyricColumn = column();
         lyricColumn.setGravity(Gravity.CENTER_HORIZONTAL);
-        lyricColumn.setPadding(0, dp(90), 0, dp(90));
-        if (!result.note.isEmpty()) {
+        lyricColumn.setPadding(0, dp(BuildConfig.VELORA_LIRAVA_PREVIEW ? 14 : 90), 0, dp(BuildConfig.VELORA_LIRAVA_PREVIEW ? 28 : 90));
+        if (!BuildConfig.VELORA_LIRAVA_PREVIEW && !result.note.isEmpty()) {
             String noteText = result.note;
             if (aiSnippet) noteText += " AI akan menambahkan waktu pada baris berikutnya saat lagu berjalan.";
             TextView note = text(noteText, 10, MUTED, false);
@@ -8777,15 +8802,15 @@ public final class MainActivity extends ComponentActivity {
             for (String rawLine : plainLines) {
                 String line = rawLine.trim();
                 if (line.isEmpty()) continue;
-                TextView lyric = serifText(line, lyricsTextSize, MUTED, false);
-                lyric.setGravity(Gravity.CENTER);
-                lyric.setPadding(dp(8), dp(16), dp(8), dp(16));
+                TextView lyric = serifText(line, BuildConfig.VELORA_LIRAVA_PREVIEW ? Math.min(lyricsTextSize, 27) : lyricsTextSize, BuildConfig.VELORA_LIRAVA_PREVIEW ? TEXT : MUTED, false);
+                lyric.setGravity(BuildConfig.VELORA_LIRAVA_PREVIEW ? Gravity.START : Gravity.CENTER);
+                lyric.setPadding(dp(8), dp(12), dp(8), dp(12));
                 lyricColumn.addView(lyric, new LinearLayout.LayoutParams(-1, -2));
                 lyricViews.add(lyric);
                 sourceLyricLines.add(line);
                 TextView auxiliary = text("", 12, accentColor, false);
-                auxiliary.setGravity(Gravity.CENTER);
-                auxiliary.setPadding(dp(12), 0, dp(12), dp(12));
+                auxiliary.setGravity(BuildConfig.VELORA_LIRAVA_PREVIEW ? Gravity.START : Gravity.CENTER);
+                auxiliary.setPadding(dp(8), 0, dp(8), dp(12));
                 auxiliary.setVisibility(View.GONE);
                 lyricColumn.addView(auxiliary, new LinearLayout.LayoutParams(-1, -2));
                 auxiliaryLyricViews.add(auxiliary);
@@ -8798,16 +8823,16 @@ public final class MainActivity extends ComponentActivity {
         } else {
             for (LyricsSource.TimedLine line : timedLines) {
                 TextView lyric = serifText(line.text, lyricsTextSize, MUTED, false);
-                lyric.setGravity(Gravity.CENTER);
-                lyric.setPadding(dp(8), dp(15), dp(8), dp(15));
-                lyric.setAlpha(0.32f);
+                lyric.setGravity(BuildConfig.VELORA_LIRAVA_PREVIEW ? Gravity.START : Gravity.CENTER);
+                lyric.setPadding(dp(8), dp(12), dp(8), dp(12));
+                lyric.setAlpha(BuildConfig.VELORA_LIRAVA_PREVIEW ? 0.58f : 0.32f);
                 lyric.setMinHeight(dp(58));
                 lyricColumn.addView(lyric, new LinearLayout.LayoutParams(-1, -2));
                 lyricViews.add(lyric);
                 sourceLyricLines.add(line.text);
                 TextView auxiliary = text("", 12, accentColor, false);
-                auxiliary.setGravity(Gravity.CENTER);
-                auxiliary.setPadding(dp(12), 0, dp(12), dp(12));
+                auxiliary.setGravity(BuildConfig.VELORA_LIRAVA_PREVIEW ? Gravity.START : Gravity.CENTER);
+                auxiliary.setPadding(dp(8), 0, dp(8), dp(12));
                 auxiliary.setVisibility(View.GONE);
                 lyricColumn.addView(auxiliary, new LinearLayout.LayoutParams(-1, -2));
                 auxiliaryLyricViews.add(auxiliary);
@@ -8827,6 +8852,12 @@ public final class MainActivity extends ComponentActivity {
         ScrollView scrollLyrics = new ScrollView(this);
         scrollLyrics.setFillViewport(true);
         scrollLyrics.setVerticalScrollBarEnabled(false);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !timedLines.isEmpty()) {
+            scrollLyrics.addOnLayoutChangeListener((v,left,top,right,bottom,oldLeft,oldTop,oldRight,oldBottom) -> {
+                int inset = Math.max(dp(14), (bottom-top)/3);
+                if (lyricColumn.getPaddingTop() != inset) lyricColumn.setPadding(0,inset,0,inset);
+            });
+        }
         scrollLyrics.setClipToPadding(false);
         scrollLyrics.addView(lyricColumn);
         screen.addView(scrollLyrics, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -8949,7 +8980,7 @@ public final class MainActivity extends ComponentActivity {
             if (activeTransform[0] == 1) {
                 applyLyricsAuxiliary(auxiliaryLyricViews, sourceLyricLines,
                         translatedLyricsCache.get(lyricsTranslationLanguage), activeTransform, 0);
-                translateAction.setText("TERJEMAHKAN");
+                translateAction.setText(BuildConfig.VELORA_LIRAVA_PREVIEW ? "Terjemahan" : "TERJEMAHKAN");
             } else {
                 showLyricsTranslationLanguageDialog(dialog, sourceLyricLines,
                         auxiliaryLyricViews, translatedLyricsCache, activeTransform, translateAction);
@@ -9005,6 +9036,8 @@ public final class MainActivity extends ComponentActivity {
                         durationText.setText(durationLabel);
                     }
                 }
+                String playLabel = controller != null && controller.isPlaying() ? "Ⅱ" : "▶";
+                if (!playLabel.contentEquals(play.getText())) play.setText(playLabel);
                 String elapsedLabel = formatDuration(position);
                 if (!BuildConfig.VELORA_STANDALONE || !elapsedLabel.contentEquals(elapsed.getText())) {
                     elapsed.setText(elapsedLabel);
@@ -9025,7 +9058,7 @@ public final class MainActivity extends ComponentActivity {
                 int currentWord = active >= 0 && active < timedLines.size() && lyricsWordHighlightEnabled
                         ? (manualCursor != null ? manualCursor.wordIndex
                         : findActiveLyricsWord(timedLines.get(active), position)) : -1;
-                boolean animateManual = manualTimeline == null || veloraMotionEnabled();
+                boolean animateManual = BuildConfig.VELORA_LIRAVA_PREVIEW ? veloraMotionEnabled() : manualTimeline == null || veloraMotionEnabled();
                 boolean lineChanged = active != activeLine[0];
                 boolean wordChanged = currentWord != activeWord[0];
                 if (lineChanged) {
@@ -9045,11 +9078,12 @@ public final class MainActivity extends ComponentActivity {
                                 selected ? Typeface.BOLD : Typeface.NORMAL));
                         lineView.setBackground(null);
                         lineView.animate().cancel();
-                        lineView.setAlpha(animateManual ? (selected ? 0.72f : 0.25f) : (selected ? 1f : 0.28f));
+                        float inactiveAlpha = BuildConfig.VELORA_LIRAVA_PREVIEW ? 0.58f : 0.28f;
+                        lineView.setAlpha(animateManual ? (selected ? 0.72f : inactiveAlpha) : (selected ? 1f : inactiveAlpha));
                         lineView.setScaleX(animateManual && selected ? 0.985f : 1f);
                         lineView.setScaleY(animateManual && selected ? 0.985f : 1f);
                         if (animateManual) lineView.animate()
-                                .alpha(selected ? 1f : 0.28f)
+                                .alpha(selected ? 1f : inactiveAlpha)
                                 .scaleX(1f).scaleY(1f)
                                 .setDuration(selected ? 240L : 170L)
                                 .setInterpolator(new DecelerateInterpolator())
@@ -9072,7 +9106,7 @@ public final class MainActivity extends ComponentActivity {
                 } else if (wordChanged && active >= 0 && manualCursor != null
                         && active < manualTimeline.lines.size()) {
                     lyricViews.get(active).setText(veloraManualLyricWord(manualTimeline.lines.get(active), currentWord));
-                } else if (wordChanged && active >= 0 && active < timedLines.size()
+                } else if ((wordChanged || BuildConfig.VELORA_LIRAVA_PREVIEW && animateManual && controller != null && controller.isPlaying()) && active >= 0 && active < timedLines.size()
                         && lyricsWordHighlightEnabled && !timedLines.get(active).words.isEmpty()) {
                     lyricViews.get(active).setText(buildWordHighlightedLine(timedLines.get(active), position));
                 }
@@ -9119,7 +9153,9 @@ public final class MainActivity extends ComponentActivity {
                         nextAiAnalysisAt[0] = position + 1000L;
                     }
                 }
-                long waitMs = 250L;
+                long waitMs = BuildConfig.VELORA_LIRAVA_PREVIEW && animateManual && controller != null && controller.isPlaying()
+                        && active >= 0 && active < timedLines.size() && lyricsWordHighlightEnabled
+                        && !timedLines.get(active).words.isEmpty() ? 50L : 250L;
                 if (manualCursor != null && manualCursor.nextCueMs > position
                         && controller != null && controller.isPlaying()) {
                     float speed = controller.getPlaybackParameters().speed;
