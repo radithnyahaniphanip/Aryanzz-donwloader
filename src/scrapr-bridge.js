@@ -118,3 +118,37 @@ export async function scraprBridgeResolve(env, method, input, options = {}) {
   return scraprBridgeRequest(env,"/resolve",{method:"POST",timeoutMs:options.timeoutMs||30000,
     body:{method,input:url.href,format:options.format==="mp3"?"mp3":"mp4",quality:String(options.quality||"320").slice(0,3)}});
 }
+
+
+/**
+ * Trusted server-to-server AI video stitch bridge. Only fixed paths and UUID job
+ * IDs are accepted; no browser-supplied host or arbitrary URL reaches fetch().
+ */
+export async function scraprBridgeVideoStitch(env, {
+  method="GET", jobId="", body=null, file=false, timeoutMs=12000, fetcher=fetch
+}={}) {
+  const origin=scraprBridgeOrigin(env);
+  if(!origin)return {ok:false,status:503,data:{ok:false,error:"Scrapr Bridge URL belum dikonfigurasi."}};
+  const token=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim();
+  if(token.length<24)return {ok:false,status:503,data:{ok:false,error:"Token Scrapr Bridge belum dikonfigurasi di Cloudflare Worker."}};
+  let path="";
+  if(method==="POST"&&!file&&!jobId)path="/ai/video/stitch";
+  else if(method==="GET"&&/^[a-f0-9-]{36}$/i.test(String(jobId||"")))
+    path="/ai/video/stitch/"+jobId+(file?"/file":"");
+  else return {ok:false,status:400,data:{ok:false,error:"Permintaan penggabungan video tidak valid."}};
+  try{
+    const response=await fetcher(origin+path,{
+      method,headers:{authorization:"Bearer "+token,accept:file?"video/mp4":"application/json",
+        ...(method==="POST"?{"content-type":"application/json"}:{})},
+      ...(method==="POST"?{body:JSON.stringify(body||{})}:{}),
+      cache:"no-store",redirect:"manual",
+      signal:AbortSignal.timeout(Math.max(1000,Math.min(file?240000:35000,Number(timeoutMs)||12000)))
+    });
+    if(file)return {ok:response.ok,status:response.status,response};
+    const data=await response.json().catch(()=>({}));
+    return {ok:response.ok&&data?.ok!==false,status:response.status,data};
+  }catch(error){
+    return {ok:false,status:502,data:{ok:false,error:error?.name==="TimeoutError"?
+      "Penggabung video melewati batas waktu jaringan.": "Scrapr Bridge penggabung video tidak dapat dijangkau."}};
+  }
+}
