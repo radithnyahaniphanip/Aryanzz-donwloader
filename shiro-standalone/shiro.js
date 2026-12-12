@@ -484,7 +484,7 @@ $("#compose").addEventListener("submit",e=>{
  const claude=text.match(/^(?:pakai|gunakan) claude(?:\s*:\s*([\s\S]*))?$/i);
  if(claude){startClaude(text,claude[1]?.trim());return;}
  if(!attachedCount()&&!convo.some(turn=>turn.view===mode)){
-  const obby=localShiroObby(text);
+  const obby=localShiroRobloxGame(text)||localShiroObby(text);
   if(obby){line("user",text);prompt.value="";const reply=line("assistant",obby);appendReplyActions(reply,text,obby,true);saveTurn(mode,text,obby,[]);convo.push({role:"user",content:text,view:mode},{role:"assistant",content:obby.slice(0,1600),view:mode});return;}
  }
  const research=attachedCount()?null:researchRequest(text);

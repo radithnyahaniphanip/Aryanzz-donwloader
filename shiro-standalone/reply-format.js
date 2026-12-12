@@ -35,7 +35,8 @@ function sourceName(input){
 }
 function makeSource(lang,code,suggestion=""){
  lang=lang.toLowerCase();
- const requested=sourceName(suggestion);
+ const marker=lang==="luau"&&/^-- Simpan sebagai ([A-Za-z0-9_-]+\.luau)\./.exec(code)?.[1];
+ const requested=sourceName(suggestion||marker||"");
  const want=requested.split(".").at(-1)?.toLowerCase();
  const actual=Object.hasOwn(extFor,lang)?extFor[lang]:"";
  const family=[["js","mjs","cjs","jsx"],["ts","tsx"],["cpp","cxx","h","hpp","ino"],["c","h"],["json","uproject","uplugin","asmdef"],["xml","csproj"],["yaml","yml"]];

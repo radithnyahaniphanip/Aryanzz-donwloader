@@ -364,3 +364,13 @@ for(const message of ["Halo, apa kabar?","Tulis kode Python untuk kuis pecahan."
  assert.doesNotMatch(fakeModelCalls.at(-1)[1].messages[0].content,/Pendamping belajar Shiro/);
 }
 console.log("Study: exact fraction arithmetic, zero guards, school context, standard/code/strict-format turns separated.");
+
+for(const [prompt,name] of [["Buat map obby lava Roblox","MapObbyLava.luau"],["Buat game horror Roblox","MapHorror.luau"],["Buat game horror di Roblox","MapHorror.luau"]]){
+ const r=await req(new Request(base+"/api/chat",{method:"POST",headers:{Origin:base,"Content-Type":"application/json"},body:JSON.stringify({message:prompt})}),{});
+ const data=await r.json();
+ assert.equal(r.status,200);assert.equal(data.truncated,false);
+ assert.match(data.answer,/ServerScriptService/);
+ assert.doesNotMatch(data.answer,/rbxassetid|HttpService|loadstring/i);
+ assert.equal(sandbox.window.ShiroFormat.singleSource(prompt,data.answer).name,name);
+}
+console.log("New Roblox exports: fully local with distinct source filenames.");
