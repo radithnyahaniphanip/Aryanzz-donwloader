@@ -23,7 +23,7 @@ import java.util.List;
  */
 public final class AudiusSource {
     private static final String TAG = "Auralys";
-    private static final int MAX_RESPONSE_CHARS = 2_000_000;
+    private static final int MAX_RESPONSE_CHARS = 4_000_000;
     private static final int CONNECT_TIMEOUT_MS = 12_000;
     private static final int READ_TIMEOUT_MS = 18_000;
 
