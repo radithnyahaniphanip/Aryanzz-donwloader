@@ -50,10 +50,11 @@ test("catalog normalizer rejects non-reusable and unsafe media URLs", () => {
     streamUrl: "https://cdn.example.org/audio/1.mp3",
     licenseCode: "by", licenseUrl: "https://creativecommons.org/licenses/by/4.0/"
   };
-  const accepted = normalizeTrack(base, "open song");
+  const accepted = normalizeTrack(base, "DJ remix");
   assert.ok(accepted);
   assert.equal(accepted.isPlayable, 1);
   assert.equal(accepted.isDj, 0);
+  assert.equal(accepted.searchText.includes("dj remix"), false);
   assert.equal(accepted.downloadable, undefined);
   assert.equal(normalizeTrack({...base, licenseCode:"by-nc",
     licenseUrl:"https://creativecommons.org/licenses/by-nc/4.0/"}, "open song"), null);
