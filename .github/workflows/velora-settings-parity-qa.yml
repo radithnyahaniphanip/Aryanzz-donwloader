@@ -27,6 +27,8 @@ jobs:
         run: |
           node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
           node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
+      - name: Test release identity parser without signing secrets
+        run: node integrations/aryanzz-music/scripts/velora-release-identity.mjs --self-test
       - name: Verify settings navigation and privacy contracts
         run: |
           node --input-type=module <<'NODE'
@@ -43,6 +45,11 @@ jobs:
           assert.ok(src.includes('APP_BRAND + " terkunci"'));
           assert.ok(src.includes('tanpa menangkap PCM untuk AI Lyrics atau AudD'));
           assert.ok(src.includes('ACTION_APPLICATION_DETAILS_SETTINGS'));
+          assert.ok(src.includes('this::showPlaybackSpeedDialog'));
+          assert.ok(src.includes('this::showVolumeDialog'));
+          assert.ok(src.includes('showVeloraSleepTimerDuration(30, true)'));
+          assert.ok(src.includes('value < 1 || value > 1440'));
+          assert.ok(src.includes('startSleepTimer(value * 60000L, fade.isChecked() ? 30000L : 0L, false)'));
           console.log('Velora settings source checks passed');
           NODE
       - name: Test DSP and assemble preview
