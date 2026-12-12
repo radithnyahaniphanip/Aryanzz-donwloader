@@ -4,7 +4,13 @@ on:
     branches: [main]
     paths:
       - 'src/ai-agent-core.js'
+      - 'src/ai-agent-adapters.js'
+      - 'src/ai-studio.js'
+      - 'public/ai-studio.js'
+      - 'public/ai-studio.css'
       - 'tests/ai-agent-core-smoke.mjs'
+      - 'tests/ai-agent-chat-integration-smoke.mjs'
+      - 'tests/ai-studio-smoke.mjs'
       - 'docs/SHIRO-UNIVERSAL-AGENT-GITHUB-PLAN.md'
       - '.github/workflows/shiro-universal-agent-core-qa.yml'
 permissions:
@@ -20,7 +26,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate agent core syntax
-        run: node --check src/ai-agent-core.js
+      - name: Validate agent and chat integration syntax
+        run: |
+          node --check src/ai-agent-core.js
+          node --check src/ai-agent-adapters.js
+          node --check src/ai-studio.js
+          node --check public/ai-studio.js
       - name: Run agent core security and execution tests
         run: node tests/ai-agent-core-smoke.mjs
+      - name: Run chat research adapter integration tests
+        run: node tests/ai-agent-chat-integration-smoke.mjs
+      - name: Run existing AI Studio regression suite
+        run: node tests/ai-studio-smoke.mjs
