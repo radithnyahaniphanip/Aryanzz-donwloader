@@ -16,6 +16,8 @@ assert.match(action, /VeloraEmbeddedLyrics\.read\(input\)/);
 const lookup = section("private void startVeloraLyricsLookup", "private void lookupCatalogLyrics");
 assert.match(lookup, /showVeloraLyricsStatus\(veloraLyricsScreen, track, VeloraLyricsState\.LOADING\)[\s\S]*request\.task = veloraLyricsIo\.submit/);
 assert.match(lookup, /postDelayed\(request\.timeout, 24000L\)/);
+assert.match(lookup, /BuildConfig\.VELORA_LIRAVA_PREVIEW\) main\.postDelayed\(request\.timeout, 45000L\)/);
+assert.match(lookup, /LyricsSource\.findLiravaLyrics\(track, providers\)/);
 assert.match(lookup, /if \(request != veloraLyricsRequest\) return;[\s\S]*!isCurrentLyricsRecording\(request\.track\)/);
 assert.match(lookup, /request\.key\.equals\(veloraLyricsScreenKey\)/);
 assert.match(lookup, /!request\.key\.equals\(veloraLyricsKey\(request\.track, getVeloraLyricsProviders\(\)\)\)/);
