@@ -5757,6 +5757,15 @@ public final class MainActivity extends ComponentActivity {
                     }
                 });
             }
+            // One automatic continuation for sparse results; further pages stay user-triggered.
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW && completedSources[0] >= expectedSources
+                    && searchResults.size() + veloraOfficialResults.size() < 6 && searchVisible && !deferSearchRender
+                    && veloraCatalogContinuation.lastTakenPage() == 1
+                    && activeVeloraSearchInput != null
+                    && veloraCatalogContinuation.available(requestId, searchQuery,
+                        activeVeloraSearchInput.getText().toString(), searchScope)) {
+                loadVeloraCatalogContinuation(activeVeloraSearchInput.getText().toString());
+            }
             if (!BuildConfig.VELORA_STANDALONE && completedSources[0] >= expectedSources && searchResults.isEmpty()) {
                 toast("Belum ada audio yang dapat diakses dari sumber saat ini. Coba variasi judul, artis, atau genre lain.");
             }
