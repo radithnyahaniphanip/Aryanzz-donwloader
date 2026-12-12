@@ -326,7 +326,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                         .setAudioProcessors(veloraDsp == null ? new AudioProcessor[]{lyricsCapture}
-                                : new AudioProcessor[]{veloraDsp})
+                                : new AudioProcessor[]{lyricsCapture,veloraDsp})
                         .build();
             }
         };
@@ -347,7 +347,7 @@ public final class MusicPlaybackService extends MediaLibraryService {
         boolean skipSilenceEnabled = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean("skip_silence", false);
         player.setSkipSilenceEnabled(skipSilenceEnabled);
         player.addListener(statsListener);
-        if(BuildConfig.VELORA_LIRAVA_PREVIEW)nativeCrossfade=new VeloraNativeCrossfade(this,player,getSharedPreferences(PREFS,MODE_PRIVATE),()->timerStatus!=TIMER_OFF);
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW)nativeCrossfade=new VeloraNativeCrossfade(this,player,getSharedPreferences(PREFS,MODE_PRIVATE),()->timerStatus!=TIMER_OFF||MusicAudioCaptureProcessor.isCaptureSessionActive());
         audioSessionId = player.getAudioSessionId();
         MediaLibrarySession.Builder session = new MediaLibrarySession.Builder(this, player, new VeloraAutoLibrary(this));
         if (BuildConfig.VELORA_STANDALONE) {
