@@ -8199,34 +8199,105 @@ public final class MainActivity extends ComponentActivity {
                         toast("Tidak ada baris lirik untuk dibagikan.");
                         return;
                     }
-                    toast("Membuat kartu lirik…");
-                    io.execute(() -> {
-                        try {
-                            String artist = BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track) : track.artist;
-                            File card = LyricsShareCardRenderer.render(this, track.title, artist,
-                                    lines, result.source, accentColor, which%3, which>=3);
-                            Uri uri = androidx.core.content.FileProvider.getUriForFile(
-                                    this, getPackageName() + ".fileprovider", card);
-                            runOnUiThread(() -> {
-                                if (activityDestroyed) return;
-                                Intent shareIntent = new Intent(Intent.ACTION_SEND);
-                                shareIntent.setType("image/png");
-                                shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
-                                shareIntent.putExtra(Intent.EXTRA_TEXT, track.title + " — " + track.artist);
-                                shareIntent.setClipData(ClipData.newUri(
-                                        getContentResolver(), "Kartu lirik Auralys", uri));
-                                shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                                startActivity(Intent.createChooser(shareIntent, "Bagikan kartu lirik"));
-                            });
-                        } catch (Exception error) {
-                            runOnUiThread(() -> {
-                                if (!activityDestroyed) toast("Kartu lirik gagal dibuat: " + error.getMessage());
-                            });
-                        }
-                    });
+                    if (BuildConfig.VELORA_LIRAVA_PREVIEW && which >= 3) {
+                        showStoryLyricSelection(track, result, lines, which % 3);
+                    } else {
+                        renderLyricsShareCard(track, result, lines, which % 3, false);
+                    }
                 })
                 .setNegativeButton("Batal", null)
                 .show();
+    }
+
+    private void showStoryLyricSelection(MusicTrack track, LyricsSource.LyricsResult result,
+                                         List<String> lines, int theme) {
+        String[] labels = lines.toArray(new String[0]);
+        boolean[] selected = new boolean[labels.length];
+        selected[0] = true;
+        AlertDialog chooser = new AlertDialog.Builder(this)
+                .setTitle("Pilih 1–4 baris lirik")
+                .setMultiChoiceItems(labels, selected, (dialog, index, checked) -> {
+                    if (checked && !VeloraStorySelection.canAdd(selected, index)) {
+                        selected[index] = false;
+                        ((AlertDialog) dialog).getListView().setItemChecked(index, false);
+                        toast("Maksimal empat baris.");
+                    } else {
+                        selected[index] = checked;
+                    }
+                })
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Pratinjau", null)
+                .create();
+        chooser.setOnShowListener(dialog -> chooser.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener(v -> {
+                    List<String> chosen = VeloraStorySelection.collect(lines, selected);
+                    if (chosen.isEmpty()) {
+                        toast("Pilih minimal satu baris.");
+                        return;
+                    }
+                    chooser.dismiss();
+                    renderLyricsShareCard(track, result, chosen, theme, true);
+                }));
+        chooser.show();
+    }
+
+    private void renderLyricsShareCard(MusicTrack track, LyricsSource.LyricsResult result,
+                                       List<String> lines, int theme, boolean story) {
+        toast("Membuat kartu lirik…");
+        final int posterAccent = accentColor;
+        io.execute(() -> {
+            try {
+                String artist = BuildConfig.VELORA_STANDALONE ? veloraSearchArtist(track) : track.artist;
+                File card = LyricsShareCardRenderer.render(this, track.title, artist,
+                        lines, result.source, posterAccent, theme, story);
+                Uri uri = androidx.core.content.FileProvider.getUriForFile(
+                        this, getPackageName() + ".fileprovider", card);
+                Bitmap preview = null;
+                if (story) {
+                    BitmapFactory.Options options = new BitmapFactory.Options();
+                    options.inSampleSize = 2;
+                    preview = BitmapFactory.decodeFile(card.getAbsolutePath(), options);
+                    if (preview == null) throw new java.io.IOException("Pratinjau gambar gagal dibaca.");
+                }
+                final Bitmap image = preview;
+                runOnUiThread(() -> {
+                    if (activityDestroyed || isFinishing()) return;
+                    if (!story) {
+                        shareLyricsCard(track, uri);
+                        return;
+                    }
+                    ImageView view = new ImageView(this);
+                    view.setImageBitmap(image);
+                    view.setAdjustViewBounds(true);
+                    view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                    view.setMaxHeight((int) (getResources().getDisplayMetrics().heightPixels * .62f));
+                    view.setContentDescription("Pratinjau poster lirik 9:16");
+                    new AlertDialog.Builder(this).setTitle("Story Poster · 9:16")
+                            .setView(view)
+                            .setNegativeButton("Tutup", null)
+                            .setPositiveButton("Bagikan", (dialog, which) -> shareLyricsCard(track, uri))
+                            .show();
+                });
+            } catch (Exception error) {
+                runOnUiThread(() -> {
+                    if (!activityDestroyed) toast("Kartu lirik gagal dibuat: " + error.getMessage());
+                });
+            }
+        });
+    }
+
+    private void shareLyricsCard(MusicTrack track, Uri uri) {
+        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+        shareIntent.setType("image/png");
+        shareIntent.putExtra(Intent.EXTRA_STREAM, uri);
+        shareIntent.putExtra(Intent.EXTRA_TEXT, track.title + " — " + track.artist);
+        shareIntent.setClipData(ClipData.newUri(getContentResolver(), "Kartu lirik " + APP_BRAND, uri));
+        shareIntent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            startActivity(Intent.createChooser(shareIntent, "Bagikan kartu lirik"));
+        } catch (android.content.ActivityNotFoundException error) {
+            toast("Tidak ada aplikasi untuk membagikan gambar.");
+        }
     }
 
     private void showLyricsDialog(MusicTrack track, LyricsSource.LyricsResult result) {

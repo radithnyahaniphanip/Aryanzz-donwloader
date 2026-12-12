@@ -26,7 +26,7 @@ The DSP tests cover bounded/immutable settings, exact neutral bypass, stereo mon
 - Software processing accepts PCM 16/24/32-bit and float; this is not a guarantee of bit-perfect output or DAC negotiation.
 - Optional RMS leveler with channel-linked transient limiting, and stereo vocal focus from -100 to +100 (centre suppression/emphasis, not isolated vocal stems).
 - Four fixed Radio Paradise FLAC stations, with downloads disabled. Lyrics matching and timestamp validation are covered by fixtures.
-- Lyrics share-card renderer supports a 1080 x 1920 story layout. Full poster editing and on-device export validation are not yet established.
+- Story Poster Studio supports a 1080 x 1920 PNG, three themes, selection of one to four lyric lines in original order, image preview, and Android sharing. On-device preview and export validation remain outstanding.
 
 ## Release blockers
 
