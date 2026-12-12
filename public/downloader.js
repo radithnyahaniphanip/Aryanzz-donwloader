@@ -2349,9 +2349,10 @@ function socialNetworkPlan(selected=0){
     return checked.filter(Boolean);
   }
 
-  async function recoverTikTokBridgeMp4(sourceUrl){
-    const result=await postJson("/api/scrapr/resolve",{url:sourceUrl.href},24000);
-    if(result?.scraprBridge!==true||!Array.isArray(result.formats))return [];
+  async function checkDirectTikTok(sourceUrl){
+    const result=await postJson("/api/scrapr/resolve",{url:sourceUrl.href,directTikTok:true},38000);
+    if(result?.scraprBridge!==true||result.type!=="video"||!Array.isArray(result.formats))
+      return {...result,formats:[],downloadProbeChecked:result?.type==="video"};
     // Try the original file rather than trusting a provider's HD label. Some
     // public sources serve the whole file but fail a Range request.
     const candidates=result.formats.filter(item=>item?.mode==="video"&&item.videoOnly!==true&&
@@ -2374,11 +2375,11 @@ function socialNetworkPlan(selected=0){
         const response=await fetch(target.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(18000)});
         const proof=await response.json().catch(()=>null);
         if(!response.ok||proof?.valid!==true||proof.signature!=="valid"||proof.mimeType!=="video/mp4")continue;
-        return [{...item,label:"MP4 sumber asli",height:0,ext:"mp4",mimeType:proof.mimeType,
-          url:downloadUrl,downloadUrl,previewUrl:preview.href,verified:true,filesize:Number(proof.bytes)||null}];
+        return {...result,providerReady:true,downloadProbeChecked:true,formats:[{...item,label:"MP4 sumber asli",height:0,ext:"mp4",mimeType:proof.mimeType,
+          url:downloadUrl,downloadUrl,previewUrl:preview.href,verified:true,filesize:Number(proof.bytes)||null}]};
       }catch{}
     }
-    return [];
+    return {...result,providerReady:false,downloadProbeChecked:true,formats:[]};
   }
 
   async function checkLink(url, button, options={}) {
@@ -2488,7 +2489,7 @@ function socialNetworkPlan(selected=0){
       // image-extraction branch. Avoid a short allow-list that excludes Flickr,
       // Bluesky, Tumblr, VK, Telegram, cloud albums and other catalogue entries.
       const isPhotoSocial=isImageCapable;
-      const shouldTryImageExtraction=isDirectImage||(!isDirectMediaUrl&&(
+      const shouldTryImageExtraction=isDirectImage||(!isDirectMediaUrl&&(!isTikTokPlatform||isTikTokPhotoPost)&&(
         isTikTokPhotoPost||isTikTokShortLink||isYouTubePhotoPost||isPhotoRoute||isThreadsPlatform||
         isSocialImagePostRoute&&isImageCapable||
         isImageCapable&&selectedPlatform!=="soundcloud"
@@ -2529,6 +2530,9 @@ function socialNetworkPlan(selected=0){
             }))
             :isTikTokPhotoPost
             ?{ok:true,title:"TikTok Photo Mode",filename:"TikTok Photo Mode",type:"image",formats:[],extractor:"TikTok Photo Mode"}
+            :isTikTokPlatform
+              ?await checkDirectTikTok(url).catch(()=>({ok:false,type:"video",title:"Video TikTok",formats:[],
+                error:"Sumber langsung TikTok belum merespons. Tidak ada file yang bisa diunduh."}))
             :isThreadsPlatform
               ?await (async()=>{
                 // Two independent sources race: Threads public post/embed and the generic provider cascade.
@@ -2617,7 +2621,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl||item?.previewUrl)
       );
-      const shouldEscalateFast=fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
+      const shouldEscalateFast=fast&&!isTikTokPlatform&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
         intro.textContent=detectedPlatform+" belum memberikan stream siap pada jalur cepat. ARYANZZ otomatis mencoba pemeriksaan lengkap…";
         try{
@@ -2634,38 +2638,6 @@ function socialNetworkPlan(selected=0){
           if(!info.error)info.error="Pemeriksaan cepat dan lengkap belum mendapatkan stream publik. "+String(error?.message||error).slice(0,140);
         }
         if(runId!==analysisRunId)return;
-      }
-      const checkedTikTokPage=isTikTokPlatform?safeUrl(info.canonicalUrl||url.href):null;
-      const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
-        ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
-        ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
-      if(tikTokVideoId&&!isTikTokPhotoPost&&!info.isLive&&!info.isUpcoming){
-        intro.textContent="Memeriksa file TikTok…";
-        let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[]);
-        if(runId!==analysisRunId)return;
-        if(!formats.some(item=>item.mode==="video"&&item.videoOnly!==true)){
-          intro.textContent="Mencoba file MP4 dari sumber cadangan TikTok…";
-          try{
-            const recovered=await recoverTikTokBridgeMp4(url);
-            if(recovered.length)formats=[...recovered,...formats.filter(item=>item.mode==="audio")];
-          }catch{}
-          if(runId!==analysisRunId)return;
-        }
-        if(!formats.some(item=>item.mode==="video")&&/^DrummerDuck/i.test(String(info.providerName||""))){
-          intro.textContent="File pertama gagal · mencoba sumber TikTok lain…";
-          try{
-            const alternate=await postJson("/api/platform/info",{url:checkedTikTokPage.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},14000);
-            const verified=alternate.verifiedAlternates===true&&Array.isArray(alternate.formats)
-              ?alternate.formats.filter(item=>item.mode==="video"&&item.verified===true&&item.mimeType==="video/mp4"&&item.downloadUrl):[];
-            if(verified.length){
-              info={...info,...alternate};
-              formats=[...verified,...formats.filter(item=>item.mode==="audio")];
-            }
-          }catch{}
-          if(runId!==analysisRunId)return;
-        }
-        const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
-        info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
       }
       const hasVideoFormat=(info.formats||[]).some(item=>item?.mode==="video"||item?.type==="video"||/^video\//i.test(String(item?.mimeType||item?.mime_type||""))||["mp4","m4v","webm","mov","avi","3gp"].includes(String(item?.ext||"").toLowerCase()));
       // Threads posts may contain a video and a photo carousel in the same post.
