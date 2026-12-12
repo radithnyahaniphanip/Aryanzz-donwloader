@@ -1,4 +1,4 @@
-import {inspectMedia,receiveFile,publicLink,pastedLinks,verifyResolution} from "./next-core.js";
+import {inspectMedia,receiveFile,publicLink,pastedLinks,verifyResolution} from "./next-core.js?v=full-only-1";
 import {findTitles,getTitlePlatforms} from "./next-discovery.js";
 import {findPlaylists,listPlaylist} from "./next-playlist.js";
 const $=id=>document.getElementById(id);
