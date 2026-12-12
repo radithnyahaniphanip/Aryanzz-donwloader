@@ -533,10 +533,14 @@ export async function handleAIStudio(request,env){
   const providers=providerStatus(env),preferred=await getProviderPreference(db,user.id);
   const allowed=allowedChatProviders(env,user,chatEntitlement,{creditOnlyChat:true});
   const provider=(preferred==="auto"||allowed.includes(preferred)||(preferred==="ensemble"&&allowed.filter(x=>x!=="aryanzz").length>=2))?preferred:"auto";
+  const usage=await aiUsageSnapshot(db,user.id);
+  usage.videoFallbackAvailable=isGatewayOwner(user)&&configuredXaiVideo(env);
+  if(isGatewayOwner(user)&&env.XAI_VIDEO_ENABLED==="true"&&!String(env.XAI_API_KEY||"").trim())
+   usage.note+=" Cadangan video xAI belum aktif: secret XAI_API_KEY belum terpasang di Cloudflare.";
   return reply({ok:true,model:"shiro",effort:"auto",provider,providers,providerDirectory:providerDirectory(env),allowedProviders:allowed,
    gatewayOwner:isGatewayOwner(user),externalImageAvailable:env.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(configuredOpenAIImage(env)||configuredXaiImage(env))&&isGatewayOwner(user),
    membership:membership.tier,requiresMembership:false,creditOnly:!membership.active,savedModel:saved.saved?"shiro":null,savedEffort:"auto",
-   usage:await aiUsageSnapshot(db,user.id),outputTokenLimit:6000,
+   usage,outputTokenLimit:6000,
    notice:saved.saved&&!selected.ok?"Preferensi lama diselaraskan ke Shiro ARYANZZ.":null});
  }
  if(path==="/api/ai/settings"&&request.method==="POST"){
@@ -1405,8 +1409,11 @@ export async function handleAIStudio(request,env){
    const creditsRefunded=await refundFailedAi(charged,reserved);
    const category=error?.category||aiErrorCategory(error),diagnosticCode=publicMediaErrorCode(error);
    console.error("[ARYANZZ_AI] video_failed",category,diagnosticCode||"UPSTREAM");
-   return reply({ok:false,code:"AI_VIDEO_UNAVAILABLE",category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
-    error:"Video MP4 gagal: "+mediaErrorNote(category)+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
+   const fallbackMissing=isGatewayOwner(user)&&env.XAI_VIDEO_ENABLED==="true"&&!String(env.XAI_API_KEY||"").trim();
+   const quotaNote=category==="QUOTA"&&fallbackMissing?
+    " Cadangan xAI belum siap karena secret XAI_API_KEY belum terpasang di Cloudflare. Tambahkan key tersebut atau tunggu kuota model utama pulih.":"";
+   return reply({ok:false,code:category==="QUOTA"&&fallbackMissing?"AI_VIDEO_PROVIDER_QUOTA":"AI_VIDEO_UNAVAILABLE",category,diagnosticCode,creditsRefunded,refundPending:!creditsRefunded,
+    error:"Video MP4 gagal: "+mediaErrorNote(category)+quotaNote+" "+failedCreditsText(creditsRefunded)},category==="QUOTA"?429:502);
   }
  }
  return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);
