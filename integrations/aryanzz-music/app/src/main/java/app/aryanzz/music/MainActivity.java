@@ -441,7 +441,7 @@ public final class MainActivity extends ComponentActivity {
                     try (OutputStream output = getContentResolver().openOutputStream(result.getData().getData())) {
                         if (output == null) throw new java.io.IOException("File tujuan tidak dapat dibuka.");
                         MusicBackupManager.exportBackup(getSharedPreferences(PREFS, MODE_PRIVATE), output);
-                        toast("Cadangan Auralys berhasil dibuat.");
+                        toast("Cadangan " + APP_BRAND + " berhasil dibuat.");
                     } catch (Exception error) {
                         toast("Cadangan gagal dibuat: " + error.getMessage());
                     }
@@ -454,7 +454,7 @@ public final class MainActivity extends ComponentActivity {
                     Uri selectedBackup = result.getData().getData();
                     new AlertDialog.Builder(this)
                             .setTitle("Pulihkan cadangan?")
-                            .setMessage("Data pustaka dan pengaturan Auralys saat ini akan diganti dengan isi file cadangan. Kredensial dan izin privasi tidak ikut dipulihkan.")
+                            .setMessage("Data pustaka dan pengaturan " + APP_BRAND + " saat ini akan diganti dengan isi file cadangan. Kredensial dan izin privasi tidak ikut dipulihkan.")
                             .setPositiveButton("Pulihkan", (dialog, which) -> restoreBackup(selectedBackup))
                             .setNegativeButton("Batal", null)
                             .show();
@@ -2734,7 +2734,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void shareMusicRecap(MusicStatsStore.Summary summary) {
         StringBuilder recap = new StringBuilder();
-        recap.append("Auralys Recap\n")
+        recap.append(APP_BRAND + " Recap\n")
                 .append("Total: ").append(summary.totalPlays).append(" pemutaran · ")
                 .append(formatListeningTime(summary.totalMs)).append("\n")
                 .append("30 hari: ").append(summary.last30DaysPlays).append(" pemutaran · ")
@@ -2811,7 +2811,7 @@ public final class MainActivity extends ComponentActivity {
         TextView heading = serifText(veloraSettingsGroup.isEmpty()
                 ? "Pengaturan Velora" : veloraSettingsGroup, 28, TEXT, false);
         ViewCompat.setAccessibilityHeading(heading, true);
-        LinearLayout intro = veloraSurface(view, Color.rgb(49, 45, 69), PANEL, 21);
+        LinearLayout intro = veloraSurface(view, BuildConfig.VELORA_LIRAVA_PREVIEW ? PANEL_ALT : Color.rgb(49, 45, 69), PANEL, 21);
         veloraEyebrow(intro, veloraSettingsGroup.isEmpty() ? "PREFERENSI" : "KATEGORI PENGATURAN");
         intro.addView(heading);
         if (!veloraSettingsGroup.isEmpty()) {
@@ -2831,6 +2831,8 @@ public final class MainActivity extends ComponentActivity {
             case "Lirik":
                 veloraSettingsAction(view, "♫", "Tampilan dan sumber lirik",
                         "Auto-scroll · ukuran · ketuk untuk seek", this::showLyricsSettingsDialog);
+                veloraSettingsAction(view, "≡", "Lirik lagu aktif",
+                        currentTrack == null ? "Pilih lagu terlebih dahulu" : currentTrack.title, this::showLyrics);
                 break;
             case "Tampilan":
                 veloraSettingsAction(view, "▤", "Atur Beranda", "Pilih rak musik yang ditampilkan",
@@ -2846,6 +2848,8 @@ public final class MainActivity extends ComponentActivity {
                         this::showMiniPlayerSettingsDialog);
                 break;
             case "Pustaka dan data":
+                veloraSettingsAction(view, "▣", "Penyimpanan", "Ringkasan pustaka, playlist, dan riwayat",
+                        this::showVeloraStorageSummary);
                 veloraSettingsAction(view, "▣", "Buka Pustaka", library.size() + " lagu",
                         () -> showPage("library"));
                 veloraSettingsAction(view, "◷", "Riwayat putar", "Pemutaran lokal dan online",
@@ -2861,12 +2865,15 @@ public final class MainActivity extends ComponentActivity {
                 veloraSettingsAction(view, "⌕", "Riwayat pencarian",
                         saveSearchHistory ? "Simpan hingga 10 pencarian" : "Penyimpanan nonaktif",
                         this::showSearchHistorySettingsDialog);
-                veloraSettingsAction(view, "♧", "Persetujuan fitur", "AI Lyrics dan pengenalan lagu",
+                veloraSettingsAction(view, "♧", "Persetujuan fitur",
+                        BuildConfig.VELORA_LIRAVA_PREVIEW ? "Metadata lirik dan izin perangkat" : "Persetujuan audio",
                         this::showPrivacySettingsDialog);
-                veloraSettingsAction(view, "◉", "Pengenalan lagu sekitar", "Izin mikrofon",
+                veloraSettingsAction(view, "◉", "Dikte judul lagu", "Izin mikrofon Android",
                         this::showMicrophonePrivacyDialog);
                 break;
             default:
+                veloraSettingsAction(view, "⌕", "Cari pengaturan", "Temukan kategori berdasarkan kata kunci",
+                        this::showVeloraSettingsSearch);
                 veloraSettingsAction(view, "♫", "Pemutaran", "Audio, keheningan, dan timer tidur",
                         () -> openVeloraSettingsGroup("Pemutaran"));
                 veloraSettingsAction(view, "≡", "Lirik", "Tampilan, sinkronisasi, dan sumber",
@@ -2882,10 +2889,69 @@ public final class MainActivity extends ComponentActivity {
                 }
                 veloraSettingsAction(view, "◈", "Tentang Velora", "Sumber musik dan pemutaran",
                         () -> new AlertDialog.Builder(this).setTitle(APP_BRAND)
-                                .setMessage(APP_BRAND + " memutar file pribadi dan audio dari sumber yang mendukung pemutaran.")
+                                .setMessage(APP_BRAND + " · " + BuildConfig.VERSION_NAME + "\n\nMemutar file pribadi dan audio dari sumber yang mendukung pemutaran.\n\nPaket: " + getPackageName())
                                 .setPositiveButton("Tutup", null).show());
         }
         return view;
+    }
+
+    private void showVeloraSettingsSearch() {
+        String[] entries = {
+                "Pemutaran · Audio, EQ, DSP, stereo, timer tidur, keheningan",
+                "Lirik · Sumber, sinkronisasi, ukuran, lagu aktif",
+                "Tampilan · Tema, warna, font, beranda, grid, animasi, mini player",
+                "Pustaka dan data · Penyimpanan, playlist, riwayat, statistik, cadangan",
+                "Privasi dan keamanan · PIN, pencarian, persetujuan, mikrofon, dikte"
+        };
+        LinearLayout content = column();
+        content.setPadding(dp(16), dp(8), dp(16), dp(8));
+        EditText query = field("Cari pengaturan");
+        query.setSingleLine(true);
+        query.setContentDescription("Cari pengaturan");
+        content.addView(query, new LinearLayout.LayoutParams(-1, -2));
+        android.widget.ListView results = new android.widget.ListView(this);
+        android.widget.ArrayAdapter<String> adapter = new android.widget.ArrayAdapter<>(
+                this, android.R.layout.simple_list_item_1, new ArrayList<>(Arrays.asList(entries)));
+        results.setAdapter(adapter);
+        content.addView(results, new LinearLayout.LayoutParams(-1, dp(230)));
+        TextView empty = text("Tidak ada kategori yang cocok.", 12, MUTED, false);
+        content.addView(empty);
+        results.setEmptyView(empty);
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("Cari pengaturan")
+                .setView(content).setNegativeButton("Tutup", null).create();
+        query.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence value, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence value, int start, int before, int count) {
+                String term = value.toString().trim().toLowerCase(Locale.ROOT);
+                adapter.clear();
+                for (String entry : entries) {
+                    if (entry.toLowerCase(Locale.ROOT).contains(term)) adapter.add(entry);
+                }
+                adapter.notifyDataSetChanged();
+            }
+            @Override public void afterTextChanged(android.text.Editable value) {}
+        });
+        results.setOnItemClickListener((parent, item, position, id) -> {
+            String entry = adapter.getItem(position);
+            if (entry == null) return;
+            dialog.dismiss();
+            openVeloraSettingsGroup(entry.substring(0, entry.indexOf(" · ")));
+        });
+        dialog.show();
+    }
+
+    private void showVeloraStorageSummary() {
+        int local = 0;
+        for (MusicTrack track : library) if (isVeloraDeviceTrack(track)) local++;
+        new AlertDialog.Builder(this).setTitle("Penyimpanan Velora")
+                .setMessage("Lagu di pustaka: " + library.size()
+                        + "\nFile perangkat di pustaka: " + local
+                        + "\nPlaylist: " + playlists.size()
+                        + "\nEntri riwayat: " + history.size()
+                        + "\n\nIni adalah jumlah entri, bukan ukuran penyimpanan. File musik asli tetap berada di lokasi perangkatnya.")
+                .setNeutralButton("Cadangan", (dialog, which) -> showBackupRestoreDialog())
+                .setPositiveButton("Buka pustaka", (dialog, which) -> showPage("library"))
+                .setNegativeButton("Tutup", null).show();
     }
 
     private LinearLayout buildSettingsPage() {
@@ -2972,7 +3038,7 @@ public final class MainActivity extends ComponentActivity {
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("application/json");
         intent.putExtra(Intent.EXTRA_TITLE,
-                "auralys-backup-" + System.currentTimeMillis() + ".json");
+                APP_BRAND.toLowerCase(Locale.ROOT) + "-backup-" + System.currentTimeMillis() + ".json");
         backupExportLauncher.launch(intent);
     }
 
@@ -3124,7 +3190,7 @@ public final class MainActivity extends ComponentActivity {
         EditText input = field("Masukkan PIN");
         input.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle("Auralys terkunci")
+                .setTitle(APP_BRAND + " terkunci")
                 .setMessage("Masukkan PIN untuk melanjutkan.")
                 .setView(input)
                 .setPositiveButton("Buka", null)
@@ -3154,6 +3220,20 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showPrivacySettingsDialog() {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            boolean granted = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED;
+            new AlertDialog.Builder(this).setTitle("Privasi & persetujuan Velora")
+                    .setMessage("Izin mikrofon Android: " + (granted ? "diizinkan" : "belum diberikan")
+                            + "\n\nLirava mencari lirik online menggunakan metadata rekaman, tanpa menangkap PCM untuk AI Lyrics atau AudD."
+                            + "\nDikte judul hanya aktif setelah diminta; pengenalan suara mengikuti layanan Android yang tersedia."
+                            + "\nRiwayat dan pustaka disimpan di perangkat. Izin mikrofon dapat dicabut melalui pengaturan Android.")
+                    .setNeutralButton("Izin Android", (dialog, which) -> startActivity(
+                            new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + getPackageName()))))
+                    .setPositiveButton("Tutup", null).show();
+            return;
+        }
         SharedPreferences privacy = getSharedPreferences(PREFS, MODE_PRIVATE);
         boolean aiAllowed = privacy.getBoolean("ai_lyrics_audio_consent", false);
         boolean recognitionAllowed = privacy.getBoolean("music_recognition_audio_consent", false);
@@ -3469,13 +3549,15 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showThemeDialog() {
-        String[] names = {"Auralys · Burnt Orange", "Rose", "Violet", "Teal", "Amber"};
-        int[] colors = {
-                Color.rgb(207, 107, 68), Color.rgb(203, 104, 126),
-                Color.rgb(143, 112, 190), Color.rgb(91, 157, 145),
-                Color.rgb(196, 148, 76)
-        };
-        int selected = 0;
+        String[] names = BuildConfig.VELORA_STANDALONE
+                ? new String[]{"Velora · Default", "Burnt Orange", "Rose", "Violet", "Teal", "Amber"}
+                : new String[]{"Auralys · Burnt Orange", "Rose", "Violet", "Teal", "Amber"};
+        int[] colors = BuildConfig.VELORA_STANDALONE
+                ? new int[]{ACCENT, Color.rgb(207, 107, 68), Color.rgb(203, 104, 126),
+                        Color.rgb(143, 112, 190), Color.rgb(91, 157, 145), Color.rgb(196, 148, 76)}
+                : new int[]{Color.rgb(207, 107, 68), Color.rgb(203, 104, 126),
+                        Color.rgb(143, 112, 190), Color.rgb(91, 157, 145), Color.rgb(196, 148, 76)};
+        int selected = -1;
         for (int i = 0; i < colors.length; i++) if (colors[i] == accentColor) selected = i;
         new AlertDialog.Builder(this).setTitle("Tema & Warna")
                 .setSingleChoiceItems(names, selected, (dialog, which) -> {
@@ -3487,7 +3569,7 @@ public final class MainActivity extends ComponentActivity {
     }
 
     private void showFontDialog() {
-        String[] names = {"Auralys Serif", "System", "SF Mono", "Noteworthy"};
+        String[] names = {APP_BRAND + " Serif", "System", "SF Mono", "Noteworthy"};
         String[] fonts = {"serif", "sans-serif", "monospace", "cursive"};
         int selected = 0;
         for (int i = 0; i < fonts.length; i++) if (fonts[i].equals(uiFont)) selected = i;
@@ -3754,8 +3836,8 @@ public final class MainActivity extends ComponentActivity {
 
     private void showMiniPlayerSettingsDialog() {
         boolean[] checked = {miniWaveformEnabled};
-        new AlertDialog.Builder(this).setTitle("Dynamic Island")
-                .setMessage("Kapsul mini-player Auralys tampil di dalam aplikasi. Pengaturan ini tidak membuat overlay di atas aplikasi lain.")
+        new AlertDialog.Builder(this).setTitle(BuildConfig.VELORA_STANDALONE ? "Pemutar mini" : "Dynamic Island")
+                .setMessage("Kapsul mini-player " + APP_BRAND + " tampil di dalam aplikasi. Pengaturan ini tidak membuat overlay di atas aplikasi lain.")
                 .setMultiChoiceItems(new String[]{"Tampilkan animasi equalizer"}, checked,
                         (dialog, which, enabled) -> {
                             miniWaveformEnabled = enabled;
@@ -6734,7 +6816,7 @@ public final class MainActivity extends ComponentActivity {
         pendingPlaylistExportName = selectedPlaylist;
         pendingPlaylistExportFormat = "csv".equalsIgnoreCase(format) ? "csv" : "m3u";
         String safeName = selectedPlaylist.replaceAll("[^\\p{L}\\p{N} _-]", "_").trim();
-        if (safeName.isEmpty()) safeName = "auralys-playlist";
+        if (safeName.isEmpty()) safeName = APP_BRAND.toLowerCase(Locale.ROOT) + "-playlist";
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("csv".equals(pendingPlaylistExportFormat) ? "text/csv" : "audio/x-mpegurl");
@@ -7801,7 +7883,7 @@ public final class MainActivity extends ComponentActivity {
     private void showSearchHistorySettingsDialog() {
         boolean[] checked = {saveSearchHistory};
         new AlertDialog.Builder(this).setTitle("Riwayat pencarian")
-                .setMessage("Auralys menyimpan maksimal 10 pencarian terakhir secara lokal.")
+                .setMessage(APP_BRAND + " menyimpan maksimal 10 pencarian terakhir secara lokal.")
                 .setMultiChoiceItems(new String[]{"Simpan riwayat pencarian"}, checked,
                         (dialog, which, enabled) -> {
                             saveSearchHistory = enabled;
