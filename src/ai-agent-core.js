@@ -162,8 +162,8 @@ export async function runAgentPlan(rawPlan,registry,{
   let rejectAbort;
   const aborted=new Promise((_,reject)=>{rejectAbort=reject;});
   const relayAbort=()=>{
-   controller.abort();
    rejectAbort(Object.assign(new Error("AGENT_CANCELLED"),{code:"AGENT_CANCELLED"}));
+   controller.abort();
   };
   if(signal?.aborted)relayAbort();
   else signal?.addEventListener?.("abort",relayAbort,{once:true});
@@ -171,8 +171,8 @@ export async function runAgentPlan(rawPlan,registry,{
    const timeout=new Promise((_,reject)=>{
     timer=setTimeout(()=>{
      timedOut=true;
-     controller.abort();
      reject(Object.assign(new Error("AGENT_TOOL_TIMEOUT"),{code:"AGENT_TOOL_TIMEOUT"}));
+     controller.abort();
     },tool.timeoutMs);
    });
    const pending=[Promise.resolve().then(()=>tool.execute(step.input,{...context,signal:controller.signal,planId:plan.id,stepId:step.id})),timeout];
