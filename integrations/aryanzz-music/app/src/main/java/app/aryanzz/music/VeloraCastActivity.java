@@ -31,7 +31,7 @@ public final class VeloraCastActivity extends FragmentActivity {
     private String mime="";
     private TextView status,remoteTitle,time;
     private Button send,toggle,stop,disconnect;
-    private SeekBar seek;
+    private SeekBar seek,volume;
     private boolean dragging,loading,visible;
     private String message="";
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -67,10 +67,38 @@ public final class VeloraCastActivity extends FragmentActivity {
                 CastButtonFactory.setUpMediaRouteButton(this,route);panel.addView(route,new LinearLayout.LayoutParams(-2,-2));
             }else message="Google Play Services tidak tersedia atau perlu diperbarui.";
         }catch(RuntimeException failure){message="Google Cast tidak tersedia di perangkat ini.";cast=null;}
+        TextView selected=new TextView(this);
+        selected.setText(track==null?"Tidak ada lagu aktif":"Lagu HP: "+track.title+" — "+track.artist);panel.addView(selected);
+        TextView volumeLabel=new TextView(this);volumeLabel.setText("Volume receiver");panel.addView(volumeLabel);
+        volume=new SeekBar(this);volume.setMax(100);panel.addView(volume);
+        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            @Override public void onStartTrackingTouch(SeekBar bar){}
+            @Override public void onProgressChanged(SeekBar bar,int progress,boolean user){
+                CastSession connected=session();
+                if(user&&connected!=null)try{connected.setVolume(progress/100.0);}catch(Exception error){message="Volume receiver tidak dapat diubah.";}
+            }
+            @Override public void onStopTrackingTouch(SeekBar bar){}
+        });
         send=button(panel,"Putar lagu aktif di Chromecast",()->load());
         toggle=button(panel,"Putar / jeda",()->{RemoteMediaClient r=remote();if(r!=null){if(r.isPlaying())r.pause();else r.play();}});
         stop=button(panel,"Hentikan audio receiver",()->{RemoteMediaClient r=remote();if(r!=null)r.stop();});
         disconnect=button(panel,"Putuskan Chromecast",()->{if(cast!=null)cast.getSessionManager().endCurrentSession(true);});
+        button(panel,"Putar kembali di HP",()->{
+            MediaItem active=local==null?null:local.getCurrentMediaItem();
+            if(local==null||track==null||active==null||!track.key().equals(active.mediaId)){message="Lagu HP berubah; buka kembali pemutar.";update();return;}
+            RemoteMediaClient r=remote();
+            if(r==null||r.getMediaInfo()==null){local.play();finish();return;}
+            MediaInfo loaded=r.getMediaInfo();
+            if(!track.playableUrl().equals(loaded.getContentId())){message="Receiver sedang memutar audio lain; hentikan secara eksplisit terlebih dahulu.";update();return;}
+            long position=r.getApproximateStreamPosition();
+            r.stop().setResultCallback(result->{
+                if(!result.getStatus().isSuccess()){message="Receiver gagal dihentikan.";if(visible)update();return;}
+                if(visible&&local!=null&&local.getCurrentMediaItem()!=null&&track.key().equals(local.getCurrentMediaItem().mediaId)){
+                    if(!VeloraCastPolicy.live(track.source)&&position>=0)local.seekTo(position);
+                    local.play();finish();
+                }
+            });
+        });
         button(panel,"Kembali",this::finish);
         if(track==null||mime.isEmpty()){TextView unsupported=new TextView(this);unsupported.setText("Lagu aktif tidak didukung Cast. Pilih rekaman Audius publik, file audio Wikimedia yang kompatibel, atau radio FLAC resmi. File privat/lokal tidak dikirim.");panel.addView(unsupported);}
         update();
@@ -105,7 +133,15 @@ public final class VeloraCastActivity extends FragmentActivity {
                     if(loaded!=null&&track.playableUrl().equals(loaded.getContentId()))r.stop();
                     message="Transfer dibatalkan karena lagu atau sesi berubah.";
                 }else{
-                    local.pause();r.play();message="Audio dialihkan ke receiver.";
+                    final boolean wasPlaying=local.getPlayWhenReady();
+                    local.pause();
+                    r.play().setResultCallback(playResult->{
+                        if(!playResult.getStatus().isSuccess()){
+                            message="Receiver gagal memulai audio.";
+                            if(visible&&wasPlaying&&local!=null&&local.getCurrentMediaItem()!=null&&track.key().equals(local.getCurrentMediaItem().mediaId))local.play();
+                        }else message="Audio dialihkan ke receiver.";
+                        if(visible)update();
+                    });
                 }
                 if(visible)update();
             });
@@ -120,7 +156,10 @@ public final class VeloraCastActivity extends FragmentActivity {
         long duration=r==null?0L:r.getStreamDuration(),position=r==null?0L:r.getApproximateStreamPosition();
         boolean canSeek=duration>0&&media!=null&&media.getStreamType()!=MediaInfo.STREAM_TYPE_LIVE;
         if(!dragging)seek.setProgress(canSeek?(int)Math.min(1000L,Math.max(0L,position*1000L/duration)):0);
-        seek.setEnabled(canSeek);time.setText(canSeek?(position/1000)+" / "+(duration/1000)+" detik":media==null?"":"Live / durasi tidak tersedia");
+        seek.setEnabled(canSeek);
+        volume.setEnabled(s!=null);
+        if(s!=null&&!volume.isPressed())volume.setProgress((int)Math.round(s.getVolume()*100));
+        time.setText(canSeek?(position/1000)+" / "+(duration/1000)+" detik":media==null?"":"Live / durasi tidak tersedia");
         send.setEnabled(!loading&&r!=null&&local!=null&&!mime.isEmpty());
         toggle.setEnabled(media!=null&&!loading);stop.setEnabled(media!=null&&!loading);disconnect.setEnabled(s!=null&&!loading);
     }
