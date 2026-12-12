@@ -3147,6 +3147,7 @@ public final class MainActivity extends ComponentActivity {
                         + "\nFile perangkat di pustaka: " + local
                         + "\nPlaylist: " + playlists.size()
                         + "\nEntri riwayat: " + history.size()
+                        + "\nUnduhan podcast: " + String.format(Locale.US,"%.1f MB",VeloraPodcastDownloads.bytes(this)/1048576.0)
                         + "\nCache gambar dalam RAM: " + String.format(Locale.US,"%.1f MB", artworkCache.size()/1048576.0)
                         + "\n\nFile musik asli tetap berada di lokasi perangkatnya.")
                 .setNeutralButton("Bersihkan cache gambar", (dialog, which) -> {
@@ -5204,6 +5205,7 @@ public final class MainActivity extends ComponentActivity {
             if ("local".equals(source) || "offline".equals(source)) {
                 return "content".equals(scheme) || "file".equals(scheme);
             }
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW && "podcast".equals(source) && "file".equals(scheme))return VeloraPodcastDownloads.validLocal(this,track);
             return "https".equals(scheme) && uri.getHost() != null;
         } catch (Exception ignored) {
             return false;
@@ -6147,6 +6149,9 @@ public final class MainActivity extends ComponentActivity {
         for (int i = 0; i < mediaItemCount; i++) {
             MediaItem item = controller.getMediaItemAt(i);
             MusicTrack track = item == null ? null : trackIndex.get(item.mediaId);
+            if(BuildConfig.VELORA_LIRAVA_PREVIEW && item!=null && item.mediaId.startsWith("podcast:")){
+                MusicTrack podcast=PodcastStore.findTrack(this,item.mediaId);if(podcast!=null)track=podcast;
+            }
             if (!isNativePlayableTrack(track)) continue;
             mediaToTrackIndex[i] = tracks.size();
             if (i == currentMediaIndex) persistedCurrentIndex = tracks.size();
