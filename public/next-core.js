@@ -250,14 +250,34 @@ export function mp4AudioVideoTracks(bytes){
   try{boxes(0,bytes.byteLength,"");return {audio,video};}
   catch{return {audio:false,video:false};}
 }
-export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{},origin=location.origin}={}){
+// Report measured throughput, not an estimated target or a count of megabytes.
+export function createTransferMeter(clock=()=>performance.now()){
+  let last={at:clock(),bytes:0},lastShown=-Infinity,rate=0;
+  return (bytes,total)=>{
+    const at=clock(),done=bytes===total,dt=at-last.at;
+    const paint=done||at-lastShown>=250;
+    if(dt>=250||(done&&dt>0)){
+      const actual=Math.max(0,(bytes-last.bytes)*1000/dt);
+      rate=rate===0?actual:rate*.55+actual*.45;
+      last={at,bytes};
+    }
+    if(paint)lastShown=at;
+    return {paint,rate,percent:done?100:Math.min(99,Math.floor(bytes/total*100))};
+  };
+}
+export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{},onVerify=()=>{},origin=location.origin}={}){
   let target;
   for(const name of ["/api/social-file","/api/direct-file","/api/open-video/file","/api/open-audio/file","/api/social-image-file","/api/image/file"])target ||= route(choice?.href,origin,name);
   const open=!target?commonsFile(choice?.href):null;
   target||=open;
   if(!target||KINDS[choice.ext]!==choice.mime)throw new Error("Pilihan file tidak sah.");
   target.searchParams.delete("probe");target.searchParams.delete("preview");
-  const res=await fetcher(target,{...checked(signal,120000),credentials:open?"omit":"same-origin"});
+  const headerWait=new AbortController();
+  const headerTimer=setTimeout(()=>headerWait.abort(new DOMException("Sumber tidak merespons dalam 20 detik.","TimeoutError")),20000);
+  const transfer=AbortSignal.any([limited(signal,600000),headerWait.signal]);
+  let res;
+  try{res=await fetcher(target,{signal:transfer,cache:"no-store",redirect:"error",credentials:open?"omit":"same-origin"});}
+  finally{clearTimeout(headerTimer);}
   if(res.status!==200||!res.body||res.headers.has("content-range"))throw new Error("Sumber tidak mengirim file utuh (HTTP "+res.status+").");
   const mime=(res.headers.get("content-type")||"").split(";")[0].trim();
   if(!mimeFor(mime,choice.ext))throw new Error("Sumber mengirim jenis file yang berbeda.");
@@ -283,6 +303,7 @@ export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{}
     }
   }finally{if(!done)await reader.cancel().catch(()=>{});reader.releaseLock();}
   if(n!==expected||!signature(data,choice.ext))throw new Error("File terpotong atau isinya tidak valid. Tidak disimpan.");
+  onVerify();
   if(choice.ext==="mp4"&&choice.requiresAudio===true){
     const tracks=mp4AudioVideoTracks(data);
     if(!tracks.audio||!tracks.video)throw new Error("MP4 TikTok tidak punya trek video dan audio yang valid. File tidak disimpan.");
