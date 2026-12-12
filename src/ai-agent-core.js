@@ -98,7 +98,8 @@ export function normalizeAgentPlan(raw,registry,{maxSteps=MAX_STEPS}={}){
  const id=String(value.id||"");
  const goal=String(value.goal||"").trim();
  if(!PLAN_ID.test(id)||!goal||goal.length>600)throw new Error("AGENT_PLAN_INVALID_HEADER");
- if(!Array.isArray(value.steps)||value.steps.length<1||value.steps.length>Math.min(MAX_STEPS,maxSteps))
+ const stepLimit=Number.isInteger(maxSteps)?Math.max(1,Math.min(MAX_STEPS,maxSteps)):MAX_STEPS;
+ if(!Array.isArray(value.steps)||value.steps.length<1||value.steps.length>stepLimit)
   throw new Error("AGENT_PLAN_STEP_COUNT_INVALID");
  const seen=new Set();
  const steps=value.steps.map((step,index)=>{
@@ -156,25 +157,38 @@ export async function runAgentPlan(rawPlan,registry,{
   }
   const tool=getTool(registry,step.tool);
   event(onEvent,{type:"step_started",planId:plan.id,stepId:step.id,tool:step.tool,index:index+1,total:plan.steps.length});
-  let timer;
+  let timer,timedOut=false;
+  const controller=new AbortController();
+  const relayAbort=()=>controller.abort();
+  if(signal?.aborted)controller.abort();
+  else signal?.addEventListener?.("abort",relayAbort,{once:true});
   try{
    const timeout=new Promise((_,reject)=>{
-    timer=setTimeout(()=>reject(Object.assign(new Error("AGENT_TOOL_TIMEOUT"),{code:"AGENT_TOOL_TIMEOUT"})),tool.timeoutMs);
+    timer=setTimeout(()=>{
+     timedOut=true;
+     controller.abort();
+     reject(Object.assign(new Error("AGENT_TOOL_TIMEOUT"),{code:"AGENT_TOOL_TIMEOUT"}));
+    },tool.timeoutMs);
    });
    const output=await Promise.race([
-    Promise.resolve().then(()=>tool.execute(step.input,{...context,signal,planId:plan.id,stepId:step.id})),
+    Promise.resolve().then(()=>tool.execute(step.input,{...context,signal:controller.signal,planId:plan.id,stepId:step.id})),
     timeout
    ]);
    if(output?.ok===false)throw Object.assign(new Error("AGENT_TOOL_REPORTED_FAILURE"),{code:"AGENT_TOOL_REPORTED_FAILURE"});
    completed.push({stepId:step.id,tool:step.tool,output});
    event(onEvent,{type:"step_completed",planId:plan.id,stepId:step.id,index:index+1,total:plan.steps.length});
   }catch(error){
+   if(signal?.aborted&&!timedOut){
+    event(onEvent,{type:"plan_cancelled",planId:plan.id,completed:completed.length});
+    return {status:"cancelled",plan,completed,failures};
+   }
    const failure={stepId:step.id,tool:step.tool,code:safeErrorCode(error)};
    failures.push(failure);
    event(onEvent,{type:"step_failed",planId:plan.id,...failure,index:index+1,total:plan.steps.length});
    if(stopOnFailure)break;
   }finally{
    if(timer)clearTimeout(timer);
+   signal?.removeEventListener?.("abort",relayAbort);
   }
  }
  const status=failures.length?"failed":"completed";
