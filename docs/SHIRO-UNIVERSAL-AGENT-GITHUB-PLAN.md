@@ -1,6 +1,6 @@
 # Shiro Universal Agent — GitHub-first implementation plan
 
-Status: Phase 1 foundation only. This document describes the intended architecture; it does not claim that repository write access, browser control, or autonomous background work is already connected to the live Shiro website.
+Status: Phase 1 safe execution foundation plus the first read-only public-research adapter connected to Shiro chat. Repository write access, browser control, persistent agent jobs, and autonomous background work are not connected to the live Shiro website.
 
 ## Audit findings from the current repository
 
@@ -11,7 +11,8 @@ The existing codebase already contains substantial Shiro/ARYANZZ functionality:
 - src/ai-capability-registry.js: 37 capability entries. The catalogue correctly marks repository coding, Agentic Work, Computer Use, Automations, Always-on Agent and Plugins as planned rather than implemented.
 - src/ai-tool-brain.js: first-party tool discovery and UI recommendations. Its own contract explicitly says recommendations are not executable plugins.
 - src/ai-unified-core.js: a bounded perceive/plan/generate/verify/finalize response pipeline. It does not yet provide a persistent plan/execute loop.
-- src/ai-studio.js: account-scoped chat, credit reservation/refund, provider routing, conversation storage, media routes, public-web research and file handling.
+- src/ai-studio.js: account-scoped chat, credit reservation/refund, provider routing, conversation storage, media routes, and file handling. Public research now runs through the bounded Agent Core adapter.
+- src/ai-agent-adapters.js: server-owned read-only public search/page-reading workflow. It returns a sanitized execution trace; it does not register write or external tools.
 - public/ai-plugin-hub.js: Discover, Connectors and Skills sections. The server catalogue currently reports connectors as not configured.
 - src/shiro-native-planning.js: text-only planning hints for creative requests; it intentionally does not execute tools.
 - Existing tests cover model routing, prompt security, capability truthfulness, file handling, animation, media, and mobile UI.
@@ -43,7 +44,7 @@ Implemented in this branch:
 - Progress events do not include tool outputs or credentials.
 - tests/ai-agent-core-smoke.mjs covers the security and execution contract.
 
-This foundation is intentionally not wired into production chat yet. No tool adapter is registered by default, so it cannot accidentally execute arbitrary commands or modify a repository.
+The first adapter is now connected to the existing Shiro chat route for public search intent and pasted public URLs. It is read-only and server-owned. No repository-write, shell, browser-control, external side-effect, persistent-task, or always-on adapter is registered. The integration does not grant new account permissions or bypass chat credit, membership, moderation, or provider checks.
 
 ## Phase 2 — GitHub App connection
 
