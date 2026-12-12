@@ -7670,8 +7670,11 @@ public final class MainActivity extends ComponentActivity {
             @Override public void onStartTrackingTouch(SeekBar bar){}
             @Override public void onStopTrackingTouch(SeekBar bar){}
         });
+        CheckBox album=new CheckBox(this);album.setText("Pertahankan urutan album tanpa overlap");album.setTextColor(TEXT);
+        album.setChecked(prefs.getBoolean(VeloraTransitionPolicy.KEEP_ALBUM,true));form.addView(album);
+        form.addView(text("Lagu dari album dan artis yang sama menggunakan antrean Media3 biasa, tanpa memotong intro atau outro untuk crossfade. Hasil gapless tetap bergantung pada format dan perangkat.",12,MUTED,false));
         new AlertDialog.Builder(this).setTitle("Crossfade lokal").setView(form).setNegativeButton("Batal",null)
-            .setPositiveButton("Simpan",(d,w)->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,slider.getProgress()).apply();showPage("settings");}).show();
+            .setPositiveButton("Simpan",(d,w)->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,slider.getProgress()).putBoolean(VeloraTransitionPolicy.KEEP_ALBUM,album.isChecked()).apply();showPage("settings");}).show();
     }
 
     private void showPlaybackSpeedDialog() {
