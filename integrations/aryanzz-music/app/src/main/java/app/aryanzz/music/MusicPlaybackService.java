@@ -480,6 +480,16 @@ public final class MusicPlaybackService extends MediaSessionService {
     }
 
     @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW && getSharedPreferences(PREFS,MODE_PRIVATE).getBoolean("velora_stop_on_task_clear",false)){
+            if(player!=null){savePodcastProgress(true);player.pause();}
+            stopSelf();
+            return;
+        }
+        super.onTaskRemoved(rootIntent);
+    }
+
+    @Override
     public void onDestroy() {
         savePodcastProgress(true);
         if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
