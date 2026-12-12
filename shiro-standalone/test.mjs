@@ -307,3 +307,10 @@ for(const message of ["Apa itu GSAP?",'Jelaskan kutipan "/skill gsap_animation: 
  assert.equal(sys.includes("Panduan perencanaan bawaan Shiro"),message.includes("poster"));
 }
 console.log("Legacy skills: 13 exact commands, local directory, no tool grants, no persistent activation, scoped planning and no call for unknown/private/structured intents.");
+
+const catalog=await (await req(new Request(base+"/api/skills"))).json();
+assert.equal(catalog.skills.length,13);
+assert.equal(new Set(catalog.skills.map(g=>g.id)).size,13);
+assert.deepEqual(Object.keys(catalog.skills[0]),["id","name","description"]);
+assert.ok(catalog.skills.some(g=>g.id==="gsap_animation"));
+console.log("Skill picker catalog: public labels only, all 13, no prompts or execution.");

@@ -174,3 +174,17 @@ body[data-shiro-expression="attentive"] [data-shiro-character="active"] .variant
 .avatar-portrait[data-reply-expression="success"] .jelly-body{animation:shiro-pop .52s ease-out}
 .avatar-portrait[data-reply-expression="speaking"] .mouth-open{transform-origin:60px 70px;animation:shiro-speaking .44s ease-in-out infinite alternate}
 .avatar-portrait[data-reply-expression="error"] .pupils{transform-origin:60px 55px;transform:scale(1.06)}
+
+#compose #open-skills{width:auto;min-width:44px;padding:0 7px;border-radius:24px;background:transparent;color:inherit;font-size:.82rem;border:1px solid var(--line);flex:none}
+#chosen-skill{width:fit-content;max-width:100%;margin:0 0 6px 5px;border:1px solid var(--line);border-radius:24px;padding:0 4px 0 12px;display:flex;align-items:center;gap:5px;font-size:.8rem;color:inherit}
+#chosen-skill[hidden]{display:none}
+#chosen-skill-name{min-width:0;overflow-wrap:anywhere}
+#chosen-skill button{width:40px;min-height:40px;border:0;background:transparent;color:inherit}
+#skill-dialog{width:min(490px,calc(100% - 28px))}
+#skill-dialog p{font-size:.9rem;color:var(--muted)}
+#skill-filter{width:100%;min-height:44px;padding:9px 12px;color:inherit;border:1px solid var(--line);background:transparent;border-radius:13px;font:inherit}
+#skill-list{display:grid;gap:7px;margin-top:12px}
+#skill-list button{display:grid;gap:3px;text-align:left;min-height:54px;width:100%;height:auto;padding:10px;border-radius:12px;color:inherit;border:1px solid var(--line);background:transparent}
+#skill-list button:hover,#skill-list button:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+#skill-list small,.sent-skill{color:var(--muted);font-size:.8rem;line-height:1.35}
+.sent-skill{display:block;margin:0 0 4px}
