@@ -12,6 +12,10 @@ def veloraStandalone = providers.gradleProperty("veloraStandalone").orElse("fals
 def veloraPreview = providers.gradleProperty("veloraPreview").orElse("false").get() == "true"
 def veloraPreviewNext = providers.gradleProperty("veloraPreviewNext").orElse("false").get() == "true"
 def veloraPreviewPutar = providers.gradleProperty("veloraPreviewPutar").orElse("false").get() == "true"
+def veloraPreviewLirava = providers.gradleProperty("veloraPreviewLirava").orElse("false").get() == "true"
+if (veloraPreviewLirava && (!veloraStandalone || !veloraPreview || veloraPreviewNext || veloraPreviewPutar)) {
+    throw new GradleException("Velora Lirava requires its own isolated preview variant.")
+}
 if (veloraPreviewPutar && (!veloraPreview || veloraPreviewNext)) {
     throw new GradleException("Velora Preview Putar requires the preview variant, without Preview Baru.")
 }
@@ -22,7 +26,7 @@ if (veloraPreview && !veloraStandalone) {
     throw new GradleException("Velora Preview requires the standalone QA variant.")
 }
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
-def ciVersionCode = 200000 + ciRunNumber
+def ciVersionCode = (veloraPreviewLirava && System.getenv("VELORA_SIGNED_CHANNEL") == "true" ? 300000 : 200000) + ciRunNumber
 def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
         ?: "https://aryanzz-donwloader.aryanz.workers.dev").toString().trim().replaceAll(/\/+$/, "")
 def configuredJamendoClientId = (project.findProperty("jamendoClientId")
@@ -46,9 +50,10 @@ android {
         applicationId "app.aryanzz.tube"
         if (veloraStandalone) {
             applicationId "app.aryanzz.velora"
-            manifestPlaceholders = [veloraQaLabel: veloraPreviewPutar ? "Velora Preview Putar" : veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
+            manifestPlaceholders = [veloraQaLabel: veloraPreviewLirava ? "Velora Lirava Preview" : veloraPreviewPutar ? "Velora Preview Putar" : veloraPreviewNext ? "Velora Preview Baru" : (veloraPreview ? "Velora Preview" : "Velora")]
         }
         buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
+        buildConfigField "boolean", "VELORA_LIRAVA_PREVIEW", veloraPreviewLirava.toString()
         minSdk 24
         targetSdk 35
         versionCode ciVersionCode
@@ -71,6 +76,7 @@ android {
 
     if (veloraStandalone) {
         sourceSets.debug.manifest.srcFile "src/velora/AndroidManifest.xml"
+        if (veloraPreviewLirava) sourceSets.release.manifest.srcFile "src/liravaRelease/AndroidManifest.xml"
     }
 
     buildFeatures { buildConfig true }
@@ -82,11 +88,12 @@ android {
 
     buildTypes {
         debug {
-            if (veloraPreview) applicationIdSuffix(veloraPreviewPutar ? ".preview.putar" : (veloraPreviewNext ? ".preview.next" : ".preview"))
+            if (veloraPreview) applicationIdSuffix(veloraPreviewLirava ? ".preview.lirava" : veloraPreviewPutar ? ".preview.putar" : (veloraPreviewNext ? ".preview.next" : ".preview"))
             minifyEnabled false
         }
         release {
             if (hasReleaseSigning) signingConfig signingConfigs.release
+            if (veloraPreviewLirava) applicationIdSuffix ".preview.lirava"
             minifyEnabled false
         }
     }
@@ -94,7 +101,7 @@ android {
 
 androidComponents {
     beforeVariants(selector().withBuildType("release")) { variant ->
-        if (veloraStandalone) variant.enable = false
+        if (veloraStandalone && !veloraPreviewLirava) variant.enable = false
     }
 }
 

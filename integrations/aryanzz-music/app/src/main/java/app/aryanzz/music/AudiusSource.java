@@ -58,6 +58,7 @@ public final class AudiusSource {
                         if (id.isEmpty() || !streamable) continue;
                         if (BuildConfig.VELORA_STANDALONE) {
                             MusicTrack licensed = parseVeloraTrack(item);
+                            if (licensed == null && BuildConfig.VELORA_LIRAVA_PREVIEW) licensed = parsePublicStream(item);
                             if (licensed != null) tracks.add(licensed);
                             continue;
                         }
@@ -164,6 +165,43 @@ public final class AudiusSource {
         return new MusicTrack(id, title, artist, item.optString("album", ""),
                 artwork, "", "audius", site, duration * 1000L, false, "Audius", label, licenseUrl,
                 title + " · " + artist + " · " + site + " · " + licenseUrl);
+    }
+
+    // Auralys-compatible public streaming is distinct from a reusable Creative Commons license.
+    // No download, gated stream, private upload, or entitlement substitution is permitted.
+    static final String PUBLIC_STREAM = "Streaming publik Audius (bukan lisensi unduh)";
+
+    static MusicTrack parsePublicStream(JSONObject item) {
+        if (item == null || !item.optBoolean("is_streamable", item.optBoolean("isStreamable", false))
+                || item.optBoolean("is_stream_gated", item.optBoolean("isStreamGated", false))
+                || item.optBoolean("is_unlisted", item.optBoolean("isUnlisted", false))
+                || item.optBoolean("is_private", false) || item.optBoolean("is_delete", false)
+                || item.optBoolean("is_cover", false)
+                || "podcast".equalsIgnoreCase(item.optString("genre", ""))) return null;
+        JSONObject conditions = item.optJSONObject("stream_conditions");
+        JSONArray keys = item.optJSONArray("allowed_api_keys");
+        if ((conditions != null && conditions.length() > 0) || (keys != null && keys.length() > 0)) return null;
+        JSONObject user = item.optJSONObject("user");
+        if (user == null) return null;
+        String artist = user.optString("name", "").trim();
+        String title = item.optString("title", "").trim();
+        String id = item.optString("id", "");
+        String path = item.optString("permalink", "");
+        long duration = item.optLong("duration", 0L);
+        if (artist.isEmpty() || title.isEmpty() || duration <= 0 || duration > 86400
+                || !id.matches("[A-Za-z0-9]{3,24}")
+                || !path.matches("/[A-Za-z0-9_.~-]+/[A-Za-z0-9_.~%/-]+")) return null;
+        String site = "https://audius.co" + path;
+        return new MusicTrack(id,title,artist,item.optString("album",""),"","","audius",
+                site,duration*1000L,false,"Audius",PUBLIC_STREAM,"",title+" · "+artist+" · "+site);
+    }
+
+    static boolean isPublicStream(MusicTrack track) {
+        return track != null && "audius".equals(track.source) && "Audius".equals(track.provider)
+                && PUBLIC_STREAM.equals(track.license) && track.licenseUrl.isEmpty()
+                && !track.downloadable && track.durationMs > 0 && track.durationMs <= 86400000L
+                && track.id.matches("[A-Za-z0-9]{3,24}")
+                && track.sourceUrl.matches("https://audius\\.co/[A-Za-z0-9_.~-]+/[A-Za-z0-9_.~%/-]+");
     }
 
     private static String httpGet(String address) throws Exception {

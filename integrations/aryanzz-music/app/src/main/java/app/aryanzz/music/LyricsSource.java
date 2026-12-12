@@ -499,6 +499,212 @@ public final class LyricsSource {
         return null;
     }
 
+    // Based on Lirava LyricsRepository.kt (MIT, copyright (c) 2026 vanxx).
+    private static final String[] LIRAVA_LYRICS_MIRRORS = {
+        "https://lyricsplus.prjktla.my.id", "https://lyricsplus.atomix.one",
+        "https://lyricsplus.binimum.org", "https://lyricsplus.prjktla.workers.dev"
+    };
+
+    private static LyricsResult fetchLiravaMirror(MusicTrack track, String host) throws Exception {
+                Uri.Builder address = Uri.parse(host + "/v2/lyrics/get").buildUpon()
+                        .appendQueryParameter("title", track.title)
+                        .appendQueryParameter("artist", track.artist);
+                if (track.durationMs > 0L) {
+                    address.appendQueryParameter("duration", String.valueOf(track.durationMs / 1000L));
+                }
+                if (!track.album.trim().isEmpty()) address.appendQueryParameter("album", track.album);
+                String body = fetchLiravaLyricsBody(address.build().toString());
+                return parseLiravaMirror(track, body);
+    }
+
+    static LyricsResult parseLiravaMirror(MusicTrack track, String body) throws Exception {
+                if (track == null || body == null || body.length() > MAX_EXTERNAL_LYRICS_BYTES) return null;
+                JSONObject root = new JSONObject(body);
+                JSONObject metadata = root.optJSONObject("metadata");
+                if (metadata == null && root.optJSONObject("data") != null) metadata = root.optJSONObject("data").optJSONObject("metadata");
+                if (metadata != null) {
+                    String returnedTitle = metadata.optString("title", "");
+                    String returnedArtist = metadata.optString("artist", "");
+                    double durationSeconds = metadata.optDouble("duration", 0);
+                    if (track.durationMs > 0 && durationSeconds > 0 && durationSeconds < 86400
+                            && Math.abs(track.durationMs - durationSeconds * 1000) > 12000) return null;
+                    if ((!returnedTitle.isEmpty()
+                            && !normalizeLyricsMetadata(returnedTitle).equals(normalizeLyricsMetadata(track.title)))
+                            || (!returnedArtist.isEmpty()
+                            && !normalizeLyricsMetadata(returnedArtist).equals(normalizeLyricsMetadata(track.artist)))) {
+                        return null;
+                    }
+                }
+                JSONArray lyrics = root.optJSONArray("lyrics");
+                if (lyrics == null && root.optJSONObject("data") != null) {
+                    lyrics = root.optJSONObject("data").optJSONArray("lyrics");
+                }
+                List<TimedLine> lines = new ArrayList<>();
+                if (lyrics != null) {
+                    for (int i = 0; i < lyrics.length(); i++) {
+                        JSONObject item = lyrics.optJSONObject(i);
+                        if (item == null) continue;
+                        long start = item.optLong("time", -1L);
+                        long maxTime = track.durationMs > 0L ? Math.min(86400000L, track.durationMs) + 12000L : 86400000L;
+                        if (start < 0L || start > maxTime) continue;
+                        long duration = Math.min(maxTime-start, Math.max(0L, item.optLong("duration", 0L)));
+                        JSONArray syllabus = item.optJSONArray("syllabus");
+                        List<TimedWord> words = new ArrayList<>();
+                        if (syllabus != null) {
+                            for (int j = 0; j < syllabus.length(); j++) {
+                                JSONObject word = syllabus.optJSONObject(j);
+                                if (word == null) continue;
+                                String wordText = word.optString("text", "");
+                                long wordStart = word.optLong("time", -1L);
+                                long wordDuration = Math.min(maxTime, Math.max(0L, word.optLong("duration", 0L)));
+                                if (!wordText.trim().isEmpty() && wordStart >= 0L && wordStart <= maxTime && wordDuration <= maxTime-wordStart) {
+                                    words.add(new TimedWord(wordStart,
+                                            wordDuration > 0L ? wordStart + wordDuration : -1L,
+                                            wordText));
+                                }
+                            }
+                        }
+                        String text = item.optString("text", "");
+                        if (text.trim().isEmpty() && !words.isEmpty()) {
+                            StringBuilder joined = new StringBuilder();
+                            for (TimedWord word : words) joined.append(word.text);
+                            text = joined.toString().trim();
+                        }
+                        if (!text.trim().isEmpty()) {
+                            lines.add(new TimedLine(start,
+                                    duration > 0L ? start + duration : -1L,
+                                    text, words));
+                        }
+                    }
+                }
+                if (!lines.isEmpty()) {
+                    Collections.sort(lines, Comparator.comparingLong(line -> line.timeMs));
+                    String synced = toLrc(lines);
+                    return new LyricsResult(track.title, track.artist, synced, "",
+                            track.durationMs, "LyricsPlus",
+                            "Lirik dari LyricsPlus; timestamp kata dipakai hanya jika disediakan oleh provider.",
+                            false, 0, "provider", 0L, lines);
+                }
+                String plain = root.optString("plain", "");
+                if (plain.trim().isEmpty()) plain = root.optString("text", "");
+                if (!plain.trim().isEmpty()) {
+                    return new LyricsResult(track.title, track.artist, "", plain,
+                            track.durationMs, "LyricsPlus",
+                            "LyricsPlus menyediakan teks tanpa timestamp untuk rekaman ini.",
+                            false, 0, "plain", 0L);
+                }
+
+        return null;
+    }
+
+    private static String fetchLiravaLyricsBody(String address) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
+        c.setConnectTimeout(4000);
+        c.setReadTimeout(5000);
+        c.setInstanceFollowRedirects(false);
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("User-Agent", "Velora/2.0 (lyrics lookup)");
+        try {
+            if (c.getResponseCode() != 200) return null;
+            StringBuilder b = new StringBuilder();
+            try (BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = r.readLine()) != null) {
+                    if (Thread.currentThread().isInterrupted()) throw new java.io.InterruptedIOException();
+                    b.append(line);
+                    if (b.length() > MAX_EXTERNAL_LYRICS_BYTES) throw new IOException("Lyrics response too large");
+                }
+            }
+            return b.toString();
+        } finally { c.disconnect(); }
+    }
+
+    private static LyricsResult raceLiravaLyrics(MusicTrack track) throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        java.util.concurrent.CompletionService<LyricsResult> completion = new java.util.concurrent.ExecutorCompletionService<>(pool);
+        List<java.util.concurrent.Future<LyricsResult>> jobs = new ArrayList<>();
+        LyricsResult plain = null;
+        try {
+            for (String host : LIRAVA_LYRICS_MIRRORS) jobs.add(completion.submit(() -> fetchLiravaMirror(track, host)));
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(8);
+            for (int i = 0; i < jobs.size(); i++) {
+                long remain = deadline - System.nanoTime();
+                if (remain <= 0) break;
+                java.util.concurrent.Future<LyricsResult> job = completion.poll(remain, java.util.concurrent.TimeUnit.NANOSECONDS);
+                if (job == null) break;
+                try {
+                    LyricsResult r = job.get();
+                    if (r != null && r.hasLyrics()) {
+                        if (liravaLyricsRank(r) == 3) return r;
+                        if (plain == null || liravaLyricsRank(r) > liravaLyricsRank(plain)) plain = r;
+                    }
+                } catch (java.util.concurrent.ExecutionException ignored) {}
+            }
+            return plain;
+        } finally {
+            for (java.util.concurrent.Future<?> job : jobs) job.cancel(true);
+            pool.shutdownNow();
+        }
+    }
+
+    /** Independent provider jobs: one slow or unavailable source cannot block the others. */
+    public static LyricsResult findLiravaLyrics(MusicTrack track, List<String> providers) throws Exception {
+        if (track == null || providers == null || providers.isEmpty()) return null;
+        List<java.util.concurrent.Callable<LyricsResult>> tasks = new ArrayList<>();
+        for (String provider : new java.util.LinkedHashSet<>(providers)) {
+            if ("LyricsPlus".equals(provider)) tasks.add(() -> raceLiravaLyrics(track));
+            else if ("BetterLyrics".equals(provider)) tasks.add(() -> findBetterLyrics(track));
+            else if ("LRCLIB".equals(provider)) tasks.add(() -> findCatalogLyrics(track, true));
+            else if ("KuGou".equals(provider)) tasks.add(() -> findKuGouLyrics(track));
+            else if ("Paxsenix".equals(provider)) tasks.add(() -> findPaxsenixLyrics(track));
+            else if ("Zemer".equals(provider)) tasks.add(() -> findZemerLyrics(track));
+            else if ("YouTubeMusic".equals(provider)) tasks.add(() -> findYouTubeMusicLyrics(track));
+            else if ("YouTubeSubtitle".equals(provider)) tasks.add(() -> findYouTubeSubtitleLyrics(track));
+        }
+        if (tasks.isEmpty()) return null;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(tasks.size());
+        java.util.concurrent.CompletionService<LyricsResult> completion = new java.util.concurrent.ExecutorCompletionService<>(pool);
+        List<java.util.concurrent.Future<LyricsResult>> jobs = new ArrayList<>();
+        LyricsResult best = null;
+        Exception failure = null;
+        try {
+            for (java.util.concurrent.Callable<LyricsResult> task : tasks) jobs.add(completion.submit(task));
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(17);
+            for (int i = 0; i < jobs.size(); i++) {
+                long remain = deadline - System.nanoTime();
+                if (remain <= 0) { failure = new java.net.SocketTimeoutException("Lyrics lookup deadline"); break; }
+                java.util.concurrent.Future<LyricsResult> job = completion.poll(remain, java.util.concurrent.TimeUnit.NANOSECONDS);
+                if (job == null) { failure = new java.net.SocketTimeoutException("Lyrics lookup deadline"); break; }
+                try {
+                    LyricsResult result = job.get();
+                    if (result != null && result.hasLyrics()
+                            && (best == null || liravaLyricsRank(result) > liravaLyricsRank(best))) best = result;
+                    if (best != null && liravaLyricsRank(best) == 3) return best;
+                } catch (java.util.concurrent.ExecutionException error) {
+                    Throwable cause = error.getCause();
+                    if (cause instanceof Exception) {
+                        Exception next = (Exception) cause;
+                        // Prefer a retryable failure if any provider had a temporary outage.
+                        if (failure == null || failure instanceof LyricsException
+                                && !((LyricsException) failure).shouldRetry()) failure = next;
+                    }
+                }
+            }
+            if (best != null) return best;
+            if (failure != null) throw failure;
+            return null;
+        } finally {
+            for (java.util.concurrent.Future<?> job : jobs) job.cancel(true);
+            pool.shutdownNow();
+        }
+    }
+
+    static int liravaLyricsRank(LyricsResult result) {
+        if (result == null || !result.hasLyrics()) return 0;
+        for (TimedLine line : result.timedLines) if (!line.words.isEmpty()) return 3;
+        return result.syncedLyrics.trim().isEmpty() ? 1 : 2;
+    }
+
     private static LyricsResult findPaxsenixLyrics(MusicTrack track) throws Exception {
         String query = (track.title + " " + track.artist).trim();
         List<MusicTrack> candidates = AppleMusicSource.search(query, 20);

@@ -9,13 +9,16 @@ const section = (start, end) => {
   return main.slice(i, j);
 };
 const action = section("private void showLyrics()", "private static final class VeloraLyricsRequest");
-assert.ok(action.indexOf("parseSyncedLyrics(saved)") < action.indexOf("startVeloraLyricsLookup(track, true)"));
+assert.ok(action.indexOf("parseSyncedLyrics(saved)") < action.lastIndexOf("startVeloraLyricsLookup(track, true)"));
 assert.match(action, /if \(isVeloraDeviceTrack\(track\)\) openVeloraEmbeddedLyrics\(track\);\s+else startVeloraLyricsLookup\(track, true\)/);
 assert.match(action, /openVeloraManualLyrics\(track, saved\)[\s\S]*openVeloraFileLyrics\(track, tag\.text/);
 assert.match(action, /VeloraEmbeddedLyrics\.read\(input\)/);
 const lookup = section("private void startVeloraLyricsLookup", "private void lookupCatalogLyrics");
 assert.match(lookup, /showVeloraLyricsStatus\(veloraLyricsScreen, track, VeloraLyricsState\.LOADING\)[\s\S]*request\.task = veloraLyricsIo\.submit/);
 assert.match(lookup, /postDelayed\(request\.timeout, 24000L\)/);
+assert.match(lookup, /BuildConfig\.VELORA_LIRAVA_PREVIEW\) main\.postDelayed\(request\.timeout, 20000L\)/);
+assert.match(action, /BuildConfig\.VELORA_LIRAVA_PREVIEW && !isVeloraDeviceTrack\(track\)[\s\S]*startVeloraLyricsLookup\(track, true\);\s*return;/);
+assert.match(lookup, /LyricsSource\.findLiravaLyrics\(track, providers\)/);
 assert.match(lookup, /if \(request != veloraLyricsRequest\) return;[\s\S]*!isCurrentLyricsRecording\(request\.track\)/);
 assert.match(lookup, /request\.key\.equals\(veloraLyricsScreenKey\)/);
 assert.match(lookup, /!request\.key\.equals\(veloraLyricsKey\(request\.track, getVeloraLyricsProviders\(\)\)\)/);

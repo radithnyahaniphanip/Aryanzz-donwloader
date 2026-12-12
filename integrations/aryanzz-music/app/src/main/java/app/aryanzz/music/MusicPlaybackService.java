@@ -50,6 +50,10 @@ public final class MusicPlaybackService extends MediaSessionService {
             while (cause != null) {
                 if (cause instanceof HttpDataSource.InvalidResponseCodeException) {
                     int code = ((HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                    if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                        long retry = VeloraStreamRetry.httpDelay(code, loadErrorInfo.errorCount);
+                        return retry < 0 ? C.TIME_UNSET : retry;
+                    }
                     if (code == 429 || code == 503) {
                         if (loadErrorInfo.errorCount > 4) return C.TIME_UNSET;
                         long delay = 1500L << Math.max(0, loadErrorInfo.errorCount - 1);
@@ -57,6 +61,17 @@ public final class MusicPlaybackService extends MediaSessionService {
                     }
                 }
                 cause = cause.getCause();
+            }
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+                // Retry only transient network transport failures; parser, permission and codec errors are terminal.
+                for (Throwable error = loadErrorInfo.exception; error != null; error = error.getCause()) {
+                    if (error instanceof java.net.SocketTimeoutException || error instanceof java.net.ConnectException
+                            || error instanceof java.net.UnknownHostException || error instanceof java.net.SocketException) {
+                        long retry = VeloraStreamRetry.transportDelay(loadErrorInfo.errorCount);
+                        return retry < 0 ? C.TIME_UNSET : retry;
+                    }
+                }
+                if (loadErrorInfo.errorCount > 4) return C.TIME_UNSET;
             }
             return super.getRetryDelayMsFor(loadErrorInfo);
         }
@@ -119,6 +134,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         }
     };
     private ExoPlayer player;
+    private VeloraDspProcessor veloraDsp;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
     private long statsLastTickElapsedMs = 0L;
@@ -197,6 +213,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(resolving)
                 .setLoadErrorHandlingPolicy(new RetryRateLimitedLoadErrorPolicy());
         MusicAudioCaptureProcessor lyricsCapture = new MusicAudioCaptureProcessor();
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) veloraDsp = new VeloraDspProcessor(this);
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
             @Override
             protected AudioSink buildAudioSink(Context context, boolean enableFloatOutput,
@@ -204,11 +221,18 @@ public final class MusicPlaybackService extends MediaSessionService {
                 return new DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .setAudioProcessors(new AudioProcessor[]{lyricsCapture})
+                        .setAudioProcessors(veloraDsp == null ? new AudioProcessor[]{lyricsCapture}
+                                : new AudioProcessor[]{veloraDsp})
                         .build();
             }
         };
-        player = new ExoPlayer.Builder(this, renderers)
+        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(this, renderers);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            playerBuilder.setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(25000, 90000, 1500, 3000)
+                .setPrioritizeTimeOverSizeThresholds(true).build());
+        }
+        player = playerBuilder
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -400,6 +424,7 @@ public final class MusicPlaybackService extends MediaSessionService {
             player.release();
             player = null;
         }
+        if (veloraDsp != null) { veloraDsp.close(); veloraDsp = null; }
         super.onDestroy();
     }
 }
