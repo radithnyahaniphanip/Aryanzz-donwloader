@@ -3,6 +3,9 @@ main = "src/index.js"
 compatibility_date = "2026-10-31"
 keep_vars = true
 
+[triggers]
+crons = ["*/10 * * * *"]
+
 [assets]
 directory = "./public"
 binding = "ASSETS"
@@ -45,6 +48,12 @@ binding = "AUTH_DB"
 database_name = "aryanzz-auth-db"
 database_id = "cb98b8c1-31a2-4e7d-ad3b-6e647805861e"
 migrations_dir = "migrations"
+
+[[d1_databases]]
+binding = "VELORA_MUSIC_CATALOG"
+database_name = "velora-music-catalog"
+database_id = "dae7b054-dafb-42df-b9e2-19d75d818d52"
+migrations_dir = "migrations/velora-music-catalog"
 
 [vars]
 VELORA_LISTEN_TOGETHER_ENABLED = "false"
