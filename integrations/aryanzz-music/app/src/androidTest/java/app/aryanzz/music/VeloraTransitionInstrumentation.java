@@ -1,0 +1,88 @@
+package app.aryanzz.music;
+
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.SystemClock;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.exoplayer.ExoPlayer;
+import java.io.DataOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.util.Arrays;
+import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicReference;
+
+/** Exercises actual local decoders, not physical audio output or sample-accurate gap measurement. */
+public final class VeloraTransitionInstrumentation extends Instrumentation {
+    private ExoPlayer primary;
+    private VeloraNativeCrossfade transition;
+    private SharedPreferences prefs;
+    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    @Override public void onStart(){
+        Bundle report=new Bundle();int result=Activity.RESULT_CANCELED;
+        try{
+            Context context=getTargetContext();
+            MediaItem a=tone(context,"a",440),b=tone(context,"b",660);
+            prefs=context.getSharedPreferences("velora_transition_qa",Context.MODE_PRIVATE);
+            prefs.edit().putInt(VeloraTransitionPolicy.KEY,3).commit();
+            Field field=VeloraNativeCrossfade.class.getDeclaredField("secondary");field.setAccessible(true);
+            ui(()->{primary=new ExoPlayer.Builder(context).build();primary.setVolume(.8f);
+                transition=new VeloraNativeCrossfade(context,primary,prefs,()->false);
+                primary.setMediaItems(Arrays.asList(a,b));primary.prepare();primary.play();return null;});
+            await(()->ui(()->{
+                ExoPlayer secondary=(ExoPlayer)field.get(transition);
+                return secondary!=null&&primary.isPlaying()&&secondary.isPlaying()
+                    &&primary.getCurrentMediaItemIndex()==0&&primary.getVolume()<.7f&&primary.getVolume()>.1f
+                    &&secondary.getVolume()>.1f&&secondary.getCurrentPosition()>200L;
+            }),15000,"two local decoders overlapping");
+            await(()->ui(()->primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()
+                &&primary.getCurrentPosition()>2000&&field.get(transition)==null&&Math.abs(primary.getVolume()-.8f)<.01f),
+                12000,"primary queue handoff and restored volume");
+            // Crossfade off: confirm automatic queue continuity independently; this is not PCM gap measurement.
+            ui(()->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,0).apply();
+                primary.setMediaItems(Arrays.asList(a,b),0,6500L);primary.prepare();primary.play();return null;});
+            await(()->ui(()->primary.getCurrentMediaItemIndex()==0&&primary.isPlaying()),8000,"normal queue starts");
+            long start=SystemClock.elapsedRealtime();
+            await(()->ui(()->primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()
+                &&primary.getCurrentPosition()>300&&field.get(transition)==null),8000,"normal next item");
+            long elapsed=SystemClock.elapsedRealtime()-start;
+            report.putString("stream","PASS native local crossfade: concurrent decoder playback, queue handoff, volume restoration; normal next track advanced in "+elapsed+" ms (playhead, not PCM gap measurement).\n");
+            result=Activity.RESULT_OK;
+        }catch(Throwable error){report.putString("stream","FAIL native transition: "+android.util.Log.getStackTraceString(error));}
+        finally{
+            try{ui(()->{if(transition!=null)transition.close();if(primary!=null)primary.release();return null;});}catch(Throwable ignored){}
+            if(prefs!=null)prefs.edit().clear().apply();
+            finish(result,report);
+        }
+    }
+    private MediaItem tone(Context context,String id,int hz)throws Exception{
+        int rate=16000,samples=rate*8;
+        File file=new File(context.getFilesDir(),"transition-"+id+".wav");
+        try(DataOutputStream out=new DataOutputStream(new FileOutputStream(file))){
+            out.writeBytes("RIFF");out.writeInt(Integer.reverseBytes(36+samples*2));
+            out.writeBytes("WAVEfmt ");out.writeInt(Integer.reverseBytes(16));
+            out.writeShort(Short.reverseBytes((short)1));out.writeShort(Short.reverseBytes((short)1));
+            out.writeInt(Integer.reverseBytes(rate));out.writeInt(Integer.reverseBytes(rate*2));
+            out.writeShort(Short.reverseBytes((short)2));out.writeShort(Short.reverseBytes((short)16));
+            out.writeBytes("data");out.writeInt(Integer.reverseBytes(samples*2));
+            for(int i=0;i<samples;i++)out.writeShort(Short.reverseBytes((short)(2600*Math.sin(2*Math.PI*i*hz/rate))));
+        }
+        return new MediaItem.Builder().setMediaId("local:transition-"+id).setUri(Uri.fromFile(file)).build();
+    }
+    private <T>T ui(Callable<T> call)throws Exception{
+        AtomicReference<T> value=new AtomicReference<>();AtomicReference<Throwable> error=new AtomicReference<>();
+        runOnMainSync(()->{try{value.set(call.call());}catch(Throwable e){error.set(e);}});
+        if(error.get()!=null)throw new RuntimeException(error.get());return value.get();
+    }
+    private static void await(Callable<Boolean> check,long timeout,String label)throws Exception{
+        long end=SystemClock.elapsedRealtime()+timeout;
+        do{if(check.call())return;SystemClock.sleep(50);}while(SystemClock.elapsedRealtime()<end);
+        throw new AssertionError("Timed out: "+label);
+    }
+}
