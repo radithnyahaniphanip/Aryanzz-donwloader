@@ -973,6 +973,17 @@ public final class MainActivity extends ComponentActivity {
         searchTasks.clear();
     }
 
+    private void showLiravaRadio() {
+        List<MusicTrack> stations = VeloraLiravaRadio.stations();
+        String[] labels = new String[stations.size()];
+        for (int i=0;i<labels.length;i++) labels[i]=stations.get(i).title;
+        new AlertDialog.Builder(this).setTitle("Radio live · FLAC")
+            .setItems(labels,(dialog,which)->{
+                MusicTrack track=stations.get(which);
+                playTrack(track,Collections.singletonList(track));
+            }).setNegativeButton("Tutup",null).show();
+    }
+
     private LinearLayout buildHomePage() {
         LinearLayout pageView = column();
 
@@ -986,6 +997,14 @@ public final class MainActivity extends ComponentActivity {
         welcome.setPadding(0, dp(5), 0, dp(BuildConfig.VELORA_STANDALONE ? 12 : 2));
         ViewCompat.setAccessibilityHeading(welcome, BuildConfig.VELORA_STANDALONE);
         pageView.addView(welcome);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            addSection(pageView, "Radio lossless", "Pilih stasiun", this::showLiravaRadio);
+            TextView radio = pill("Radio Paradise · FLAC", PANEL_ALT, TEXT);
+            radio.setMinHeight(dp(48));
+            radio.setContentDescription("Pilih stasiun radio FLAC");
+            radio.setOnClickListener(v -> showLiravaRadio());
+            pageView.addView(radio);
+        }
         if (!BuildConfig.VELORA_STANDALONE) {
             TextView subtitle = text("Musik pilihan untuk menemani harimu", 12, MUTED, false);
             subtitle.setPadding(0, 0, 0, dp(12));
@@ -4665,6 +4684,7 @@ public final class MainActivity extends ComponentActivity {
     private boolean isNativePlayableTrack(MusicTrack track) {
         if (track == null) return false;
         String source = track.source == null ? "" : track.source;
+        if (VeloraLiravaRadio.SOURCE.equals(source)) return BuildConfig.VELORA_LIRAVA_PREVIEW && VeloraLiravaRadio.matches(track);
         if (VeloraIncompetech.SOURCE.equals(source)) {
             return BuildConfig.VELORA_STANDALONE && VeloraIncompetech.match(track) != null;
         }
@@ -7176,6 +7196,13 @@ public final class MainActivity extends ComponentActivity {
     // This preview uses the existing title/artist-matched catalogue, not audio matching
     // or video captions. Keep saved provider preferences intact for other builds.
     private List<String> getVeloraLyricsProviders() {
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            List<String> providers = new ArrayList<>();
+            if (lyricsLyricsPlusEnabled) providers.add("LyricsPlus");
+            if (lyricsBetterLyricsEnabled) providers.add("BetterLyrics");
+            if (lyricsLrclibEnabled) providers.add("LRCLIB");
+            return providers;
+        }
         return lyricsLrclibEnabled ? Collections.singletonList("LRCLIB") : Collections.emptyList();
     }
 
@@ -7183,7 +7210,7 @@ public final class MainActivity extends ComponentActivity {
         if (!isCurrentLyricsRecording(track) || isVeloraDeviceTrack(track)) return;
         List<String> providers = getVeloraLyricsProviders();
         boolean supported = !track.title.trim().isEmpty() && !veloraSearchArtist(track).isEmpty()
-                && !"podcast".equals(track.source);
+                && !"podcast".equals(track.source) && !VeloraLiravaRadio.SOURCE.equals(track.source);
         String key = veloraLyricsKey(track, providers);
         LyricsSource.LyricsResult cached = veloraLyricsCache.get(key);
         if (supported && cached != null) {
@@ -7214,13 +7241,14 @@ public final class MainActivity extends ComponentActivity {
         VeloraLyricsRequest request = new VeloraLyricsRequest(track, key);
         veloraLyricsRequest = request;
         request.timeout = () -> finishVeloraLyricsLookup(request, null, VeloraLyricsState.TEMPORARY);
-        main.postDelayed(request.timeout, 24000L);
+        main.postDelayed(request.timeout, BuildConfig.VELORA_LIRAVA_PREVIEW ? 45000L : 24000L);
         try {
             request.task = veloraLyricsIo.submit(() -> {
                 LyricsSource.LyricsResult result = null;
                 VeloraLyricsState state = VeloraLyricsState.NO_MATCH;
                 try {
-                    result = LyricsSource.findCatalogLyrics(track, true);
+                    if (BuildConfig.VELORA_LIRAVA_PREVIEW) result = LyricsSource.findLiravaLyrics(track, providers);
+                    else result = LyricsSource.findCatalogLyrics(track, true);
                 } catch (LyricsSource.LyricsException refusalOrTemporary) {
                     // 401/403/415 and other terminal HTTP responses never surface a Retry action.
                     state = refusalOrTemporary.shouldRetry()
@@ -7580,6 +7608,7 @@ public final class MainActivity extends ComponentActivity {
         if (BuildConfig.VELORA_STANDALONE) {
             if (lyricsAutoOpen && track != null && !isVeloraDeviceTrack(track)
                     && !veloraRadioLocalKeys.contains(track.key())
+                    && !VeloraLiravaRadio.SOURCE.equals(track.source)
                     && !"podcast".equals(track.source)
                     && controller != null && controller.isPlaying() && isNativePlayableTrack(track)
                     && manualLyrics.getOrDefault(track.key(), "").trim().isEmpty()) {
