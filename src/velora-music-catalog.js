@@ -63,27 +63,30 @@ export function catalogFtsExpression(query) {
   return [...new Set(tokens)].map(token => '"' + token.replace(/"/g, '""') + '"*').join(" AND ");
 }
 export function encodeCatalogCursor(row) {
-  if (!row || !Number.isSafeInteger(Number(row.updated_at)) ||
-      !/^[a-z0-9:_-]{1,180}$/i.test(String(row.id || ""))) return "";
-  return btoa(JSON.stringify({ t: Number(row.updated_at), id: String(row.id) }))
-    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+  const id = String(row?.id || "");
+  if (!row || !Number.isSafeInteger(Number(row.updated_at)) || !id || id.length > 220 || /[\u0000-\u001f]/.test(id)) return "";
+  const bytes = new TextEncoder().encode(JSON.stringify({ t: Number(row.updated_at), id }));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 export function decodeCatalogCursor(value) {
   if (!value) return null;
-  if (typeof value !== "string" || value.length > 512 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  if (typeof value !== "string" || value.length > 1024 || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
   try {
     const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
-    const raw = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
-    const parsed = JSON.parse(raw);
-    if (!Number.isSafeInteger(parsed.t) ||
-        !/^[a-z0-9:_-]{1,180}$/i.test(String(parsed.id || ""))) return null;
-    return { updated_at: parsed.t, id: String(parsed.id) };
+    const binary = atob(base64 + "=".repeat((4 - base64.length % 4) % 4));
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0));
+    const parsed = JSON.parse(new TextDecoder().decode(bytes));
+    const id = String(parsed.id || "");
+    if (!Number.isSafeInteger(parsed.t) || !id || id.length > 220 || /[\u0000-\u001f]/.test(id)) return null;
+    return { updated_at: parsed.t, id };
   } catch { return null; }
 }
 export function classifyDj(title, artist, genre, tags = "") {
   return DJ_TERMS.test([title, artist, genre, tags].join(" "));
 }
-function normalizeTrack(input, query) {
+export function normalizeTrack(input, query) {
   const provider = String(input.provider || "");
   const providerId = cleanText(input.providerId, 180);
   const title = cleanText(input.title, 240);
