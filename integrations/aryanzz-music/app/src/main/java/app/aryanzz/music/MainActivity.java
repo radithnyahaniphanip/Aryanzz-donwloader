@@ -9825,26 +9825,30 @@ public final class MainActivity extends ComponentActivity {
         });
     }
 
+    private interface VeloraAutoEqLoader<T>{T load(VeloraAutoEqCatalog.Entry entry)throws Exception;}
     private void showVeloraAutoEqCatalog(java.util.function.Consumer<int[]> apply) {
+        showVeloraAutoEqCatalog(false,VeloraAutoEqCatalog::profile,apply);
+    }
+    private <T> void showVeloraAutoEqCatalog(boolean parametric,VeloraAutoEqLoader<T> loader,java.util.function.Consumer<T> apply) {
         loadVeloraAutoEq("Sumber pengukuran",VeloraAutoEqCatalog::sources,sources->{
             if(sources.isEmpty()){toast("Sumber pengukuran belum tersedia.");return;}
             String[] labels=new String[sources.size()];for(int i=0;i<labels.length;i++)labels[i]=sources.get(i).name;
-            new AlertDialog.Builder(this).setTitle("AutoEQ · pilih sumber pengukuran").setItems(labels,(d,i)->showVeloraAutoEqQuery(sources.get(i),apply)).setNegativeButton("Tutup",null).show();
+            new AlertDialog.Builder(this).setTitle("AutoEQ · pilih sumber pengukuran").setItems(labels,(d,i)->showVeloraAutoEqQuery(sources.get(i),parametric,loader,apply)).setNegativeButton("Tutup",null).show();
         });
     }
 
-    private void showVeloraAutoEqQuery(VeloraAutoEqCatalog.Entry source,java.util.function.Consumer<int[]> apply){
+    private <T> void showVeloraAutoEqQuery(VeloraAutoEqCatalog.Entry source,boolean parametric,VeloraAutoEqLoader<T> loader,java.util.function.Consumer<T> apply){
         LinearLayout content=column();content.setPadding(dp(16),dp(8),dp(16),dp(8));
-        content.addView(text("Profil dari repositori AutoEQ, dipetakan ke 10 band. Tidak sama dengan filter parametrik asli.",12,MUTED,false));
+        content.addView(text(parametric?"Profil parametrik asli dari repositori AutoEQ. Filter PK, LS dan HS dengan Q diproses dalam PCM.":"Profil dari repositori AutoEQ, dipetakan ke 10 band. Tidak sama dengan filter parametrik asli.",12,MUTED,false));
         EditText query=field("Model headphone");query.setSingleLine(true);content.addView(query);
         AlertDialog search=new AlertDialog.Builder(this).setTitle("Cari headphone · "+source.name).setView(content).setNegativeButton("Batal",null).setPositiveButton("Cari",null).create();
         search.setOnShowListener(d->search.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String term=query.getText().toString().trim();if(term.length()<2){query.setError("Minimal 2 karakter");return;}
-            search.dismiss();loadVeloraAutoEq("Mencari profil",()->VeloraAutoEqCatalog.search(source,term),matches->{
+            search.dismiss();loadVeloraAutoEq("Mencari profil",()->VeloraAutoEqCatalog.search(source,term,parametric),matches->{
                 if(matches.entries.isEmpty()){toast("Tidak ada profil yang cocok di sumber ini.");return;}
                 String[] labels=new String[matches.entries.size()];for(int i=0;i<labels.length;i++)labels[i]=matches.entries.get(i).name;
                 new AlertDialog.Builder(this).setTitle(matches.truncated?"Hasil profil · sebagian":"Pilih profil headphone")
-                    .setItems(labels,(x,i)->loadVeloraAutoEq("Memuat kurva",()->VeloraAutoEqCatalog.profile(matches.entries.get(i)),apply))
+                    .setItems(labels,(x,i)->loadVeloraAutoEq("Memuat kurva",()->loader.load(matches.entries.get(i)),apply))
                     .setNegativeButton("Tutup",null).show();
             });
         }));search.show();
@@ -9967,6 +9971,11 @@ public final class MainActivity extends ComponentActivity {
                 enable.setChecked(true);persist.run();refreshParam.run();dialog.dismiss();
             }));dialog.show();
         });controls.addView(paramEq);
+        TextView paramCatalog=pill("Cari headphone · Parametric EQ",PANEL_ALT,TEXT);paramCatalog.setMinHeight(dp(48));
+        paramCatalog.setOnClickListener(v->showVeloraAutoEqCatalog(true,VeloraAutoEqCatalog::parametricProfile,raw->{
+            prefs.edit().putString(VeloraParametricEq.KEY,raw).apply();
+            enable.setChecked(true);persist.run();refreshParam.run();toast("Profil parametrik diterapkan.");
+        }));controls.addView(paramCatalog);
         TextView clearParam=pill("Kembali ke Graphic EQ 10 band",PANEL_ALT,TEXT);clearParam.setMinHeight(dp(48));
         clearParam.setOnClickListener(v->{prefs.edit().remove(VeloraParametricEq.KEY).apply();refreshParam.run();});
         controls.addView(clearParam);
