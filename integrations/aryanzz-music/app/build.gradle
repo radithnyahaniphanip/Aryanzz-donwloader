@@ -76,7 +76,7 @@ android {
     }
 
     if (veloraStandalone) {
-        sourceSets.debug.manifest.srcFile "src/velora/AndroidManifest.xml"
+        sourceSets.debug.manifest.srcFile (veloraPreviewLirava ? "src/liravaDebug/AndroidManifest.xml" : "src/velora/AndroidManifest.xml")
         if (veloraPreviewLirava) sourceSets.release.manifest.srcFile "src/liravaRelease/AndroidManifest.xml"
     }
 
