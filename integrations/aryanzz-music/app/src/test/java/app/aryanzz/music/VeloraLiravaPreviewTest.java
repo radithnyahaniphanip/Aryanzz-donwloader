@@ -91,4 +91,17 @@ public class VeloraLiravaPreviewTest {
         assertTrue(VeloraSearchEdition.discoveryVariants("Contoh Lagu versi asli").isEmpty());
         assertTrue(VeloraSearchEdition.discoveryVariants("DJ").contains("DJ set"));
     }
+    @Test public void graphicEqImportsBoundedCurveWithoutChangingOtherDspSettings() {
+        int[] gains = VeloraGraphicEqImport.parse("GraphicEQ: 31 -2; 62 2; 1000 0; 16000 30");
+        assertEquals(10,gains.length);
+        assertEquals(-20,gains[0]);
+        assertEquals(20,gains[1]);
+        assertEquals(0,gains[5]);
+        assertEquals(120,gains[9]);
+        for (int gain : gains) assertTrue(gain >= -120 && gain <= 120);
+        for (String invalid : new String[]{"Filter 1: ON PK Fc 1000 Hz", "GraphicEQ: 31 NaN; 62 0", "GraphicEQ: 31 0; 31 1", "GraphicEQ: 31 0"}) {
+            try { VeloraGraphicEqImport.parse(invalid); fail("Invalid profile accepted"); }
+            catch (IllegalArgumentException expected) {}
+        }
+    }
 }
