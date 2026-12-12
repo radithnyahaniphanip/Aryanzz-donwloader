@@ -1775,7 +1775,7 @@ public final class MainActivity extends ComponentActivity {
 
         if (!compactSearch) addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
-            if (compactSearch) {
+            if (compactSearch && !BuildConfig.VELORA_LIRAVA_PREVIEW) {
                 addVeloraOnlineBrowse(view);
                 if (veloraOnlineBrowse) return view;
             }
@@ -1841,33 +1841,22 @@ public final class MainActivity extends ComponentActivity {
             view.addView(onlineHeading);
             view.addView(text("Pencarian: " + searchQuery, 12, MUTED, false));
         }
-        if (!localMatches.isEmpty()) {
-            addSection(view, "Di perangkat", "", null);
-            addTrackRows(view, localMatches, localMatches.size());
-        }
-        if (!displayResults.isEmpty()) {
-            addSection(view, singleSource ? selectedSource.name : openCatalogOnly ? "Hasil berlisensi terbuka"
-                    : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
-            addTrackRows(view, displayResults, displayResults.size());
-        }
-        if (BuildConfig.VELORA_LIRAVA_PREVIEW && !singleSource && !openCatalogOnly && !serviceLink
-                && !"local".equals(searchScope) && !liravaCatalogueReferences.isEmpty()) {
-            List<MusicTrack> references = new ArrayList<>();
-            for (MusicTrack reference : liravaCatalogueReferences) {
-                boolean alreadyPlayable = false;
-                for (MusicTrack audio : displayResults) {
-                    if (VeloraCatalogueMatch.sameRecordingMetadata(reference, audio)) { alreadyPlayable = true; break; }
-                }
-                if (!alreadyPlayable) references.add(reference);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            List<MusicTrack> unified = new ArrayList<>(localMatches);
+            unified.addAll(displayResults);
+            if (!unified.isEmpty()) {
+                addSection(view, "Hasil pencarian", "", null);
+                addTrackRows(view, unified, unified.size());
             }
-            if (!references.isEmpty()) {
-                addSection(view, "Katalog lagu", "", null);
-                view.addView(text("Judul ditemukan di katalog. Stream penuh belum terverifikasi.", 11, MUTED, false));
-                for (MusicTrack reference : references) {
-                    addProfileAction(view, "▶", reference.title,
-                            reference.artist + " · Cari stream dan putar di Velora",
-                            () -> resolveLiravaAndPlay(reference));
-                }
+        } else {
+            if (!localMatches.isEmpty()) {
+                addSection(view, "Di perangkat", "", null);
+                addTrackRows(view, localMatches, localMatches.size());
+            }
+            if (!displayResults.isEmpty()) {
+                addSection(view, singleSource ? selectedSource.name : openCatalogOnly ? "Hasil berlisensi terbuka"
+                        : searchDiscoveryMode ? "Jelajahi genre" : "Hasil online", "", null);
+                addTrackRows(view, displayResults, displayResults.size());
             }
         }
         if (compactSearch && !searchLoading
@@ -1900,9 +1889,9 @@ public final class MainActivity extends ComponentActivity {
                     message = veloraServiceLinkStatus;
                 }
             }
-            if (BuildConfig.VELORA_LIRAVA_PREVIEW && !liravaCatalogueReferences.isEmpty() && !searchLoading
-                    && !singleSource && !openCatalogOnly && !serviceLink && !"local".equals(searchScope)) {
-                message = "Lagu ditemukan di katalog, tetapi belum ada stream penuh yang cocok dan dapat diputar.";
+            if (BuildConfig.VELORA_LIRAVA_PREVIEW && !searchLoading && !serviceLink) {
+                message = veloraSourceFailed ? "Sebagian sumber belum merespons. Coba lagi atau gunakan judul dan artis."
+                        : "Belum ada rekaman yang bisa diputar untuk pencarian ini.";
             }
             view.addView(emptyCard(message));
         }
@@ -5273,7 +5262,8 @@ public final class MainActivity extends ComponentActivity {
         veloraCommonsNextPage = null;
         veloraCommonsCursorInvalidated = false;
         clearVeloraOnlineBrowse();
-        // A new query must honor the chosen device/online/provider scope.
+        // Lirava uses one search across all configured playback sources and device audio.
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) searchScope = "all";
         final boolean foundPreset = BuildConfig.VELORA_STANDALONE && MusicSearchRelevance.isEvidencePreset(query);
         searchDiscoveryMode = discoveryMode || foundPreset;
         selectedCollectionTitle = "";
@@ -5490,15 +5480,7 @@ public final class MainActivity extends ComponentActivity {
                         VeloraSearchEdition.score(edition, query, left.title, left.artist)));
                 if (matches.size() > 12) matches.subList(12, matches.size()).clear();
                 if (Thread.currentThread().isInterrupted()) return;
-                main.post(() -> {
-                    if (activityDestroyed || requestId != searchGeneration) return;
-                    liravaCatalogueReferences.clear();
-                    liravaCatalogueReferences.addAll(matches);
-                    if ("search".equals(page)) {
-                        if (shouldDeferVeloraSearchRender()) veloraSearchRenderDeferred = true;
-                        else refreshCurrentPagePreservingScroll();
-                    }
-                });
+                // Catalogue metadata is an internal search hint only, never a playable row.
                 // Use the catalogue credit to refine the official Audius query.
                 // Never enqueue a different artist, edition or short preview.
                 if (!matches.isEmpty()) {
@@ -5617,7 +5599,7 @@ public final class MainActivity extends ComponentActivity {
                     || (collections != null && !collections.isEmpty());
             boolean searchVisible = "search".equals(page);
             boolean deferSearchRender = searchVisible && shouldDeferVeloraSearchRender();
-            boolean autoScrollToResults = searchVisible && !deferSearchRender
+            boolean autoScrollToResults = !BuildConfig.VELORA_LIRAVA_PREVIEW && searchVisible && !deferSearchRender
                     && hasIncomingResults && !searchResultsAutoScrolled;
             if (autoScrollToResults) searchResultsAutoScrolled = true;
             if (verifiedTracks != null) {
@@ -5632,7 +5614,8 @@ public final class MainActivity extends ComponentActivity {
                             exists = true;
                             break;
                         }
-                        if (BuildConfig.VELORA_STANDALONE && current.playableUrl().equals(track.playableUrl())) {
+                        if (BuildConfig.VELORA_STANDALONE && (current.playableUrl().equals(track.playableUrl())
+                                || BuildConfig.VELORA_LIRAVA_PREVIEW && VeloraCatalogueMatch.sameProviderDuplicate(current, track))) {
                             if (VeloraCatalogContinuation.preferDuplicate(track.key(), playbackPriority(track),
                                     current.key(), playbackPriority(current))) {
                                 searchResults.set(i, track);
@@ -7673,7 +7656,7 @@ public final class MainActivity extends ComponentActivity {
             content.addView(manual, new LinearLayout.LayoutParams(-2, dp(48)));
         }
         if (state == VeloraLyricsState.TEMPORARY) {
-            TextView again = text("Coba katalog lagi", 13, accentColor, true);
+            TextView again = text("Cari lirik lagi", 13, accentColor, true);
             again.setGravity(Gravity.CENTER);
             again.setPadding(dp(12), 0, dp(12), 0);
             again.setOnClickListener(v -> startVeloraLyricsLookup(track, true));
