@@ -1,4 +1,4 @@
-import {inspectMedia,receiveFile,publicLink,verifyResolution} from "./next-core.js";
+import {inspectMedia,receiveFile,publicLink,pastedLinks,verifyResolution} from "./next-core.js";
 import {findTitles} from "./next-discovery.js";
 import {findPlaylists,listPlaylist} from "./next-playlist.js";
 const $=id=>document.getElementById(id);
@@ -71,6 +71,16 @@ async function inspect(item,requested="all"){
     files.append(panel,disclosure);
    }
   }
+  if(!result.options.length&&result.embed){
+   const player=button("Lihat pratinjau TikTok",()=>{
+    const u=new URL(result.embed);
+    if(u.origin!=="https://www.tiktok.com"||!/^\/player\/v1\/\d{8,24}$/.test(u.pathname))return;
+    const iframe=node("iframe");iframe.className="official-frame";iframe.title="Pratinjau resmi TikTok";
+    iframe.loading="lazy";iframe.referrerPolicy="no-referrer";iframe.allow="fullscreen";
+    iframe.src=u.href;player.replaceWith(iframe);
+   });
+   files.append(player);
+  }
   if(result.attribution)files.append(node("p",result.attribution));
   if((!result.options.length||result.attribution)&&publicLink(result.source)){const a=node("a",result.attribution?"Sumber dan atribusi ↗":"Buka postingan asli ↗");a.href=result.source;a.target="_blank";a.rel="noopener noreferrer";files.append(a);}
  }catch(error){endError(op,error);}finally{finish(op);}
@@ -100,10 +110,22 @@ for(const control of document.querySelectorAll("[data-tab]"))control.onclick=()=
  matches.replaceChildren();files.replaceChildren();announce("");query.value="";
 };
 $("abort").onclick=()=>{current?.abort();if(current){announce("Dibatalkan. Tidak ada file yang disimpan.");finish(current);}};
+function showLinkQueue(links){
+  current?.abort();current=null;submit.disabled=false;transfers.hidden=true;matches.replaceChildren();files.replaceChildren();
+  links.forEach((url,index)=>entry(matches,"Tautan "+(index+1),new URL(url).hostname,button("Periksa",()=>inspect(url))));
+  announce(links.length+" tautan dikenali. Pilih tautan yang mau diperiksa.");
+}
+query.addEventListener("paste",event=>{
+  if(tab!=="link")return;
+  const clean=pastedLinks(event.clipboardData?.getData("text"));
+  if(!clean.length)return;
+  event.preventDefault();query.value=clean[0];
+  if(clean.length>1)showLinkQueue(clean);
+});
 $("search").onsubmit=async event=>{
  event.preventDefault();const q=query.value.trim(),requested=kind.value;if(!q)return;
  matches.replaceChildren();files.replaceChildren();playlist=null;
- if(tab==="link")return inspect(q);
+ if(tab==="link"){const links=pastedLinks(q);return links.length>1?showLinkQueue(links):inspect(links[0]||q);}
  if(tab==="playlist"&&publicLink(q))return viewPlaylist(q);
  if(tab==="title"&&publicLink(q))return inspect(q,requested);
  const op=start("Mencari "+(tab==="playlist"?"playlist":"judul")+"…");

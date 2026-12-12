@@ -1,24 +1,38 @@
-const MAX=96*1024*1024, KINDS={mp4:"video/mp4",mp3:"audio/mpeg",flac:"audio/flac",jpg:"image/jpeg",png:"image/png",webp:"image/webp"};
+const MAX=96*1024*1024, KINDS={mp4:"video/mp4",mp3:"audio/mpeg",flac:"audio/flac",jpg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",webm:"video/webm",m4a:"audio/mp4",wav:"audio/wav",ogg:"audio/ogg"};
 const limited=(signal,ms)=>AbortSignal.any([signal,AbortSignal.timeout(ms)].filter(Boolean));
 export function publicLink(value){
-  try{const u=new URL(String(value).trim());if(u.protocol!=="https:"||u.username||u.password||u.port||u.hostname==="localhost"||!u.hostname.includes(".")||/^(?:\d+[.]){3}\d+$/.test(u.hostname))return null;u.hash="";return u.href;}catch{return null}
+  try{const u=new URL(String(value).trim());if(u.protocol!=="https:"||u.username||u.password||u.port||/(?:^|\.)(?:localhost|local)$/.test(u.hostname)||!u.hostname.includes(".")||/^(?:\d+[.]){3}\d+$/.test(u.hostname))return null;u.hash="";return u.href;}catch{return null}
+}
+export function pastedLinks(value){
+  const text=String(value||"").slice(0,12000);
+  const exact=/\s/.test(text.trim())?null:publicLink(text);
+  if(exact)return [exact];
+  const urls=[...text.matchAll(/https:\/\/[^\s<>"'\x60]+/gi)].map(m=>publicLink(m[0].replace(/[),.;!?}\]]+$/g,""))).filter(Boolean);
+  return [...new Set(urls)].slice(0,12);
 }
 function route(value,origin,path){
   try{const u=new URL(value,origin);return u.origin===origin&&u.pathname===path&&!u.hash&&!u.username&&!u.password?u:null;}catch{return null;}
 }
 async function json(res){
   const data=await res.json().catch(()=>null);
-  if(!res.ok||data?.ok===false||!data)throw new Error(res.status===429?"Sumber membatasi permintaan. Coba lagi nanti.":String(data?.error||"Sumber tidak memberi hasil (HTTP "+res.status+").").slice(0,175));
+  if(!res.ok||data?.ok===false||!data){
+    const error=new Error(res.status===429?"Sumber membatasi permintaan. Coba lagi nanti.":String(data?.error||"Sumber tidak memberi hasil (HTTP "+res.status+").").slice(0,175));
+    error.status=res.status;error.detail=data;throw error;
+  }
   return data;
 }
 export function signature(data,ext){
   const t=(a,b)=>String.fromCharCode(...data.subarray(a,b));
-  if(ext==="mp4")return data.length>=12&&t(4,8)==="ftyp";
+  if(ext==="mp4"||ext==="m4a")return data.length>=12&&t(4,8)==="ftyp";
   if(ext==="mp3")return data.length>=4&&(t(0,3)==="ID3"||data[0]===255&&(data[1]&224)===224&&(data[1]&6)!==0);
   if(ext==="flac")return t(0,4)==="fLaC";
   if(ext==="jpg")return data[0]===255&&data[1]===216&&data[2]===255;
   if(ext==="png")return data[0]===137&&t(1,4)==="PNG"&&data[4]===13&&data[5]===10&&data[6]===26&&data[7]===10;
   if(ext==="webp")return t(0,4)==="RIFF"&&t(8,12)==="WEBP";
+  if(ext==="gif")return t(0,6)==="GIF87a"||t(0,6)==="GIF89a";
+  if(ext==="wav")return t(0,4)==="RIFF"&&t(8,12)==="WAVE";
+  if(ext==="ogg")return t(0,4)==="OggS";
+  if(ext==="webm")return data[0]===26&&data[1]===69&&data[2]===223&&data[3]===163;
   return false;
 }
 async function prefix(response,ext){
@@ -36,6 +50,28 @@ const checked=(signal,ms)=>({signal:limited(signal,ms),cache:"no-store",credenti
 function capResults(list){
   const found=new Set();return list.filter(Boolean).filter(x=>{const k=x.ext+":"+x.height+":"+x.label;if(found.has(k))return false;found.add(k);return true;});
 }
+const mimeFor=(value,ext)=>{
+  const v=String(value||"").split(";")[0].trim().toLowerCase();
+  return v===KINDS[ext]||v==="application/octet-stream"||
+    (ext==="wav"&&["audio/x-wav","audio/wave"].includes(v))||
+    (ext==="m4a"&&v==="audio/x-m4a")||(ext==="mp3"&&v==="audio/mp3")||
+    (ext==="flac"&&v==="audio/x-flac");
+};
+function tiktokPost(value){
+  const u=new URL(value);
+  if(!["www.tiktok.com","m.tiktok.com","tiktok.com"].includes(u.hostname))return null;
+  const match=u.pathname.match(/^\/(?:@[\w.-]+\/)?(photo|video)\/(\d{8,24})\/?$/);
+  return match?{kind:match[1],id:match[2]}:null;
+}
+function officialTikTok(value,post){
+  try{const u=new URL(value);return post&&u.origin==="https://www.tiktok.com"&&u.pathname==="/player/v1/"+post.id?
+    "https://www.tiktok.com/player/v1/"+post.id+"?controls=1&autoplay=0":null;}catch{return null;}
+}
+function officialResult(detail,source,options,note){
+  const post=tiktokPost(source);
+  const player=detail.embedUrl||(detail.ok===true&&post?"https://www.tiktok.com/player/v1/"+post.id:null);
+  return {title:detail.title||"Tautan diperiksa",source,options,note,embed:officialTikTok(player,post)};
+}
 export async function inspectMedia(input,{signal,origin=location.origin,fetcher=fetch,kind="all"}={}){
   if(input?.platform==="original"&&input.media)input={...input.media,platform:"original",title:input.title||input.media.title};
   if(input?.platform==="original"&&Array.isArray(input.formats)&&input.license){
@@ -52,32 +88,56 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
   }
   const href=publicLink(input?.url??input);
   if(!href)throw new Error("Tempel tautan HTTPS yang lengkap.");
-  const url=new URL(href),direct=url.pathname.match(/\.(mp4|mp3|flac)$/i)?.[1]?.toLowerCase();
-  if(direct){
-    const target=new URL("/api/direct-file",origin); target.searchParams.set("url",href);target.searchParams.set("filename","aryanzz."+direct);
-    const res=await fetcher(target,{...checked(signal,12000),headers:{Range:"bytes=0-63"}});
-    if(!res.ok||!await prefix(res,direct))throw new Error("Tautan file merespons, tapi isinya bukan "+direct.toUpperCase()+" yang dapat dibaca.");
+  const url=new URL(href),suffix=url.pathname.match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+  const direct=suffix==="jpeg"?"jpg":suffix;
+  if(Object.hasOwn(KINDS,direct)){
+    const image=KINDS[direct].startsWith("image/");
+    const target=new URL(image?"/api/image/file":"/api/direct-file",origin);
+    target.searchParams.set("url",href);target.searchParams.set("filename","aryanzz."+direct);
+    const res=await fetcher(target,{...checked(signal,12000),headers:image?{}:{Range:"bytes=0-63"}});
+    if(!res.ok||!mimeFor(res.headers.get("content-type"),direct)||!await prefix(res,direct)){
+      await res.body?.cancel().catch(()=>{});
+      return {title:"File tidak dapat diperiksa",source:href,options:[],note:"Sumber tidak mengirim file "+direct.toUpperCase()+" yang valid."};
+    }
     const bytes=Number(res.headers.get("content-range")?.split("/").at(-1))||(res.status===200?Number(res.headers.get("content-length")):0);
-    return {title:decodeURIComponent(url.pathname.split("/").pop()),options:[candidate(direct,target,{bytes})].filter(Boolean)};
+    let title=url.pathname.split("/").pop();try{title=decodeURIComponent(title);}catch{}
+    return {title,source:href,options:[candidate(direct,target,{bytes})].filter(Boolean),note:bytes>MAX?"File melebihi batas 96 MB di pratinjau.":"File asli terdeteksi. Isi lengkap diperiksa saat disimpan."};
   }
-  const detail=await json(await fetcher(new URL("/api/platform/info",origin),{
-    ...checked(signal,23000),method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:href,expectedPlatform:"all",fast:true})}));
-  const source=publicLink(detail.canonicalUrl)||href;
-  if(detail.isLive||detail.isUpcoming)return {title:detail.title||"TikTok LIVE",source,options:[],note:"Siaran aktif atau terjadwal bukan file unduhan. Gunakan arsip resmi jika terbit."};
-  if(/(?:^|\.)tiktok\.com$/.test(new URL(source).hostname)&&new URL(source).pathname.includes("/photo/")){
+  async function info(url,fast,timeout=23000){
+    return json(await fetcher(new URL("/api/platform/info",origin),{
+      ...checked(signal,timeout),method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({url,expectedPlatform:"all",fast})}));
+  }
+  let detail,attemptError;
+  try{detail=await info(href,true);}
+  catch(error){
+    signal?.throwIfAborted();attemptError=error;
+    const host=url.hostname, canonical=publicLink(error.detail?.canonicalUrl);
+    if(![400,401,403,404,429].includes(error.status)&&/(?:^|\.)tiktok\.com$/.test(host)&&tiktokPost(canonical||href)?.kind!=="photo"){
+      try{detail=await info(canonical||href,false,18000);}catch(second){signal?.throwIfAborted();attemptError=second;}
+    }
+    if(!detail)detail={...(error.detail||{}),...(attemptError?.detail||{})};
+  }
+  let source=publicLink(detail.canonicalUrl)||href;
+  // Never use a URL on another host as a TikTok creator/post handoff.
+  if(/(?:^|\.)tiktok\.com$/.test(url.hostname)&&!/(?:^|\.)tiktok\.com$/.test(new URL(source).hostname))source=href;
+  if(detail.isLive||detail.isUpcoming)return {title:detail.title||"Siaran langsung",source,options:[],note:"Siaran aktif atau terjadwal bukan file unduhan. Gunakan arsip resmi jika terbit."};
+  if(tiktokPost(source)?.kind==="photo"){
     const files=new URL("/api/image/extract",origin); files.searchParams.set("url",source);
-    const result=await json(await fetcher(files,checked(signal,28000))).catch(error=>({error:error.message}));
-    const options=capResults((result.images||[]).slice(0,12).map((x,i)=>candidate(x.ext==="jpeg"?"jpg":x.ext,route(x.downloadUrl,origin,"/api/social-image-file"),{label:"Foto "+(i+1)+" · verifikasi saat simpan"})));
-    return {title:detail.title||"TikTok Photo Mode",source,options,note:options.length?"Ini galeri foto, bukan MP4.":result.error||"Foto asli belum disediakan. Buka TikTok dan pilih Simpan foto jika tersedia."};
+    const result=await json(await fetcher(files,checked(signal,28000))).catch(error=>({error:error.message,code:error.detail?.code}));
+    signal?.throwIfAborted();
+    const options=capResults((Array.isArray(result.images)?result.images:[]).slice(0,12).map((x,i)=>candidate(x.ext==="jpeg"?"jpg":x.ext,route(x.downloadUrl,origin,"/api/social-image-file"),{label:"Foto "+(i+1)+" · periksa saat simpan"})));
+    const note=options.length?"Ini galeri foto, bukan MP4.":result.code==="CREATOR_DOWNLOAD_DISABLED"?"Kreator menonaktifkan penyimpanan foto.":(result.error?result.error+" ":"")+"Di TikTok, pilih Bagikan → Simpan foto jika opsi itu ada.";
+    return officialResult({...detail,title:detail.title||"TikTok Photo Mode"},source,options,note);
   }
   async function verify(formats){
     const rows=[];
     for(const f of Array.isArray(formats)?formats:[]){
       const ext=String(f?.ext||"").toLowerCase(),target=route(f.downloadUrl,origin,"/api/social-file");
-      if(!["mp4","mp3","flac"].includes(ext)||!target||f.videoOnly||(kind==="video"&&ext!=="mp4")||(kind==="audio"&&ext==="mp4"))continue;
+      if(!["mp4","mp3","flac","m4a","webm","wav","ogg"].includes(ext)||!target||f.videoOnly||(kind==="video"&&!KINDS[ext].startsWith("video/"))||(kind==="audio"&&!KINDS[ext].startsWith("audio/")))continue;
       if(rows.some(x=>x.href===target.href))continue;
       rows.push({href:target.href,url:target,ext,f});
-      if(rows.length>=4)break;
+      if(rows.length>=6)break;
     }
     const one=async row=>{try{
       const p=new URL(row.href);p.searchParams.set("probe","1");p.searchParams.delete("preview");
@@ -85,29 +145,30 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
       if(proof.valid!==true||proof.signature!=="valid"||proof.mimeType!==KINDS[row.ext])return null;
       return candidate(row.ext,row.url,{height:row.f.height,bytes:Number(proof.totalBytes||proof.bytes)||0});
     }catch{return null}};
-    // Two probes at a time; never let a bad URL preempt verifying other qualities.
-    const proved=await Promise.all([0,1].map(async offset=>{const out=[];for(let i=offset;i<rows.length&&!signal?.aborted;i+=2)out.push(await one(rows[i]));return out;}));
+    // Three probes at a time; never let a bad URL preempt verifying other qualities.
+    const proved=await Promise.all([0,1,2].map(async offset=>{const out=[];for(let i=offset;i<rows.length&&!signal?.aborted;i+=3)out.push(await one(rows[i]));return out;}));
     return capResults(proved.flat());
   }
   let options=await verify(detail.formats);
   const c=new URL(source);
-  if(!options.length&&c.origin==="https://www.tiktok.com"&&/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(c.pathname)&&/^DrummerDuck/i.test(detail.providerName||"")){
+  if(!options.some(f=>kind==="audio"?f.mime.startsWith("audio/"):f.mime.startsWith("video/"))&&kind!=="audio"&&[undefined,502,503,504].includes(attemptError?.status)&&c.origin==="https://www.tiktok.com"&&/^\/@[\w.-]+\/video\/\d{8,24}\/?$/.test(c.pathname)){
     const alternate=await json(await fetcher(new URL("/api/platform/info",origin),{
       ...checked(signal,14000),method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:source,expectedPlatform:"tiktok",verifyTikTokAlternates:true})})).catch(()=>null);
-    if(alternate?.verifiedAlternates===true)options=capResults((alternate.formats||[]).filter(f=>f.verified===true&&f.mimeType==="video/mp4"&&kind!=="audio").map(f=>candidate("mp4",route(f.downloadUrl,origin,"/api/social-file"),f)));
+    if(alternate?.verifiedAlternates===true&&Array.isArray(alternate.formats))options=capResults([...options,...alternate.formats.filter(f=>f.verified===true&&f.mimeType==="video/mp4").map(f=>candidate("mp4",route(f.downloadUrl,origin,"/api/social-file"),f))]);
   }
   signal?.throwIfAborted();
-  return {title:detail.title||"Tautan diperiksa",source,options,note:options.length?"Pemeriksaan awal lolos. File utuh masih dicek sebelum disimpan.":"Tidak ada file asli yang lolos pemeriksaan. Kualitas palsu tidak ditawarkan."};
+  const note=options.length?"Pemeriksaan awal lolos. File utuh masih dicek sebelum disimpan.":attemptError?.message||(tiktokPost(source)?"Tautan TikTok terbaca, tapi sumber tidak mengirim file yang bisa diunduh.":"Tautan terbaca, tapi tidak ada file asli yang lolos pemeriksaan.");
+  return officialResult(detail,source,options,note);
 }
 export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{},origin=location.origin}={}){
   let target;
-  for(const name of ["/api/social-file","/api/direct-file","/api/open-video/file","/api/open-audio/file","/api/social-image-file"])target ||= route(choice?.href,origin,name);
+  for(const name of ["/api/social-file","/api/direct-file","/api/open-video/file","/api/open-audio/file","/api/social-image-file","/api/image/file"])target ||= route(choice?.href,origin,name);
   if(!target||KINDS[choice.ext]!==choice.mime)throw new Error("Pilihan file tidak sah.");
   target.searchParams.delete("probe");target.searchParams.delete("preview");
   const res=await fetcher(target,checked(signal,120000));
   if(res.status!==200||!res.body||res.headers.has("content-range"))throw new Error("Sumber tidak mengirim file utuh (HTTP "+res.status+").");
   const mime=(res.headers.get("content-type")||"").split(";")[0].trim();
-  if(mime!==choice.mime&&mime!=="application/octet-stream")throw new Error("Sumber mengirim jenis file yang berbeda.");
+  if(!mimeFor(mime,choice.ext))throw new Error("Sumber mengirim jenis file yang berbeda.");
   const total=Number(res.headers.get("content-length"))||0;
   if(total>MAX||choice.bytes>MAX)throw new Error("File melebihi batas 96 MB di pratinjau.");
   if(choice.bytes&&total&&choice.bytes!==total)throw new Error("Ukuran berubah sejak pemeriksaan awal.");
