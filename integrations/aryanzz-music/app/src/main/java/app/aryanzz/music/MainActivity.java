@@ -1803,9 +1803,14 @@ public final class MainActivity extends ComponentActivity {
 
         if (!compactSearch) addSearchGenreChips(view);
         if (searchQuery.isEmpty()) {
-            if (compactSearch && !BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            if (compactSearch) {
                 addVeloraOnlineBrowse(view);
                 if (veloraOnlineBrowse) return view;
+                if(BuildConfig.VELORA_LIRAVA_PREVIEW){
+                    TextView dj=pill("Jelajahi DJ & remix",PANEL,TEXT);
+                    dj.setOnClickListener(v->searchPreset("DJ"));addVeloraBrowseAction(view,dj);
+                    addSearchGenreChips(view);
+                }
             }
             if (!searchHistory.isEmpty()) {
                 addSection(view, "Pencarian terakhir", "Hapus", this::clearSearchHistory);
@@ -1963,7 +1968,7 @@ public final class MainActivity extends ComponentActivity {
 
     private void addVeloraOnlineBrowse(LinearLayout target) {
         if (!veloraOnlineBrowse) {
-            TextView open = pill("Jelajahi online  ›", PANEL, TEXT);
+            TextView open = pill(BuildConfig.VELORA_LIRAVA_PREVIEW?"Jelajahi musik populer online  ›":"Jelajahi online  ›", PANEL, TEXT);
             open.setContentDescription("Jelajahi online");
             open.setOnClickListener(v -> startVeloraOnlineBrowse());
             addVeloraBrowseAction(target, open);
@@ -1978,7 +1983,7 @@ public final class MainActivity extends ComponentActivity {
             showPage("search");
         });
         addVeloraBrowseAction(target, back);
-        addSection(target, "Rekaman terbuka", "", null);
+        addSection(target, BuildConfig.VELORA_LIRAVA_PREVIEW?"Musik online · "+veloraOnlineBrowseRows.size()+" audio":"Rekaman terbuka", "", null);
         target.addView(text("Gratis · tanpa akun", 12, MUTED, false));
         if (!veloraOnlineBrowseRows.isEmpty()) {
             addTrackRows(target, veloraOnlineBrowseRows, veloraOnlineBrowseRows.size());
@@ -2018,9 +2023,17 @@ public final class MainActivity extends ComponentActivity {
         searchScope = "all";
         openverseSourceFilter = "";
         veloraOnlineBrowse = true;
-        veloraOnlineBrowsePending = VELORA_BROWSE_RECORDINGS.length + VeloraIncompetech.recordings().size();
+        veloraOnlineBrowsePending = VELORA_BROWSE_RECORDINGS.length + VeloraIncompetech.recordings().size()
+            +(BuildConfig.VELORA_LIRAVA_PREVIEW?4:0);
         int generation = searchGeneration;
         showPage("search");
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){
+            // Audius public trending browse does not pretend that these are matches to a named song.
+            for(int offset=0;offset<200;offset+=50){
+                final int start=offset;
+                probeVeloraBrowseRecording(generation,()->AudiusSource.fetch("/tracks/trending?limit=50&offset="+start));
+            }
+        }
         // This runs only after an explicit tap. Do not show titles as results
         // until the exact identity, open license and original audio are checked.
         for (VeloraOpenRecording recording : VELORA_BROWSE_RECORDINGS) {
@@ -2037,7 +2050,7 @@ public final class MainActivity extends ComponentActivity {
             try {
                 List<MusicTrack> candidate = new ArrayList<>(query.call());
                 candidate.removeIf(track -> !isVeloraAuthorizedSearchAudio(track));
-                verified = MusicAudioUrlVerifier.filterVerified(candidate);
+                verified = BuildConfig.VELORA_LIRAVA_PREVIEW?MusicAudioUrlVerifier.filterVerified(candidate,50):MusicAudioUrlVerifier.filterVerified(candidate);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 return;
