@@ -829,7 +829,10 @@ function addAgentStatus(card,agent){
   sources_found:"Sumber publik ditemukan",
   page_read_search_unavailable:"Halaman terbaca; pencarian tidak tersedia",
   unavailable:"Pencarian publik tidak tersedia",
-  no_sources:"Tidak ada sumber publik ditemukan"
+  no_sources:"Tidak ada sumber publik ditemukan",
+  csv_analyzed:"CSV dianalisis",
+  csv_and_research:"CSV dianalisis dan riset publik dijalankan",
+  csv_invalid:"Format CSV perlu diperiksa"
  };
  const details=document.createElement("details");details.className="ary-ai-agent-status";
  const summary=document.createElement("summary");
@@ -837,7 +840,7 @@ function addAgentStatus(card,agent){
  summary.textContent="Jejak kerja Shiro Agent · "+completed+"/"+total+" langkah · "+
   (labels[agent.outcome]|| (agent.status==="completed"?"Selesai":"Belum selesai"));
  const list=document.createElement("ol");
- const toolLabels={"web.research":"Mencari sumber publik dan membaca halaman yang relevan"};
+ const toolLabels={"web.research":"Mencari sumber publik dan membaca halaman yang relevan","data.inspect_csv":"Menghitung statistik deskriptif dari lampiran CSV"};
  for(const step of agent.steps.slice(0,8)){
   const item=document.createElement("li");
   item.textContent=(toolLabels[step.tool]||"Menjalankan alat terdaftar")+
