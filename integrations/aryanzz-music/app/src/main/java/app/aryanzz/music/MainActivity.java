@@ -7241,7 +7241,8 @@ public final class MainActivity extends ComponentActivity {
         VeloraLyricsRequest request = new VeloraLyricsRequest(track, key);
         veloraLyricsRequest = request;
         request.timeout = () -> finishVeloraLyricsLookup(request, null, VeloraLyricsState.TEMPORARY);
-        main.postDelayed(request.timeout, BuildConfig.VELORA_LIRAVA_PREVIEW ? 45000L : 24000L);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) main.postDelayed(request.timeout, 45000L);
+        else main.postDelayed(request.timeout, 24000L);
         try {
             request.task = veloraLyricsIo.submit(() -> {
                 LyricsSource.LyricsResult result = null;
@@ -8716,12 +8717,16 @@ public final class MainActivity extends ComponentActivity {
         enable.setText("Aktifkan DSP");
         enable.setTextColor(TEXT);
         enable.setChecked(old.enabled);
+        CheckBox leveler = new CheckBox(this);
+        leveler.setText("Normalisasi volume otomatis (RMS)");
+        leveler.setTextColor(TEXT);leveler.setChecked(old.soundCheck);
         Runnable persist = () -> prefs.edit().putString(VeloraDspProcessor.KEY,
-                new VeloraDsp.Settings(enable.isChecked(), gains, width[0]).encode()).apply();
+                new VeloraDsp.Settings(enable.isChecked(), gains, width[0],leveler.isChecked()).encode()).apply();
         LinearLayout controls = column();
         controls.setPadding(dp(16), dp(8), dp(16), dp(16));
         controls.setBackgroundColor(BG);
         controls.addView(enable);
+        controls.addView(leveler);leveler.setOnCheckedChangeListener((v,checked)->persist.run());
         TextView info = text("10 band • ±12 dB • pemrosesan PCM lokal. Saat nonaktif atau semua nilai netral, audio diteruskan tanpa perubahan oleh DSP ini.", 12, MUTED, false);
         info.setPadding(0, dp(6), 0, dp(12));
         controls.addView(info);
@@ -8776,7 +8781,7 @@ public final class MainActivity extends ComponentActivity {
         reset.setMinHeight(dp(48));
         reset.setOnClickListener(v -> {
             for(int i=0;i<10;i++){gains[i]=0;sliders[i].setProgress(120);labels[i].setText("+0.0 dB");}
-            width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");
+            width[0]=100;stereo.setProgress(100);widthLabel.setText("Stereo width · 100%");leveler.setChecked(false);
             persist.run();
         });
         controls.addView(reset);
