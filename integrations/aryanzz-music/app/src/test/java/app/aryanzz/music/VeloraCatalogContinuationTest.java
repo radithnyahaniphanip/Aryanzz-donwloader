@@ -16,6 +16,11 @@ public class VeloraCatalogContinuationTest {
         assertFalse(paging.available(32, "dj tema", "dj tema", "local"));
         assertEquals("", paging.take(31, "dj tema", "dj tema", "all"));
         assertEquals("tema remix", paging.take(32, "dj tema", "dj tema", "all"));
+        assertEquals(2, paging.lastTakenPage());
+        for (int page = 3; page <= VeloraCatalogContinuation.maxPage(); page++) {
+            assertEquals("tema remix", paging.take(32, "dj tema", "dj tema", "all"));
+            assertEquals(page, paging.lastTakenPage());
+        }
         assertEquals("", paging.take(32, "dj tema", "dj tema", "all"));
         paging.open(33, "judul lain", "judul lain", "all");
         assertEquals("", paging.take(32, "dj tema", "dj tema", "all"));
@@ -25,7 +30,7 @@ public class VeloraCatalogContinuationTest {
         assertFalse(VeloraCatalogContinuation.validPage(0));
         assertTrue(VeloraCatalogContinuation.validPage(1));
         assertTrue(VeloraCatalogContinuation.validPage(2));
-        assertFalse(VeloraCatalogContinuation.validPage(3));
+        assertFalse(VeloraCatalogContinuation.validPage(VeloraCatalogContinuation.maxPage() + 1));
     }
 
     @Test public void urlDuplicatePrefersTheSameSourceAndTrackRegardlessOfArrivalOrder() {
@@ -46,5 +51,11 @@ public class VeloraCatalogContinuationTest {
         assertTrue(VeloraSearchEdition.permitsDisplay(dj, djQuery, "Tema Pesisir (DJ Mix)", "Kreator"));
         assertFalse(VeloraSearchEdition.permitsDisplay(dj, djQuery, "Tema Pesisir", "Kreator"));
         assertFalse(VeloraSearchEdition.permitsDisplay(dj, djQuery, "Tema Pegunungan (DJ Mix)", "Kreator"));
+    }
+    @Test public void liravaAudiusPagesDoNotSkipUnprobedProviderEntries() throws Exception {
+        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",1).contains("limit=24&offset=0"));
+        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",2).contains("limit=24&offset=24"));
+        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",6).contains("limit=24&offset=120"));
+        assertEquals("",MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",7));
     }
 }
