@@ -11,7 +11,10 @@ final class VeloraDsp {
         final boolean enabled;
         private final int[] gains;
         final int width;
-        Settings(boolean enabled, int[] gains, int width) {
+        final boolean soundCheck;
+        Settings(boolean enabled, int[] gains, int width) { this(enabled,gains,width,false); }
+        Settings(boolean enabled, int[] gains, int width, boolean soundCheck) {
+            this.soundCheck=soundCheck;
             this.enabled = enabled;
             this.gains = new int[10];
             if (gains != null) for (int i = 0; i < Math.min(10, gains.length); i++)
@@ -24,21 +27,21 @@ final class VeloraDsp {
             int[] gains = new int[10];
             if (raw == null || raw.length() > 180) return new Settings(false, gains, 100);
             String[] p = raw.split(",", -1);
-            if (p.length != 12 || (!p[0].equals("0") && !p[0].equals("1")))
+            if ((p.length != 12 && p.length != 13) || (!p[0].equals("0") && !p[0].equals("1")))
                 return new Settings(false, gains, 100);
             try {
                 for (int i = 0; i < 10; i++) gains[i] = Integer.parseInt(p[i + 2]);
-                return new Settings(p[0].equals("1"), gains, Integer.parseInt(p[1]));
+                return new Settings(p[0].equals("1"), gains, Integer.parseInt(p[1]), p.length==13 && "1".equals(p[12]));
             } catch (NumberFormatException e) { return new Settings(false, null, 100); }
         }
         String encode() {
             StringBuilder b = new StringBuilder(enabled ? "1" : "0").append(',').append(width);
             for (int g : gains) b.append(',').append(g);
-            return b.toString();
+            return b.append(',').append(soundCheck ? '1':'0').toString();
         }
         boolean neutral() {
             if (!enabled) return true;
-            if (width != 100) return false;
+            if (width != 100 || soundCheck) return false;
             for (int g : gains) if (g != 0) return false;
             return true;
         }
@@ -71,8 +74,15 @@ final class VeloraDsp {
     private final double headroom, width;
     private final boolean bypass;
     private int ramp=0;
+    private final boolean soundCheck;
+    private final double rise,fall,adjust;
+    private double rmsEnvelope=.16, normalizationGain=1;
     VeloraDsp(int rate,int channels,Settings settings) {
         this.channels=channels;
+        soundCheck=settings.enabled && settings.soundCheck;
+        rise=1-Math.exp(-1.0/(Math.max(1,rate)*.1));
+        fall=1-Math.exp(-1.0/(Math.max(1,rate)*.8));
+        adjust=1-Math.exp(-1.0/(Math.max(1,rate)*.2));
         bypass=settings.neutral() || rate<8000 || rate>384000 || channels<1 || channels>8;
         width=channels==2 ? settings.width/100.0 : 1;
         double boost=0;
@@ -116,6 +126,16 @@ final class VeloraDsp {
             double mid=(l+r)*.5,side=(l-r)*.5*width;
             frame[0]=clamp(frame[0]+(mid+side-frame[0])*mix);
             frame[1]=clamp(frame[1]+(mid-side-frame[1])*mix);
+        }
+        if(soundCheck) {
+            // Lirava-inspired slow RMS levelling, not Apple's track-metadata Sound Check.
+            double energy=0;
+            for(int i=0;i<channels;i++)energy+=frame[i]*frame[i];
+            double rms=Math.sqrt(energy/channels);
+            rmsEnvelope+=(rms>rmsEnvelope?rise:fall)*(rms-rmsEnvelope);
+            double target=rmsEnvelope>.006?Math.max(.5,Math.min(2,.18/rmsEnvelope)):1;
+            normalizationGain+=adjust*(target-normalizationGain);
+            for(int i=0;i<channels;i++)frame[i]=clamp(frame[i]*normalizationGain);
         }
     }
     static double clamp(double x) { return Double.isFinite(x)?Math.max(-1,Math.min(1,x)):0; }
