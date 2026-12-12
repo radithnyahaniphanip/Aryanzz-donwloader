@@ -1,0 +1,50 @@
+name: Velora Lirava isolated preview
+on:
+  pull_request:
+    branches: [qa/velora-putar-lyrics-preview-20261211]
+    paths:
+      - 'integrations/aryanzz-music/**'
+      - '.github/workflows/velora-lirava-preview.yml'
+permissions:
+  contents: read
+jobs:
+  build-preview:
+    if: github.head_ref == 'preview/velora-lirava-20261212' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Preserve lyrics and retry contracts
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
+      - name: Test DSP and assemble preview
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
+      - name: Verify distinct identity and signing
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/lirava-badging"
+          grep -F "package: name='app.aryanzz.velora.preview.lirava'" "$RUNNER_TEMP/lirava-badging"
+          grep -F "application-label:'Velora Lirava Preview'" "$RUNNER_TEMP/lirava-badging"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/lirava-badging"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify "$apk"
+          mkdir -p velora-lirava-artifact
+          cp "$apk" velora-lirava-artifact/Velora-Lirava-Preview.apk
+          (cd velora-lirava-artifact && sha256sum Velora-Lirava-Preview.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velora-lirava-preview
+          path: velora-lirava-artifact/
+          if-no-files-found: error
