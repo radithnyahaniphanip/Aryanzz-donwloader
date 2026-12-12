@@ -8,7 +8,7 @@ const answer=(data,status=200)=>new Response(JSON.stringify(data),{status,header
 const token=()=>crypto.randomUUID().replaceAll("-","");
 async function digest(value){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value))),b=>b.toString(16).padStart(2,"0")).join("");}
 export function playbackSnapshot(value) {
-  if(!value||!TRACK.test(String(value.trackId||""))||!Number.isSafeInteger(value.positionMs)||value.positionMs<0||value.positionMs>86400000||
+  if(!value||typeof value.trackId!=="string"||!TRACK.test(value.trackId)||!Number.isSafeInteger(value.positionMs)||value.positionMs<0||value.positionMs>86400000||
     typeof value.playing!=="boolean"||typeof value.speed!=="number"||!Number.isFinite(value.speed)||value.speed<0.5||value.speed>2)return null;
   return {trackId:value.trackId,positionMs:value.positionMs,playing:value.playing,speed:value.speed};
 }
@@ -41,10 +41,10 @@ export async function handleVeloraListenTogether(request,env){
     if(!result.ok)return answer({ok:false,error:"Could not create room"},502);
     return answer({ok:true,room,host,expiresInMs:TTL});
   }
-  if(!ROOM.test(String(data.room||""))||!["read","update","close"].includes(data.action))return answer({ok:false,error:"Invalid room"},400);
+  if(typeof data.room!=="string"||!ROOM.test(data.room)||!["read","update","close"].includes(data.action))return answer({ok:false,error:"Invalid room"},400);
   const forwarded={action:data.action};
   if(data.action!=="read"){
-    if(!HOST.test(String(data.host||"")))return answer({ok:false,error:"Host authorization required"},403);
+    if(typeof data.host!=="string"||!HOST.test(data.host))return answer({ok:false,error:"Host authorization required"},403);
     forwarded.hostHash=await digest(data.host);
     if(data.action==="update"){forwarded.state=playbackSnapshot(data.state);if(!forwarded.state)return answer({ok:false,error:"Invalid playback"},400);}
   }
