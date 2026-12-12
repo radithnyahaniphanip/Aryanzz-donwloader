@@ -288,7 +288,10 @@ assert.equal(stalledCalls,1,"Timeout must not start an additional potentially bi
 await assert.rejects(runLiveChat({AI:{run:async()=>new ReadableStream({start(){}})}},"primary",{messages:[]},()=>{},{timeoutMs:10}),isInferenceTimeout);
 const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\n\ndata: [DONE]\n\n'));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
 assert.equal(doneStream.text,"Halo!");
-console.log("PASS greeting bypass, inference deadlines and terminal stream event without waiting for upstream EOF");
+let streamedInput;
+await runLiveChat({AI:{run:async(_engine,input)=>{streamedInput=input;return new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Batas."}}]}\\n\\ndata: [DONE]\\n\\n'));}});}}},"primary",{messages:[],max_completion_tokens:12000},()=>{},{timeoutMs:100});
+assert.equal(streamedInput.max_completion_tokens,6000,"Streaming output must share the 6000-token ceiling");
+console.log("PASS greeting bypass, inference deadlines, terminal stream event and 6000-token streaming ceiling");
 
 let ossPayload;
 await runChatInference({AI:{run:async(_engine,input)=>{ossPayload=input;return {response:"Jawaban lengkap."};}}},"@cf/openai/gpt-oss-20b",{messages:[],max_tokens:1000},{fast:true,strictBudget:true});
