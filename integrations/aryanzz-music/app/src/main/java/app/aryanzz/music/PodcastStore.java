@@ -72,6 +72,7 @@ public final class PodcastStore {
 
     public static MusicTrack findTrack(Context context, String mediaId) {
         if (mediaId == null || mediaId.trim().isEmpty()) return null;
+        if(BuildConfig.VELORA_LIRAVA_PREVIEW){MusicTrack local=VeloraPodcastDownloads.find(context,mediaId);if(local!=null)return local;}
         for (MusicTrack track : loadTracks(context)) {
             if (mediaId.equals(track.key())) return track;
         }
