@@ -1,0 +1,95 @@
+name: Velora settings parity QA
+on:
+  pull_request:
+    branches: [preview/velora-lirava-20261212]
+    paths:
+      - 'integrations/aryanzz-music/**'
+      - '.github/workflows/velora-settings-parity-qa.yml'
+permissions:
+  contents: read
+jobs:
+  build-preview:
+    if: github.head_ref == 'feat/velora-settings-parity-20261212' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.12.1'
+      - name: Preserve lyrics and retry contracts
+        run: |
+          node integrations/aryanzz-music/scripts/velora-lyrics-smoke.mjs
+          node integrations/aryanzz-music/scripts/velora-retry-recording-smoke.mjs
+      - name: Verify settings navigation and privacy contracts
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const src = fs.readFileSync('integrations/aryanzz-music/app/src/main/java/app/aryanzz/music/MainActivity.java','utf8');
+          const group = src.slice(src.indexOf('private LinearLayout buildVeloraSettingsPage()'), src.indexOf('private LinearLayout buildSettingsPage()'));
+          for (const key of ['Pemutaran','Lirik','Tampilan','Pustaka dan data','Privasi dan keamanan']) {
+            assert.ok(group.includes('case "' + key + '":'), key);
+            assert.ok(group.includes('"' + key + ' · '), key);
+          }
+          for (const key of ['this::showVeloraSettingsSearch','this::showVeloraStorageSummary','this::showLyrics','openVeloraSettingsGroup(entry.substring','isVeloraDeviceTrack(track)']) assert.ok(group.includes(key), key);
+          assert.ok(src.includes('Velora · Default'));
+          assert.ok(src.includes('APP_BRAND + " terkunci"'));
+          assert.ok(src.includes('tanpa menangkap PCM untuk AI Lyrics atau AudD'));
+          assert.ok(src.includes('ACTION_APPLICATION_DETAILS_SETTINGS'));
+          console.log('Velora settings source checks passed');
+          NODE
+      - name: Test DSP and assemble preview
+        working-directory: integrations/aryanzz-music
+        run: gradle --no-daemon :app:testDebugUnitTest :app:assembleDebug -PveloraStandalone=true -PveloraPreview=true -PveloraPreviewLirava=true
+      - name: Probe actual Tabola Bale catalogue and public stream
+        continue-on-error: true
+        run: node integrations/aryanzz-music/scripts/velora-tabola-live.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velora-settings-parity-provider-report
+          path: velora-live-report/
+          if-no-files-found: ignore
+      - name: Verify distinct identity and signing
+        run: |
+          set -euo pipefail
+          apk=integrations/aryanzz-music/app/build/outputs/apk/debug/app-debug.apk
+          aapt=$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)
+          "$aapt" dump badging "$apk" > "$RUNNER_TEMP/lirava-badging"
+          grep -F "package: name='app.aryanzz.velora.preview.lirava'" "$RUNNER_TEMP/lirava-badging"
+          grep -F "application-label:'Velora Lirava Preview'" "$RUNNER_TEMP/lirava-badging"
+          if grep -F 'android.permission.REQUEST_INSTALL_PACKAGES' "$RUNNER_TEMP/lirava-badging"; then exit 1; fi
+          "$(dirname "$aapt")/apksigner" verify "$apk"
+          mkdir -p velora-lirava-artifact
+          cp "$apk" velora-lirava-artifact/Velora-Lirava-Preview.apk
+          (cd velora-lirava-artifact && sha256sum Velora-Lirava-Preview.apk > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velora-settings-parity-preview
+          path: velora-lirava-artifact/
+          if-no-files-found: error
+      - name: Enable emulator acceleration
+        run: |
+          test -e /dev/kvm
+          sudo chmod 666 /dev/kvm
+      - name: Native playback Android emulator QA
+        timeout-minutes: 12
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            mkdir -p velora-artifact
+            cp velora-lirava-artifact/Velora-Lirava-Preview.apk velora-artifact/Velora-QA.apk
+            VELORA_QA_PACKAGE=app.aryanzz.velora.preview.lirava VELORA_OPEN_QA_CASE=reviewed-audius VELORA_QA_ORDINARY_EXACT=true VELORA_QA_INLINE_FILTER=true python3 integrations/aryanzz-music/scripts/velora-open-catalog-android-smoke.py
