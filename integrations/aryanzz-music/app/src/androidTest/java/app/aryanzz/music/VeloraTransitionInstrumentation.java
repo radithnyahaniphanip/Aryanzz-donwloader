@@ -62,6 +62,31 @@ public final class VeloraTransitionInstrumentation extends Instrumentation {
             ui(()->{primary.seekTo(1,0);return null;});
             await(()->ui(()->primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()&&field.get(transition)==null
                 &&Math.abs(primary.getVolume()-.8f)<.01f),5000,"manual next releases incoming decoder");
+            // Verify pause cancels both decoders and restores volume.
+            ui(()->{primary.setMediaItems(Arrays.asList(a,b),0,4000L);primary.prepare();primary.play();return null;});
+            await(()->ui(()->{
+                ExoPlayer secondary=(ExoPlayer)field.get(transition);
+                return secondary!=null&&secondary.isPlaying()&&primary.getVolume()<.7f;
+            }),12000,"second overlap before pause");
+            ui(()->{primary.pause();return null;});
+            await(()->ui(()->field.get(transition)==null&&!primary.isPlaying()&&Math.abs(primary.getVolume()-.8f)<.01f),
+                5000,"pause releases secondary and restores gain");
+            // Preserve an album even with a configured crossfade.
+            androidx.media3.common.MediaMetadata album=new androidx.media3.common.MediaMetadata.Builder()
+                .setAlbumTitle("Synthetic live album").setArtist("Synthetic QA").build();
+            MediaItem aa=a.buildUpon().setMediaMetadata(album).build(),bb=b.buildUpon().setMediaMetadata(album).build();
+            ui(()->{prefs.edit().putBoolean(VeloraTransitionPolicy.KEEP_ALBUM,true).apply();
+                primary.setMediaItems(Arrays.asList(aa,bb),0,3500L);primary.prepare();primary.play();return null;});
+            long albumEnd=SystemClock.elapsedRealtime()+10000;
+            boolean reachedNext=false;
+            do{
+                reachedNext=ui(()->{
+                    if(field.get(transition)!=null)throw new AssertionError("Album overlap unexpectedly created");
+                    return primary.getCurrentMediaItemIndex()==1&&primary.isPlaying()&&primary.getCurrentPosition()>300;
+                });
+                if(reachedNext)break;SystemClock.sleep(50);
+            }while(SystemClock.elapsedRealtime()<albumEnd);
+            if(!reachedNext)throw new AssertionError("Album queue did not advance");
             // Crossfade off: confirm automatic queue continuity independently; this is not PCM gap measurement.
             ui(()->{prefs.edit().putInt(VeloraTransitionPolicy.KEY,0).apply();
                 primary.setMediaItems(Arrays.asList(a,b),0,6500L);primary.prepare();primary.play();return null;});
