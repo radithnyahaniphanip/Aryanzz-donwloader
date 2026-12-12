@@ -124,4 +124,12 @@ public class VeloraLiravaPreviewTest {
         assertFalse(VeloraWeeklySleep.due(now,-1,monday,""));
         assertFalse(VeloraWeeklySleep.due(now,1380,0,""));
     }
+    @Test public void podcastResumeRejectsCompletedOrInvalidPositions() {
+        assertEquals(0L,PodcastStore.resumablePosition(-1,100000));
+        assertEquals(0L,PodcastStore.resumablePosition(3000,100000));
+        assertEquals(45000L,PodcastStore.resumablePosition(45000,100000));
+        assertEquals(0L,PodcastStore.resumablePosition(95000,100000));
+        assertEquals(45000L,PodcastStore.resumablePosition(45000,0));
+        assertEquals(0L,PodcastStore.resumablePosition(Long.MAX_VALUE,0));
+    }
 }
