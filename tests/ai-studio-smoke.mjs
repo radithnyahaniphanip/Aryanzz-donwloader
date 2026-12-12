@@ -43,6 +43,8 @@ assert.ok(aiServer.includes("handleAiVideoStitch(request,env,db,user)"),"Long-vi
 assert.ok(aiServer.includes("video:12")&&aiServer.includes("outputTokenLimit:6000"),"Daily video allowance and the 6000-token output ceiling must be explicit");
 assert.ok(html.includes('id="aryAiCreditAnimation"')&&html.includes('id="aryAiUsageLimits"'),"Credit animation and usage-limit settings must be present");
 assert.ok(client.includes("function addOutputUsage")&&client.includes("Riset publik · "), "Output estimate and elapsed research timer must be visible");
+assert.ok(client.includes("void send(true)")&&client.includes("longVideoRecovery.videoProvider"),"Retry must actually resubmit and resume completed long-video clips with the same renderer.");
+assert.ok(aiServer.includes("XAI_API_KEY belum terpasang di Cloudflare"),"Video quota errors must disclose when the configured xAI fallback is missing its API key.");
 assert.ok(css.includes("aryAiCreditPulse")&&css.includes("ary-ai-usage-track"),"Credit animation and usage-limit meter styles must exist");
 assert.equal(aiErrorCategory({message:"The main model has reached its usage limit"}),"QUOTA","Provider usage-limit errors must be classified as quota failures");
 for(const profile of AI_PROFILES)for(const effort of AI_EFFORTS){
