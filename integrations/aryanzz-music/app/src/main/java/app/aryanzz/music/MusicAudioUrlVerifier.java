@@ -28,6 +28,7 @@ public final class MusicAudioUrlVerifier {
     private static final int READ_TIMEOUT_MS = 3000;
     private static final int PREFIX_BYTES = 64;
     private static final int MAX_CANDIDATES_PER_SOURCE = 12;
+    private static final int LIRAVA_MAX_CANDIDATES_PER_SOURCE = 24;
     private static final long BATCH_TIMEOUT_MS = 10000L;
     private static final ExecutorService PROBE_EXECUTOR = Executors.newFixedThreadPool(24);
 
@@ -67,7 +68,8 @@ public final class MusicAudioUrlVerifier {
         }
 
         int count = Math.min(candidates.size(),
-                Math.max(1, Math.min(maxCandidates, MAX_CANDIDATES_PER_SOURCE)));
+                Math.max(1, Math.min(maxCandidates, BuildConfig.VELORA_LIRAVA_PREVIEW
+                        ? LIRAVA_MAX_CANDIDATES_PER_SOURCE : MAX_CANDIDATES_PER_SOURCE)));
         boolean[] playable = new boolean[count];
         CompletionService<ProbeResult> completion =
                 new ExecutorCompletionService<>(PROBE_EXECUTOR);
@@ -85,7 +87,8 @@ public final class MusicAudioUrlVerifier {
             }
         }
 
-        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(BATCH_TIMEOUT_MS);
+        long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(
+                count > MAX_CANDIDATES_PER_SOURCE ? 16000L : BATCH_TIMEOUT_MS);
         int completed = 0;
         while (completed < futures.size() && !Thread.currentThread().isInterrupted()) {
             long remaining = deadline - System.nanoTime();
