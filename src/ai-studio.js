@@ -1383,7 +1383,7 @@ export async function handleAIStudio(request,env){
      // A provider quota is not retried against the same account. The only
      // permitted alternate renderer is the separately configured Owner xAI
      // video account, and its documented 15-second ceiling is enforced.
-     if(primaryCategory!=="QUOTA"||!isGatewayOwner(user)||!configuredXaiVideo(env)||duration>15)throw primaryError;
+     if(primaryCategory!=="QUOTA"||body?.allowProviderFallback===false||!isGatewayOwner(user)||!configuredXaiVideo(env)||duration>15)throw primaryError;
      const generated=await createXaiVideo(env,videoPrompt,{duration,aspectRatio:ratio,resolution});
      videoUrl=generated.url;videoFallback=true;
     }
