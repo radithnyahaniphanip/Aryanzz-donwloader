@@ -119,6 +119,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         }
     };
     private ExoPlayer player;
+    private VeloraDspProcessor veloraDsp;
     private String statsMediaId = "";
     private MediaItem statsCurrentItem;
     private long statsLastTickElapsedMs = 0L;
@@ -197,6 +198,7 @@ public final class MusicPlaybackService extends MediaSessionService {
         DefaultMediaSourceFactory mediaSources = new DefaultMediaSourceFactory(resolving)
                 .setLoadErrorHandlingPolicy(new RetryRateLimitedLoadErrorPolicy());
         MusicAudioCaptureProcessor lyricsCapture = new MusicAudioCaptureProcessor();
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) veloraDsp = new VeloraDspProcessor(this);
         DefaultRenderersFactory renderers = new DefaultRenderersFactory(this) {
             @Override
             protected AudioSink buildAudioSink(Context context, boolean enableFloatOutput,
@@ -204,7 +206,8 @@ public final class MusicPlaybackService extends MediaSessionService {
                 return new DefaultAudioSink.Builder(context)
                         .setEnableFloatOutput(enableFloatOutput)
                         .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                        .setAudioProcessors(new AudioProcessor[]{lyricsCapture})
+                        .setAudioProcessors(veloraDsp == null ? new AudioProcessor[]{lyricsCapture}
+                                : new AudioProcessor[]{lyricsCapture, veloraDsp})
                         .build();
             }
         };
@@ -400,6 +403,7 @@ public final class MusicPlaybackService extends MediaSessionService {
             player.release();
             player = null;
         }
+        if (veloraDsp != null) { veloraDsp.close(); veloraDsp = null; }
         super.onDestroy();
     }
 }
