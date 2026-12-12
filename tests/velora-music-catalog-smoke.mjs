@@ -54,6 +54,7 @@ test("catalog normalizer rejects non-reusable and unsafe media URLs", () => {
   const accepted = normalizeTrack(base, "DJ remix");
   assert.ok(accepted);
   assert.equal(accepted.isPlayable, 1);
+  assert.equal(accepted.license, "CC BY 4.0");
   assert.equal(accepted.isDj, 0);
   assert.equal(accepted.searchText.includes("dj remix"), false);
   assert.equal(accepted.downloadable, undefined);
