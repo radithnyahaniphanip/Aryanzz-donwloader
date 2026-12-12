@@ -53,13 +53,24 @@ final class VeloraDsp {
         final double b0,b1,b2,a1,a2;
         final double[] z1,z2;
         Filter(int rate, int channels, int frequency, int gain) {
-            double a = Math.pow(10, gain / 400.0);
-            double w = 2 * Math.PI * frequency / rate;
-            double alpha = Math.sin(w) / (2 * 1.4);
-            double a0 = 1 + alpha / a;
-            b0=(1+alpha*a)/a0; b1=(-2*Math.cos(w))/a0; b2=(1-alpha*a)/a0;
-            a1=b1; a2=(1-alpha/a)/a0;
-            z1=new double[channels]; z2=new double[channels];
+            this(rate,channels,"PK",frequency,gain/10.0,1.4);
+        }
+        Filter(int rate,int channels,String type,double frequency,double gain,double q) {
+            double a=Math.pow(10,gain/40.0), w=2*Math.PI*frequency/rate;
+            double c=Math.cos(w), alpha=Math.sin(w)/(2*q), beta=2*Math.sqrt(a)*alpha;
+            double n0,n1,n2,d0,d1,d2;
+            if("LS".equals(type)){
+                n0=a*((a+1)-(a-1)*c+beta); n1=2*a*((a-1)-(a+1)*c); n2=a*((a+1)-(a-1)*c-beta);
+                d0=(a+1)+(a-1)*c+beta; d1=-2*((a-1)+(a+1)*c); d2=(a+1)+(a-1)*c-beta;
+            } else if("HS".equals(type)){
+                n0=a*((a+1)+(a-1)*c+beta); n1=-2*a*((a-1)+(a+1)*c); n2=a*((a+1)+(a-1)*c-beta);
+                d0=(a+1)-(a-1)*c+beta; d1=2*((a-1)-(a+1)*c); d2=(a+1)-(a-1)*c-beta;
+            } else {
+                n0=1+alpha*a;n1=-2*c;n2=1-alpha*a;
+                d0=1+alpha/a;d1=-2*c;d2=1-alpha/a;
+            }
+            b0=n0/d0;b1=n1/d0;b2=n2/d0;a1=d1/d0;a2=d2/d0;
+            z1=new double[channels];z2=new double[channels];
         }
         double response(double w) {
             double c1=Math.cos(w),s1=Math.sin(w),c2=Math.cos(2*w),s2=Math.sin(2*w);
@@ -72,7 +83,7 @@ final class VeloraDsp {
             return y;
         }
     }
-    private final Filter[] filters = new Filter[10];
+    private final Filter[] filters;
     private final int channels;
     private final double headroom, width;
     private final boolean bypass;
@@ -83,21 +94,32 @@ final class VeloraDsp {
     private double bassMid1,bassMid2;
     private double rmsEnvelope=.16, normalizationGain=1;
     VeloraDsp(int rate,int channels,Settings settings) {
+        this(rate,channels,settings,null);
+    }
+    VeloraDsp(int rate,int channels,Settings settings,VeloraParametricEq profile) {
         this.channels=channels;
+        filters=new Filter[profile==null?10:profile.bands.size()];
         soundCheck=settings.enabled && settings.soundCheck;
         vocalFocus=channels==2?settings.vocalFocus/100.0:0;
         bassAlpha=1-Math.exp(-2*Math.PI*160/Math.max(1,rate));
         rise=1-Math.exp(-1.0/(Math.max(1,rate)*.1));
         fall=1-Math.exp(-1.0/(Math.max(1,rate)*.8));
         adjust=1-Math.exp(-1.0/(Math.max(1,rate)*.2));
-        bypass=settings.neutral() || rate<8000 || rate>384000 || channels<1 || channels>8;
+        bypass=(!settings.enabled || (profile==null && settings.neutral())) || rate<8000 || rate>384000 || channels<1 || channels>8;
         width=channels==2 ? settings.width/100.0 : 1;
         double boost=0;
-        if (!bypass) for (int i=0;i<10;i++) {
+        if (!bypass && profile==null) for (int i=0;i<10;i++) {
             int g=settings.gain(i);
             if(g!=0 && FREQUENCIES[i]<rate*.45) {
                 filters[i]=new Filter(rate,channels,FREQUENCIES[i],g);
                 boost+=Math.max(0,g)/10.0;
+            }
+        }
+        if(!bypass && profile!=null) for(int i=0;i<profile.bands.size();i++){
+            VeloraParametricEq.Band band=profile.bands.get(i);
+            if(band.gain!=0 && band.hz<rate*.45){
+                filters[i]=new Filter(rate,channels,band.type,band.hz,band.gain,band.q);
+                boost+=Math.abs(band.gain);
             }
         }
         double peak=1;
@@ -108,9 +130,11 @@ final class VeloraDsp {
                 peak=Math.max(peak,responseAt(rate,hz));
             }
             for(int hz:FREQUENCIES) if(hz<rate*.45)peak=Math.max(peak,responseAt(rate,hz));
+            if(profile!=null)for(VeloraParametricEq.Band band:profile.bands)if(band.hz<rate*.45)peak=Math.max(peak,responseAt(rate,band.hz));
             peak*=1.122; // about 1 dB additional safety margin
         }
-        headroom=1/(peak*Math.max(1,width)*Math.max(1,1+Math.max(0,vocalFocus)*.75));
+        double safety=1/(peak*Math.max(1,width)*Math.max(1,1+Math.max(0,vocalFocus)*.75));
+        headroom=profile==null?safety:Math.min(Math.pow(10,profile.preamp/20.0),safety);
     }
     private double responseAt(int rate,double hz) {
         double r=1,w=2*Math.PI*hz/rate;
