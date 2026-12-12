@@ -173,7 +173,7 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    let data;try{data=JSON.parse(raw);}catch{return respond(res,400,{ok:false,error:"JSON tidak valid."});}
    const urls=Array.isArray(data.urls)?data.urls:[];
    if(urls.length<2||urls.length>MAX_CLIPS||urls.some(x=>typeof x!=="string"))
-    return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
+    return respond(res,400,{ok:false,error:"Diperlukan 2–8 klip video resmi."});
    if(!["9:16","16:9","1:1"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
    if(!trustedProxy){
     if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
