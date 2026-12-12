@@ -58,8 +58,10 @@ export function isReusableLicense(code, rawUrl) {
   return false;
 }
 export function catalogFtsExpression(query) {
-  const tokens = [...cleanText(query, 120).matchAll(/[\p{L}\p{N}]{2,}/gu)]
-    .map(match => match[0].toLowerCase()).slice(0, 8);
+  const clean = cleanText(query, 120).toLowerCase();
+  const tokens = [...clean.matchAll(/[\p{L}\p{N}]{2,}/gu)]
+    .map(match => match[0]).slice(0, 8);
+  if (/\br\s*&\s*b\b/.test(clean)) tokens.push("r", "b");
   return [...new Set(tokens)].map(token => '"' + token.replace(/"/g, '""') + '"*').join(" AND ");
 }
 export function encodeCatalogCursor(row) {
@@ -102,12 +104,12 @@ export function normalizeTrack(input, query) {
   if (!publicStream && !licensedDirectAudio) return null;
   if (provider === "audius" && !/^[A-Za-z0-9]{3,24}$/.test(providerId)) return null;
   const durationMs = Math.max(0, Math.min(86400000, Math.round(Number(input.durationMs) || 0)));
-  if (durationMs < 1000) return null;
+  if (durationMs < 0 || (provider === "audius" && durationMs < 1000)) return null;
   const artworkUrl = input.artworkUrl ? safeHttpsUrl(input.artworkUrl) : "";
   const genre = cleanText(input.genre, 100);
   const tags = cleanText(input.tags, 500);
   const license = publicStream ? PUBLIC_STREAM_LICENSE : cleanText(input.licenseCode, 40).toUpperCase();
-  const searchable = [title, artist, input.album, genre, tags, query]
+  const searchable = [title, artist, input.album, genre, tags]
     .map(value => cleanText(value, 240)).filter(Boolean).join(" ");
   const metadata = { provider, providerId, genre, tags, license, sourceUrl };
   return {
@@ -163,6 +165,18 @@ function openverseTrack(item, query) {
     attribution: item.attribution || ""
   }, query);
 }
+function parseArchiveDurationMs(raw) {
+  const value = cleanText(raw, 40);
+  if (!value) return 0;
+  if (/^\d+(?:\.\d+)?$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isFinite(seconds) && seconds > 0 && seconds <= 86400
+      ? Math.round(seconds * 1000) : 0;
+  }
+  if (!/^\d{1,2}:\d{2}(?::\d{2})?$/.test(value)) return 0;
+  const seconds = value.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+  return seconds > 0 && seconds <= 86400 ? seconds * 1000 : 0;
+}
 function archiveTrack(doc, file, query) {
   const id = cleanText(doc?.identifier, 180);
   const licenseUrl = safeHttpsUrl(doc?.licenseurl);
@@ -181,7 +195,7 @@ function archiveTrack(doc, file, query) {
   const streamUrl = safeHttpsUrl("https://archive.org/download/" +
     encodeURIComponent(id) + "/" + encodedName);
   if (!streamUrl) return null;
-  const durationMs = Math.round(Number(file.length) * 1000);
+  const durationMs = parseArchiveDurationMs(file.length);
   return normalizeTrack({
     provider: "internet_archive", providerId: id + ":" + name,
     title: doc.title, artist: Array.isArray(doc.creator)
@@ -537,6 +551,8 @@ export async function handleVeloraMusicCatalog(request,env) {
 export async function runVeloraMusicCatalogScheduled(env,scheduledTime=Date.now()) {
   const db = env?.VELORA_MUSIC_CATALOG;
   if (!db) return {ok:false,reason:"database_unbound"};
-  await seedCatalogJobs(db,Number(scheduledTime)||Date.now());
-  return {ok:true,...await processCatalogJobs(db,Date.now(),JOBS_PER_TICK)};
+  const now = Date.now();
+  await db.prepare("DELETE FROM catalog_search_cache WHERE expires_at < ?").bind(now).run();
+  await seedCatalogJobs(db,Number(scheduledTime)||now);
+  return {ok:true,...await processCatalogJobs(db,now,JOBS_PER_TICK)};
 }
