@@ -85,7 +85,7 @@ public final class MusicCatalogRepository {
                         || !("audius".equals(source) || "openverse".equals(source)
                         || "internet_archive".equals(source))) continue;
                 long durationMs = item.optLong("durationMs", 0L);
-                if (durationMs <= 0L || durationMs > 86400000L) continue;
+                if (durationMs < 0L || durationMs > 86400000L) continue;
                 tracks.add(new MusicTrack(
                         id, title, artist, item.optString("album", ""),
                         item.optString("artworkUrl", ""), item.optString("streamUrl", ""),
