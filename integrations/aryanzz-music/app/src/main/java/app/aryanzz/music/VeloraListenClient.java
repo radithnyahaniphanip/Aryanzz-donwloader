@@ -14,7 +14,7 @@ final class VeloraListenClient {
     static JSONObject request(JSONObject input)throws Exception{
         byte[] body=input.toString().getBytes(StandardCharsets.UTF_8);
         if(body.length>2048)throw new IOException("Room request too large");
-        HttpURLConnection c=(HttpURLConnection)new URL(BuildConfig.MUSIC_API_BASE_URL+"/api/velora/listen-together").openConnection();
+        HttpURLConnection c=(HttpURLConnection)new URL(BuildConfig.VELORA_LISTEN_API_BASE_URL+"/api/velora/listen-together").openConnection();
         c.setRequestMethod("POST");c.setConnectTimeout(6000);c.setReadTimeout(8000);c.setInstanceFollowRedirects(false);
         c.setRequestProperty("Content-Type","application/json");c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","Velora-ListenTogether");
         c.setDoOutput(true);c.setFixedLengthStreamingMode(body.length);

@@ -1,6 +1,6 @@
 package app.aryanzz.music;
 
-/** One user-triggered additional batch for the currently submitted, ordinary search. */
+/** Bounded multi-page continuation for the currently submitted, ordinary search. */
 final class VeloraCatalogContinuation {
     static final int ADDITIONAL_PAGE = 2;
 
@@ -9,7 +9,7 @@ final class VeloraCatalogContinuation {
     private int nextPage = ADDITIONAL_PAGE;
     private int lastTakenPage = 1;
 
-    static int maxPage() { return BuildConfig.VELORA_LIRAVA_PREVIEW ? 6 : ADDITIONAL_PAGE; }
+    static int maxPage() { return BuildConfig.VELORA_LIRAVA_PREVIEW ? 20 : ADDITIONAL_PAGE; }
 
     static boolean validPage(int page) { return page >= 1 && page <= maxPage(); }
 

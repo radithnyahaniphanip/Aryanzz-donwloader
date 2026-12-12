@@ -15,6 +15,8 @@ final class VeloraDspProcessor implements AudioProcessor, SharedPreferences.OnSh
     private final SharedPreferences prefs;
     private volatile VeloraDsp.Settings settings;
     private VeloraDsp.Settings applied;
+    private volatile VeloraParametricEq profile;
+    private VeloraParametricEq appliedProfile;
     private VeloraDsp dsp;
     private AudioFormat pending=AudioFormat.NOT_SET, format=AudioFormat.NOT_SET;
     private ByteBuffer output=EMPTY_BUFFER, storage=EMPTY_BUFFER;
@@ -23,10 +25,12 @@ final class VeloraDspProcessor implements AudioProcessor, SharedPreferences.OnSh
     VeloraDspProcessor(Context context) {
         prefs=context.getSharedPreferences("aryanzz_music_local_v1",Context.MODE_PRIVATE);
         settings=VeloraDsp.Settings.decode(prefs.getString(KEY,""));
+        profile=VeloraParametricEq.decode(prefs.getString(VeloraParametricEq.KEY,""));
         prefs.registerOnSharedPreferenceChangeListener(this);
     }
     @Override public void onSharedPreferenceChanged(SharedPreferences p,String key) {
         if(KEY.equals(key)) settings=VeloraDsp.Settings.decode(p.getString(KEY,""));
+        if(VeloraParametricEq.KEY.equals(key)) profile=VeloraParametricEq.decode(p.getString(VeloraParametricEq.KEY,""));
     }
     void close() { prefs.unregisterOnSharedPreferenceChangeListener(this); }
     @Override public AudioFormat configure(AudioFormat in) {
@@ -38,7 +42,8 @@ final class VeloraDspProcessor implements AudioProcessor, SharedPreferences.OnSh
     @Override public void queueInput(ByteBuffer input){
         if(!input.hasRemaining())return;
         VeloraDsp.Settings current=settings;
-        if(applied!=current||dsp==null){applied=current;dsp=new VeloraDsp(format.sampleRate,format.channelCount,current);}
+        VeloraParametricEq currentProfile=profile;
+        if(applied!=current||appliedProfile!=currentProfile||dsp==null){applied=current;appliedProfile=currentProfile;dsp=new VeloraDsp(format.sampleRate,format.channelCount,current,currentProfile);}
         int bytes=format.encoding==C.ENCODING_PCM_24BIT?3:format.encoding==C.ENCODING_PCM_16BIT?2:4;
         int frameBytes=bytes*format.channelCount;
         if(dsp.bypass()||frameBytes<=0||input.remaining()%frameBytes!=0){
@@ -73,6 +78,6 @@ final class VeloraDspProcessor implements AudioProcessor, SharedPreferences.OnSh
     @Override public void queueEndOfStream(){ended=true;}
     @Override public ByteBuffer getOutput(){ByteBuffer out=output;output=EMPTY_BUFFER;return out;}
     @Override public boolean isEnded(){return ended&&!output.hasRemaining();}
-    @Override public void flush(){output=EMPTY_BUFFER;ended=false;format=pending;applied=null;dsp=null;frame=new double[Math.max(0,format.channelCount)];}
+    @Override public void flush(){output=EMPTY_BUFFER;ended=false;format=pending;applied=null;appliedProfile=null;dsp=null;frame=new double[Math.max(0,format.channelCount)];}
     @Override public void reset(){pending=AudioFormat.NOT_SET;flush();storage=EMPTY_BUFFER;}
 }

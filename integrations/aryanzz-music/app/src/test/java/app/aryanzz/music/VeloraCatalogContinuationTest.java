@@ -52,10 +52,18 @@ public class VeloraCatalogContinuationTest {
         assertFalse(VeloraSearchEdition.permitsDisplay(dj, djQuery, "Tema Pesisir", "Kreator"));
         assertFalse(VeloraSearchEdition.permitsDisplay(dj, djQuery, "Tema Pegunungan (DJ Mix)", "Kreator"));
     }
+    @Test public void djDiscoveryExpandsVariantsWithoutChangingExplicitOriginalIntent(){
+        assertTrue(VeloraSearchEdition.discoveryVariants("DJ").contains("DJ jedag jedug"));
+        assertTrue(VeloraSearchEdition.discoveryVariants("Tabola Bale").contains("Tabola Bale koplo"));
+        assertTrue(VeloraSearchEdition.discoveryVariants("Tabola Bale original").isEmpty());
+        assertTrue(VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("DJ Tabola Bale"),"DJ Tabola Bale","DJ Tabola Bale Jedag Jedug","Fixture")>=0);
+        assertEquals(-1,VeloraSearchEdition.discoveryScore(VeloraSearchEdition.parse("DJ Tabola Bale"),"DJ Tabola Bale","DJ Other Song Jedag Jedug","Fixture"));
+    }
+
     @Test public void liravaAudiusPagesDoNotSkipUnprobedProviderEntries() throws Exception {
-        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",1).contains("limit=24&offset=0"));
-        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",2).contains("limit=24&offset=24"));
-        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",6).contains("limit=24&offset=120"));
-        assertEquals("",MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",7));
+        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",1).contains("limit=50&offset=0"));
+        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",2).contains("limit=50&offset=50"));
+        assertTrue(MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",20).contains("limit=50&offset=950"));
+        assertEquals("",MusicCatalogRepository.audiusLiravaPagePath("DJ contoh",21));
     }
 }

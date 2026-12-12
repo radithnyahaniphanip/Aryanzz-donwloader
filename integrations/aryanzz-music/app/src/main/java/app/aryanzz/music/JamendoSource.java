@@ -38,7 +38,12 @@ public final class JamendoSource {
     }
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return searchPage(query,limit,1);
+    }
+
+    static List<MusicTrack> searchPage(String query,int limit,int page)throws Exception{
         List<MusicTrack> tracks = new ArrayList<>();
+        if(page<1||page>20)return tracks;
         String clean = query == null ? "" : query.trim();
         String clientId = BuildConfig.JAMENDO_CLIENT_ID == null
                 ? "" : BuildConfig.JAMENDO_CLIENT_ID.trim();
@@ -49,6 +54,7 @@ public final class JamendoSource {
                 + "?client_id=" + URLEncoder.encode(clientId, StandardCharsets.UTF_8.name())
                 + "&format=json"
                 + "&limit=" + safeLimit
+                + "&offset=" + ((page-1)*safeLimit)
                 + "&search=" + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                 + "&audioformat=mp32"
                 + "&include=licenses";

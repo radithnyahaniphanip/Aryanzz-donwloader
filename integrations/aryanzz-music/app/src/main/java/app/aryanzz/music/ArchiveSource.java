@@ -32,6 +32,11 @@ public final class ArchiveSource {
     private ArchiveSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return searchPage(query,limit,1);
+    }
+
+    static List<MusicTrack> searchPage(String query,int limit,int page)throws Exception{
+        if(page<1||page>20)return new ArrayList<>();
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
@@ -65,7 +70,7 @@ public final class ArchiveSource {
                 .append("&fl%5B%5D=subject")
                 .append("&fl%5B%5D=access-restricted-item")
                 .append("&rows=").append(Math.min(60, safeLimit * 6))
-                .append("&page=1&sort%5B%5D=downloads%20desc&output=json");
+                .append("&page=").append(page).append("&sort%5B%5D=downloads%20desc&sort%5B%5D=identifier%20asc&output=json");
 
         JSONObject payload = new JSONObject(get(address.toString()));
         JSONObject response = payload.optJSONObject("response");
