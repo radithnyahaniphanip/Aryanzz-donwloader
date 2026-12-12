@@ -211,7 +211,13 @@ public final class MusicPlaybackService extends MediaSessionService {
                         .build();
             }
         };
-        player = new ExoPlayer.Builder(this, renderers)
+        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(this, renderers);
+        if (BuildConfig.VELORA_LIRAVA_PREVIEW) {
+            playerBuilder.setLoadControl(new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(25000, 90000, 1500, 3000)
+                .setPrioritizeTimeOverSizeThresholds(true).build());
+        }
+        player = playerBuilder
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(C.USAGE_MEDIA)
                         .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
