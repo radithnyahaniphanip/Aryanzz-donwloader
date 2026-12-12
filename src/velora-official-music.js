@@ -67,3 +67,11 @@ export async function handleVeloraOfficialMusic(request,env,allow,fetcher=fetch)
     return json(value);
   }catch{return json({ok:false,error:"Official provider temporarily unavailable"},502)}
 }
+
+export function handleVeloraOfficialPlayer(request,env) {
+  if(request.method!=="GET")return new Response("Method not allowed",{status:405});
+  const id=new URL(request.url).searchParams.get("id")||"";
+  if(env.VELORA_YOUTUBE_SEARCH_ENABLED!=="true"||!ID.test(id))return new Response("Player unavailable",{status:404});
+  const html='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="strict-origin-when-cross-origin"><style>html,body{margin:0;background:#141416;color:#eee;font:15px system-ui}main{padding:12px}iframe{display:block;width:100%;height: min(65vh, 560px);min-height:200px;border:0}p{line-height:1.5}</style></head><body><main><iframe title="Official YouTube music player" src="https://www.youtube.com/embed/'+id+'?playsinline=1&rel=0" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe><p>Putar melalui kontrol resmi YouTube. Jika video dibatasi oleh pemilik atau wilayah, pemutaran tidak tersedia.</p></main></body></html>';
+  return new Response(html,{headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","referrer-policy":"strict-origin-when-cross-origin","content-security-policy":"default-src 'none'; style-src 'unsafe-inline'; frame-src https://www.youtube.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'","x-content-type-options":"nosniff"}});
+}
