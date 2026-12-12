@@ -71,7 +71,7 @@ public final class MusicOfflineDownloadManager {
                 requireHttps(current.toString());
 
                 String contentType = connection.getContentType();
-                if (!isAudioContent(contentType, current.getPath())) {
+                if (!isAudioContent(contentType, current.getPath()) || ("podcast-downloads".equals(folder) && !isPodcastAudioContent(contentType,current.getPath()))) {
                     throw new IOException("The provider response is not an audio file.");
                 }
                 long expectedBytes = connection.getContentLengthLong();
@@ -136,6 +136,14 @@ public final class MusicOfflineDownloadManager {
             throw new IOException("Offline downloads require an HTTPS media URL.");
         }
         return url;
+    }
+
+    static boolean isPodcastAudioContent(String contentType,String path) {
+        String mime=contentType==null?"":contentType.toLowerCase(Locale.ROOT).split(";",2)[0].trim();
+        // Reject streaming manifests and HTML error documents even if the URL ends in .mp3.
+        if(mime.contains("mpegurl")||mime.contains("m3u")||mime.contains("dash")||mime.contains("html")||mime.contains("xml")||mime.contains("json"))return false;
+        if(mime.startsWith("audio/")||"application/ogg".equals(mime))return true;
+        return ("application/octet-stream".equals(mime)||"binary/octet-stream".equals(mime)||mime.isEmpty())&&hasAudioExtension(path);
     }
 
     private static boolean isAudioContent(String contentType, String path) {
