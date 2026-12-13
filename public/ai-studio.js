@@ -447,6 +447,7 @@ function updateCost(){
  const enhanceLocal=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
+ if(automatic?.kind==="sfx"){$("aryAiCost").textContent="0 Credits · SFX lokal";$("aryAiSend").title="Buat SFX WAV di perangkat";return;}
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
  const {target:shiroAvatarIntent,upgrade:upgradeShiroAvatar}=!vision&&!file&&!localMedia?avatarAction(text):{};
  const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
@@ -1650,6 +1651,25 @@ async function send(explicit=false){
    }
    if(video&&videoRequestedDuration(text)>20&&!creativePlan)
     throw Object.assign(new Error("Penggabungan MP4 server-side belum tersedia. Tidak ada Credits yang dipotong."),{code:"AI_CREATIVE_ROUTE_BLOCKED"});
+  }
+  if(automatic?.kind==="sfx"){
+   const engine=window.ARYANZZSfxEngine;
+   if(!engine?.generate)throw Error("Generator SFX lokal belum tersedia di browser ini.");
+   const generated=await engine.generate(text);
+   if(requestedView===viewVersion){
+    stopThinking();
+    const card=addMessage("assistant","SFX prosedural berhasil dibuat secara lokal. File WAV siap diputar dan diunduh.");
+    const bubble=card.querySelector(".ary-ai-bubble");
+    const player=document.createElement("audio");player.controls=true;player.preload="metadata";player.src=generated.url;
+    player.setAttribute("aria-label","Pratinjau sound effect");player.style.width="100%";
+    const download=document.createElement("a");download.href=generated.url;download.download=generated.filename;
+    download.className="ary-ai-download-link";download.textContent="↓ Unduh WAV";
+    const details=document.createElement("small");details.textContent="WAV · PCM 16-bit stereo · 44,1 kHz · "+generated.duration+" detik · "+Math.ceil(generated.sizeBytes/1024)+" KB · "+generated.labels.join(" + ");
+    bubble?.append(player,download,details);
+    window.addEventListener("pagehide",()=>engine.dispose(generated.url),{once:true});
+    note("SFX WAV berhasil dibuat di perangkat. Tidak memakai Credits; unduh sebelum menutup halaman.");
+   }
+   return;
   }
   if(localMedia&&nativeMediaMime(localMedia)){
    const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread});
