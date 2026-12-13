@@ -13,7 +13,8 @@ const {createMediaObjectStore}=require("./media-object-store.cjs");
 const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
-const TTL=45*60*1000,MAX_CLIPS=8,MAX_QUEUE=2,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+const TTL=7*24*60*60*1000,MAX_CLIPS=8,MAX_QUEUE=2,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
 // Railway never receives a user's cookie or the upstream AI provider key.
 // A Cloudflare-issued, single-use authorization must match the exact clip list.
 // No unverified browser-supplied URLs may reach the downloader/FFmpeg process.
