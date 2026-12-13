@@ -142,10 +142,19 @@ function createApp({library,token="",now=Date.now}){
         const ffprobe=spawnSync("ffprobe",["-version"],{stdio:"ignore"});
         videoStitchRuntimeReady=ffmpeg.status===0&&ffprobe.status===0;
       }
-      const ready=videoStitchRuntimeReady;
+      try{await videoStitch.ready;}catch{
+        return send(res,503,{ok:false,ready:false,reason:"video-storage-unavailable",
+          persistentStorageReady:false,capacity:videoStitch.capacity()});
+      }
+      const storage=await videoStitch.storageStatus();
+      const persistentRequired=process.env.ARYANZZ_REQUIRE_PERSISTENT_MEDIA_STORAGE==="true";
+      const storageReady=storage.available&&(!persistentRequired||storage.persistent);
+      const ready=videoStitchRuntimeReady&&storageReady;
       return send(res,ready?200:503,{ok:ready,ready,capacity:videoStitch.capacity(),
+        persistentStorageReady:storage.persistent&&storage.available,
+        storageAvailable:storage.available,storageFreeBytes:storage.freeBytes,
         features:{aiVideoStitch:true,ffmpegStitchModule:true,ffmpeg:videoStitchRuntimeReady,ffprobe:videoStitchRuntimeReady},
-        limits:{maxDurationSeconds:120,maxSegments:8,maxSegmentSeconds:15,maxConcurrentJobs:1,maxQueuedJobs:2,retentionSeconds:2700}});
+        limits:{maxDurationSeconds:120,maxSegments:8,maxSegmentSeconds:15,maxConcurrentJobs:1,maxQueuedJobs:2,retentionSeconds:storage.retentionSeconds}});
     }
     if(path.startsWith("/creative/")){
       const result=await creative.handle(req,res,new URL(req.url,"http://internal"));
