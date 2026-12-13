@@ -12,7 +12,7 @@ const {randomUUID}=require("node:crypto");
 const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
-const TTL=45*60*1000,MAX_CLIPS=6,MAX_QUEUE=2,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+const TTL=45*60*1000,MAX_CLIPS=8,MAX_QUEUE=2,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
 // Railway never receives a user's cookie or the upstream AI provider key.
 // A Cloudflare-issued, single-use authorization must match the exact clip list.
 // No unverified browser-supplied URLs may reach the downloader/FFmpeg process.
@@ -69,7 +69,7 @@ async function safeUrl(value){
  // Trust only the hostnames configured for actual video inference output.
  // Prevent the bridge from becoming a general-purpose URL fetcher.
  const configured=String(process.env.ARYANZZ_VIDEO_SOURCE_HOSTS||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
- const defaults=["r2.dev","cloudflarestorage.com","aig.cloudflare.com","replicate.delivery","fal.media","fal.ai"];
+ const defaults=["r2.dev","cloudflarestorage.com","aig.cloudflare.com","replicate.delivery","fal.media","fal.ai","vidgen.x.ai"];
  const allowed=configured.length?configured:defaults;
  if(!allowed.some(d=>host===d||host.endsWith("."+d)))return null;
  const addresses=await dns.lookup(host,{all:true,verbatim:true}).catch(()=>[]);
@@ -264,11 +264,11 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
     return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
    if(!["9:16","16:9","1:1","4:3","3:4","3:2","2:3"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
    const duration=Number(data.duration),clipDurations=Array.isArray(data.clipDurations)?data.clipDurations:[];
-   if(!Number.isInteger(duration)||duration<21||duration>120||clipDurations.length!==urls.length||
-    clipDurations.some(value=>!Number.isInteger(value)||value<1||value>20)||
+   if(!Number.isInteger(duration)||duration<16||duration>120||clipDurations.length!==urls.length||
+    clipDurations.some(value=>!Number.isInteger(value)||value<1||value>15)||
     clipDurations.reduce((sum,value)=>sum+value,0)!==duration)
     return respond(res,400,{ok:false,error:"Durasi setiap segmen harus 1–20 detik dan totalnya harus sama dengan durasi video."});
-   if(urls.length!==Math.ceil(duration/20))
+   if(urls.length!==Math.ceil(duration/15))
     return respond(res,400,{ok:false,error:"Jumlah klip tidak sesuai dengan durasi yang diminta."});
    if(!trustedProxy){
     if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
