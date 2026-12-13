@@ -18,7 +18,8 @@
   ];
   // Use the same upstream FFmpeg class worker as the tested YouTube mux path.
   // This avoids maintaining a second, subtly incompatible worker protocol on mobile.
-  const WORKER_URL = "/ffmpeg-worker-bootstrap.js?v=92.2";
+  const BASIC_MP3 = document.currentScript?.hasAttribute("data-basic-mp3") === true;
+  const WORKER_URL = BASIC_MP3 ? "/ffmpeg-worker-free-mp3.js?v=1" : "/ffmpeg-worker-bootstrap.js?v=92.2";
   const LOAD_TIMEOUT_MS = 75000;
   const FETCH_TIMEOUT_MS = 45000;
 
@@ -130,7 +131,7 @@
     };
     preview.onerror=()=>{
       if(token!==previewToken)return;
-      if(note){note.hidden=false;note.textContent="Pratinjau asli tidak didukung oleh browser HP ini. Coba buat pratinjau kompatibel H.264; proses ini dilakukan lokal di perangkat.";} 
+      if(note){note.hidden=false;note.textContent="Pratinjau asli tidak didukung oleh browser HP ini. "+(BASIC_MP3?"Kamu tetap bisa mengonversi audionya.":"Coba buat pratinjau kompatibel H.264; proses ini dilakukan lokal di perangkat.")+"";} 
       const previewConvert=$("audioStudioPreviewConvert");if(previewConvert)previewConvert.hidden=false;
       status("Codec video tidak didukung untuk pratinjau. Kamu tetap bisa mencoba ekstrak audionya.");
       recoverDuration(file,token);
@@ -328,7 +329,7 @@
       if(!bytes.length)throw new Error("File tidak dapat dibaca.");
       status("Memasukkan video ke mesin konversi · "+formatSize(bytes.byteLength));progress(21);
       await engine.writeFile(inputName,bytes);
-      bytes.fill(0);
+      // FFmpeg transfers ownership of this buffer to its worker.\n      if (bytes.byteLength) bytes.fill(0);
       const bitrate=Number($("audioStudioBitrate").value)||192;
       const startValue=$("audioStudioStart")?.value.trim()||"";
       const endValue=$("audioStudioEnd")?.value.trim()||"";

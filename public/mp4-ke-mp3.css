@@ -1,0 +1,15 @@
+:root{color-scheme:dark;font:16px/1.55 system-ui;background:#101827;color:#f4f7ff}
+*{box-sizing:border-box}body{margin:0}main{max-width:43rem;margin:auto;padding:1.4rem}
+section{margin-top:1rem;padding:clamp(1rem,5vw,2rem);background:#182337;border:1px solid #3b4b64;border-radius:1rem}
+h1{margin:.2rem 0;font-size:clamp(2rem,7vw,3rem);line-height:1.15}
+p{color:#c4d2ea;margin:.55rem 0 1rem;overflow-wrap:anywhere}.kicker{letter-spacing:.09em;font-size:.8rem;font-weight:700;color:#a9ccff}
+a{color:#b9d7ff}label{display:block;font-weight:650;margin-bottom:.3rem}
+input,select,button{font:inherit;color:inherit;border:1px solid #536b8d;border-radius:.55rem;background:#111a2b;padding:.55rem .75rem;width:100%}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.85rem}
+video{display:block;max-height:14rem;width:100%;margin-bottom:1rem;border-radius:.55rem;background:#080d16}
+.actions{display:flex;gap:.6rem;margin:1rem 0}.actions button{width:auto;font-weight:650;cursor:pointer}
+#audioStudioConvert{background:#b9d7ff;color:#12213a;border-color:transparent}button:disabled{opacity:.55;cursor:not-allowed}
+[hidden]{display:none!important}:focus-visible{outline:3px solid #ffc879;outline-offset:3px}
+#audioStudioProgressTrack{height:.5rem;border-radius:.5rem;background:#101827;overflow:hidden}
+#audioStudioProgressBar{width:0;height:100%;background:#8dbeff}
+#audioStudioResult a{display:inline-block;font-weight:700;padding:.5rem 0}
