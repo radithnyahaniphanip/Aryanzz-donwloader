@@ -94,7 +94,7 @@ export async function handleAiVideoStitch(request,env,db,user){
   if(!body)return fail("AI_STITCH_BODY_INVALID","Permintaan penyatuan video tidak valid.",400);
   const threadId=String(body.threadId||"");
   const messageIds=Array.isArray(body.messageIds)?body.messageIds:[];
-  const duration=Number(body.duration),ratio=String(body.ratio||""),prompt=String(body.prompt||"").trim().slice(0,1200);
+  const duration=Number(body.duration),ratio=String(body.ratio||""),prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1200):"";
   if(!UUID.test(threadId))return fail("AI_STITCH_THREAD_INVALID","Percakapan video tidak valid.",400);
   if(!prompt)return fail("AI_STITCH_PROMPT_INVALID","Prompt video tidak boleh kosong.",400);
   if(!Number.isInteger(duration)||duration<21||duration>120)
