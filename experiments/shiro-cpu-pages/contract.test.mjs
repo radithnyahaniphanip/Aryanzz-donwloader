@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { boundedHistory, makeMessages, getReply, progressText, MODEL, REVISION, RUNTIME } from './contract.mjs';
+const u={role:'user',content:'Halo'},a={role:'assistant',content:'Halo juga'};
+assert.equal(boundedHistory([a,u,a]).length,2);
+assert.equal(boundedHistory([u,u]).length,0);
+assert.equal(boundedHistory(Array.from({length:10},(_,i)=>({role:i%2?'assistant':'user',content:'x'.repeat(1800)}))).length,2);
+assert.deepEqual(makeMessages([u,a],' Apa kabar? ').at(-1),{role:'user',content:'Apa kabar?'});
+assert.throws(()=>makeMessages([],'x'.repeat(1801)));
+assert.equal(getReply([{generated_text:[u,a]}]),'Halo juga');
+assert.equal(getReply([{generated_text:' 15 '}]),'15');
+assert.equal(getReply([{generated_text:[u]}]),'');
+assert.equal(progressText({status:'progress',loaded:99,total:0}),null);
+assert.match(progressText({status:'progress',loaded:1048576,total:2097152}),/1.0 dari 2.0 MiB/);
+assert.match(REVISION,/^[a-f0-9]{40}$/);assert.match(RUNTIME,/@3\.8\.1$/);assert.match(MODEL,/Qwen/);
+console.log('PASS: context bounds, reply parsing, real download progress, pinned runtime and weights.');

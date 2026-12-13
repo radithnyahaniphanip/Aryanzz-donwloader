@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; worker-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; form-action 'none'; base-uri 'none'">
+<title>Shiro · Mode CPU</title><link rel="stylesheet" href="./style.css"><script type="module" src="./app.mjs"></script></head>
+<body><main><header><span>SHIRO ARYANZZ · LAB</span><h1>Mode CPU</h1><p>Chat teks dijalankan di browser, tanpa API key dan tanpa WebGPU. Bukan pengganti model utama untuk gambar, video, penelusuran, atau proyek panjang.</p></header>
+<section aria-label="Status model"><p>Unduhan awal: sekitar 512 MB untuk model, ditambah pustaka. Pakai Wi-Fi. Kecepatan dan memori bergantung perangkat.</p><button id="enable" type="button">Unduh & aktifkan model lokal</button><button id="stop" type="button" disabled>Batalkan</button><p id="status" role="status">Belum ada model yang dijalankan.</p></section>
+<ol id="feed" aria-label="Riwayat chat sesi ini" aria-live="polite"></ol>
+<form id="compose"><label for="prompt">Pesan</label><textarea id="prompt" maxlength="1800" rows="3" required></textarea><button id="send" disabled>Kirim ke model lokal</button><button id="reset" type="button" disabled>Chat baru</button></form>
+<p class="note">Pesan tidak dikirim ke layanan inferensi. Berkas model dan pustaka diunduh dari penyedianya. Chat hanya berada di tab ini dan hilang setelah halaman dimuat ulang.</p></main></body></html>
