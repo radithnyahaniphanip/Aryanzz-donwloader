@@ -7,6 +7,7 @@
 "use strict";
 const BASE="https://cdn.jsdelivr.net/pyodide/v0.29.4/full/";
 const MAX_CODE=20000,MAX_OUTPUT=16000;
+let activeRun=false;
 const workerSource=String.raw`
 let started=false;
 self.onmessage=async event=>{
@@ -65,11 +66,13 @@ function open(card,code){
  let cancel=null;
  start.onclick=()=>{
   if(cancel||!editor.value.trim()||editor.value.length>MAX_CODE)return;
+  if(activeRun){output.textContent="Hentikan eksekusi Python lain terlebih dahulu.";return;}
   if(!confirm("Muat runtime Python dari jsDelivr dan jalankan kode di perangkat? Kode bisa menghabiskan memori. Periksa kode terlebih dahulu."))return;
+  const codeSnapshot=editor.value;
   const frame=document.createElement("iframe");frame.hidden=true;frame.setAttribute("sandbox","allow-scripts");frame.referrerPolicy="no-referrer";frame.title="Runtime Python terisolasi";
   const token=crypto.randomUUID();let timer,finished=false;
   const finish=message=>{
-   if(finished)return;finished=true;clearTimeout(timer);root.removeEventListener("message",receive);observer.disconnect();frame.remove();cancel=null;
+   if(finished)return;finished=true;clearTimeout(timer);root.removeEventListener("message",receive);observer.disconnect();frame.remove();cancel=null;activeRun=false;editor.disabled=false;
    start.disabled=false;stop.disabled=true;output.textContent=String(message).slice(0,MAX_OUTPUT+2100);
   };
   const receive=event=>{
@@ -82,10 +85,10 @@ function open(card,code){
   const observer=new MutationObserver(()=>{if(!panel.isConnected)finish("Eksekusi dihentikan.");});
   observer.observe(document.body,{childList:true,subtree:true});
   cancel=()=>finish("Eksekusi dihentikan pengguna.");
-  start.disabled=true;stop.disabled=false;output.textContent="Memuat runtime Python…";
+  activeRun=true;editor.disabled=true;start.disabled=true;stop.disabled=false;output.textContent="Memuat runtime Python…";
   root.addEventListener("message",receive);
   timer=setTimeout(()=>finish("Runtime tidak siap dalam 90 detik."),90000);
-  frame.onload=()=>{if(!finished)frame.contentWindow?.postMessage({kind:"start",token,code:editor.value},"*");};
+  frame.onload=()=>{if(!finished)frame.contentWindow?.postMessage({kind:"start",token,code:codeSnapshot},"*");};
   frame.srcdoc=frameDocument();panel.append(frame);
  };
  stop.onclick=()=>cancel?.();
