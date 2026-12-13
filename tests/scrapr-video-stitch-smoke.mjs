@@ -4,8 +4,10 @@ const require=createRequire(import.meta.url);
 const {buildFfmpegArgs,ffmpegProgressPercent,createVideoStitchService,safePublicIp}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
 const service=createVideoStitchService({trustedProxy:true});
 assert.equal(safePublicIp("8.8.8.8"),true);
+assert.equal(safePublicIp("1.1.1.1"),true);
+assert.equal(safePublicIp("192.0.1.1"),true,"valid neighboring IPv4 ranges must not be overblocked");
 assert.equal(safePublicIp("2606:4700:4700::1111"),true);
-for(const address of ["0.0.0.0","10.1.2.3","127.0.0.1","100.64.0.1","169.254.1.1","172.16.0.1","192.0.2.1","192.168.1.1","198.18.0.1","198.51.100.1","203.0.113.1","240.0.0.1","::","::1","::ffff:127.0.0.1","fc00::1","fe80::1","ff02::1","2001:db8::1","2001:20::1","2002:c000:0201::1"])
+for(const address of ["0.0.0.0","10.1.2.3","127.0.0.1","100.64.0.1","169.254.1.1","172.16.0.1","192.0.0.1","192.0.2.1","192.168.1.1","198.18.0.1","198.51.100.1","203.0.113.1","240.0.0.1","::","::1","::ffff:127.0.0.1","fc00::1","fe80::1","ff02::1","2001:db8::1","2001:20::1","2002:c000:0201::1"])
  assert.equal(safePublicIp(address),false,"Reserved or private IP must be rejected: "+address);
 assert.deepEqual(service.capacity(),{activeJobs:0,queuedJobs:0,maxConcurrentJobs:1,maxQueuedJobs:2,queueAvailable:true});
 const files=["/tmp/clip-0.mp4","/tmp/clip-1.mp4"];
