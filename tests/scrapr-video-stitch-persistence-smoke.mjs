@@ -76,7 +76,7 @@ try{
  assert.equal(bytes.length,4096,"the same MP4 must remain downloadable after service reconstruction");
  assert.equal(service.capacity().activeJobs,0);
  await service.dispose();
- console.log("PASS persistent Railway media storage: ready MP4 survives service restart, interrupted jobs resume, and the same output remains downloadable.");
+ console.log("PASS local persistent-storage fallback: ready MP4 survives service restart, interrupted jobs resume, and the same output remains downloadable.");
 }finally{
  await rm(root,{recursive:true,force:true});
 }
