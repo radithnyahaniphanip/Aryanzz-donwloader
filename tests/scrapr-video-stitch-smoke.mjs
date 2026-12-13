@@ -12,8 +12,8 @@ for(const address of ["0.0.0.0","10.1.2.3","127.0.0.1","100.64.0.1","169.254.1.1
 assert.deepEqual(service.capacity(),{activeJobs:0,queuedJobs:0,maxConcurrentJobs:1,maxQueuedJobs:2,queueAvailable:true});
 const files=["/tmp/clip-0.mp4","/tmp/clip-1.mp4"];
 const clips=[
- {duration:20,expectedDuration:20,hasAudio:true},
- {duration:9.8,expectedDuration:10,hasAudio:false}
+ {duration:15,expectedDuration:15,hasAudio:true},
+ {duration:14.8,expectedDuration:15,hasAudio:false}
 ];
 const args=buildFfmpegArgs(files,"/tmp/final.mp4","4:3",{expectedSeconds:30},clips);
 const at=args.indexOf("-filter_complex");
@@ -49,8 +49,8 @@ for(const [ratio,expected] of Object.entries(ratios)){
  assert.ok(generated[generated.indexOf("-filter_complex")+1].includes(expected),ratio+" dimensions must match the requested ratio");
 }
 const allAudio=buildFfmpegArgs(files,"/tmp/final.mp4","16:9",{expectedSeconds:30},[
- {duration:20,expectedDuration:20,hasAudio:true},
- {duration:10,expectedDuration:10,hasAudio:true}
+ {duration:15,expectedDuration:15,hasAudio:true},
+ {duration:15,expectedDuration:15,hasAudio:true}
 ]);
 assert.ok(!allAudio.includes("anullsrc"),"silent tracks are only added when a clip has no audio");
 assert.equal(ffmpegProgressPercent("frame=120\nout_time_ms=10000000\nout_time=00:00:10.000000\n",20),50,
@@ -64,8 +64,8 @@ assert.equal(ffmpegProgressPercent("out_time_ms=15000000\n",20),75,
 
 assert.ok(args.includes("-progress")&&args.includes("pipe:2"),"FFmpeg progress is emitted for real-time polling");
 const hd=buildFfmpegArgs(files,"/tmp/hd.mp4","16:9",{expectedSeconds:30},[
- {duration:20,expectedDuration:20,hasAudio:true,width:1920,height:1080},
- {duration:10,expectedDuration:10,hasAudio:true,width:1920,height:1080}
+ {duration:15,expectedDuration:15,hasAudio:true,width:1920,height:1080},
+ {duration:15,expectedDuration:15,hasAudio:true,width:1920,height:1080}
 ]);
 assert.ok(hd[hd.indexOf("-filter_complex")+1].includes("scale=1920:1080"),
  "1080p source clips must not be silently downscaled to 720p");
