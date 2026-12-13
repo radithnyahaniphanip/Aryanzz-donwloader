@@ -40,7 +40,7 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 | Voice conversation | Voice-over partial; live duplex absent | STT + streaming TTS + turn-taking, consent, interruption and audio session controls |
 | Video generation | Partial/provider-dependent | Explicit duration/credit limits, job progress, verified MP4, retries and safe assembly |
 | Coding and website creation | Code generation exists; build/deploy execution partial | Workspace, file tree, preview, build/test, artifact export and approval-gated deployment |
-| Repository coding agent | Planned | GitHub App OAuth, repository allowlist, branch/PR workflow, Actions checks |
+| Repository coding agent | Partial: read-only public GitHub repository/file inspection; no private repo access or writes | GitHub App OAuth, private repository allowlist, branch/PR workflow, Actions checks |
 | Agentic Work | Planned | Persistent task/step records, registered tools, approvals, retries and verification |
 | Computer Use / browser agent | Planned | Sandboxed browser, domain allowlist, session isolation, confirmation before sensitive actions |
 | Connectors / plugins | Catalogue only; OAuth/execution absent | OAuth per provider, scoped permissions, revocation and server-side tool adapters |
@@ -56,8 +56,8 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 - Tool registry is server-owned; plans are bounded and validated against registered tools.
 - Only registered tools can run. Write/external actions require explicit approval before any step starts.
 - Dry-run, cancellation, timeout, sequential execution, progress events and sanitized failures are covered by tests.
-- Two read-only tools are now registered by the server and connected to the existing Shiro chat route: `web.research` for public search/page reading and `data.inspect_csv` for deterministic statistics on an explicitly attached CSV.
-- Public research runs only for search intent or a pasted public URL; CSV analysis runs only when a CSV is attached and the prompt asks for analysis/statistics. Ordinary chat, private-looking prompts, explicit no-web requests, and Credits-only chat do not invoke public search.
+- Three read-only tools are now registered by the server and connected to the existing Shiro chat route: `web.research` for public search/page reading, `data.inspect_csv` for deterministic statistics on an explicitly attached CSV, and `github.inspect_public_repository` for public repository metadata and bounded text-file inspection.
+- Public research runs only for search intent or a pasted public URL; CSV analysis runs only when a CSV is attached and the prompt asks for analysis/statistics; GitHub inspection accepts only supported public github.com repository, tree or blob URLs. Private repositories, branch writes, PR creation and Actions access still require a GitHub App.
 - The chat response returns a sanitized execution summary, and the UI shows the work trace. Source text and tool outputs are not placed in progress events.
 - Completed task/step metadata is stored in account- and conversation-scoped D1 tables, with owner-checked list/detail endpoints. Conversation or account deletion cascades to task history. Only tool names, status, timestamps and safe event metadata are stored; file contents and page text are not copied into the task ledger.
 - This is still a synchronous, bounded first integration. There are no write/external adapters, resumable background jobs, repository writes, or always-on execution.
