@@ -485,11 +485,12 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
   }catch{}
   return json({ok:true,platform:"spotify",type:"audio",mediaMode:"audio",title,artist,thumbnail,embedUrl,externalUrl,spotifyType:kind,spotifyId:id,providerName:"Spotify official embed",provider:"Spotify Embed Player",providerReady:true,directDownloadAvailable:false,formats:[],message:"Pemutar resmi Spotify siap. Login Spotify mungkin diperlukan; sebagian konten hanya menyediakan cuplikan sesuai kebijakan Spotify."});
 }
-async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=false}={}) {
+async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=false,directTikTok=false}={}) {
   if(!scraprBridgeConfigured(env)||!platformEntry)return null;
-  const catalog=await scraprBridgeCatalog(env);
-  if(!catalog.ok)return null;
-  const candidates=scraprMethodCandidates(catalog.methods,platformEntry.id);
+  // The explicit direct route uses the sole proven provider, never the catalogue cascade.
+  const catalog=directTikTok?null:await scraprBridgeCatalog(env);
+  if(!directTikTok&&!catalog.ok)return null;
+  const candidates=directTikTok?[{method:"tiktok.snaptik"}]:scraprMethodCandidates(catalog.methods,platformEntry.id);
   if(!candidates.length)return null;
   for(const candidate of candidates){
     const audioOnly=Array.isArray(platformEntry.mediaModes)&&platformEntry.mediaModes.includes("audio")&&!platformEntry.mediaModes.includes("video");
@@ -545,7 +546,29 @@ async function scraprBridgeCatalogResponse(env){
   const catalog=await scraprBridgeCatalog(env,{refresh:true});
   return json({ok:catalog.ok,methods:catalog.methods,error:catalog.error||undefined},catalog.ok?200:503);
 }
-async function scraprBridgeResolveResponse(request,env){
+async function directTikTokPostIdentity(input){
+  const allowed=new Set(["www.tiktok.com","m.tiktok.com","tiktok.com","vt.tiktok.com","vm.tiktok.com"]);
+  let current=new URL(input);
+  for(let hop=0;hop<=3;hop++){
+    if(current.protocol!=="https:"||current.username||current.password||current.port||!allowed.has(current.hostname))return null;
+    const match=current.pathname.match(/^\/@[\w.-]+\/(video|photo)\/(\d{8,24})\/?$/i);
+    if(match&&!/^(?:vt|vm)\./.test(current.hostname)){
+      return {kind:match[1].toLowerCase(),id:match[2],url:"https://www.tiktok.com"+current.pathname.replace(/\/$/,"")};
+    }
+    if(hop===3)return null;
+    if(!/^(?:vt|vm)\./.test(current.hostname)&&!/^\/t\/[\w-]+\/?$/.test(current.pathname))return null;
+    let response,location;
+    try{
+      response=await fetch(current.href,{redirect:"manual",cache:"no-store",signal:AbortSignal.timeout(5000)});
+      location=response.status>=300&&response.status<400?response.headers.get("location"):null;
+      await response.body?.cancel().catch(()=>{});
+      if(!location)return null;
+      current=new URL(location,current);
+    }catch{return null;}
+  }
+  return null;
+}
+async function scraprBridgeResolveResponse(request,env,{directTikTok=false}={}){
   if(socialRateLimited(request))return json({ok:false,error:"Batas pemeriksaan provider tercapai. Tunggu satu menit lalu coba lagi."},429);
   const contentLength=Number(request.headers.get("content-length")||0);
   if(contentLength>12000)return json({ok:false,error:"Body terlalu besar."},413);
@@ -555,6 +578,17 @@ async function scraprBridgeResolveResponse(request,env){
   let parsed;try{parsed=new URL(raw)}catch{return json({ok:false,error:"Tautan tidak valid."},400)}
   const platformEntry=platformForHost(parsed.hostname);
   if(!platformEntry||!isPlatformLink(parsed.href))return json({ok:false,error:"Domain platform tidak termasuk katalog ARYANZZ."},400);
+  if(directTikTok){
+    if(platformEntry.providerKey!=="tiktok")return json({ok:false,error:"Jalur ini khusus postingan publik TikTok."},400);
+    const post=await directTikTokPostIdentity(parsed.href);
+    if(!post)return json({ok:false,error:"Jenis postingan TikTok belum dapat dipastikan. Coba tautan lengkap dari TikTok.",formats:[]});
+    const base={canonicalUrl:post.url,embedUrl:"https://www.tiktok.com/player/v1/"+post.id,embedId:post.id};
+    if(post.kind==="photo")return json({ok:true,...base,type:"image",contentKind:"photo",title:"TikTok Photo Mode",formats:[]});
+    const resolved=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{directTikTok:true});
+    if(!resolved)return json({ok:true,...base,type:"video",title:"Video TikTok",formats:[],providerReady:false});
+    const data=await resolved.json();
+    return json({...data,...base,type:"video"});
+  }
   const result=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env);
   if(!result)return json({ok:false,error:"Scrapr belum menemukan file media publik yang dapat diverifikasi untuk tautan ini."},404);
   return result;
@@ -6735,6 +6769,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
   if(url.pathname==="/api/scrapr/status"&&request.method==="GET")return scraprBridgeStatusResponse(env);
   if(url.pathname==="/api/scrapr/catalog"&&request.method==="GET")return scraprBridgeCatalogResponse(env);
+  if(url.pathname==="/api/tiktok/direct"&&request.method==="POST")return scraprBridgeResolveResponse(request,env,{directTikTok:true});
   if(url.pathname==="/api/scrapr/resolve"&&request.method==="POST")return scraprBridgeResolveResponse(request,env);
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
   if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request,env);

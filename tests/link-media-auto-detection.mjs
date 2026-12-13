@@ -93,7 +93,7 @@ assert.ok(downloader.includes("const imageNeedsWait=shouldTryImageExtraction"),
  "The image branch must run even when the provider also returns a video");
 assert.ok(downloader.includes("imageResult=imageNeedsWait?await imageExtractionPromise:")&&downloader.includes("!shouldTryImageExtraction&&providerSignalsPhotos?await requestImageExtraction():null;"),
  "Mixed-media links must await the bounded gallery result started in parallel with video metadata");
-assert.ok(downloader.includes('const isTikTokShortLink=isTikTokPlatform&&/^(?:vt|vm)\\.tiktok\\.com$/i.test(host)')&&downloader.includes("isTikTokPhotoPost||isTikTokShortLink"),"TikTok short links must trigger image extraction before canonical URL resolution");
+assert.ok(downloader.includes('const isTikTokShortLink=isTikTokPlatform&&/^(?:vt|vm)\\.tiktok\\.com$/i.test(host)')&&downloader.includes("(!isTikTokPlatform||isTikTokPhotoPost)")&&downloader.includes("providerSignalsPhotos?await requestImageExtraction()"),"TikTok short links classify the post first and only request a gallery for Photo Mode");
 assert.ok(!downloader.includes("linkKind.photo"),"Manual photo mode must not control the extraction results");
 const helpers=downloader.slice(downloader.indexOf("  function isDirectImageLink"),downloader.indexOf("  function directMediaSignatureMatches"));
 let openedImage,decoded=true,closed=false,previewResponse;
