@@ -6,7 +6,7 @@ const commands=script.split("&&").map(value=>value.trim()).filter(Boolean);
 if(!commands.length)throw Error("package.json has no test:release command list");
 const sanitize=value=>String(value||"")
  .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,"Bearer [REDACTED]")
- .replace(/\b(?:API[_-]?KEY|TOKEN|PASSWORD|SECRET)(?:[_-][A-Z0-9]+)?\s*[:=]\s*[^\s,;]+/gi,"$1=[REDACTED]")
+ .replace(/\b((?:API[_-]?KEY|TOKEN|PASSWORD|SECRET)(?:[_-][A-Z0-9]+)?)\s*[:=]\s*[^\s,;]+/gi,"$1=[REDACTED]")
  .replace(/\b(?:sk-[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b/g,"[REDACTED]");
 const results=[];
 for(let index=0;index<commands.length;index++){
