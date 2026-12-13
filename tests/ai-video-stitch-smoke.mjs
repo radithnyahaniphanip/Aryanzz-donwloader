@@ -45,6 +45,8 @@ globalThis.fetch=async(url,options={})=>{
   return new Response(Buffer.alloc(2048,7),{status:200,headers:{"content-type":"video/mp4","content-length":"2048"}});
  if(url.endsWith("/ai/video/stitch/"+threadId))
   return new Response(JSON.stringify({ok:true,jobId:threadId,status:"ready",progress:100,stage:"MP4 siap",fileReady:true,size:12}),{status:200});
+ if(url.endsWith("/ai/video/stitch/health"))
+  return new Response(JSON.stringify({ok:true,ready:true,features:{aiVideoStitch:true,ffmpeg:true,ffprobe:true},limits:{maxDurationSeconds:120,maxSegments:6}}),{status:200});
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
@@ -90,5 +92,13 @@ try{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)
  }),{SCRAPR_BRIDGE_URL:"https://bridge.example.test"},db,user);
  assert.equal(unavailable.status,503,"missing bridge token must fail closed");
- console.log("PASS account-scoped video stitch submission, status, MP4 proxy, and invalid/foreign-job rejection");
+ const health=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?health=1"),env,db,user);
+ assert.equal(health.status,200,"the Worker must wake and authenticate the bridge before any paid video segment is generated");
+ const healthData=await health.json();assert.equal(healthData.ready,true);
+ assert.equal(healthData.limits.maxDurationSeconds,120);
+ assert.equal(bridgeCalls,4,"health preflight, submit, status and file download must all pass through the authenticated bridge");
+ const healthUnavailable=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?health=1"),
+  {SCRAPR_BRIDGE_URL:"https://bridge.example.test"},db,user);
+ assert.equal(healthUnavailable.status,503,"missing bridge token must block preflight before video generation");
+ console.log("PASS authenticated FFmpeg health preflight, account-scoped stitch submission/status/MP4 proxy, and invalid/foreign-job rejection");
 }finally{globalThis.fetch=originalFetch;}
