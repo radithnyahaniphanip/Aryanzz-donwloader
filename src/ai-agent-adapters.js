@@ -132,7 +132,7 @@ export async function runShiroReadOnlyAgent({
   return {
    ...empty,
    lookup:searchRequested?unavailableLookup(message,effort):empty.lookup,
-   agent:{id:plan.id,goal,kind:fileAnalysisRequested?"csv_analysis":"research",status:"failed",outcome:"unavailable",
+   agent:{id:plan.id,goal,kind:fileAnalysisRequested?(githubRequested?"csv_analysis_and_repository_inspection":"csv_analysis"):githubRequested?"repository_inspection":"research",status:"failed",outcome:"unavailable",
     totalSteps:steps.length,completedSteps:0,
     steps:steps.map(step=>({id:step.id,tool:step.tool,risk:"read",status:"failed",
      startedAt:null,completedAt:null,failureCode:"AGENT_EXECUTION_FAILED"})),events}
