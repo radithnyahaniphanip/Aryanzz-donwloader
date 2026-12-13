@@ -14,6 +14,7 @@ const at=args.indexOf("-filter_complex");
 assert.ok(at>=0);
 const filter=args[at+1];
 assert.ok(filter.includes("scale=1024:768"),"4:3 must render at a matching 4:3 frame");
+assert.ok(filter.includes("settb=AVTB")&&filter.includes("format=yuv420p"),"mixed source timebases and pixel formats must be normalized before concat");
 assert.ok(filter.includes("[0:a:0]"),"the first clip's original audio must be retained");
 assert.ok(filter.includes("[2:a:0]"),"a silent fallback audio stream must be supplied for a silent clip");
 assert.ok(args.includes("anullsrc=channel_layout=stereo:sample_rate=48000"),"a silent fallback audio input must be supplied outside the filter graph");
