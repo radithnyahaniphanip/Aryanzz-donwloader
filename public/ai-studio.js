@@ -1432,6 +1432,22 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
  const segmentDurations=Array.from({length:count},(_,i)=>Math.min(20,duration-i*20));
  if(segmentDurations.reduce((sum,value)=>sum+value,0)!==duration)
   throw Error("Pembagian durasi video tidak valid. Tidak ada klip baru yang dibuat.");
+ progress?.stage(2,"Memeriksa dan membangunkan server FFmpeg sebelum menggunakan Credits…");
+ let stitchReady=false,lastHealthError=null;
+ for(let attempt=0;attempt<2&&!stitchReady;attempt++){
+  try{
+   const health=await api("video/stitch?health=1");
+   stitchReady=health.ready===true;
+   if(!stitchReady)throw Error("Server FFmpeg belum melaporkan kesiapan.");
+  }catch(error){
+   lastHealthError=error;
+   if(attempt===0){
+    progress?.stage(3,"Server sedang dibangunkan atau memeriksa FFmpeg…");
+    await new Promise(resolve=>window.setTimeout(resolve,2500));
+   }
+  }
+ }
+ if(!stitchReady)throw Error("Server FFmpeg belum siap. Tidak ada klip yang dibuat dan Credits belum digunakan. "+String(lastHealthError?.message||"Periksa koneksi server."));
  let targetThread=requestedThread;const clips=[];
  for(let i=0;i<count;i++){
   const seconds=segmentDurations[i];
