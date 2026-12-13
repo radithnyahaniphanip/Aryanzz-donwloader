@@ -41,7 +41,7 @@ async function readJson(request){
  }catch{return null;}
 }
 async function ensureJobsTable(db){
- await db.prepare("CREATE TABLE IF NOT EXISTS ai_video_stitch_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,thread_id TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,FOREIGN KEY(thread_id) REFERENCES ai_threads(id) ON DELETE CASCADE,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS ai_video_stitch_jobs(id TEXT PRIMARY KEY,user_id TEXT NOT NULL,thread_id TEXT NOT NULL,prompt TEXT NOT NULL,duration INTEGER NOT NULL,ratio TEXT NOT NULL,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,FOREIGN KEY(thread_id) REFERENCES ai_threads(id) ON DELETE CASCADE,FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE)").run();
  await db.prepare("CREATE INDEX IF NOT EXISTS ai_video_stitch_jobs_user ON ai_video_stitch_jobs(user_id,created_at DESC)").run();
 }
 async function bridgeFetch(env,path,{method="GET",body=null,timeoutMs=12000}={}){
@@ -94,8 +94,9 @@ export async function handleAiVideoStitch(request,env,db,user){
   if(!body)return fail("AI_STITCH_BODY_INVALID","Permintaan penyatuan video tidak valid.",400);
   const threadId=String(body.threadId||"");
   const messageIds=Array.isArray(body.messageIds)?body.messageIds:[];
-  const duration=Number(body.duration),ratio=String(body.ratio||"");
+  const duration=Number(body.duration),ratio=String(body.ratio||""),prompt=String(body.prompt||"").trim().slice(0,1200);
   if(!UUID.test(threadId))return fail("AI_STITCH_THREAD_INVALID","Percakapan video tidak valid.",400);
+  if(!prompt)return fail("AI_STITCH_PROMPT_INVALID","Prompt video tidak boleh kosong.",400);
   if(!Number.isInteger(duration)||duration<21||duration>120)
    return fail("AI_STITCH_DURATION_INVALID","Durasi gabungan harus 21–120 detik.",400);
   if(!["9:16","16:9","1:1","4:3","3:4","3:2","2:3"].includes(ratio))
@@ -138,8 +139,8 @@ export async function handleAiVideoStitch(request,env,db,user){
    return fail("AI_STITCH_JOB_INVALID","Server belum membuat pekerjaan penyatuan yang valid.",502);
   const now=Date.now();
   try{
-   await db.prepare("INSERT INTO ai_video_stitch_jobs(id,user_id,thread_id,created_at,expires_at) VALUES(?1,?2,?3,?4,?5)")
-    .bind(jobId,user.id,threadId,now,now+45*60*1000).run();
+   await db.prepare("INSERT INTO ai_video_stitch_jobs(id,user_id,thread_id,prompt,duration,ratio,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
+    .bind(jobId,user.id,threadId,prompt,duration,ratio,now,now+45*60*1000).run();
   }catch{
    return fail("AI_STITCH_JOB_SAVE_FAILED","Pekerjaan dibuat, tetapi pengaitan ke akun gagal. Klip asli tetap tersimpan.",503);
   }
@@ -148,7 +149,7 @@ export async function handleAiVideoStitch(request,env,db,user){
  if(request.method!=="GET")return fail("AI_STITCH_METHOD_INVALID","Metode penyatuan video tidak didukung.",405);
  const jobId=String(url.searchParams.get("job")||"");
  if(!UUID.test(jobId))return fail("AI_STITCH_JOB_INVALID","ID pekerjaan video tidak valid.",400);
- const job=await db.prepare("SELECT id,expires_at FROM ai_video_stitch_jobs WHERE id=?1 AND user_id=?2 LIMIT 1").bind(jobId,user.id).first();
+ const job=await db.prepare("SELECT id,thread_id,prompt,duration,ratio,expires_at FROM ai_video_stitch_jobs WHERE id=?1 AND user_id=?2 LIMIT 1").bind(jobId,user.id).first();
  if(!job)return fail("AI_STITCH_JOB_NOT_FOUND","Pekerjaan video tidak ditemukan untuk akun ini.",404);
  if(Number(job.expires_at)<=Date.now()){
   await db.prepare("DELETE FROM ai_video_stitch_jobs WHERE id=?1 AND user_id=?2").bind(jobId,user.id).run();
@@ -181,8 +182,28 @@ export async function handleAiVideoStitch(request,env,db,user){
  }
  try{
   const data=await bridgeJson(upstream);
+  let historySaved=null;
+  if(data.status==="ready"&&data.fileReady===true){
+   try{
+    const mediaUrl=new URL("/api/ai/video/stitch?job="+encodeURIComponent(jobId)+"&file=1&inline=1",request.url).href;
+    const marker=MARKER+JSON.stringify({kind:"video",url:mediaUrl,prompt:String(job.prompt||"").slice(0,1200),
+     createdAt:Date.now(),permanent:false,duration:Number(job.duration),ratio:String(job.ratio),
+     expiresAt:Number(job.expires_at),stitched:true});
+    const savedAt=Date.now();
+    await db.batch([
+     db.prepare("INSERT OR IGNORE INTO ai_messages(id,thread_id,role,content,created_at) VALUES(?1,?2,'assistant',?3,?4)")
+      .bind(jobId,job.thread_id,marker,savedAt),
+     db.prepare("UPDATE ai_threads SET updated_at=?1 WHERE id=?2 AND user_id=?3")
+      .bind(savedAt,job.thread_id,user.id)
+    ]);
+    historySaved=true;
+   }catch(error){
+    console.warn("[ARYANZZ_AI] stitched_video_history_not_saved",String(error?.name||"StorageError").slice(0,30));
+    historySaved=false;
+   }
+  }
   return ok({ok:true,jobId,status:data.status,progress:Number(data.progress)||0,queuePosition:Number(data.queuePosition)||null,stage:String(data.stage||"Menggabungkan video"),
-   fileReady:data.fileReady===true,size:Number(data.size)||null,error:data.error||null,expiresAt:data.expiresAt||Number(job.expires_at)});
+   fileReady:data.fileReady===true,size:Number(data.size)||null,error:data.error||null,expiresAt:data.expiresAt||Number(job.expires_at),historySaved});
  }catch(error){
   return fail("AI_STITCH_STATUS_FAILED",String(error?.message||"Status video belum bisa dibaca.").slice(0,220),Number(error?.status)||502);
  }
