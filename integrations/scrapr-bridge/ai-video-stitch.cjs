@@ -171,7 +171,7 @@ function runFfmpeg(files,target,ratio,job,clips){
   child.on("close",code=>{clearTimeout(timeout);code===0?resolve():reject(Error("FFMPEG_FAILED_"+code+"_"+errors.slice(-150)));});
  });
 }
-function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=verifyWorkerProof}={}){
+function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=verifyWorkerProof,safeUrlCheck=safeUrl,downloadVideoFile=downloadVideo,probeClipFile=probeClip,runFfmpegJob=runFfmpeg}={}){
  const jobs=new Map(),attempts=new Map(),queue=[];
  let active=0;
  const capacity=()=>({activeJobs:active,queuedJobs:queue.length,maxConcurrentJobs:1,
@@ -205,8 +205,8 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    const files=[],clips=[];
    for(let i=0;i<job.urls.length;i++){
     const target=path.join(job.dir,"clip-"+i+".mp4");
-    await downloadVideo(job.urls[i],target,abort.signal);
-    const media=await probeClip(target),expectedDuration=job.clipDurations[i];
+    await downloadVideoFile(job.urls[i],target,abort.signal);
+    const media=await probeClipFile(target),expectedDuration=job.clipDurations[i];
     if(media.duration<expectedDuration-0.75)throw Error("VIDEO_CLIP_DURATION_MISMATCH");
     files.push(target);clips.push({...media,expectedDuration});
     job.stage="Mengambil dan memeriksa klip "+(i+1)+"/"+job.urls.length;
@@ -215,8 +215,8 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    clearTimeout(timeout);
    job.stage="Menggabungkan video dan audio dengan FFmpeg";
    job.output=path.join(job.dir,"aryanzz-video.mp4");
-   await runFfmpeg(files,job.output,job.ratio,job,clips);
-   const [stat,finalMedia]=await Promise.all([fsp.stat(job.output),probeClip(job.output)]);
+   await runFfmpegJob(files,job.output,job.ratio,job,clips);
+   const [stat,finalMedia]=await Promise.all([fsp.stat(job.output),probeClipFile(job.output)]);
    if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES)throw Error("VIDEO_ASSEMBLY_OUTPUT_INVALID");
    if(!finalMedia.hasAudio||Math.abs(finalMedia.duration-job.expectedSeconds)>0.75)
     throw Error("VIDEO_ASSEMBLY_DURATION_OR_AUDIO_INVALID");
@@ -258,7 +258,7 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
     if(!await verifyProof({authorizationToken:data.authorizationToken,urls,ratio:data.ratio,duration,clipDurations}))
      return respond(res,403,{ok:false,code:"STITCH_PROOF_DENIED",error:"Izin penggabungan video kedaluwarsa, salah, atau sudah digunakan."});
    }
-   if(!(await Promise.all(urls.map(safeUrl))).every(Boolean))
+   if(!(await Promise.all(urls.map(safeUrlCheck))).every(Boolean))
     return respond(res,400,{ok:false,error:"Domain video keluaran AI belum diizinkan di server penyatuan."});
    if(queue.length>=MAX_QUEUE)return respond(res,429,{ok:false,error:"Antrean FFmpeg baru saja penuh. Klip tetap aman; coba kirim ulang."});
    const id=randomUUID(),job={id,urls,ratio:data.ratio,clipDurations,expectedSeconds:duration,
@@ -281,6 +281,10 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
   }
   return respond(res,job.status==="failed"?502:200,publicJob(job));
  }
- return {handle,publicJob,capacity,proofEnabled:!trustedProxy};
+ const dispose=()=>{
+  clearInterval(timer);
+  for(const job of jobs.values())if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
+ };
+ return {handle,publicJob,capacity,dispose,proofEnabled:!trustedProxy};
 }
 module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,buildFfmpegArgs,ffmpegProgressPercent};
