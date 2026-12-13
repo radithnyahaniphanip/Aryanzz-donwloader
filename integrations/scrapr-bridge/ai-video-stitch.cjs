@@ -313,7 +313,6 @@ function createVideoStitchService({
    if(now()-job.createdAt>=TTL){
     jobs.delete(job.id);if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
     if(mediaStore&&job.storageKey)void mediaStore.deleteVideo(job.storageKey,job.size||0).catch(()=>{});
-    if(!mediaStore&&job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
     persistIndexQuietly();continue;
    }
    active++;job.status="processing";job.stage=job.resume?"Memulihkan pekerjaan setelah server dimulai ulang":"Menyiapkan klip";
