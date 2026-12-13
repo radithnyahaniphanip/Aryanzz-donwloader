@@ -60,6 +60,8 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 - Public research runs only for search intent or a pasted public URL; CSV analysis runs only when a CSV is attached and the prompt asks for analysis/statistics; GitHub inspection accepts only supported public github.com repository, tree or blob URLs. Private repositories, branch writes, PR creation and Actions access still require a GitHub App.
 - The chat response returns a sanitized execution summary, and the UI shows the work trace. Source text and tool outputs are not placed in progress events.
 - Completed task/step metadata is stored in account- and conversation-scoped D1 tables, with owner-checked list/detail endpoints. Conversation or account deletion cascades to task history. Only tool names, status, timestamps and safe event metadata are stored; file contents and page text are not copied into the task ledger.
+- Reopening a conversation exposes its owner-checked task ledger, with on-demand step details. Legacy tasks are displayed at conversation level rather than guessed to belong to individual messages.
+- Explicit offline requests disable automatic search, direct URL/GitHub reads and the chat provider tool flag. Local CSV processing remains available. Public GitHub response reads enforce a byte budget while streaming.
 - This is still a synchronous, bounded first integration. There are no write/external adapters, resumable background jobs, repository writes, or always-on execution.
 
 ### Phase 2 — persistent task execution and broader chat integration (in progress)
