@@ -33,20 +33,20 @@ const db={prepare(sql){
 }};
 const env={SCRAPR_BRIDGE_URL:"https://bridge.example.test",SCRAPR_BRIDGE_TOKEN:"t".repeat(40)};
 const originalFetch=globalThis.fetch;
-let bridgeCalls=0,submitted=null;
+let bridgeCalls=0,submitted=null,queueFull=false;
 globalThis.fetch=async(url,options={})=>{
  bridgeCalls++;
  assert.equal(new Headers(options.headers).get("authorization"),"Bearer "+env.SCRAPR_BRIDGE_TOKEN);
  if(url.endsWith("/ai/video/stitch")&&options.method==="POST"){
   submitted=JSON.parse(options.body);
-  return new Response(JSON.stringify({ok:true,jobId:threadId,status:"processing",progress:0,stage:"Menyiapkan klip"}),{status:202});
+  return new Response(JSON.stringify({ok:true,jobId:threadId,status:"queued",queuePosition:2,progress:0,stage:"Menunggu giliran FFmpeg"}),{status:202});
  }
  if(url.endsWith("/ai/video/stitch/"+threadId+"/file"))
   return new Response(Buffer.alloc(2048,7),{status:200,headers:{"content-type":"video/mp4","content-length":"2048"}});
  if(url.endsWith("/ai/video/stitch/"+threadId))
   return new Response(JSON.stringify({ok:true,jobId:threadId,status:"ready",progress:100,stage:"MP4 siap",fileReady:true,size:12}),{status:200});
  if(url.endsWith("/ai/video/stitch/health"))
-  return new Response(JSON.stringify({ok:true,ready:true,features:{aiVideoStitch:true,ffmpeg:true,ffprobe:true},limits:{maxDurationSeconds:120,maxSegments:6}}),{status:200});
+  return new Response(JSON.stringify({ok:true,ready:true,capacity:{queueAvailable:!queueFull,activeJobs:1,queuedJobs:queueFull?2:1},features:{aiVideoStitch:true,ffmpeg:true,ffprobe:true},limits:{maxDurationSeconds:120,maxSegments:6}}),{status:200});
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
@@ -57,6 +57,8 @@ try{
  assert.equal(created.status,202);
  const createdData=await created.json();
  assert.equal(createdData.jobId,threadId);
+ assert.equal(createdData.status,"queued");assert.equal(createdData.queuePosition,2);
+ assert.equal(jobs.get(threadId).expires_at-jobs.get(threadId).created_at,45*60*1000);
  assert.deepEqual(submitted.urls,[...messages.values()].map(x=>JSON.parse(x.content.slice(MARKER.length)).url));
  assert.equal(submitted.duration,30);
  assert.deepEqual(submitted.clipDurations,[20,10]);
@@ -97,6 +99,11 @@ try{
  const healthData=await health.json();assert.equal(healthData.ready,true);
  assert.equal(healthData.limits.maxDurationSeconds,120);
  assert.equal(bridgeCalls,4,"health preflight, submit, status and file download must all pass through the authenticated bridge");
+ queueFull=true;
+ const busyHealth=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?health=1"),env,db,user);
+ assert.equal(busyHealth.status,429,"a full FFmpeg queue must block paid segment generation at preflight");
+ assert.equal((await busyHealth.json()).code,"AI_STITCH_BUSY");
+ assert.equal(bridgeCalls,5);
  const healthUnavailable=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?health=1"),
   {SCRAPR_BRIDGE_URL:"https://bridge.example.test"},db,user);
  assert.equal(healthUnavailable.status,503,"missing bridge token must block preflight before video generation");
