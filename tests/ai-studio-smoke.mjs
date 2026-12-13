@@ -14,6 +14,12 @@ assert.ok(html.includes('id="aiStudio"')&&html.includes('data-panel="aiStudio"')
 for(const id of ["aryAiPrompt","aryAiForm","aryAiMode","aryAiMessages","aryAiFileFormat","aryAiExport","aryAiPrint"])
  assert.ok(html.includes('id="'+id+'"'),id+" missing");
 assert.ok(html.includes("/ai-studio.js")&&html.includes("/ai-studio.css"));
+assert.ok(html.includes("/ai-sfx-engine.js")&&html.indexOf("/ai-sfx-engine.js")<html.indexOf("/ai-studio.js"),
+ "The local SFX engine must load before the Shiro composer.");
+assert.ok(client.includes("window.ARYANZZSfxEngine")&&client.includes("0 Credits · SFX lokal")&&
+ client.includes("SFX WAV berhasil dibuat di perangkat"),
+ "SFX requests must use the local zero-credit WAV generator and show a downloadable result.");
+
 assert.ok(api.includes('handleAIStudio(request,env)'));
 assert.ok(client.includes('credentials:"same-origin"'));
 assert.ok(client.includes("textContent="),"Never render model HTML as raw markup");
