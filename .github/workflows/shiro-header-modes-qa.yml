@@ -11,8 +11,6 @@ on:
       - 'public/ai-sfx-engine.js'
       - 'public/ai-vfx-engine.js'
       - 'tests/ai-vfx-engine-browser.mjs'
-      - 'public/ai-vfx-engine.js'
-      - 'tests/ai-vfx-engine-browser.mjs'
       - 'tests/ai-sfx-engine-browser.mjs'
       - 'tests/shiro-header-modes-browser.mjs'
       - '.github/workflows/shiro-header-modes-qa.yml'
@@ -28,10 +26,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
-        with:
           node-version: 22
       - run: npm install --no-save --package-lock=false playwright@1.57.0
       - run: google-chrome --version && node tests/shiro-header-modes-browser.mjs
       - run: node tests/ai-sfx-engine-browser.mjs
-      - run: node tests/ai-vfx-engine-browser.mjs
       - run: node tests/ai-vfx-engine-browser.mjs
