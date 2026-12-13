@@ -12,7 +12,7 @@ const {randomUUID}=require("node:crypto");
 const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
-const TTL=20*60*1000,MAX_CLIPS=6,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+const TTL=45*60*1000,MAX_CLIPS=6,MAX_QUEUE=2,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
 // Railway never receives a user's cookie or the upstream AI provider key.
 // A Cloudflare-issued, single-use authorization must match the exact clip list.
 // No unverified browser-supplied URLs may reach the downloader/FFmpeg process.
@@ -172,16 +172,32 @@ function runFfmpeg(files,target,ratio,job,clips){
  });
 }
 function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=verifyWorkerProof}={}){
- const jobs=new Map(),attempts=new Map();
+ const jobs=new Map(),attempts=new Map(),queue=[];
  let active=0;
+ const capacity=()=>({activeJobs:active,queuedJobs:queue.length,maxConcurrentJobs:1,
+  maxQueuedJobs:MAX_QUEUE,queueAvailable:queue.length<MAX_QUEUE});
  const sweep=()=>{
   for(const [id,job] of jobs){
    if(now()-job.createdAt<TTL||job.status==="processing")continue;
+   if(job.status==="queued"){
+    const index=queue.indexOf(job);if(index>=0)queue.splice(index,1);
+   }
    if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
    jobs.delete(id);
   }
  };
  const timer=setInterval(sweep,60000);timer.unref?.();
+ const startNext=()=>{
+  if(active>=1)return;
+  while(queue.length){
+   const job=queue.shift();
+   if(!job||job.status!=="queued"||jobs.get(job.id)!==job)continue;
+   if(now()-job.createdAt>=TTL){jobs.delete(job.id);continue;}
+   active++;job.status="processing";job.stage="Menyiapkan klip";
+   void launch(job);
+   return;
+  }
+ };
  const launch=async job=>{
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),240000);
   try{
@@ -191,7 +207,7 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
     const target=path.join(job.dir,"clip-"+i+".mp4");
     await downloadVideo(job.urls[i],target,abort.signal);
     const media=await probeClip(target),expectedDuration=job.clipDurations[i];
-    if(media.duration<expectedDuration-1.25)throw Error("VIDEO_CLIP_DURATION_MISMATCH");
+    if(media.duration<expectedDuration-0.75)throw Error("VIDEO_CLIP_DURATION_MISMATCH");
     files.push(target);clips.push({...media,expectedDuration});
     job.stage="Mengambil dan memeriksa klip "+(i+1)+"/"+job.urls.length;
     job.progress=Math.round((i+1)/job.urls.length*15);
@@ -208,16 +224,15 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
   }catch(error){
    job.status="failed";job.stage="Penyatuan gagal";
    job.error=String(error?.message||"VIDEO_ASSEMBLY_FAILED").slice(0,190);
-  }finally{clearTimeout(timeout);active--;}
+  }finally{clearTimeout(timeout);active--;startNext();}
  };
  const publicJob=job=>({ok:job.status!=="failed",jobId:job.id,status:job.status,
   progress:job.progress,stage:job.stage,expectedSeconds:job.expectedSeconds,
+  queuePosition:job.status==="queued"?Math.max(1,queue.indexOf(job)+1):null,
   fileReady:job.status==="ready",size:job.size||null,error:job.error||null,expiresAt:job.createdAt+TTL});
  async function handle(req,res,url){
   if(url.pathname==="/ai/video/stitch"&&req.method==="POST"){
-   if(active>=1)return respond(res,429,{ok:false,error:"Penggabung video sedang sibuk; proses sebelumnya masih berjalan."});
-   // The tokenless bridge is still Internet-accessible: bound failed proof
-   // attempts per socket IP before making a Cloudflare verification request.
+   if(queue.length>=MAX_QUEUE)return respond(res,429,{ok:false,error:"Antrean FFmpeg penuh. Coba lagi setelah pekerjaan lain selesai."});
    const ip=String(req.socket?.remoteAddress||"unknown").slice(0,80);
    let attempt=attempts.get(ip)||{start:now(),count:0};
    if(now()-attempt.start>60000)attempt={start:now(),count:0};
@@ -245,9 +260,10 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    }
    if(!(await Promise.all(urls.map(safeUrl))).every(Boolean))
     return respond(res,400,{ok:false,error:"Domain video keluaran AI belum diizinkan di server penyatuan."});
+   if(queue.length>=MAX_QUEUE)return respond(res,429,{ok:false,error:"Antrean FFmpeg baru saja penuh. Klip tetap aman; coba kirim ulang."});
    const id=randomUUID(),job={id,urls,ratio:data.ratio,clipDurations,expectedSeconds:duration,
-    createdAt:now(),status:"processing",progress:0,stage:"Menyiapkan klip",size:null};
-   jobs.set(id,job);active++;void launch(job);
+    createdAt:now(),status:"queued",progress:0,stage:"Menunggu giliran FFmpeg",size:null};
+   jobs.set(id,job);queue.push(job);startNext();
    return respond(res,202,publicJob(job));
   }
   const match=url.pathname.match(/^\/ai\/video\/stitch\/([a-f0-9-]{36})(?:\/(file))?$/);
@@ -265,6 +281,6 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
   }
   return respond(res,job.status==="failed"?502:200,publicJob(job));
  }
- return {handle,publicJob,proofEnabled:!trustedProxy};
+ return {handle,publicJob,capacity,proofEnabled:!trustedProxy};
 }
 module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,buildFfmpegArgs,ffmpegProgressPercent};
