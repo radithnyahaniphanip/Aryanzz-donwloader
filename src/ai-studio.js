@@ -26,6 +26,7 @@ import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js
 import {shiroNaturalStyleHint} from "./shiro-natural-style.js";
 import {shiroNativePlanningHint} from "./shiro-native-planning.js";
 import {runShiroReadOnlyAgent} from "./ai-agent-adapters.js";
+import {creativeCapabilities,buildCreativePlan,verifyCreativeArtifact} from "./ai-creative-engine.js";
 import {handlePublicJobs} from "./shiro-public-jobs.js";
 import {explicitNoWeb} from "./ai-auto-web.js";
 import {readPublicGitHubRepository} from "./ai-github-reader.js";
@@ -447,11 +448,23 @@ export async function handleAIStudio(request,env){
   const assessment=await verifyAiInput(db,user.id,value);
   return assessment.ok?null:reply(assessment,assessment.code==="AI_CHAT_COOLDOWN"?423:403);
  };
- if(path.startsWith("/api/ai/creative/"))return reply({ok:false,code:"AI_CREATIVE_FALLBACK_UNAVAILABLE",error:"Layanan fallback media eksternal telah dihapus. Gunakan generator AI yang tersedia."},503);
+ if(path==="/api/ai/creative/plan"&&request.method==="POST"){
+  const origin=request.headers.get("origin");
+  if(origin&&origin!==url.origin)return reply({ok:false,error:"Permintaan lintas situs ditolak."},403);
+  const body=await bodyOf(request,{maxBytes:12000});
+  const prompt=String(body?.prompt||"").trim();
+  if(!prompt||prompt.length>4500)return reply({ok:false,code:"AI_CREATIVE_PROMPT_INVALID",error:"Prompt kreatif harus 1–4.500 karakter."},400);
+  if(!await quota(db,"user:"+user.id,"creative_plan",120))
+   return reply({ok:false,code:"AI_CREATIVE_PLAN_RATE_LIMIT",error:"Batas pemeriksaan rencana kreatif tercapai. Coba lagi nanti."},429);
+  const denied=await enforceContent(prompt);if(denied)return denied;
+  const plan=buildCreativePlan(prompt,env);
+  return reply({ok:true,...plan,creditsSpent:0,executionStarted:false,capabilities:creativeCapabilities(env)});
+ }
  if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);
  if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id)),capabilities:capabilityCatalog(env)});
+ if(path==="/api/ai/creative/capabilities"&&request.method==="GET")return reply({ok:true,capabilities:creativeCapabilities(env)});
  if(path==="/api/ai/moderation"&&request.method==="GET")
   return reply({ok:true,...await aiModerationState(db,user.id)});
  if(path==="/api/ai/moderation/reset"&&request.method==="POST"){
