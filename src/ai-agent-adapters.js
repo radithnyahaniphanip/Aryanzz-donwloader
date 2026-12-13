@@ -156,6 +156,7 @@ export async function runShiroReadOnlyAgent({
    website?"page_read":lookup.searched?"sources_found":"no_sources";
  const outcome=fileAnalysisRequested?
   (!dataAnalysis?.ok?"csv_invalid":
+   githubRequested&&!searchRequested&&!readRequested?"csv_and_repository":
    (searchRequested||readRequested||githubRequested)?"csv_and_research":"csv_analyzed"):
   webOutcome;
  const kindParts=[
