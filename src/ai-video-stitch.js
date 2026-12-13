@@ -97,14 +97,14 @@ export async function handleAiVideoStitch(request,env,db,user){
   const duration=Number(body.duration),ratio=String(body.ratio||""),prompt=typeof body.prompt==="string"?body.prompt.trim().slice(0,1200):"";
   if(!UUID.test(threadId))return fail("AI_STITCH_THREAD_INVALID","Percakapan video tidak valid.",400);
   if(!prompt)return fail("AI_STITCH_PROMPT_INVALID","Prompt video tidak boleh kosong.",400);
-  if(!Number.isInteger(duration)||duration<21||duration>120)
-   return fail("AI_STITCH_DURATION_INVALID","Durasi gabungan harus 21–120 detik.",400);
+  if(!Number.isInteger(duration)||duration<16||duration>120)
+   return fail("AI_STITCH_DURATION_INVALID","Durasi gabungan harus 16–120 detik.",400);
   if(!["9:16","16:9","1:1","4:3","3:4","3:2","2:3"].includes(ratio))
    return fail("AI_STITCH_RATIO_INVALID","Rasio video tidak didukung.",400);
-  const expected=Math.ceil(duration/20);
-  if(messageIds.length!==expected||messageIds.length<2||messageIds.length>6||
+  const expected=Math.ceil(duration/15);
+  if(messageIds.length!==expected||messageIds.length<2||messageIds.length>8||
     messageIds.some(id=>typeof id!=="string"||!UUID.test(id))||new Set(messageIds).size!==messageIds.length)
-   return fail("AI_STITCH_CLIPS_INVALID","Jumlah klip tidak sesuai durasi. Setiap klip maksimal 20 detik.",400);
+   return fail("AI_STITCH_CLIPS_INVALID","Jumlah klip tidak sesuai durasi. Setiap klip maksimal 15 detik.",400);
   const thread=await db.prepare("SELECT id FROM ai_threads WHERE id=?1 AND user_id=?2 LIMIT 1").bind(threadId,user.id).first();
   if(!thread)return fail("AI_STITCH_THREAD_FORBIDDEN","Percakapan video bukan milik akun ini.",403);
   const urls=[],clipDurations=[];
@@ -116,7 +116,7 @@ export async function handleAiVideoStitch(request,env,db,user){
    if(meta?.kind!=="video"||!validSource(meta.url))
     return fail("AI_STITCH_CLIP_INVALID","Klip bukan video MP4 HTTPS yang valid.",409);
    const clipDuration=Number(meta.duration);
-   if(!Number.isInteger(clipDuration)||clipDuration<1||clipDuration>20||meta.ratio!==ratio)
+   if(!Number.isInteger(clipDuration)||clipDuration<1||clipDuration>15||meta.ratio!==ratio)
     return fail("AI_STITCH_CLIP_METADATA_INVALID","Durasi atau rasio klip tidak sesuai dengan permintaan gabungan.",409);
    urls.push(meta.url);clipDurations.push(clipDuration);
   }
