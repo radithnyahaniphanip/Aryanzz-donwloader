@@ -136,12 +136,13 @@ function createApp({library,token="",now=Date.now}){
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"disabled"}});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
     if(path==="/ai/video/stitch/health"&&req.method==="GET"){
+      if(!token)return send(res,503,{ok:false,ready:false,reason:"bridge-token-required"});
       if(videoStitchRuntimeReady===null){
         const ffmpeg=spawnSync("ffmpeg",["-version"],{stdio:"ignore"});
         const ffprobe=spawnSync("ffprobe",["-version"],{stdio:"ignore"});
         videoStitchRuntimeReady=ffmpeg.status===0&&ffprobe.status===0;
       }
-      const ready=!!token&&videoStitchRuntimeReady;
+      const ready=videoStitchRuntimeReady;
       return send(res,ready?200:503,{ok:ready,ready,
         features:{aiVideoStitch:true,ffmpegStitchModule:true,ffmpeg:videoStitchRuntimeReady,ffprobe:videoStitchRuntimeReady},
         limits:{maxDurationSeconds:120,maxSegments:6,maxSegmentSeconds:20,maxConcurrentJobs:1,retentionSeconds:1200}});
