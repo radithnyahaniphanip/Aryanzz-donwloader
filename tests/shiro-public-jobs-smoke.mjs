@@ -6,11 +6,13 @@ sqlite.exec("PRAGMA foreign_keys=ON; CREATE TABLE auth_users(id TEXT PRIMARY KEY
 const thread="11111111-1111-4111-8111-111111111111";
 sqlite.prepare("INSERT INTO ai_threads VALUES(?,?)").run(thread,"alice");
 // D1-compatible async adapter; executes the real SQL on SQLite.
-const db={prepare(sql){const make=args=>({
+const db={prepare(sql){
+ const order=[],query=sql.replace(/\?(\d+)/g,(_,n)=>{order.push(Number(n)-1);return "?";});
+ const make=args=>({
  bind(...args){return make(args)},
- async run(){return {meta:{changes:Number(sqlite.prepare(sql).run(...args).changes)}}},
- async first(){return sqlite.prepare(sql).get(...args)||null},
- async all(){return {results:sqlite.prepare(sql).all(...args)}}
+ async run(){return {meta:{changes:Number(sqlite.prepare(query).run(...order.map(i=>args[i])).changes)}}},
+ async first(){return sqlite.prepare(query).get(...order.map(i=>args[i]))||null},
+ async all(){return {results:sqlite.prepare(query).all(...order.map(i=>args[i]))}}
  });return make([]);}};
 const origin="https://example.com",url=origin+"/api/ai/agent/public-jobs";
 const urls=["https://github.com/octocat/Hello-World","https://github.com/octocat/Hello-World/blob/main/README.md"];
