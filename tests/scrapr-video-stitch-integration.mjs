@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
-const {buildFfmpegArgs}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
+const {buildFfmpegArgs,probeClip}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
 function run(command,args){
  return new Promise((resolve,reject)=>{
   const child=spawn(command,args,{stdio:["ignore","pipe","pipe"]});
@@ -28,21 +28,23 @@ try{
   "-f","lavfi","-i","sine=frequency=440:sample_rate=48000",
   "-t","2","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-shortest",first]);
  await run("ffmpeg",["-hide_banner","-loglevel","error","-y",
-  "-f","lavfi","-i","testsrc2=size=640x360:rate=24",
+  "-f","lavfi","-i","testsrc2=size=1280x720:rate=24",
   "-t","1.8","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv444p","-an",second]);
- const [a,b]=await Promise.all([probe(first),probe(second)]);
+ const [a,b,aMeta,bMeta]=await Promise.all([probe(first),probe(second),probeClip(first),probeClip(second)]);
  const aVideo=a.streams.find(x=>x.codec_type==="video"),aAudio=a.streams.find(x=>x.codec_type==="audio");
  const bVideo=b.streams.find(x=>x.codec_type==="video");
  assert.ok(aVideo&&aAudio&&bVideo,"test clips must include one audiovisual segment and one silent segment");
+ assert.deepEqual([aMeta.width,aMeta.height],[320,180],"ffprobe must retain the first clip's actual dimensions");
+ assert.deepEqual([bMeta.width,bMeta.height],[1280,720],"ffprobe must retain high-resolution clip dimensions");
  const args=buildFfmpegArgs([first,second],output,"4:3",{expectedSeconds:4},[
-  {duration:2,expectedDuration:2,hasAudio:true,width:aVideo.width,height:aVideo.height},
-  {duration:Number(b.format.duration),expectedDuration:2,hasAudio:false,width:bVideo.width,height:bVideo.height}
+  {duration:2,expectedDuration:2,hasAudio:true,width:aMeta.width,height:aMeta.height},
+  {duration:Number(b.format.duration),expectedDuration:2,hasAudio:false,width:bMeta.width,height:bMeta.height}
  ]);
  await run("ffmpeg",args);
  const final=await probe(output),video=final.streams.find(x=>x.codec_type==="video"),audio=final.streams.find(x=>x.codec_type==="audio");
  assert.ok(video&&audio,"final MP4 must contain both video and audio streams");
  assert.equal(video.codec_name,"h264");assert.equal(audio.codec_name,"aac");
- assert.equal(video.width,1024);assert.equal(video.height,768);
+ assert.equal(video.width,1280);assert.equal(video.height,960,"the final 4:3 render must preserve the 1280-pixel source long edge");
  assert.ok(Math.abs(Number(final.format.duration)-4)<0.2,"final duration must match the requested 4 seconds");
  assert.ok((await stat(output)).size>1000,"final MP4 must contain real encoded media bytes");
  await run("ffmpeg",["-hide_banner","-loglevel","error","-i",output,"-f","null","-"]);
