@@ -43,6 +43,7 @@ on:
       - 'tests/ai-github-reader-smoke.mjs'
       - 'tests/ai-studio-smoke.mjs'
       - 'docs/SHIRO-UNIVERSAL-AGENT-GITHUB-PLAN.md'
+      - 'docs/SHIRO-CLOUDFLARE-FAILOVER-MIGRATION.md'
       - 'docs/aryanzz-ai-gateway.md'
       - 'integrations/scrapr-bridge/README.md'
       - '.github/workflows/shiro-universal-agent-core-qa.yml'
