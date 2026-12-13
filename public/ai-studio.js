@@ -1188,6 +1188,63 @@ async function deleteSelectedThreads(){
  finally{updateThreadSelection();}
 }
 
+// Task records predate message-level associations. Show them as thread-level
+// history instead of guessing which assistant message produced each task.
+function addThreadAgentHistory(id,requestedView){
+ const panel=document.createElement("details");panel.className="ary-ai-agent-status ary-ai-thread-agent-history";
+ const summary=document.createElement("summary");summary.textContent="Riwayat pekerjaan Shiro Agent";
+ const body=document.createElement("div");body.className="ary-ai-agent-audit";
+ const load=document.createElement("button");load.type="button";load.className="ary-ai-agent-history";
+ load.textContent="Tampilkan catatan tugas";
+ body.append(load);panel.append(summary,body);
+ const current=()=>requestedView===viewVersion&&threadId===id&&panel.isConnected;
+ load.addEventListener("click",async()=>{
+  if(load.disabled||!current())return;
+  load.disabled=true;load.textContent="Memuat catatan…";
+  try{
+   const result=await api("agent/tasks?threadId="+encodeURIComponent(id));
+   if(!current())return;
+   const tasks=Array.isArray(result.tasks)?result.tasks.slice(0,50):[];
+   body.replaceChildren();
+   const label=document.createElement("small");
+   label.textContent=tasks.length?tasks.length+" tugas terakhir dalam percakapan ini.":"Belum ada tugas agent tersimpan.";
+   body.append(label);
+   for(const task of tasks){
+    if(task.threadId!==id||typeof task.id!=="string"||!/^agent-[a-f0-9-]{36}$/i.test(task.id))continue;
+    const item=document.createElement("details");item.className="ary-ai-agent-status";
+    const title=document.createElement("summary");
+    const date=new Date(Number(task.updatedAt));
+    const timestamp=Number.isFinite(date.getTime())?date.toLocaleString("id-ID"):"";
+    title.textContent=String(task.goal||"Tugas agent")+" · "+String(task.status||"—")+(timestamp?" · "+timestamp:"");
+    item.append(title);body.append(item);
+    const view=document.createElement("button");view.type="button";view.className="ary-ai-agent-history";
+    view.textContent="Lihat langkah";item.append(view);
+    view.addEventListener("click",async()=>{
+     if(view.disabled||!current())return;
+     view.disabled=true;view.textContent="Memuat langkah…";
+     try{
+      const stored=await api("agent/task?id="+encodeURIComponent(task.id));
+      if(!current()||!item.isConnected)return;
+      if(stored.task?.threadId!==id)throw Error("Catatan tugas tidak sesuai percakapan.");
+      const steps=Array.isArray(stored.steps)?stored.steps:[];
+      const host=document.createElement("div");
+      addAgentStatus(host,{id:null,status:stored.task.status,outcome:stored.task.outcome,
+       totalSteps:steps.length,completedSteps:steps.filter(step=>step.status==="completed").length,steps});
+      if(!steps.length)host.textContent="Tidak ada langkah tersimpan.";
+      item.append(host);view.remove();
+     }catch(error){
+      if(!current())return;
+      view.disabled=false;view.textContent="Gagal memuat · coba lagi";
+     }
+    });
+   }
+  }catch(error){
+   if(!current())return;
+   load.disabled=false;load.textContent="Gagal memuat · coba lagi";
+  }
+ });
+ messages.append(panel);
+}
 async function openThread(id){
  if(busy&&mode.value!=="chat")return;
  const requestedView=++viewVersion;openingThread=true;
@@ -1202,6 +1259,7 @@ async function openThread(id){
    if(msg.role==="assistant")lastAnswer=msg.content;
   }
   if(!data.messages?.length)showEmpty();
+  else addThreadAgentHistory(threadId,requestedView);
    // Reopening a thread must not restore an old music/video player.
   toggleHistory(false);await listThreads();
   note(busy?"Riwayat terbuka. Jawaban sebelumnya masih diproses.":"Percakapan sebelumnya tersambung.");
