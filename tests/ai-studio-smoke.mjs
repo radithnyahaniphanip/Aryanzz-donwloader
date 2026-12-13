@@ -53,6 +53,8 @@ const stitchHealthIndex=aiClient.indexOf('api("video/stitch?health=1")');
 const firstPaidSegmentIndex=aiClient.indexOf('post("video",{prompt:videoContinuityPrompt');
 assert.ok(stitchHealthIndex>=0&&firstPaidSegmentIndex>stitchHealthIndex,
  "The authenticated FFmpeg health preflight must finish before the first paid video segment is generated.");
+assert.ok(aiClient.includes('error.status!==429')&&aiClient.includes('next.status==="queued"')&&aiClient.includes('queuePosition'),
+ "Long-video generation must retry a full queue without regenerating paid clips and show the actual queue position.");
 assert.ok(aiServer.includes('path==="/api/ai/creative/plan"')&&aiServer.includes('path==="/api/ai/creative/capabilities"'),
  "Creative planning and capability status must be exposed through authenticated AI routes.");
 assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
