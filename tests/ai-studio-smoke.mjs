@@ -45,10 +45,16 @@ assert.ok(aiServer.includes("JSON.stringify(taskEvents)"),
 assert.ok(aiServer.includes("agent:agentSummary||undefined"),"Chat responses must expose only the safe Agent Core execution summary.");
 const agentAdapters=read("src/ai-agent-adapters.js");
 assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('id:"data.inspect_csv"')&&
- agentAdapters.includes('risk:"read"'),
- "Only server-owned read-only public research and deterministic CSV tools are connected in this phase.");
-assert.ok(client.includes('"data.inspect_csv"')&&client.includes("CSV dianalisis"),
- "The chat UI must identify deterministic CSV work in the agent trace.");
+ agentAdapters.includes('id:"github.inspect_public_repository"')&&agentAdapters.includes('risk:"read"'),
+ "Only server-owned read-only public research, CSV and public GitHub tools are connected in this phase.");
+assert.ok(client.includes('"data.inspect_csv"')&&client.includes('"github.inspect_public_repository"')&&client.includes("CSV dianalisis"),
+ "The chat UI must identify CSV and public repository work in the agent trace.");
+const githubReader=read("src/ai-github-reader.js");
+assert.ok(githubReader.includes('https://api.github.com')&&githubReader.includes('redirect:"error"')&&
+ githubReader.includes('GITHUB_NOT_PUBLIC'),
+ "GitHub inspection must be restricted to public repositories and safe API reads.");
+assert.ok(aiServer.includes("githubReadFn:readPublicGitHubRepository"),
+ "The chat server must route GitHub links through the dedicated read-only adapter.");
 assert.ok(client.includes("addAgentStatus(response,data.agent)")&&client.includes('api("agent/task?id="+encodeURIComponent(agent.id))'),
  "The chat UI must show the actual Agent Core work trace and retrieve its account-owned task record.");
 
