@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
-const {buildFfmpegArgs,probeClip}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
+const {buildFfmpegArgs,probeClip,ffmpegProgressPercent}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
 function run(command,args){
  return new Promise((resolve,reject)=>{
   const child=spawn(command,args,{stdio:["ignore","pipe","pipe"]});
@@ -40,7 +40,9 @@ try{
   {duration:2,expectedDuration:2,hasAudio:true,width:aMeta.width,height:aMeta.height},
   {duration:Number(b.format.duration),expectedDuration:2,hasAudio:false,width:bMeta.width,height:bMeta.height}
  ]);
- await run("ffmpeg",args);
+ const assembly=await run("ffmpeg",args);
+ assert.ok(assembly.stderr.includes("out_time_ms="),"real FFmpeg must emit progress timestamps on the bridge polling stream");
+ assert.equal(ffmpegProgressPercent(assembly.stderr,4),98,"real FFmpeg progress must reach the validated-output ceiling");
  const final=await probe(output),video=final.streams.find(x=>x.codec_type==="video"),audio=final.streams.find(x=>x.codec_type==="audio");
  assert.ok(video&&audio,"final MP4 must contain both video and audio streams");
  assert.equal(video.codec_name,"h264");assert.equal(audio.codec_name,"aac");
