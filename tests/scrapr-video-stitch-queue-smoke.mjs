@@ -75,6 +75,8 @@ try{
  releaseFirst();
  const completed=await Promise.all([first,second,third].map(x=>waitReady(x.body.jobId)));
  assert.ok(completed.every(x=>x.fileReady&&x.progress===100));
+ for(let attempt=0;attempt<100&&service.capacity().activeJobs!==0;attempt++)
+  await new Promise(resolve=>setTimeout(resolve,10));
  assert.deepEqual(service.capacity(),{activeJobs:0,queuedJobs:0,maxConcurrentJobs:1,maxQueuedJobs:2,queueAvailable:true});
  console.log("PASS bounded FFmpeg queue: one active job, two FIFO queued jobs, visible queue positions, backpressure at capacity and automatic continuation.");
 }finally{
