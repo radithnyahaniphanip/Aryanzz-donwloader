@@ -1,0 +1,97 @@
+name: Aetherion Android debug APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "games/aetherion/**"
+      - ".github/workflows/aetherion-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aetherion-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GODOT_VERSION: "4.8"
+      PROJECT_DIR: "games/aetherion/Aetherion_Android_MOBA"
+    steps:
+      - name: Checkout Aryanzz Downloader repository
+        uses: actions/checkout@v4
+
+      - name: Restore isolated Aetherion source package
+        run: |
+          bash games/aetherion/restore-source.sh
+          test -f "$PROJECT_DIR/project.godot"
+          test -f "$PROJECT_DIR/data/hero_roster.json"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "build-tools;36.1.0" "platforms;android-36" "ndk;29.0.14206865" "cmake;3.22.1"
+
+      - name: Install Godot 4.8 and matching Android export templates
+        run: |
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -O godot.zip
+          unzip -q godot.zip
+          sudo install -m 0755 "Godot_v${GODOT_VERSION}-stable_linux.x86_64" /usr/local/bin/godot
+          wget -q "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -O export_templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable" "$RUNNER_TEMP/godot-templates"
+          unzip -q export_templates.tpz -d "$RUNNER_TEMP/godot-templates"
+          cp -a "$RUNNER_TEMP/godot-templates/templates/." "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+          godot --version
+
+      - name: Configure Android paths and temporary debug signing key
+        run: |
+          mkdir -p "$HOME/.config/godot" "$HOME/.android"
+          keytool -genkeypair -noprompt -keystore "$HOME/.android/aetherion-debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Aetherion Debug,O=Aetherion,C=ID"
+          cat > "$HOME/.config/godot/editor_settings-${GODOT_VERSION}.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+          [resource]
+          export/android/java_sdk_path = "${JAVA_HOME}"
+          export/android/android_sdk_path = "${ANDROID_HOME}"
+          export/android/debug_keystore = "$HOME/.android/aetherion-debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+      - name: Run source validators
+        run: |
+          cd "$PROJECT_DIR"
+          python3 tools/validate_roster.py
+          python3 tools/validate_loadouts.py
+          python3 tools/validate_project.py
+          python3 tools/validate_v08.py
+          python3 tools/validate_v09.py
+
+      - name: Import Godot project and export APK
+        run: |
+          mkdir -p "$PROJECT_DIR/build"
+          godot --headless --editor --path "$PROJECT_DIR" --quit
+          godot --headless --path "$PROJECT_DIR" --export-debug "Aetherion Android" "$PROJECT_DIR/build/Aetherion-debug.apk"
+          test -s "$PROJECT_DIR/build/Aetherion-debug.apk"
+          "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --verbose "$PROJECT_DIR/build/Aetherion-debug.apk"
+
+      - name: Upload installable APK as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Aetherion-Android-debug-APK
+          path: ${{ env.PROJECT_DIR }}/build/Aetherion-debug.apk
+          if-no-files-found: error
+          retention-days: 14
