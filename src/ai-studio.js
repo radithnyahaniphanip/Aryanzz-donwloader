@@ -27,6 +27,7 @@ import {shiroNaturalStyleHint} from "./shiro-natural-style.js";
 import {shiroNativePlanningHint} from "./shiro-native-planning.js";
 import {runShiroReadOnlyAgent} from "./ai-agent-adapters.js";
 import {creativeCapabilities,buildCreativePlan,verifyCreativeArtifact} from "./ai-creative-engine.js";
+import {handleAiVideoStitch} from "./ai-video-stitch.js";
 import {handlePublicJobs} from "./shiro-public-jobs.js";
 import {explicitNoWeb} from "./ai-auto-web.js";
 import {readPublicGitHubRepository} from "./ai-github-reader.js";
@@ -196,11 +197,15 @@ async function validateMediaThread(db,user,body){
  const row=await ownerThread(db,user,body.threadId);
  return row?{ok:true,id:row.id}:{ok:false,error:"Percakapan media bukan milik akun ini."};
 }
-async function persistMediaTurn(db,user,threadId,kind,prompt,url=""){
+async function persistMediaTurn(db,user,threadId,kind,prompt,url="",details={}){
  const now=Date.now(),id=threadId||crypto.randomUUID();
  const userId=crypto.randomUUID(),answerId=crypto.randomUUID();
+ const mediaDetails=kind==="video"?{
+  ...(Number.isInteger(details?.duration)?{duration:details.duration}:{}),
+  ...(typeof details?.ratio==="string"?{ratio:details.ratio}:{})
+ }: {};
  const meta=MEDIA_MARKER+JSON.stringify({kind,url:typeof url==="string"?url:"",prompt:prompt.slice(0,1800),createdAt:now,
-  permanent:false});
+  permanent:false,...mediaDetails});
  // Media URLs supplied by vendors can expire; save the verified link and title
  // but never misrepresent ephemeral resources as permanently stored media.
  if(!threadId)await db.prepare("INSERT INTO ai_threads(id,user_id,title,created_at,updated_at) VALUES(?1,?2,?3,?4,?4)")
@@ -212,8 +217,8 @@ async function persistMediaTurn(db,user,threadId,kind,prompt,url=""){
  ]);
  return {saved:true,threadId:id,userMessageId:userId,message:{id:answerId,role:"assistant",content:meta,createdAt:now+1}};
 }
-async function savedMediaSafe(db,user,body,kind,prompt,url=""){
- try{return await persistMediaTurn(db,user,body?.threadId||null,kind,prompt,url);}
+async function savedMediaSafe(db,user,body,kind,prompt,url="",details={}){
+ try{return await persistMediaTurn(db,user,body?.threadId||null,kind,prompt,url,details);}
  catch(error){console.warn("[ARYANZZ_AI] media_history_not_saved",kind,String(error?.name||"StorageError").slice(0,30));
   return {saved:false,error:"Media berhasil dibuat, tetapi riwayat tidak tersimpan. Unduh file ke perangkat sekarang."};}
 }
@@ -432,7 +437,7 @@ export async function handleAIStudio(request,env){
   return reply({ok:false,code:banned?"SHIRO_PROFILE_BANNED":"SHIRO_MUTED",profileModeration,
    error:banned?"Akses Shiro ARYANZZ diblokir permanen karena pelanggaran profil berulang. Obrolan Dunia tetap tersedia.":"Shiro ARYANZZ sedang mute hingga "+new Date(profileModeration.mutedUntil).toLocaleString("id-ID")+". Obrolan Dunia tetap tersedia."},banned?403:423);
  }
- if(path==="/api/ai/video/stitch")return reply({ok:false,code:"AI_STITCH_UNAVAILABLE",error:"Penyatuan video server-side belum tersedia pada Worker mandiri."},503);
+ if(path==="/api/ai/video/stitch")return handleAiVideoStitch(request,env,db,user);
  const enforceContent=async value=>{
   const profileViolation=classifyShiroProfileContent(value);
   if(profileViolation){
@@ -1447,7 +1452,7 @@ export async function handleAIStudio(request,env){
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
    const probe=await verifyGeneratedMediaReady(video.href,"video");
    const artifact=verifyCreativeArtifact("video",{url:video.href,probeOk:probe.ok,contentType:probe.contentType});
-   const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
+   const history=await savedMediaSafe(db,user,body,"video",prompt,video.href,{duration,ratio});
    return reply({ok:true,artifact,video:video.href,format:"mp4",prompt,effort:effort.id,duration,aspectRatio:ratio,
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
