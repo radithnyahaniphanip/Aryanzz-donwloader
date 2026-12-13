@@ -229,13 +229,34 @@ jobs:
         if: always()
         run: npm test
 
+      - name: Downloader Next unit, platform and Android browser regression
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/downloader-next-bounded-transfer-20261213'
+        timeout-minutes: 8
+        run: |
+          node tests/downloader-next-bounded-transfer.mjs
+          node tests/downloader-next-throughput.mjs
+          node tests/downloader-next-discovery.mjs
+          node tests/downloader-next-playlist.mjs
+          node tests/downloader-next-media-types.mjs
+          node tests/downloader-next-tiktok-audio.mjs
+          node tests/playlist-platform.mjs
+          node tests/title-platform.mjs
+          node tests/tiktok-provider-verification.mjs
+          node tests/snackvideo-redirect-domain-regression.mjs
+          npm install --no-save --package-lock=false playwright@1.62.1
+          npx playwright install chromium
+          node tests/downloader-next-browser.mjs
+          node tests/search-platform-browser.mjs
+
+
 
       - name: Live production platform, search-engine, image and playlist matrix
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130' || github.head_ref == 'fix/downloader-next-bounded-transfer-20261213')
         continue-on-error: true
+        timeout-minutes: 18
         run: node tests/live-platform-matrix.mjs
       - name: Upload live platform matrix report
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
+        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130' || github.head_ref == 'fix/downloader-next-bounded-transfer-20261213')
         uses: actions/upload-artifact@v4
         with:
           name: aryanzz-live-platform-matrix
