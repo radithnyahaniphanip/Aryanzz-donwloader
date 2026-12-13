@@ -49,6 +49,10 @@ try{
  assert.equal(video.width,1280);assert.equal(video.height,960,"the final 4:3 render must preserve the 1280-pixel source long edge");
  assert.ok(Math.abs(Number(final.format.duration)-4)<0.2,"final duration must match the requested 4 seconds");
  assert.ok((await stat(output)).size>1000,"final MP4 must contain real encoded media bytes");
- await run("ffmpeg",["-hide_banner","-loglevel","error","-i",output,"-f","null","-"]);
- console.log("PASS real FFmpeg integration: generated source clips, retained original audio, inserted silence for the silent segment, padded the short segment, encoded a valid H.264/AAC 4:3 MP4 with the exact duration, and decoded the output.");
+ const audioCheck=await run("ffmpeg",["-hide_banner","-i",output,"-af","volumedetect,silencedetect=n=-50dB:d=0.8","-f","null","-"]);
+ const meanVolume=audioCheck.stderr.match(/mean_volume:\\s*(-?[\\d.]+) dB/);
+ const silenceStart=audioCheck.stderr.match(/silence_start:\\s*([\\d.]+)/);
+ assert.ok(meanVolume&&Number(meanVolume[1])>-45,"the original source audio must remain audible in the final MP4");
+ assert.ok(silenceStart&&Math.abs(Number(silenceStart[1])-2)<0.25,"the silent segment must receive a silent audio track rather than deleting the original audio");
+ console.log("PASS real FFmpeg integration: generated mixed-resolution/pixel-format clips, retained audible source audio, inserted silence only for the silent segment, padded the short segment, reported live progress, encoded a valid H.264/AAC 4:3 MP4 at the source resolution, and decoded the output.");
 }finally{await rm(dir,{recursive:true,force:true});}
