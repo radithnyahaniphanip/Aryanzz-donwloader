@@ -63,6 +63,7 @@ ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
+AI_STITCH_REQUIRE_PERSISTENT_STORAGE = "true"
 # Isolated real APK compiler; API token is supplied only as a Worker secret.
 ARYANZZ_APK_BUILD_URL = "https://aryanzz-apk-builder-production.up.railway.app"
 # Login and ID registration use the owner's requested simple flow without a CAPTCHA gate.
@@ -99,4 +100,5 @@ XAI_VIDEO_ENABLED = "false"
 ARYANZZ_VOICE_ENABLED = "false"
 ARYANZZ_MUSIC_ENABLED = "false"
 ARYANZZ_EXTERNAL_AI_ENABLED = "false"
+AI_STITCH_REQUIRE_PERSISTENT_STORAGE = "false"
 AUTH_LOGIN_CAPTCHA_ENABLED = "false"
