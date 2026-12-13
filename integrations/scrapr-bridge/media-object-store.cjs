@@ -19,7 +19,7 @@ function createMediaObjectStore(env=process.env,{client=null,commands=null}={}){
  const s3=client||new sdk.S3Client({
   region:String(env.S3_REGION||"auto"),
   endpoint:parsed.origin,
-  forcePathStyle:String(env.S3_FORCE_PATH_STYLE||"true")!=="false",
+  forcePathStyle:String(env.S3_FORCE_PATH_STYLE||"false")==="true",
   credentials:{accessKeyId,secretAccessKey},
   maxAttempts:3
  });
