@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
-const {buildFfmpegArgs,ffmpegProgressPercent}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
+const {buildFfmpegArgs,ffmpegProgressPercent,createVideoStitchService}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
+const service=createVideoStitchService({trustedProxy:true});
+assert.deepEqual(service.capacity(),{activeJobs:0,queuedJobs:0,maxConcurrentJobs:1,maxQueuedJobs:2,queueAvailable:true});
 const files=["/tmp/clip-0.mp4","/tmp/clip-1.mp4"];
 const clips=[
  {duration:20,expectedDuration:20,hasAudio:true},
