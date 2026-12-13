@@ -1491,6 +1491,12 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   await new Promise(resolve=>window.setTimeout(resolve,2200));
  }
  if(!ready)throw Error("Penggabungan video belum selesai. Periksa pekerjaan di server; MP4 belum siap.");
+ if(ready.historySaved===false){
+  for(let retry=0;retry<2&&ready.historySaved===false;retry++){
+   await new Promise(resolve=>window.setTimeout(resolve,500));
+   try{ready=await api("video/stitch?job="+encodeURIComponent(joined.jobId));}catch{}
+  }
+ }
  if(requestedView===viewVersion){
   threadId=targetThread;pending.setMessageId?.(clips[0].userMessageId,targetThread);
   const src="/api/ai/video/stitch?job="+encodeURIComponent(joined.jobId)+"&file=1&inline=1";
