@@ -140,4 +140,36 @@ assert.equal(unreadable.agent.outcome,"page_read_failed");
 assert.equal(unreadable.website,null);
 console.log("PASS direct public-page failures are distinguished from successful reads");
 
+let githubReads=0;
+const githubResult=await runShiroReadOnlyAgent({
+ env,message:"Tinjau repository ini dan jelaskan struktur kodenya",
+ effort:{id:"medium"},prior:[],
+ suppliedUrl:"https://github.com/octocat/Hello-World/blob/main/src/index.js",
+ searchFn:searchCurrentWeb,readFn,pageBudget:0,
+ githubReadFn:async(_env,url)=>{
+  githubReads++;
+  return {kind:"github-repository",url,title:"octocat/Hello-World",
+   description:"Public example",text:"FILE CONTENT: export const answer = 42;"};
+ }
+});
+assert.equal(githubReads,1);
+assert.equal(githubResult.agent.kind,"repository_inspection");
+assert.equal(githubResult.agent.outcome,"github_repository_read");
+assert.equal(githubResult.website.kind,"github-repository");
+assert.equal(githubResult.agent.steps[0].tool,"github.inspect_public_repository");
+assert.equal(searchCalls.length,before+2,"A pasted GitHub file URL must not be sent to generic web search.");
+
+const privateGithub=await runShiroReadOnlyAgent({
+ env,message:"Periksa repository ini",
+ effort:{id:"medium"},prior:[],
+ suppliedUrl:"https://github.com/example/private-repo",
+ searchFn:searchCurrentWeb,readFn,pageBudget:0,
+ githubReadFn:async()=>{throw Object.assign(Error("not public"),{code:"GITHUB_NOT_PUBLIC"});}
+});
+assert.equal(privateGithub.githubReadFailed,true);
+assert.equal(privateGithub.agent.outcome,"github_repository_unavailable");
+assert.equal(privateGithub.agent.status,"completed");
+console.log("PASS public GitHub repository inspection uses a read-only tool and reports private/unavailable repositories honestly");
+
+
 
