@@ -313,6 +313,7 @@ function createVideoStitchService({
    if(now()-job.createdAt>=TTL){
     jobs.delete(job.id);if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
     if(mediaStore&&job.storageKey)void mediaStore.deleteVideo(job.storageKey,job.size||0).catch(()=>{});
+    if(!mediaStore&&job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
     persistIndexQuietly();continue;
    }
    active++;job.status="processing";job.stage=job.resume?"Memulihkan pekerjaan setelah server dimulai ulang":"Menyiapkan klip";
@@ -343,7 +344,13 @@ function createVideoStitchService({
     record.clipDurations.reduce((sum,value)=>sum+value,0)===record.expectedSeconds&&
     Object.prototype.hasOwnProperty.call(RATIO_DIMENSIONS,record.ratio)&&
     Number.isFinite(record.createdAt)&&["queued","processing","ready","failed"].includes(record.status);
-   if(!valid)continue;
+   if(!valid){
+    if(mediaStore&&typeof record?.storageKey==="string"&&/^videos\/[a-f0-9-]{36}\.mp4$/i.test(record.storageKey))
+     await mediaStore.deleteVideo(record.storageKey,record.size||0).catch(()=>{});
+    else if(!mediaStore&&UUID.test(record?.id||""))
+     await fsp.rm(path.join(root,record.id),{recursive:true,force:true}).catch(()=>{});
+    changed=true;continue;
+   }
    if(now()-record.createdAt>=TTL){
     if(mediaStore&&record.storageKey)await mediaStore.deleteVideo(record.storageKey,record.size||0).catch(()=>{});
     else if(!mediaStore)await fsp.rm(path.join(root,record.id),{recursive:true,force:true}).catch(()=>{});
@@ -365,6 +372,7 @@ function createVideoStitchService({
       job.size=stat.size;job.progress=100;job.stage="MP4 siap";
      }
     }catch{
+     if(mediaStore&&record.storageKey)await mediaStore.deleteVideo(record.storageKey,job.size||0).catch(()=>{});
      job.status="failed";job.error="VIDEO_OUTPUT_MISSING_AFTER_RESTART";job.stage="Hasil MP4 tidak dapat dipulihkan";
      job.storageKey=null;changed=true;
     }
