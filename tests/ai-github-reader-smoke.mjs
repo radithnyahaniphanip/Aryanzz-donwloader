@@ -20,6 +20,7 @@ for(const url of [
  "https://github.com/octocat/Hello-World?tab=readme",
  "https://github.com/octocat/Hello-World/issues/1",
  "https://github.com/octocat/Hello-World/blob/main/%2e%2e/secrets",
+ "https://github.com/octocat/Hello-World/blob/main/../secrets",
  "https://github.com/octocat/Hello-World/blob/main/src%2Fprivate.js"
 ])assert.equal(parsePublicGitHubTarget(url),null,"Reject unsupported or unsafe GitHub target: "+url);
 console.log("PASS strict GitHub URL allowlist and path validation");
