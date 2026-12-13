@@ -1,0 +1,5 @@
+# Narrated storyboard batch renderer
+
+Run `python narrated_story.py narrated-demo.json output.mp4 --width 540` with Python, NumPy, Pillow, FFmpeg and eSpeak or eSpeak NG installed. Optional `--engine piper --model /owner/approved/voice.onnx` uses an owner-installed Piper binary and licensed model with accompanying config. Neural Piper path is not tested. Review runtime and voice-model licenses; https://huggingface.co/rhasspy/piper-voices/tree/main/id/id_ID and https://github.com/OHF-Voice/piper1-gpl/blob/main/docs/CLI.md.
+
+Narration is per scene; speaker must be narrator or a cast member. Speech is normalized, padded and mixed with attenuated procedural soundtrack and SFX. Text too long for the scene is rejected rather than silently cut. Mouth opening follows audio RMS for a designated speaking character. This is not phoneme/viseme lip sync; eSpeak is robotic speech. The batch is not a public API and does not run on user devices if deployed on a server. Production inference, job isolation, CPU/time/storage ceilings and server hosting are still required. Tested in a local batch harness with eSpeak: 9 seconds, 540x960, 24fps, H.264/AAC. No production deployment.
