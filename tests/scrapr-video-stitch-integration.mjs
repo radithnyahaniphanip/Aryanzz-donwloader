@@ -28,8 +28,8 @@ try{
   "-f","lavfi","-i","sine=frequency=440:sample_rate=48000",
   "-t","2","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-shortest",first]);
  await run("ffmpeg",["-hide_banner","-loglevel","error","-y",
-  "-f","lavfi","-i","testsrc2=size=320x180:rate=24",
-  "-t","1.8","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-an",second]);
+  "-f","lavfi","-i","testsrc2=size=640x360:rate=24",
+  "-t","1.8","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv444p","-an",second]);
  const [a,b]=await Promise.all([probe(first),probe(second)]);
  const aVideo=a.streams.find(x=>x.codec_type==="video"),aAudio=a.streams.find(x=>x.codec_type==="audio");
  const bVideo=b.streams.find(x=>x.codec_type==="video");
