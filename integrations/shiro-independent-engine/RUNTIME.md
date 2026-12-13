@@ -1,0 +1,3 @@
+# Browser runtime smoke test
+
+Run `python website_smoke.py --chromium /usr/bin/chromium` using Python Playwright and Chromium. This is a fixed trusted inline fixture, not an executor for generated code. Tested at 390 and 1280 px; click interaction, horizontal overflow, page errors and routed network checks passed. Multi-file URL navigation was blocked in the test environment and was not verified. No npm build, API, database, React/Vue/Next runtime, container isolation or deployment is implemented here. Never substitute generated/untrusted HTML for this fixture on a privileged browser. A separate low-privilege disposable execution environment with network, process, time and resource limits is required for real generated-project execution.
