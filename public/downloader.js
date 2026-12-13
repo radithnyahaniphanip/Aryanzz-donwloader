@@ -1902,6 +1902,27 @@ function socialNetworkPlan(selected=0){
     for(const chunk of chunks){input.set(chunk,offset);offset+=chunk.byteLength;}
     return input;
   }
+    // Keep quality and mux preference. Within each equivalent group use the
+    // first completed verified response, not the slowest earlier provider.
+    function socialProbePriority(item,mode,audioFormat){
+      if(mode==="video")return String(Number(item.height)||0)+":"+String(Boolean(item.videoOnly));
+      return audioFormat==="mp3"?"mp3-encode":String(item.ext)===audioFormat?"original":"alternate";
+    }
+    async function* readySocialProbes(entries,mode,audioFormat){
+      const groups=new Map();
+      entries.forEach(({candidate,task},id)=>{
+        const key=socialProbePriority(candidate,mode,audioFormat);
+        if(!groups.has(key))groups.set(key,new Map());
+        groups.get(key).set(id,Promise.resolve(task).then(result=>({id,result}),()=>({id,result:{candidate,error:"Pemeriksaan sumber gagal."}})));
+      });
+      for(const pending of groups.values()){
+        while(pending.size){
+          const {id,result}=await Promise.race(pending.values());
+          pending.delete(id);
+          yield result;
+        }
+      }
+    }
     async function downloadFile(url, mode, quality, bar, progressText, info={}, requestedAudioFormat="mp3",progressMeta=null,audioBitrate=192) {
       if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady)
         return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info,audioBitrate);
@@ -1935,7 +1956,7 @@ function socialNetworkPlan(selected=0){
         let lastMuxError="";
         progressText.textContent="Memeriksa kualitas asli dan stream yang tersedia…";
         if(progressMeta)progressMeta.textContent="ARYANZZ memeriksa resolusi, tanda tangan file, dan pasangan audio/video sebelum memilih unduhan.";
-        const probeTasks=orderedCandidates.map(async candidate=>{
+        const inspectCandidate=async candidate=>{
           const candidateUrl=safeUrl(candidate.downloadUrl);
           if(!candidateUrl||candidateUrl.origin!==location.origin||candidateUrl.pathname!=="/api/social-file")return {candidate,error:"Tautan unduhan tidak melewati pemeriksaan keamanan ARYANZZ."};
           const probeUrl=new URL(candidateUrl.href);probeUrl.searchParams.delete("expected");probeUrl.searchParams.set("probe","1");
@@ -1945,11 +1966,11 @@ function socialNetworkPlan(selected=0){
             if(probeResponse.ok&&candidateCheck.valid===true)return {candidate,candidateUrl,check:candidateCheck};
             return {candidate,error:String(candidateCheck.error||"File tidak lolos validasi (HTTP "+probeResponse.status+").").slice(0,180)};
           }catch(error){return {candidate,error:String(error?.message||error).slice(0,180)}}
-        });
+        };
+        const probeTasks=orderedCandidates.map(candidate=>({candidate,task:inspectCandidate(candidate)}));
         const probeErrors=[];
         let selectedResult=null;
-        for(const probeTask of probeTasks){
-          const result=await probeTask;
+        for await(const result of readySocialProbes(probeTasks,mode,requestedAudioFormat)){
           if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
           if(!result.check?.valid){
             if(result.error)probeErrors.push(result.error);
