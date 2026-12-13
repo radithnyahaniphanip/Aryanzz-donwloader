@@ -13,17 +13,19 @@ try{
   const cases=[
    ["Buat VFX hologram 1 detik 9:16","hologram"],
    ["Buat efek visual petir 1 detik 16:9","lightning"],
-   ["Buat VFX glitch digital 1 detik","glitch"]
+   ["Buat VFX glitch digital 1 detik","glitch"],
+   ["Buat VFX hologram dan petir 1 detik","hologram+lightning"]
   ];
   const outputs=[];
   for(const [prompt,expected] of cases){
    const clip=await api.generate(prompt,{duration:1,width:320,height:568,fps:24});
    const bytes=new Uint8Array(await clip.blob.slice(0,16).arrayBuffer());
    const signature=bytes.slice(0,4).map(x=>x.toString(16).padStart(2,"0")).join("");
+   const mp4Brand=String.fromCharCode(...bytes.slice(4,8));
    outputs.push({
     preset:clip.effect,format:clip.format,mime:clip.mimeType,size:clip.sizeBytes,
     duration:clip.duration,width:clip.width,height:clip.height,fps:clip.fps,
-    hasAudio:clip.hasAudio,signature,verification:clip.verification,
+    hasAudio:clip.hasAudio,signature,mp4Brand,verification:clip.verification,
     expected:clip.effect===expected
    });
    api.dispose(clip.url);
@@ -39,9 +41,9 @@ try{
   assert.ok(item.expected,"expected VFX preset, got "+item.preset);
   assert.equal(item.hasAudio,false);
   assert.equal(item.verification,"container-signature");
-  assert.ok(item.signature==="1a45dfa3"||item.format==="mp4","container signature is valid");
+  assert.ok(item.format==="webm"?item.signature==="1a45dfa3":item.mp4Brand==="ftyp","container signature is valid");
   assert.equal(item.width,320);assert.equal(item.height,568);assert.equal(item.fps,24);
  }
  assert.equal(result.invalid,true);
- console.log("PASS local VFX browser renderer: hologram, lightning, glitch; real MediaRecorder clip, container signature, dimensions, silent output and URL cleanup.");
+ console.log("PASS local VFX browser renderer: hologram, lightning, glitch and layered hologram+lightning; real MediaRecorder clip, container signature, dimensions, silent output and URL cleanup.");
 }finally{await browser.close();}
