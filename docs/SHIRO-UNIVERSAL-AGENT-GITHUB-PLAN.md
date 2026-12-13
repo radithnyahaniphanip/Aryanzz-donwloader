@@ -17,6 +17,7 @@ The existing codebase already contains substantial Shiro/ARYANZZ functionality:
 - migrations/0018_shiro_agent_tasks.sql: account- and thread-scoped task/step history, with cascade deletion and owner-checked read APIs. Records are written after synchronous chat work completes; this is not a background job queue.
 - public/ai-plugin-hub.js: Discover, Connectors and Skills sections. The server catalogue currently reports connectors as not configured.
 - src/shiro-native-planning.js: text-only planning hints for creative requests; it intentionally does not execute tools.
+- src/ai-creative-engine.js: deterministic creative-intent routing, environment-derived capability status, production-plan steps and final image/audio/video artifact validation. It does not synthesize media itself or claim that a configured provider has been live-tested.
 - Existing tests cover model routing, prompt security, capability truthfulness, file handling, animation, media, and mobile UI.
 
 The primary gap is therefore not a missing chat prompt. It is a secure execution layer that can plan work, invoke real tools, preserve task state, request approval for side effects, and verify the result.
@@ -48,6 +49,20 @@ Implemented in this branch:
 - tests/ai-agent-core-smoke.mjs and tests/ai-agent-chat-integration-smoke.mjs cover the security, execution and chat-adapter contract.
 
 The first adapter is connected to AI Studio public search and public page reads on this branch. It is synchronous, read-only and server-owned. Completed execution metadata is stored as task history, not as a background queue. The portable runner is separate: it can checkpoint an independent read step and recover an expired lease, but is not connected to chat, a network service or a timer. Neither path grants new account permissions or bypasses chat credit, membership, moderation or provider checks.
+
+## Phase 2A — Creative Intelligence router
+
+Implemented as a first, bounded slice in this branch:
+
+- `src/ai-creative-engine.js` classifies explicit creation requests into image, video, voice, music, SFX, VFX, 3D, website/code, document, spreadsheet, presentation and audio-edit routes. Questions, quoted requests and negated requests remain ordinary chat.
+- The authenticated `POST /api/ai/creative/plan` route returns a bounded plan without reserving credits or starting a render. `GET /api/ai/creative/capabilities` and the main capabilities response expose the same runtime-aware capability catalogue.
+- The composer performs a preflight after any required media price confirmation. Existing image/video/voice/music endpoints remain the actual execution adapters; the planner does not call models or provider APIs.
+- Generated image bytes are checked against PNG/JPEG/WebP signatures before a successful response. Audio/video URLs must pass the existing HTTPS media-response probe before success; the manifest states that this is a response probe, not a full codec/signature audit.
+- SFX, VFX and 3D currently produce technical production plans only. They do not create WAV/MP3, rendered VFX footage, or a production 3D asset. Browser animation remains limited to its existing local patterns.
+- Video requests over 20 seconds are rejected before provider charging while this branch's server-side stitch endpoint is unavailable. Do not claim a single final MP4 for those requests.
+- Tests cover intent classification, honest capability states, long-video stitch gating, image signatures, media URL validation, and the chat/browser route contract.
+
+This is a routing and verification layer, not yet a general autonomous creative renderer. Production image/video/audio execution remains subject to provider configuration, account access, quota and credit checks.
 
 ## Background diagnostics: staging integration contract
 
