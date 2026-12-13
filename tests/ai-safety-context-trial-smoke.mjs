@@ -72,7 +72,22 @@ for(const [i,days] of [[1,7],[2,370],[3,2190]]){
  assert.ok(fifth.disabledUntil>=step+days*86400000);
 }
 const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html");
-assert.equal(server.split("const denied=await enforceContent(").length-1,4,"Moderation before every media type");
+assert.equal(server.split("const denied=await enforceContent(").length-1,5,
+ "The bounded creative planner and all four media-generation routes must enforce moderation.");
+const mediaRoutePairs=[
+ ['if(path==="/api/ai/image"','if(path==="/api/ai/music"'],
+ ['if(path==="/api/ai/music"','if(path==="/api/ai/voice"'],
+ ['if(path==="/api/ai/voice"','if(path==="/api/ai/video"'],
+ ['if(path==="/api/ai/video"','return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);']
+];
+for(const [startMarker,endMarker] of mediaRoutePairs){
+ const start=server.indexOf(startMarker),end=server.indexOf(endMarker,start+startMarker.length);
+ assert.ok(start>=0&&end>start&&server.slice(start,end).includes("enforceContent("),
+  "Each image, music, voice and video generation route must moderate its prompt before provider execution.");
+}
+assert.ok(server.includes('if(path==="/api/ai/creative/plan"')&&
+ server.slice(server.indexOf('if(path==="/api/ai/creative/plan"'),server.indexOf('if(path==="/api/ai/customise-catalog"')).includes("enforceContent("),
+ "The creative planning endpoint must moderate its prompt.");
 assert.ok(server.includes("const moderationError=await enforceContent(text)"),"Chat messages moderated before model spend");
 assert.ok(server.includes("validateMediaThread(db,user,body)"),"Saved media thread ownership must be enforced");
 for(const kind of ["image","music","voice","video"])assert.ok(server.includes('savedMediaSafe(db,user,body,"'+kind+'"'),kind+" results must save account history");
