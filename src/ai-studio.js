@@ -451,13 +451,16 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/creative/plan"&&request.method==="POST"){
   const origin=request.headers.get("origin");
   if(origin&&origin!==url.origin)return reply({ok:false,error:"Permintaan lintas situs ditolak."},403);
-  const body=await bodyOf(request,{maxBytes:12000});
+  const upload=await readAiUploadJson(request,12000);
+  if(upload.tooLarge)return reply({ok:false,code:"AI_CREATIVE_REQUEST_TOO_LARGE",error:"Permintaan rencana kreatif terlalu besar."},413);
+  const body=upload.body||{};
   const prompt=String(body?.prompt||"").trim();
   if(!prompt||prompt.length>4500)return reply({ok:false,code:"AI_CREATIVE_PROMPT_INVALID",error:"Prompt kreatif harus 1–4.500 karakter."},400);
   if(!await quota(db,"user:"+user.id,"creative_plan",120))
    return reply({ok:false,code:"AI_CREATIVE_PLAN_RATE_LIMIT",error:"Batas pemeriksaan rencana kreatif tercapai. Coba lagi nanti."},429);
   const denied=await enforceContent(prompt);if(denied)return denied;
-  const duration=Number.isInteger(body?.duration)&&body.duration>0?Math.min(7200,body.duration):null;
+  if(body?.duration!==undefined&&(!Number.isInteger(body.duration)||body.duration<1||body.duration>120))return reply({ok:false,code:"AI_CREATIVE_DURATION_INVALID",error:"Durasi video dalam rencana harus 1–120 detik."},422);
+  const duration=Number.isInteger(body?.duration)?body.duration:null;
   const plan=buildCreativePlan(prompt,env,{duration});
   return reply({ok:true,...plan,creditsSpent:0,executionStarted:false,capabilities:creativeCapabilities(env)});
  }
