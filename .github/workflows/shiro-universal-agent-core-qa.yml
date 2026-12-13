@@ -13,9 +13,14 @@ on:
       - 'tests/ai-xai-video-smoke.mjs'
       - 'integrations/scrapr-bridge/ai-video-stitch.cjs'
       - 'integrations/scrapr-bridge/server.cjs'
+      - 'integrations/scrapr-bridge/media-object-store.cjs'
+      - 'integrations/scrapr-bridge/Dockerfile'
+      - 'integrations/scrapr-bridge/package.json'
       - 'tests/scrapr-video-stitch-smoke.mjs'
       - 'tests/scrapr-video-stitch-queue-smoke.mjs'
       - 'tests/scrapr-video-stitch-persistence-smoke.mjs'
+      - 'tests/scrapr-video-stitch-object-store-smoke.mjs'
+      - 'tests/media-object-store-smoke.mjs'
       - 'tests/ai-creative-engine-smoke.mjs'
       - 'src/shiro-persistent-runner.js'
       - 'src/shiro-job-workflows.js'
@@ -62,8 +67,11 @@ jobs:
           node --check src/aryanzz-external-video.js
           node --check integrations/scrapr-bridge/ai-video-stitch.cjs
           node --check integrations/scrapr-bridge/server.cjs
+          node --check integrations/scrapr-bridge/media-object-store.cjs
           node --check tests/scrapr-video-stitch-queue-smoke.mjs
           node --check tests/scrapr-video-stitch-persistence-smoke.mjs
+          node --check tests/scrapr-video-stitch-object-store-smoke.mjs
+          node --check tests/media-object-store-smoke.mjs
           node --check src/shiro-persistent-runner.js
           node --check src/shiro-job-workflows.js
           node --check src/shiro-public-jobs.js
@@ -83,6 +91,10 @@ jobs:
         run: node tests/scrapr-video-stitch-queue-smoke.mjs
       - name: Test Railway volume job recovery after process restart
         run: node tests/scrapr-video-stitch-persistence-smoke.mjs
+      - name: Test S3-compatible media object storage adapter
+        run: node tests/media-object-store-smoke.mjs
+      - name: Test MP4 object-store recovery after Railway restarts
+        run: node tests/scrapr-video-stitch-object-store-smoke.mjs
       - name: Run agent core security and execution tests
         run: node tests/ai-agent-core-smoke.mjs
       - name: Run chat research adapter integration tests
