@@ -124,7 +124,7 @@ function videoRequestedDuration(text){
  const seconds=t.match(/(?:^|\D)(\d{1,3})\s*(?:detik|seconds?|secs?)(?!\w)/i);
  return seconds?Number(seconds[1]):Number(videoDuration?.value||5);
 }
-const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
+const isLongVideoRequest=text=>videoRequestedDuration(text)>15;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
 const VIDEO_STYLE_GUIDES=Object.freeze({
@@ -1424,13 +1424,13 @@ function videoContinuityPrompt(text,index,total){
    "Introduce the scene naturally with smooth motion. ")+
   "Use realistic motion, no text, no transitions to unrelated scenes.";
 }
-async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
- const duration=videoRequestedDuration(text);
- if(!Number.isInteger(duration)||duration<21||duration>120)
-  throw Error("Video gabungan otomatis mendukung durasi 21–120 detik. Permintaan di atas 120 detik dihentikan sebelum klip dibuat atau Credits ditagih.");
- const count=Math.ceil(duration/20),styledText=videoStylePrompt(text);
- if(count<2||count>6)throw Error("Jumlah segmen video di luar batas aman. Tidak ada klip baru yang dibuat.");
- const segmentDurations=Array.from({length:count},(_,i)=>Math.min(20,duration-i*20));
+async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio,durationOverride}){
+ const duration=Number.isInteger(durationOverride)?durationOverride:videoRequestedDuration(text);
+ if(!Number.isInteger(duration)||duration<16||duration>120)
+  throw Error("Video gabungan otomatis mendukung durasi 16–120 detik. Permintaan di atas 120 detik dihentikan sebelum klip dibuat atau Credits ditagih.");
+ const count=Math.ceil(duration/15),styledText=videoStylePrompt(text);
+ if(count<2||count>8)throw Error("Jumlah segmen video di luar batas aman. Tidak ada klip baru yang dibuat.");
+ const segmentDurations=Array.from({length:count},(_,i)=>Math.min(15,duration-i*15));
  if(segmentDurations.reduce((sum,value)=>sum+value,0)!==duration)
   throw Error("Pembagian durasi video tidak valid. Tidak ada klip baru yang dibuat.");
  progress?.stage(2,"Memeriksa dan membangunkan server FFmpeg sebelum menggunakan Credits…");
@@ -1454,7 +1454,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   const seconds=segmentDurations[i];
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(styledText,i,count),
-   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"cloudflare"});
+   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"auto"});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
@@ -1762,9 +1762,14 @@ async function send(explicit=false){
      note("Referensi dianalisis · Shiro sedang merender konsep "+selectedStyle+" orisinal…");
      const renderPrompt=videoPromptFromReference(text,lastAnswer);
      const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b1\s*:\s*1\b/.test(text)?"1:1":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
-     const rendered=await post("video",{prompt:renderPrompt,threadId:data.threadId,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,videoProvider:"cloudflare"});
-     showMediaOutput(rendered,"video",text,rendered.video,pending,requestedView);
-     updateCredits(rendered.credits);
+     const renderDuration=videoRequestedDuration(text);
+     if(renderDuration>15){
+      await generateLongVideo({text:renderPrompt,requestedThread:data.threadId,requestedView,pending,progress:null,ratio:aspectRatio,durationOverride:renderDuration});
+     }else{
+      const rendered=await post("video",{prompt:renderPrompt,threadId:data.threadId,model:modelChoice.value,effort:videoEffortNow(),duration:renderDuration,aspectRatio,videoProvider:"auto"});
+      showMediaOutput(rendered,"video",text,rendered.video,pending,requestedView);
+      updateCredits(rendered.credits);
+     }
     }else if(referenceIntent){
      note(videoEnabled&&!localVisualOnly?"Konsep video sudah siap. Saldo belum cukup untuk render MP4; isi Credits lalu kirim ulang.":"Shiro sudah menganalisis frame dan menyiapkan prompt video orisinal. Renderer MP4 internal belum aktif; belum ada file video yang dibuat.");
     }else{
@@ -1821,7 +1826,7 @@ async function send(explicit=false){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
    const styledPrompt=videoStylePrompt(text);
    if(styledPrompt.length>1200){note("Deskripsi video maksimal 1.200 karakter termasuk arahan gaya visual.",true);return;}
-   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
+   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,videoProvider:"auto"});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
    const planOnlyIntent=creativePlan?.route==="chat-production-plan"?creativePlan.intent:
