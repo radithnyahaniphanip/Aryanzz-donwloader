@@ -376,7 +376,7 @@ function createVideoStitchService({
    }
    jobs.set(job.id,job);
   }
-  if(changed&&mediaStore)await persistIndex();
+  if(mediaStore)await persistIndex();
   startNext();
  };
  const ready=loadPersistedJobs();
@@ -438,6 +438,7 @@ function createVideoStitchService({
    if(mediaStore&&job.storageKey){
     let stored;
     try{stored=await mediaStore.getVideo(job.storageKey);}catch{return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia."});}
+    if(mediaStore.usageNeedsFlush?.())await persistIndex().catch(()=>{});
     const length=Number(stored.ContentLength||job.size||0);
     if(!stored.Body||length!==job.size||length<1000||length>MAX_OUTPUT_BYTES){
      await stored.Body?.destroy?.();return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia atau berubah."});
