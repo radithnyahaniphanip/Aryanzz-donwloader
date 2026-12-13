@@ -49,6 +49,10 @@ assert.ok(aiServer.includes('duration,ratio}')&&aiServer.includes('mediaDetails'
  "Each saved AI video segment must retain its actual duration and aspect ratio for safe stitching.");
 assert.ok(aiClient.includes("duration>120")&&aiClient.includes("Credits ditagih")&&aiClient.includes("segmentDurations"),
  "Long-video requests above 120 seconds must be rejected before any provider segment or Credits are used.");
+const stitchHealthIndex=aiClient.indexOf('api("video/stitch?health=1")');
+const firstPaidSegmentIndex=aiClient.indexOf('post("video",{prompt:videoContinuityPrompt');
+assert.ok(stitchHealthIndex>=0&&firstPaidSegmentIndex>stitchHealthIndex,
+ "The authenticated FFmpeg health preflight must finish before the first paid video segment is generated.");
 assert.ok(aiServer.includes('path==="/api/ai/creative/plan"')&&aiServer.includes('path==="/api/ai/creative/capabilities"'),
  "Creative planning and capability status must be exposed through authenticated AI routes.");
 assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
