@@ -18,6 +18,9 @@
  function classifyHead(request){
   const head=String(request||"").trim().slice(0,125).replace(mediaHeader,"");
   if(forbidden.test(head))return null;
+  if(/^(?:sound\s*effects?|sfx|efek\s+suara|suara\s+efek|foley|ambience)\b/i.test(head))return "sfx";
+  if(/^(?:visual\s*effects?|vfx|efek\s+visual|compositing|green\s*screen)\b/i.test(head))return "vfx";
+  if(/^(?:(?:model|objek|karakter|scene)\s*3d|3d\s+(?:model|object|character|scene|render|asset))\b/i.test(head))return "3d";
   if(/^(?:voice[\s-]*over|suara\s*narasi|audio\s*narasi|tts|text.to.speech|rekaman\s*suara|pembacaan\s*teks|audio\s*mp3\s*(?:narasi|voice)|narasi\s*(?:mp3|audio))\b/i.test(head))return "voice";
   if(/^(?:musik|lagu|komposisi\s*musik|music|instrumental|backsound|jingle|musik\s*mp3)\b/i.test(head))return "music";
   if(/^(?:video|klip|clip|film\s*pendek|animasi|video\s*mp4|shorts|reels|video\s*animasi)\b/i.test(head))return "video";
