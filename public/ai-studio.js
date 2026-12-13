@@ -793,6 +793,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false,
   if(artifact){
    action("✎ Edit file",()=>window.ARYANZZFileWorkspace?.applyAnswer(content));
    if(artifact.ext==="html")action("▶ Preview",()=>previewCode(content));
+   if(artifact.ext==="py")action("Jalankan Python",()=>{try{if(!window.ShiroPythonConsole)throw Error("Modul Python belum dimuat.");window.ShiroPythonConsole.open(wrap,artifact.code);}catch(error){note(String(error?.message||error),true);}});
    action("↓ Kode",()=>downloadCode(content));
    action("⇢ Code to APK",()=>toCodeToApk(content));
   }
