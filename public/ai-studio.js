@@ -1567,6 +1567,9 @@ async function send(explicit=false){
  const referenceEdit=upgradeShiroAvatar||!sceneDraft&&!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
  const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||""):"";
+ const websiteCreation=/^(?:(?:(?:aku|saya|gue|gua|gw|kami|i)\s+(?:mau|ingin|pengen|butuh|want|need)(?:\s+to)?\s+)?(?:(?:tolong|coba|mohon|please|bisa|bisakah)\s+){0,3})(?:buatkan|buatin|buat|bikin(?:kan|in)?|hasilkan|ciptakan|generate|render|create|make|build|develop)\b[\s\S]{0,300}\b(?:website|web\s*app|landing\s*page|situs|aplikasi\s*web|dashboard\s*web)\b/i.test(text);
+ const creativePlanRequested=!!automatic||websiteCreation||!!outputFormat||image||video||voice||music;
+ let creativePlan=null;
  if(voice&&!voiceScript&&(!text||/^(?:bacakan|bacakan teks berikut)\s*[:：]?$/i.test(text))){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if((music||voice)&&freeMediaIntent(text)&&!attachment&&!file&&!localMedia){
   note(music?"Generator musik tanpa kredit belum tersedia. Gunakan penyedia musik AI aktif dan Credits.":"Voice-over MP3 tanpa kredit belum tersedia. Gunakan penyedia voice AI aktif dan Credits.",true);
@@ -1631,6 +1634,20 @@ async function send(explicit=false){
  progress?.start();
  prompt.value="";
  try{
+  if(creativePlanRequested){
+   creativePlan=await post("creative/plan",{prompt:text,duration:videoRequestedDuration(text)});
+   if(creativePlan?.recognized&&["image","video","voice","music"].includes(creativePlan.intent)&&creativePlan.execution!=="ready"){
+    const messages={
+     AI_VIDEO_STITCH_UNAVAILABLE:"Durasi video ini membutuhkan penggabungan server-side yang belum tersedia. Tidak ada Credits yang dipotong.",
+     AI_VIDEO_PROVIDER_MISSING:"Provider video belum siap. Tidak ada Credits yang dipotong.",
+     AI_IMAGE_PROVIDER_MISSING:"Provider gambar belum siap. Tidak ada Credits yang dipotong.",
+     AI_VOICE_PROVIDER_MISSING:"Provider voice belum siap. Tidak ada Credits yang dipotong.",
+     AI_MUSIC_PROVIDER_MISSING:"Provider musik belum siap. Tidak ada Credits yang dipotong."
+    };
+    const reason=creativePlan.blockers?.map(code=>messages[code]).filter(Boolean)[0]||creativePlan.note||"Jalur produksi belum siap.";
+    throw Object.assign(new Error(reason),{code:"AI_CREATIVE_ROUTE_BLOCKED"});
+   }
+  }
   if(localMedia&&nativeMediaMime(localMedia)){
    const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread});
    window.ARYANZZLocalMedia.clear();
@@ -1717,7 +1734,12 @@ async function send(explicit=false){
    const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
+   const creativeGuidance=creativePlan?.route==="chat-production-plan"?
+    "\\n\\nCreative Engine Shiro: kemampuan ini saat ini menghasilkan rencana produksi, bukan file media. Susun output teknis yang dapat dipakai: "+(creativePlan.steps||[]).map(step=>step.label).join("; ")+". Jelaskan secara eksplisit blocker berikut: "+(creativePlan.blockers||[]).join(", ")+". Jangan mengklaim file audio, video, VFX atau render 3D sudah dibuat. Untuk SFX buat cue sheet bertimestamp dan layer suara; untuk VFX buat shot list, compositing dan effect stack; untuk 3D buat scene specification, material, lighting, camera dan rig.":
+    creativePlan?.intent==="website"?
+    "\\n\\nCreative Engine Shiro: hasilkan source code website lengkap dan dapat ditinjau, pisahkan file dengan jelas, sertakan cara menjalankan dan preview. Jangan mengklaim website sudah di-host atau di-deploy.":
+    "";
+   const modelText=(outputFormat&&!formulaPoster?text+"\\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text)+creativeGuidance;
    let liveCard=null,liveText="",liveDelivered=false,liveTimer=null,liveStage="";
    const drawLive=()=>{
     liveTimer=null;
@@ -1784,6 +1806,15 @@ async function send(explicit=false){
      response.querySelector(".ary-ai-bubble")?.append(edit);
     }
     if(data.partial){const warning=document.createElement("small");warning.className="ary-ai-stream-interrupted";warning.textContent="Jawaban belum lengkap; ekspor otomatis dinonaktifkan.";response.append(warning);}
+    if(creativePlan?.route==="chat-production-plan"){
+     const planNote=document.createElement("small");planNote.className="ary-ai-stream-interrupted";
+     planNote.textContent="Rencana produksi saja — file media belum dibuat. "+(creativePlan.blockers||[]).join(", ");
+     response.querySelector(".ary-ai-bubble")?.append(planNote);
+    }else if(creativePlan?.intent==="website"){
+     const planNote=document.createElement("small");planNote.className="ary-ai-live-stage";
+     planNote.textContent="Source code dan preview dapat ditinjau; hosting/deployment belum dijalankan.";
+     response.querySelector(".ary-ai-bubble")?.append(planNote);
+    }
     if(outputFormat&&!data.partial){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
      catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
@@ -1816,7 +1847,7 @@ async function send(explicit=false){
     }
     // Keep the explicitly attached local file available for follow-up turns.
     // It stays in browser memory only and the user can remove it from the attachment chip.
-    note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
+    note(creativePlan?.route==="chat-production-plan"?"Rencana produksi tersimpan. File media belum dibuat karena generator khusus belum terhubung.":creativePlan?.intent==="website"?"Kode website tersedia untuk ditinjau; belum di-host atau di-deploy.":data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
