@@ -8,6 +8,8 @@ on:
       - 'public/ai-chat-modern.css'
       - 'public/ai-studio.js'
       - 'public/ai-chat-intent.js'
+      - 'public/ai-sfx-engine.js'
+      - 'tests/ai-sfx-engine-browser.mjs'
       - 'tests/shiro-header-modes-browser.mjs'
       - '.github/workflows/shiro-header-modes-qa.yml'
 permissions:
@@ -26,3 +28,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save --package-lock=false playwright@1.57.0
       - run: google-chrome --version && node tests/shiro-header-modes-browser.mjs
+      - run: node tests/ai-sfx-engine-browser.mjs
