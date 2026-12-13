@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>MP4 ke MP3 Gratis | ARYANZZ</title>
+<link rel="stylesheet" href="/mp4-ke-mp3.css">
+<script src="/audio-studio.js?v=92.5" defer></script>
+</head>
+<body>
+<main>
+<a class="back" href="/">← ARYANZZ Downloader</a>
+<section aria-labelledby="title">
+<p class="kicker">ARYANZZ · GRATIS</p>
+<h1 id="title">MP4 ke MP3</h1>
+<p>Pilih video yang sudah tersimpan. File tidak diunggah. Internet mungkin diperlukan saat mesin konversi pertama kali dimuat.</p>
+<label for="audioStudioFile">Pilih video MP4</label>
+<input id="audioStudioFile" type="file" accept="video/mp4,.mp4,.m4v" aria-describedby="audioStudioFileMeta">
+<p id="audioStudioFileMeta">Belum ada video dipilih.</p>
+<video id="audioStudioPreview" controls playsinline hidden aria-label="Pratinjau video"></video>
+<p id="audioStudioPreviewNote" hidden></p>
+<div class="fields">
+<div><label for="audioStudioBitrate">Bitrate MP3</label><select id="audioStudioBitrate"><option value="128">128 kbps</option><option value="192" selected>192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></div>
+<div><label for="audioStudioName">Nama hasil</label><input id="audioStudioName" type="text" maxlength="80" placeholder="Nama audio"></div>
+</div>
+<div class="actions"><button id="audioStudioConvert" type="button" disabled>Konversi ke MP3</button><button id="audioStudioCancel" type="button" hidden>Batal</button></div>
+<div id="audioStudioProgressTrack" role="progressbar" aria-label="Progres konversi" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="audioStudioProgressBar"></div></div>
+<p id="audioStudioStatus" role="status" aria-live="polite">Pilih video MP4 untuk memulai.</p>
+<div id="audioStudioResult" hidden></div>
+<noscript>Aktifkan JavaScript untuk memproses video di perangkat.</noscript>
+</section>
+</main>
+</body>
+</html>
