@@ -1463,7 +1463,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   progress?.stage(5+Math.round((i+1)/count*55),"Klip "+(i+1)+"/"+count+" selesai · seluruh klip siap: "+(i+1)+"/"+count);
  }
  progress?.stage(63,"Seluruh "+count+" klip selesai · menyiapkan satu MP4…");
- const stitchBody={threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration};
+ const stitchBody={threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration,prompt:text};
  let joined=null,lastSubmitError=null;
  for(let attempt=0;attempt<80&&!joined;attempt++){
   try{joined=await post("video/stitch",stitchBody);}
@@ -1500,7 +1500,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   download.href="/api/ai/video/stitch?job="+encodeURIComponent(joined.jobId)+"&file=1";
   download.textContent="↓ Unduh MP4 gabungan ("+duration+" detik)";
   bubble?.append(download);
-  note("Video gabungan "+duration+" detik siap. Persentase 100% menandakan file MP4 selesai dirender. Unduh sebelum tautan kedaluwarsa.");
+  note(ready.historySaved===false?"Video gabungan "+duration+" detik siap, tetapi riwayat belum tersimpan. Unduh MP4 sekarang sebelum tautan kedaluwarsa.":"Video gabungan "+duration+" detik siap dan sudah ditambahkan ke riwayat. Unduh sebelum tautan kedaluwarsa.");
   await listThreads();
  }else note("Video gabungan siap. Hasil sementara ada di server, unduh sebelum kedaluwarsa.");
  return {ready:true,threadId:targetThread,jobId:joined.jobId};
