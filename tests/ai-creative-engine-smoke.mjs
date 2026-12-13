@@ -6,7 +6,7 @@ import {
 } from "../src/ai-creative-engine.js";
 
 const ai={run:async()=>({})};
-const ready={AI:ai,ARYANZZ_VIDEO_ENABLED:"true",ARYANZZ_VOICE_ENABLED:"true",ARYANZZ_MUSIC_ENABLED:"true"};
+const ready={AI:ai,ARYANZZ_VIDEO_ENABLED:"true",ARYANZZ_VOICE_ENABLED:"true",ARYANZZ_MUSIC_ENABLED:"true",SCRAPR_BRIDGE_URL:"https://bridge.example.test",SCRAPR_BRIDGE_TOKEN:"t".repeat(40)};
 assert.equal(classifyCreativeIntent("Jelaskan cara membuat video animasi"),null);
 assert.equal(classifyCreativeIntent("Jangan buatkan musik"),null);
 assert.equal(classifyCreativeIntent('"Buatkan gambar kucing"'),null);
@@ -37,11 +37,15 @@ assert.equal(image.intent,"image");assert.equal(image.route,"/api/ai/image");
 assert.equal(image.execution,"ready");assert.equal(image.blockers.length,0);
 const video=buildCreativePlan("Buat video dokumenter 60 detik",ready);
 assert.equal(video.intent,"video");assert.equal(video.durationSeconds,60);
-assert.equal(video.execution,"partial");assert.ok(video.blockers.includes("AI_VIDEO_STITCH_UNAVAILABLE"));
-assert.ok(video.steps.some(x=>x.id==="split-scenes"));
+assert.equal(video.execution,"ready");assert.equal(video.blockers.length,0);
+assert.ok(video.steps.some(x=>x.id==="split-scenes")&&video.steps.some(x=>x.id==="stitch-video"));
+assert.equal(creativeCapabilities(ready).find(x=>x.id==="video").longVideoStitchAvailable,true);
+const noStitch=buildCreativePlan("Buat video dokumenter 60 detik",{AI:ai,ARYANZZ_VIDEO_ENABLED:"true"});
+assert.equal(noStitch.execution,"partial");assert.ok(noStitch.blockers.includes("AI_VIDEO_STITCH_UNAVAILABLE"));
 const selectedDuration=buildCreativePlan("Buat video dokumenter",ready,{duration:45});
 assert.equal(selectedDuration.durationSeconds,45);
-assert.ok(selectedDuration.blockers.includes("AI_VIDEO_STITCH_UNAVAILABLE"));
+assert.equal(selectedDuration.execution,"ready");
+assert.ok(selectedDuration.steps.some(x=>x.id==="stitch-video"));
 const voice=buildCreativePlan("Buat voice over MP3 tentang pendidikan",ready);
 assert.equal(voice.execution,"ready");assert.equal(voice.route,"/api/ai/voice");
 const music=buildCreativePlan("Buat musik original instrumental",ready);
