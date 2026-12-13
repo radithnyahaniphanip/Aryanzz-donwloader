@@ -65,7 +65,7 @@ try{
  const createdData=await created.json();
  assert.equal(createdData.jobId,threadId);
  assert.equal(createdData.status,"queued");assert.equal(createdData.queuePosition,2);
- assert.equal(jobs.get(threadId).expires_at-jobs.get(threadId).created_at,45*60*1000);
+ assert.equal(jobs.get(threadId).expires_at-jobs.get(threadId).created_at,7*24*60*60*1000);
  assert.deepEqual(submitted.urls,[...messages.values()].map(x=>JSON.parse(x.content.slice(MARKER.length)).url));
  assert.equal(submitted.duration,30);
  assert.equal(jobs.get(threadId).prompt,body.prompt);
