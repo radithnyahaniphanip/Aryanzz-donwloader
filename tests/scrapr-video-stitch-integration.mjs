@@ -35,8 +35,8 @@ try{
  const bVideo=b.streams.find(x=>x.codec_type==="video");
  assert.ok(aVideo&&aAudio&&bVideo,"test clips must include one audiovisual segment and one silent segment");
  const args=buildFfmpegArgs([first,second],output,"4:3",{expectedSeconds:4},[
-  {duration:2,expectedDuration:2,hasAudio:true},
-  {duration:Number(b.format.duration),expectedDuration:2,hasAudio:false}
+  {duration:2,expectedDuration:2,hasAudio:true,width:aVideo.width,height:aVideo.height},
+  {duration:Number(b.format.duration),expectedDuration:2,hasAudio:false,width:bVideo.width,height:bVideo.height}
  ]);
  await run("ffmpeg",args);
  const final=await probe(output),video=final.streams.find(x=>x.codec_type==="video"),audio=final.streams.find(x=>x.codec_type==="audio");
