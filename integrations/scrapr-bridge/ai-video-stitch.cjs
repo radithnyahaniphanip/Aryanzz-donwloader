@@ -116,36 +116,39 @@ function probeClip(file){
   });
  });
 }
+function buildFfmpegArgs(files,target,ratio,job,clips){
+ const [width,height]=RATIO_DIMENSIONS[ratio]||RATIO_DIMENSIONS["16:9"];
+ const filters=[],silentInputs=[];let silentIndex=files.length;
+ for(let i=0;i<files.length;i++){
+  const expected=clips[i].expectedDuration,actual=clips[i].duration;
+  const padDuration=Math.max(0,expected-actual);
+  const pad=padDuration>0.02?"tpad=stop_mode=clone:stop_duration="+padDuration+",":"";
+  const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
+   "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1";
+  filters.push("["+i+":v:0]setpts=PTS-STARTPTS,"+pad+"trim=duration="+expected+","+scale+"[v"+i+"]");
+  let audioInput=i;
+  if(!clips[i].hasAudio){
+   audioInput=silentIndex++;
+   silentInputs.push("-f","lavfi","-t",String(expected),"-i","anullsrc=channel_layout=stereo:sample_rate=48000");
+  }
+  const audio=clips[i].hasAudio?
+   "aresample=48000,asetpts=PTS-STARTPTS,apad=whole_dur="+expected+",atrim=duration="+expected:
+   "aresample=48000,asetpts=PTS-STARTPTS,atrim=duration="+expected;
+  filters.push("["+audioInput+":a:0]"+audio+"[a"+i+"]");
+ }
+ const concat=files.map((_,i)=>"[v"+i+"][a"+i+"]").join("")+
+  "concat=n="+files.length+":v=1:a=1[outv][outa]";
+ return ["-hide_banner","-loglevel","error","-y",
+  ...files.flatMap(file=>["-i",file]),...silentInputs,
+  "-filter_complex",filters.join(";")+";"+concat,
+  "-map","[outv]","-map","[outa]","-c:v","libx264","-preset","veryfast",
+  "-crf","27","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","48000","-ac","2",
+  "-t",String(job.expectedSeconds),"-movflags","+faststart",
+  "-progress","pipe:2","-nostats",target];
+}
 function runFfmpeg(files,target,ratio,job,clips){
  return new Promise((resolve,reject)=>{
-  const [width,height]=RATIO_DIMENSIONS[ratio]||RATIO_DIMENSIONS["16:9"];
-  const filters=[],silentInputs=[];let silentIndex=files.length;
-  for(let i=0;i<files.length;i++){
-   const expected=clips[i].expectedDuration,actual=clips[i].duration;
-   const padDuration=Math.max(0,expected-actual);
-   const pad=padDuration>0.02?"tpad=stop_mode=clone:stop_duration="+padDuration+",":"";
-   const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
-    "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1";
-   filters.push("["+i+":v:0]setpts=PTS-STARTPTS,"+pad+"trim=duration="+expected+","+scale+"[v"+i+"]");
-   let audioInput=i;
-   if(!clips[i].hasAudio){
-    audioInput=silentIndex++;
-    silentInputs.push("-f","lavfi","-t",String(expected),"-i","anullsrc=channel_layout=stereo:sample_rate=48000");
-   }
-   const audio=clips[i].hasAudio?
-    "aresample=48000,asetpts=PTS-STARTPTS,apad=whole_dur="+expected+",atrim=duration="+expected:
-    "aresample=48000,asetpts=PTS-STARTPTS,atrim=duration="+expected;
-   filters.push("["+audioInput+":a:0]"+audio+"[a"+i+"]");
-  }
-  const concat=files.map((_,i)=>"[v"+i+"][a"+i+"]").join("")+
-   "concat=n="+files.length+":v=1:a=1[outv][outa]";
-  const args=["-hide_banner","-loglevel","error","-y",
-   ...files.flatMap(file=>["-i",file]),...silentInputs,
-   "-filter_complex",filters.join(";")+";"+concat,
-   "-map","[outv]","-map","[outa]","-c:v","libx264","-preset","veryfast",
-   "-crf","27","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","48000","-ac","2",
-   "-t",String(job.expectedSeconds),"-movflags","+faststart",
-   "-progress","pipe:2","-nostats",target];
+  const args=buildFfmpegArgs(files,target,ratio,job,clips);
   const child=spawn("ffmpeg",args,{stdio:["ignore","ignore","pipe"]});
   let errors="";
   const timeout=setTimeout(()=>{child.kill("SIGKILL");reject(Error("VIDEO_ASSEMBLY_TIMEOUT"));},8*60*1000);
@@ -255,4 +258,4 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
  }
  return {handle,publicJob,proofEnabled:!trustedProxy};
 }
-module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof};
+module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,buildFfmpegArgs};
