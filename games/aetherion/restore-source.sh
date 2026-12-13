@@ -21,6 +21,6 @@ if [ "$ACTUAL_SHA256" != "$EXPECTED_SHA256" ]; then
 fi
 
 xz -t "$ARCHIVE"
-tar -tf "$ARCHIVE" | grep -qx 'Aetherion_Android_MOBA/project.godot'
+tar -tf "$ARCHIVE" | grep -Fx 'Aetherion_Android_MOBA/project.godot' > /dev/null
 tar --no-same-owner -xJf "$ARCHIVE" -C "$ROOT"
 echo "Restored and verified Aetherion source at $ROOT/Aetherion_Android_MOBA"
