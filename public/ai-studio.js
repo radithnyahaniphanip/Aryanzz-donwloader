@@ -780,7 +780,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false,
  messages.append(wrap);if(!animate)followLiveEdge();
  return wrap;
 }
-function addVerifiedDataSummary(card,data){
+function addVerifiedDataSummary(card,data,csvExport){
  if(!data?.ok||!Array.isArray(data.columns))return;
  const details=document.createElement("details");details.className="ary-ai-generated-file";
  const summary=document.createElement("summary");
@@ -818,6 +818,16 @@ function addVerifiedDataSummary(card,data){
   select.addEventListener("change",draw);draw();
  }
 
+ if(typeof csvExport==="string"&&csvExport.length&&csvExport.length<=50000){
+  const download=document.createElement("button");download.type="button";download.className="ary-ai-agent-history";
+  download.textContent="Unduh hasil statistik (.csv)";
+  download.addEventListener("click",()=>{
+   const url=URL.createObjectURL(new Blob(["\uFEFF",csvExport],{type:"text/csv;charset=utf-8"}));
+   const link=document.createElement("a");link.href=url;link.download="shiro-statistik.csv";
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  });
+  details.append(download);
+ }
  const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
  (card.querySelector(".ary-ai-bubble")||card).append(details);
 }
@@ -1726,7 +1736,7 @@ async function send(explicit=false){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addVerifiedDataSummary(response,data.dataAnalysis);addAgentStatus(response,data.agent);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis,data.dataAnalysisExport);addAgentStatus(response,data.agent);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(!motionClaim){
      if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
