@@ -197,7 +197,7 @@ try{
  const vfxPreview=page.locator('video[aria-label="Pratinjau klip efek visual"]');
  await vfxPreview.waitFor({state:"visible",timeout:15000});
  assert.match(await vfxPreview.getAttribute("src"),/^blob:/);
- const vfxDownload=page.locator(".ary-ai-download-link").filter({hasText:/Unduh (WEBM|MP4)/});
+ const vfxDownload=page.locator(".ary-ai-download-link").filter({hasText:/Unduh (WEBM|MP4)/}).last();
  await vfxDownload.waitFor({state:"visible"});
  assert.match(await vfxDownload.getAttribute("href"),/^blob:/);
  assert.equal(recorded.length,beforeVfx+1);
