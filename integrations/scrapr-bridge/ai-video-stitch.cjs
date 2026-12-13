@@ -41,13 +41,25 @@ async function verifyWorkerProof(data,{fetcher=fetch}={}){
 }
 
 function safePublicIp(ip){
- if(!net.isIP(ip))return false;
- if(net.isIP(ip)===4){
-  const parts=ip.split(".").map(Number),a=parts[0],b=parts[1];
-  return !(a===0||a===10||a===127||a>=224||a===169&&b===254||a===172&&b>=16&&b<=31||a===192&&b===168||a===100&&b>=64&&b<=127||a===198&&[18,19].includes(b));
+ const family=net.isIP(ip);if(!family)return false;
+ if(family===4){
+  const [a,b,c]=ip.split(".").map(Number);
+  const privateOrSpecial=a===0||a===10||a===127||a>=224||
+   a===169&&b===254||a===172&&b>=16&&b<=31||
+   a===192&&(b===0||b===168||b===88&&c===99||b===0&&c===2)||
+   a===100&&b>=64&&b<=127||
+   a===198&&([18,19].includes(b)||b===51&&c===100)||
+   a===203&&b===0&&c===113;
+  return !privateOrSpecial;
  }
- const norm=ip.toLowerCase();
- return !(norm==="::"||norm==="::1"||norm.startsWith("fc")||norm.startsWith("fd")||norm.startsWith("fe8")||norm.startsWith("fe9")||norm.startsWith("fea")||norm.startsWith("feb")||norm.startsWith("ff")||norm.startsWith("::ffff:"));
+ const parts=ip.toLowerCase().split(":");
+ const first=parseInt(parts[0]||"0",16),second=parseInt(parts[1]||"0",16);
+ // Only global-unicast 2000::/3 is accepted. This excludes unspecified,
+ // loopback, mapped IPv4, ULA, link-local, multicast and transition ranges.
+ if(!Number.isFinite(first)||first<0x2000||first>0x3fff)return false;
+ if(first===0x2001&&(second<=0x01ff||second===0x0db8||second===0x0010||second===0x0020))return false;
+ if(first===0x2002)return false;
+ return true;
 }
 async function safeUrl(value){
  let url;try{url=new URL(String(value||""));}catch{return null;}
