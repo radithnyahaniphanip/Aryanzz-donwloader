@@ -72,6 +72,20 @@ export async function handleAiVideoStitch(request,env,db,user){
  if(path!=="/api/ai/video/stitch")return fail("AI_STITCH_ROUTE_INVALID","Rute penyatuan video tidak valid.",404);
  if(!bridgeOrigin(env)||!bridgeToken(env))
   return fail("AI_STITCH_UNAVAILABLE","Server penyatuan video belum terhubung. Klip yang sudah selesai tetap tersimpan di riwayat.",503);
+ if(request.method==="GET"&&url.searchParams.get("health")==="1"){
+  try{
+   const response=await bridgeFetch(env,"/ai/video/stitch/health",{timeoutMs:30000});
+   const health=await bridgeJson(response);
+   if(health.ready!==true||health.features?.aiVideoStitch!==true||
+    health.features?.ffmpeg!==true||health.features?.ffprobe!==true)
+    return fail("AI_STITCH_RUNTIME_UNAVAILABLE","Server FFmpeg belum siap. Belum ada klip yang dibuat atau Credits yang digunakan.",503);
+   return ok({ok:true,ready:true,limits:health.limits||null});
+  }catch(error){
+   return fail(error?.code||"AI_STITCH_UNAVAILABLE",
+    "Pemeriksaan server FFmpeg gagal sebelum pembuatan klip: "+String(error?.message||"server tidak merespons").slice(0,160),
+    Number(error?.status)||503);
+  }
+ }
  await ensureJobsTable(db);
  if(request.method==="POST"){
   const body=await readJson(request);
