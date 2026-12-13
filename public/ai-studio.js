@@ -1676,7 +1676,8 @@ async function send(explicit=false){
    const engine=window.ARYANZZVfxEngine;
    if(!engine?.generate)throw Error("Generator VFX lokal belum tersedia di browser ini.");
    const generated=await engine.generate(text);
-   if(requestedView===viewVersion){
+   if(requestedView!==viewVersion){engine.dispose(generated.url);return;}
+   {
     stopThinking();
     const card=addMessage("assistant","Klip efek visual prosedural berhasil dirender secara lokal. File video siap diputar dan diunduh.");
     const bubble=card.querySelector(".ary-ai-bubble");
