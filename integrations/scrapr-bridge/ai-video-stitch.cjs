@@ -281,9 +281,9 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
   }
   return respond(res,job.status==="failed"?502:200,publicJob(job));
  }
- const dispose=()=>{
+ const dispose=async()=>{
   clearInterval(timer);
-  for(const job of jobs.values())if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
+  await Promise.all([...jobs.values()].filter(job=>job.dir).map(job=>fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{})));
  };
  return {handle,publicJob,capacity,dispose,proofEnabled:!trustedProxy};
 }
