@@ -761,6 +761,31 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false,
    b.addEventListener("click",handler);actions.append(b);return b;
   };
   action("Salin",()=>void copyChatText(textToCopy));
+  if(role==="assistant"&&!media&&!literal){
+   const exportButton=action("Simpan file",()=>{
+    if(wrap.querySelector(".ary-ai-message-export")){wrap.querySelector(".ary-ai-message-export").remove();exportButton.setAttribute("aria-expanded","false");return;}
+    const panel=document.createElement("div");panel.className="ary-ai-message-export ary-ai-generated-file";
+    const select=document.createElement("select");select.setAttribute("aria-label","Format ekspor pesan");
+    for(const [value,label] of [["docx","Word (.docx)"],["pdf","PDF teks"],["xlsx","Excel (.xlsx)"],["pptx","PowerPoint (.pptx)"],["csv","CSV"],["md","Markdown"],["txt","Teks"]]){
+     const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);
+    }
+    const save=document.createElement("button");save.type="button";save.textContent="Unduh";
+    const status=document.createElement("small");status.setAttribute("role","status");
+    save.onclick=()=>{
+     try{
+      const kind=select.value,blob=window.ARYANZZAutoArtifacts?.create?.(content,kind);
+      if(!(blob instanceof Blob)||!blob.size)throw Error("File belum berhasil dibuat.");
+      const objectUrl=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=objectUrl;link.download="shiro-pesan-"+(messageId||Date.now())+"."+kind;
+      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+      status.textContent="Berkas dibuat dari pesan ini. Periksa isinya.";
+     }catch(error){status.textContent=String(error?.message||error);}
+    };
+    panel.append(select,save,status);wrap.append(panel);exportButton.setAttribute("aria-expanded","true");select.focus();
+   });
+   exportButton.setAttribute("aria-expanded","false");
+  }
+
   if(role==="user")action("Edit & kirim ulang",()=>{
    prompt.value=content;prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
   });
