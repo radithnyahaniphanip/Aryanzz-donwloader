@@ -37,7 +37,7 @@ const db={prepare(sql){
 async batch(statements){
  const results=[];for(const statement of statements)results.push(await statement.run());return results;
 }
-}};
+};
 const env={SCRAPR_BRIDGE_URL:"https://bridge.example.test",SCRAPR_BRIDGE_TOKEN:"t".repeat(40)};
 const originalFetch=globalThis.fetch;
 let bridgeCalls=0,submitted=null,queueFull=false;
