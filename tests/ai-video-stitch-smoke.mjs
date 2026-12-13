@@ -6,7 +6,7 @@ const user={id:"ARY-TEST123"};
 const MARKER="ARYANZZ_MEDIA_V1:";
 const messages=new Map(messageIds.map((id,index)=>[id,{
  role:"assistant",
- content:MARKER+JSON.stringify({kind:"video",url:"https://clip"+(index+1)+".r2.dev/generated.mp4",duration:index===0?20:10,ratio:"16:9",createdAt:Date.now()})
+ content:MARKER+JSON.stringify({kind:"video",url:"https://clip"+(index+1)+".r2.dev/generated.mp4",duration:15,ratio:"16:9",createdAt:Date.now()})
 }]));
 const jobs=new Map(),savedMessages=new Map();
 const db={prepare(sql){
@@ -53,7 +53,7 @@ globalThis.fetch=async(url,options={})=>{
  if(url.endsWith("/ai/video/stitch/"+threadId))
   return new Response(JSON.stringify({ok:true,jobId:threadId,status:"ready",progress:100,stage:"MP4 siap",fileReady:true,size:12}),{status:200});
  if(url.endsWith("/ai/video/stitch/health"))
-  return new Response(JSON.stringify({ok:true,ready:true,capacity:{queueAvailable:!queueFull,activeJobs:1,queuedJobs:queueFull?2:1},features:{aiVideoStitch:true,ffmpeg:true,ffprobe:true},limits:{maxDurationSeconds:120,maxSegments:6}}),{status:200});
+  return new Response(JSON.stringify({ok:true,ready:true,capacity:{queueAvailable:!queueFull,activeJobs:1,queuedJobs:queueFull?2:1},features:{aiVideoStitch:true,ffmpeg:true,ffprobe:true},limits:{maxDurationSeconds:120,maxSegments:8,maxSegmentSeconds:15}}),{status:200});
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
@@ -70,7 +70,7 @@ try{
  assert.equal(submitted.duration,30);
  assert.equal(jobs.get(threadId).prompt,body.prompt);
  assert.equal(jobs.get(threadId).duration,30);assert.equal(jobs.get(threadId).ratio,"16:9");
- assert.deepEqual(submitted.clipDurations,[20,10]);
+ assert.deepEqual(submitted.clipDurations,[15,15]);
  assert.equal(bridgeCalls,1);
 
  const status=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?job="+threadId),env,db,user);
@@ -99,7 +99,7 @@ try{
  assert.equal(invalid.status,400,"the segment count must match the requested duration");
  assert.equal(bridgeCalls,3,"invalid requests never reach the bridge");
  const mismatch=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch",{
-  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...body,duration:31})
+  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...body,duration:29})
  }),env,db,user);
  assert.equal(mismatch.status,409,"segment metadata must sum to the requested duration");
  const ratioMismatch=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch",{
