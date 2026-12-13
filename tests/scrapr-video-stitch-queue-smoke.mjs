@@ -13,8 +13,8 @@ const service=createVideoStitchService({
   await writeFile(destination,Buffer.alloc(2048,1));
  },
  probeClipFile:async(file)=>{
-  if(file.endsWith("clip-0.mp4"))return {duration:20,hasAudio:true};
-  if(file.endsWith("clip-1.mp4"))return {duration:10,hasAudio:false};
+  if(file.endsWith("clip-0.mp4"))return {duration:15,hasAudio:true};
+  if(file.endsWith("clip-1.mp4"))return {duration:15,hasAudio:false};
   return {duration:30,hasAudio:true};
  },
  runFfmpegJob:async(files,target,ratio,job)=>{
@@ -37,7 +37,7 @@ function request(method,body=null){
 }
 function body(tag){
  return {urls:["https://"+tag+"-one.r2.dev/clip.mp4","https://"+tag+"-two.r2.dev/clip.mp4"],
-  duration:30,ratio:"16:9",clipDurations:[20,10]};
+  duration:30,ratio:"16:9",clipDurations:[15,15]};
 }
 async function post(tag){
  const res=response();
