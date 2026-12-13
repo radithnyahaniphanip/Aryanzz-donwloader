@@ -66,7 +66,10 @@ Other explicitly partial areas: Deep Research, real-time feeds, software build/r
 
 ### Phase 2 — persistent task execution and broader chat integration (in progress)
 
-- Upgrade the completed-task ledger into resumable background jobs with leases, idempotency keys and account ownership.
+- Added a separate portable Node 22+ SQLite checkpoint runner in `src/shiro-persistent-runner.js` for independent read-only steps. It provides owner-scoped idempotency, exclusive lease claims, fenced checkpoints, retry limits, cancellation and terminal record deletion. One tick runs one step. It is not connected to the chat route or a scheduler.
+- Recovery requires a persistent local database file; ephemeral Railway filesystems do not guarantee recovery across deployments. No Railway service, paid volume, runner or scheduler is provisioned by this change.
+- Read steps may repeat if a worker crashes before checkpointing; write/external tools and approval-required reads are rejected. Cancellation prevents additional steps and stale checkpoints, but cannot guarantee interruption of an already-running adapter. No raw tool output is persisted, and dependent steps that consume earlier results are not supported.
+- Next: connect trusted account authentication, task ownership/deletion lifecycle, retention limits, credit reservations, bounded scheduling, and artifact storage before exposing this runner to chat users.
 - Add a server-side planner that emits a strict JSON plan, with deterministic routing for simple tasks and model planning only behind schema validation.
 - Register audited file-processing and read-only repository-inspection adapters.
 - Stream real-time step progress to the existing chat UI rather than only a completed execution trace.
