@@ -220,3 +220,41 @@ const offlineCSV=await runShiroReadOnlyAgent({
 assert.equal(offlineCSV.agent.kind,"csv_analysis");
 assert.equal(offlineCSV.dataAnalysis.ok,true);
 console.log("PASS explicit offline preference suppresses URL and GitHub reads while preserving local CSV processing");
+
+
+const {exportAnalysisCSV,parseAnalysisCSV}=await import("../src/ai-data-analysis.js");
+const statisticsCsv=exportAnalysisCSV(csvOnly.dataAnalysis);
+assert.ok(statisticsCsv.endsWith("\r\n"));
+const exported=parseAnalysisCSV(statisticsCsv);
+const revenue=exported.rows.find(row=>row[0]==="revenue");
+assert.equal(revenue[exported.header.indexOf("mean")],"200");
+assert.equal(exportAnalysisCSV({ok:false}),null);
+assert.equal(exportAnalysisCSV(null),null);
+const hostile=exportAnalysisCSV({ok:true,columns:[
+ {name:'=HYPERLINK("https://example.com")',type:"numeric",mean:-12},
+ {name:"  @SUM(1+1)",type:"text"},
+ {name:"\t=1+1",type:"text"},
+ {name:'Normal, "quoted"',type:"text"}
+]});
+const safe=parseAnalysisCSV(hostile);
+assert.equal(safe.rows[0][0],"'"+'=HYPERLINK("https://example.com")');
+assert.equal(safe.rows[0][6],"-12","Numeric negatives remain numeric.");
+assert.equal(safe.rows[1][0],"'  @SUM(1+1)");
+assert.equal(safe.rows[2][0],"'\t=1+1");
+assert.equal(safe.rows[3][0],'Normal, "quoted"');
+console.log("PASS downloadable deterministic statistics and formula-safe CSV quoting");
+
+for(const message of ["Jangan cari di internet", "Tanpa mencari di web", "Don't search online", "Explain without web search"]){
+ let calls=0;
+ const result=await runShiroReadOnlyAgent({
+  env,message,effort:{id:"high"},suppliedUrl:"https://example.com",
+  searchFn:async()=>{calls++;return [];},readFn:async()=>{calls++;return null;}
+ });
+ assert.equal(calls,0,message);
+ assert.equal(result.agent,null);
+}
+const {autoLookup}=await import("../src/ai-auto-web.js");
+let observedHistory;
+await autoLookup(async(_env,_query,history)=>{observedHistory=history;return [];},env,"Berita terbaru tentang AI",[{role:"assistant",content:"private conversation"}]);
+assert.deepEqual(observedHistory,[],"Search adapters must receive only the selected public query.");
+console.log("PASS offline variants and minimized search adapter context");
