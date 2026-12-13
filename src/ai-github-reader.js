@@ -21,7 +21,8 @@ function decodeSegment(value){
 }
 export function parsePublicGitHubTarget(raw){
  const rawText=String(raw||"");
- if(/[\\\\]|%(?:2e|2f|5c)/i.test(rawText))return null;
+ const rawPath=rawText.match(/^https:\/\/[^/]+([^?#]*)/i)?.[1]||"";
+ if(/[\\\\]|%(?:2e|2f|5c|25)/i.test(rawText)||rawPath.split("/").some(part=>part==="."||part===".."))return null;
  let url;
  try{url=new URL(rawText);}catch{return null;}
  if(url.protocol!=="https:"||!["github.com","www.github.com"].includes(url.hostname.toLowerCase())||
