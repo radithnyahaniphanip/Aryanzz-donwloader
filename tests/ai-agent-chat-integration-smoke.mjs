@@ -141,6 +141,7 @@ assert.equal(unreadable.website,null);
 console.log("PASS direct public-page failures are distinguished from successful reads");
 
 let githubReads=0;
+const callsBeforeGithub=searchCalls.length;
 const githubResult=await runShiroReadOnlyAgent({
  env,message:"Tinjau repository ini dan jelaskan struktur kodenya",
  effort:{id:"medium"},prior:[],
@@ -157,7 +158,7 @@ assert.equal(githubResult.agent.kind,"repository_inspection");
 assert.equal(githubResult.agent.outcome,"github_repository_read");
 assert.equal(githubResult.website.kind,"github-repository");
 assert.equal(githubResult.agent.steps[0].tool,"github.inspect_public_repository");
-assert.equal(searchCalls.length,before+2,"A pasted GitHub file URL must not be sent to generic web search.");
+assert.equal(searchCalls.length,callsBeforeGithub,"A pasted GitHub file URL must not be sent to generic web search.");
 
 const privateGithub=await runShiroReadOnlyAgent({
  env,message:"Periksa repository ini",
