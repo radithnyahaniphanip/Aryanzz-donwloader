@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
 import {
  classifyCreativeIntent,creativeCapabilities,buildCreativePlan,verifyCreativeArtifact
 } from "../src/ai-creative-engine.js";
@@ -57,6 +59,14 @@ assert.equal(doc.execution,"ready");assert.equal(doc.route,"chat-local-export");
 const unknown=buildCreativePlan("Apa itu efek suara?");
 assert.equal(unknown.recognized,false);assert.equal(unknown.route,"chat");
 
+const browserContext={window:{}};
+runInNewContext(readFileSync(new URL("../public/ai-chat-intent.js",import.meta.url),"utf8"),browserContext);
+const browserIntent=browserContext.window.ARYANZZChatMediaIntent;
+assert.equal(browserIntent.detect("Buatkan sound effect ledakan")?.kind,"sfx");
+assert.equal(browserIntent.detect("Buatkan VFX hologram")?.kind,"vfx");
+assert.equal(browserIntent.detect("Buat model 3D mobil")?.kind,"3d");
+assert.equal(browserIntent.detect("Bagaimana cara membuat sound effect?"),null);
+console.log("PASS browser chat intent routes SFX/VFX/3D creation without routing questions");
 const png="iVBORw0KGgo=";
 const imageArtifact=verifyCreativeArtifact("image",{base64:png,mimeType:"image/png",format:"png"});
 assert.equal(imageArtifact.verified,true);assert.equal(imageArtifact.verificationLevel,"file-signature");
