@@ -37,6 +37,15 @@ export function openShiroJobStore(filename,{clock=Date.now}={}){
    return publicRow(row);
   },
   get(owner,id){return publicRow(get(owner,id));},
+  // Only a trusted authenticated server caller may select the owner.
+  // Limit each sweep and let atomic claim() arbitrate competing workers.
+  ready(owner,limit=4){
+   validId(owner);
+   const count=Number.isInteger(limit)?Math.max(1,Math.min(8,limit)):4;
+   const now=clock();
+   db.prepare("UPDATE shiro_read_jobs SET status='failed',last_error='AGENT_JOB_RETRY_EXHAUSTED',lease_token=NULL,lease_until=NULL,updated_at=? WHERE owner=? AND status='running' AND lease_until<=? AND attempts>=?").run(now,owner,now,MAX_ATTEMPTS);
+   return db.prepare("SELECT id FROM shiro_read_jobs WHERE owner=? AND attempts<? AND next_step<total_steps AND (status='queued' OR (status='running' AND lease_until<=?)) ORDER BY updated_at,id LIMIT ?").all(owner,MAX_ATTEMPTS,now,count).map(row=>row.id);
+  },
   claim(owner,id){
    validId(owner);validId(id);
    const now=clock(),token=randomUUID();
@@ -88,4 +97,23 @@ export async function runShiroJobTick(store,owner,id,registry,{signal}={}){
   ok:result.status==="completed",code:result.failures?.[0]?.code||(result.status==="cancelled"?"AGENT_CANCELLED":"AGENT_STEP_FAILED")
  });
  return {state:committed?"checkpointed":"lease_lost",job:store.get(owner,id)};
+}
+
+
+// A bounded scheduling cycle. No interval is started by importing this module.
+// The caller supplies the authenticated owner and a server-owned registry.
+// Only one step per selected job; never drains an unlimited queue.
+export async function runShiroJobSweep(store,owner,registry,{signal,maxJobs=4,maxMs=15000}={}){
+ validId(owner);
+ const limit=Number.isInteger(maxJobs)?Math.max(1,Math.min(8,maxJobs)):4;
+ const budget=Number.isFinite(maxMs)?Math.max(1000,Math.min(30000,maxMs)):15000;
+ if(signal?.aborted)return {processed:0,results:[],stopped:"cancelled"};
+ const deadline=AbortSignal.timeout(budget);
+ const boundedSignal=signal?AbortSignal.any([signal,deadline]):deadline;
+ const ids=store.ready(owner,limit),results=[];
+ for(const id of ids){
+  if(boundedSignal.aborted)break;
+  results.push(await runShiroJobTick(store,owner,id,registry,{signal:boundedSignal}));
+ }
+ return {processed:results.length,results,stopped:signal?.aborted?"cancelled":deadline.aborted?"deadline":"batch_complete"};
 }
