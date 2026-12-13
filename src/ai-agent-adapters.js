@@ -5,13 +5,13 @@
  * arbitrary commands, model-authored URLs or user-authored tool registries.
  */
 import {createAgentToolRegistry,runAgentPlan} from "./ai-agent-core.js";
-import {researchLookup,researchQueries,shouldAutoSearch} from "./ai-auto-web.js";
+import {researchLookup,researchQueries,shouldAutoSearch,explicitNoWeb} from "./ai-auto-web.js";
 import {parsePublicGitHubTarget} from "./ai-github-reader.js";
 
 const csvIntent=/\b(?:analisis|analyse|analyze|statistik|statistics|hitung|ringkas|summary|summarize|dataset|data)\b/i;
 function unavailableLookup(message,effort){
  const queries=researchQueries(message,effort);
- return {searched:false,sources:[],reason:queries.length?"WEB_UNAVAILABLE":null,
+ return {searched:false,sources:[],reason:queries.length||shouldAutoSearch(message)?"WEB_UNAVAILABLE":null,
   ...(queries.length?{research:{requested:queries.length,completed:0}}:{})};
 }
 function safeSourcePage(page,index){
@@ -38,9 +38,10 @@ export async function runShiroReadOnlyAgent({
 }={}){
  const deepQueries=researchQueries(message,effort);
  const searchRequested=!creditOnly&&!scenePlan&&(deepQueries.length>0||shouldAutoSearch(message,prior));
- const githubTarget=!creditOnly&&!scenePlan&&suppliedUrl?parsePublicGitHubTarget(suppliedUrl):null;
+ const offline=explicitNoWeb(String(message||""));
+ const githubTarget=!offline&&!creditOnly&&!scenePlan&&suppliedUrl?parsePublicGitHubTarget(suppliedUrl):null;
  const githubRequested=!!githubTarget;
- const readRequested=!creditOnly&&!scenePlan&&!!suppliedUrl&&!githubRequested;
+ const readRequested=!offline&&!creditOnly&&!scenePlan&&!!suppliedUrl&&!githubRequested;
  const fileAnalysisRequested=!creditOnly&&!scenePlan&&!!file&&
   /\.csv$/i.test(String(file.name||""))&&csvIntent.test(String(message||""))&&typeof fileAnalyzer==="function";
  const empty={
