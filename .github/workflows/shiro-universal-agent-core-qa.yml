@@ -6,6 +6,7 @@ on:
       - 'src/ai-agent-core.js'
       - 'src/shiro-persistent-runner.js'
       - 'src/shiro-job-workflows.js'
+      - 'src/shiro-public-jobs.js'
       - 'src/ai-agent-adapters.js'
       - 'src/ai-github-reader.js'
       - 'src/ai-studio.js'
@@ -14,6 +15,7 @@ on:
       - 'migrations/0018_shiro_agent_tasks.sql'
       - 'tests/ai-agent-core-smoke.mjs'
       - 'tests/shiro-persistent-runner-smoke.mjs'
+      - 'tests/shiro-public-jobs-smoke.mjs'
       - 'tests/ai-agent-chat-integration-smoke.mjs'
       - 'tests/ai-github-reader-smoke.mjs'
       - 'tests/ai-studio-smoke.mjs'
@@ -37,6 +39,7 @@ jobs:
           node --check src/ai-agent-core.js
           node --check src/shiro-persistent-runner.js
           node --check src/shiro-job-workflows.js
+          node --check src/shiro-public-jobs.js
           node --check src/ai-agent-adapters.js
           node --check src/ai-github-reader.js
           node --check src/ai-studio.js
@@ -51,3 +54,5 @@ jobs:
         run: node tests/ai-studio-smoke.mjs
       - name: Run portable persistent agent runner tests
         run: node tests/shiro-persistent-runner-smoke.mjs
+      - name: Test authenticated public task lifecycle
+        run: node tests/shiro-public-jobs-smoke.mjs
