@@ -194,6 +194,7 @@ async function api(path,options={}){
  if(!res.ok||data.ok===false){
   const error=new Error(data.error||"Layanan AI tidak tersedia.");
   error.code=data.code||"AI_REQUEST_FAILED";
+  error.status=res.status;
   error.category=data.category||"";
   error.diagnosticCode=typeof data.diagnosticCode==="string"?data.diagnosticCode:"";
   error.creditsRefunded=data.creditsRefunded===true;
@@ -1462,15 +1463,30 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   progress?.stage(5+Math.round((i+1)/count*55),"Klip "+(i+1)+"/"+count+" selesai · seluruh klip siap: "+(i+1)+"/"+count);
  }
  progress?.stage(63,"Seluruh "+count+" klip selesai · menyiapkan satu MP4…");
- const joined=await post("video/stitch",{threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration});
- if(!joined.jobId)throw Error("Server penggabung belum mengembalikan ID pekerjaan.");
- progress?.stage(68,"Menyatukan klip otomatis di server FFmpeg…");
+ const stitchBody={threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration};
+ let joined=null,lastSubmitError=null;
+ for(let attempt=0;attempt<80&&!joined;attempt++){
+  try{joined=await post("video/stitch",stitchBody);}
+  catch(error){
+   lastSubmitError=error;
+   if(error.status!==429||attempt===79)throw error;
+   progress?.stage(63,"Antrean FFmpeg penuh. Klip sudah tersimpan; menunggu slot server…");
+   await new Promise(resolve=>window.setTimeout(resolve,10000));
+  }
+ }
+ if(!joined?.jobId)throw Error(lastSubmitError?.message||"Server penggabung belum mengembalikan ID pekerjaan.");
+ progress?.stage(68,joined.status==="queued"?"Video masuk antrean FFmpeg…":"Menyatukan klip otomatis di server FFmpeg…");
  let ready=null;
- for(let attempt=0;attempt<340;attempt++){
+ for(let attempt=0;attempt<1000;attempt++){
   const next=await api("video/stitch?job="+encodeURIComponent(joined.jobId));
   if(next.status==="failed")throw Error(next.error||"Penggabungan video tidak berhasil.");
-  const actual=Math.min(99,70+Math.round(Math.min(100,Number(next.progress)||0)*.29));
-  progress?.stage(actual,next.stage||"Menggabungkan MP4…");
+  if(next.status==="queued"){
+   const position=Number(next.queuePosition)>0?" · posisi antrean "+next.queuePosition:"";
+   progress?.stage(68,(next.stage||"Menunggu giliran FFmpeg")+position);
+  }else{
+   const actual=Math.min(99,70+Math.round(Math.min(100,Number(next.progress)||0)*.29));
+   progress?.stage(actual,next.stage||"Menggabungkan MP4…");
+  }
   if(next.status==="ready"&&next.fileReady){ready=next;break;}
   await new Promise(resolve=>window.setTimeout(resolve,2200));
  }
