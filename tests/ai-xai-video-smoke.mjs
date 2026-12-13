@@ -49,6 +49,13 @@ assert.ok(server.includes("isGatewayOwner(user)&&configuredXaiVideo(env)&&durati
  "Grok video must be Owner-only and limited to the documented clip length.");
 assert.ok(server.includes("await verifyGeneratedMediaReady(video.href,\"video\")"),
  "Generated MP4 must be verified before it is saved or returned.");
-assert.ok(client.includes('videoProvider:"cloudflare"'),
- "Long stitched sequences must stay on one renderer.");
+assert.ok(client.includes('videoProvider:"auto"'),
+ "Video requests must allow the server to select xAI when configured and the existing renderer otherwise.");
+assert.ok(client.includes("Math.ceil(duration/15)")&&client.includes("Math.min(15,duration-i*15)"),
+ "Long videos must use 15-second segments so xAI can render every segment without mixing providers.");
+assert.ok(!client.includes('videoProvider:"cloudflare"'),
+ "The browser must not hard-code Cloudflare as the only video provider.");
+const bridge=read("integrations/scrapr-bridge/ai-video-stitch.cjs");
+assert.ok(bridge.includes('"vidgen.x.ai"'),
+ "The Railway FFmpeg bridge must allow the official xAI video output host.");
 console.log("PASS Grok Imagine video: owner-gated asynchronous generation, polling, moderation, MP4 verification and long-film renderer isolation.");
