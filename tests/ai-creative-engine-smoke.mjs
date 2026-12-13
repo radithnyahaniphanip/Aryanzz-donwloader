@@ -28,6 +28,7 @@ assert.equal(caps.find(x=>x.id==="video").status,"configured");
 assert.equal(caps.find(x=>x.id==="voice").status,"configured");
 assert.equal(caps.find(x=>x.id==="music").status,"configured");
 assert.equal(caps.find(x=>x.id==="sfx").status,"implemented");
+assert.equal(caps.find(x=>x.id==="vfx").status,"implemented");
 assert.equal(caps.find(x=>x.id==="3d").status,"partial");
 assert.ok(caps.every(x=>x.liveVerified===false),"Environment configuration is not live provider verification");
 
@@ -49,7 +50,7 @@ const sfx=buildCreativePlan("Buat sound effect langkah kaki dan hujan",ready);
 assert.equal(sfx.execution,"ready");assert.equal(sfx.route,"browser-local-sfx");
 assert.equal(sfx.blockers.length,0);assert.ok(sfx.steps.some(x=>x.id==="encode-wav"));
 const vfx=buildCreativePlan("Buat VFX hologram untuk film",ready);
-assert.equal(vfx.execution,"plan_only");assert.ok(vfx.blockers.includes("AI_VFX_RENDERER_MISSING"));
+assert.equal(vfx.execution,"ready");assert.equal(vfx.route,"browser-local-vfx");assert.equal(vfx.blockers.length,0);assert.ok(vfx.steps.some(x=>x.id==="record-vfx"));
 const threeD=buildCreativePlan("Buat model 3D karakter robot",ready);
 assert.equal(threeD.execution,"plan_only");assert.ok(threeD.blockers.includes("AI_3D_RENDERER_NOT_INTEGRATED"));
 const website=buildCreativePlan("Buat website toko online",ready);
@@ -64,6 +65,7 @@ runInNewContext(readFileSync(new URL("../public/ai-chat-intent.js",import.meta.u
 const browserIntent=browserContext.window.ARYANZZChatMediaIntent;
 assert.equal(browserIntent.detect("Buatkan sound effect ledakan")?.kind,"sfx");
 assert.equal(browserIntent.detect("Buatkan VFX hologram")?.kind,"vfx");
+assert.equal(browserIntent.detect("Jelaskan cara membuat VFX hologram"),null);
 assert.equal(browserIntent.detect("Buat model 3D mobil")?.kind,"3d");
 assert.equal(browserIntent.detect("Bagaimana cara membuat sound effect?"),null);
 console.log("PASS browser chat intent routes SFX/VFX/3D creation without routing questions");
