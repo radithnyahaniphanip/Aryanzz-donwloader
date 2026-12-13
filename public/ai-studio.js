@@ -826,6 +826,7 @@ function addAgentStatus(card,agent){
  const labels={
   sources_and_page_read:"Sumber ditemukan dan halaman dibaca",
   page_read:"Halaman publik dibaca",
+  page_read_failed:"Halaman publik gagal dibaca",
   sources_found:"Sumber publik ditemukan",
   page_read_search_unavailable:"Halaman terbaca; pencarian tidak tersedia",
   unavailable:"Pencarian publik tidak tersedia",
