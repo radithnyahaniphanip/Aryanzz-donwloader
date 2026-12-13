@@ -26,7 +26,7 @@ jobs:
       - name: Checkout Aryanzz Downloader repository
         uses: actions/checkout@v4
 
-      - name: Restore isolated Aetherion source package
+      - name: Restore and checksum-verify isolated Aetherion source
         run: |
           bash games/aetherion/restore-source.sh
           test -f "$PROJECT_DIR/project.godot"
@@ -71,7 +71,7 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
-      - name: Run source validators
+      - name: Run all static release validators
         run: |
           cd "$PROJECT_DIR"
           python3 tools/validate_roster.py
@@ -79,6 +79,7 @@ jobs:
           python3 tools/validate_project.py
           python3 tools/validate_v08.py
           python3 tools/validate_v09.py
+          python3 tools/validate_release.py
 
       - name: Import Godot project and export APK
         run: |
