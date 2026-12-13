@@ -1,6 +1,6 @@
 # Shiro Universal Agent — GitHub-first implementation plan
 
-Status: Phase 1 safe execution foundation plus the first read-only public-research adapter connected to Shiro chat. Repository write access, browser control, persistent agent jobs, and autonomous background work are not connected to the live Shiro website.
+Status: Phase 1 safe execution foundation plus read-only public research and deterministic CSV tools connected to Shiro chat. Repository write access, browser control, resumable agent jobs, and autonomous background work are not connected to the live Shiro website.
 
 ## Audit findings from the current repository
 
@@ -12,7 +12,7 @@ The existing codebase already contains substantial Shiro/ARYANZZ functionality:
 - src/ai-tool-brain.js: first-party tool discovery and UI recommendations. Its own contract explicitly says recommendations are not executable plugins.
 - src/ai-unified-core.js: a bounded perceive/plan/generate/verify/finalize response pipeline. It does not yet provide a persistent plan/execute loop.
 - src/ai-studio.js: account-scoped chat, credit reservation/refund, provider routing, conversation storage, media routes, and file handling. Public research now runs through the bounded Agent Core adapter.
-- src/ai-agent-adapters.js: server-owned read-only public search/page-reading workflow. It returns a sanitized execution trace; it does not register write or external tools.
+- src/ai-agent-adapters.js: server-owned read-only public search/page-reading and deterministic CSV statistics workflows. It returns a sanitized execution trace; it does not register write or external tools.
 - migrations/0018_shiro_agent_tasks.sql: account- and thread-scoped task/step history, with cascade deletion and owner-checked read APIs. Records are written after synchronous chat work completes; this is not a background job queue.
 - public/ai-plugin-hub.js: Discover, Connectors and Skills sections. The server catalogue currently reports connectors as not configured.
 - src/shiro-native-planning.js: text-only planning hints for creative requests; it intentionally does not execute tools.
