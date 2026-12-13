@@ -42,7 +42,7 @@ globalThis.fetch=async(url,options={})=>{
   return new Response(JSON.stringify({ok:true,jobId:threadId,status:"processing",progress:0,stage:"Menyiapkan klip"}),{status:202});
  }
  if(url.endsWith("/ai/video/stitch/"+threadId+"/file"))
-  return new Response(Buffer.from("verified-mp4"),{status:200,headers:{"content-type":"video/mp4","content-length":"12"}});
+  return new Response(Buffer.alloc(2048,7),{status:200,headers:{"content-type":"video/mp4","content-length":"2048"}});
  if(url.endsWith("/ai/video/stitch/"+threadId))
   return new Response(JSON.stringify({ok:true,jobId:threadId,status:"ready",progress:100,stage:"MP4 siap",fileReady:true,size:12}),{status:200});
  throw new Error("Unexpected bridge URL "+url);
@@ -68,7 +68,7 @@ try{
  assert.equal(file.status,200);
  assert.equal(file.headers.get("content-type"),"video/mp4");
  assert.match(file.headers.get("content-disposition"),/^inline/);
- assert.equal(Buffer.from(await file.arrayBuffer()).toString(),"verified-mp4");
+ assert.equal((await file.arrayBuffer()).byteLength,2048);
 
  const otherUser=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?job="+threadId),env,db,{id:"ARY-OTHER"});
  assert.equal(otherUser.status,404,"another account cannot inspect or download the stitch job");
