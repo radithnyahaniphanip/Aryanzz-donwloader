@@ -116,7 +116,7 @@ def audio(p,path,tracks=None):
     with wave.open(str(path),'wb') as f:
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(RATE);f.writeframes((np.clip(out,-.95,.95)*32767).astype('<i2').tobytes())
 
-def render(p,output,width,tracks=None):
+def render(p,output,width,tracks=None,frame_renderer=render_frame):
     validate(p); assert width in (360,540,720); height=width*16//9; output=pathlib.Path(output).resolve()
     assert output.suffix.lower()=='.mp4'
     with tempfile.TemporaryDirectory(prefix='shiro-render-') as td:
@@ -130,7 +130,7 @@ def render(p,output,width,tracks=None):
                     if tracks is not None:
                         speaker,speech=tracks[i]; start=frame*RATE//FPS; window=speech[start:start+RATE//FPS]; rms=float(np.sqrt(np.mean(window*window)))
                         mouth={speaker:min(1,max(0,(rms-.012)*9))} if speaker!='narrator' else {}
-                    proc.stdin.write(render_frame(p,s,frame/FPS,width,height,mouth).tobytes())
+                    proc.stdin.write(frame_renderer(p,s,frame/FPS,width,height,mouth).tobytes())
             proc.stdin.close(); assert proc.wait(timeout=120)==0
         finally:
             if proc.poll() is None: proc.kill();proc.wait()
