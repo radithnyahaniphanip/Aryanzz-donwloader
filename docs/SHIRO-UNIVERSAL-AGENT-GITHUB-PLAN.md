@@ -161,3 +161,8 @@ Every capability must report implemented, configured, partial, or planned based 
 - Retries are bounded and idempotent; failed side effects are not blindly repeated.
 - Tests must pass on the branch/PR before merge.
 - Production deployment remains a separate, explicit approval.
+
+
+## Cloudflare failover
+
+The verified current dependencies and phased migration required for a genuine non-Cloudflare Shiro API are documented in [SHIRO-CLOUDFLARE-FAILOVER-MIGRATION.md](./SHIRO-CLOUDFLARE-FAILOVER-MIGRATION.md). Railway media processing and Tigris object storage are independent components; the production Worker still owns D1 accounts/credits, Durable Object membership state and Workers AI until the alternate API/database migration passes its release gates.
