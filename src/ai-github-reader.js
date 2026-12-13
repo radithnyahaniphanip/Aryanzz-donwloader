@@ -20,8 +20,10 @@ function decodeSegment(value){
  }catch{return null;}
 }
 export function parsePublicGitHubTarget(raw){
+ const rawText=String(raw||"");
+ if(/[\\\\]|%(?:2e|2f|5c)/i.test(rawText))return null;
  let url;
- try{url=new URL(String(raw||""));}catch{return null;}
+ try{url=new URL(rawText);}catch{return null;}
  if(url.protocol!=="https:"||!["github.com","www.github.com"].includes(url.hostname.toLowerCase())||
   url.username||url.password||url.port||url.search||url.hash)return null;
  const rawSegments=url.pathname.split("/").filter(Boolean);
