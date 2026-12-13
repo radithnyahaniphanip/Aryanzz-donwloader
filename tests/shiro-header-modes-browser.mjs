@@ -190,6 +190,19 @@ try{
   assert.equal(recorded.at(-1).path,"/api/ai/"+kind,"only the selected media endpoint executes after preflight");
   assert.equal(await draft.inputValue(),"");
  }
+ await draft.fill("Buatkan VFX hologram dan petir 1 detik");
+ assert.equal(await page.locator("#aryAiCost").textContent(),"0 Credits · VFX lokal");
+ const beforeVfx=recorded.length;
+ await send.tap();
+ const vfxPreview=page.locator('video[aria-label="Pratinjau klip efek visual"]');
+ await vfxPreview.waitFor({state:"visible",timeout:15000});
+ assert.match(await vfxPreview.getAttribute("src"),/^blob:/);
+ const vfxDownload=page.locator(".ary-ai-download-link").filter({hasText:/Unduh (WEBM|MP4)/});
+ await vfxDownload.waitFor({state:"visible"});
+ assert.match(await vfxDownload.getAttribute("href"),/^blob:/);
+ assert.equal(recorded.length,beforeVfx+1);
+ assert.equal(recorded.at(-1).path,"/api/ai/creative/plan","local VFX may preflight but must not call a paid media endpoint");
+ assert.equal(await page.locator("#aryAiBalance").textContent(),"598");
  console.log("PASS single conversation: ordinary or quoted/negated requests remain chat, typed image/video/voice/music require price confirmation; denial preserves draft; no media POST before approval.");
 }finally{
  await browser.close();
