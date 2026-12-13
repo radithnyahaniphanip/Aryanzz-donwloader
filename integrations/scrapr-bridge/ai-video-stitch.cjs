@@ -30,7 +30,8 @@ async function verifyWorkerProof(data,{fetcher=fetch}={}){
     authorizationToken,
     urls:data.urls,
     duration:Number(data.duration),
-    ratio:data.ratio
+    ratio:data.ratio,
+    clipDurations:data.clipDurations
    })
   });
   if(!response.ok)return false;
@@ -92,25 +93,65 @@ async function downloadVideo(url,dest,signal){
  }
  throw Error("VIDEO_SOURCE_TOO_MANY_REDIRECTS");
 }
-function runFfmpeg(files,target,ratio,job){
+const RATIO_DIMENSIONS=Object.freeze({
+ "16:9":[1280,720],"9:16":[720,1280],"1:1":[1024,1024],
+ "4:3":[1024,768],"3:4":[768,1024],"3:2":[1200,800],"2:3":[800,1200]
+});
+function probeClip(file){
  return new Promise((resolve,reject)=>{
-  const portrait=ratio==="9:16",square=ratio==="1:1",width=square?1024:portrait?720:1280,height=square?1024:portrait?1280:720;
-  const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
-   "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS";
-  const transforms=files.map((file,i)=>"["+i+":v:0]"+scale+"[v"+i+"]").join(";");
-  const concat=files.map((_,i)=>"[v"+i+"]").join("")+"concat=n="+files.length+":v=1:a=0[outv]";
+  const child=spawn("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,duration","-of","json",file],{stdio:["ignore","pipe","pipe"]});
+  let output="",errors="";
+  child.stdout.on("data",chunk=>{output=(output+chunk.toString()).slice(-64000);});
+  child.stderr.on("data",chunk=>{errors=(errors+chunk.toString()).slice(-2000);});
+  child.on("error",reject);
+  child.on("close",code=>{
+   if(code!==0)return reject(Error("FFPROBE_FAILED_"+code+"_"+errors.slice(-180)));
+   try{
+    const data=JSON.parse(output),streams=Array.isArray(data.streams)?data.streams:[];
+    const video=streams.find(stream=>stream.codec_type==="video");
+    const duration=Number(video?.duration||data.format?.duration);
+    if(!video||!Number.isFinite(duration)||duration<0.5)throw Error("VIDEO_CLIP_METADATA_INVALID");
+    resolve({duration,hasAudio:streams.some(stream=>stream.codec_type==="audio")});
+   }catch(error){reject(error);}
+  });
+ });
+}
+function runFfmpeg(files,target,ratio,job,clips){
+ return new Promise((resolve,reject)=>{
+  const [width,height]=RATIO_DIMENSIONS[ratio]||RATIO_DIMENSIONS["16:9"];
+  const filters=[],silentInputs=[];let silentIndex=files.length;
+  for(let i=0;i<files.length;i++){
+   const expected=clips[i].expectedDuration,actual=clips[i].duration;
+   const padDuration=Math.max(0,expected-actual);
+   const pad=padDuration>0.02?"tpad=stop_mode=clone:stop_duration="+padDuration+",":"";
+   const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
+    "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1";
+   filters.push("["+i+":v:0]setpts=PTS-STARTPTS,"+pad+"trim=duration="+expected+","+scale+"[v"+i+"]");
+   let audioInput=i;
+   if(!clips[i].hasAudio){
+    audioInput=silentIndex++;
+    silentInputs.push("-f","lavfi","-t",String(expected),"-i","anullsrc=channel_layout=stereo:sample_rate=48000");
+   }
+   const audio=clips[i].hasAudio?
+    "aresample=48000,asetpts=PTS-STARTPTS,apad=whole_dur="+expected+",atrim=duration="+expected:
+    "aresample=48000,asetpts=PTS-STARTPTS,atrim=duration="+expected;
+   filters.push("["+audioInput+":a:0]"+audio+"[a"+i+"]");
+  }
+  const concat=files.map((_,i)=>"[v"+i+"][a"+i+"]").join("")+
+   "concat=n="+files.length+":v=1:a=1[outv][outa]";
   const args=["-hide_banner","-loglevel","error","-y",
-   ...files.flatMap(f=>["-i",f]),"-filter_complex",transforms+";"+concat,
-   "-map","[outv]","-an","-c:v","libx264","-preset","veryfast",
-   "-crf","27","-pix_fmt","yuv420p","-movflags","+faststart",
+   ...files.flatMap(file=>["-i",file]),...silentInputs,
+   "-filter_complex",filters.join(";")+";"+concat,
+   "-map","[outv]","-map","[outa]","-c:v","libx264","-preset","veryfast",
+   "-crf","27","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","48000","-ac","2",
+   "-t",String(job.expectedSeconds),"-movflags","+faststart",
    "-progress","pipe:2","-nostats",target];
   const child=spawn("ffmpeg",args,{stdio:["ignore","ignore","pipe"]});
   let errors="";
   const timeout=setTimeout(()=>{child.kill("SIGKILL");reject(Error("VIDEO_ASSEMBLY_TIMEOUT"));},8*60*1000);
   child.stderr.on("data",chunk=>{
    const text=chunk.toString();errors=(errors+text).slice(-1000);
-   // FFmpeg progress comes from completed frames/output timestamp.
-   const elapsed=text.match(/out_time_ms=(\d+)/);
+   const elapsed=text.match(/out_time_ms=(\\d+)/);
    if(elapsed){
     const seconds=Number(elapsed[1])/1000000;
     job.progress=Math.min(98,Math.round(100*seconds/(job.expectedSeconds||60)));
@@ -135,18 +176,20 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),240000);
   try{
    job.dir=await fsp.mkdtemp(path.join(os.tmpdir(),"aryanzz-video-"));
-   const files=[];
+   const files=[],clips=[];
    for(let i=0;i<job.urls.length;i++){
     const target=path.join(job.dir,"clip-"+i+".mp4");
     await downloadVideo(job.urls[i],target,abort.signal);
-    files.push(target);
-    job.stage="Mengambil klip "+(i+1)+"/"+job.urls.length;
+    const media=await probeClip(target),expectedDuration=job.clipDurations[i];
+    if(media.duration<expectedDuration-1.25)throw Error("VIDEO_CLIP_DURATION_MISMATCH");
+    files.push(target);clips.push({...media,expectedDuration});
+    job.stage="Mengambil dan memeriksa klip "+(i+1)+"/"+job.urls.length;
     job.progress=Math.round((i+1)/job.urls.length*15);
    }
    clearTimeout(timeout);
-   job.stage="Menggabungkan klip dengan FFmpeg";
+   job.stage="Menggabungkan video dan audio dengan FFmpeg";
    job.output=path.join(job.dir,"aryanzz-video.mp4");
-   await runFfmpeg(files,job.output,job.ratio,job);
+   await runFfmpeg(files,job.output,job.ratio,job,clips);
    const stat=await fsp.stat(job.output);
    if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES)throw Error("VIDEO_ASSEMBLY_OUTPUT_INVALID");
    job.size=stat.size;job.progress=100;job.status="ready";job.stage="MP4 siap";
@@ -174,16 +217,23 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    const urls=Array.isArray(data.urls)?data.urls:[];
    if(urls.length<2||urls.length>MAX_CLIPS||urls.some(x=>typeof x!=="string"))
     return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
-   if(!["9:16","16:9","1:1"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
+   if(!["9:16","16:9","1:1","4:3","3:4","3:2","2:3"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
    if(!trustedProxy){
     if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
      return respond(res,403,{ok:false,code:"STITCH_PROOF_REQUIRED",error:"Diperlukan otorisasi video satu kali dari akun ARYANZZ."});
     if(!await verifyProof({authorizationToken:data.authorizationToken,urls,ratio:data.ratio,duration:Number(data.duration)}))
      return respond(res,403,{ok:false,code:"STITCH_PROOF_DENIED",error:"Izin penggabungan video kedaluwarsa, salah, atau sudah digunakan."});
    }
+   const duration=Number(data.duration),clipDurations=Array.isArray(data.clipDurations)?data.clipDurations:[];
+   if(!Number.isInteger(duration)||duration<21||duration>120||clipDurations.length!==urls.length||
+    clipDurations.some(value=>!Number.isInteger(value)||value<1||value>20)||
+    clipDurations.reduce((sum,value)=>sum+value,0)!==duration)
+    return respond(res,400,{ok:false,error:"Durasi setiap segmen harus 1–20 detik dan totalnya harus sama dengan durasi video."});
+   if(urls.length!==Math.ceil(duration/20))
+    return respond(res,400,{ok:false,error:"Jumlah klip tidak sesuai dengan durasi yang diminta."});
    if(!(await Promise.all(urls.map(safeUrl))).every(Boolean))
     return respond(res,400,{ok:false,error:"Domain video keluaran AI belum diizinkan di server penyatuan."});
-   const id=randomUUID(),job={id,urls,ratio:data.ratio,expectedSeconds:Number(data.duration)||urls.length*20,
+   const id=randomUUID(),job={id,urls,ratio:data.ratio,clipDurations,expectedSeconds:duration,
     createdAt:now(),status:"processing",progress:0,stage:"Menyiapkan klip",size:null};
    jobs.set(id,job);active++;void launch(job);
    return respond(res,202,publicJob(job));
