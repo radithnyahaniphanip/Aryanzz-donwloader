@@ -540,3 +540,8 @@ html.ary-ai-preview-open,html.ary-ai-preview-open body{overflow:hidden!important
 #aiStudio .ary-ai-agent-status>summary{cursor:pointer;font-weight:700;color:#cbdaf0}
 #aiStudio .ary-ai-agent-status>ol{margin:7px 0 0;padding-left:20px}
 #aiStudio .ary-ai-agent-status li{margin:3px 0}
+
+#aiStudio .ary-ai-agent-history{display:inline-flex;align-items:center;margin-top:8px;padding:6px 9px;border:1px solid rgba(139,164,204,.3);border-radius:8px;background:rgba(35,52,79,.4);color:#d3e0f4;font-size:10px;font-weight:650}
+#aiStudio .ary-ai-agent-history:disabled{opacity:.6;cursor:wait}
+#aiStudio .ary-ai-agent-audit{margin-top:7px;padding:7px 9px;border-radius:8px;background:rgba(9,17,31,.35)}
+#aiStudio .ary-ai-agent-audit ol{margin:5px 0 0;padding-left:18px}
