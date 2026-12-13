@@ -64,5 +64,26 @@ try{
  assert.equal(status.usedBytes,8192);
  await store.deleteVideo("videos/job-1.mp4",8192);
  assert.equal(store.storageStatus(1024*1024).usedBytes,0);
+ const budgetObjects=new Map([["jobs/index.json",Buffer.from("[]")]]);
+ const budgetClient={async send(command){
+  const {Key,Prefix}=command.input;
+  if(command instanceof ListObjectsV2Command)return {Contents:[...budgetObjects].filter(([key])=>key.startsWith(Prefix)).map(([Key,Body])=>({Key,Size:Body.length})),IsTruncated:false};
+  if(command instanceof GetObjectCommand){const body=budgetObjects.get(Key);if(!body)throw Object.assign(Error("missing"),{name:"NoSuchKey",$metadata:{httpStatusCode:404}});return {Body:{transformToString:async()=>body.toString("utf8")},ContentLength:body.length};}
+  if(command instanceof PutObjectCommand){budgetObjects.set(Key,Buffer.from(command.input.Body));return {};}
+  if(command instanceof HeadObjectCommand)return {ContentLength:1};
+  if(command instanceof DeleteObjectCommand){budgetObjects.delete(Key);return {};}
+  throw Error("Unexpected budget-test command");
+ }};
+ const budgetStore=createMediaObjectStore({...env,S3_MAX_CLASS_A_REQUESTS:"3",S3_MAX_CLASS_B_REQUESTS:"2"},{client:budgetClient,commands});
+ await budgetStore.init();
+ assert.equal(budgetStore.storageStatus(1024).available,true);
+ await budgetStore.saveIndex([]);
+ assert.equal(budgetStore.storageStatus(1024).available,true);
+ await budgetStore.saveIndex([]);
+ assert.equal(budgetStore.storageStatus(1024).available,false,
+  "new paid video jobs must stop before the configured free-tier Class A request cap");
+ await budgetStore.headVideo("videos/already-existing.mp4");
+ assert.equal(budgetStore.storageStatus(1024).available,false,
+  "the Class B read cap must also block new paid video jobs before overage");
  console.log("PASS S3-compatible object storage: HTTPS-only endpoint, private job index, streaming MP4 upload/download, capacity accounting and expiry deletion.");
 }finally{await rm(dir,{recursive:true,force:true});}
