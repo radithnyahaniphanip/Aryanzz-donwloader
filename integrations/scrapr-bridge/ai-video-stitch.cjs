@@ -99,7 +99,7 @@ const RATIO_DIMENSIONS=Object.freeze({
 });
 function probeClip(file){
  return new Promise((resolve,reject)=>{
-  const child=spawn("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,duration","-of","json",file],{stdio:["ignore","pipe","pipe"]});
+  const child=spawn("ffprobe",["-v","error","-show_entries","format=duration:stream=codec_type,duration,width,height","-of","json",file],{stdio:["ignore","pipe","pipe"]});
   let output="",errors="";
   child.stdout.on("data",chunk=>{output=(output+chunk.toString()).slice(-64000);});
   child.stderr.on("data",chunk=>{errors=(errors+chunk.toString()).slice(-2000);});
@@ -293,4 +293,4 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
  };
  return {handle,publicJob,capacity,dispose,proofEnabled:!trustedProxy};
 }
-module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,buildFfmpegArgs,ffmpegProgressPercent};
+module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,probeClip,buildFfmpegArgs,ffmpegProgressPercent};
