@@ -19,6 +19,11 @@ assert.ok(html.includes("/ai-sfx-engine.js")&&html.indexOf("/ai-sfx-engine.js")<
 assert.ok(client.includes("window.ARYANZZSfxEngine")&&client.includes("0 Credits · SFX lokal")&&
  client.includes("SFX WAV berhasil dibuat di perangkat"),
  "SFX requests must use the local zero-credit WAV generator and show a downloadable result.");
+assert.ok(html.includes("/ai-vfx-engine.js")&&html.indexOf("/ai-vfx-engine.js")<html.indexOf("/ai-studio.js"),
+ "The local VFX engine must load before the Shiro composer.");
+assert.ok(client.includes("window.ARYANZZVfxEngine")&&client.includes("0 Credits · VFX lokal")&&
+ client.includes("Klip VFX berhasil dirender di perangkat"),
+ "VFX requests must use the local zero-credit video renderer and show a downloadable result.");
 
 assert.ok(api.includes('handleAIStudio(request,env)'));
 assert.ok(client.includes('credentials:"same-origin"'));
@@ -42,8 +47,8 @@ assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
  aiServer.includes('verifyCreativeArtifact("video",{url:video.href,probeOk:probe.ok,contentType:probe.contentType})'),
  "Image/audio/video outputs must pass artifact verification before success responses.");
 assert.ok(creativeEngine.includes('AI_VIDEO_STITCH_UNAVAILABLE')&&creativeEngine.includes('browser-local-sfx')&&
- creativeEngine.includes('AI_VFX_RENDERER_MISSING')&&creativeEngine.includes('AI_3D_RENDERER_NOT_INTEGRATED'),
- "The Creative Engine must expose implemented local SFX and honestly report remaining production dependencies.");
+ creativeEngine.includes('browser-local-vfx')&&creativeEngine.includes('AI_3D_RENDERER_NOT_INTEGRATED'),
+ "The Creative Engine must expose implemented local SFX/VFX and honestly report remaining production dependencies.");
 assert.ok(client.includes('post("creative/plan"')&&client.includes('creativeGuidance')&&
  client.includes('Rencana produksi saja — file media belum dibuat'),
  "The composer must preflight creative work and label plan-only results.");
