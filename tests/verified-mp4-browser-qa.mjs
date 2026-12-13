@@ -84,15 +84,14 @@ try{
     const result=page.locator("#downloadResult");
     await page.locator("#url").fill(photoPost);
     await page.locator("#analyze").tap();
-    await result.getByText("Ini unggahan foto, bukan video MP4. Foto belum bisa diunduh lewat ARYANZZ. Di TikTok, pilih Bagikan → Simpan foto jika tersedia.",{exact:true}).waitFor();
-    const frame=result.getByTitle("Pemutar resmi TikTok · TikTok Photo Mode");
-    assert.equal(await frame.getAttribute("src"),"https://www.tiktok.com/player/v1/1234567890123456788?controls=1");
+    await result.getByText("Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia untuk hasil ini.",{exact:true}).waitFor();
+    assert.equal(await result.locator("iframe").count(),0);
     assert.equal(await result.getByRole("link",{name:/Buka postingan di TikTok/}).getAttribute("href"),photoPost);
     assert.equal(await result.getByRole("button",{name:/Unduh|Buat video slideshow/i}).count(),0);
     assert.ok(seen.some(route=>route.startsWith("/api/image/extract?")));
     assert.equal(seen.some(route=>route.startsWith("/api/platform/info")),false,"Direct photo mode does not start a second metadata flow");
     assert.equal(scenario.probes,0);assert.equal(downloads.length,0);
-    console.log("PASS real /photo link entry: official preview with no verified photos/MP4, no transfer");continue;
+    console.log("PASS real /photo link entry: no iframe or transfer when original photos are unavailable");continue;
    }
    await page.locator("#downloadTitleMode").tap();
    await page.locator("#titleSearch").fill(title);
@@ -101,19 +100,19 @@ try{
    const result=page.locator("#downloadResult");
    const start=result.getByRole("button",{name:"⬇ Unduh MP4",exact:true});
    if(name==="preview"){
-    await result.getByText("Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.",{exact:true}).waitFor();
-    assert.equal(await result.locator("iframe").count(),1);
-    assert.equal(await result.getByRole("link",{name:/Buka video di TikTok/}).count(),1);
+    await result.getByText("Tautan TikTok dikenali, tetapi sumber belum mengirim file yang bisa diputar dan diunduh. Tidak ada MP4 untuk disimpan.",{exact:true}).waitFor();
+    assert.equal(await result.locator("iframe").count(),0);
+    assert.equal(await result.getByRole("link",{name:/Buka video di TikTok/}).count(),0);
     assert.equal(await start.count(),0);assert.equal(downloads.length,0);assert.equal(scenario.probes,0);
-    console.log("PASS official TikTok preview only, no MP4 action or transfer");continue;
+    console.log("PASS TikTok has no player or transfer when file is unavailable");continue;
    }
    if(name==="404"){
-    await result.getByText("File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.",{exact:true}).waitFor({timeout:12000});
-    assert.equal(await result.locator('iframe[src^="https://www.tiktok.com/player/v1/"]').count(),1);
+    await result.getByText("Tautan TikTok dikenali, tetapi sumber belum mengirim file yang bisa diputar dan diunduh. Tidak ada MP4 untuk disimpan.",{exact:true}).waitFor({timeout:12000});
+    assert.equal(await result.locator("iframe").count(),0);
     assert.equal(await result.locator("#aryQuality").count(),0,"Preflight failures must not offer a resolution");
     assert.equal(await start.count(),0);
     assert.equal(scenario.probes,3);assert.equal(scenario.started,0);assert.equal(downloads.length,0);
-    console.log("PASS triple controlled HTTP 404 at link inspection: official preview only, no download");continue;
+    console.log("PASS triple controlled HTTP 404 at link inspection: no player and no download");continue;
    }
    await page.locator("#aryQuality").selectOption("1080",{timeout:10000});
    if(name==="valid"){
