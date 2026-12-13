@@ -33,7 +33,7 @@ try{
   let invalid=false;try{await api.generate(" ");}catch{invalid=true;}
   return {outputs,invalid};
  });
- assert.equal(result.outputs.length,3);
+ assert.equal(result.outputs.length,4);
  for(const item of result.outputs){
   assert.ok(item.size>1024,"video must contain encoded media data");
   assert.ok(["webm","mp4"].includes(item.format));
