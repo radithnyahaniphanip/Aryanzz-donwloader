@@ -11,6 +11,8 @@ on:
       - 'src/ai-github-reader.js'
       - 'src/ai-studio.js'
       - 'public/ai-studio.js'
+      - 'public/ai-auto-artifacts.js'
+      - 'tests/shiro-message-exports-smoke.mjs'
       - 'public/ai-studio.css'
       - 'migrations/0018_shiro_agent_tasks.sql'
       - 'tests/ai-agent-core-smoke.mjs'
@@ -56,3 +58,5 @@ jobs:
         run: node tests/shiro-persistent-runner-smoke.mjs
       - name: Test authenticated public task lifecycle
         run: node tests/shiro-public-jobs-smoke.mjs
+      - name: Validate per-message document export
+        run: node tests/shiro-message-exports-smoke.mjs
