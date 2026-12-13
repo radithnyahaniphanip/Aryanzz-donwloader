@@ -26,6 +26,21 @@ assert.ok(extras.includes("balance>=?4"),"Credits are debited atomically without
 assert.ok(extras.includes("refund_"),"Failed AI requests must refund credits");
 assert.ok(extras.includes("gatewayId:\"default\""),"Internet search runs through Cloudflare AI Gateway");
 const aiServer=read("src/ai-studio.js");
+const creativeEngine=read("src/ai-creative-engine.js");
+assert.ok(aiServer.includes('import {creativeCapabilities,buildCreativePlan,verifyCreativeArtifact} from "./ai-creative-engine.js"'),
+ "AI Studio must use the shared Shiro Creative Engine.");
+assert.ok(aiServer.includes('path==="/api/ai/creative/plan"')&&aiServer.includes('path==="/api/ai/creative/capabilities"'),
+ "Creative planning and capability status must be exposed through authenticated AI routes.");
+assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
+ aiServer.includes('verifyCreativeArtifact("audio",{url:audio.href,probeOk:probe.ok,contentType:probe.contentType})')&&
+ aiServer.includes('verifyCreativeArtifact("video",{url:video.href,probeOk:probe.ok,contentType:probe.contentType})'),
+ "Image/audio/video outputs must pass artifact verification before success responses.");
+assert.ok(creativeEngine.includes('AI_VIDEO_STITCH_UNAVAILABLE')&&creativeEngine.includes('AI_SFX_GENERATOR_MISSING')&&
+ creativeEngine.includes('AI_VFX_RENDERER_MISSING')&&creativeEngine.includes('AI_3D_RENDERER_NOT_INTEGRATED'),
+ "The Creative Engine must report missing production dependencies honestly.");
+assert.ok(client.includes('post("creative/plan"')&&client.includes('creativeGuidance')&&
+ client.includes('Rencana produksi saja — file media belum dibuat'),
+ "The composer must preflight creative work and label plan-only results.");
 assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path==="/api/ai/profile"'),
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
