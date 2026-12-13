@@ -79,7 +79,9 @@ export async function handleAiVideoStitch(request,env,db,user){
    if(health.ready!==true||health.features?.aiVideoStitch!==true||
     health.features?.ffmpeg!==true||health.features?.ffprobe!==true)
     return fail("AI_STITCH_RUNTIME_UNAVAILABLE","Server FFmpeg belum siap. Belum ada klip yang dibuat atau Credits yang digunakan.",503);
-   return ok({ok:true,ready:true,limits:health.limits||null});
+   if(health.capacity?.queueAvailable===false)
+    return fail("AI_STITCH_BUSY","Antrean FFmpeg sedang penuh. Coba lagi nanti; belum ada klip yang dibuat atau Credits yang digunakan.",429);
+   return ok({ok:true,ready:true,capacity:health.capacity||null,limits:health.limits||null});
   }catch(error){
    return fail(error?.code||"AI_STITCH_UNAVAILABLE",
     "Pemeriksaan server FFmpeg gagal sebelum pembuatan klip: "+String(error?.message||"server tidak merespons").slice(0,160),
@@ -132,16 +134,16 @@ export async function handleAiVideoStitch(request,env,db,user){
     Number(error?.status)||502);
   }
   const jobId=String(created.jobId||"");
-  if(!UUID.test(jobId)||created.status!=="processing")
+  if(!UUID.test(jobId)||!["processing","queued"].includes(created.status))
    return fail("AI_STITCH_JOB_INVALID","Server belum membuat pekerjaan penyatuan yang valid.",502);
   const now=Date.now();
   try{
    await db.prepare("INSERT INTO ai_video_stitch_jobs(id,user_id,thread_id,created_at,expires_at) VALUES(?1,?2,?3,?4,?5)")
-    .bind(jobId,user.id,threadId,now,now+20*60*1000).run();
+    .bind(jobId,user.id,threadId,now,now+45*60*1000).run();
   }catch{
    return fail("AI_STITCH_JOB_SAVE_FAILED","Pekerjaan dibuat, tetapi pengaitan ke akun gagal. Klip asli tetap tersimpan.",503);
   }
-  return ok({ok:true,jobId,status:"processing",progress:Number(created.progress)||0,stage:String(created.stage||"Menyiapkan video")},202);
+  return ok({ok:true,jobId,status:created.status,progress:Number(created.progress)||0,queuePosition:Number(created.queuePosition)||null,stage:String(created.stage||"Menyiapkan video")},202);
  }
  if(request.method!=="GET")return fail("AI_STITCH_METHOD_INVALID","Metode penyatuan video tidak didukung.",405);
  const jobId=String(url.searchParams.get("job")||"");
@@ -179,7 +181,7 @@ export async function handleAiVideoStitch(request,env,db,user){
  }
  try{
   const data=await bridgeJson(upstream);
-  return ok({ok:true,jobId,status:data.status,progress:Number(data.progress)||0,stage:String(data.stage||"Menggabungkan video"),
+  return ok({ok:true,jobId,status:data.status,progress:Number(data.progress)||0,queuePosition:Number(data.queuePosition)||null,stage:String(data.stage||"Menggabungkan video"),
    fileReady:data.fileReady===true,size:Number(data.size)||null,error:data.error||null,expiresAt:data.expiresAt||Number(job.expires_at)});
  }catch(error){
   return fail("AI_STITCH_STATUS_FAILED",String(error?.message||"Status video belum bisa dibaca.").slice(0,220),Number(error?.status)||502);
