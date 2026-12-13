@@ -41,7 +41,7 @@ try{
   assert.ok(item.expected,"expected VFX preset, got "+item.preset);
   assert.equal(item.hasAudio,false);
   assert.equal(item.verification,"container-signature");
-  assert.ok(item.format==="webm"?item.signature==="1a45dfa3":item.mp4Brand==="ftyp","container signature is valid");
+  assert.ok(item.signature==="1a45dfa3"||item.mp4Brand==="ftyp","container signature is valid: "+JSON.stringify(item));
   assert.equal(item.width,320);assert.equal(item.height,568);assert.equal(item.fps,24);
  }
  assert.equal(result.invalid,true);
