@@ -26,7 +26,7 @@ No working Railway Node host = NO WORKING Scrapr extractor. The Worker reports a
 
 Internal Node backend (all except /health require Authorization: Bearer <SCRAPR_BRIDGE_TOKEN>):
 - GET /health (public readiness only)
-- POST /ai/video/stitch with `{ "urls": [...], "duration": 30, "ratio": "16:9", "clipDurations": [20, 10] }`; authenticated Worker-only, 2–6 verified HTTPS clip URLs, 1–20 seconds per segment, 21–120 seconds total. Poll GET /ai/video/stitch/:jobId and retrieve GET /ai/video/stitch/:jobId/file. The bridge probes each clip, preserves its audio or inserts a silent track if missing, and exports H.264/AAC MP4 in the requested aspect ratio.
+- POST /ai/video/stitch with `{ "urls": [...], "duration": 30, "ratio": "16:9", "clipDurations": [20, 10] }`; authenticated Worker-only, 2–8 verified HTTPS clip URLs, 1–15 seconds per segment, 16–120 seconds total. Poll GET /ai/video/stitch/:jobId and retrieve GET /ai/video/stitch/:jobId/file. The bridge probes each clip, preserves its audio or inserts a silent track if missing, and exports H.264/AAC MP4 in the requested aspect ratio.
 - GET /catalog (authenticated method catalogue)
 - POST /resolve with {"method":"tiktok.snaptik","input":"https://www.tiktok.com/@example/video/1234567890123456789","format":"mp4"}
 - GET /youtube/mp4/qualities?id=<11-character-video-id>
