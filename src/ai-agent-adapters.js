@@ -128,6 +128,7 @@ export async function runShiroReadOnlyAgent({
  const dataAnalysis=fileOutput.analysis||null;
  const webOutcome=lookup.reason==="WEB_UNAVAILABLE"?
   (website?"page_read_search_unavailable":"unavailable"):
+  readRequested&&!website&&!lookup.searched?"page_read_failed":
   website&&lookup.searched?"sources_and_page_read":
   website?"page_read":lookup.searched?"sources_found":"no_sources";
  const outcome=fileAnalysisRequested?
