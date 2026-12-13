@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext,Script} from "node:vm";
-const listeners=new Map(),timers=new Map();let timerId=0,consent=false,posts=[],frame;
+const listeners=new Map(),timers=new Map(),observers=[];let timerId=0,consent=false,posts=[],frame;
 class Element{
  constructor(tag){this.tagName=tag;this.children=[];this.attributes={};this.style={};this.isConnected=true;this.value="";this.textContent="";this.disabled=false;}
  append(...items){this.children.push(...items);}
@@ -11,7 +11,7 @@ class Element{
 }
 const document={body:new Element("body"),createElement(tag){const el=new Element(tag);if(tag==="iframe"){frame=el;el.contentWindow={postMessage(data){posts.push(data);}};}return el;}};
 const window={addEventListener(name,fn){listeners.set(name,fn);},removeEventListener(name,fn){if(listeners.get(name)===fn)listeners.delete(name);}};
-const context={window,document,crypto:{randomUUID:()=>"run-token"},confirm:()=>consent,MutationObserver:class{observe(){}disconnect(){}},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>timers.delete(id)};
+const context={window,document,crypto:{randomUUID:()=>"run-token"},confirm:()=>consent,MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this);}observe(){this.active=true;}disconnect(){this.active=false;}},setTimeout:(fn,ms)=>{timers.set(++timerId,{fn,ms});return timerId;},clearTimeout:id=>timers.delete(id)};
 const source=readFileSync("public/shiro-python-console.js","utf8");
 runInNewContext(source,context);
 const card=new Element("article");
@@ -41,6 +41,44 @@ assert.match(output.textContent,/Eksekusi selesai.\n4/);
 assert.equal(frame.isConnected,false);assert.equal(listeners.size,0);assert.equal(timers.size,0);
 start.onclick();stop.onclick();assert.match(output.textContent,/dihentikan/);assert.equal(listeners.size,0);
 start.onclick();[...timers.values()][0].fn();assert.match(output.textContent,/90 detik/);assert.equal(frame.isConnected,false);
+// No browser runtime or Python is evaluated in these lifecycle checks.
+function assertIdle(){
+ assert.equal(frame.isConnected,false);
+ assert.equal(listeners.size,0);
+ assert.equal(timers.size,0);
+ assert.equal(observers.some(item=>item.active),false);
+ assert.equal(editor.disabled,false);assert.equal(start.disabled,false);assert.equal(stop.disabled,true);
+}
+const otherCard=new Element("article");
+window.ShiroPythonConsole.open(otherCard,"print(1)");
+const otherPanel=otherCard.children[0];
+start.onclick();
+const firstFrame=frame;
+otherPanel.children[2].onclick();
+assert.equal(frame,firstFrame,"A second card cannot start a parallel run.");
+assert.match(otherPanel.children[4].textContent,/Hentikan eksekusi Python lain/);
+const postCount=posts.length;
+stop.onclick();firstFrame.onload();
+assert.equal(posts.length,postCount,"A cancelled frame cannot receive reviewed code after a late load.");
+assertIdle();
+
+start.onclick();frame.onload();
+listeners.get("message")({source:frame.contentWindow,origin:"null",data:{token:"run-token",kind:"ready"}});
+assert.equal([...timers.values()].some(timer=>timer.ms===90000),false);
+[...timers.values()].find(timer=>timer.ms===15000).fn();
+assert.match(output.textContent,/Batas eksekusi 15 detik/);
+assertIdle();
+
+start.onclick();frame.onload();
+listeners.get("message")({source:frame.contentWindow,origin:"null",data:{token:"run-token",kind:"done",output:"x".repeat(16000),truncated:true}});
+assert.match(output.textContent,/\[Output dibatasi\]$/);
+assert.ok(output.textContent.length<=18100);
+assertIdle();
+
+start.onclick();panel.remove();
+for(const observer of observers)if(observer.active)observer.fn();
+assert.match(output.textContent,/Eksekusi dihentikan/);
+assertIdle();
 assert.throws(()=>window.ShiroPythonConsole.open(new Element("article"),"x".repeat(20001)),/20.000/);
 const studio=readFileSync("public/ai-studio.js","utf8");
 assert.match(studio,/artifact\.ext==="py"\)action\("Jalankan Python"/);
