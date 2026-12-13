@@ -156,10 +156,17 @@ export function buildCreativePlan(prompt,env={},options={}){
 }
 
 function decodePrefix(base64,count=16){
- if(typeof base64!=="string"||base64.length<8||base64.length>12*1024*1024)throw Error("AI_CREATIVE_ARTIFACT_INVALID");
- const head=base64.slice(0,Math.ceil(count/3)*4);
- let binary;try{binary=atob(head);}catch{throw Error("AI_CREATIVE_ARTIFACT_INVALID");}
- return Uint8Array.from(binary,c=>c.charCodeAt(0));
+ if(typeof base64!=="string"||base64.length<8||base64.length>12*1024*1024||base64.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(base64))
+  throw Error("AI_CREATIVE_ARTIFACT_INVALID");
+ const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+ const bytes=[];let buffer=0,bits=0;
+ for(let i=0;i<base64.length&&bytes.length<count;i++){
+  const char=base64[i];if(char==="=")break;
+  const value=alphabet.indexOf(char);if(value<0)throw Error("AI_CREATIVE_ARTIFACT_INVALID");
+  buffer=(buffer<<6)|value;bits+=6;
+  if(bits>=8){bits-=8;bytes.push((buffer>>bits)&255);}
+ }
+ return Uint8Array.from(bytes);
 }
 export function verifyCreativeArtifact(kind,artifact={}){
  const fail=()=>{throw Object.assign(new Error("AI_CREATIVE_ARTIFACT_INVALID"),{code:"AI_CREATIVE_ARTIFACT_INVALID"});};
