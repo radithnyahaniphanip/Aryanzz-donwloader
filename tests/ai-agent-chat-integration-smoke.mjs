@@ -174,3 +174,30 @@ console.log("PASS public GitHub repository inspection uses a read-only tool and 
 
 
 
+
+
+// A supplied URL must not override an explicit request to stay offline.
+for(const [message,suppliedUrl] of [
+ ["Jangan pakai internet, jelaskan URL ini","https://example.com/article"],
+ ["Jangan buka link ini","https://github.com/octocat/Hello-World"],
+ ["Do not browse; explain the link text only","https://example.com/article"]
+]){
+ const offline=await runShiroReadOnlyAgent({
+  env,message,effort:{id:"medium"},suppliedUrl,
+  searchFn:async()=>assert.fail("Unexpected search"),
+  readFn:async()=>assert.fail("Unexpected page read"),
+  githubReadFn:async()=>assert.fail("Unexpected repository read")
+ });
+ assert.equal(offline.agent,null);
+ assert.equal(offline.website,null);
+}
+const offlineCSV=await runShiroReadOnlyAgent({
+ env,message:"Analisis statistik CSV ini tanpa internet",
+ effort:{id:"medium"},file:csvFile,fileAnalyzer:analysisCSVResult,
+ suppliedUrl:"https://example.com/article",
+ searchFn:async()=>assert.fail("Unexpected search"),
+ readFn:async()=>assert.fail("Unexpected page read")
+});
+assert.equal(offlineCSV.agent.kind,"csv_analysis");
+assert.equal(offlineCSV.dataAnalysis.ok,true);
+console.log("PASS explicit offline preference suppresses URL and GitHub reads while preserving local CSV processing");
