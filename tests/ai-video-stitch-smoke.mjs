@@ -68,7 +68,8 @@ try{
  assert.equal(jobs.get(threadId).expires_at-jobs.get(threadId).created_at,45*60*1000);
  assert.deepEqual(submitted.urls,[...messages.values()].map(x=>JSON.parse(x.content.slice(MARKER.length)).url));
  assert.equal(submitted.duration,30);
- assert.equal(submitted.prompt,body.prompt);
+ assert.equal(jobs.get(threadId).prompt,body.prompt);
+ assert.equal(jobs.get(threadId).duration,30);assert.equal(jobs.get(threadId).ratio,"16:9");
  assert.deepEqual(submitted.clipDurations,[20,10]);
  assert.equal(bridgeCalls,1);
 
