@@ -153,6 +153,7 @@ function createApp({library,token="",now=Date.now}){
       return send(res,ready?200:503,{ok:ready,ready,capacity:videoStitch.capacity(),
         persistentStorageReady:storage.persistent&&storage.available,
         storageAvailable:storage.available,storageFreeBytes:storage.freeBytes,
+        storageClassARemaining:storage.classARemaining??null,storageClassBRemaining:storage.classBRemaining??null,
         features:{aiVideoStitch:true,ffmpegStitchModule:true,ffmpeg:videoStitchRuntimeReady,ffprobe:videoStitchRuntimeReady},
         limits:{maxDurationSeconds:120,maxSegments:8,maxSegmentSeconds:15,maxConcurrentJobs:1,maxQueuedJobs:2,retentionSeconds:storage.retentionSeconds}});
     }
