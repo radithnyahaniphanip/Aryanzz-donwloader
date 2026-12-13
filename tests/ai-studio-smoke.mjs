@@ -37,6 +37,7 @@ assert.ok(extras.includes("balance>=?4"),"Credits are debited atomically without
 assert.ok(extras.includes("refund_"),"Failed AI requests must refund credits");
 assert.ok(extras.includes("gatewayId:\"default\""),"Internet search runs through Cloudflare AI Gateway");
 const aiServer=read("src/ai-studio.js");
+const aiClient=read("public/ai-studio.js");
 const stitchServer=read("src/ai-video-stitch.js");
 const creativeEngine=read("src/ai-creative-engine.js");
 assert.ok(aiServer.includes('import {creativeCapabilities,buildCreativePlan,verifyCreativeArtifact} from "./ai-creative-engine.js"'),
@@ -46,6 +47,8 @@ assert.ok(aiServer.includes('import {handleAiVideoStitch} from "./ai-video-stitc
  "Long MP4 stitching must use the authenticated Worker proxy and validate segment metadata.");
 assert.ok(aiServer.includes('duration,ratio}')&&aiServer.includes('mediaDetails'),
  "Each saved AI video segment must retain its actual duration and aspect ratio for safe stitching.");
+assert.ok(aiClient.includes("duration>120")&&aiClient.includes("Credits ditagih")&&aiClient.includes("segmentDurations"),
+ "Long-video requests above 120 seconds must be rejected before any provider segment or Credits are used.");
 assert.ok(aiServer.includes('path==="/api/ai/creative/plan"')&&aiServer.includes('path==="/api/ai/creative/capabilities"'),
  "Creative planning and capability status must be exposed through authenticated AI routes.");
 assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
