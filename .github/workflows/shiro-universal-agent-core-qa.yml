@@ -89,7 +89,7 @@ jobs:
         run: node tests/scrapr-video-stitch-smoke.mjs
       - name: Test bounded FIFO FFmpeg queue and backpressure
         run: node tests/scrapr-video-stitch-queue-smoke.mjs
-      - name: Test Railway volume job recovery after process restart
+      - name: Test local persistent-storage recovery after process restart
         run: node tests/scrapr-video-stitch-persistence-smoke.mjs
       - name: Test S3-compatible media object storage adapter
         run: node tests/media-object-store-smoke.mjs
