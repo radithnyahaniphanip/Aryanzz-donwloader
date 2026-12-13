@@ -130,7 +130,7 @@ function createApp({library,token="",now=Date.now}){
   return http.createServer(async(req,res)=>{
     const path=new URL(req.url||"/","http://internal").pathname;
     if(path==="/health"&&req.method==="GET")
-      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.6.0",
+      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.7.0",
         provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"cloudflare-one-time-proof"}});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
     if(path.startsWith("/creative/")){
