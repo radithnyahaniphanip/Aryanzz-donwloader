@@ -1202,6 +1202,7 @@ function socialMimeForExtension(ext,mode){
   const mime=map[ext]||"";
   return mime&&mime.startsWith(mode==="audio"?"audio/":"video/")?{mime,ext,mode}:null;
 }
+let missingMediaProxyUntil=0;
 async function socialMediaFile(request){
   const u=new URL(request.url),raw=u.searchParams.get("url")||"",source=u.searchParams.get("source")||"",mode=u.searchParams.get("mode")==="audio"?"audio":"video",requestedExt=String(u.searchParams.get("ext")||"mp4").toLowerCase(),filename=u.searchParams.get("filename")||"aryanzz-media",probeMode=String(u.searchParams.get("probe")||""),probe=probeMode==="1"||probeMode==="full",preview=u.searchParams.get("preview")==="1";
   const mediaUrl=safePublicMediaUrl(raw);
@@ -1220,11 +1221,21 @@ async function socialMediaFile(request){
     fallback.searchParams.set("url",mediaUrl.href);
     fallback.searchParams.set("filename",socialFileName(filename,requestedExt));
     const fallbackRanges=rangeToRequest&&probe&&probeMode!=="full"?[rangeToRequest,null]:[rangeToRequest];
-    for(const fallbackRange of fallbackRanges){
+    const mediaProxyPaused=Date.now()<missingMediaProxyUntil;
+    if(mediaProxyPaused){lastStatus=404;lastError="Deployment penyedia cadangan belum tersedia."; }
+    for(const fallbackRange of (mediaProxyPaused?[]:fallbackRanges)){
       const fallbackHeaders={accept:"*/*","user-agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"};
       if(fallbackRange)fallbackHeaders.range=fallbackRange;
       try{
         const response=await fetchSocialHeaders(fallback.href,{headers:fallbackHeaders,cache:"no-store"},probeMode==="1"?4000:7500);
+        // A missing deployment won't recover by requesting the same endpoint
+        // again without Range. Generic 404s keep the existing retry behavior.
+        if(response.status===404&&String(response.headers.get("x-vercel-error")||"").trim().toUpperCase()==="DEPLOYMENT_NOT_FOUND"){
+          missingMediaProxyUntil=Date.now()+60000;
+          lastStatus=404;lastError="Deployment penyedia cadangan belum tersedia.";
+          await response.body?.cancel().catch(()=>{});
+          break;
+        }
         const contentType=String(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
         const validPartial=response.status!==206||!!String(response.headers.get("content-range")||"").match(/^bytes\s+\d+-\d+\/\d+$/i);
         if([200,206].includes(response.status)&&response.body&&!/^(text\/|application\/(?:json|xml|x-mpegurl))/i.test(contentType)&&validPartial&&(response.status!==206||fallbackRange)){

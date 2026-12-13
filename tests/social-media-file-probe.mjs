@@ -83,6 +83,33 @@ try{
   assert.equal(boundedProfiles.length,2,"fast preflight must not wait for the low-value third CDN header profile");
   assert.deepEqual(boundedFallbackRanges,["bytes=0-65535",null],"the public media fallback must try a byte range and then a full response");
 
+
+  let missingHostRequests=0,directRequests=0;
+  const deploymentMissing=async input=>{
+    const candidate=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
+    if(candidate.hostname==="cdn.example"){
+      directRequests++;
+      return new Response("missing asset",{status:404});
+    }
+    if(candidate.hostname==="btch-downloader-api-green.vercel.app"){
+      missingHostRequests++;
+      return new Response("Deployment not found",{status:404,headers:{"x-vercel-error":"DEPLOYMENT_NOT_FOUND"}});
+    }
+    throw new Error("Unexpected missing proxy request");
+  };
+  const deadProxy=await run("1",deploymentMissing);
+  assert.equal(deadProxy.response.status,502);
+  assert.match(deadProxy.data?.diagnostics?.detail??"",/Deployment penyedia cadangan belum tersedia/);
+  assert.equal(missingHostRequests,1,"Confirmed missing deployment must not get the full-GET retry");
+  const directFirst=directRequests;
+  const stillUnavailable=await run("1",deploymentMissing);
+  assert.equal(stillUnavailable.response.status,502);
+  assert.equal(missingHostRequests,1,"Recheck after expiry, not on every repeated click");
+  assert.ok(directRequests>directFirst,"Healthy direct source remains eligible while fallback is paused");
+  const directWhilePaused=await run("full",async ()=>mp4Response());
+  assert.equal(directWhilePaused.data?.valid,true);
+  console.log("PASS confirmed missing deployment stops repeats without weakening direct verification.");
+
   const stalled=await run("1",async()=>{
     return new Response(new ReadableStream({start(){}}),{status:200,headers:{"content-type":"video/mp4"}});
   });
