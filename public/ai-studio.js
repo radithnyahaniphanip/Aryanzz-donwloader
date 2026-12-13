@@ -835,6 +835,7 @@ function addAgentStatus(card,agent){
   no_sources:"Tidak ada sumber publik ditemukan",
   csv_analyzed:"CSV dianalisis",
   csv_and_research:"CSV dianalisis dan riset publik dijalankan",
+  csv_and_repository:"CSV dianalisis dan repository GitHub diperiksa",
   csv_invalid:"Format CSV perlu diperiksa"
  };
  const details=document.createElement("details");details.className="ary-ai-agent-status";
