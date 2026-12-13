@@ -3,6 +3,7 @@
  * thread may be submitted. The browser never supplies arbitrary source URLs. */
 const MARKER="ARYANZZ_MEDIA_V1:";
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;
+const STITCH_TTL_MS=7*24*60*60*1000;
 const fail=(code,error,status=400)=>new Response(JSON.stringify({ok:false,code,error}),{
  status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}
 });
@@ -75,10 +76,14 @@ export async function handleAiVideoStitch(request,env,db,user){
  if(request.method==="GET"&&url.searchParams.get("health")==="1"){
   try{
    const response=await bridgeFetch(env,"/ai/video/stitch/health",{timeoutMs:30000});
-   const health=await bridgeJson(response);
-   if(health.ready!==true||health.features?.aiVideoStitch!==true||
+   const health=await response.json().catch(()=>null);
+   if(!health||typeof health!=="object")
+    return fail("AI_STITCH_RUNTIME_UNAVAILABLE","Server FFmpeg belum mengirim status yang valid.",503);
+   if(env.AI_STITCH_REQUIRE_PERSISTENT_STORAGE==="true"&&health.persistentStorageReady!==true)
+    return fail("AI_STITCH_PERSISTENT_STORAGE_REQUIRED","Penyimpanan video permanen Railway belum siap. Belum ada klip yang dibuat atau Credits yang digunakan.",503);
+   if(!response.ok||health.ready!==true||health.features?.aiVideoStitch!==true||
     health.features?.ffmpeg!==true||health.features?.ffprobe!==true)
-    return fail("AI_STITCH_RUNTIME_UNAVAILABLE","Server FFmpeg belum siap. Belum ada klip yang dibuat atau Credits yang digunakan.",503);
+    return fail("AI_STITCH_RUNTIME_UNAVAILABLE","Server FFmpeg atau kapasitas penyimpanan belum siap. Belum ada klip yang dibuat atau Credits yang digunakan.",503);
    if(health.capacity?.queueAvailable===false)
     return fail("AI_STITCH_BUSY","Antrean FFmpeg sedang penuh. Coba lagi nanti; belum ada klip yang dibuat atau Credits yang digunakan.",429);
    return ok({ok:true,ready:true,capacity:health.capacity||null,limits:health.limits||null});
@@ -140,7 +145,7 @@ export async function handleAiVideoStitch(request,env,db,user){
   const now=Date.now();
   try{
    await db.prepare("INSERT INTO ai_video_stitch_jobs(id,user_id,thread_id,prompt,duration,ratio,created_at,expires_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
-    .bind(jobId,user.id,threadId,prompt,duration,ratio,now,now+45*60*1000).run();
+    .bind(jobId,user.id,threadId,prompt,duration,ratio,now,now+STITCH_TTL_MS).run();
   }catch{
    return fail("AI_STITCH_JOB_SAVE_FAILED","Pekerjaan dibuat, tetapi pengaitan ke akun gagal. Klip asli tetap tersimpan.",503);
   }
@@ -187,7 +192,7 @@ export async function handleAiVideoStitch(request,env,db,user){
    try{
     const mediaUrl=new URL("/api/ai/video/stitch?job="+encodeURIComponent(jobId)+"&file=1&inline=1",request.url).href;
     const marker=MARKER+JSON.stringify({kind:"video",url:mediaUrl,prompt:String(job.prompt||"").slice(0,1200),
-     createdAt:Date.now(),permanent:false,duration:Number(job.duration),ratio:String(job.ratio),
+     createdAt:Date.now(),permanent:false,retentionDays:7,duration:Number(job.duration),ratio:String(job.ratio),
      expiresAt:Number(job.expires_at),stitched:true});
     const savedAt=Date.now();
     await db.batch([
