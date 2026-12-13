@@ -53,6 +53,8 @@ const githubReader=read("src/ai-github-reader.js");
 assert.ok(githubReader.includes('https://api.github.com')&&githubReader.includes('redirect:"error"')&&
  githubReader.includes('GITHUB_NOT_PUBLIC'),
  "GitHub inspection must be restricted to public repositories and safe API reads.");
+assert.ok(aiServer.includes("offlineRequested=explicitNoWeb(text)")&&aiServer.includes("const toolUse=!offlineRequested"),"Explicit offline requests disable direct URL reads and provider tools.");
+assert.ok(client.includes("addThreadAgentHistory(threadId,requestedView)")&&client.includes('api("agent/tasks?threadId="+encodeURIComponent(id))'),"Reopened threads must expose their own persisted agent task history.");
 assert.ok(aiServer.includes("githubReadFn:readPublicGitHubRepository"),
  "The chat server must route GitHub links through the dedicated read-only adapter.");
 assert.ok(client.includes("addAgentStatus(response,data.agent)")&&client.includes('api("agent/task?id="+encodeURIComponent(agent.id))'),
