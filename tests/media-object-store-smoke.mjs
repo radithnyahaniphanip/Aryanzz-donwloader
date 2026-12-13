@@ -21,7 +21,7 @@ const fakeClient={async send(command){
  if(command instanceof GetObjectCommand){
   const body=objects.get(Key);
   if(!body)throw Object.assign(Error("missing"),{name:"NoSuchKey",$metadata:{httpStatusCode:404}});
-  return {Body:{transformToString:async()=>body.toString("utf8")},ContentLength:body.length};
+  return {Body:Key==="jobs/index.json"?{transformToString:async()=>body.toString("utf8")}:Readable.from([body]),ContentLength:body.length};
  }
  if(command instanceof PutObjectCommand){
   const chunks=[];
