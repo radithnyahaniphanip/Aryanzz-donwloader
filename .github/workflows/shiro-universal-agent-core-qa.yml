@@ -9,6 +9,7 @@ on:
       - 'tests/ai-video-stitch-smoke.mjs'
       - 'integrations/scrapr-bridge/ai-video-stitch.cjs'
       - 'tests/scrapr-video-stitch-smoke.mjs'
+      - 'tests/scrapr-video-stitch-queue-smoke.mjs'
       - 'tests/ai-creative-engine-smoke.mjs'
       - 'src/shiro-persistent-runner.js'
       - 'src/shiro-job-workflows.js'
@@ -51,6 +52,7 @@ jobs:
           node --check src/ai-creative-engine.js
           node --check src/ai-video-stitch.js
           node --check integrations/scrapr-bridge/ai-video-stitch.cjs
+          node --check tests/scrapr-video-stitch-queue-smoke.mjs
           node --check src/shiro-persistent-runner.js
           node --check src/shiro-job-workflows.js
           node --check src/shiro-public-jobs.js
@@ -64,6 +66,8 @@ jobs:
         run: node tests/ai-video-stitch-smoke.mjs
       - name: Test FFmpeg audio and aspect-ratio assembly plan
         run: node tests/scrapr-video-stitch-smoke.mjs
+      - name: Test bounded FIFO FFmpeg queue and backpressure
+        run: node tests/scrapr-video-stitch-queue-smoke.mjs
       - name: Run agent core security and execution tests
         run: node tests/ai-agent-core-smoke.mjs
       - name: Run chat research adapter integration tests
