@@ -1,5 +1,42 @@
 const MAX=96*1024*1024, KINDS={mp4:"video/mp4",mp3:"audio/mpeg",flac:"audio/flac",jpg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif",webm:"video/webm",m4a:"audio/mp4",wav:"audio/wav",ogg:"audio/ogg"};
 const limited=(signal,ms)=>AbortSignal.any([signal,AbortSignal.timeout(ms)].filter(Boolean));
+// Bound every wait, including a stalled stream or a fetch adapter ignoring abort.
+export function boundedWait(work,signal,ms,message){
+  if(signal?.aborted)return Promise.reject(signal.reason);
+  return new Promise((resolve,reject)=>{
+    const abort=()=>finish(false,signal.reason||new DOMException("Dibatalkan.","AbortError"));
+    let settled=false,timer;
+    function finish(ok,value){if(settled)return;settled=true;clearTimeout(timer);signal?.removeEventListener("abort",abort);(ok?resolve:reject)(value);}
+    timer=setTimeout(()=>finish(false,new DOMException(message,"TimeoutError")),ms);
+    signal?.addEventListener("abort",abort,{once:true});
+    Promise.resolve().then(work).then(v=>finish(true,v),e=>finish(false,e));
+  });
+}
+function discardBody(response){try{void response?.body?.cancel().catch(()=>{});}catch{}}
+function closeReader(reader,done){try{if(!done)void reader.cancel().catch(()=>{});reader.releaseLock();}catch{}}
+export function checkedLength(raw,known=0){
+  const parsed=raw===null?0:(/^[1-9]\d*$/.test(raw)?Number(raw):NaN);
+  if(!Number.isSafeInteger(parsed)||parsed<0||!Number.isSafeInteger(known)||known<0)throw new Error("Ukuran file tidak valid.");
+  if(parsed>MAX||known>MAX)throw new Error("File melebihi batas 96 MB di pratinjau.");
+  if(known&&parsed&&known!==parsed)throw new Error("Ukuran berubah sejak pemeriksaan awal.");
+  if(!(parsed||known))throw new Error("Ukuran utuh file belum dapat dipastikan.");
+  return parsed||known;
+}
+export async function fetchDownloadHeaders(target,{signal,fetcher=fetch,credentials="same-origin",budgetMs=20000}={}){
+  const deadline=Date.now()+budgetMs;
+  for(let attempt=0;attempt<2;attempt++){
+    signal?.throwIfAborted();
+    const left=deadline-Date.now();
+    if(left<=0)throw new DOMException("Sumber tidak merespons.","TimeoutError");
+    const controller=new AbortController(),combined=AbortSignal.any([controller.signal,...(signal?[signal]:[])]);
+    let res;
+    try{res=await boundedWait(()=>fetcher(target,{signal:combined,cache:"no-store",redirect:"error",credentials}),combined,left,"Sumber tidak merespons dalam batas waktu.");}
+    catch(error){controller.abort();throw error;}
+    // Only retry explicit transient GET responses, not 429, auth, or a timed-out request.
+    if(attempt===0&&[502,503,504].includes(res.status)&&!res.headers.has("retry-after")&&deadline-Date.now()>1000){discardBody(res);controller.abort();continue;}
+    return res;
+  }
+}
 export function publicLink(value){
   try{const u=new URL(String(value).trim());if(u.protocol!=="https:"||u.username||u.password||u.port||/(?:^|\.)(?:localhost|local)$/.test(u.hostname)||!u.hostname.includes(".")||/^(?:\d+[.]){3}\d+$/.test(u.hostname))return null;u.hash="";return u.href;}catch{return null}
 }
@@ -40,11 +77,11 @@ export function signature(data,ext){
   if(ext==="webm")return data[0]===26&&data[1]===69&&data[2]===223&&data[3]===163;
   return false;
 }
-async function prefix(response,ext){
+async function prefix(response,ext,signal){
   const reader=response.body?.getReader();if(!reader)return false;
   const p=new Uint8Array(12);let n=0;
-  try{while(n<p.length){const {done,value}=await reader.read();if(done)break;const x=value.subarray(0,p.length-n);p.set(x,n);n+=x.length;}return signature(p.subarray(0,n),ext);}
-  finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  try{while(n<p.length){const {done,value}=await boundedWait(()=>reader.read(),signal,5000,"Pemeriksaan file tidak menerima data.");if(done)break;const x=value.subarray(0,p.length-n);p.set(x,n);n+=x.length;}return signature(p.subarray(0,n),ext);}
+  finally{closeReader(reader,false);}
 }
 function candidate(ext,url,data={}){
   const height=Number(data.height)||0, bytes=Number(data.bytes)||0;
@@ -131,7 +168,7 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
     const target=open||new URL(image?"/api/image/file":"/api/direct-file",origin);
     if(!open){target.searchParams.set("url",href);target.searchParams.set("filename","aryanzz."+direct);}
     const res=await fetcher(target,{...checked(signal,12000),credentials:open?"omit":"same-origin",headers:image?{}:{Range:"bytes=0-63"}});
-    if(!res.ok||!mimeFor(res.headers.get("content-type"),direct)||!await prefix(res,direct)){
+    if(!res.ok||!mimeFor(res.headers.get("content-type"),direct)||!await prefix(res,direct,signal)){
       await res.body?.cancel().catch(()=>{});
       return {title:"File tidak dapat diperiksa",source:href,options:[],note:"Sumber tidak mengirim file "+direct.toUpperCase()+" yang valid."};
     }
@@ -177,7 +214,7 @@ export async function inspectMedia(input,{signal,origin=location.origin,fetcher=
           if(!proof.ok||!size||size>MAX||!mimeFor(proof.headers.get("content-type"),picture.ext)){
             await proof.body?.cancel().catch(()=>{});continue;
           }
-          if(await prefix(proof,picture.ext))good.push({i,picture:{...picture,bytes:size}});
+          if(await prefix(proof,picture.ext,photoCheck))good.push({i,picture:{...picture,bytes:size}});
         }catch{}
       }return good;
     }));
@@ -272,28 +309,18 @@ export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{}
   target||=open;
   if(!target||KINDS[choice.ext]!==choice.mime)throw new Error("Pilihan file tidak sah.");
   target.searchParams.delete("probe");target.searchParams.delete("preview");
-  const headerWait=new AbortController();
-  const headerTimer=setTimeout(()=>headerWait.abort(new DOMException("Sumber tidak merespons dalam 20 detik.","TimeoutError")),20000);
-  const transfer=AbortSignal.any([limited(signal,600000),headerWait.signal]);
-  let res;
-  try{res=await fetcher(target,{signal:transfer,cache:"no-store",redirect:"error",credentials:open?"omit":"same-origin"});}
-  finally{clearTimeout(headerTimer);}
-  if(res.status!==200||!res.body||res.headers.has("content-range"))throw new Error("Sumber tidak mengirim file utuh (HTTP "+res.status+").");
-  const mime=(res.headers.get("content-type")||"").split(";")[0].trim();
-  if(!mimeFor(mime,choice.ext))throw new Error("Sumber mengirim jenis file yang berbeda.");
-  const total=Number(res.headers.get("content-length"))||0;
-  if(total>MAX||choice.bytes>MAX)throw new Error("File melebihi batas 96 MB di pratinjau.");
-  if(choice.bytes&&total&&choice.bytes!==total)throw new Error("Ukuran berubah sejak pemeriksaan awal.");
-  const expected=total||choice.bytes;
-  // Reject unknown lengths; this mode promises to detect incomplete transfers.
-  if(!expected)throw new Error("Ukuran utuh file belum dapat dipastikan.");
+  const transfer=limited(signal,600000);
+  const res=await fetchDownloadHeaders(target,{signal:transfer,fetcher,credentials:open?"omit":"same-origin"});
+  let expected;
+  try{
+    if(res.status!==200||!res.body||res.headers.has("content-range"))throw new Error("Sumber tidak mengirim file utuh (HTTP "+res.status+").");
+    if(!mimeFor(res.headers.get("content-type"),choice.ext))throw new Error("Sumber mengirim jenis file yang berbeda.");
+    expected=checkedLength(res.headers.get("content-length"),choice.bytes??0);
+  }catch(error){discardBody(res);throw error;}
   const reader=res.body.getReader();const data=new Uint8Array(expected);let n=0,done=false,head=false;
   try{
     for(;;){
-      let timer;
-      let part;
-      try{part=await Promise.race([reader.read(),new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error("Tidak ada data baru selama 12 detik. Unduhan dihentikan; tidak ada file yang disimpan.")),12000);})]);}
-      finally{clearTimeout(timer);}
+      const part=await boundedWait(()=>reader.read(),transfer,12000,"Tidak ada data baru selama 12 detik. Unduhan dihentikan; tidak ada file yang disimpan.");
       if(part.done){done=true;break;}
       signal?.throwIfAborted();
       if(n+part.value.length>expected)throw new Error("Jumlah data melebihi ukuran yang dijanjikan.");
@@ -301,7 +328,7 @@ export async function receiveFile(choice,{signal,fetcher=fetch,onProgress=()=>{}
       if(n>=12&&!head){if(!signature(data.subarray(0,12),choice.ext))throw new Error("Isi file tidak cocok.");head=true;}
       onProgress(n,expected);
     }
-  }finally{if(!done)await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }finally{closeReader(reader,done);}
   if(n!==expected||!signature(data,choice.ext))throw new Error("File terpotong atau isinya tidak valid. Tidak disimpan.");
   onVerify();
   if(choice.ext==="mp4"&&choice.requiresAudio===true){
