@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/ai-agent-core.js'
       - 'src/ai-creative-engine.js'
+      - 'src/ai-video-stitch.js'
+      - 'tests/ai-video-stitch-smoke.mjs'
       - 'tests/ai-creative-engine-smoke.mjs'
       - 'src/shiro-persistent-runner.js'
       - 'src/shiro-job-workflows.js'
@@ -45,6 +47,7 @@ jobs:
         run: |
           node --check src/ai-agent-core.js
           node --check src/ai-creative-engine.js
+          node --check src/ai-video-stitch.js
           node --check src/shiro-persistent-runner.js
           node --check src/shiro-job-workflows.js
           node --check src/shiro-public-jobs.js
@@ -54,6 +57,8 @@ jobs:
           node --check public/ai-studio.js
       - name: Run Shiro Creative Engine routing and artifact tests
         run: node tests/ai-creative-engine-smoke.mjs
+      - name: Test account-scoped FFmpeg long-video stitching proxy
+        run: node tests/ai-video-stitch-smoke.mjs
       - name: Run agent core security and execution tests
         run: node tests/ai-agent-core-smoke.mjs
       - name: Run chat research adapter integration tests
