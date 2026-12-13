@@ -1,6 +1,6 @@
 # Shiro Universal Agent — GitHub-first implementation plan
 
-Status: Phase 1 safe execution foundation plus read-only public research, deterministic CSV analysis and public GitHub repository inspection connected to Shiro chat. Private repository access, repository writes, browser control, resumable agent jobs and autonomous background work are not connected to the live Shiro website.
+Status: this draft branch wires read-only public research, deterministic CSV analysis and public GitHub repository inspection into its AI Studio chat. Its portable SQLite runner is verified in tests and is not deployed. The standalone Shiro service has separate, fixed background diagnostics; it does not run this branch's agent plans, private repository work or browser sessions.
 
 ## Audit findings from the current repository
 
@@ -47,7 +47,36 @@ Implemented in this branch:
 - Completed research task/step metadata is persisted in D1 and exposed through account-owned list/detail routes. Raw page content and tool outputs are not copied into the task ledger.
 - tests/ai-agent-core-smoke.mjs and tests/ai-agent-chat-integration-smoke.mjs cover the security, execution and chat-adapter contract.
 
-The first adapter is now connected to the existing Shiro chat route for public search intent and pasted public URLs. It is read-only and server-owned. Completed execution metadata is stored as task history, but no resumable background task runner exists yet. No repository-write, shell, browser-control, external side-effect, or always-on adapter is registered. The integration does not grant new account permissions or bypass chat credit, membership, moderation, or provider checks.
+The first adapter is connected to AI Studio public search and public page reads on this branch. It is synchronous, read-only and server-owned. Completed execution metadata is stored as task history, not as a background queue. The portable runner is separate: it can checkpoint an independent read step and recover an expired lease, but is not connected to chat, a network service or a timer. Neither path grants new account permissions or bypasses chat credit, membership, moderation or provider checks.
+
+## Background diagnostics: staging integration contract
+
+### Service boundary
+
+- This repository's `wrangler.toml` deploys the **Aryanzz Downloader** Worker. Its `0018_shiro_agent_tasks.sql` migration records AI Studio chat history; do not apply it to the standalone Shiro database or use it as a production queue.
+- The **standalone Shiro** Worker already has a separate persistent queue for fixed, read-only GitHub and Cloudflare diagnostics. Live smoke verified that `GET /api/status` advertises background tasks, `POST /api/tasks` accepts the fixed `cloudflare` check with HTTP 202, and a later `GET /api/tasks/<id>` on a separate connection returns `succeeded` using the same signed guest session. This verifies one completed diagnostic, not the scheduled trigger in isolation.
+- Standalone configuration has a five-minute scheduled sweep capped at four jobs per batch. A schedule does not establish a completion-time guarantee. The portable Node 22+ SQLite runner is a test/reference implementation; do not import `node:sqlite` into the Worker.
+- These are different runtimes. Preserve the standalone Worker as the only owner of its background queue. No new service, provider, secret, database migration or billing scope is required for the staging checks below.
+
+### Allowed surface
+
+Use an explicit user-started task with the existing server-selected kind, `github` or `cloudflare`, and a derived account/session owner. Both kinds must resolve to a fixed public diagnostic and fixed destination chosen by the server. A requester cannot provide a target URL, repository, credentials, steps, executable text, or a registry. Reject unknown kinds and unsupported payloads before enqueueing. Do not attach conversational history, files, model-authored plans, shell, browser, remote execution, account mutations, vulnerability testing, or outbound notifications to this surface.
+
+Retain only the minimum task metadata needed to report queued/running/terminal status and a compact safe result. Derive ownership from the verified request context, not a supplied owner field. Do not include cookies, session proofs, credentials, raw provider bodies, or other owners' task metadata in results or logs. Preserve the existing signed-guest compatibility for diagnostics without granting authenticated repository privileges.
+
+### Staging acceptance checks (mock dependencies, staging storage only)
+
+| Case | Procedure | Evidence required |
+| --- | --- | --- |
+| Actual background progress | Enqueue a fixed diagnostic; close the requesting connection; advance a controlled scheduler tick without polling. | Reopen with the same session, query task, and observe a successful terminal result plus one stub invocation. |
+| Owner isolation | Enqueue as session A; attempt detail/read and any supported cancel operation as independent session B. | B receives no status, result, owner data, or ability to change the job; A can still open it. |
+| Fixed execution | Submit an unsupported kind and try URL/tool/step fields with a supported kind. Use recording stubs for provider calls. | Invalid requests cannot write queue rows or trigger a provider; valid kinds use only their fixed destinations and public diagnostics. |
+| Batch bounds | Queue five eligible fixtures and fire one staged sweep; that sweep gets no more than four jobs. | At least one fixture stays queued for the next sweep; a claimed task cannot begin arbitrary follow-up work. |
+| Overlap and restart | Trigger overlapping sweeps, then simulate a worker stopping after a claim. Advance the staging clock past its lease and sweep again. | A current lease prevents competing claims; only a fresh lease can commit; stale claims cannot overwrite another worker's result. A read may be repeated after a lost lease, but a terminal result is recorded only once. |
+| Terminal states | Exercise a retryable stub error, retry exhaustion, timeout, and the supported cancellation path. | Work does not loop forever. Terminal tasks cannot restart invisibly, and a cancelled task cannot be marked succeeded by a stale claim. |
+| No regression | Verify the existing chat/credit indicators and current settings while the staging test runs. | No changes to token quotas, public settings, login, production jobs, or production services. |
+
+A live smoke test does not waive staging. Do not turn a missing acceptance case into a production experiment. For any later implementation, record the standalone source revision and staging run, then obtain separate rollout approval. If the standalone source cannot be tied to a checked-in revision, stop at the contract rather than shipping this repository's Worker to the standalone site.
 
 ## Phase 2 — GitHub App connection
 
