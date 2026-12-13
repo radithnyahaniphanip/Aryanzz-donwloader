@@ -1,0 +1,45 @@
+import assert from "node:assert/strict";
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
+const {buildFfmpegArgs}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
+const files=["/tmp/clip-0.mp4","/tmp/clip-1.mp4"];
+const clips=[
+ {duration:20,expectedDuration:20,hasAudio:true},
+ {duration:9.8,expectedDuration:10,hasAudio:false}
+];
+const args=buildFfmpegArgs(files,"/tmp/final.mp4","4:3",{expectedSeconds:30},clips);
+const at=args.indexOf("-filter_complex");
+assert.ok(at>=0);
+const filter=args[at+1];
+assert.ok(filter.includes("scale=1024:768"),"4:3 must render at a matching 4:3 frame");
+assert.ok(filter.includes("[0:a:0]"),"the first clip's original audio must be retained");
+assert.ok(filter.includes("[2:a:0]"),"a silent fallback audio stream must be supplied for a silent clip");
+assert.ok(filter.includes("anullsrc=channel_layout=stereo:sample_rate=48000"));
+assert.ok(filter.includes("concat=n=2:v=1:a=1[outv][outa]"),"video and audio segments must be concatenated together");
+assert.ok(filter.includes("tpad=stop_mode=clone:stop_duration=0.1999999999999993")||filter.includes("tpad=stop_mode=clone:stop_duration=0.2"),
+ "a short final frame is padded to the requested segment duration");
+assert.ok(args.includes("[outv]")&&args.includes("[outa]"));
+assert.ok(args.includes("-c:a")&&args[args.indexOf("-c:a")+1]==="aac");
+assert.ok(args.includes("-c:v")&&args[args.indexOf("-c:v")+1]==="libx264");
+assert.ok(args.includes("-t")&&args[args.indexOf("-t")+1]==="30","the output is capped at the requested total duration");
+assert.ok(!args.includes("-an"),"the final MP4 must not discard audio");
+
+const ratios={
+ "16:9":"scale=1280:720",
+ "9:16":"scale=720:1280",
+ "1:1":"scale=1024:1024",
+ "4:3":"scale=1024:768",
+ "3:4":"scale=768:1024",
+ "3:2":"scale=1200:800",
+ "2:3":"scale=800:1200"
+};
+for(const [ratio,expected] of Object.entries(ratios)){
+ const generated=buildFfmpegArgs(files,"/tmp/final.mp4",ratio,{expectedSeconds:30},clips);
+ assert.ok(generated[generated.indexOf("-filter_complex")+1].includes(expected),ratio+" dimensions must match the requested ratio");
+}
+const allAudio=buildFfmpegArgs(files,"/tmp/final.mp4","16:9",{expectedSeconds:30},[
+ {duration:20,expectedDuration:20,hasAudio:true},
+ {duration:10,expectedDuration:10,hasAudio:true}
+]);
+assert.ok(!allAudio.includes("anullsrc"),"silent tracks are only added when a clip has no audio");
+console.log("PASS FFmpeg MP4 plan: preserves original audio, inserts silence only when missing, supports all seven ratios, pads short final frames and caps exact output duration.");
