@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'src/ai-agent-core.js'
+      - 'src/shiro-persistent-runner.js'
       - 'src/ai-agent-adapters.js'
       - 'src/ai-github-reader.js'
       - 'src/ai-studio.js'
@@ -11,6 +12,7 @@ on:
       - 'public/ai-studio.css'
       - 'migrations/0018_shiro_agent_tasks.sql'
       - 'tests/ai-agent-core-smoke.mjs'
+      - 'tests/shiro-persistent-runner-smoke.mjs'
       - 'tests/ai-agent-chat-integration-smoke.mjs'
       - 'tests/ai-github-reader-smoke.mjs'
       - 'tests/ai-studio-smoke.mjs'
@@ -44,3 +46,5 @@ jobs:
         run: node tests/ai-github-reader-smoke.mjs
       - name: Run existing AI Studio regression suite
         run: node tests/ai-studio-smoke.mjs
+      - name: Run portable persistent agent runner tests
+        run: node tests/shiro-persistent-runner-smoke.mjs
