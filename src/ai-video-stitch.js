@@ -150,11 +150,17 @@ export async function handleAiVideoStitch(request,env,db,user){
    const data=await upstream.json().catch(()=>null);
    return fail("AI_STITCH_FILE_NOT_READY",String(data?.error||"MP4 belum siap diunduh.").slice(0,220),upstream.status||502);
   }
+  const contentType=String(upstream.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+  const length=Number(upstream.headers.get("content-length")||0);
+  if(contentType!=="video/mp4"||!Number.isSafeInteger(length)||length<1000||length>330*1024*1024){
+   await upstream.body?.cancel?.();
+   return fail("AI_STITCH_FILE_INVALID","Hasil server bukan file MP4 yang valid atau ukurannya di luar batas.",502);
+  }
   const headers=new Headers({
    "content-type":"video/mp4","cache-control":"private, no-store","x-content-type-options":"nosniff",
-   "content-disposition":url.searchParams.get("inline")==="1"?'inline; filename="aryanzz-ai-video.mp4"':'attachment; filename="aryanzz-ai-video.mp4"'
+   "content-disposition":url.searchParams.get("inline")==="1"?'inline; filename="aryanzz-ai-video.mp4"':'attachment; filename="aryanzz-ai-video.mp4"',
+   "content-length":String(length)
   });
-  const length=upstream.headers.get("content-length");if(length)headers.set("content-length",length);
   return new Response(upstream.body,{status:200,headers});
  }
  try{
