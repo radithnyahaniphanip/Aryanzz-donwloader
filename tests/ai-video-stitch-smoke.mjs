@@ -8,14 +8,17 @@ const messages=new Map(messageIds.map((id,index)=>[id,{
  role:"assistant",
  content:MARKER+JSON.stringify({kind:"video",url:"https://clip"+(index+1)+".r2.dev/generated.mp4",duration:index===0?20:10,ratio:"16:9",createdAt:Date.now()})
 }]));
-const jobs=new Map();
+const jobs=new Map(),savedMessages=new Map();
 const db={prepare(sql){
  let args=[];
  return {
   bind(...values){args=values;return this;},
   async run(){
    if(sql.includes("INSERT INTO ai_video_stitch_jobs")){
-    jobs.set(args[0],{id:args[0],user_id:args[1],thread_id:args[2],created_at:args[3],expires_at:args[4]});
+    jobs.set(args[0],{id:args[0],user_id:args[1],thread_id:args[2],prompt:args[3],duration:args[4],ratio:args[5],created_at:args[6],expires_at:args[7]});
+   }
+   if(sql.includes("INSERT OR IGNORE INTO ai_messages")){
+    if(!savedMessages.has(args[0]))savedMessages.set(args[0],{id:args[0],thread_id:args[1],role:"assistant",content:args[2],created_at:args[3]});
    }
    if(sql.includes("DELETE FROM ai_video_stitch_jobs"))jobs.delete(args[0]);
    return {meta:{changes:1}};
@@ -23,13 +26,17 @@ const db={prepare(sql){
   async first(){
    if(sql.includes("SELECT id FROM ai_threads"))return args[0]===threadId&&args[1]===user.id?{id:threadId}:null;
    if(sql.includes("SELECT role,content FROM ai_messages"))return args[1]===threadId?messages.get(args[0])||null:null;
-   if(sql.includes("SELECT id,expires_at FROM ai_video_stitch_jobs")){
-    const job=jobs.get(args[0]);return job&&job.user_id===args[1]?{id:job.id,expires_at:job.expires_at}:null;
+   if(sql.includes("SELECT id,thread_id,prompt,duration,ratio,expires_at FROM ai_video_stitch_jobs")){
+    const job=jobs.get(args[0]);return job&&job.user_id===args[1]?job:null;
    }
    return null;
   },
   async all(){return {results:[]};}
  };
+},
+async batch(statements){
+ const results=[];for(const statement of statements)results.push(await statement.run());return results;
+}
 }};
 const env={SCRAPR_BRIDGE_URL:"https://bridge.example.test",SCRAPR_BRIDGE_TOKEN:"t".repeat(40)};
 const originalFetch=globalThis.fetch;
@@ -50,7 +57,7 @@ globalThis.fetch=async(url,options={})=>{
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
- const body={threadId,messageIds,ratio:"16:9",duration:30};
+ const body={threadId,messageIds,ratio:"16:9",duration:30,prompt:"Buat video dokumenter 30 detik tentang laut"};
  const created=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch",{
   method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)
  }),env,db,user);
@@ -66,7 +73,14 @@ try{
 
  const status=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?job="+threadId),env,db,user);
  assert.equal(status.status,200);
- assert.equal((await status.json()).status,"ready");
+ const statusData=await status.json();
+ assert.equal(statusData.status,"ready");assert.equal(statusData.historySaved,true);
+ const saved=savedMessages.get(threadId);assert.ok(saved,"the final MP4 must be persisted as an assistant message");
+ const savedMeta=JSON.parse(saved.content.slice(MARKER.length));
+ assert.equal(savedMeta.kind,"video");assert.equal(savedMeta.stitched,true);
+ assert.equal(savedMeta.duration,30);assert.equal(savedMeta.ratio,"16:9");assert.equal(savedMeta.permanent,false);
+ assert.match(savedMeta.url,/video\/stitch\?job=.*file=1&inline=1/);
+ assert.equal(savedMeta.prompt,body.prompt);
 
  const file=await handleAiVideoStitch(new Request("https://aryanzz.test/api/ai/video/stitch?job="+threadId+"&file=1&inline=1"),env,db,user);
  assert.equal(file.status,200);
