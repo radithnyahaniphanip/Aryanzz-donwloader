@@ -1200,6 +1200,52 @@ async function deleteSelectedThreads(){
 
 // Task records predate message-level associations. Show them as thread-level
 // history instead of guessing which assistant message produced each task.
+function addPublicJobPanel(id,requestedView){
+ const panel=document.createElement("details");panel.className="ary-ai-agent-status";
+ const title=document.createElement("summary");title.textContent="Tugas repository berkelanjutan";
+ const desc=document.createElement("small");desc.textContent="Maksimal 3 tautan GitHub publik. Hasil cuplikan disimpan per akun. Jalankan langkah secara manual; belum ada scheduler otomatis.";
+ const input=document.createElement("textarea");input.rows=3;input.placeholder="https://github.com/pemilik/repository";input.setAttribute("aria-label","Tautan repository publik, satu per baris");input.style.width="100%";
+ const create=document.createElement("button");create.type="button";create.className="ary-ai-agent-history";create.textContent="Buat tugas";
+ const refresh=document.createElement("button");refresh.type="button";refresh.className="ary-ai-agent-history";refresh.textContent="Muat tugas tersimpan";
+ const body=document.createElement("div"),status=document.createElement("small");status.setAttribute("role","status");
+ panel.append(title,desc,input,create,refresh,status,body);
+ const current=()=>requestedView===viewVersion&&threadId===id&&panel.isConnected;
+ let working=false;
+ async function operation(action){
+  if(working||!current())return;
+  working=true;create.disabled=refresh.disabled=true;status.textContent="Memproses…";
+  try{
+   if(action)await post("agent/public-jobs",action);
+   const response=await api("agent/public-jobs?threadId="+encodeURIComponent(id));
+   if(!current())return;
+   body.replaceChildren();
+   for(const job of Array.isArray(response.jobs)?response.jobs:[]){
+    if(job.threadId!==id)continue;
+    const item=document.createElement("details");item.className="ary-ai-agent-status";
+    const heading=document.createElement("summary");heading.textContent=job.state+" · "+job.nextStep+"/"+job.targets.length+" langkah";item.append(heading);
+    const targets=document.createElement("p");targets.textContent=job.targets.join("\n");targets.style.whiteSpace="pre-wrap";targets.style.overflowWrap="anywhere";item.append(targets);
+    if(["queued","running"].includes(job.state)){
+     const next=document.createElement("button");next.type="button";next.textContent="Jalankan / lanjutkan";next.className="ary-ai-agent-history";next.onclick=()=>operation({action:"tick",id:job.id});
+     const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Batalkan";cancel.className="ary-ai-agent-history";cancel.onclick=()=>operation({action:"cancel",id:job.id});item.append(next,cancel);
+    }
+    if(job.lastError){const error=document.createElement("small");error.textContent="Status baca: "+job.lastError;item.append(error);}
+    if(job.results?.length){
+     const report=document.createElement("button");report.type="button";report.className="ary-ai-agent-history";report.textContent="Unduh laporan sumber (.json)";
+     report.onclick=()=>{const objectUrl=URL.createObjectURL(new Blob([JSON.stringify(job.results,null,2)],{type:"application/json"}));const link=document.createElement("a");link.href=objectUrl;link.download="shiro-laporan-repository.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);};item.append(report);
+     for(const result of job.results){const evidence=document.createElement("pre");evidence.textContent=result.url+"\n"+result.excerpt+(result.truncated?"\n[Cuplikan dibatasi]":"");evidence.style.whiteSpace="pre-wrap";evidence.style.overflowWrap="anywhere";item.append(evidence);}
+    }
+    body.append(item);
+   }
+   status.textContent=response.jobs?.length?"Tugas tersimpan.":"Belum ada tugas.";
+   if(action?.action==="create")input.value="";
+  }catch(error){if(current())status.textContent="Gagal: "+String(error.message||"Coba lagi");}
+  finally{working=false;create.disabled=refresh.disabled=false;}
+ }
+ refresh.onclick=()=>operation(null);
+ create.onclick=()=>operation({action:"create",threadId:id,urls:input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});
+ panel.addEventListener("toggle",()=>{if(panel.open&&!body.children.length&&!working)operation(null);});
+ messages.append(panel);
+}
 function addThreadAgentHistory(id,requestedView){
  const panel=document.createElement("details");panel.className="ary-ai-agent-status ary-ai-thread-agent-history";
  const summary=document.createElement("summary");summary.textContent="Riwayat pekerjaan Shiro Agent";
@@ -1269,7 +1315,7 @@ async function openThread(id){
    if(msg.role==="assistant")lastAnswer=msg.content;
   }
   if(!data.messages?.length)showEmpty();
-  else addThreadAgentHistory(threadId,requestedView);
+  else {addThreadAgentHistory(threadId,requestedView);addPublicJobPanel(threadId,requestedView);}
    // Reopening a thread must not restore an old music/video player.
   toggleHistory(false);await listThreads();
   note(busy?"Riwayat terbuka. Jawaban sebelumnya masih diproses.":"Percakapan sebelumnya tersambung.");
