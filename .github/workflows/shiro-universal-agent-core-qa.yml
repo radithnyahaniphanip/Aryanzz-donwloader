@@ -11,6 +11,9 @@ on:
       - 'src/ai-github-reader.js'
       - 'src/ai-studio.js'
       - 'public/ai-studio.js'
+      - 'public/index.html'
+      - 'public/shiro-python-console.js'
+      - 'tests/shiro-python-console-smoke.mjs'
       - 'public/ai-auto-artifacts.js'
       - 'tests/shiro-message-exports-smoke.mjs'
       - 'public/ai-studio.css'
@@ -60,3 +63,5 @@ jobs:
         run: node tests/shiro-public-jobs-smoke.mjs
       - name: Validate per-message document export
         run: node tests/shiro-message-exports-smoke.mjs
+      - name: Test isolated local Python console controls
+        run: node tests/shiro-python-console-smoke.mjs
