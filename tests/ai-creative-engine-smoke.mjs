@@ -46,6 +46,13 @@ const selectedDuration=buildCreativePlan("Buat video dokumenter",ready,{duration
 assert.equal(selectedDuration.durationSeconds,45);
 assert.equal(selectedDuration.execution,"ready");
 assert.ok(selectedDuration.steps.some(x=>x.id==="stitch-video"));
+const maxVideo=buildCreativePlan("Buat video dokumenter 120 detik",ready);
+assert.equal(maxVideo.execution,"ready","120 seconds is the maximum supported stitched video duration");
+const tooLong=buildCreativePlan("Buat video dokumenter 180 detik",ready);
+assert.equal(tooLong.execution,"blocked");
+assert.ok(tooLong.blockers.includes("AI_VIDEO_DURATION_LIMIT_EXCEEDED"));
+assert.ok(!tooLong.steps.some(x=>x.id==="render-video"||x.id==="stitch-video"),
+ "over-limit requests must not plan paid segment generation or stitching");
 const voice=buildCreativePlan("Buat voice over MP3 tentang pendidikan",ready);
 assert.equal(voice.execution,"ready");assert.equal(voice.route,"/api/ai/voice");
 const music=buildCreativePlan("Buat musik original instrumental",ready);
