@@ -131,3 +131,13 @@ assert.equal(invalidCsv.agent.outcome,"csv_invalid");
 assert.equal(invalidCsv.dataAnalysis.ok,false);
 console.log("PASS invalid CSV is reported honestly without failing the surrounding chat task");
 
+const unreadable=await runShiroReadOnlyAgent({
+ env,message:"Baca halaman ini",
+ effort:{id:"medium"},prior:[],suppliedUrl:"https://publisher.example.com/private",
+ searchFn:searchCurrentWeb,readFn:async()=>{throw Error("SITE_FETCH_FAILED");},pageBudget:0
+});
+assert.equal(unreadable.agent.outcome,"page_read_failed");
+assert.equal(unreadable.website,null);
+console.log("PASS direct public-page failures are distinguished from successful reads");
+
+
