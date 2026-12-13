@@ -20,7 +20,7 @@ try{
   for(const [prompt,expected] of cases){
    const clip=await api.generate(prompt,{duration:1,width:320,height:568,fps:24});
    const bytes=new Uint8Array(await clip.blob.slice(0,16).arrayBuffer());
-   const signature=bytes.slice(0,4).map(x=>x.toString(16).padStart(2,"0")).join("");
+   const signature=Array.from(bytes.slice(0,4),x=>x.toString(16).padStart(2,"0")).join("");
    const mp4Brand=String.fromCharCode(...bytes.slice(4,8));
    outputs.push({
     preset:clip.effect,format:clip.format,mime:clip.mimeType,size:clip.sizeBytes,
