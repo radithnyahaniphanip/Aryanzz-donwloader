@@ -86,3 +86,17 @@ await assert.rejects(
  error=>error.code==="GITHUB_RATE_LIMITED"
 );
 console.log("PASS private repositories and rate-limited GitHub API calls fail closed");
+
+
+let cancelled=false,reads=0;
+const oversized=async()=>new Response(new ReadableStream({
+ pull(controller){reads++;controller.enqueue(new Uint8Array(130000));},
+ cancel(){cancelled=true;}
+}),{status:200});
+await assert.rejects(
+ readPublicGitHubRepository({},"https://github.com/octocat/Hello-World",{fetchImpl:oversized}),
+ error=>error.code==="GITHUB_RESPONSE_TOO_LARGE"
+);
+assert.equal(cancelled,true,"Oversized streams must be cancelled rather than fully buffered.");
+assert.ok(reads<=4,"Reader must stop when the byte budget is exceeded.");
+console.log("PASS GitHub response byte limit is enforced while reading the stream");
