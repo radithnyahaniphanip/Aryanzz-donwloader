@@ -143,9 +143,9 @@ function createApp({library,token="",now=Date.now}){
         videoStitchRuntimeReady=ffmpeg.status===0&&ffprobe.status===0;
       }
       const ready=videoStitchRuntimeReady;
-      return send(res,ready?200:503,{ok:ready,ready,
+      return send(res,ready?200:503,{ok:ready,ready,capacity:videoStitch.capacity(),
         features:{aiVideoStitch:true,ffmpegStitchModule:true,ffmpeg:videoStitchRuntimeReady,ffprobe:videoStitchRuntimeReady},
-        limits:{maxDurationSeconds:120,maxSegments:6,maxSegmentSeconds:20,maxConcurrentJobs:1,retentionSeconds:1200}});
+        limits:{maxDurationSeconds:120,maxSegments:6,maxSegmentSeconds:20,maxConcurrentJobs:1,maxQueuedJobs:2,retentionSeconds:2700}});
     }
     if(path.startsWith("/creative/")){
       const result=await creative.handle(req,res,new URL(req.url,"http://internal"));
