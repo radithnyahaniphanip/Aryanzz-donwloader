@@ -457,7 +457,8 @@ export async function handleAIStudio(request,env){
   if(!await quota(db,"user:"+user.id,"creative_plan",120))
    return reply({ok:false,code:"AI_CREATIVE_PLAN_RATE_LIMIT",error:"Batas pemeriksaan rencana kreatif tercapai. Coba lagi nanti."},429);
   const denied=await enforceContent(prompt);if(denied)return denied;
-  const plan=buildCreativePlan(prompt,env);
+  const duration=Number.isInteger(body?.duration)&&body.duration>0?Math.min(7200,body.duration):null;
+  const plan=buildCreativePlan(prompt,env,{duration});
   return reply({ok:true,...plan,creditsSpent:0,executionStarted:false,capabilities:creativeCapabilities(env)});
  }
  if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
