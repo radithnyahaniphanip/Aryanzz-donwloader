@@ -72,7 +72,7 @@ assert.ok(backend.includes("analysisCSVContext(file,text,dataAnalysis)"));
 console.log("PASS real CSV descriptive statistics, quoted data, missing values and no formula execution");
 
 assert.ok(backend.includes("dataAnalysis:dataAnalysis||undefined"));
-assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,data.dataAnalysis)"));
+assert.ok(read("public/ai-studio.js").includes("addVerifiedDataSummary(response,data.dataAnalysis,data.dataAnalysisExport)"));
 
 const {publicAiCatalog,modelCapabilityGuide,tierUpgradeHint,researchPageBudget}=await import("../src/ai-models.js");
 const freeAccount={active:false,tier:"free",period:null},creditOnlyAccount={active:false,tier:"free",period:null,creditOnly:true},
