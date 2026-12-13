@@ -41,6 +41,25 @@ assert.ok(result.agent.events.some(event=>event.type==="step_completed"));
 assert.ok(result.agent.events.every(event=>!Object.hasOwn(event,"output")&&!Object.hasOwn(event,"input")));
 console.log("PASS read-only research adapter executes through the registered Agent Core and returns safe progress metadata");
 
+const cappedSources=Array.from({length:8},(_,index)=>({
+ title:"Public fixture "+index,url:"https://research.example.com/page-"+index
+}));
+const cappedReads=[];
+const capped=await runShiroReadOnlyAgent({
+ env,message:"Deep research tentang pendidikan astronomi",
+ effort:{id:"high"},prior:[],suppliedUrl:cappedSources[0].url,
+ searchFn:async()=>cappedSources,
+ readFn:async(_env,url)=>{cappedReads.push(url);return {url,title:"Public fixture",text:"Fixture content"};},
+ pageBudget:99
+});
+assert.equal(capped.agent.status,"completed");
+assert.equal(capped.lookup.sources.length,8,"The fixture must offer more than four candidate pages.");
+assert.equal(capped.research.attempted,4,"The adapter must cap search-result page reads even if asked for more.");
+assert.equal(capped.research.read,4);
+assert.deepEqual(cappedReads,cappedSources.slice(0,5).map(item=>item.url),
+ "Read a supplied URL once, plus at most four other public results.");
+console.log("PASS synchronous research adapter enforces the hard four-page cap independently of caller budget");
+
 const before=searchCalls.length;
 const skipped=await runShiroReadOnlyAgent({
  env,message:"Jelaskan pengertian fotosintesis",

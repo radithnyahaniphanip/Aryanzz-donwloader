@@ -97,7 +97,8 @@ await runChatInference({AI:{run:async(engine,input)=>{requestTokens.push(input.m
 assert.deepEqual(requestTokens,[1000]);
 assert.ok(read("public/index.html").includes('id="aryAiTierCompare"'));
 assert.ok(read("public/ai-studio.js").includes("renderTierGuide()"));
-assert.ok(backend.includes("slice(0,researchPageBudget(effort))"));
+assert.match(backend,/\brunShiroReadOnlyAgent\s*\(\s*\{[^}]*\bpageBudget\s*:\s*researchPageBudget\(effort\)/,
+ "AI Studio must forward the tier-specific page budget to the research adapter.");
 console.log("PASS credit-only and membership reasoning guides, actual entitlement, strict primary budget, bounded fallback and research limits");
 
 const {requestedVideoSettings}=await import("../src/ai-video-options.js");
