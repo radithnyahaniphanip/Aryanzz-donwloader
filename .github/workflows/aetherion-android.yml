@@ -4,8 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "games/aetherion/**"
-      - ".github/workflows/aetherion-android.yml"
+      - "games/aetherion/source/**"
   workflow_dispatch:
 
 permissions:
