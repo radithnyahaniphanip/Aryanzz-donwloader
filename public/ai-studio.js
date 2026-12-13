@@ -1665,6 +1665,7 @@ async function send(explicit=false){
    if(creativePlan?.recognized&&["image","video","voice","music"].includes(creativePlan.intent)&&creativePlan.execution!=="ready"){
     const messages={
      AI_VIDEO_STITCH_UNAVAILABLE:"Durasi video ini membutuhkan penggabungan server-side yang belum tersedia. Tidak ada Credits yang dipotong.",
+     AI_VIDEO_DURATION_LIMIT_EXCEEDED:"Durasi video gabungan maksimal 120 detik pada jalur saat ini. Tidak ada klip yang dibuat atau Credits yang dipotong.",
      AI_VIDEO_PROVIDER_MISSING:"Provider video belum siap. Tidak ada Credits yang dipotong.",
      AI_IMAGE_PROVIDER_MISSING:"Provider gambar belum siap. Tidak ada Credits yang dipotong.",
      AI_VOICE_PROVIDER_MISSING:"Provider voice belum siap. Tidak ada Credits yang dipotong.",
