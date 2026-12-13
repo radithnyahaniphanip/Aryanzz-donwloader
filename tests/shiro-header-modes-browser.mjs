@@ -185,8 +185,9 @@ try{
    }
   }
   await page.waitForFunction(()=>!document.getElementById("aryAiSend").disabled);
-  assert.equal(recorded.length,starting+1);
-  assert.equal(recorded.at(-1).path,"/api/ai/"+kind);
+  assert.equal(recorded.length,starting+2);
+  assert.equal(recorded.at(-2).path,"/api/ai/creative/plan","creative preflight must happen after explicit price confirmation");
+  assert.equal(recorded.at(-1).path,"/api/ai/"+kind,"only the selected media endpoint executes after preflight");
   assert.equal(await draft.inputValue(),"");
  }
  console.log("PASS single conversation: ordinary or quoted/negated requests remain chat, typed image/video/voice/music require price confirmation; denial preserves draft; no media POST before approval.");
