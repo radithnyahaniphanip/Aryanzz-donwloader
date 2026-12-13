@@ -26,6 +26,7 @@ import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js
 import {shiroNaturalStyleHint} from "./shiro-natural-style.js";
 import {shiroNativePlanningHint} from "./shiro-native-planning.js";
 import {runShiroReadOnlyAgent} from "./ai-agent-adapters.js";
+import {explicitNoWeb} from "./ai-auto-web.js";
 import {readPublicGitHubRepository} from "./ai-github-reader.js";
 import {tajwidContext} from "./ai-tajwid-text.js";
 import {toolBrainFor} from "./ai-tool-brain.js";
@@ -981,7 +982,8 @@ export async function handleAIStudio(request,env){
    const persona=await personaFor(db,user.id);
    // Public research is a real read-only Agent Core workflow. It runs only
    // for explicit research/search intent or a pasted public URL.
-   const suppliedUrl=creditOnly||scenePlan?null:firstWebsiteLink(text);
+   const offlineRequested=explicitNoWeb(text);
+   const suppliedUrl=creditOnly||scenePlan||offlineRequested?null:firstWebsiteLink(text);
    const agentResult=await runShiroReadOnlyAgent({
     env,message:text,effort,prior,suppliedUrl,searchFn:searchCurrentWeb,
     readFn:readPublicWebsite,githubReadFn:readPublicGitHubRepository,pageBudget:researchPageBudget(effort),creditOnly,scenePlan,
@@ -990,7 +992,7 @@ export async function handleAIStudio(request,env){
    const lookup=agentResult.lookup;
    const sources=[...(lookup.sources||[])];
    const research=agentResult.research||null;
-   let websiteContext=lookup.reason==="WEB_UNAVAILABLE"?
+   let websiteContext=offlineRequested?"\nPengguna meminta tanpa internet. Jangan gunakan pencarian web atau mengaku telah membaca tautan.\n":lookup.reason==="WEB_UNAVAILABLE"?
      "\nPencarian online otomatis diperlukan tetapi belum tersedia. Jawab hanya berdasarkan pengetahuan tanpa mengarang sumber terbaru; jelaskan bila informasi belum terverifikasi.\n":"";
    if(suppliedUrl){
     if(agentResult.website){
@@ -1054,7 +1056,7 @@ export async function handleAIStudio(request,env){
    const tierGuide=modelCapabilityGuide(profile,effort,chatEntitlement);
    const execution=resolveTierExecutionPlan(profile,effort,chatEntitlement,{quickTask,codeTask,fast:adaptive.id==="fast"});
    const thinking=execution?.thinking||"low";
-   const toolUse=!scenePlan&&canUseExternal(user,membership)&&!deepReview&&!file&&(
+   const toolUse=!offlineRequested&&!scenePlan&&canUseExternal(user,membership)&&!deepReview&&!file&&(
     provider==="gemini"&&!codeTask&&/\b(?:hitung|kalkulator|persamaan|alat apa|tool apa|fitur apa)\b/i.test(text)||
     provider==="xai"&&env.XAI_TOOLS_ENABLED==="true"&&/\b(?:cari|telusuri|riset|research|search|berita|terbaru|hari ini|saat ini|sumber|referensi|x\.com|twitter|tweet|di x|jalankan|eksekusi|execute|run code|simulasikan|simulasi kode|hitung dengan python|analisis csv)\b/i.test(text)
    );
