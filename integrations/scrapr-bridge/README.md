@@ -44,7 +44,7 @@ Until the private bucket and both credentials are configured, the production Wor
 
 Internal Node backend (all except /health require Authorization: Bearer <SCRAPR_BRIDGE_TOKEN>):
 - GET /health (public readiness only)
-- POST /ai/video/stitch with `{ "urls": [...], "duration": 30, "ratio": "16:9", "clipDurations": [20, 10] }`; authenticated Worker-only, 2–8 verified HTTPS clip URLs, 1–15 seconds per segment, 16–120 seconds total. Completed MP4 files and job status are retained on the Railway persistent volume for up to 7 days; the bridge blocks new paid jobs when free storage falls below one maximum job reserve. Poll GET /ai/video/stitch/:jobId and retrieve GET /ai/video/stitch/:jobId/file. The bridge probes each clip, preserves its audio or inserts a silent track if missing, and exports H.264/AAC MP4 in the requested aspect ratio.
+- POST /ai/video/stitch with `{ "urls": [...], "duration": 30, "ratio": "16:9", "clipDurations": [15, 15] }`; authenticated Worker-only, 2–8 verified HTTPS clip URLs, 1–15 seconds per segment, 16–120 seconds total. Completed MP4 files and job status are retained on the Railway persistent volume for up to 7 days; the bridge blocks new paid jobs when free storage falls below one maximum job reserve. Poll GET /ai/video/stitch/:jobId and retrieve GET /ai/video/stitch/:jobId/file. The bridge probes each clip, preserves its audio or inserts a silent track if missing, and exports H.264/AAC MP4 in the requested aspect ratio.
 - GET /catalog (authenticated method catalogue)
 - POST /resolve with {"method":"tiktok.snaptik","input":"https://www.tiktok.com/@example/video/1234567890123456789","format":"mp4"}
 - GET /youtube/mp4/qualities?id=<11-character-video-id>
