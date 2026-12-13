@@ -2,7 +2,7 @@
  * Search is best effort. A failed AI Gateway search never blocks ordinary chat. */
 // Keep the current user request authoritative. Use prior public research
 // wording only when a short, dependent follow-up needs a topic.
-const explicitNoWeb=text=>/\b(?:jangan|tanpa|tidak perlu|nggak usah|gak usah|ga usah)\s+(?:(?:pakai|gunakan|akses|cari|buka|melalui)\s+)?(?:internet|web|google|online|browsing)\b|\b(?:do not|don't|no)\s+(?:browse|search the web|web search|internet)\b/i.test(text);
+export const explicitNoWeb=text=>/\b(?:jangan|tanpa|tidak perlu|nggak usah|gak usah|ga usah)\s+(?:(?:pakai|gunakan|akses|cari|buka|melalui)\s+)?(?:internet|web|google|online|browsing|github|tautan|link)\b|\b(?:do not|don't|no)\s+(?:browse|search the web|web search|internet)\b/i.test(text);
 const privateLooking=text=>/https?:\/\/|@|\b(?:password|kata sandi|api.?key|secret|token|otp|nik|nomor rekening|alamat rumah|nomor hp)\b|\b\d{9,}\b/i.test(text);
 const dependent=text=>text.length<=160&&(/\b(?:itu|tadi|tersebut|yang sebelumnya|yang satunya|keduanya|them|that one|previous)\b/i.test(text)||/^(?:terus|lalu|kalau|bagaimana dengan|gimana dengan|bandingkan|cek harga|cek lagi|berapa harganya|apakah masih|what about|compare)\b/i.test(text));
 const scholarlyCitation=text=>/\b(?:dalil|takhrij|sanad|sahih|shahih|ayat|surah|surat al|hadis|hadits|hadith|alkitab|bible|katekismus|sutta|sloka|kitab suci|kurikulum|capaian pembelajaran|jurnal ilmiah|doi|fatwa)\b/i.test(text)&&/\b(?:apa|mana|berapa|jelaskan|sebutkan|kutip|cek|periksa|verifikasi|cari|sumber|rujukan|referensi|benar|menurut|terbaru|hukum|arti|tafsir|isi|bunyi|nomor|pasal)\b/i.test(text);
