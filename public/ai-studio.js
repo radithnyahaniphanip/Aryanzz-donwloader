@@ -1424,10 +1424,17 @@ function videoContinuityPrompt(text,index,total){
   "Use realistic motion, no text, no transitions to unrelated scenes.";
 }
 async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
- const duration=videoRequestedDuration(text),count=Math.ceil(duration/20),styledText=videoStylePrompt(text);
+ const duration=videoRequestedDuration(text);
+ if(!Number.isInteger(duration)||duration<21||duration>120)
+  throw Error("Video gabungan otomatis mendukung durasi 21–120 detik. Permintaan di atas 120 detik dihentikan sebelum klip dibuat atau Credits ditagih.");
+ const count=Math.ceil(duration/20),styledText=videoStylePrompt(text);
+ if(count<2||count>6)throw Error("Jumlah segmen video di luar batas aman. Tidak ada klip baru yang dibuat.");
+ const segmentDurations=Array.from({length:count},(_,i)=>Math.min(20,duration-i*20));
+ if(segmentDurations.reduce((sum,value)=>sum+value,0)!==duration)
+  throw Error("Pembagian durasi video tidak valid. Tidak ada klip baru yang dibuat.");
  let targetThread=requestedThread;const clips=[];
  for(let i=0;i<count;i++){
-  const seconds=Math.min(20,duration-i*20);
+  const seconds=segmentDurations[i];
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(styledText,i,count),
    threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"cloudflare"});
