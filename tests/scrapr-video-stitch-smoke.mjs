@@ -56,3 +56,4 @@ assert.equal(ffmpegProgressPercent("out_time_ms=15000000\n",20),75,
 
 assert.ok(args.includes("-progress")&&args.includes("pipe:2"),"FFmpeg progress is emitted for real-time polling");
 console.log("PASS FFmpeg MP4 plan: preserves original audio, inserts silence only when missing, supports all seven ratios, pads short final frames and caps exact output duration.");
+await service.dispose();
