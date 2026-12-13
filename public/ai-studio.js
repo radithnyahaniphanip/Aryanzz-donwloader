@@ -848,6 +848,36 @@ function addAgentStatus(card,agent){
   list.append(item);
  }
  details.append(summary,list);
+ if(typeof agent.id==="string"&&/^agent-[a-f0-9-]{36}$/i.test(agent.id)){
+  const inspect=document.createElement("button");inspect.type="button";
+  inspect.className="ary-ai-agent-history";inspect.textContent="Periksa catatan tugas tersimpan";
+  inspect.addEventListener("click",async()=>{
+   if(inspect.disabled)return;
+   inspect.disabled=true;inspect.textContent="Memuat catatan tugas…";
+   try{
+    const stored=await api("agent/task?id="+encodeURIComponent(agent.id));
+    const audit=document.createElement("div");audit.className="ary-ai-agent-audit";
+    const state=document.createElement("small");
+    state.textContent="Status tersimpan: "+String(stored.task?.status||"—")+
+     (stored.task?.outcome?" · "+String(stored.task.outcome):"");
+    audit.append(state);
+    const history=document.createElement("ol");
+    for(const step of Array.isArray(stored.steps)?stored.steps.slice(0,8):[]){
+     const item=document.createElement("li");
+     item.textContent=String(step.tool||"Alat")+
+      " · "+String(step.status||"—")+
+      " · risiko "+String(step.risk||"—");
+     history.append(item);
+    }
+    if(history.children.length)audit.append(history);
+    details.append(audit);inspect.remove();
+   }catch(error){
+    inspect.disabled=false;inspect.textContent="Coba periksa catatan lagi";
+    note("Catatan tugas tidak dapat dimuat: "+String(error?.message||error),true);
+   }
+  });
+  details.append(inspect);
+ }
  (card.querySelector(".ary-ai-bubble")||card).append(details);
 }
 function addResearchStatus(card,research){
