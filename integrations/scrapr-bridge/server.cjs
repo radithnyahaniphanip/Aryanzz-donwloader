@@ -151,7 +151,7 @@ function createApp({library,token="",now=Date.now}){
       const storageReady=storage.available&&(!persistentRequired||storage.persistent);
       const ready=videoStitchRuntimeReady&&storageReady;
       return send(res,ready?200:503,{ok:ready,ready,capacity:videoStitch.capacity(),
-        persistentStorageReady:storage.persistent&&storage.available,
+        persistentStorageReady:storage.persistent,
         storageAvailable:storage.available,storageFreeBytes:storage.freeBytes,
         storageClassARemaining:storage.classARemaining??null,storageClassBRemaining:storage.classBRemaining??null,
         features:{aiVideoStitch:true,ffmpegStitchModule:true,ffmpeg:videoStitchRuntimeReady,ffprobe:videoStitchRuntimeReady},
