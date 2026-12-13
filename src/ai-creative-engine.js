@@ -77,8 +77,9 @@ export function classifyCreativeIntent(prompt){
 }
 
 const step=(id,label,status="ready",blocker=null)=>({id,label,status,...(blocker?{blocker}:{})});
-export function buildCreativePlan(prompt,env={}){
+export function buildCreativePlan(prompt,env={},options={}){
  const intent=classifyCreativeIntent(prompt);
+ if(intent?.id==="video"&&intent.durationSeconds===null&&Number.isInteger(options.duration)&&options.duration>0)intent.durationSeconds=Math.min(7200,options.duration);
  if(!intent)return {recognized:false,route:"chat",status:"not_creative",execution:"not_started",steps:[],blockers:[]};
  const catalog=creativeCapabilities(env),cap=catalog.find(item=>item.id===intent.id);
  const ready=cap?.status==="configured"||cap?.status==="implemented";
