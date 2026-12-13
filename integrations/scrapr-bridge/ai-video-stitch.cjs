@@ -218,18 +218,24 @@ function createVideoStitchService({
   await fsp.rename(temporary,path.join(dir,"job.json"));
  };
  const storageStatus=async()=>{
-  const minFreeBytes=MAX_INPUT_BYTES+MAX_OUTPUT_BYTES+32*1024*1024;
+  const minFreeBytes=MAX_OUTPUT_BYTES+32*1024*1024;
+  const minTempFreeBytes=MAX_CLIPS*MAX_INPUT_BYTES+MAX_OUTPUT_BYTES+64*1024*1024;
+  let tempFreeBytes=0;
+  try{const temp=await fsp.statfs(os.tmpdir());tempFreeBytes=Number(temp.bavail)*Number(temp.bsize);}catch{}
   if(mediaStore){
-   try{return {...mediaStore.storageStatus(minFreeBytes),minFreeBytes,retentionSeconds:TTL/1000};}
-   catch{return {persistent:false,available:false,freeBytes:0,minFreeBytes,retentionSeconds:TTL/1000};}
+   try{
+    const stored=mediaStore.storageStatus(minFreeBytes);
+    return {...stored,available:stored.available&&tempFreeBytes>=minTempFreeBytes,
+     tempFreeBytes,minTempFreeBytes,minFreeBytes,retentionSeconds:TTL/1000};
+   }catch{return {persistent:false,available:false,freeBytes:0,tempFreeBytes,minTempFreeBytes,minFreeBytes,retentionSeconds:TTL/1000};}
   }
   try{
    const stats=await fsp.statfs(root),freeBytes=Number(stats.bavail)*Number(stats.bsize);
    const configured=String(process.env.ARYANZZ_MEDIA_STORAGE_DIR||"").trim();
    return {persistent:!!configured&&path.resolve(configured)===root,
-    available:Number.isFinite(freeBytes)&&freeBytes>=minFreeBytes,freeBytes,
-    minFreeBytes,retentionSeconds:TTL/1000};
-  }catch{return {persistent:false,available:false,freeBytes:0,minFreeBytes,retentionSeconds:TTL/1000};}
+    available:Number.isFinite(freeBytes)&&freeBytes>=minTempFreeBytes,freeBytes,
+    tempFreeBytes,minTempFreeBytes,minFreeBytes,retentionSeconds:TTL/1000};
+  }catch{return {persistent:false,available:false,freeBytes:0,tempFreeBytes,minTempFreeBytes,minFreeBytes,retentionSeconds:TTL/1000};}
  };
  const persistIndexQuietly=()=>{if(mediaStore)void persistIndex().catch(()=>{});};
  const sweep=async()=>{
