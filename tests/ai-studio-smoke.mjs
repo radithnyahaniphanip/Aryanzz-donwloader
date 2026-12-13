@@ -49,8 +49,8 @@ assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('i
  "Only server-owned read-only public research and deterministic CSV tools are connected in this phase.");
 assert.ok(client.includes('"data.inspect_csv"')&&client.includes("CSV dianalisis"),
  "The chat UI must identify deterministic CSV work in the agent trace.");
-assert.ok(client.includes("addAgentStatus(response,data.agent)"),
- "The chat UI must show the actual Agent Core work trace.");
+assert.ok(client.includes("addAgentStatus(response,data.agent)")&&client.includes('api("agent/task?id="+encodeURIComponent(agent.id))'),
+ "The chat UI must show the actual Agent Core work trace and retrieve its account-owned task record.");
 
 assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API must be account-owned");
 assert.ok(aiServer.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:"high"})')&&
