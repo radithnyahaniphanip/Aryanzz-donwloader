@@ -38,7 +38,7 @@ assert.equal(image.execution,"ready");assert.equal(image.blockers.length,0);
 const video=buildCreativePlan("Buat video dokumenter 60 detik",ready);
 assert.equal(video.intent,"video");assert.equal(video.durationSeconds,60);
 assert.equal(video.execution,"ready");assert.equal(video.blockers.length,0);
-assert.ok(video.steps.some(x=>x.id==="split-scenes")&&video.steps.some(x=>x.id==="stitch-video"));
+assert.ok(video.steps.some(x=>x.id==="split-scenes"&&x.label==="Bagi durasi menjadi 4 segmen maksimal 15 detik")&&video.steps.some(x=>x.id==="stitch-video"));
 assert.equal(creativeCapabilities(ready).find(x=>x.id==="video").longVideoStitchAvailable,true);
 const noStitch=buildCreativePlan("Buat video dokumenter 60 detik",{AI:ai,ARYANZZ_VIDEO_ENABLED:"true"});
 assert.equal(noStitch.execution,"partial");assert.ok(noStitch.blockers.includes("AI_VIDEO_STITCH_UNAVAILABLE"));
