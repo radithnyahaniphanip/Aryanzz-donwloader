@@ -9,6 +9,11 @@ Klik **Unduh & aktifkan model lokal**, tunggu status siap, lalu uji dengan perta
 ## Verifikasi pengembang
 `node --test contract.test.mjs` memeriksa batas konteks, pembacaan keluaran, dan indikator unduhan. Ini bukan benchmark model atau uji perangkat Android. Cara cek model nyata: aktifkan melalui browser, uji pertanyaan singkat, ulangi dengan WebGPU tidak tersedia, ukur waktu jawaban dan penggunaan memori.
 
+## Hasil uji 13 Desember 2026
+- Dua tes lokal lulus: batas riwayat/keluaran dan alur UI dengan worker tiruan (izin unduhan, batal, pesan dipulihkan).
+- Bobot q8 yang dipin berukuran 512.096.557 byte. Runtime WebAssembly menghasilkan jawaban 15 untuk “8 + 7” dalam harness Node dengan bundel web. Model tidak mengikuti instruksi “hanya angka”.
+- Uji ingatan sederhana gagal: setelah diberi nama pengguna, model tidak menjawab dengan nama itu pada pertanyaan lanjutan. Belum memenuhi syarat untuk mengganti model utama. Pengujian browser nyata dan HP Android belum selesai; jangan menyebutnya siap produksi.
+
 ## Sumber
 - [Transformers.js 3.8.1](https://huggingface.co/docs/transformers.js/v3.8.1/en/index)
 - [Bobot ONNX Qwen2.5 0.5B](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct/tree/22942cb7d7ba4cc81bb4673549ca4d4614469b5e/onnx)
