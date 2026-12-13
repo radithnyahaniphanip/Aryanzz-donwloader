@@ -6,6 +6,7 @@
  */
 import {createAgentToolRegistry,runAgentPlan} from "./ai-agent-core.js";
 import {researchLookup,researchQueries,shouldAutoSearch} from "./ai-auto-web.js";
+import {parsePublicGitHubTarget} from "./ai-github-reader.js";
 
 const csvIntent=/\b(?:analisis|analyse|analyze|statistik|statistics|hitung|ringkas|summary|summarize|dataset|data)\b/i;
 function unavailableLookup(message,effort){
@@ -33,22 +34,39 @@ function publicEvent(event){
  */
 export async function runShiroReadOnlyAgent({
  env,message,effort,prior=[],suppliedUrl=null,searchFn,readFn,pageBudget=2,
- creditOnly=false,scenePlan=false,file=null,fileAnalyzer=null
+ creditOnly=false,scenePlan=false,file=null,fileAnalyzer=null,githubReadFn=null
 }={}){
  const deepQueries=researchQueries(message,effort);
  const searchRequested=!creditOnly&&!scenePlan&&(deepQueries.length>0||shouldAutoSearch(message,prior));
- const readRequested=!creditOnly&&!scenePlan&&!!suppliedUrl;
+ const githubTarget=!creditOnly&&!scenePlan&&suppliedUrl?parsePublicGitHubTarget(suppliedUrl):null;
+ const githubRequested=!!githubTarget;
+ const readRequested=!creditOnly&&!scenePlan&&!!suppliedUrl&&!githubRequested;
  const fileAnalysisRequested=!creditOnly&&!scenePlan&&!!file&&
   /\.csv$/i.test(String(file.name||""))&&csvIntent.test(String(message||""))&&typeof fileAnalyzer==="function";
  const empty={
   lookup:creditOnly?{searched:false,sources:[],reason:"WEB_UNAVAILABLE"}:{searched:false,sources:[],reason:null},
   website:null,research:null,researchedPages:"",dataAnalysis:null,agent:null
  };
- if(creditOnly||scenePlan||(!searchRequested&&!readRequested&&!fileAnalysisRequested))return empty;
+ if(creditOnly||scenePlan||(!searchRequested&&!readRequested&&!githubRequested&&!fileAnalysisRequested))return empty;
  if((searchRequested||readRequested)&&(typeof searchFn!=="function"||typeof readFn!=="function"))
   throw new Error("AGENT_RESEARCH_ADAPTER_MISSING");
 
  const definitions=[],steps=[];
+ if(githubRequested){
+  if(typeof githubReadFn!=="function")throw new Error("AGENT_GITHUB_ADAPTER_MISSING");
+  definitions.push({
+   id:"github.inspect_public_repository",
+   description:"Inspect metadata and bounded text from a public GitHub repository.",
+   risk:"read",
+   timeoutMs:25000,
+   execute:async()=>{
+    try{return {repository:await githubReadFn(env,suppliedUrl),readFailed:false};}
+    catch(error){return {repository:null,readFailed:true,
+     failureCode:String(error?.code||"GITHUB_READ_FAILED").slice(0,64)};}
+   }
+  });
+  steps.push({id:"inspect-public-repository",tool:"github.inspect_public_repository",input:{}});
+ }
  if(fileAnalysisRequested){
   definitions.push({
    id:"data.inspect_csv",
@@ -98,10 +116,11 @@ export async function runShiroReadOnlyAgent({
   });
   steps.push({id:"gather-public-sources",tool:"web.research",input:{}});
  }
- const goal=fileAnalysisRequested&&(searchRequested||readRequested)?
-  "Menganalisis CSV pengguna dan mengumpulkan sumber publik untuk menjawab pertanyaan.":
-  fileAnalysisRequested?"Menganalisis CSV yang diberikan pengguna secara deterministik.":
-  "Mengumpulkan sumber publik yang relevan untuk menjawab pesan pengguna.";
+ const goalParts=[];
+ if(fileAnalysisRequested)goalParts.push("Menganalisis CSV yang diberikan pengguna secara deterministik");
+ if(githubRequested)goalParts.push("Memeriksa repository GitHub publik secara read-only");
+ if(searchRequested||readRequested)goalParts.push("Mengumpulkan sumber publik yang relevan");
+ const goal=goalParts.join(" dan ")+" untuk menjawab pesan pengguna.";
  const plan={id:"agent-"+crypto.randomUUID(),goal,steps};
  const events=[];
  let result;
@@ -122,27 +141,36 @@ export async function runShiroReadOnlyAgent({
 
  const outputs=new Map((result.completed||[]).map(item=>[item.stepId,item.output||{}]));
  const webOutput=outputs.get("gather-public-sources")||{};
+ const githubOutput=outputs.get("inspect-public-repository")||{};
  const fileOutput=outputs.get("inspect-csv")||{};
  const lookup=webOutput.lookup|| (searchRequested?unavailableLookup(message,effort):empty.lookup);
- const website=webOutput.website||null;
+ const website=githubOutput.repository||webOutput.website||null;
+ const githubReadFailed=githubRequested&&githubOutput.readFailed===true;
  const dataAnalysis=fileOutput.analysis||null;
- const webOutcome=lookup.reason==="WEB_UNAVAILABLE"?
-  (website?"page_read_search_unavailable":"unavailable"):
-  readRequested&&!website&&!lookup.searched?"page_read_failed":
-  website&&lookup.searched?"sources_and_page_read":
-  website?"page_read":lookup.searched?"sources_found":"no_sources";
+ const webOutcome=githubRequested?
+  (website?"github_repository_read":"github_repository_unavailable"):
+  lookup.reason==="WEB_UNAVAILABLE"?
+   (website?"page_read_search_unavailable":"unavailable"):
+   readRequested&&!website&&!lookup.searched?"page_read_failed":
+   website&&lookup.searched?"sources_and_page_read":
+   website?"page_read":lookup.searched?"sources_found":"no_sources";
  const outcome=fileAnalysisRequested?
   (!dataAnalysis?.ok?"csv_invalid":
-   (searchRequested||readRequested)?"csv_and_research":"csv_analyzed"):
+   (searchRequested||readRequested||githubRequested)?"csv_and_research":"csv_analyzed"):
   webOutcome;
+ const kindParts=[
+  fileAnalysisRequested?"csv_analysis":null,
+  githubRequested?"repository_inspection":null,
+  searchRequested||readRequested?"research":null
+ ].filter(Boolean);
+ const agentKind=kindParts.length>1?kindParts.join("_and_"):kindParts[0]||"research";
  const completedIds=new Set((result.completed||[]).map(item=>item.stepId));
  const failedIds=new Set((result.failures||[]).map(item=>item.stepId));
  return {
-  lookup,website,research:webOutput.research||null,
+  lookup,website,githubReadFailed,research:webOutput.research||null,
   researchedPages:String(webOutput.researchedPages||""),dataAnalysis,
   agent:{
-   id:plan.id,goal,kind:fileAnalysisRequested?
-    (searchRequested||readRequested?"research_and_csv":"csv_analysis"):"research",
+   id:plan.id,goal,kind:agentKind,
    status:result.status,outcome,totalSteps:plan.steps.length,
    completedSteps:result.completed?.length||0,
    steps:plan.steps.map(step=>{
