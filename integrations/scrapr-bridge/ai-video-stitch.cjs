@@ -112,13 +112,19 @@ function probeClip(file){
     const streamDuration=Number(video?.duration),formatDuration=Number(data.format?.duration);
     const duration=Number.isFinite(streamDuration)&&streamDuration>0?streamDuration:formatDuration;
     if(!video||!Number.isFinite(duration)||duration<0.5)throw Error("VIDEO_CLIP_METADATA_INVALID");
-    resolve({duration,hasAudio:streams.some(stream=>stream.codec_type==="audio")});
+    resolve({duration,width:Number(video.width)||0,height:Number(video.height)||0,hasAudio:streams.some(stream=>stream.codec_type==="audio")});
    }catch(error){reject(error);}
   });
  });
 }
 function buildFfmpegArgs(files,target,ratio,job,clips){
- const [width,height]=RATIO_DIMENSIONS[ratio]||RATIO_DIMENSIONS["16:9"];
+ const [baseWidth,baseHeight]=RATIO_DIMENSIONS[ratio]||RATIO_DIMENSIONS["16:9"];
+ const [ratioWidth,ratioHeight]=(RATIO_DIMENSIONS[ratio]?ratio.split(":").map(Number):[16,9]);
+ const sourceLongEdge=Math.max(0,...clips.map(clip=>Math.max(Number(clip.width)||0,Number(clip.height)||0)));
+ const longEdge=Math.min(1920,Math.max(baseWidth,baseHeight,sourceLongEdge));
+ const even=value=>Math.max(2,Math.round(value/2)*2);
+ const width=even(ratioWidth>=ratioHeight?longEdge:longEdge*ratioWidth/ratioHeight);
+ const height=even(ratioWidth>=ratioHeight?longEdge*ratioHeight/ratioWidth:longEdge);
  const filters=[],silentInputs=[];let silentIndex=files.length;
  for(let i=0;i<files.length;i++){
   const expected=clips[i].expectedDuration,actual=clips[i].duration;
@@ -143,7 +149,7 @@ function buildFfmpegArgs(files,target,ratio,job,clips){
   ...files.flatMap(file=>["-i",file]),...silentInputs,
   "-filter_complex",filters.join(";")+";"+concat,
   "-map","[outv]","-map","[outa]","-c:v","libx264","-preset","veryfast",
-  "-crf","27","-pix_fmt","yuv420p","-c:a","aac","-b:a","128k","-ar","48000","-ac","2",
+  "-crf","23","-pix_fmt","yuv420p","-c:a","aac","-b:a","192k","-ar","48000","-ac","2",
   "-t",String(job.expectedSeconds),"-movflags","+faststart",
   "-progress","pipe:2","-nostats",target];
 }
