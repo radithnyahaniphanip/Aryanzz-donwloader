@@ -9,6 +9,7 @@ const os=require("node:os");
 const dns=require("node:dns/promises");
 const net=require("node:net");
 const {randomUUID}=require("node:crypto");
+const {createMediaObjectStore}=require("./media-object-store.cjs");
 const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
@@ -192,54 +193,67 @@ function runFfmpeg(files,target,ratio,job,clips){
 function createVideoStitchService({
  now=Date.now,trustedProxy=false,verifyProof=verifyWorkerProof,safeUrlCheck=safeUrl,
  downloadVideoFile=downloadVideo,probeClipFile=probeClip,runFfmpegJob=runFfmpeg,
- storageRoot=process.env.ARYANZZ_MEDIA_STORAGE_DIR||path.join(os.tmpdir(),"aryanzz-media")
+ storageRoot=process.env.ARYANZZ_MEDIA_STORAGE_DIR||path.join(os.tmpdir(),"aryanzz-media"),
+ objectStore=undefined
 }={}){
- const root=path.resolve(storageRoot),jobs=new Map(),attempts=new Map(),queue=[];
- let active=0;
+ const root=path.resolve(storageRoot),mediaStore=objectStore===undefined?createMediaObjectStore(process.env):objectStore;
+ const jobs=new Map(),attempts=new Map(),queue=[];
+ let active=0,indexWrite=Promise.resolve();
  const capacity=()=>({activeJobs:active,queuedJobs:queue.length,maxConcurrentJobs:1,
   maxQueuedJobs:MAX_QUEUE,queueAvailable:queue.length<MAX_QUEUE});
+ const recordOf=job=>({id:job.id,urls:job.urls,ratio:job.ratio,clipDurations:job.clipDurations,
+  expectedSeconds:job.expectedSeconds,createdAt:job.createdAt,status:job.status,
+  progress:job.progress,stage:job.stage,size:job.size||null,error:job.error||null,
+  storageKey:job.storageKey||null});
+ const persistIndex=()=>{
+  const write=()=>mediaStore.saveIndex([...jobs.values()].map(recordOf));
+  indexWrite=indexWrite.then(write,write);return indexWrite;
+ };
  const persistJob=async job=>{
+  if(mediaStore)return persistIndex();
   const dir=job.dir||path.join(root,job.id);
-  await fsp.mkdir(dir,{recursive:true,mode:0o700});
-  job.dir=dir;
-  const record={id:job.id,urls:job.urls,ratio:job.ratio,clipDurations:job.clipDurations,
-   expectedSeconds:job.expectedSeconds,createdAt:job.createdAt,status:job.status,
-   progress:job.progress,stage:job.stage,size:job.size||null,error:job.error||null};
+  await fsp.mkdir(dir,{recursive:true,mode:0o700});job.dir=dir;
   const temporary=path.join(dir,"job.json.tmp-"+randomUUID());
-  await fsp.writeFile(temporary,JSON.stringify(record),{encoding:"utf8",mode:0o600,flag:"wx"});
+  await fsp.writeFile(temporary,JSON.stringify(recordOf(job)),{encoding:"utf8",mode:0o600,flag:"wx"});
   await fsp.rename(temporary,path.join(dir,"job.json"));
  };
  const storageStatus=async()=>{
+  const minFreeBytes=MAX_INPUT_BYTES+MAX_OUTPUT_BYTES+32*1024*1024;
+  if(mediaStore){
+   try{return {...mediaStore.storageStatus(minFreeBytes),minFreeBytes,retentionSeconds:TTL/1000};}
+   catch{return {persistent:false,available:false,freeBytes:0,minFreeBytes,retentionSeconds:TTL/1000};}
+  }
   try{
-   const stats=await fsp.statfs(root);
-   const freeBytes=Number(stats.bavail)*Number(stats.bsize);
-   const minFreeBytes=MAX_INPUT_BYTES+MAX_OUTPUT_BYTES+32*1024*1024;
+   const stats=await fsp.statfs(root),freeBytes=Number(stats.bavail)*Number(stats.bsize);
    const configured=String(process.env.ARYANZZ_MEDIA_STORAGE_DIR||"").trim();
    return {persistent:!!configured&&path.resolve(configured)===root,
     available:Number.isFinite(freeBytes)&&freeBytes>=minFreeBytes,freeBytes,
     minFreeBytes,retentionSeconds:TTL/1000};
-  }catch{return {persistent:false,available:false,freeBytes:0,
-   minFreeBytes:MAX_INPUT_BYTES+MAX_OUTPUT_BYTES+32*1024*1024,retentionSeconds:TTL/1000};}
+  }catch{return {persistent:false,available:false,freeBytes:0,minFreeBytes,retentionSeconds:TTL/1000};}
  };
- const sweep=()=>{
+ const persistIndexQuietly=()=>{if(mediaStore)void persistIndex().catch(()=>{});};
+ const sweep=async()=>{
+  let changed=false;
   for(const [id,job] of jobs){
    if(now()-job.createdAt<TTL||job.status==="processing")continue;
    if(job.status==="queued"){
     const index=queue.indexOf(job);if(index>=0)queue.splice(index,1);
    }
-   if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
-   jobs.delete(id);
+   if(mediaStore&&job.storageKey)await mediaStore.deleteVideo(job.storageKey,job.size||0).catch(()=>{});
+   if(job.dir)await fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
+   jobs.delete(id);changed=true;
   }
+  if(changed)persistIndexQuietly();
  };
- const timer=setInterval(sweep,60000);timer.unref?.();
+ const timer=setInterval(()=>{void sweep().catch(()=>{});},60000);timer.unref?.();
  const launch=async job=>{
   const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),240000);
   try{
-   if(job.resume){
-    await fsp.rm(job.dir,{force:true,recursive:true});
-    job.resume=false;
-   }
-   await fsp.mkdir(job.dir,{recursive:true,mode:0o700});
+   if(job.resume&&!mediaStore&&job.dir)await fsp.rm(job.dir,{force:true,recursive:true});
+   job.resume=false;
+   if(mediaStore)job.dir=await fsp.mkdtemp(path.join(os.tmpdir(),"aryanzz-video-"));
+   else await fsp.mkdir(job.dir||path.join(root,job.id),{recursive:true,mode:0o700});
+   if(!job.dir)job.dir=path.join(root,job.id);
    job.output=path.join(job.dir,"aryanzz-video.mp4");
    job.status="processing";job.stage="Menyiapkan klip";job.progress=Math.max(0,job.progress||0);
    await persistJob(job);
@@ -261,36 +275,60 @@ function createVideoStitchService({
    if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES)throw Error("VIDEO_ASSEMBLY_OUTPUT_INVALID");
    if(!finalMedia.hasAudio||Math.abs(finalMedia.duration-job.expectedSeconds)>0.75)
     throw Error("VIDEO_ASSEMBLY_DURATION_OR_AUDIO_INVALID");
-   job.size=stat.size;job.progress=100;job.status="ready";job.stage="MP4 siap";job.error=null;
+   job.size=stat.size;
+   if(mediaStore){
+    job.storageKey="videos/"+job.id+".mp4";
+    await mediaStore.uploadVideo(job.storageKey,job.output,job.size,{jobid:job.id});
+    job.output=null;
+   }
+   job.progress=100;job.status="ready";job.stage="MP4 siap";job.error=null;
    await persistJob(job);
   }catch(error){
+   if(mediaStore&&job.storageKey){
+    await mediaStore.deleteVideo(job.storageKey,job.size||0).catch(()=>{});
+    job.storageKey=null;job.size=null;
+   }
    job.status="failed";job.stage="Penyatuan gagal";
    job.error=String(error?.message||"VIDEO_ASSEMBLY_FAILED").slice(0,190);
    await persistJob(job).catch(()=>{});
-  }finally{clearTimeout(timeout);active--;startNext();}
+  }finally{
+   clearTimeout(timeout);active--;
+   if(mediaStore&&job.dir)await fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
+   if(mediaStore)job.dir=null;
+   startNext();
+  }
  };
  const startNext=()=>{
   if(active>=1)return;
   while(queue.length){
    const job=queue.shift();
    if(!job||job.status!=="queued"||jobs.get(job.id)!==job)continue;
-   if(now()-job.createdAt>=TTL){jobs.delete(job.id);void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});continue;}
+   if(now()-job.createdAt>=TTL){
+    jobs.delete(job.id);if(job.dir)void fsp.rm(job.dir,{force:true,recursive:true}).catch(()=>{});
+    if(mediaStore&&job.storageKey)void mediaStore.deleteVideo(job.storageKey,job.size||0).catch(()=>{});
+    persistIndexQuietly();continue;
+   }
    active++;job.status="processing";job.stage=job.resume?"Memulihkan pekerjaan setelah server dimulai ulang":"Menyiapkan klip";
-   void launch(job);
-   return;
+   void launch(job);return;
   }
  };
  const loadPersistedJobs=async()=>{
-  await fsp.mkdir(root,{recursive:true,mode:0o700});
-  const entries=await fsp.readdir(root,{withFileTypes:true});
-  for(const entry of entries){
-   if(!entry.isDirectory()||!UUID.test(entry.name))continue;
-   const dir=path.join(root,entry.name),manifest=path.join(dir,"job.json");
-   let record;
-   try{record=JSON.parse(await fsp.readFile(manifest,"utf8"));}catch{
-    await fsp.rm(dir,{recursive:true,force:true}).catch(()=>{});continue;
+  let records=[];
+  if(mediaStore){
+   records=await mediaStore.init();
+  }else{
+   await fsp.mkdir(root,{recursive:true,mode:0o700});
+   const entries=await fsp.readdir(root,{withFileTypes:true});
+   for(const entry of entries){
+    if(!entry.isDirectory()||!UUID.test(entry.name))continue;
+    const dir=path.join(root,entry.name);
+    try{records.push(JSON.parse(await fsp.readFile(path.join(dir,"job.json"),"utf8")));}
+    catch{await fsp.rm(dir,{recursive:true,force:true}).catch(()=>{});}
    }
-   const valid=record&&record.id===entry.name&&Array.isArray(record.urls)&&
+  }
+  let changed=false;
+  for(const record of records){
+   const valid=record&&UUID.test(record.id||"")&&Array.isArray(record.urls)&&
     record.urls.length>=2&&record.urls.length<=MAX_CLIPS&&record.urls.every(x=>typeof x==="string")&&
     Array.isArray(record.clipDurations)&&record.clipDurations.length===record.urls.length&&
     record.clipDurations.every(x=>Number.isInteger(x)&&x>=1&&x<=15)&&
@@ -298,29 +336,40 @@ function createVideoStitchService({
     record.clipDurations.reduce((sum,value)=>sum+value,0)===record.expectedSeconds&&
     Object.prototype.hasOwnProperty.call(RATIO_DIMENSIONS,record.ratio)&&
     Number.isFinite(record.createdAt)&&["queued","processing","ready","failed"].includes(record.status);
-   if(!valid){await fsp.rm(dir,{recursive:true,force:true}).catch(()=>{});continue;}
-   if(now()-record.createdAt>=TTL){await fsp.rm(dir,{recursive:true,force:true}).catch(()=>{});continue;}
-   const job={...record,dir,output:path.join(dir,"aryanzz-video.mp4"),size:Number(record.size)||null};
+   if(!valid)continue;
+   if(now()-record.createdAt>=TTL){
+    if(mediaStore&&record.storageKey)await mediaStore.deleteVideo(record.storageKey,record.size||0).catch(()=>{});
+    else if(!mediaStore)await fsp.rm(path.join(root,record.id),{recursive:true,force:true}).catch(()=>{});
+    changed=true;continue;
+   }
+   const job={...record,size:Number(record.size)||null,dir:mediaStore?null:path.join(root,record.id),
+    output:mediaStore?null:path.join(root,record.id,"aryanzz-video.mp4")};
    if(record.status==="ready"){
     try{
-     const stat=await fsp.stat(job.output),media=await probeClipFile(job.output);
-     if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES||!media.hasAudio||
-      Math.abs(media.duration-job.expectedSeconds)>0.75)throw Error("VIDEO_OUTPUT_INVALID_AFTER_RESTART");
-     job.size=stat.size;job.progress=100;job.stage="MP4 siap";
+     if(mediaStore){
+      if(record.storageKey!=="videos/"+record.id+".mp4"||!Number.isInteger(job.size)||job.size<1000||job.size>MAX_OUTPUT_BYTES)
+       throw Error("VIDEO_OBJECT_METADATA_INVALID");
+      const head=await mediaStore.headVideo(record.storageKey);
+      if(Number(head.ContentLength)!==job.size)throw Error("VIDEO_OBJECT_SIZE_MISMATCH");
+     }else{
+      const stat=await fsp.stat(job.output),media=await probeClipFile(job.output);
+      if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES||!media.hasAudio||
+       Math.abs(media.duration-job.expectedSeconds)>0.75)throw Error("VIDEO_OUTPUT_INVALID_AFTER_RESTART");
+      job.size=stat.size;job.progress=100;job.stage="MP4 siap";
+     }
     }catch{
      job.status="failed";job.error="VIDEO_OUTPUT_MISSING_AFTER_RESTART";job.stage="Hasil MP4 tidak dapat dipulihkan";
-     await persistJob(job).catch(()=>{});
+     job.storageKey=null;changed=true;
     }
     jobs.set(job.id,job);continue;
    }
    if(record.status==="queued"||record.status==="processing"){
     job.status="queued";job.progress=0;job.stage="Melanjutkan pekerjaan setelah server dimulai ulang";
-    job.resume=true;jobs.set(job.id,job);queue.push(job);
-    await persistJob(job);
-    continue;
+    job.resume=true;jobs.set(job.id,job);queue.push(job);changed=true;continue;
    }
    jobs.set(job.id,job);
   }
+  if(changed&&mediaStore)await persistIndex();
   startNext();
  };
  const ready=loadPersistedJobs();
@@ -365,11 +414,12 @@ function createVideoStitchService({
    if(queue.length>=MAX_QUEUE)return respond(res,429,{ok:false,error:"Antrean FFmpeg baru saja penuh. Klip tetap aman; coba kirim ulang."});
    const id=randomUUID(),job={id,urls,ratio:data.ratio,clipDurations,expectedSeconds:duration,
     createdAt:now(),status:"queued",progress:0,stage:"Menunggu giliran FFmpeg",size:null,
-    dir:path.join(root,id),resume:false};
+    dir:mediaStore?null:path.join(root,id),resume:false,storageKey:null};
+   jobs.set(id,job);
    try{await persistJob(job);}catch{
-    return respond(res,503,{ok:false,code:"VIDEO_JOB_PERSIST_FAILED",error:"Pekerjaan video tidak dapat disimpan secara aman."});
+    jobs.delete(id);return respond(res,503,{ok:false,code:"VIDEO_JOB_PERSIST_FAILED",error:"Pekerjaan video tidak dapat disimpan secara aman."});
    }
-   jobs.set(id,job);queue.push(job);startNext();
+   queue.push(job);startNext();
    return respond(res,202,publicJob(job));
   }
   const match=url.pathname.match(/^\/ai\/video\/stitch\/([a-f0-9-]{36})(?:\/(file))?$/);
@@ -377,7 +427,20 @@ function createVideoStitchService({
   const job=jobs.get(match[1]);
   if(!job)return respond(res,404,{ok:false,error:"Hasil video tidak ditemukan atau telah kedaluwarsa."});
   if(match[2]==="file"){
-   if(job.status!=="ready"||!job.output)return respond(res,409,{ok:false,error:"Video belum selesai digabung."});
+   if(job.status!=="ready")return respond(res,409,{ok:false,error:"Video belum selesai digabung."});
+   if(mediaStore&&job.storageKey){
+    let stored;
+    try{stored=await mediaStore.getVideo(job.storageKey);}catch{return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia."});}
+    const length=Number(stored.ContentLength||job.size||0);
+    if(!stored.Body||length!==job.size||length<1000||length>MAX_OUTPUT_BYTES){
+     await stored.Body?.destroy?.();return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia atau berubah."});
+    }
+    res.writeHead(200,{"content-type":"video/mp4","content-length":String(length),
+     "content-disposition":'attachment; filename="aryanzz-ai-video.mp4"',"cache-control":"private,no-store",
+     "x-content-type-options":"nosniff"});
+    stored.Body.on?.("error",()=>res.destroy());stored.Body.pipe(res);return;
+   }
+   if(!job.output)return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia."});
    let stat;try{stat=await fsp.stat(job.output);}catch{return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia."});}
    if(stat.size!==job.size||stat.size<1000||stat.size>MAX_OUTPUT_BYTES)
     return respond(res,410,{ok:false,error:"File MP4 tidak lagi tersedia atau berubah."});
@@ -385,8 +448,7 @@ function createVideoStitchService({
     "content-disposition":'attachment; filename="aryanzz-ai-video.mp4"',"cache-control":"private,no-store",
     "x-content-type-options":"nosniff"});
    const stream=fs.createReadStream(job.output);
-   stream.on("error",()=>res.destroy());
-   stream.pipe(res);return;
+   stream.on("error",()=>res.destroy());stream.pipe(res);return;
   }
   return respond(res,job.status==="failed"?502:200,publicJob(job));
  };
