@@ -3,6 +3,7 @@ import {createRequire} from "node:module";
 const require=createRequire(import.meta.url);
 const {buildFfmpegArgs,ffmpegProgressPercent,createVideoStitchService,safePublicIp}=require("../integrations/scrapr-bridge/ai-video-stitch.cjs");
 const service=createVideoStitchService({trustedProxy:true});
+await service.ready;
 assert.equal(safePublicIp("8.8.8.8"),true);
 assert.equal(safePublicIp("1.1.1.1"),true);
 assert.equal(safePublicIp("192.0.1.1"),true,"valid neighboring IPv4 ranges must not be overblocked");
