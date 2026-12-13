@@ -61,7 +61,11 @@
     const url=value instanceof URL?value:safeUrl(String(value||""));
     if(!url)return null;
     const host=url.hostname.toLowerCase().replace(/^www\./,"");
-    return platformCatalogEntries().find(platform=>(platform.domains||[]).some(domain=>host===domain||host.endsWith("."+domain)))||null;
+    let best=null,longest=0;
+    for(const platform of platformCatalogEntries())for(const domain of platform.domains||[]){
+      if(domain.length>longest&&(host===domain||host.endsWith("."+domain))){best=platform;longest=domain.length;}
+    }
+    return best;
   }
   function platformIdForUrl(value) {
     const entry=platformEntryForUrl(value);
@@ -1969,7 +1973,7 @@ function socialNetworkPlan(selected=0){
         };
         const probeTasks=orderedCandidates.map(candidate=>({candidate,task:inspectCandidate(candidate)}));
         const probeErrors=[];
-        let selectedResult=null;
+        let selectedResult=null,exactTransfers=0;
         for await(const result of readySocialProbes(probeTasks,mode,requestedAudioFormat)){
           if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
           if(!result.check?.valid){
@@ -1996,6 +2000,32 @@ function socialNetworkPlan(selected=0){
             try{return await muxSocialVideo(result.candidate,info,bar,progressText,progressMeta,quality)}
             catch(error){lastMuxError=String(error?.message||error).slice(0,200);continue;}
           }
+          if(mode==="video"&&result.check.extension==="mp4"&&!result.candidate.videoOnly){
+            const exactHeight=Number(quality)||0,reportedSize=Number(result.check.bytes)||0;
+            const probedSize=result.check.rangeSupported?exactRangeTotal(result.check.contentRange):reportedSize;
+            if(canStageExactMp4(probedSize,exactHeight)&&probedSize===reportedSize){
+              if(exactTransfers>=2)continue;
+              exactTransfers++;
+              const filenameBase=safeFilename(info.outputName||info.title||"aryanzz-media").replace(/\.[a-z0-9]{2,5}$/i,"");
+              const downloadUrl=new URL(result.candidateUrl.href);
+              downloadUrl.searchParams.set("filename",filenameBase);
+              downloadUrl.searchParams.set("expected",String(reportedSize));
+              const filename=filenameBase+".mp4",container=bar.parentElement?.parentElement;
+              try{
+                await downloadStreamToBlob(downloadUrl.href,reportedSize,filename,"video/mp4",mode,bar,progressText,progressMeta,container,{
+                  maxBytes:reportedSize,requireSignature:true,verifyExpectedSize:true,exactHeight,expectedDuration:info.duration
+                });
+              }catch(error){
+                if(activeDownloadController?.signal.aborted||error?.name==="AbortError")throw error;
+                probeErrors.push(String(error?.message||error).slice(0,180));
+                resetDownloadRate(progressMeta);
+                if(bar)bar.style.width="0%";
+                progressText.textContent="Sumber gagal saat transfer · mencoba sumber setara…";
+                continue;
+              }
+              remember(url,filename,mode,quality);return filename;
+            }
+          }
           selectedResult=result;break;
         }
         if(!selectedResult){
@@ -2021,14 +2051,6 @@ function socialNetworkPlan(selected=0){
         // progressive MP4/native MP3 instead of assembling multi-megabyte Blobs in RAM.
         // Adaptive video-only sources still use the mux path to preserve their audio.
         if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly){
-          const exactHeight=Number(quality)||0;
-          const probedSize=check.rangeSupported?exactRangeTotal(check.contentRange):reportedSize;
-          if(canStageExactMp4(probedSize,exactHeight)&&probedSize===reportedSize){
-            await downloadStreamToBlob(downloadUrl.href,reportedSize,filename,"video/mp4",mode,bar,progressText,progressMeta,container,{
-              maxBytes:reportedSize,requireSignature:true,verifyExpectedSize:true,exactHeight,expectedDuration:info.duration
-            });
-            remember(url,filename,mode,quality);return filename;
-          }
           return nativeHandoff("Tanda awal MP4 terverifikasi. Chrome mengunduh stream langsung tanpa merakit Blob di memori.");
         }
         if(mode==="audio"&&requestedAudioFormat!=="mp3")

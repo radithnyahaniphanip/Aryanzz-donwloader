@@ -6,7 +6,7 @@ import {join} from "node:path";
 import {runInNewContext} from "node:vm";
 
 const source=readFileSync(new URL("../public/downloader.js",import.meta.url),"utf8");
-const start=source.lastIndexOf("    async function downloadFile(");
+const start=source.lastIndexOf("    function socialProbePriority(");
 const end=source.indexOf("  function addAudioDiscovery",start);
 const origin="https://fixture.invalid";
 const profiles=[[854,480],[1280,720],[1920,1080],[2560,1440],[3840,2160],[7680,4320]];

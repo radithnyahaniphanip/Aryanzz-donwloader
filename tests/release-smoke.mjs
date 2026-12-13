@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import "./social-download-probe-order.mjs";
+import "./platform-catalog-host-priority.mjs";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../public/index.html");

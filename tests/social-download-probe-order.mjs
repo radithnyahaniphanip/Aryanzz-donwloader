@@ -43,3 +43,44 @@ assert.ok(js.includes("for await(const result of readySocialProbes(probeTasks,mo
 assert.ok(js.includes('if(!result.check?.valid)'));
 assert.ok(js.includes("convertYoutubeAudioStreamToMp3(input,result.check.extension,info,bar,progressText,progressMeta,audioBitrate)"));
 console.log("PASS: verified same-quality race, MP4 order, MP3 conversion priority, original-format preference and rejection.");
+
+
+{
+ const firstGoodButBroken={mode:"video",height:1080,ext:"mp4",downloadUrl:'https://test.example/api/social-file?case=first'},
+       fallback={...firstGoodButBroken,downloadUrl:'https://test.example/api/social-file?case=second'},
+       lower={...firstGoodButBroken,height:720,downloadUrl:'https://test.example/api/social-file?case=lower'};
+ const stop=js.indexOf("  function addAudioDiscovery",b);
+ assert.ok(stop>b);
+ function exercise(abort=false,alwaysFail=false) {
+   const calls=[],saved=[],inspected=[];
+   const fn=vm.runInNewContext(js.slice(a,stop)+"\ndownloadFile",{
+     URL,DOMException,location:{origin:"https://test.example"},activeDownloadController:null,
+     safeUrl:s=>new URL(s),safeFilename:s=>s,downloadTimeoutSignal:()=>undefined,
+     fetch:async u=>{inspected.push(new URL(u).searchParams.get("case")); return {ok:true,json:async()=>({valid:true,extension:"mp4",bytes:40000})}},
+     canStageExactMp4:()=>true,
+     downloadStreamToBlob:async (u,bytes,filename,mime,mode,bar,txt,meta,box,opts)=>{
+       const id=new URL(u).searchParams.get("case");
+       calls.push([id,opts.exactHeight,opts.verifyExpectedSize]);
+       if(id==="first"||alwaysFail)throw (abort?new DOMException("Cancelled","AbortError"):new Error("Transfer incomplete"));
+     },
+     handoffDownloadToChrome:()=>{throw new Error("Must not send an unvalidated fallback to Chrome");},
+     resetDownloadRate:()=>{},remember:(u,filename)=>saved.push(filename)
+   });
+   const done=fn("https://tiktok.com/example","video",1080,{style:{},parentElement:{}},{},{title:"QA",formats:[firstGoodButBroken,fallback,lower]},"mp3",{});
+   return {calls,saved,inspected,done};
+ }
+ const run=exercise();
+ assert.equal(await run.done,"QA.mp4");
+ assert.deepEqual(run.calls,[["first",1080,true],["second",1080,true]]);
+ assert.deepEqual(run.saved,["QA.mp4"]);
+ assert.ok(!run.inspected.includes("lower"));
+ const aborted=exercise(true);
+ await assert.rejects(aborted.done,{name:"AbortError"});
+ assert.equal(aborted.calls.length,1);
+ assert.equal(aborted.saved.length,0);
+ const failed=exercise(false,true);
+ await assert.rejects(failed.done,{code:"VIDEO_SOURCE_UNAVAILABLE"});
+ assert.equal(failed.calls.length,2);
+ assert.equal(failed.saved.length,0);
+ console.log("PASS: complete-transfer failure retries exact 1080p, cancellation stops immediately, exhaustion does not save.");
+}
