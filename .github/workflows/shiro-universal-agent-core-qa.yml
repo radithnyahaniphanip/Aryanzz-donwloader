@@ -5,12 +5,14 @@ on:
     paths:
       - 'src/ai-agent-core.js'
       - 'src/ai-agent-adapters.js'
+      - 'src/ai-github-reader.js'
       - 'src/ai-studio.js'
       - 'public/ai-studio.js'
       - 'public/ai-studio.css'
       - 'migrations/0018_shiro_agent_tasks.sql'
       - 'tests/ai-agent-core-smoke.mjs'
       - 'tests/ai-agent-chat-integration-smoke.mjs'
+      - 'tests/ai-github-reader-smoke.mjs'
       - 'tests/ai-studio-smoke.mjs'
       - 'docs/SHIRO-UNIVERSAL-AGENT-GITHUB-PLAN.md'
       - '.github/workflows/shiro-universal-agent-core-qa.yml'
@@ -31,11 +33,14 @@ jobs:
         run: |
           node --check src/ai-agent-core.js
           node --check src/ai-agent-adapters.js
+          node --check src/ai-github-reader.js
           node --check src/ai-studio.js
           node --check public/ai-studio.js
       - name: Run agent core security and execution tests
         run: node tests/ai-agent-core-smoke.mjs
       - name: Run chat research adapter integration tests
         run: node tests/ai-agent-chat-integration-smoke.mjs
+      - name: Run public GitHub reader security tests
+        run: node tests/ai-github-reader-smoke.mjs
       - name: Run existing AI Studio regression suite
         run: node tests/ai-studio-smoke.mjs
