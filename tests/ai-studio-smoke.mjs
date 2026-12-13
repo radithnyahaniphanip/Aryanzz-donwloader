@@ -45,7 +45,7 @@ assert.ok(aiServer.includes('import {creativeCapabilities,buildCreativePlan,veri
 assert.ok(aiServer.includes('import {handleAiVideoStitch} from "./ai-video-stitch.js"')&&
  aiServer.includes('path==="/api/ai/video/stitch"')&&stitchServer.includes('clipDurations'),
  "Long MP4 stitching must use the authenticated Worker proxy and validate segment metadata.");
-assert.ok(aiServer.includes('duration,ratio}')&&aiServer.includes('mediaDetails')&&aiServer.includes('INSERT OR IGNORE INTO ai_messages'),
+assert.ok(aiServer.includes('duration,ratio}')&&aiServer.includes('mediaDetails')&&stitchServer.includes('INSERT OR IGNORE INTO ai_messages'),
  "Each saved AI video segment must retain its actual duration and aspect ratio for safe stitching.");
 assert.ok(aiClient.includes("duration>120")&&aiClient.includes("Credits ditagih")&&aiClient.includes("segmentDurations")&&aiClient.includes("prompt:text"),
  "Long-video requests above 120 seconds must be rejected before any provider segment or Credits are used.");
