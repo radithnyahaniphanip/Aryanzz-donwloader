@@ -32,6 +32,38 @@ async function probeImage(rawUrl){
   return {status:response.status,mime,disposition,firstChunkBytes:bytes.byteLength,signatureValid};
 }
 
+
+function mediaSignature(bytes,ext){
+ const text=(a,b)=>String.fromCharCode(...bytes.subarray(a,b));
+ if(ext==="mp4"||ext==="m4a")return bytes.length>=12&&text(4,8)==="ftyp";
+ if(ext==="mp3")return bytes.length>=4&&(text(0,3)==="ID3"||(bytes[0]===255&&(bytes[1]&224)===224));
+ if(ext==="flac")return text(0,4)==="fLaC";
+ if(ext==="wav")return text(0,4)==="RIFF"&&text(8,12)==="WAVE";
+ if(ext==="ogg"||ext==="opus")return text(0,4)==="OggS";
+ if(ext==="webm"||ext==="mkv")return bytes.length>=4&&bytes[0]===26&&bytes[1]===69&&bytes[2]===223&&bytes[3]===163;
+ if(ext==="mov")return bytes.length>=12&&text(4,8)==="ftyp";
+ if(ext==="aac")return bytes.length>=2&&bytes[0]===255&&(bytes[1]&246)===240;
+ return false;
+}
+async function probeMediaTransfer(rawUrl,ext){
+ const url=new URL(rawUrl,base);
+ if(url.origin!==new URL(base).origin||url.pathname!=="/api/social-file")
+  throw new Error("Media URL is not the same-origin verified download proxy.");
+ const response=await fetch(url.href,{headers:{accept:"video/*,audio/*,application/octet-stream",range:"bytes=0-65535"},cache:"no-store",signal:AbortSignal.timeout(14000)});
+ const mime=String(response.headers.get("content-type")||"").split(";")[0].toLowerCase();
+ const disposition=String(response.headers.get("content-disposition")||"");
+ const range=response.headers.get("content-range")||"";
+ const reader=response.body?.getReader();let first=null;
+ if(reader){try{const part=await reader.read();first=part.value||null;}finally{await reader.cancel().catch(()=>{});}}
+ const bytes=first||new Uint8Array();
+ const statusOk=response.status===200||response.status===206;
+ const rangeOk=response.status!==206||/^bytes 0-\d+\/(?:\d+|\*)$/.test(range);
+ const signatureValid=mediaSignature(bytes,ext);
+ return {status:response.status,mime,disposition,range,firstChunkBytes:bytes.byteLength,signatureValid,
+  transferReady:statusOk&&rangeOk&&mime.startsWith(ext==="mp4"||ext==="webm"||ext==="mov"||ext==="mkv"?"video/":"audio/")&&signatureValid,
+  error:!statusOk?"HTTP "+response.status:!rangeOk?"Invalid Content-Range":!signatureValid?"Media signature mismatch":""};
+}
+
 const rows=dedicated.map(platform=>({
   platform:platform.id,
   providerKey:platform.providerKey,
@@ -49,6 +81,7 @@ const rows=dedicated.map(platform=>({
   providerDiagnostics:null,
   embedAvailable:false,
   mediaProbe:null,
+  mediaTransferProbe:null,
   imageSearchStatus:"not-run",
   imageResults:0,
   imagePreview:null,
@@ -118,6 +151,10 @@ for(const row of rows){
               mimeType:probeData.mimeType||null,extension:probeData.extension||null,
               bytes:probeData.bytes||probeData.contentLength||null,
               error:String(probeData.error||"").slice(0,180)};
+            if(row.mediaProbe.valid===true){
+              try{row.mediaTransferProbe=await probeMediaTransfer(probeCandidate.downloadUrl,probeCandidate.ext);}
+              catch(error){row.mediaTransferProbe={transferReady:false,error:String(error?.message||error).slice(0,180)};}
+            }
           }catch(error){row.mediaProbe={error:String(error?.message||error).slice(0,180)}}
         }
         if(row.platform==="spotify"&&row.embedAvailable)row.detail=(row.detail?row.detail+" | ":"")+"Official Spotify embed only; direct MP3 export is not available.";
@@ -330,6 +367,15 @@ const summary={
   verifiedMediaFiles:rows.filter(row=>row.mediaProbe?.valid===true).length,
   verifiedVideoFiles:rows.filter(row=>row.searchMode==="video"&&row.mediaProbe?.valid===true).length,
   verifiedAudioFiles:rows.filter(row=>row.searchMode==="audio"&&row.mediaProbe?.valid===true).length,
+  mediaTransferReady:rows.filter(row=>row.mediaTransferProbe?.transferReady===true).length,
+  mediaTransferProbed:rows.filter(row=>row.mediaTransferProbe!==null).length,
+  catalogCoverage:{
+    entries:PLATFORM_CATALOG.length,
+    dedicatedEntries:dedicated.length,
+    dedicatedPrimary:dedicated.filter(item=>!item.aliasOf).length,
+    aliases:dedicated.filter(item=>item.aliasOf).map(item=>({id:item.id,aliasOf:item.aliasOf})),
+    genericAutoDetectOnly:PLATFORM_CATALOG.filter(item=>item.providerKey==="aio").map(item=>item.id)
+  },
   imageSearchOk:rows.filter(row=>row.imageSearchStatus==="ok").length,
   imageSearchWithResults:rows.filter(row=>row.imageResults>0).length,
   imageDownloadReady:rows.filter(row=>row.imageDownloadReady).length,
@@ -355,6 +401,9 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   verifiedMediaFiles:summary.verifiedMediaFiles,
   verifiedVideoFiles:summary.verifiedVideoFiles,
   verifiedAudioFiles:summary.verifiedAudioFiles,
+  mediaTransferReady:summary.mediaTransferReady,
+  mediaTransferProbed:summary.mediaTransferProbed,
+  catalogCoverage:summary.catalogCoverage,
   imageSearchOk:summary.imageSearchOk,
   imageSearchWithResults:summary.imageSearchWithResults,
   imageDownloadReady:summary.imageDownloadReady,
