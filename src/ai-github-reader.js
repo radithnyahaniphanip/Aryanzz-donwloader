@@ -113,7 +113,7 @@ export async function readPublicGitHubRepository(_env,rawUrl,{fetchImpl=fetch}={
    }catch{}
   }
  }
- const url=String(metadata.html_url||target.url);
+ const url=target.url;
  return {
   kind:"github-repository",
   url,title:String(metadata.full_name||readTitle).slice(0,180),
