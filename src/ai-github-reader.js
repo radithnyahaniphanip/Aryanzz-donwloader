@@ -64,8 +64,22 @@ async function githubJson(fetchImpl,url){
  if(response.status===404)throw Object.assign(Error("GITHUB_REPOSITORY_NOT_PUBLIC_OR_PATH_MISSING"),{code:"GITHUB_NOT_FOUND"});
  if(response.status===403||response.status===429)throw Object.assign(Error("GITHUB_API_RATE_LIMITED"),{code:"GITHUB_RATE_LIMITED"});
  if(!response.ok)throw Object.assign(Error("GITHUB_API_REQUEST_FAILED"),{code:"GITHUB_API_FAILED"});
- const raw=await response.text();
- if(raw.length>MAX_JSON_BYTES)throw Object.assign(Error("GITHUB_RESPONSE_TOO_LARGE"),{code:"GITHUB_RESPONSE_TOO_LARGE"});
+ const tooLarge=()=>Object.assign(Error("GITHUB_RESPONSE_TOO_LARGE"),{code:"GITHUB_RESPONSE_TOO_LARGE"});
+ if(Number(response.headers.get("content-length")||0)>MAX_JSON_BYTES){
+  await response.body?.cancel().catch(()=>{});throw tooLarge();
+ }
+ if(!response.body)throw Object.assign(Error("GITHUB_RESPONSE_INVALID"),{code:"GITHUB_RESPONSE_INVALID"});
+ const reader=response.body.getReader(),decoder=new TextDecoder();
+ let bytes=0,raw="";
+ try{
+  while(true){
+   const {done,value}=await reader.read();if(done)break;
+   bytes+=value.byteLength;
+   if(bytes>MAX_JSON_BYTES){await reader.cancel().catch(()=>{});throw tooLarge();}
+   raw+=decoder.decode(value,{stream:true});
+  }
+  raw+=decoder.decode();
+ }finally{reader.releaseLock();}
  try{return JSON.parse(raw);}catch{throw Object.assign(Error("GITHUB_RESPONSE_INVALID"),{code:"GITHUB_RESPONSE_INVALID"});}
 }
 function decodeTextFile(file){
