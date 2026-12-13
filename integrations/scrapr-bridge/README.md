@@ -24,7 +24,7 @@ No working Railway Node host = NO WORKING Scrapr extractor. The Worker reports a
 
 ## Durable MP4 storage (S3-compatible)
 
-The video stitch service supports a private S3-compatible bucket for completed MP4 files and its job index. The recommended card-free starter is Tigris Standard storage: 5 GB, 10,000 write/list requests and 100,000 read requests per month, with no egress charge. Check the current provider allowance before public release; the service defaults to a 5 GB storage cap and blocks new paid jobs when less than one maximum-job reserve remains.
+The video stitch service supports a private S3-compatible bucket for completed MP4 files and its job index. The recommended starter is Tigris Standard storage: its official pricing page lists 5 GB, 10,000 Class A and 100,000 Class B requests per month, with zero egress fees. Check the current provider allowance before public release; the service defaults to a 5 GB storage cap and blocks new paid jobs when less than one maximum-job reserve remains.
 
 Create a private bucket in Tigris (for example, `aryanzz-media`), create an access key with read/write access limited to that bucket, then set these Railway variables on the existing `scrapr-node` service:
 
