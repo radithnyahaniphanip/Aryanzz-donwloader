@@ -464,7 +464,7 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/customise-catalog")return request.method==="GET"?reply({ok:true,...getCustomiseCatalogPayload(env)}):reply({ok:false,error:"Metode tidak diizinkan."},405);
  if(path==="/api/ai/tools/config")return handleToolConfig(request,env,user);
  if(path==="/api/ai/tools/skills")return handlePersonalSkills(request,env,user);
- if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id)),capabilities:capabilityCatalog(env)});
+ if(path==="/api/ai/capabilities"&&request.method==="GET")return reply({ok:true,...publicAryanzzCapabilities(await memberEntitlement(db,user.id)),capabilities:capabilityCatalog(env),creativeCapabilities:creativeCapabilities(env)});
  if(path==="/api/ai/creative/capabilities"&&request.method==="GET")return reply({ok:true,capabilities:creativeCapabilities(env)});
  if(path==="/api/ai/moderation"&&request.method==="GET")
   return reply({ok:true,...await aiModerationState(db,user.id)});
