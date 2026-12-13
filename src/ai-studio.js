@@ -26,6 +26,7 @@ import {DOLA_STYLE_PROMPT,SECURITY_POLICY_PROMPT} from "./ai-persona-security.js
 import {shiroNaturalStyleHint} from "./shiro-natural-style.js";
 import {shiroNativePlanningHint} from "./shiro-native-planning.js";
 import {runShiroReadOnlyAgent} from "./ai-agent-adapters.js";
+import {handlePublicJobs} from "./shiro-public-jobs.js";
 import {explicitNoWeb} from "./ai-auto-web.js";
 import {readPublicGitHubRepository} from "./ai-github-reader.js";
 import {tajwidContext} from "./ai-tajwid-text.js";
@@ -558,6 +559,11 @@ export async function handleAIStudio(request,env){
  if(path==="/api/ai/threads"&&request.method==="GET"){
   const list=await db.prepare("SELECT id,title,created_at AS createdAt,updated_at AS updatedAt FROM ai_threads WHERE user_id=?1 ORDER BY updated_at DESC LIMIT 80").bind(user.id).all();
   return reply({ok:true,threads:list.results||[]});
+ }
+ if(path==="/api/ai/agent/public-jobs"){
+  // Public, bounded metadata reads only. No model, provider tools or credit debit.
+  // Existing authenticated session and profile moderation gates run above.
+  return handlePublicJobs(request,db,user);
  }
  if(path==="/api/ai/agent/tasks"&&request.method==="GET"){
   await ensureAgentTables(db);
