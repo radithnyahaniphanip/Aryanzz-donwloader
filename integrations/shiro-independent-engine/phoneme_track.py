@@ -2,6 +2,7 @@
 import ctypes as C
 import ctypes.util
 import re
+import wave
 
 class Id(C.Union):
     _fields_=[('number',C.c_int),('name',C.c_char_p),('string',C.c_char*8)]
@@ -18,15 +19,16 @@ def viseme(symbol):
     if s[0] in 'aɑæɐʌə':return 'open'
     return 'neutral'
 
-def phonemes(text):
+def phonemes(text,wav_path=None):
     if not isinstance(text,str) or not text.strip() or len(text)>180:raise ValueError('Invalid text')
     name=ctypes.util.find_library('espeak')
     if not name:raise RuntimeError('libespeak unavailable')
-    lib=C.CDLL(name);cbtype=C.CFUNCTYPE(C.c_int,C.POINTER(C.c_short),C.c_int,C.POINTER(Event));events=[];samples=0
+    lib=C.CDLL(name);cbtype=C.CFUNCTYPE(C.c_int,C.POINTER(C.c_short),C.c_int,C.POINTER(Event));events=[];samples=0;chunks=[]
     @cbtype
     def callback(wav,count,ptr):
         nonlocal samples
         samples+=count
+        if wav and count>0 and wav_path is not None:chunks.append(C.string_at(wav,count*2))
         if ptr:
             i=0
             while i<10000 and ptr[i].type:
@@ -49,8 +51,12 @@ def phonemes(text):
         lib.espeak_Synchronize()
     finally:lib.espeak_Terminate()
     if not events or samples<=0:raise RuntimeError('No phoneme events')
+    if wav_path is not None:
+        with wave.open(str(wav_path),'wb') as f:
+            f.setnchannels(1);f.setsampwidth(2);f.setframerate(rate);f.writeframes(b''.join(chunks))
     return {'duration':samples/rate,'events':events}
 
 if __name__=='__main__':
-    import json,sys
-    print(json.dumps(phonemes(sys.argv[1]),ensure_ascii=False))
+    import argparse,json
+    p=argparse.ArgumentParser();p.add_argument('--text',required=True);p.add_argument('--wav');a=p.parse_args()
+    print(json.dumps(phonemes(a.text,a.wav),ensure_ascii=False))
