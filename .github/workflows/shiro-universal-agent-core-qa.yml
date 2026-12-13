@@ -1,4 +1,5 @@
 name: Shiro Universal Agent Core QA
+# Push validation also covers staged S3 request-budget and restart-recovery changes.
 on:
   push:
     branches: ['feature/shiro-universal-agent-foundation-20261213']
