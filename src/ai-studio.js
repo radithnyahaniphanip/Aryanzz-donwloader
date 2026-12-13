@@ -1,4 +1,4 @@
-import {analysisCSVContext,analysisCSVResult} from "./ai-data-analysis.js";
+import {analysisCSVContext,analysisCSVResult,exportAnalysisCSV} from "./ai-data-analysis.js";
 import {capabilityCatalog,capabilityTaskGuidance} from "./ai-capability-registry.js";
 import {runAryanzzUnifiedPipeline} from "./ai-unified-core.js";
 import {CREDIT_COSTS,creditBalance,reserveCredits,personaFor,savePersona,personaInstruction,conversationContext,searchCurrentWeb} from "./ai-enhancements.js";
@@ -1134,7 +1134,7 @@ export async function handleAIStudio(request,env){
    }
    if(!scenePlan){if(model.providerContext)await saveXaiProviderContextSafe(db,env,user,threadId,now+1,model.providerContext);}
    return reply({ok:true,threadId,userMessageId,message:{id:replyId,role:"assistant",content:answer,createdAt:now+1},model:"aryanzz-ai",
-    localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,agent:agentSummary||undefined,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
+    localReply:["ARYANZZ Product Knowledge","ARYANZZ Math","ARYANZZ Quick Greeting"].includes(model.model),usingFallback:!!model.fallback,fallbackReason:model.fallbackReason||null,partial:!!model.partial,effort:effort.id,dataAnalysis:dataAnalysis||undefined,dataAnalysisExport:exportAnalysisCSV(dataAnalysis)||undefined,research:research||undefined,sources:finalSources,toolSuggestions:tools.recommendations,agent:agentSummary||undefined,webSearched:!!lookup.searched||providerSources.length>0,webUnavailable:!!lookup.reason&&!providerSources.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost,limitedPaid,creditDowngraded,requestedCost:cost,identity:"Shiro ARYANZZ"});
    };
    // Real model streaming for normal internal conversation. Keep verified math,
