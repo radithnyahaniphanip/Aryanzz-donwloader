@@ -24,7 +24,7 @@ export function creativeCapabilities(env={}){
   {id:"voice",name:"Voice-over TTS",status:voiceReady(env)?"configured":"unconfigured",route:"/api/ai/voice",output:"MP3",description:"Narration and TTS require the owner-enabled voice provider."},
   {id:"music",name:"Original music",status:musicReady(env)?"configured":"unconfigured",route:"/api/ai/music",output:"MP3",description:"Original 30-second composition; not a catalogue of existing songs."},
   {id:"animation",name:"Local animation",status:"partial",route:"browser-local",output:"MP4/WebM",description:"Limited browser-side motion patterns; not general AI animation."},
-  {id:"sfx",name:"Sound effects generation",status:"planned",route:null,output:"Audio file",description:"Sound-design plans can be written; no dedicated SFX generator is connected."},
+  {id:"sfx",name:"Procedural sound effects",status:"implemented",route:"browser-local-sfx",output:"WAV · PCM 16-bit stereo",description:"Generate layered procedural sound effects locally in the browser and validate the RIFF/WAVE output; this is synthesis, not recorded or neural sound."},
   {id:"vfx",name:"Visual effects",status:"partial",route:"chat-production-plan",output:"Effect plan/code",description:"Can plan effects and write implementation code; no integrated film VFX renderer."},
   {id:"3d",name:"3D modeling and rendering",status:"partial",route:"chat-production-plan",output:"3D scene specification",description:"Can produce scene specifications and prototype code; no production 3D render service is connected to chat."},
   {id:"website",name:"Website and app builder",status:chatReady(env)?"configured":"unconfigured",route:"chat-code",output:"Source files/preview",description:"Generate and review source code; hosting and deployment remain separate."},
@@ -115,9 +115,12 @@ export function buildCreativePlan(prompt,env={},options={}){
   else addBlock("AI_MUSIC_PROVIDER_MISSING","Provider musik original belum diaktifkan");
   steps.push(step("verify-audio","Verifikasi URL HTTPS dan respons audio",ready?"ready":"blocked",ready?null:"AI_MUSIC_PROVIDER_MISSING"));
  }else if(intent.id==="sfx"){
-  route="chat-production-plan";status="planned";execution="plan_only";
-  steps.push(step("design-cue-sheet","Susun cue sheet SFX: timestamp, sumber suara, intensitas, layer dan transisi","planned"));
-  addBlock("AI_SFX_GENERATOR_MISSING","Belum ada generator SFX yang terhubung untuk membuat file audio");
+  route="browser-local-sfx";status="implemented";execution="ready";
+  steps.push(step("select-sfx-layers","Pilih layer efek suara berdasarkan prompt"));
+  steps.push(step("synthesize-sfx","Sintesis efek suara secara lokal dengan Web Audio"));
+  steps.push(step("encode-wav","Encode PCM 16-bit stereo menjadi WAV"));
+  steps.push(step("verify-wav","Periksa RIFF/WAVE header dan ukuran file"));
+  steps.push(step("download-wav","Sediakan audio player dan unduhan WAV"));
  }else if(intent.id==="vfx"){
   route="chat-production-plan";status="partial";execution="plan_only";
   steps.push(step("design-vfx","Susun shot-by-shot VFX, compositing, tracking dan render requirements","planned"));
