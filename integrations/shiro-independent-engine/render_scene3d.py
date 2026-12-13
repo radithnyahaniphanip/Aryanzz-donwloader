@@ -2,7 +2,7 @@
 import argparse,json,math,pathlib
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
-from render_story import render,FPS
+from render_story import render,FPS,mouth_shape
 from materials import draw_material
 
 VERT=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],dtype=float)
@@ -53,7 +53,7 @@ def render_frame3d(plan,s,t,w,h,mouth=None):
         for sign in (-1,1):
             swing=sign*.13*math.sin(phase) if moving else 0
             box((x+sign*.14,.34+bob,z+swing),(.19,.65,.21),'#35435c');box((x+sign*.14,.08,z+swing+.08),(.23,.16,.35),'#263245');box((x+sign*.37,1.03+bob,z-swing),(.15,.61,.16),ch['skin']);box((x+sign*.105,1.67+bob,z+.218),(.055,.07,.018),'#202834')
-        opening=(mouth or {}).get(name,0);box((x,1.51+bob,z+.218),(.11,.025+.065*opening,.017),'#763c42')
+        mw,opening=mouth_shape((mouth or {}).get(name,0));box((x,1.51+bob,z+.218),(.11*mw,.025+.065*opening,.017),'#763c42')
     for _,points,rgb,material,seed in sorted(polys,key=lambda p:p[0],reverse=True):draw_material(d,points,rgb,material,seed)
     if s['effect']=='rain' or s['mood']=='rain':
         for i in range(90):
