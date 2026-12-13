@@ -21,7 +21,7 @@ assert.ok(filter.includes("tpad=stop_mode=clone:stop_duration=0.1999999999999993
 assert.ok(args.includes("[outv]")&&args.includes("[outa]"));
 assert.ok(args.includes("-c:a")&&args[args.indexOf("-c:a")+1]==="aac");
 assert.ok(args.includes("-c:v")&&args[args.indexOf("-c:v")+1]==="libx264");
-assert.ok(args.includes("-t")&&args[args.indexOf("-t")+1]==="30","the output is capped at the requested total duration");
+assert.ok(args.lastIndexOf("-t")>=0&&args[args.lastIndexOf("-t")+1]==="30","the output is capped at the requested total duration");
 assert.ok(!args.includes("-an"),"the final MP4 must not discard audio");
 
 const ratios={
