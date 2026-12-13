@@ -10,7 +10,7 @@ SFX = {'rain','wind','thunder','steps','water','whoosh','impact','chime','birds'
 def validate(p):
     assert isinstance(p, dict) and isinstance(p.get('title'),str) and 0<len(p['title'])<=100
     chars=p['characters']; scenes=p['scenes']
-    assert isinstance(chars,list) and 1<=len(chars)<=4 and isinstance(scenes,list) and 2<=len(scenes)<=20
+    assert isinstance(chars,list) and 1<=len(chars)<=4 and isinstance(scenes,list) and 1<=len(scenes)<=20
     names=set()
     for c in chars:
         assert isinstance(c['name'],str) and 0<len(c['name'])<=30 and c['name'] not in names
@@ -18,7 +18,7 @@ def validate(p):
         for k in ('skin','shirt','hair'): assert COLORS.fullmatch(c[k])
     total=0
     for s in scenes:
-        assert type(s['seconds']) is int and 2<=s['seconds']<=15
+        assert type(s['seconds']) is int and 1<=s['seconds']<=15
         total+=s['seconds']
         assert s['place'] in ('forest','city','coast','mountain','room','space')
         assert s['camera'] in ('wide','medium','close','pan','push') and s['action'] in ('walk','run','talk','look','rest')
