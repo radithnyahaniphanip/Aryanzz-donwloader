@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
+import {createPublicRepositoryWorkflow} from "../src/shiro-job-workflows.js";
 import {createAgentToolRegistry} from "../src/ai-agent-core.js";
 import {openShiroJobStore,runShiroJobSweep,runShiroJobTick} from "../src/shiro-persistent-runner.js";
 
@@ -117,6 +118,44 @@ try{
  assert.equal(other.checkpoint("sweep-lease",expiredSweepJob.id,expiredSweepLease.token,0,{ok:true}),false);
  console.log("PASS bounded SQLite sweep: abort, owner isolation, batch size, one step per job, and expired lease recovery");
 
+
+ // Explicit, bounded public evidence capture survives a store restart.
+ const workflow=createPublicRepositoryWorkflow({reader:async(_env,url)=>({
+  kind:"github-repository",url,title:"Public example",description:"Test",defaultBranch:"main",stars:12,updatedAt:"2026-12-12",text:"x".repeat(4000),privateOutput:"not projected"
+ })});
+ const urls=["https://github.com/octocat/Hello-World","https://github.com/octocat/Hello-World/blob/main/README.md"];
+ const reportJob=workflow.enqueue(store,"report-owner","report1",urls,{captureResults:true});
+ assert.throws(()=>workflow.enqueue(store,"report-owner","report1",urls),/IDEMPOTENCY_CONFLICT/);
+ assert.throws(()=>workflow.enqueue(store,"report-owner","bad",["https://example.test/private"],{captureResults:true}),/GITHUB_URL_INVALID/);
+ assert.equal((await workflow.sweep(store,"report-owner")).processed,1);
+ assert.equal(workflow.report(store,"report-owner",reportJob.id).evidence.length,1);
+ assert.equal(workflow.report(store,"foreign-owner",reportJob.id),null);
+ store.close();store=openShiroJobStore(file,options);
+ await workflow.sweep(store,"report-owner");
+ const report=workflow.report(store,"report-owner",reportJob.id);
+ assert.equal(report.job.status,"completed");
+ assert.equal(report.evidence.length,2);
+ assert.equal(report.evidence[0].excerpt.length,2500);
+ assert.equal(report.evidence[0].excerptTruncated,true);
+ assert.equal(report.evidence[1].source,urls[1]);
+ assert.ok(!JSON.stringify(report).includes("privateOutput"));
+ assert.equal(store.remove("report-owner",reportJob.id),true);
+ assert.equal(store.results("report-owner",reportJob.id),null);
+ const noCapture=workflow.enqueue(store,"report-owner","no-capture",[urls[0]]);
+ await workflow.sweep(store,"report-owner");
+ assert.deepEqual(store.results("report-owner",noCapture.id),[]);
+ const stale=workflow.enqueue(store,"report-owner","stale",[urls[0]],{captureResults:true});
+ const lease=store.claim("report-owner",stale.id);
+ now+=180001;
+ const current=other.claim("report-owner",stale.id);
+ assert.equal(store.checkpoint("report-owner",stale.id,lease.token,0,{ok:true,artifact:{fake:true}}),false);
+ assert.deepEqual(store.results("report-owner",stale.id),[]);
+ assert.throws(()=>other.checkpoint("report-owner",stale.id,current.token,0,{ok:true,artifact:"x".repeat(16001)}),/ARTIFACT_TOO_LARGE/);
+ assert.equal(store.get("report-owner",stale.id).nextStep,0);
+ assert.deepEqual(store.results("report-owner",stale.id),[]);
+ assert.equal(other.checkpoint("report-owner",stale.id,current.token,0,{ok:true,artifact:{verified:true}}),true);
+ assert.deepEqual(store.results("report-owner",stale.id),[{stepIndex:0,value:{verified:true}}]);
+ console.log("PASS resumable public repository evidence: opt-in, restart, owner isolation, size limit, atomic checkpoint and stale lease fencing");
  console.log("PASS SQLite persistent runner: restart, ownership, idempotency, lease fencing, bounded retries, cancellation, terminal removal and read-only policy");
 }finally{
  other?.close();store?.close();rmSync(dir,{recursive:true,force:true});
