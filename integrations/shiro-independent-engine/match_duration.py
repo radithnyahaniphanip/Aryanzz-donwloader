@@ -60,7 +60,7 @@ def match(reference,plan,output,width=360,voice=None,model=None,max_seconds=1800
     return {'reference_seconds':float(duration),'output_seconds':float(actual),'target_frames':frames,'fps':FPS,'scenes':len(scenes),'segments':sum(1 for _ in batches(scenes))}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('reference');p.add_argument('storyboard');p.add_argument('output');p.add_argument('--width',type=int,default=360,choices=(360,540,720));p.add_argument('--voice',choices=('espeak','piper'));p.add_argument('--model');p.add_argument('--max-seconds',type=int,default=1800);p.add_argument('--style',choices=('2d','3d'),default='2d');a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('reference');p.add_argument('storyboard');p.add_argument('output');p.add_argument('--width',type=int,default=360,choices=(360,540,720));p.add_argument('--voice',choices=('espeak','espeak-phoneme','piper'));p.add_argument('--model');p.add_argument('--max-seconds',type=int,default=1800);p.add_argument('--style',choices=('2d','3d'),default='2d');a=p.parse_args()
     raw=pathlib.Path(a.storyboard).read_bytes()
     if len(raw)>2_000_000: raise ValueError('Storyboard too large')
     print(json.dumps(match(a.reference,json.loads(raw),a.output,a.width,a.voice,a.model,a.max_seconds,a.style)))
