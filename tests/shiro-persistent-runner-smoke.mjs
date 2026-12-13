@@ -3,7 +3,7 @@ import {mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {createAgentToolRegistry} from "../src/ai-agent-core.js";
-import {openShiroJobStore,runShiroJobTick} from "../src/shiro-persistent-runner.js";
+import {openShiroJobStore,runShiroJobSweep,runShiroJobTick} from "../src/shiro-persistent-runner.js";
 
 const dir=mkdtempSync(join(tmpdir(),"shiro-job-")),file=join(dir,"jobs.sqlite");
 let now=1000,store,other,calls=0;
@@ -69,6 +69,53 @@ try{
  assert.equal(other.remove("alice",cancelled.id),true);
  assert.equal(store.get("alice",cancelled.id),null);
  assert.equal(store.remove("alice",recovery.id),false);
+
+
+ // Sweep is only a bounded one-shot cycle over a trusted owner's read jobs.
+ const firstSweepJob=store.enqueue("sweep-alice","oldest",plan,registry);
+ now+=1;
+ const secondSweepJob=store.enqueue("sweep-alice","next",plan,registry);
+ const foreignSweepJob=store.enqueue("sweep-bob","foreign",plan,registry);
+ const beforeSweepCalls=calls;
+ const cancelledSignal=AbortSignal.abort();
+ const aborted=await runShiroJobSweep(store,"sweep-alice",registry,{signal:cancelledSignal});
+ assert.deepEqual(aborted,{processed:0,results:[],stopped:"cancelled"});
+ assert.equal(calls,beforeSweepCalls);
+ assert.equal(store.get("sweep-alice",firstSweepJob.id).status,"queued");
+
+ const capped=await runShiroJobSweep(store,"sweep-alice",registry,{maxJobs:1});
+ assert.equal(capped.processed,1);
+ assert.equal(capped.stopped,"batch_complete");
+ assert.equal(capped.results[0].job.id,firstSweepJob.id);
+ assert.equal(store.get("sweep-alice",firstSweepJob.id).nextStep,1);
+ assert.equal(store.get("sweep-alice",secondSweepJob.id).nextStep,0);
+ assert.equal(store.get("sweep-bob",foreignSweepJob.id).nextStep,0);
+ assert.equal(calls,beforeSweepCalls+1);
+
+ const nextSweep=await runShiroJobSweep(store,"sweep-alice",registry);
+ assert.equal(nextSweep.processed,2);
+ assert.equal(store.get("sweep-alice",firstSweepJob.id).status,"completed");
+ assert.equal(store.get("sweep-alice",secondSweepJob.id).nextStep,1);
+ assert.equal(store.get("sweep-bob",foreignSweepJob.id).nextStep,0);
+ assert.equal(calls,beforeSweepCalls+3);
+ assert.ok(!JSON.stringify(nextSweep).includes("privateOutput"));
+
+ const nineJobs=Array.from({length:9},(_,i)=>store.enqueue("sweep-cap","job-"+i,plan,registry));
+ const hardCap=await runShiroJobSweep(store,"sweep-cap",registry,{maxJobs:999});
+ assert.equal(hardCap.processed,8);
+ assert.equal(nineJobs.filter(j=>store.get("sweep-cap",j.id).nextStep===1).length,8);
+ assert.equal(nineJobs.filter(j=>store.get("sweep-cap",j.id).nextStep===0).length,1);
+
+ const expiredSweepJob=store.enqueue("sweep-lease","expired",plan,registry);
+ const expiredSweepLease=other.claim("sweep-lease",expiredSweepJob.id);
+ assert.ok(expiredSweepLease);
+ assert.equal((await runShiroJobSweep(store,"sweep-lease",registry)).processed,0);
+ now+=180001;
+ const reclaimedSweep=await runShiroJobSweep(store,"sweep-lease",registry);
+ assert.equal(reclaimedSweep.processed,1);
+ assert.equal(reclaimedSweep.results[0].job.nextStep,1);
+ assert.equal(other.checkpoint("sweep-lease",expiredSweepJob.id,expiredSweepLease.token,0,{ok:true}),false);
+ console.log("PASS bounded SQLite sweep: abort, owner isolation, batch size, one step per job, and expired lease recovery");
 
  console.log("PASS SQLite persistent runner: restart, ownership, idempotency, lease fencing, bounded retries, cancellation, terminal removal and read-only policy");
 }finally{
