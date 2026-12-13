@@ -14,7 +14,7 @@ const filter=args[at+1];
 assert.ok(filter.includes("scale=1024:768"),"4:3 must render at a matching 4:3 frame");
 assert.ok(filter.includes("[0:a:0]"),"the first clip's original audio must be retained");
 assert.ok(filter.includes("[2:a:0]"),"a silent fallback audio stream must be supplied for a silent clip");
-assert.ok(filter.includes("anullsrc=channel_layout=stereo:sample_rate=48000"));
+assert.ok(args.includes("anullsrc=channel_layout=stereo:sample_rate=48000"),"a silent fallback audio input must be supplied outside the filter graph");
 assert.ok(filter.includes("concat=n=2:v=1:a=1[outv][outa]"),"video and audio segments must be concatenated together");
 assert.ok(filter.includes("tpad=stop_mode=clone:stop_duration=0.1999999999999993")||filter.includes("tpad=stop_mode=clone:stop_duration=0.2"),
  "a short final frame is padded to the requested segment duration");
@@ -42,4 +42,5 @@ const allAudio=buildFfmpegArgs(files,"/tmp/final.mp4","16:9",{expectedSeconds:30
  {duration:10,expectedDuration:10,hasAudio:true}
 ]);
 assert.ok(!allAudio.includes("anullsrc"),"silent tracks are only added when a clip has no audio");
+assert.ok(args.includes("-progress")&&args.includes("pipe:2"),"FFmpeg progress is emitted for real-time polling");
 console.log("PASS FFmpeg MP4 plan: preserves original audio, inserts silence only when missing, supports all seven ratios, pads short final frames and caps exact output duration.");
