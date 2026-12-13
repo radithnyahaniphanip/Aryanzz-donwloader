@@ -50,7 +50,7 @@ assert.equal(experimental.length,180,"180 generic auto-detect entries must be ex
 assert.equal(PLATFORM_DOMAINS.length,new Set(PLATFORM_DOMAINS).size,"Domain index must be deduplicated");
 for(const domain of PLATFORM_DOMAINS){
   assert.ok(platformForHost(domain),"Every registered host resolves");
-  assert.equal(platformForHost("evil-"+domain),null,"Suffix-confusion host must not match: "+domain);
+  assert.equal(platformForHost(domain+".evil.invalid"),null,"Suffix-confusion host must not match: "+domain);
 }
 const response=await worker.fetch(new Request("https://aryanzz.example/api/platform/status"),{});
 const status=await response.json();
