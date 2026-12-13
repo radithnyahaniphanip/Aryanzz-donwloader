@@ -25,7 +25,7 @@ export function creativeCapabilities(env={}){
   {id:"music",name:"Original music",status:musicReady(env)?"configured":"unconfigured",route:"/api/ai/music",output:"MP3",description:"Original 30-second composition; not a catalogue of existing songs."},
   {id:"animation",name:"Local animation",status:"partial",route:"browser-local",output:"MP4/WebM",description:"Limited browser-side motion patterns; not general AI animation."},
   {id:"sfx",name:"Procedural sound effects",status:"implemented",route:"browser-local-sfx",output:"WAV · PCM 16-bit stereo",description:"Generate layered procedural sound effects locally in the browser and validate the RIFF/WAVE output; this is synthesis, not recorded or neural sound."},
-  {id:"vfx",name:"Visual effects",status:"partial",route:"chat-production-plan",output:"Effect plan/code",description:"Can plan effects and write implementation code; no integrated film VFX renderer."},
+  {id:"vfx",name:"Procedural VFX clips",status:"implemented",route:"browser-local-vfx",output:"WebM/MP4 · silent effect clip",description:"Generate standalone procedural 2D effect clips locally; no footage tracking, compositing or film-grade VFX pipeline."},
   {id:"3d",name:"3D modeling and rendering",status:"partial",route:"chat-production-plan",output:"3D scene specification",description:"Can produce scene specifications and prototype code; no production 3D render service is connected to chat."},
   {id:"website",name:"Website and app builder",status:chatReady(env)?"configured":"unconfigured",route:"chat-code",output:"Source files/preview",description:"Generate and review source code; hosting and deployment remain separate."},
   {id:"code",name:"Programming",status:chatReady(env)?"configured":"unconfigured",route:"chat-code",output:"Source code",description:"Code generation and explanation; execution must use a separate sandbox."},
@@ -122,9 +122,12 @@ export function buildCreativePlan(prompt,env={},options={}){
   steps.push(step("verify-wav","Periksa RIFF/WAVE header dan ukuran file"));
   steps.push(step("download-wav","Sediakan audio player dan unduhan WAV"));
  }else if(intent.id==="vfx"){
-  route="chat-production-plan";status="partial";execution="plan_only";
-  steps.push(step("design-vfx","Susun shot-by-shot VFX, compositing, tracking dan render requirements","planned"));
-  addBlock("AI_VFX_RENDERER_MISSING","Renderer VFX film belum terhubung; hasil saat ini berupa rencana atau kode");
+  route="browser-local-vfx";status="implemented";execution="ready";
+  steps.push(step("select-vfx","Pilih preset efek visual prosedural"));
+  steps.push(step("render-vfx","Render frame efek pada canvas lokal"));
+  steps.push(step("record-vfx","Rekam canvas menjadi WebM/MP4 tanpa audio"));
+  steps.push(step("verify-vfx","Validasi signature container video"));
+  steps.push(step("download-vfx","Sediakan player dan unduhan klip efek"));
  }else if(intent.id==="3d"){
   route="chat-production-plan";status="partial";execution="plan_only";
   steps.push(step("specify-3d-scene","Susun mesh, material, rig, lighting, camera dan animation spec","planned"));
