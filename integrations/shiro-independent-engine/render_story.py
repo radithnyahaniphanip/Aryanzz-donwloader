@@ -31,7 +31,7 @@ def validate(p):
     assert total<=180
     return p
 
-def render_frame(p,s,t,w,h):
+def render_frame(p,s,t,w,h,mouth=None):
     im=Image.new('RGB',(360,640)); d=ImageDraw.Draw(im)
     top,bot={'day':('#4f9fc9','#d8e8b4'),'night':('#111936','#536687'),'sunset':('#a8455c','#ffcf8e'),'rain':('#465775','#a5b5c4')}[s['mood']]
     a,b=tuple(bytes.fromhex(top[1:])),tuple(bytes.fromhex(bot[1:]))
@@ -71,7 +71,8 @@ def render_frame(p,s,t,w,h):
         d.rounded_rectangle((x-20,y-20,x+20,y+35),radius=9,fill=c['shirt']);d.line((x-15,y-12,x-25+leg/2,y+22),fill=c['skin'],width=9);d.line((x+15,y-12,x+25-leg/2,y+22),fill=c['skin'],width=9)
         d.ellipse((x-23,y-66,x+23,y-19),fill=c['skin']);d.pieslice((x-24,y-70,x+24,y-22),180,360,fill=c['hair']);
         for ex in (-8,8): d.ellipse((x+ex-2,y-45,x+ex+2,y-41),fill='#17202e')
-        if s['action']=='talk': d.ellipse((x-4,y-33,x+4,y-29+2*abs(math.sin(t*9))),fill='#723c3d')
+        if mouth is not None and name in mouth: d.ellipse((x-4,y-33,x+4,y-32+8*mouth[name]),fill='#723c3d')
+        elif s['action']=='talk' and mouth is None: d.ellipse((x-4,y-33,x+4,y-29+2*abs(math.sin(t*9))),fill='#723c3d')
         else: d.arc((x-6,y-36,x+6,y-27),0,180,fill='#723c3d',width=2)
     zoom={'wide':1,'medium':1.15,'close':1.45,'pan':1.16,'push':1+.22*t/s['seconds']}[s['camera']]
     if zoom>1:
@@ -95,7 +96,7 @@ def render_frame(p,s,t,w,h):
         for i,line in enumerate(lines[:3]): d.text((180,570+i*17),line,anchor='mt',font=font,fill='white')
     return im.resize((w,h),Image.Resampling.BILINEAR)
 
-def audio(p,path):
+def audio(p,path,tracks=None):
     total=sum(s['seconds'] for s in p['scenes']); out=np.zeros(total*RATE,dtype=np.float32); offset=0
     rng=np.random.default_rng(91)
     for i,s in enumerate(p['scenes']):
@@ -108,20 +109,28 @@ def audio(p,path):
             elif k=='whoosh': a=noise*.28*np.sin(np.pi*np.minimum(1,u/.8))
             else: a=np.sin(tau*(root*4*u+80*u*u*(k=='birds')))*.15*env
             mix[start:start+length]+=a*q['gain']
+        if tracks is not None:
+            speech=tracks[i][1]; assert speech.shape==(n,) and np.isfinite(speech).all()
+            mix=mix*.42+speech
         out[offset:offset+n]=mix*edge;offset+=n
     with wave.open(str(path),'wb') as f:
         f.setnchannels(1);f.setsampwidth(2);f.setframerate(RATE);f.writeframes((np.clip(out,-.95,.95)*32767).astype('<i2').tobytes())
 
-def render(p,output,width):
+def render(p,output,width,tracks=None):
     validate(p); assert width in (360,540,720); height=width*16//9; output=pathlib.Path(output).resolve()
     assert output.suffix.lower()=='.mp4'
     with tempfile.TemporaryDirectory(prefix='shiro-render-') as td:
-        wav=pathlib.Path(td)/'mix.wav'; audio(p,wav); temp=pathlib.Path(td)/'result.mp4'
+        wav=pathlib.Path(td)/'mix.wav'; audio(p,wav,tracks); temp=pathlib.Path(td)/'result.mp4'
         cmd=['ffmpeg','-v','error','-y','-f','rawvideo','-pix_fmt','rgb24','-s',f'{width}x{height}','-r',str(FPS),'-i','pipe:0','-i',str(wav),'-c:v','libx264','-preset','ultrafast','-crf','24','-pix_fmt','yuv420p','-threads','2','-c:a','aac','-b:a','96k','-movflags','+faststart','-shortest',str(temp)]
         proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
         try:
-            for s in p['scenes']:
-                for frame in range(s['seconds']*FPS): proc.stdin.write(render_frame(p,s,frame/FPS,width,height).tobytes())
+            for i,s in enumerate(p['scenes']):
+                for frame in range(s['seconds']*FPS):
+                    mouth=None
+                    if tracks is not None:
+                        speaker,speech=tracks[i]; start=frame*RATE//FPS; window=speech[start:start+RATE//FPS]; rms=float(np.sqrt(np.mean(window*window)))
+                        mouth={speaker:min(1,max(0,(rms-.012)*9))} if speaker!='narrator' else {}
+                    proc.stdin.write(render_frame(p,s,frame/FPS,width,height,mouth).tobytes())
             proc.stdin.close(); assert proc.wait(timeout=120)==0
         finally:
             if proc.poll() is None: proc.kill();proc.wait()
