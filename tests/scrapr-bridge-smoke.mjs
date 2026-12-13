@@ -47,6 +47,10 @@ try{
  const health=await fetch(base+"/health");
  const healthData=await health.json();
  assert.equal(health.status,200);assert.equal(healthData.ok,true);assert.ok(healthData.methodCount>=2);
+ const stitchHealth=await fetch(base+"/ai/video/stitch/health");
+ const stitchHealthData=await stitchHealth.json();
+ assert.equal(stitchHealth.status,503,"video stitching must remain disabled when the internal bridge token is missing");
+ assert.equal(stitchHealthData.ready,false);
  const catalog=await fetch(base+"/catalog");
  assert.equal(catalog.status,200);assert.ok((await catalog.json()).methods.some(x=>x.method==="tiktok.snaptik"));
  const valid=await fetch(base+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({method:"tiktok.snaptik",input:"https://www.tiktok.com/@demo/video/1234567890123456789",format:"mp4"})});
