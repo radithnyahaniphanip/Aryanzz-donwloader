@@ -5,6 +5,7 @@ on:
     paths:
       - 'src/ai-agent-core.js'
       - 'src/shiro-persistent-runner.js'
+      - 'src/shiro-job-workflows.js'
       - 'src/ai-agent-adapters.js'
       - 'src/ai-github-reader.js'
       - 'src/ai-studio.js'
@@ -34,6 +35,8 @@ jobs:
       - name: Validate agent and chat integration syntax
         run: |
           node --check src/ai-agent-core.js
+          node --check src/shiro-persistent-runner.js
+          node --check src/shiro-job-workflows.js
           node --check src/ai-agent-adapters.js
           node --check src/ai-github-reader.js
           node --check src/ai-studio.js
