@@ -17,8 +17,8 @@ Aetherion is a separate Godot Android MOBA project. It is isolated from the Arya
 - Android debug APK workflow: `.github/workflows/aetherion-android.yml`.
 - `restore-source.sh` reconstructs the source project from numbered archive parts under `games/aetherion/source/`.
 - The restore script verifies the reconstructed archive with SHA-256 before extraction.
-- The expected source archive SHA-256 is `c556787b35a3c13363012e0faa5952ce394845f2c8f0fae31d308c034109cf3f`.
-- The source archive parts have **not yet been committed to this repository**. The workflow is configured to run automatically when those parts arrive, or manually through workflow dispatch.
+- The required upload path is `games/aetherion/source/aetherion-source.tar.xz`. The expected source archive SHA-256 is `c556787b35a3c13363012e0faa5952ce394845f2c8f0fae31d308c034109cf3f`.
+- The source archive has **not yet been committed to this repository**. The workflow is configured to run automatically when the single archive file arrives, or manually through workflow dispatch.
 - A successful source restore and six static validators were reproduced locally. Godot import, Android export, APK signature verification and device installation remain unverified.
 - No installable APK is currently available.
 
