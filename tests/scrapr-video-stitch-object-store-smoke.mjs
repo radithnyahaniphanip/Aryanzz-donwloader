@@ -19,7 +19,7 @@ const objectStore={
   const data=await readFile(file);assert.equal(data.length,size);objects.set(key,data);
  },
  async headVideo(key){const value=objects.get(key);if(!value)throw Error("missing");return {ContentLength:value.length};},
- async getVideo(key){const value=objects.get(key);if(!value)throw Error("missing");return {Body:Readable.from(value),ContentLength:value.length};},
+ async getVideo(key){const value=objects.get(key);if(!value)throw Error("missing");return {Body:Readable.from([value]),ContentLength:value.length};},
  async deleteVideo(key){objects.delete(key);},
  storageStatus(minFreeBytes){return {persistent:true,available:true,freeBytes:5*1024*1024*1024,usedBytes:[...objects.values()].reduce((n,x)=>n+x.length,0),minFreeBytes};}
 };
