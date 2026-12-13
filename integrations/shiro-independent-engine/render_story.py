@@ -31,6 +31,10 @@ def validate(p):
     assert total<=180
     return p
 
+VISEMES={'rest':(.65,0),'closed':(.75,0),'teeth':(1.1,.18),'round':(.55,.75),'wide':(1.25,.35),'open':(.95,1),'neutral':(.85,.2)}
+def mouth_shape(value):
+    return value if isinstance(value,tuple) else (1,value)
+
 def render_frame(p,s,t,w,h,mouth=None):
     im=Image.new('RGB',(360,640)); d=ImageDraw.Draw(im)
     top,bot={'day':('#4f9fc9','#d8e8b4'),'night':('#111936','#536687'),'sunset':('#a8455c','#ffcf8e'),'rain':('#465775','#a5b5c4')}[s['mood']]
@@ -71,7 +75,8 @@ def render_frame(p,s,t,w,h,mouth=None):
         d.rounded_rectangle((x-20,y-20,x+20,y+35),radius=9,fill=c['shirt']);d.line((x-15,y-12,x-25+leg/2,y+22),fill=c['skin'],width=9);d.line((x+15,y-12,x+25-leg/2,y+22),fill=c['skin'],width=9)
         d.ellipse((x-23,y-66,x+23,y-19),fill=c['skin']);d.pieslice((x-24,y-70,x+24,y-22),180,360,fill=c['hair']);
         for ex in (-8,8): d.ellipse((x+ex-2,y-45,x+ex+2,y-41),fill='#17202e')
-        if mouth is not None and name in mouth: d.ellipse((x-4,y-33,x+4,y-32+8*mouth[name]),fill='#723c3d')
+        if mouth is not None and name in mouth:
+            mw,mh=mouth_shape(mouth[name]);d.ellipse((x-4*mw,y-33,x+4*mw,y-32+8*mh),fill='#723c3d')
         elif s['action']=='talk' and mouth is None: d.ellipse((x-4,y-33,x+4,y-29+2*abs(math.sin(t*9))),fill='#723c3d')
         else: d.arc((x-6,y-36,x+6,y-27),0,180,fill='#723c3d',width=2)
     zoom={'wide':1,'medium':1.15,'close':1.45,'pan':1.16,'push':1+.22*t/s['seconds']}[s['camera']]
@@ -128,8 +133,11 @@ def render(p,output,width,tracks=None,frame_renderer=render_frame):
                 for frame in range(s['seconds']*FPS):
                     mouth=None
                     if tracks is not None:
-                        speaker,speech=tracks[i]; start=frame*RATE//FPS; window=speech[start:start+RATE//FPS]; rms=float(np.sqrt(np.mean(window*window)))
+                        speaker,speech=tracks[i][:2]; start=frame*RATE//FPS; window=speech[start:start+RATE//FPS]; rms=float(np.sqrt(np.mean(window*window)))
                         mouth={speaker:min(1,max(0,(rms-.012)*9))} if speaker!='narrator' else {}
+                        if speaker!='narrator' and len(tracks[i])>2 and tracks[i][2] is not None:
+                            event=next((e for e in reversed(tracks[i][2]) if e['time']<=frame/FPS),None)
+                            mouth={speaker:VISEMES.get(event['viseme'] if event else 'rest',VISEMES['rest'])}
                     proc.stdin.write(frame_renderer(p,s,frame/FPS,width,height,mouth).tobytes())
             proc.stdin.close(); assert proc.wait(timeout=120)==0
         finally:
