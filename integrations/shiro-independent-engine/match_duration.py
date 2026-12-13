@@ -1,7 +1,7 @@
 """Match output video duration to an uploaded local video track."""
 import argparse,json,math,pathlib,subprocess,tempfile
 from fractions import Fraction
-from render_story import FPS,render
+from render_story import FPS,render,render_frame
 from narrated_story import narrated_render
 
 def probe(path):
@@ -36,7 +36,12 @@ def batches(scenes):
         batch.append(s);total+=s['seconds']
     if batch: yield batch
 
-def match(reference,plan,output,width=360,voice=None,model=None,max_seconds=1800):
+def match(reference,plan,output,width=360,voice=None,model=None,max_seconds=1800,style='2d'):
+    if style=='3d':
+        from render_scene3d import render_frame3d
+        frame_renderer=render_frame3d
+    elif style=='2d': frame_renderer=render_frame
+    else: raise ValueError('Unknown render style')
     duration=probe(reference);frames,scenes=timeline(duration,plan['scenes'],max_seconds)
     output=pathlib.Path(output).resolve()
     if output.suffix.lower()!='.mp4' or output==pathlib.Path(reference).resolve(): raise ValueError('Choose a separate MP4 output')
@@ -44,8 +49,8 @@ def match(reference,plan,output,width=360,voice=None,model=None,max_seconds=1800
         work=pathlib.Path(td);lines=[]
         for i,segment in enumerate(batches(scenes)):
             file=work/f'{i:04}.mp4';part=dict(plan,scenes=segment)
-            if voice: narrated_render(part,file,width,voice,model)
-            else: render(part,file,width)
+            if voice: narrated_render(part,file,width,voice,model,frame_renderer=frame_renderer)
+            else: render(part,file,width,frame_renderer=frame_renderer)
             lines.append(f"file '{file.name}'\n")
         listing=work/'segments.txt';listing.write_text(''.join(lines));result=work/'final.mp4'
         subprocess.run(['ffmpeg','-v','error','-y','-f','concat','-safe','1','-i',str(listing),'-t',f'{frames/FPS:.9f}','-r',str(FPS),'-c:v','libx264','-preset','ultrafast','-crf','24','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart','-threads','2',str(result)],check=True,timeout=max(120,math.ceil(float(duration))*5))
@@ -55,7 +60,7 @@ def match(reference,plan,output,width=360,voice=None,model=None,max_seconds=1800
     return {'reference_seconds':float(duration),'output_seconds':float(actual),'target_frames':frames,'fps':FPS,'scenes':len(scenes),'segments':sum(1 for _ in batches(scenes))}
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser();p.add_argument('reference');p.add_argument('storyboard');p.add_argument('output');p.add_argument('--width',type=int,default=360,choices=(360,540,720));p.add_argument('--voice',choices=('espeak','piper'));p.add_argument('--model');p.add_argument('--max-seconds',type=int,default=1800);a=p.parse_args()
+    p=argparse.ArgumentParser();p.add_argument('reference');p.add_argument('storyboard');p.add_argument('output');p.add_argument('--width',type=int,default=360,choices=(360,540,720));p.add_argument('--voice',choices=('espeak','piper'));p.add_argument('--model');p.add_argument('--max-seconds',type=int,default=1800);p.add_argument('--style',choices=('2d','3d'),default='2d');a=p.parse_args()
     raw=pathlib.Path(a.storyboard).read_bytes()
     if len(raw)>2_000_000: raise ValueError('Storyboard too large')
-    print(json.dumps(match(a.reference,json.loads(raw),a.output,a.width,a.voice,a.model,a.max_seconds)))
+    print(json.dumps(match(a.reference,json.loads(raw),a.output,a.width,a.voice,a.model,a.max_seconds,a.style)))
