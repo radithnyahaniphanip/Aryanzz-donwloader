@@ -151,14 +151,16 @@ function runFfmpeg(files,target,ratio,job,clips){
  return new Promise((resolve,reject)=>{
   const args=buildFfmpegArgs(files,target,ratio,job,clips);
   const child=spawn("ffmpeg",args,{stdio:["ignore","ignore","pipe"]});
-  let errors="";
+  let errors="",progressBuffer="";
   const timeout=setTimeout(()=>{child.kill("SIGKILL");reject(Error("VIDEO_ASSEMBLY_TIMEOUT"));},8*60*1000);
   child.stderr.on("data",chunk=>{
    const text=chunk.toString();errors=(errors+text).slice(-1000);
-   const elapsed=text.match(/out_time_ms=(\\d+)/);
-   if(elapsed){
-    const seconds=Number(elapsed[1])/1000000;
-    job.progress=Math.min(98,Math.round(100*seconds/(job.expectedSeconds||60)));
+   progressBuffer=(progressBuffer+text).slice(-8192);
+   const elapsed=[...progressBuffer.matchAll(/(?:^|\n)out_time_ms=(\d+)/g)];
+   if(elapsed.length){
+    const seconds=Number(elapsed[elapsed.length-1][1])/1000000;
+    const next=Math.min(98,Math.round(100*seconds/(job.expectedSeconds||60)));
+    if(Number.isFinite(next))job.progress=Math.max(job.progress,next);
    }
   });
   child.on("error",error=>{clearTimeout(timeout);reject(error);});
@@ -224,12 +226,6 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    if(urls.length<2||urls.length>MAX_CLIPS||urls.some(x=>typeof x!=="string"))
     return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
    if(!["9:16","16:9","1:1","4:3","3:4","3:2","2:3"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
-   if(!trustedProxy){
-    if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
-     return respond(res,403,{ok:false,code:"STITCH_PROOF_REQUIRED",error:"Diperlukan otorisasi video satu kali dari akun ARYANZZ."});
-    if(!await verifyProof({authorizationToken:data.authorizationToken,urls,ratio:data.ratio,duration:Number(data.duration)}))
-     return respond(res,403,{ok:false,code:"STITCH_PROOF_DENIED",error:"Izin penggabungan video kedaluwarsa, salah, atau sudah digunakan."});
-   }
    const duration=Number(data.duration),clipDurations=Array.isArray(data.clipDurations)?data.clipDurations:[];
    if(!Number.isInteger(duration)||duration<21||duration>120||clipDurations.length!==urls.length||
     clipDurations.some(value=>!Number.isInteger(value)||value<1||value>20)||
@@ -237,6 +233,12 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
     return respond(res,400,{ok:false,error:"Durasi setiap segmen harus 1–20 detik dan totalnya harus sama dengan durasi video."});
    if(urls.length!==Math.ceil(duration/20))
     return respond(res,400,{ok:false,error:"Jumlah klip tidak sesuai dengan durasi yang diminta."});
+   if(!trustedProxy){
+    if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))
+     return respond(res,403,{ok:false,code:"STITCH_PROOF_REQUIRED",error:"Diperlukan otorisasi video satu kali dari akun ARYANZZ."});
+    if(!await verifyProof({authorizationToken:data.authorizationToken,urls,ratio:data.ratio,duration,clipDurations}))
+     return respond(res,403,{ok:false,code:"STITCH_PROOF_DENIED",error:"Izin penggabungan video kedaluwarsa, salah, atau sudah digunakan."});
+   }
    if(!(await Promise.all(urls.map(safeUrl))).every(Boolean))
     return respond(res,400,{ok:false,error:"Domain video keluaran AI belum diizinkan di server penyatuan."});
    const id=randomUUID(),job={id,urls,ratio:data.ratio,clipDurations,expectedSeconds:duration,
