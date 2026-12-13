@@ -1261,8 +1261,9 @@ export async function handleAIStudio(request,env){
     if(!env.AI?.run)throw Object.assign(new Error("AI_IMAGE_BINDING_MISSING"),{category:"AUTH"});
     render=await generateImageWithFallback(env.AI,imagePrompt,{premium,steps:renderSteps,dimensions:visualRequest.dimensions,references});
    }
+   const artifact=verifyCreativeArtifact("image",render);
    const history=await savedMediaSafe(db,user,body,"image",prompt);
-   return reply({ok:true,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
+   return reply({ok:true,artifact,image:"data:"+render.mimeType+";base64,"+render.base64,format:render.format,prompt,usingFallback:render.usingFallback,effort:effort.id,steps:renderSteps,permanent:false,history,visualDomain:visualRequest.domain,requestedAspectRatio:visualRequest.aspectRatio,requestedDimensions:visualRequest.dimensions,actualDimensions:render.actualDimensions||null,dimensionsVerified:render.dimensionsVerified===true,referenceCount:references.length,
     credits:await visibleAiCredits(db,user,membership),spent:cost});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -1311,9 +1312,10 @@ export async function handleAIStudio(request,env){
    const uri=generatedMediaUrl(output,"audio");
    const audio=validatePublicUrl(uri);
    if(!audio||audio.protocol!=="https:")throw Error("AI_MUSIC_NO_PUBLIC_AUDIO");
-   await verifyGeneratedMediaReady(audio.href,"audio");
+   const probe=await verifyGeneratedMediaReady(audio.href,"audio");
+   const artifact=verifyCreativeArtifact("audio",{url:audio.href,probeOk:probe.ok,contentType:probe.contentType});
    const history=await savedMediaSafe(db,user,body,"music",prompt,audio.href);
-   return reply({ok:true,audio:audio.href,format:"mp3",effort:effort.id,duration:30,history,
+   return reply({ok:true,artifact,audio:audio.href,format:"mp3",effort:effort.id,duration:30,history,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false,original:true});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
@@ -1373,9 +1375,10 @@ export async function handleAIStudio(request,env){
    const uri=generatedMediaUrl(output,"audio");
    let audio;try{audio=new URL(uri);}catch{throw Error("AI_VOICE_NO_AUDIO_URL");}
    if(audio.protocol!=="https:"||!audio.hostname.includes("."))throw Error("AI_VOICE_UNSAFE_URL");
-   await verifyGeneratedMediaReady(audio.href,"audio");
+   const probe=await verifyGeneratedMediaReady(audio.href,"audio");
+   const artifact=verifyCreativeArtifact("audio",{url:audio.href,probeOk:probe.ok,contentType:probe.contentType});
    const history=await savedMediaSafe(db,user,body,"voice",needsScript?brief+" · Naskah: "+narration.slice(0,400):narration,audio.href);
-   return reply({ok:true,audio:audio.href,format:"mp3",effort:effort.id,language:lang,voice,history,
+   return reply({ok:true,artifact,audio:audio.href,format:"mp3",effort:effort.id,language:lang,voice,history,
     script:needsScript?narration:null,scriptGenerated:needsScript,
     credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
@@ -1438,9 +1441,10 @@ export async function handleAIStudio(request,env){
    }
    let video;try{video=new URL(videoUrl);}catch{throw Error("AI_VIDEO_NO_URL");}
    if(video.protocol!=="https:"||!video.hostname.includes("."))throw Error("AI_VIDEO_UNSAFE_URL");
-   await verifyGeneratedMediaReady(video.href,"video");
+   const probe=await verifyGeneratedMediaReady(video.href,"video");
+   const artifact=verifyCreativeArtifact("video",{url:video.href,probeOk:probe.ok,contentType:probe.contentType});
    const history=await savedMediaSafe(db,user,body,"video",prompt,video.href);
-   return reply({ok:true,video:video.href,format:"mp4",prompt,effort:effort.id,duration,aspectRatio:ratio,
+   return reply({ok:true,artifact,video:video.href,format:"mp4",prompt,effort:effort.id,duration,aspectRatio:ratio,
     resolution,draft,history,credits:await visibleAiCredits(db,user,membership),spent:cost,permanent:false});
   }catch(error){
    const creditsRefunded=await refundFailedAi(charged,reserved);
