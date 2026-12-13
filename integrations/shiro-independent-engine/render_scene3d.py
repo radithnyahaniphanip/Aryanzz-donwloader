@@ -3,6 +3,7 @@ import argparse,json,math,pathlib
 import numpy as np
 from PIL import Image,ImageDraw,ImageFont
 from render_story import render,FPS
+from materials import draw_material
 
 VERT=np.array([[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],dtype=float)
 FACES=((0,3,2,1),(4,5,6,7),(0,1,5,4),(3,7,6,2),(0,4,7,3),(1,2,6,5))
@@ -17,7 +18,7 @@ def render_frame3d(plan,s,t,w,h,mouth=None):
     eye=np.array([math.sin(angle)*dist,4.4,math.cos(angle)*dist]);target=np.array([0,1.3,0]);forward=target-eye;forward/=np.linalg.norm(forward)
     right=np.cross(forward,[0.,1.,0.]);right/=np.linalg.norm(right);up=np.cross(right,forward);basis=np.stack([right,up,forward],axis=1)
     light=np.array([-.5,.85,.65]);light/=np.linalg.norm(light);polys=[]
-    def box(center,size,color,rotation=0):
+    def box(center,size,color,rotation=0,material="smooth"):
         v=VERT*np.array(size)/2; c,sn=math.cos(rotation),math.sin(rotation);v=v@np.array([[c,0,-sn],[0,1,0],[sn,0,c]])+np.array(center)
         q=(v-eye)@basis
         if np.any(q[:,2]<.15):return
@@ -28,32 +29,32 @@ def render_frame3d(plan,s,t,w,h,mouth=None):
             if norm==0:continue
             normal/=norm
             if np.dot(normal,eye-pts[0])<=0:continue
-            shade=.42+.58*max(0,float(np.dot(normal,light)));rgb=tuple(np.clip(base*shade,0,255).astype(int));polys.append((float(q[ids,2].mean()),[tuple(x) for x in xy[ids]],rgb))
+            shade=.42+.58*max(0,float(np.dot(normal,light)));rgb=tuple(np.clip(base*shade,0,255).astype(int));polys.append((float(q[ids,2].mean()),[tuple(x) for x in xy[ids]],rgb,material,int(sum((i+3)*round(float(x)*100) for i,x in enumerate(center)))))
     terrain={'forest':'#658b57','mountain':'#898a94','coast':'#d4b882','city':'#6e7582','room':'#ae8d70','space':'#676b88'}[s['place']]
     # Small tiles avoid near-plane clipping of one enormous ground mesh.
     for gx in range(-4,5):
         for gz in range(-7,3):
-            box((gx*2,-.24,gz*2),(2,.4,2),terrain)
-    for gz in range(-6,3):box((0,-.018,gz*2),(2.1,.04,2),'#bda68c')
+            box((gx*2,-.24,gz*2),(2,.4,2),terrain,material="stone")
+    for gz in range(-6,3):box((0,-.018,gz*2),(2.1,.04,2),'#bda68c',material='stone')
     rng=np.random.default_rng(6)
     for i in range(8):
         x=(-1 if i%2 else 1)*(2.8+float(rng.random())*2.1);z=-1.0-i*.85
         if s['place']=='forest':
-            box((x,.7,z),(.35,1.4,.35),'#77533e');box((x,2.0,z),(1.3,1.8,1.3),'#3f7950',.35)
+            box((x,.7,z),(.35,1.4,.35),'#77533e',material='wood');box((x,2.0,z),(1.3,1.8,1.3),'#3f7950',.35,material='leaf')
         elif s['place']=='city':
-            height=2+float(rng.random())*3;box((x,height/2,z),(1.55,height,1.35),'#8296ad')
+            height=2+float(rng.random())*3;box((x,height/2,z),(1.55,height,1.35),'#8296ad',material='brick')
             for yy in range(1,int(height)):box((x,yy,z+.69),(.7,.26,.03),'#f8da87')
         elif s['place']=='coast':box((x,.35,z),(1.3,.7,1.1),'#ac9f88',i*.4)
         else:box((x,1.1,z),(1.7,2.2,1.7),'#7a828f',i*.35)
     lookup={c['name']:c for c in plan['characters']};moving=s['action'] in ('walk','run');phase=t*(9 if s['action']=='run' else 5)
     for i,name in enumerate(s['cast']):
         ch=lookup[name];x=(i-(len(s['cast'])-1)/2)*1.2;z=(t/s['seconds']-.5)*1.3 if moving else 0; bob=.07*abs(math.sin(phase)) if moving else 0
-        box((x,1.05+bob,z),(.55,.7,.33),ch['shirt']);box((x,1.64+bob,z),(.48,.48,.43),ch['skin']);box((x,1.91+bob,z),(.51,.15,.45),ch['hair'])
+        box((x,1.05+bob,z),(.55,.7,.33),ch['shirt'],material='fabric');box((x,1.64+bob,z),(.48,.48,.43),ch['skin']);box((x,1.91+bob,z),(.51,.15,.45),ch['hair'])
         for sign in (-1,1):
             swing=sign*.13*math.sin(phase) if moving else 0
             box((x+sign*.14,.34+bob,z+swing),(.19,.65,.21),'#35435c');box((x+sign*.14,.08,z+swing+.08),(.23,.16,.35),'#263245');box((x+sign*.37,1.03+bob,z-swing),(.15,.61,.16),ch['skin']);box((x+sign*.105,1.67+bob,z+.218),(.055,.07,.018),'#202834')
         opening=(mouth or {}).get(name,0);box((x,1.51+bob,z+.218),(.11,.025+.065*opening,.017),'#763c42')
-    for _,points,rgb in sorted(polys,key=lambda p:p[0],reverse=True):d.polygon(points,fill=rgb)
+    for _,points,rgb,material,seed in sorted(polys,key=lambda p:p[0],reverse=True):draw_material(d,points,rgb,material,seed)
     if s['effect']=='rain' or s['mood']=='rain':
         for i in range(90):
             x=(i*71+t*32)%360;y=(i*43+t*190)%640;d.line((x,y,x-4,y+13),fill='#c1dbe4')
