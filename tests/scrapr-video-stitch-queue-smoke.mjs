@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import {Readable} from "node:stream";
-import {writeFile} from "node:fs/promises";
+import {writeFile,mkdtemp,rm} from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import {createVideoStitchService} from "../integrations/scrapr-bridge/ai-video-stitch.cjs";
 
 let releaseFirst;
 const firstGate=new Promise(resolve=>{releaseFirst=resolve;});
+const storageRoot=await mkdtemp(path.join(os.tmpdir(),"aryanzz-stitch-queue-"));
 const service=createVideoStitchService({
- trustedProxy:true,
+ storageRoot,trustedProxy:true,
  safeUrlCheck:value=>new URL(value),
  downloadVideoFile:async(url,destination)=>{
   if(url.includes("slow-first"))await firstGate;
@@ -77,4 +80,5 @@ try{
 }finally{
  releaseFirst();
  await service.dispose();
+ await rm(storageRoot,{recursive:true,force:true});
 }
