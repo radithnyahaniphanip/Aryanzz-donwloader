@@ -16,11 +16,18 @@ const videoReady=env=>env?.ARYANZZ_LOCAL_VISUAL_ONLY!=="true"&&(
  (externalEnabled(env)&&env.XAI_VIDEO_ENABLED==="true"&&!!String(env.XAI_API_KEY||"").trim()));
 const voiceReady=env=>typeof env?.AI?.run==="function"&&env.ARYANZZ_VOICE_ENABLED==="true";
 const musicReady=env=>typeof env?.AI?.run==="function"&&env.ARYANZZ_MUSIC_ENABLED==="true";
+const videoStitchReady=env=>{
+ try{
+  const url=new URL(String(env?.SCRAPR_BRIDGE_URL||"").trim());
+  return url.protocol==="https:"&&!url.username&&!url.password&&!url.port&&url.pathname==="/"&&!url.search&&!url.hash&&
+   String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
+ }catch{return false;}
+};
 
 export function creativeCapabilities(env={}){
  const entries=[
   {id:"image",name:"Image generation",status:imageReady(env)?"configured":"unconfigured",route:"/api/ai/image",output:"PNG/JPEG/WebP",description:"Generate or edit images; actual dimensions and file signature are checked."},
-  {id:"video",name:"AI video generation",status:videoReady(env)?"configured":env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"?"disabled":"unconfigured",route:"/api/ai/video",output:"MP4",description:"Provider clips only. Long-video stitching is a separate release gate."},
+  {id:"video",name:"AI video generation",status:videoReady(env)?"configured":env.ARYANZZ_LOCAL_VISUAL_ONLY==="true"?"disabled":"unconfigured",route:"/api/ai/video",output:"MP4",longVideoStitchAvailable:videoStitchReady(env),description:"Provider clips up to 20 seconds; longer MP4 jobs use the authenticated FFmpeg bridge when configured."},
   {id:"voice",name:"Voice-over TTS",status:voiceReady(env)?"configured":"unconfigured",route:"/api/ai/voice",output:"MP3",description:"Narration and TTS require the owner-enabled voice provider."},
   {id:"music",name:"Original music",status:musicReady(env)?"configured":"unconfigured",route:"/api/ai/music",output:"MP3",description:"Original 30-second composition; not a catalogue of existing songs."},
   {id:"animation",name:"Local animation",status:"partial",route:"browser-local",output:"MP4/WebM",description:"Limited browser-side motion patterns; not general AI animation."},
@@ -99,12 +106,17 @@ export function buildCreativePlan(prompt,env={},options={}){
   if(ready)steps.push(step("render-video","Render klip melalui provider yang aktif"));
   else addBlock("AI_VIDEO_PROVIDER_MISSING","Generator video belum dikonfigurasi atau dinonaktifkan");
   if(seconds&&seconds>20){
-   steps.push(step("split-scenes","Bagi durasi menjadi "+segments+" segmen maksimal 20 detik",ready?"planned":"blocked",ready?null:"AI_VIDEO_PROVIDER_MISSING"));
-   addBlock("AI_VIDEO_STITCH_UNAVAILABLE","Penggabungan server-side belum terverifikasi pada jalur ini");
-   status=ready?"partial":status;execution="partial";
+   steps.push(step("split-scenes","Bagi durasi menjadi "+segments+" segmen maksimal 20 detik",ready?"ready":"blocked",ready?null:"AI_VIDEO_PROVIDER_MISSING"));
+   if(ready&&cap?.longVideoStitchAvailable){
+    steps.push(step("stitch-video","Gabungkan "+segments+" segmen dengan FFmpeg bridge", "ready"));
+   }else{
+    addBlock("AI_VIDEO_STITCH_UNAVAILABLE","Authenticated FFmpeg bridge belum terhubung atau belum dikonfigurasi");
+    status=ready?"partial":status;execution="partial";
+   }
   }
   steps.push(step("verify-video","Periksa tautan HTTPS dan respons media",ready?"ready":"blocked",ready?null:"AI_VIDEO_PROVIDER_MISSING"));
-  steps.push(step("export-mp4","Sediakan MP4 hasil akhir",ready&&(!seconds||seconds<=20)?"ready":"blocked",ready&&(!seconds||seconds<=20)?null:"AI_VIDEO_STITCH_UNAVAILABLE"));
+  const canExport=ready&&(!seconds||seconds<=20||cap?.longVideoStitchAvailable);
+  steps.push(step("export-mp4","Sediakan MP4 hasil akhir",canExport?"ready":"blocked",canExport?null:(!ready?"AI_VIDEO_PROVIDER_MISSING":"AI_VIDEO_STITCH_UNAVAILABLE")));
  }else if(intent.id==="voice"){
   steps.push(step("write-narration","Susun naskah voice-over"));
   if(ready)steps.push(step("synthesize-voice","Sintesis suara dan MP3"));
