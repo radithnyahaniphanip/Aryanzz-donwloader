@@ -44,7 +44,7 @@ export function parsePublicGitHubTarget(raw){
  return {owner,repo,kind,branch,path,url:"https://github.com/"+owner+"/"+repo+(kind==="repository"?"":"/"+(kind==="file"?"blob":"tree")+"/"+encodeURIComponent(branch)+(path?"/"+path.split("/").map(encodeURIComponent).join("/"):""))};
 }
 function apiPath(owner,repo,resource,ref){
- const path=resource?"/"+resource.split("/").map(encodeURIComponent).join("/"):"";
+ const path="/contents"+(resource?"/"+resource.split("/").map(encodeURIComponent).join("/"):"");
  return "https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo)+path+
   (ref?"?ref="+encodeURIComponent(ref):"");
 }
