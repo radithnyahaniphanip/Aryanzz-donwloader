@@ -78,6 +78,8 @@ try{
   assert.equal(data.features.ffmpeg,true);
   assert.equal(data.features.ffprobe,true);
   assert.equal(data.limits.maxDurationSeconds,120);
+  assert.equal(data.limits.maxQueuedJobs,2);
+  assert.equal(data.capacity.queueAvailable,true);
  }
 }finally{await new Promise(resolve=>secureServer.close(resolve));}
 
