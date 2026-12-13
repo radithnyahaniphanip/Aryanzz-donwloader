@@ -124,8 +124,8 @@ function buildFfmpegArgs(files,target,ratio,job,clips){
   const expected=clips[i].expectedDuration,actual=clips[i].duration;
   const padDuration=Math.max(0,expected-actual);
   const pad=padDuration>0.02?"tpad=stop_mode=clone:stop_duration="+padDuration+",":"";
-  const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
-   "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1";
+  const scale="fps=30,settb=AVTB,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
+   "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p";
   filters.push("["+i+":v:0]setpts=PTS-STARTPTS,"+pad+"trim=duration="+expected+","+scale+"[v"+i+"]");
   let audioInput=i;
   if(!clips[i].hasAudio){
