@@ -147,6 +147,14 @@ function buildFfmpegArgs(files,target,ratio,job,clips){
   "-t",String(job.expectedSeconds),"-movflags","+faststart",
   "-progress","pipe:2","-nostats",target];
 }
+function ffmpegProgressPercent(output,expectedSeconds){
+ const matches=[...String(output||"").matchAll(/(?:^|\n)out_time_ms=(\d+)/g)];
+ const total=Number(expectedSeconds);
+ if(!matches.length||!Number.isFinite(total)||total<=0)return null;
+ const seconds=Number(matches[matches.length-1][1])/1000000;
+ if(!Number.isFinite(seconds))return null;
+ return Math.max(0,Math.min(98,Math.round(seconds/total*100)));
+}
 function runFfmpeg(files,target,ratio,job,clips){
  return new Promise((resolve,reject)=>{
   const args=buildFfmpegArgs(files,target,ratio,job,clips);
@@ -156,12 +164,8 @@ function runFfmpeg(files,target,ratio,job,clips){
   child.stderr.on("data",chunk=>{
    const text=chunk.toString();errors=(errors+text).slice(-1000);
    progressBuffer=(progressBuffer+text).slice(-8192);
-   const elapsed=[...progressBuffer.matchAll(/(?:^|\n)out_time_ms=(\d+)/g)];
-   if(elapsed.length){
-    const seconds=Number(elapsed[elapsed.length-1][1])/1000000;
-    const next=Math.min(98,Math.round(100*seconds/(job.expectedSeconds||60)));
-    if(Number.isFinite(next))job.progress=Math.max(job.progress,next);
-   }
+   const next=ffmpegProgressPercent(progressBuffer,job.expectedSeconds||60);
+   if(next!==null)job.progress=Math.max(job.progress,next);
   });
   child.on("error",error=>{clearTimeout(timeout);reject(error);});
   child.on("close",code=>{clearTimeout(timeout);code===0?resolve():reject(Error("FFMPEG_FAILED_"+code+"_"+errors.slice(-150)));});
@@ -263,4 +267,4 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
  }
  return {handle,publicJob,proofEnabled:!trustedProxy};
 }
-module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,buildFfmpegArgs};
+module.exports={createVideoStitchService,safePublicIp,verifyWorkerProof,buildFfmpegArgs,ffmpegProgressPercent};
