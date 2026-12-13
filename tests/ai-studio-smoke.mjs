@@ -41,9 +41,9 @@ assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
  aiServer.includes('verifyCreativeArtifact("audio",{url:audio.href,probeOk:probe.ok,contentType:probe.contentType})')&&
  aiServer.includes('verifyCreativeArtifact("video",{url:video.href,probeOk:probe.ok,contentType:probe.contentType})'),
  "Image/audio/video outputs must pass artifact verification before success responses.");
-assert.ok(creativeEngine.includes('AI_VIDEO_STITCH_UNAVAILABLE')&&creativeEngine.includes('AI_SFX_GENERATOR_MISSING')&&
+assert.ok(creativeEngine.includes('AI_VIDEO_STITCH_UNAVAILABLE')&&creativeEngine.includes('browser-local-sfx')&&
  creativeEngine.includes('AI_VFX_RENDERER_MISSING')&&creativeEngine.includes('AI_3D_RENDERER_NOT_INTEGRATED'),
- "The Creative Engine must report missing production dependencies honestly.");
+ "The Creative Engine must expose implemented local SFX and honestly report remaining production dependencies.");
 assert.ok(client.includes('post("creative/plan"')&&client.includes('creativeGuidance')&&
  client.includes('Rencana produksi saja — file media belum dibuat'),
  "The composer must preflight creative work and label plan-only results.");
