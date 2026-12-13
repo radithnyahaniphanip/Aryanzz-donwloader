@@ -42,13 +42,13 @@ const allAudio=buildFfmpegArgs(files,"/tmp/final.mp4","16:9",{expectedSeconds:30
  {duration:10,expectedDuration:10,hasAudio:true}
 ]);
 assert.ok(!allAudio.includes("anullsrc"),"silent tracks are only added when a clip has no audio");
-assert.equal(ffmpegProgressPercent("frame=120\\nout_time_ms=10000000\\nout_time=00:00:10.000000\\n",20),50,
+assert.equal(ffmpegProgressPercent("frame=120\nout_time_ms=10000000\nout_time=00:00:10.000000\n",20),50,
  "FFmpeg progress must convert its microsecond timestamp into a percentage");
-assert.equal(ffmpegProgressPercent("out_time_ms=25000000\\n",20),98,
+assert.equal(ffmpegProgressPercent("out_time_ms=25000000\n",20),98,
  "FFmpeg progress must stay below 100 until the MP4 is validated");
-assert.equal(ffmpegProgressPercent("frame=120\\nprogress=continue\\n",20),null,
+assert.equal(ffmpegProgressPercent("frame=120\nprogress=continue\n",20),null,
  "missing timestamps must not invent progress");
-assert.equal(ffmpegProgressPercent("out_time_ms=15000000\\n",20),75,
+assert.equal(ffmpegProgressPercent("out_time_ms=15000000\n",20),75,
  "progress must parse the most recent timestamp in a buffered stream");
 
 assert.ok(args.includes("-progress")&&args.includes("pipe:2"),"FFmpeg progress is emitted for real-time polling");
