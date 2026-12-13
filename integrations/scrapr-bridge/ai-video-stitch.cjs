@@ -109,7 +109,8 @@ function probeClip(file){
    try{
     const data=JSON.parse(output),streams=Array.isArray(data.streams)?data.streams:[];
     const video=streams.find(stream=>stream.codec_type==="video");
-    const duration=Number(video?.duration||data.format?.duration);
+    const streamDuration=Number(video?.duration),formatDuration=Number(data.format?.duration);
+    const duration=Number.isFinite(streamDuration)&&streamDuration>0?streamDuration:formatDuration;
     if(!video||!Number.isFinite(duration)||duration<0.5)throw Error("VIDEO_CLIP_METADATA_INVALID");
     resolve({duration,hasAudio:streams.some(stream=>stream.codec_type==="audio")});
    }catch(error){reject(error);}
@@ -132,8 +133,8 @@ function buildFfmpegArgs(files,target,ratio,job,clips){
    silentInputs.push("-f","lavfi","-t",String(expected),"-i","anullsrc=channel_layout=stereo:sample_rate=48000");
   }
   const audio=clips[i].hasAudio?
-   "aresample=48000,asetpts=PTS-STARTPTS,apad=whole_dur="+expected+",atrim=duration="+expected:
-   "aresample=48000,asetpts=PTS-STARTPTS,atrim=duration="+expected;
+   "aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,apad=whole_dur="+expected+",atrim=duration="+expected:
+   "aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS,atrim=duration="+expected;
   filters.push("["+audioInput+":a:0]"+audio+"[a"+i+"]");
  }
  const concat=files.map((_,i)=>"[v"+i+"][a"+i+"]").join("")+
@@ -193,8 +194,10 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    job.stage="Menggabungkan video dan audio dengan FFmpeg";
    job.output=path.join(job.dir,"aryanzz-video.mp4");
    await runFfmpeg(files,job.output,job.ratio,job,clips);
-   const stat=await fsp.stat(job.output);
+   const [stat,finalMedia]=await Promise.all([fsp.stat(job.output),probeClip(job.output)]);
    if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES)throw Error("VIDEO_ASSEMBLY_OUTPUT_INVALID");
+   if(!finalMedia.hasAudio||Math.abs(finalMedia.duration-job.expectedSeconds)>0.75)
+    throw Error("VIDEO_ASSEMBLY_DURATION_OR_AUDIO_INVALID");
    job.size=stat.size;job.progress=100;job.status="ready";job.stage="MP4 siap";
   }catch(error){
    job.status="failed";job.stage="Penyatuan gagal";
