@@ -24,6 +24,8 @@ assert.ok(filter.includes("tpad=stop_mode=clone:stop_duration=0.1999999999999993
 assert.ok(args.includes("[outv]")&&args.includes("[outa]"));
 assert.ok(args.includes("-c:a")&&args[args.indexOf("-c:a")+1]==="aac");
 assert.ok(args.includes("-c:v")&&args[args.indexOf("-c:v")+1]==="libx264");
+assert.ok(args.includes("-crf")&&args[args.indexOf("-crf")+1]==="23","the final MP4 uses a higher-quality H.264 encode");
+assert.ok(args.includes("-b:a")&&args[args.indexOf("-b:a")+1]==="192k","the final MP4 preserves audio at 192 kbps AAC");
 assert.ok(args.lastIndexOf("-t")>=0&&args[args.lastIndexOf("-t")+1]==="30","the output is capped at the requested total duration");
 assert.ok(!args.includes("-an"),"the final MP4 must not discard audio");
 
@@ -55,5 +57,11 @@ assert.equal(ffmpegProgressPercent("out_time_ms=15000000\n",20),75,
  "progress must parse the most recent timestamp in a buffered stream");
 
 assert.ok(args.includes("-progress")&&args.includes("pipe:2"),"FFmpeg progress is emitted for real-time polling");
+const hd=buildFfmpegArgs(files,"/tmp/hd.mp4","16:9",{expectedSeconds:30},[
+ {duration:20,expectedDuration:20,hasAudio:true,width:1920,height:1080},
+ {duration:10,expectedDuration:10,hasAudio:true,width:1920,height:1080}
+]);
+assert.ok(hd[hd.indexOf("-filter_complex")+1].includes("scale=1920:1080"),
+ "1080p source clips must not be silently downscaled to 720p");
 console.log("PASS FFmpeg MP4 plan: preserves original audio, inserts silence only when missing, supports all seven ratios, pads short final frames and caps exact output duration.");
 await service.dispose();
