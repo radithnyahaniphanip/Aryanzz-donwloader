@@ -15,7 +15,7 @@
   {id:"neon",label:"Neon",match:/\b(neon|glow|cahaya\s*neon|energi)\b/i},
   {id:"particles",label:"Particles",match:/\b(particles?|partikel|bintang|debu\s*cahaya)\b/i}
  ];
- function choose(text){return PRESETS.find(p=>p.match.test(text))||PRESETS[0];}
+ function choose(text){const found=PRESETS.filter(p=>p.match.test(text));return (found.length?found:[PRESETS[0]]).slice(0,3);}
  function seededParticles(count,w,h,kind){
   return Array.from({length:count},()=>({x:rand(0,w),y:rand(0,h),r:rand(1,kind==="sparks"?5:2.5),speed:rand(.25,1.2),phase:rand(0,Math.PI*2),life:rand(.4,1)}));
  }
@@ -119,7 +119,7 @@
  async function generate(prompt,{duration=null,aspectRatio=null,width=null,height=null,fps=30}={}){
   const text=String(prompt||"").trim();if(!text||text.length>4500)throw Error("VFX_PROMPT_INVALID");
   if(!root.MediaRecorder||!HTMLCanvasElement.prototype.captureStream)throw Error("VFX_MEDIA_RECORDER_UNSUPPORTED");
-  const preset=choose(text),seconds=clamp(duration||parseDuration(text),1,10),ratio=aspectRatio||ratioOf(text);
+  const presets=choose(text),preset=presets[0],seconds=clamp(duration||parseDuration(text),1,10),ratio=aspectRatio||ratioOf(text);
   const dimensions=ratio==="16:9"?[960,540]:ratio==="1:1"?[720,720]:[540,960];
   const w=clamp(width||dimensions[0],320,1280),h=clamp(height||dimensions[1],320,1280),rate=clamp(fps,20,30);
   const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;const ctx=canvas.getContext("2d",{alpha:false});
@@ -128,26 +128,33 @@
   if(!type){stream.getTracks().forEach(track=>track.stop());throw Error("VFX_VIDEO_CODEC_UNSUPPORTED");}
   const recorder=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:4_000_000}),chunks=[];
   const completed=new Promise((resolve,reject)=>{recorder.ondataavailable=event=>{if(event.data?.size)chunks.push(event.data);};recorder.onerror=()=>reject(Error("VFX_RECORDING_FAILED"));recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||type}));});
-  const start=performance.now(),frameMs=1000/rate;let stopped=false;
+  const start=performance.now();let stopped=false,timeoutId=null,frameId=0,rejectFrame=null;
   const stop=()=>{if(stopped)return;stopped=true;try{if(recorder.state!=="inactive")recorder.stop();}catch{}};
   recorder.start(250);
-  await new Promise((resolve,reject)=>{
+  const renderLoop=new Promise((resolve,reject)=>{
+   rejectFrame=reject;
    const draw=now=>{
     if(stopped)return;
     const t=(now-start)/1000;
     try{
-     background(ctx,w,h,t,preset.id);DRAW[preset.id](ctx,w,h,t,particles);
+     background(ctx,w,h,t,preset.id);
+     for(const layer of presets)DRAW[layer.id](ctx,w,h,t,particles);
      if(t>=seconds){stop();resolve();return;}
-     requestAnimationFrame(draw);
+     frameId=requestAnimationFrame(draw);
     }catch(error){stop();reject(error);}
    };
-   requestAnimationFrame(draw);
-   setTimeout(()=>{if(!stopped){stop();reject(Error("VFX_RENDER_TIMEOUT"));}},(seconds+4)*1000);
+   frameId=requestAnimationFrame(draw);
+   timeoutId=setTimeout(()=>{if(!stopped){stop();reject(Error("VFX_RENDER_TIMEOUT"));}},(seconds+4)*1000);
   });
-  const blob=await completed;stream.getTracks().forEach(track=>track.stop());
+  completed.catch(error=>{if(!stopped){stop();rejectFrame?.(error);}});
+  let blob;
+  try{await renderLoop;blob=await completed;}
+  catch(error){stop();await completed.catch(()=>{});throw error;}
+  finally{if(timeoutId!==null)clearTimeout(timeoutId);if(frameId)cancelAnimationFrame(frameId);if(!stopped)stop();stream.getTracks().forEach(track=>track.stop());}
   const verification=await verify(blob),url=URL.createObjectURL(blob),ext=verification.container;
-  return {blob,url,mimeType:blob.type,format:ext,filename:"shiro-vfx-"+preset.id+"-"+Date.now()+"."+ext,
-   effect:preset.id,label:preset.label,duration:seconds,width:w,height:h,fps:rate,hasAudio:false,
+  const ids=presets.map(layer=>layer.id),labels=presets.map(layer=>layer.label);
+  return {blob,url,mimeType:blob.type,format:ext,filename:"shiro-vfx-"+ids.join("-")+"-"+Date.now()+"."+ext,
+   effect:ids.join("+"),label:labels.join(" + "),duration:seconds,width:w,height:h,fps:rate,hasAudio:false,
    sizeBytes:blob.size,engine:"procedural-canvas-vfx",verification:verification.signatureVerified?"container-signature":"unverified"};
  }
  function dispose(url){if(typeof url==="string"&&url.startsWith("blob:"))URL.revokeObjectURL(url);}
