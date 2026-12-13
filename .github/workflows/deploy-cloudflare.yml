@@ -119,6 +119,8 @@ jobs:
           node --check tests/live-instagram-image-link.mjs
           node --check tests/live-provider-fallbacks.mjs
           node --check tests/social-media-file-probe.mjs
+          node --check tests/scrapr-video-stitch-integration.mjs
+          node --check integrations/scrapr-bridge/ai-video-stitch.cjs
           node -e "const fs=require('fs');const h=fs.readFileSync('public/index.html','utf8');const s=h.indexOf('<script>')+8;const e=h.indexOf('</script>',s);if(s<8||e<s)throw Error('Inline script missing');new Function(h.slice(s,e));console.log('Inline script syntax OK')"
       - name: Verify Cloudflare Worker bundle (no deployment)
         if: always()
@@ -135,6 +137,8 @@ jobs:
               sudo apt-get install -y --no-install-recommends ffmpeg
             fi
           fi
+      - name: Run real FFmpeg MP4 stitching integration
+        run: node tests/scrapr-video-stitch-integration.mjs
       - name: Run release smoke tests
         if: always()
         run: |
