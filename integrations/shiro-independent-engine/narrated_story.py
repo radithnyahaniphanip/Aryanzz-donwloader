@@ -1,7 +1,7 @@
 """Trusted batch narration; no shell, network, or user-supplied executable paths."""
 import argparse, json, pathlib, shutil, subprocess, tempfile
 import numpy as np
-from render_story import RATE, validate, render
+from render_story import RATE, validate, render, render_frame
 
 def synthesize(text, seconds, engine, model, work):
     if not isinstance(text,str) or not text.strip() or len(text)>180: raise ValueError('Invalid narration')
@@ -27,7 +27,7 @@ def synthesize(text, seconds, engine, model, work):
     out=np.zeros(seconds*RATE,dtype=np.float32); start=int(.1*RATE); out[start:start+len(pcm)]=pcm*(.72/peak)
     return out
 
-def narrated_render(plan,output,width,engine='espeak',model=None):
+def narrated_render(plan,output,width,engine='espeak',model=None,frame_renderer=render_frame):
     validate(plan); tracks=[]
     with tempfile.TemporaryDirectory(prefix='shiro-voice-') as folder:
         for i,s in enumerate(plan['scenes']):
@@ -35,7 +35,7 @@ def narrated_render(plan,output,width,engine='espeak',model=None):
             if speaker!='narrator' and speaker not in s['cast']: raise ValueError('Speaker must belong to cast')
             if text=='': tracks.append((speaker,np.zeros(s['seconds']*RATE,dtype=np.float32)));continue
             tracks.append((speaker,synthesize(text,s['seconds'],engine,model,pathlib.Path(folder)/f'{i}.wav')))
-    return render(plan,output,width,tracks)
+    return render(plan,output,width,tracks,frame_renderer=frame_renderer)
 
 if __name__=='__main__':
     ap=argparse.ArgumentParser();ap.add_argument('storyboard');ap.add_argument('output');ap.add_argument('--width',type=int,default=360,choices=(360,540,720));ap.add_argument('--engine',default='espeak',choices=('espeak','piper'));ap.add_argument('--model');a=ap.parse_args()
