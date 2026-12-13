@@ -448,6 +448,7 @@ function updateCost(){
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
  if(automatic?.kind==="sfx"){$("aryAiCost").textContent="0 Credits · SFX lokal";$("aryAiSend").title="Buat SFX WAV di perangkat";return;}
+ if(automatic?.kind==="vfx"){$("aryAiCost").textContent="0 Credits · VFX lokal";$("aryAiSend").title="Buat klip efek visual di perangkat";return;}
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
  const {target:shiroAvatarIntent,upgrade:upgradeShiroAvatar}=!vision&&!file&&!localMedia?avatarAction(text):{};
  const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
@@ -1668,6 +1669,25 @@ async function send(explicit=false){
     bubble?.append(player,download,details);
     window.addEventListener("pagehide",()=>engine.dispose(generated.url),{once:true});
     note("SFX WAV berhasil dibuat di perangkat. Tidak memakai Credits; unduh sebelum menutup halaman.");
+   }
+   return;
+  }
+  if(automatic?.kind==="vfx"){
+   const engine=window.ARYANZZVfxEngine;
+   if(!engine?.generate)throw Error("Generator VFX lokal belum tersedia di browser ini.");
+   const generated=await engine.generate(text);
+   if(requestedView===viewVersion){
+    stopThinking();
+    const card=addMessage("assistant","Klip efek visual prosedural berhasil dirender secara lokal. File video siap diputar dan diunduh.");
+    const bubble=card.querySelector(".ary-ai-bubble");
+    const player=document.createElement("video");player.controls=true;player.playsInline=true;player.preload="metadata";player.src=generated.url;
+    player.setAttribute("aria-label","Pratinjau klip efek visual");player.style.width="100%";player.style.maxHeight="480px";
+    const download=document.createElement("a");download.href=generated.url;download.download=generated.filename;
+    download.className="ary-ai-download-link";download.textContent="↓ Unduh "+generated.format.toUpperCase();
+    const details=document.createElement("small");details.textContent=generated.format.toUpperCase()+" · tanpa audio · "+generated.width+" × "+generated.height+" px · "+generated.fps+" fps · "+generated.duration+" detik · "+Math.ceil(generated.sizeBytes/1024)+" KB · "+generated.label;
+    bubble?.append(player,download,details);
+    window.addEventListener("pagehide",()=>engine.dispose(generated.url),{once:true});
+    note("Klip VFX berhasil dirender di perangkat. Tidak memakai Credits; format mengikuti codec browser.");
    }
    return;
   }
