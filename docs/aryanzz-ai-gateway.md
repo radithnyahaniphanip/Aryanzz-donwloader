@@ -92,3 +92,10 @@ Shiro can use the official xAI asynchronous video API for Owner accounts when `X
 Official references: https://docs.x.ai/developers/rest-api-reference/inference/videos · https://docs.x.ai/developers/model-capabilities/video/generation · https://docs.x.ai/developers/model-capabilities/video/overview
 
 When xAI is one of the two providers in an ensemble, its encrypted Responses API history is preserved separately from the visible synthesized answer. The next Grok turn resumes its own provider context even if Claude or another provider produced the user-facing synthesis.
+
+
+## Durable AI video storage (non-Cloudflare)
+
+The long-video pipeline uses Railway for FFmpeg processing and a private S3-compatible object store for completed MP4 files and job state. The current starter target is Tigris at `https://t3.storage.dev`, not Cloudflare R2. Tigris advertises 5 GB Standard storage, 10,000 Class A writes/list operations and 100,000 Class B reads per month, free egress, and no card required to start. The bridge enforces a 5 GB storage ceiling by default and blocks paid generation when capacity is low; usage above the free allowance is not silently assumed to be free. The bucket and access keys must be created by the owner and stored as Railway service variables/secrets, never in GitHub or browser code. Completed MP4s and job metadata are retained for up to seven days; FFmpeg input clips and temporary work files are not durable.
+
+Required Railway service variables: `S3_ENDPOINT=https://t3.storage.dev`, `S3_REGION=auto`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_MAX_STORAGE_BYTES=5368709120`, and `ARYANZZ_REQUIRE_PERSISTENT_MEDIA_STORAGE=true`. Production Worker preflight also requires `AI_STITCH_REQUIRE_PERSISTENT_STORAGE=true`. Until the private bucket and credentials are present, long-video generation fails before provider clips or Credits are used.
