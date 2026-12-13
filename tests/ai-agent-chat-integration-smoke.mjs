@@ -114,7 +114,7 @@ const combined=await runShiroReadOnlyAgent({
  effort:{id:"medium"},prior:[],file:csvFile,fileAnalyzer:analysisCSVResult,
  searchFn:searchCurrentWeb,readFn,pageBudget:0
 });
-assert.equal(combined.agent.kind,"research_and_csv");
+assert.equal(combined.agent.kind,"csv_analysis_and_research");
 assert.deepEqual(combined.agent.steps.map(step=>step.tool),["data.inspect_csv","web.research"]);
 assert.equal(combined.dataAnalysis.ok,true);
 assert.equal(combined.lookup.searched,true);
