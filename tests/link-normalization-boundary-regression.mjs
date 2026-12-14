@@ -55,3 +55,24 @@ assert.equal(history.length,previous,"A failed server transfer must not create a
 assert.match(source,/!info\.isUpcoming&&!serverPreparedTikTok/);
 assert.ok(source.includes('verifyExactMp3Output(new Uint8Array(await blob.arrayBuffer())'));
 console.log("PASS: simulated non-YouTube backend routing, exact selections, and no false history on failed transfer");
+
+const timeoutStart=source.indexOf("  function downloadTimeoutSignal(");
+const timeoutEnd=source.indexOf("  function stopYouTubeLiveMonitor(",timeoutStart);
+assert.ok(timeoutStart>=0&&timeoutEnd>timeoutStart);
+const timeoutFactory=new Function("AbortSignal","AbortController","activeDownloadController",source.slice(timeoutStart,timeoutEnd)+";return downloadTimeoutSignal;");
+for(const cancelFirst of [true,false]){
+  const parent=new AbortController(),deadline=new AbortController();
+  const legacy={timeout:()=>deadline.signal}; // No AbortSignal.any (older Chromium)
+  const combine=timeoutFactory(legacy,AbortController,parent);
+  const signal=combine(50);
+  assert.equal(signal.aborted,false);
+  const reason=new Error(cancelFirst?"user cancelled":"request timeout");
+  (cancelFirst?parent:deadline).abort(reason);
+  assert.equal(signal.aborted,true);
+  assert.equal(signal.reason,reason);
+}
+const already=new AbortController();already.abort();
+assert.equal(timeoutFactory({timeout:()=>new AbortController().signal},AbortController,already)(50).aborted,true);
+assert.ok(source.includes("!serverPreparedTikTok&&info.code!=="+JSON.stringify("CREATOR_DOWNLOAD_DISABLED")));
+assert.ok(source.includes("verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[])"));
+console.log("PASS: legacy Chromium cancellation and deadline; TikTok embed-only recovery guards (static)");
