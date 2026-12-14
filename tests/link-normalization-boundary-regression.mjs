@@ -19,3 +19,39 @@ for(const [input,host] of [
 assert.equal(normalize("https://www.youtube.com/watch?v=123&list=456").search,"?v=123&list=456");
 assert.equal(normalize("http://youtu.be/abc").protocol,"https:");
 console.log("PASS: link boundaries and original query parameters");
+
+const downloadStart=source.indexOf("  async function downloadSelfHostedFile(");
+const downloadEnd=source.indexOf("  async function downloadServerMp4(",downloadStart);
+assert.ok(downloadStart>=0&&downloadEnd>downloadStart);
+const routed=new Function("safeUrl","platformEntryForUrl","platformIdForUrl","location","navigator","safeFilename","downloadStreamToBlob","remember","fetch",source.slice(downloadStart,downloadEnd)+";return downloadSelfHostedFile;");
+const requests=[],history=[];
+let failure=false;
+const download=routed(safeUrl,platformEntryForUrl,u=>u.hostname.includes("tiktok")?"tiktok":"instagram",{origin:"https://aryanzz.test"},{deviceMemory:2},s=>s,
+ async (...args)=>{requests.push(args);if(failure)throw Error("upstream failed");},
+ (...args)=>history.push(args),()=>{throw Error("non-YouTube must not call a YouTube jobs endpoint");});
+const info={providerName:"Self-hosted yt-dlp",providerReady:true,serverMp4Heights:[480,1080],serverMp3Available:true,title:"Licensed test fixture"};
+const sourceLink="https://www.tiktok.com/@test/video/1234567890";
+for(const height of [480,1080]){
+ const name=await download(sourceLink,"video",height,{}, {},{},info);
+ assert.equal(name,"Licensed test fixture-"+height+"p.mp4");
+ const args=requests.at(-1),url=new URL(args[0]);
+ assert.equal(url.pathname,"/api/download");
+ assert.equal(url.searchParams.get("url"),sourceLink);
+ assert.equal(url.searchParams.get("quality"),String(height));
+ assert.equal(args.at(-1).exactHeight,height);
+ assert.equal(args.at(-1).serverPrepared,true);
+}
+for(const bitrate of [128,192,256,320]){
+ await download(sourceLink,"audio",0,{}, {},{},info,bitrate);
+ const args=requests.at(-1),url=new URL(args[0]);
+ assert.equal(url.pathname,"/api/download");
+ assert.equal(url.searchParams.get("bitrate"),String(bitrate));
+ assert.equal(args.at(-1).exactAudioBitrate,bitrate);
+}
+await assert.rejects(download(sourceLink,"video",2160,{}, {},{},info),/Backend belum/);
+const previous=history.length;failure=true;
+await assert.rejects(download(sourceLink,"audio",0,{}, {},{},info,320),/upstream failed/);
+assert.equal(history.length,previous,"A failed server transfer must not create a saved-history entry");
+assert.match(source,/!info\.isUpcoming&&!serverPreparedTikTok/);
+assert.ok(source.includes('verifyExactMp3Output(new Uint8Array(await blob.arrayBuffer())'));
+console.log("PASS: simulated non-YouTube backend routing, exact selections, and no false history on failed transfer");
