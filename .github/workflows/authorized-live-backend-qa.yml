@@ -149,3 +149,25 @@ jobs:
           console.log("AUTHORIZED_LIVE_FAILURES",JSON.stringify(failures));
           assert.equal(failures.length,0,"Real authorized platform extraction or browser delivery failed");
           NODE
+
+  authorized-originals:
+    if: github.head_ref == 'fix/media-download-validation-dec14' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install browser and decoder
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/aryanzz-originals-browser"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_LIVE_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          fi
+      - name: Download licensed originals through real worker handlers
+        run: node tests/authorized-originals-live.mjs
