@@ -84,15 +84,16 @@
   function normalizeMediaInput(raw) {
     let text=String(raw||"").trim();
     if(!text)return null;
-    const domains=[...new Set([...platformCatalogEntries().flatMap(platform=>platform.domains||[]),...PLATFORM_NAMES.map(([domain])=>domain)])]
-      .sort((a,b)=>b.length-a.length);
-    const escapedDomains=domains.map(domain=>String(domain).replace(/[.*+?^$()|[\]\\]/g,"\\$&")).join("|");
-    const social=escapedDomains?text.match(new RegExp("(?:https?:\\/\\/)?(?:[a-z0-9-]+\\.)*(?:"+escapedDomains+")(?:\\:[0-9]+)?(?:\\/[^\\s<>\"']*)?","i")):null;
-    const generic=text.match(/(?:https?:\/\/|www\.)[^\s<>"']+|(?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s<>"']*)?/i);
-    text=social?.[0]||generic?.[0]||text;
-    text=text.replace(/^[<("'\u0060]+/,"").replace(/[>"'\u0060]+$/,"").replace(/[),.;!?}\]]+$/,"");
-    if(!/^https?:\/\//i.test(text))text="https://"+text;
-    const url=safeUrl(text);
+    // Parse the entire URL before testing its hostname. Never extract a
+    // trusted-domain substring from an untrusted host or credential field.
+    const explicit=text.match(/https?:\/\/[^\s<>"']+/gi)||[];
+    const bare=text.match(/(?:^|[\s(<"'])((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>"']*)?)/gi)||[];
+    const candidates=(explicit.length?explicit:bare.length?bare:[text]).map(value=>{
+      value=value.trim().replace(/^[<("'`]+/,"").replace(/[>"'`]+$/,"").replace(/[),.;!?}\]]+$/,"");
+      if(!/^https?:\/\//i.test(value))value="https://"+value;
+      return safeUrl(value);
+    }).filter(Boolean);
+    const url=candidates.find(candidate=>platformEntryForUrl(candidate))||candidates[0]||null;
     if(url&&platformEntryForUrl(url)&&url.protocol==="http:")url.protocol="https:";
     return url;
   }
@@ -1967,9 +1968,15 @@ function socialNetworkPlan(selected=0){
               probeErrors.push(String(error?.message||error).slice(0,180));
               continue;
             }
-            const resultName=await convertYoutubeAudioStreamToMp3(input,result.check.extension,info,bar,progressText,progressMeta,audioBitrate);
-            remember(url,resultName,"audio",0);
-            return resultName;
+            try{
+              const resultName=await convertYoutubeAudioStreamToMp3(input,result.check.extension,info,bar,progressText,progressMeta,audioBitrate);
+              remember(url,resultName,"audio",audioBitrate);
+              return resultName;
+            }catch(error){
+              if(activeDownloadController?.signal.aborted||error?.name==="AbortError")throw error;
+              probeErrors.push(String(error?.message||error).slice(0,180));
+              continue;
+            }
           }
           if(mode==="video"&&result.candidate.videoOnly){
             try{return await muxSocialVideo(result.candidate,info,bar,progressText,progressMeta,quality)}
