@@ -23,12 +23,12 @@ console.log("PASS: link boundaries and original query parameters");
 const downloadStart=source.indexOf("  async function downloadSelfHostedFile(");
 const downloadEnd=source.indexOf("  async function downloadServerMp4(",downloadStart);
 assert.ok(downloadStart>=0&&downloadEnd>downloadStart);
-const routed=new Function("safeUrl","platformEntryForUrl","platformIdForUrl","location","navigator","safeFilename","downloadStreamToBlob","remember","fetch",source.slice(downloadStart,downloadEnd)+";return downloadSelfHostedFile;");
+const routed=new Function("safeUrl","platformEntryForUrl","platformIdForUrl","location","navigator","safeFilename","downloadStreamToBlob","remember","fetch","downloadTimeoutSignal",source.slice(downloadStart,downloadEnd)+";return downloadSelfHostedFile;");
 const requests=[],history=[];
 let failure=false;
 const download=routed(safeUrl,platformEntryForUrl,u=>u.hostname.includes("youtube")||u.hostname==="youtu.be"?"youtube":u.hostname.includes("tiktok")?"tiktok":"instagram",{origin:"https://aryanzz.test"},{deviceMemory:2},s=>s,
  async (...args)=>{requests.push(args);if(failure)throw Error("upstream failed");},
- (...args)=>history.push(args),()=>{throw Error("non-YouTube must not call a YouTube jobs endpoint");});
+ (...args)=>history.push(args),()=>{throw Error("non-YouTube must not call a YouTube jobs endpoint");},ms=>AbortSignal.timeout(ms));
 const info={providerName:"Self-hosted yt-dlp",providerReady:true,serverMp4Heights:[480,1080],serverMp3Available:true,title:"Licensed test fixture"};
 const sourceLink="https://www.tiktok.com/@test/video/1234567890";
 for(const height of [480,1080]){
