@@ -86,7 +86,7 @@ assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
   "The legacy configured platform backend must preserve the selected MP3 bitrate");
 assert.ok(backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
   "The Render backend must extract audio-only and apply the requested MP3 bitrate");
-assert.ok(backend.includes('"--format",`bv[height=${height}]+ba/b[height=${height}]`')
+assert.ok(backend.includes('"--format",`bv[height=${height}][width>=${height}]+ba/b[height=${height}][width>=${height}]/bv[width=${height}][height>${height}]+ba/b[width=${height}][height>${height}]`')&&backend.includes("const actualHeight=Math.min(width,frameHeight)")&&backend.includes("if(actualHeight!==height)")
   &&backend.includes('"--remux-video","mp4"')&&!backend.includes('"--recode-video","mp4"'),
   "The Render backend must select the exact requested MP4 resolution and remux without a slow full re-encode.");
 assert.ok(mp3.includes("let data,deepAttempted=false")&&
