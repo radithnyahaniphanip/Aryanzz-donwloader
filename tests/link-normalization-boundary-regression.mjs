@@ -26,7 +26,7 @@ assert.ok(downloadStart>=0&&downloadEnd>downloadStart);
 const routed=new Function("safeUrl","platformEntryForUrl","platformIdForUrl","location","navigator","safeFilename","downloadStreamToBlob","remember","fetch",source.slice(downloadStart,downloadEnd)+";return downloadSelfHostedFile;");
 const requests=[],history=[];
 let failure=false;
-const download=routed(safeUrl,platformEntryForUrl,u=>u.hostname.includes("tiktok")?"tiktok":"instagram",{origin:"https://aryanzz.test"},{deviceMemory:2},s=>s,
+const download=routed(safeUrl,platformEntryForUrl,u=>u.hostname.includes("youtube")||u.hostname==="youtu.be"?"youtube":u.hostname.includes("tiktok")?"tiktok":"instagram",{origin:"https://aryanzz.test"},{deviceMemory:2},s=>s,
  async (...args)=>{requests.push(args);if(failure)throw Error("upstream failed");},
  (...args)=>history.push(args),()=>{throw Error("non-YouTube must not call a YouTube jobs endpoint");});
 const info={providerName:"Self-hosted yt-dlp",providerReady:true,serverMp4Heights:[480,1080],serverMp3Available:true,title:"Licensed test fixture"};
@@ -49,6 +49,13 @@ for(const bitrate of [128,192,256,320]){
  assert.equal(args.at(-1).exactAudioBitrate,bitrate);
 }
 await assert.rejects(download(sourceLink,"video",2160,{}, {},{},info),/Backend belum/);
+// The same YouTube URL must use the actual backend that supplied formats.
+const youtubeSource="https://www.youtube.com/watch?v=fixture0001";
+for(const backendInfo of [{...info,backend:"self-hosted-yt-dlp-ffmpeg"},{...info,providerName:"Hybrid",serverBackend:"self-hosted-yt-dlp-ffmpeg"}]){
+  await download(youtubeSource,"video",1080,{}, {},{},backendInfo);
+  assert.equal(new URL(requests.at(-1)[0]).pathname,"/api/download");
+}
+await assert.rejects(download(youtubeSource,"video",1080,{}, {},{},{...info,backend:"railway-ytdlp-scrapr-bridge"}),/must not call/);
 const previous=history.length;failure=true;
 await assert.rejects(download(sourceLink,"audio",0,{}, {},{},info,320),/upstream failed/);
 assert.equal(history.length,previous,"A failed server transfer must not create a saved-history entry");
@@ -78,3 +85,30 @@ assert.ok(source.includes("const sourceFormats=Array.isArray(info.formats)?info.
 assert.ok(source.includes("verifyTikTokDownloads(sourceFormats)"));
 assert.ok(source.includes("embedUrl:player.href,downloadProbeChecked}"));
 console.log("PASS: legacy Chromium cancellation and deadline; TikTok embed-only recovery guards (static)");
+
+const workerSource=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
+const routeStart=workerSource.indexOf("async function proxyPlatformDownload(");
+const routeEnd=workerSource.indexOf("\nasync function platformStatus(",routeStart);
+assert.ok(routeStart>=0&&routeEnd>routeStart);
+const routeFactory=new Function("isPlatformLink","parseMediaUrl","platformBackendConfigured","platformBackendOrigin","json","fetch",workerSource.slice(routeStart,routeEnd)+";return proxyPlatformDownload;");
+const proxyCalls=[];
+let responseMode="valid";
+const proxy=routeFactory(()=>true,()=>{throw Error("platform link")},()=>true,()=>"https://backend.example",(data,status)=>Response.json(data,{status}),async (target,init)=>{
+  proxyCalls.push({target,init});
+  if(responseMode==="html")return new Response("<html>bad upstream</html>",{headers:{"content-type":"text/html","content-length":"25"}});
+  if(responseMode==="partial")return new Response(new Uint8Array([1,2]),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/8"}});
+  return new Response(new Uint8Array([1,2,3,4]),{headers:{"content-type":"video/mp4","content-length":"4"}});
+});
+const testEnv={PLATFORM_API_TOKEN:"unit-test-only"};
+const proxyRequest=(extra)=>new Request("https://aryanzz.test/api/download?"+new URLSearchParams({url:sourceLink,...extra}));
+for(const invalid of [{mode:"invalid"},{mode:"video",quality:"999"},{mode:"audio",bitrate:"999"}])
+  assert.equal((await proxy(proxyRequest(invalid),testEnv)).status,400);
+assert.equal(proxyCalls.length,0);
+assert.equal((await proxy(proxyRequest({mode:"video",quality:"1080"}),testEnv)).status,200);
+assert.equal(proxyCalls.at(-1).init.redirect,"error");
+assert.equal(new URL(proxyCalls.at(-1).target).searchParams.get("quality"),"1080");
+for(const invalid of ["html","partial"]){
+  responseMode=invalid;
+  assert.equal((await proxy(proxyRequest({mode:"video",quality:"1080"}),testEnv)).status,502);
+}
+console.log("PASS: simulated backend identity and invalid media response rejection");
