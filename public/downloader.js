@@ -87,7 +87,7 @@
     // Parse the entire URL before testing its hostname. Never extract a
     // trusted-domain substring from an untrusted host or credential field.
     const explicit=text.match(/https?:\/\/[^\s<>"']+/gi)||[];
-    const bare=text.match(/(?:^|[\s(<"'])((?:[a-z0-9-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#][^\s<>"']*)?)/gi)||[];
+    const bare=text.match(/(?:^|[\s(<"'])(?:[a-z0-9-]+\.)+[a-z]{2,}[^\s<>"']*/gi)||[];
     const candidates=(explicit.length?explicit:bare.length?bare:[text]).map(value=>{
       value=value.trim().replace(/^[<("'`]+/,"").replace(/[>"'`]+$/,"").replace(/[),.;!?}\]]+$/,"");
       if(!/^https?:\/\//i.test(value))value="https://"+value;
