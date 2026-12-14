@@ -2643,7 +2643,7 @@ function socialNetworkPlan(selected=0){
       // This applies to all public social providers, not only TikTok.
       const hasQuickPlayableMedia=Array.isArray(info?.formats)&&info.formats.some(item=>
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
-        (item?.downloadUrl||item?.previewUrl)
+        (item?.downloadUrl)
       );
       const shouldEscalateFast=fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
@@ -2652,7 +2652,7 @@ function socialNetworkPlan(selected=0){
           const deepInfo=await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast:false},selectedPlatform==="x"?52000:44000);
           const hasDeepPlayableMedia=Array.isArray(deepInfo?.formats)&&deepInfo.formats.some(item=>
             (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
-            (item?.downloadUrl||item?.previewUrl)
+            (item?.downloadUrl)
           );
           if(hasDeepPlayableMedia)info=deepInfo;
           else if(deepInfo?.embedUrl)info={...info,...deepInfo};
@@ -3025,7 +3025,7 @@ function socialNetworkPlan(selected=0){
       if(isTikTokPlatform&&!imageGallery&&(photoEmbed||!hasAnyFormat&&info.embedUrl)){
         box.replaceChildren();
         const title=make("b","youtube-title",info.title||"Video TikTok");
-        const meta=make("small","muted",["TikTok Embed Player",info.embedAuthor||""].filter(Boolean).join(" · "));
+        const meta=make("small","warning",["Pratinjau saja · unduhan belum tersedia",info.embedAuthor||""].filter(Boolean).join(" · "));
         const wrap=make("div","ary-video-preview-wrap ary-tiktok-player");
         const frame=make("iframe","youtube-embed-frame");
         const embed=photoEmbed||new URL(info.embedUrl);
