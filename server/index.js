@@ -4,7 +4,7 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { spawn } from "node:child_process";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, unlinkSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, unlinkSync, statSync, writeFileSync, rmSync, renameSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
 
@@ -175,15 +175,22 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
   } catch(e){res.status(400).json({ok:false,error:e.message});}
 });
 async function handleMediaDownload(req,res){
-  let output;
+  let output, jobDir;
+  const cleanup=()=>{if(jobDir)try{rmSync(jobDir,{recursive:true,force:true});}catch{}};
   try {
     const url=validateUrl(req.body?.url||req.query?.url);
     const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
-    const height=qualityHeight(req.body?.quality??req.query?.quality);
-    const requestedBitrate=Number(req.body?.bitrate??req.query?.bitrate);
+    const rawHeight=req.body?.quality??req.query?.quality;
+    const height=qualityHeight(rawHeight);
+    if(mode==="video"&&rawHeight!=null&&Number(rawHeight)!==height)throw new Error("Resolusi tidak didukung.");
+    const rawBitrate=req.body?.bitrate??req.query?.bitrate;
+    const requestedBitrate=Number(rawBitrate);
+    if(mode==="audio"&&rawBitrate!=null&&![128,192,256,320].includes(requestedBitrate))throw new Error("Bitrate MP3 tidak didukung.");
     const audioBitrate=[128,192,256,320].includes(requestedBitrate)?requestedBitrate:192;
     const id=randomUUID();
-    output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
+    jobDir=path.join(TEMP,id);
+    mkdirSync(jobDir,{mode:0o700});
+    output=path.join(jobDir,"media"+(mode==="audio"?".mp3":".mp4"));
     // Bounded fragment concurrency speeds up HLS/DASH while retries absorb transient provider resets.
     const transferTuning=["--retries","5","--fragment-retries","10","--extractor-retries","3","--concurrent-fragments","4","--socket-timeout","20"];
     const args=mode==="audio"
@@ -194,10 +201,26 @@ async function handleMediaDownload(req,res){
     const size=statSync(output).size;
     if(size<=0)throw new Error("File hasil kosong.");
     if(size>MAX_FILE_BYTES)throw new Error("File melebihi batas 500 MB.");
-    if(mode==="video"){
-      const probeRaw=await runBinary("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","json",output],30000);
-      let dimensions;
-      try{dimensions=JSON.parse(probeRaw.toString("utf8")).streams?.[0]||null;}catch{dimensions=null;}
+    const inspect=async file=>JSON.parse((await runBinary("ffprobe",["-v","error","-show_entries","format=format_name,duration:stream=codec_type,codec_name,width,height,bit_rate","-of","json",file],30000)).toString("utf8"));
+    let proof=await inspect(output);
+    const duration=Number(proof.format?.duration);
+    if(!Number.isFinite(duration)||duration<=0||duration>MAX_DURATION+1)throw new Error("Durasi media hasil tidak valid atau melebihi batas.");
+    if(mode==="audio"){
+      if(!String(proof.format?.format_name||"").split(",").includes("mp3"))throw new Error("File hasil bukan MP3.");
+      let track=proof.streams?.find(x=>x.codec_type==="audio");
+      if(track?.codec_name!=="mp3")throw new Error("Stream MP3 tidak valid.");
+      if(Number(track.bit_rate)!==audioBitrate*1000){
+        const corrected=path.join(jobDir,"corrected.mp3");
+        await runBinary("ffmpeg",["-nostdin","-v","error","-i",output,"-map","0:a:0","-vn","-c:a","libmp3lame","-b:a",audioBitrate+"k",corrected],180000);
+        proof=await inspect(corrected);
+        track=proof.streams?.find(x=>x.codec_type==="audio");
+        if(track?.codec_name!=="mp3"||Number(track.bit_rate)!==audioBitrate*1000||Math.abs(Number(proof.format?.duration)-duration)>0.5||!Number.isFinite(Number(proof.format?.duration)))throw new Error("Bitrate atau durasi MP3 hasil tidak sesuai.");
+        if(statSync(corrected).size<=0||statSync(corrected).size>MAX_FILE_BYTES)throw new Error("Ukuran MP3 hasil tidak valid.");
+        renameSync(corrected,output);
+      }
+    }else{
+      if(!String(proof.format?.format_name||"").split(",").includes("mp4"))throw new Error("File hasil bukan kontainer MP4.");
+      const dimensions=proof.streams?.find(x=>x.codec_type==="video");
       const actualHeight=Number(dimensions?.height)||0;
       if(!actualHeight)throw new Error("Resolusi video hasil tidak dapat diverifikasi oleh FFprobe.");
       if(Math.abs(actualHeight-height)>3)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
@@ -205,9 +228,10 @@ async function handleMediaDownload(req,res){
     const requestedTitle=String(req.body?.title||req.query?.title||"aryanzz-media").replace(/\.[a-z0-9]{2,8}$/i,"");
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
     res.setHeader("Cache-Control","no-store");
-    res.download(output,filename,()=>{try{if(existsSync(output))unlinkSync(output);}catch{}});
+    if(res.destroyed){cleanup();return;}
+    res.download(output,filename,cleanup);
   } catch(e){
-    try{if(output&&existsSync(output))unlinkSync(output);}catch{}
+    cleanup();
     if(!res.headersSent)res.status(400).json({ok:false,error:e.message});
   }
 }
