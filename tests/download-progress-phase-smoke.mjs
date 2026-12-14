@@ -41,3 +41,32 @@ await assert.rejects(ctx.server("https://www.youtube.com/watch?v=test","video",1
 assert.equal(snapshot.length,before);
 assert.match(src,/querySelectorAll\("\[data-ary-mp3-manual-save\],\[data-aryanzz-retry-download\]"\)/);
 console.log("MP4/MP3 progress: measured bytes, unknown totals, queue, failed jobs and Chrome handoff passed.");
+
+
+let saved=0;
+Object.assign(ctx,{Blob,Uint8Array,TypeError,navigator:{deviceMemory:4},browserMediaContentType:()=>{},
+  saveBrowserBlob:async()=>{saved++},finishDownloadStats:()=>{},readBrowserChunk:reader=>reader.read()});
+vm.runInContext(piece("  async function downloadStreamToBlob(","  function handoffDownloadToChrome(")
+  +piece("  async function readSocialMp3Input(","    async function downloadFile(url, mode, quality, bar, progressText, info={}, requestedAudioFormat")
+  +";globalThis.buffered=downloadStreamToBlob;globalThis.audioInput=readSocialMp3Input;",ctx);
+const transferState=state();
+const mockResponse=(status,length,partial=false,drop=false)=>new Response(new ReadableStream({
+  pull(controller){
+    if(this.sent){if(drop)controller.error(new TypeError("network error"));else controller.close();return;}
+    this.sent=true;controller.enqueue(new Uint8Array(partial||drop?4:length));
+  }
+}),{status,headers:{"content-length":length,"content-type":"audio/mpeg",
+  "x-aryanzz-media-validation":"signature-ok",...(partial?{"content-range":"bytes 0-3/8"}:{})}});
+const buffered=()=>ctx.buffered("/file",8,"audio.mp3","audio/mpeg","audio",
+  transferState.bar,transferState.status,transferState.meta,{}, {requireSignature:true,verifyExpectedSize:true});
+const audioInput=()=>ctx.audioInput(new URL("https://example.test/file"),8,transferState.bar,transferState.status,transferState.meta);
+for(const respond of [()=>mockResponse(206,4,true),()=>mockResponse(200,4),()=>mockResponse(200,8,false,true)]){
+  fakeFetch=async()=>respond();
+  for(const invoke of [buffered,audioInput])await assert.rejects(invoke(),{code:"MEDIA_VALIDATION_FAILED"});
+}
+assert.equal(saved,0);
+fakeFetch=async()=>mockResponse(200,8);
+assert.equal((await buffered()).size,8);
+assert.equal((await audioInput()).length,8);
+assert.equal(saved,1);
+console.log("Partial responses, size mismatches and interrupted streams are rejected before saving or conversion.");

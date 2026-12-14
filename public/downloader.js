@@ -1682,12 +1682,14 @@ function socialNetworkPlan(selected=0){
       const error=new Error("Sumber mengirim halaman atau data teks, bukan file media.");error.code="MEDIA_VALIDATION_FAILED";throw error;
     }
     const headerTotal=Number(response.headers.get("content-length")||0),total=headerTotal||Number(expectedSize)||0;
-    if(options.exactHeight&&(response.status!==200||response.headers.has("content-range")||
-      headerTotal&&headerTotal!==expectedSize)){
+    const checkedSize=options.exactHeight||options.verifyExpectedSize===true?Number(expectedSize)||0:0;
+    const invalidFile=message=>Object.assign(new Error(message),{code:"MEDIA_VALIDATION_FAILED"});
+    if(response.status!==200||response.headers.has("content-range")||
+      (checkedSize>0&&headerTotal>0&&headerTotal!==checkedSize)){
       await response.body?.cancel().catch(()=>{});
-      const error=new Error("Respons MP4 bukan file utuh dengan ukuran sumber yang diperiksa.");error.code="MEDIA_VALIDATION_FAILED";throw error;
+      throw invalidFile("Sumber tidak mengirim file utuh dengan ukuran yang diperiksa.");
     }
-    const verifyTotal=headerTotal>0||(options.verifyExpectedSize===true&&Number(expectedSize)>0);
+    const verifyTotal=headerTotal>0||checkedSize>0;
     const tooLarge=()=>{const error=new Error("File melewati batas buffer aman "+formatDownloadSize(maxBytes)+"; transfer diteruskan ke Chrome agar RAM perangkat tidak penuh.");error.code="DOWNLOAD_STREAM_TOO_LARGE";return error;};
     if(total>maxBytes){await response.body?.cancel().catch(()=>{});throw tooLarge();}
     const startedAt=Date.now(),reader=response.body?.getReader();
@@ -1695,7 +1697,7 @@ function socialNetworkPlan(selected=0){
     if(!reader){
       blob=await response.blob();received=blob.size;
       if(received>maxBytes)throw tooLarge();
-      if(verifyTotal&&received!==total)throw new Error("File terpotong: "+formatDownloadSize(received)+" dari "+formatDownloadSize(total)+".");
+      if(verifyTotal&&received!==total)throw invalidFile("File terpotong: "+formatDownloadSize(received)+" dari "+formatDownloadSize(total)+".");
     }else{
       const chunks=[];
       try{
@@ -1710,9 +1712,14 @@ function socialNetworkPlan(selected=0){
             updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh "+(mode==="audio"?"audio":"video"),received,total,startedAt,target:"1 file "+String((filename.split(".").pop()||"media")).toUpperCase()});
           }
         }
-      }catch(error){await reader.cancel().catch(()=>{});throw error;}
+      }catch(error){
+        await reader.cancel().catch(()=>{});
+        if(!activeDownloadController?.signal.aborted&&verifyTotal&&received>0&&received<total&&error.code!=="DOWNLOAD_STREAM_TOO_LARGE")
+          throw invalidFile("Transfer terputus: "+formatDownloadSize(received)+" dari "+formatDownloadSize(total)+".");
+        throw error;
+      }
       if(!received)throw new Error("Sumber mengirim file kosong.");
-      if(verifyTotal&&received!==total)throw new Error("File terpotong: "+formatDownloadSize(received)+" dari "+formatDownloadSize(total)+".");
+      if(verifyTotal&&received!==total)throw invalidFile("File terpotong: "+formatDownloadSize(received)+" dari "+formatDownloadSize(total)+".");
       const finalMime=mime&&mime!=="application/octet-stream"?mime:responseMime||mime||"application/octet-stream";
       blob=new Blob(chunks,{type:finalMime});
     }
@@ -1910,6 +1917,13 @@ function socialNetworkPlan(selected=0){
     if(size>limit)throw new Error("Audio terlalu besar untuk dikonversi ke MP3 di HP ini. Pilih format sumber.");
     const response=await fetch(url.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(90000)});
     if(!response.ok)throw new Error("File audio asli tidak bisa diambil (HTTP "+response.status+").");
+    const invalidAudio=message=>Object.assign(new Error(message),{code:"MEDIA_VALIDATION_FAILED"});
+    const headerSize=Number(response.headers.get("content-length"))||0;
+    if(response.status!==200||response.headers.has("content-range")||(size>0&&headerSize>0&&size!==headerSize)){
+      await response.body?.cancel().catch(()=>{});
+      throw invalidAudio("Sumber tidak mengirim file audio utuh.");
+    }
+    const expected=size||headerSize;
     const contentType=String(response.headers.get("content-type")||"").toLowerCase();
     if(contentType.includes("text/html")||contentType.includes("application/json")||contentType.includes("text/plain"))
       throw new Error("Sumber mengembalikan halaman atau respons JSON, bukan audio.");
@@ -1924,10 +1938,15 @@ function socialNetworkPlan(selected=0){
         total+=part.value.byteLength;
         if(total>limit)throw new Error("Audio melewati batas memori untuk konversi MP3.");
         chunks.push(part.value);
-        updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh audio asli",received:total,total:size,startedAt,base:0,span:65,target:"MP3"});
+        updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh audio asli",received:total,total:expected,startedAt,base:0,span:65,target:"MP3"});
       }
-    }catch(error){try{await reader.cancel();}catch{}throw error;}
-    if(size&&total!==size)throw new Error("Audio dari sumber terpotong.");
+    }catch(error){
+      try{await reader.cancel();}catch{}
+      if(!activeDownloadController?.signal.aborted&&expected>0&&total>0&&total<expected&&error instanceof TypeError)
+        throw invalidAudio("Transfer audio terputus sebelum file selesai.");
+      throw error;
+    }
+    if(expected>0&&total!==expected)throw invalidAudio("Audio dari sumber terpotong.");
     if(!total)throw new Error("Stream audio kosong.");
     const input=new Uint8Array(total);let offset=0;
     for(const chunk of chunks){input.set(chunk,offset);offset+=chunk.byteLength;}
@@ -2048,7 +2067,7 @@ function socialNetworkPlan(selected=0){
         const networkPlan=socialNetworkPlan(selectedProfile);
         const streamFallback=()=>{
           resetDownloadRate(progressMeta);
-          return downloadStreamToBlob(downloadUrl.href,size,filename,check.mimeType||selected.mimeType||"application/octet-stream",mode,bar,progressText,progressMeta,container,{maxBytes:180*1024*1024,requireSignature:true});
+          return downloadStreamToBlob(downloadUrl.href,size,filename,check.mimeType||selected.mimeType||"application/octet-stream",mode,bar,progressText,progressMeta,container,{maxBytes:180*1024*1024,requireSignature:true,verifyExpectedSize:sizeExact});
         };
         if(size&&check.rangeSupported){
           progressText.textContent="Menyiapkan unduhan "+networkPlan.label+"…";
