@@ -84,7 +84,7 @@ try{
     // Server-side FFmpeg reference test; not a claim about the app's MP3 UI or a social platform.
     for(const rate of [128,192,256,320]){
       const out=path.join(dir,"reference-"+rate+".mp3");
-      const encode=spawnSync("ffmpeg",["-nostdin","-v","error","-i",file,"-vn","-c:a","libmp3lame","-b:a",rate+"k","-metadata","comment",audio.mp3Conversion.metadata.comment,out],{encoding:"utf8",timeout:90000});
+      const encode=spawnSync("ffmpeg",["-nostdin","-v","error","-i",file,"-vn","-c:a","libmp3lame","-b:a",rate+"k","-metadata","comment="+audio.mp3Conversion.metadata.comment,out],{encoding:"utf8",timeout:90000});
       assert.equal(encode.status,0,encode.stderr);
       const result=probe(out);
       const track=result.streams.find(s=>s.codec_type==="audio");
