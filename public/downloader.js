@@ -27,8 +27,21 @@
   }
   publishDownloadState();
   function downloadTimeoutSignal(ms){
-    const timeout=AbortSignal.timeout(ms),parent=activeDownloadController?.signal;
-    return parent&&typeof AbortSignal.any==="function"?AbortSignal.any([parent,timeout]):parent||timeout;
+    const parent=activeDownloadController?.signal;
+    const controller=new AbortController();
+    const timeout=typeof AbortSignal.timeout==="function"?AbortSignal.timeout(ms):null;
+    if(timeout&&!parent)return timeout;
+    if(timeout&&parent&&typeof AbortSignal.any==="function")return AbortSignal.any([parent,timeout]);
+    let timer;
+    const cancel=()=>controller.abort(parent?.reason||new DOMException("Unduhan dibatalkan.","AbortError"));
+    const expire=()=>controller.abort(new DOMException("Waktu pemeriksaan atau transfer habis.","TimeoutError"));
+    const cleanup=()=>{if(timer!==undefined)clearTimeout(timer);parent?.removeEventListener("abort",cancel);timeout?.removeEventListener("abort",expire);};
+    controller.signal.addEventListener("abort",cleanup,{once:true});
+    if(parent?.aborted){cancel();return controller.signal;}
+    parent?.addEventListener("abort",cancel,{once:true});
+    if(timeout){if(timeout.aborted)expire();else timeout.addEventListener("abort",expire,{once:true});}
+    else timer=setTimeout(expire,Math.max(1,Number(ms)||18000));
+    return controller.signal;
   }
   function stopYouTubeLiveMonitor(){
     if(activeYouTubeLiveMonitor?.timer)clearTimeout(activeYouTubeLiveMonitor.timer);

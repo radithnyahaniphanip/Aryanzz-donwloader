@@ -418,7 +418,11 @@ export async function playlistApi(request,env){
      const data=ref.platform==="youtube"
       ?await (async()=>{
         if(env?.YOUTUBE_DATA_API_KEY){
-          try{return await googlePlaylist(ref,env.YOUTUBE_DATA_API_KEY,page,null,pageToken)}catch{}
+          try{
+            const result=await googlePlaylist(ref,env.YOUTUBE_DATA_API_KEY,page,null,pageToken);
+            // A valid empty next page must not restart at the first page.
+            if(page>1||result?.items?.length)return result;
+          }catch(error){if(page>1)throw error;}
         }
         return publicYoutubePlaylist(ref,page);
        })()
@@ -442,7 +446,8 @@ export async function playlistApi(request,env){
      if(env?.YOUTUBE_DATA_API_KEY){
        try{result=await googlePlaylist(null,env.YOUTUBE_DATA_API_KEY,1,query)}catch{}
      }
-     if(!result)result=await publicPlaylistSearch(query);
+     // An HTTP 200 with no playlists is not a usable search result.
+     if(!Array.isArray(result?.items)||!result.items.length)result=await publicPlaylistSearch(query);
    }
    if(!result)return out({ok:false,error:"Pencarian playlist tidak tersedia dari sumber publik saat ini."},502);
    return out({ok:true,query,platform:requested,items:result.items.slice(0,25),source:result.source});
