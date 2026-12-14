@@ -1395,7 +1395,7 @@
       if(!backendReady)return {id:"",heights:[],audioAvailable:false,backendReady:false,error:String(data.error||"Backend yt-dlp + FFmpeg belum terhubung.").slice(0,240)};
       const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
       const audioAvailable=data.audioAvailable===true||(Array.isArray(data.formats)&&data.formats.some(item=>item?.mode==="audio"));
-      return {id:"",heights,audioAvailable,backendReady:true,error:heights.length||audioAvailable?"":"Backend tidak menemukan format MP4 atau audio yang dapat diproses."};
+      return {id:"",heights,audioAvailable,backendReady:true,backend:data.backend||"",error:heights.length||audioAvailable?"":"Backend tidak menemukan format MP4 atau audio yang dapat diproses."};
     }catch(error){
       return {id:"",heights:[],audioAvailable:false,error:String(error?.message||error||"Backend ekstraksi belum tersedia.").slice(0,240)};
     }
@@ -1406,9 +1406,11 @@
     const audio=mode==="audio";
     const bitrate=[128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192;
     const quality=Number(height)||720;
-    // Non-YouTube sources belong to the general platform backend, not the
-    // Railway YouTube-only job API. Never label metadata as a saved file.
-    if(platformIdForUrl(source)!=="youtube"&&info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true){
+    // Use the backend that actually reported the available formats. YouTube
+    // can also be served by the general backend; a provider name alone is ambiguous.
+    const generalBackend=info.serverBackend==="self-hosted-yt-dlp-ffmpeg"||info.backend==="self-hosted-yt-dlp-ffmpeg"||
+      (platformIdForUrl(source)!=="youtube"&&info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true);
+    if(generalBackend){
       if(audio?info.serverMp3Available!==true:!(info.serverMp4Heights||[]).includes(quality))
         throw new Error("Backend belum mengonfirmasi format yang dipilih.");
       const target=new URL("/api/download",location.origin);
@@ -2614,7 +2616,7 @@ function socialNetworkPlan(selected=0){
         try{
           const serverMp4=await inspectServerMp4(url.href,38000);
           info={...info,serverMp4Heights:serverMp4.heights,serverMp3Available:serverMp4.backendReady===true&&serverMp4.audioAvailable===true,serverMp4Error:serverMp4.error,
-            serverMp4Code:serverMp4.code,serverMp4RetryAfterSeconds:serverMp4.retryAfterSeconds};
+            serverBackend:serverMp4.backend,serverMp4Code:serverMp4.code,serverMp4RetryAfterSeconds:serverMp4.retryAfterSeconds};
           if(serverMp4.heights.length)intro.textContent="Format MP4 asli tersedia · pilih kualitas untuk membuat file.";
         }catch(error){
           info={...info,serverMp4Heights:[],serverMp4Error:String(error?.message||error).slice(0,240)};
