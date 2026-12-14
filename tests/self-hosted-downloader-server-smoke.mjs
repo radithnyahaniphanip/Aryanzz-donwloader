@@ -45,7 +45,7 @@ function probeHeight(file){
   return Number(String(result.stdout||"").trim());
 }
 function assertTransferTuning(args){
-  for(const [flag,value] of [["--retries","5"],["--fragment-retries","10"],["--extractor-retries","3"],["--concurrent-fragments","4"],["--socket-timeout","20"]]){
+  for(const [flag,value] of [["--retries","2"],["--fragment-retries","2"],["--extractor-retries","1"],["--concurrent-fragments","4"],["--socket-timeout","10"]]){
     const index=args.indexOf(flag);
     assert.ok(index>=0,"yt-dlp must receive "+flag);
     assert.equal(args[index+1],value,"yt-dlp "+flag+" must use the bounded configured value");
@@ -86,10 +86,11 @@ const audio=args.includes("--audio-format");
 const formatIndex=args.indexOf("--format");
 const format=formatIndex>=0?String(args[formatIndex+1]||""):"";
 const requestedHeight=Number(format.match(/height=(\\d+)/)?.[1]||720);
+const portrait=args.some(arg=>arg.includes("portrait-regression"));
 const dimensions={144:"256x144",180:"320x180",240:"426x240",360:"640x360",480:"854x480",720:"1280x720",1080:"1920x1080",1440:"2560x1440",2160:"3840x2160",4320:"7680x4320"};
 const command=audio
   ? ["-hide_banner","-loglevel","error","-f","lavfi","-i","sine=frequency=440:duration=1","-codec:a","libmp3lame","-q:a","5","-y",output]
-  : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s="+(dimensions[requestedHeight]||"1280x720")+":r=1:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-frames:v","1","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
+  : ["-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s="+(portrait?(dimensions[requestedHeight]||"1280x720").split("x").reverse().join("x"):(dimensions[requestedHeight]||"1280x720"))+":r=1:d=1","-f","lavfi","-i","sine=frequency=440:duration=1","-frames:v","1","-c:v","mpeg4","-q:v","5","-c:a","aac","-movflags","+faststart","-y",output];
 const result=spawnSync("ffmpeg",command,{stdio:"ignore"});
 if(result.status!==0)throw new Error("ffmpeg failed to create test media");
 }
@@ -170,12 +171,22 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.equal(probeHeight(outputMp4),quality,"FFprobe must confirm the exact requested "+quality+"p output.");
     const videoArgs=(await readFile(argsCapture,"utf8")).trim().split(/\r?\n/).map(line=>JSON.parse(line)).at(-1);
     assertTransferTuning(videoArgs);
-    assert.equal(videoArgs[videoArgs.indexOf("--format")+1],`bv[height=${quality}]+ba/b[height=${quality}]`,"MP4 must request exact "+quality+"p video with a separate audio fallback");
+    assert.equal(videoArgs[videoArgs.indexOf("--format")+1],`bv[height=${quality}][width>=${quality}]+ba/b[height=${quality}][width>=${quality}]/bv[width=${quality}][height>${quality}]+ba/b[width=${quality}][height>${quality}]`,"MP4 must request exact "+quality+"p video with a separate audio fallback");
     assert.ok(videoArgs.includes("--remux-video")&&videoArgs[videoArgs.indexOf("--remux-video")+1]==="mp4","MP4 should remux compatible streams without re-encoding");
     assert.equal(videoArgs.includes("--recode-video"),false,"MP4 should not force a slow full video re-encode");
   }
 
 
+
+  const portrait=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://www.tiktok.com/@portrait-regression/video/1234567890",mode:"video",quality:"480"}),{headers:{authorization:"Bearer "+token}});
+  assert.equal(portrait.status,200,await portrait.clone().text());
+  await writeFile(outputMp4,new Uint8Array(await portrait.arrayBuffer()));
+  assert.equal(probeHeight(outputMp4),854,"Portrait source should retain portrait orientation");
+  const width=spawnSync("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width","-of","default=noprint_wrappers=1:nokey=1",outputMp4],{encoding:"utf8"});
+  assert.equal(Number(width.stdout.trim()),480,"Portrait quality must be exact short-side resolution");
+  const fullDecode=spawnSync("ffmpeg",["-v","error","-xerror","-i",outputMp4,"-f","null","-"],{encoding:"utf8"});
+  assert.equal(fullDecode.status,0,"Full saved file must decode");
+  console.log("PASS portrait 480p and complete decode");
 
   console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
 }finally{
