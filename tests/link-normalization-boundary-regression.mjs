@@ -74,5 +74,7 @@ for(const cancelFirst of [true,false]){
 const already=new AbortController();already.abort();
 assert.equal(timeoutFactory({timeout:()=>new AbortController().signal},AbortController,already)(50).aborted,true);
 assert.ok(source.includes("!serverPreparedTikTok&&info.code!=="+JSON.stringify("CREATOR_DOWNLOAD_DISABLED")));
-assert.ok(source.includes("verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[])"));
+assert.ok(source.includes("const sourceFormats=Array.isArray(info.formats)?info.formats:[];"));
+assert.ok(source.includes("verifyTikTokDownloads(sourceFormats)"));
+assert.ok(source.includes("embedUrl:player.href,downloadProbeChecked}"));
 console.log("PASS: legacy Chromium cancellation and deadline; TikTok embed-only recovery guards (static)");
