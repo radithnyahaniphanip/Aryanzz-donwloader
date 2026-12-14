@@ -1,0 +1,41 @@
+name: Shiro — film and web quality verification
+on:
+  push:
+    branches: [shiro-provider-sync-20261214]
+    paths: ['.github/workflows/shiro-film-quality-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify production renderer and AI endpoints
+        run: |
+          node --input-type=module <<'JS'
+          import vm from 'node:vm';
+          import assert from 'node:assert/strict';
+          const root='https://shiro-aryanzz.aryanz.workers.dev';
+          const src=await fetch(root+'/shiro.js?v=film-quality-199',{cache:'no-store'}).then(r=>{assert.equal(r.status,200);return r.text()});
+          new vm.Script(src);
+          assert.ok(src.includes('artMode=true,artBatch=1'));
+          assert.ok(!src.includes('plan=plan||storyOfflinePlan(fallbackBrief)'));
+          const cut=(start,end)=>src.slice(src.indexOf(start),src.indexOf(end,src.indexOf(start)+start.length));
+          const draw=cut('function storyArtDraw(', 'function storyAllocateSeconds(');
+          assert.ok(draw.includes('function storyDraw('));
+          assert.ok(!draw.includes('fillText('));
+          const audio=cut('function storySoundProfile(', 'function storySoundWAV(');
+          const context=vm.createContext({});vm.runInContext(audio,context);
+          const plan={title:'Angin berubah',genre:'edukasi',scenes:[{seconds:8,phase:'opening',place:'garden',action:'wait',mood:'day',beat:'Daun bergerak'},{seconds:8,phase:'development',place:'beach',action:'point',mood:'day',beat:'Angin laut'},{seconds:8,phase:'climax',place:'forest',action:'run',mood:'rain',beat:'Hembusan kuat'},{seconds:16,phase:'ending',place:'garden',action:'wait',mood:'day',beat:'Angin mereda'}]};
+          const pcm=context.storySoundPCM(plan,16000);assert.equal(pcm.length,640000);assert.ok(pcm.every(Number.isFinite));assert.ok(pcm.some(x=>Math.abs(x)>.01));assert.notDeepEqual(Array.from(pcm.slice(16000,16064)),Array.from(pcm.slice(144000,144064)));
+          console.log(JSON.stringify({label:'renderer-static',passed:true,noOverlay:true,autoTemplate:false,customArtDefault:true,audioSeconds:pcm.length/16000,continuousAudio:true}));
+          const ask=async(label,path,payload)=>{
+            try{const r=await fetch(root+path,{method:'POST',headers:{'content-type':'application/json',origin:root,'user-agent':'Shiro-Film-QA-199-'+label,'x-shiro-search':'off'},body:JSON.stringify(payload),signal:AbortSignal.timeout(100000)});
+            const d=await r.json();console.log(JSON.stringify({label,status:r.status,ok:d.ok===true,code:d.code||null,summary:d.ok?undefined:d.summary,scenes:d.plan?.scenes?.length,seconds:d.plan?.scenes?.reduce((s,x)=>s+x.seconds,0),files:d.plan?.files?.length,design:typeof d.plan?.design==='string'&&d.plan.design.length>30,art:d.art?.length}));return d;
+            }catch(e){console.log(JSON.stringify({label,error:e.name}));return null;}
+          };
+          const brief='Buat video edukasi angin dan udara 40 detik, tunjukkan angin menggerakkan daun, awan dan kincir, serta perpindahan udara dari tekanan tinggi ke rendah. Tanpa teks.';
+          const [story,site]=await Promise.all([ask('story','/api/story/plan',{brief,count:6,target:40}),ask('website','/api/project/build',{brief:'Buat website portofolio arsitektur minimalis editorial responsif dengan galeri proyek dan navigasi berfungsi memakai HTML CSS JS.',stage:'plan'})]);
+          if(story?.ok&&story.plan){await ask('scene-art','/api/story/plan',{brief,count:6,stage:'art',plan:story.plan,start:0,batch:1});}
+          if(!story?.ok||!site?.ok)process.exitCode=1;
+          JS
