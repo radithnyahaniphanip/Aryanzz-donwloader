@@ -74,10 +74,12 @@ const cut=(start,end)=>{
 const validate=cut("  async function readBrowserChunk(", "  let aryanzzFfmpegPromise");
 const transfer=cut("  async function downloadStreamToBlob(", "  async function downloadSocialRanges(");
 const progress=downloader.slice(downloader.indexOf("  function updateDownloadProgress("),downloader.indexOf("  function duration("));
-const progressText={},progressMeta={},progressTrack={dataset:{exactPreparation:"true"},classList:{add(){},remove(){}},setAttribute(){}};
+const progressText={},progressMeta={},progressAttrs=new Map(),progressTrack={dataset:{exactPreparation:"true"},classList:{add(){},remove(){}},setAttribute(k,v){progressAttrs.set(k,v)}};
 new Function("sampleDownloadRate","formatDownloadSize","formatDownloadRate","formatDownloadEta","bar","text","meta",progress+"updateDownloadProgress(bar,text,meta,{received:5000,total:5000});")(
  ()=>({rate:1000}),String,String,String,{parentElement:progressTrack,style:{}},progressText,progressMeta);
-assert.match(progressText.textContent,/99%$/,"Last bytes must not claim verified readiness before inspection");
+assert.match(progressText.textContent,/Data tahap ini diterima · file belum siap/,"Last bytes must not claim verified readiness before inspection");
+assert.doesNotMatch(progressText.textContent,/100%|diserahkan ke Chrome/i);
+assert.equal(progressAttrs.get("aria-valuenow"),"95","Do not finish the progress bar before file inspection");
 const guards=new Function(validate+";return {canStageExactMp4,inspectExactPreparedMp4,youtubeExactProbedBytes};")();
 assert.equal(guards.canStageExactMp4(24*1024*1024,1080,2),true);
 assert.equal(guards.canStageExactMp4(24*1024*1024+1,1080,2),false);
