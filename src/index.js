@@ -6312,16 +6312,37 @@ function maintenanceContactRedirect(env){
     ?new Response(null,{status:302,headers:{location:"https://wa.me/"+number,"cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex, nofollow"}})
     :new Response("Kontak pemeliharaan belum tersedia.",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
 }
-function addMaintenanceContactBanner(html,env){
-  if(!maintenanceWhatsAppNumber(env))return html;
-  const banner='<style>.ary-maint-contact{box-sizing:border-box;position:relative;z-index:4;max-width:1100px;margin:14px auto;padding:14px 18px;border:1px solid #526282;border-radius:14px;background:#162033;color:#f5f7fd;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font:inherit}.ary-maint-contact strong{display:block;font-size:1rem}.ary-maint-contact p{color:#d4deee;margin:3px 0 0;font-size:.9rem}.ary-maint-actions{display:flex;gap:8px;flex-wrap:wrap}.ary-maint-actions a{display:inline-flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#f5f7fd;background:#304365;text-decoration:none;font-weight:600}.ary-maint-actions a:hover{background:#415882}.ary-maint-actions a:focus-visible{outline:2px solid #a9ccff;outline-offset:2px}@media(max-width:1140px){.ary-maint-contact{margin-left:12px;margin-right:12px}}</style><aside class="ary-maint-contact" aria-label="Sedang dalam perbaikan"><div><strong>Sedang dalam perbaikan</strong><p>Beberapa fitur unduhan sedang kami perbaiki.</p></div><div class="ary-maint-actions"><a href="/api/maintenance/contact/whatsapp" target="_blank" rel="noopener noreferrer">Hubungi via WhatsApp</a><a href="https://www.youtube.com/@aryanz2855" target="_blank" rel="noopener noreferrer">YouTube</a></div></aside>';
-  return html.replace(/<body\b[^>]*>/i,opening=>opening+banner);
+function maintenanceModeActive(env){
+  return /^(?:true|1|on)$/i.test(String(env.ARYANZZ_MAINTENANCE_MODE||"").trim());
+}
+const MAINTENANCE_WHATSAPP_PATH="/api/maintenance/contact/whatsapp";
+const MAINTENANCE_SERVICE_PATHS=new Set(["/api/health",MAINTENANCE_WHATSAPP_PATH]);
+const MAINTENANCE_WEBHOOK_PATHS=new Set(["/api/membership/webhook","/api/membership/kaskuy/webhook"]);
+function maintenanceResponse(request,url,env){
+  if(!maintenanceModeActive(env))return null;
+  if((request.method==="GET"||request.method==="HEAD")&&MAINTENANCE_SERVICE_PATHS.has(url.pathname))return null;
+  // Preserve provider-signed payment callbacks for transactions already in flight;
+  // normal signature verification still runs in the existing handler.
+  if(request.method==="POST"&&MAINTENANCE_WEBHOOK_PATHS.has(url.pathname))return null;
+  const headers={"cache-control":"no-store, max-age=0","retry-after":"900","x-robots-tag":"noindex, nofollow","vary":"Accept"};
+  const api=url.pathname.startsWith("/api/")||url.pathname==="/api";
+  const document=!api&&(request.method==="GET"||request.method==="HEAD")&&
+    (request.headers.get("sec-fetch-mode")==="navigate"||request.headers.get("accept")?.includes("text/html")||!/\.[a-z0-9]{1,12}$/i.test(url.pathname)||/\.html?$/i.test(url.pathname));
+  if(!document){
+    headers["content-type"]=api?"application/json; charset=utf-8":"text/plain; charset=utf-8";
+    return new Response(request.method==="HEAD"?null:api?JSON.stringify({ok:false,code:"MAINTENANCE",error:"Sedang dalam perbaikan"}):"Sedang dalam perbaikan",{status:503,headers});
+  }
+  headers["content-type"]="text/html; charset=utf-8";
+  const whatsapp=maintenanceWhatsAppNumber(env)?'<a class="wa" href="'+MAINTENANCE_WHATSAPP_PATH+'" target="_blank" rel="noopener noreferrer">Hubungi via WhatsApp</a>':"";
+  return new Response(request.method==="HEAD"?null:'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080911"><title>Sedang dalam perbaikan · Aryanzz</title><style>*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#080911;color:#f8f8ff;font:16px/1.5 system-ui,sans-serif;min-height:100vh;isolation:isolate}.backdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0e1121}.backdrop::before{content:"";position:absolute;inset:-16px;background:radial-gradient(ellipse at 18% 18%,#7356df,transparent 44%),radial-gradient(ellipse at 88% 72%,#176671,transparent 37%);filter:blur(24px);opacity:.5}.shapes{position:absolute;inset:8% 7%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 2fr 1fr;gap:24px;filter:blur(10px);opacity:.35}.shapes i{background:#4b568b;border:1px solid #a5b2ed;border-radius:30px}.shapes i:first-child,.shapes i:nth-child(2){grid-column:span 3}.shapes i:nth-child(2){background:linear-gradient(110deg,#6557b3,#20848e)}.backdrop::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.60)}main{display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:24px 16px}.card{width:min(100%,475px);text-align:center;padding:clamp(24px,6vw,38px);border:1px solid #465076;border-radius:25px;background:#13182a;box-shadow:0 24px 85px #000b}.icon{display:grid;place-items:center;margin:0 auto 18px;width:54px;height:54px;border-radius:17px;background:#292348;color:#d1c2ff}.kicker{color:#b9a5ff;font-size:.76rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase}h1{font-size:clamp(1.55rem,6vw,2.05rem);line-height:1.18;margin:8px 0 12px}p{margin:0 auto;color:#d1d6ea;max-width:36ch}.links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:24px}.links a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 14px;border-radius:11px;font-size:.93rem;font-weight:700;text-decoration:none;color:#f5f4ff;background:#242d46;border:1px solid #434d6a}.links .wa{background:#32305a;border-color:#655aa0}.links a:hover{filter:brightness(1.17)}.links a:focus-visible{outline:2px solid #c9bdff;outline-offset:3px}@media(max-width:360px){.links a{width:100%}}</style></head><body><div class="backdrop" aria-hidden="true"><div class="shapes"><i></i><i></i><i></i><i></i><i></i></div></div><main><section class="card" aria-labelledby="maintenance-title"><div class="icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.4 6.2 3.4 3.4 3.4-3.4a6 6 0 0 1-7.7 8L6 21.7a2.5 2.5 0 0 1-3.5-3.5l7.5-7.5a6 6 0 0 1 8-7.8z"/></svg></div><div class="kicker">Aryanzz Downloader</div><h1 id="maintenance-title">Sedang dalam perbaikan</h1><p>Semua fitur sementara tidak tersedia. Terima kasih sudah menunggu.</p><div class="links">'+whatsapp+'<a href="https://www.youtube.com/@aryanz2855" target="_blank" rel="noopener noreferrer">YouTube</a></div></section></main></body></html>',{status:503,headers});
 }
 
 const workerHandler = {async fetch(request,env){
   const url=new URL(request.url);
+  const maintenance=maintenanceResponse(request,url,env);
+  if(maintenance)return maintenance;
   const publicOrigin=getPublicOrigin(env);
-  if(url.pathname==="/api/maintenance/contact/whatsapp"&&(request.method==="GET"||request.method==="HEAD"))return maintenanceContactRedirect(env);
+  if(url.pathname===MAINTENANCE_WHATSAPP_PATH&&(request.method==="GET"||request.method==="HEAD"))return maintenanceContactRedirect(env);
   let moderationResponse=null;
   try {
     moderationResponse=await moderationGate(request,env);
@@ -6822,7 +6843,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/open-audio/search")return searchCuratedAudio(request);
   if(url.pathname==="/api/open-audio/file")return getCuratedAudioFile(request);
   if(url.pathname==="/api/health"&&request.method==="GET"){
-    const maintenanceActive=["true","1","on"].includes(String(env.ARYANZZ_MAINTENANCE_MODE||"").trim().toLowerCase());
+    const maintenanceActive=maintenanceModeActive(env);
     const maintenanceMessage=String(env.ARYANZZ_MAINTENANCE_MESSAGE||"Beberapa layanan ARYANZZ sedang dipelihara. Fitur lain yang tidak terdampak tetap dapat digunakan.").replace(/[<>]/g,"").slice(0,300);
     const maintenance={
       active:maintenanceActive,
@@ -6856,13 +6877,8 @@ const workerHandler = {async fetch(request,env){
   const assetResponse=await env.ASSETS.fetch(request);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
   if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
-    let html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
+    const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
-    if((url.pathname==="/"||url.pathname==="/index.html")&&maintenanceWhatsAppNumber(env)){
-      html=addMaintenanceContactBanner(html,env);
-      headers.delete("content-length");
-      headers.delete("etag");
-    }
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");
     headers.set("pragma","no-cache");
     headers.set("expires","0");
