@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   exact-mp3-chrome:
-    if: github.head_ref == 'dot/verify-entitled-browser-mp3' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'dot/verify-entitled-browser-mp3' || github.head_ref == 'fix/media-download-validation-dec14') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
