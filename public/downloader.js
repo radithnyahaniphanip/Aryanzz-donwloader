@@ -450,7 +450,7 @@
       signal: downloadTimeoutSignal(timeoutMs)
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(data.error || "Server downloader tidak dapat memproses tautan."),{httpStatus:response.status,code:data.code||"",errorType:data.errorType||""});
+    if (!response.ok) throw Object.assign(new Error(data.error || "Server downloader tidak dapat memproses tautan."),{httpStatus:response.status,code:data.code||"",errorType:data.errorType||"",canonicalUrl:typeof data.canonicalUrl==="string"?data.canonicalUrl:""});
     return data;
   }
   function safeFilename(value,fallback){
@@ -2588,7 +2588,7 @@ function socialNetworkPlan(selected=0){
               })()
               :await postJson("/api/platform/info",{url:url.href,expectedPlatform:selectedPlatform,fast},slowSocialSource?(fast?11500:41000):(fast?11500:34000));
       }catch(error){
-        const failure={ok:false,error:String(error?.message||error),title:"",formats:[],httpStatus:error?.httpStatus,code:error?.code,errorType:error?.errorType};
+        const failure={ok:false,error:String(error?.message||error),title:"",formats:[],httpStatus:error?.httpStatus,code:error?.code,errorType:error?.errorType,canonicalUrl:error?.canonicalUrl};
         if(shouldTryImageExtraction)info={...failure,type:"image"};
         else if(fast&&!isYouTube&&!isDirectMediaUrl)info=failure;
         else throw error;
@@ -2652,7 +2652,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl)
       );
-      const stopExtraction=[401,403,429].includes(info?.httpStatus)||info?.code==="CREATOR_DOWNLOAD_DISABLED"||info?.errorType==="login_required";
+      const stopExtraction=[401,403,429].includes(info?.httpStatus)||info?.code==="CREATOR_DOWNLOAD_DISABLED"||["login_required","source_unavailable_or_restricted"].includes(info?.errorType);
       const shouldEscalateFast=!stopExtraction&&fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
         intro.textContent=detectedPlatform+" belum memberikan stream siap pada jalur cepat. ARYANZZ otomatis mencoba pemeriksaan lengkap…";
@@ -2664,9 +2664,9 @@ function socialNetworkPlan(selected=0){
           );
           if(hasDeepPlayableMedia)info=deepInfo;
           else if(deepInfo?.embedUrl)info={...info,...deepInfo};
-          else if(deepInfo?.error)info={...info,error:deepInfo.error,deepFallbackError:String(deepInfo.error).slice(0,240)};
+          else if(deepInfo?.error)info={...info,error:deepInfo.error,canonicalUrl:deepInfo.canonicalUrl||info.canonicalUrl,deepFallbackError:String(deepInfo.error).slice(0,240)};
         }catch(error){
-          info={...info,deepFallbackError:String(error?.message||error).slice(0,240),httpStatus:error?.httpStatus||info.httpStatus,code:error?.code||info.code,errorType:error?.errorType||info.errorType};
+          info={...info,deepFallbackError:String(error?.message||error).slice(0,240),httpStatus:error?.httpStatus||info.httpStatus,code:error?.code||info.code,errorType:error?.errorType||info.errorType,canonicalUrl:error?.canonicalUrl||info.canonicalUrl};
           if(!info.error)info.error="Pemeriksaan cepat dan lengkap belum mendapatkan stream publik. "+String(error?.message||error).slice(0,140);
         }
         if(runId!==analysisRunId)return;
@@ -2676,7 +2676,7 @@ function socialNetworkPlan(selected=0){
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
       const serverPreparedTikTok=info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&info.errorType!=="login_required"){
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
         intro.textContent="Memeriksa file TikTok…";
         const sourceFormats=Array.isArray(info.formats)?info.formats:[];
         let downloadProbeChecked=sourceFormats.some(item=>item?.mode==="video"||item?.mode==="audio");
