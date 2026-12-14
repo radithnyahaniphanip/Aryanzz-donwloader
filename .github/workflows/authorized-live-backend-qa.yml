@@ -15,17 +15,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install actual extractor, FFmpeg and Chromium
+      - name: Build actual deployment image (local only)
         run: |
           set -euo pipefail
-          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund --no-package-lock
-          fi
-          python3 -m venv "$RUNNER_TEMP/aryanzz-ytdlp"
-          "$RUNNER_TEMP/aryanzz-ytdlp/bin/pip" install yt-dlp yt-dlp-ejs
-          echo "$RUNNER_TEMP/aryanzz-ytdlp/bin" >> "$GITHUB_PATH"
+          docker build --tag aryanzz-downloader:qa .
+          docker run --rm --entrypoint sh aryanzz-downloader:qa -c 'node --version && yt-dlp --version && ffmpeg -version && ffprobe -version'
+      - name: Install host decoder and Chromium for independent verification
+        run: |
+          set -euo pipefail
           if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update -qq && sudo apt-get install -y ffmpeg
           fi
@@ -42,14 +39,22 @@ jobs:
           echo "::add-mask::$PLATFORM_API_TOKEN"
           export PORT=39185
           export ALLOWED_ORIGINS=http://127.0.0.1:39185
-          node server/index.js >"$RUNNER_TEMP/aryanzz-live-server.log" 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true; tail -60 "$RUNNER_TEMP/aryanzz-live-server.log"' EXIT
+          docker run --detach --rm --name aryanzz-backend-qa --init \
+            --publish 127.0.0.1:39185:39185 \
+            --env PLATFORM_API_TOKEN --env PORT --env ALLOWED_ORIGINS \
+            --env CONTAINER_INTERNAL_MODE=false aryanzz-downloader:qa
+          trap 'docker logs --tail 60 aryanzz-backend-qa || true; docker stop -t 5 aryanzz-backend-qa || true' EXIT
           for attempt in $(seq 1 30); do
             if curl -fsS --max-time 2 http://127.0.0.1:39185/api/health >/dev/null; then break; fi
             sleep 1
           done
           curl -fsS --max-time 2 http://127.0.0.1:39185/api/health >/dev/null
+          # Verify that the exact image refuses requests without valid credentials.
+          status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:39185/api/info)"
+          test "$status" = 401
+          status="$(curl -sS --max-time 5 -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $PLATFORM_API_TOKEN" -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:39185/api/info)"
+          test "$status" = 400
+          echo "PASS_CONTAINER_AUTH_BOUNDARY"
           node --input-type=module <<'NODE'
           import assert from "node:assert/strict";
           import {spawnSync} from "node:child_process";
