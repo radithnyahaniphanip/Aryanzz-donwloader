@@ -647,7 +647,7 @@ async function platformMediaInfo(request,env){
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
   // Explicit access restrictions are terminal, not reasons to try more extractors.
-  if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primary;
+  if([401,403,429].includes(primary.status)||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||["login_required","source_unavailable_or_restricted"].includes(primaryData?.errorType))return primary;
   // The full public cascade has already tried page extraction for these
   // sources. Do not repeat the identical HTML request before the bridge.
   const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
@@ -849,6 +849,9 @@ async function beforeTikTokQuickDeadline(task,startedAt,timeoutResult){
     return await Promise.race([task,new Promise(resolve=>{timer=setTimeout(()=>resolve(timeoutResult),remaining);})]);
   }finally{if(timer!==undefined)clearTimeout(timer);}
 }
+function isExplicitTikTokRestriction(reason){
+  return /\b(?:age[-\s]?restricted|status(?:code)?\s*[:=]?\s*10216|login required|requires login|private (?:video|post|account|content)|(?:video|post|content) (?:is )?private|(?:video|post|content) (?:is )?protected|creator (?:disabled|does not allow) downloads)\b/i.test(String(reason||""));
+}
 async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
   const fast=options.fast===true;
   const startedAt=Date.now();
@@ -1012,8 +1015,8 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
     primaryError+="; TikTok quick embed: "+String(embedResult?.error?.message||embedResult?.error||"oEmbed tidak merespons").slice(0,160);
     return json({
       ok:false,platform:"tiktok",
-      error:"Link TikTok dikenali, tetapi TikTok atau provider publik belum mengirim stream dalam batas pemeriksaan cepat. Video mungkin dibatasi wilayah, umur, login, atau layanan sumber sedang gangguan. Gunakan pemeriksaan penuh untuk jalur yang lebih mendalam.",
-      errorType:quickWaitExpired?"quick_timeout":"source_unavailable_or_restricted",provider:"Quick fallback cascade",fallbackTried:true,
+      error:"Tautan TikTok dikenali, tetapi sumber belum mengirim file media yang bisa diunduh.",
+      errorType:isExplicitTikTokRestriction(primaryError)?"source_unavailable_or_restricted":quickWaitExpired?"quick_timeout":"provider_unavailable",provider:"Quick fallback cascade",fallbackTried:true,
       fastResponse:true,diagnostics:primaryError.slice(0,1100),
       canonicalUrl:canonicalUrl!==rawUrl?canonicalUrl:undefined
     },502);
@@ -1114,7 +1117,7 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
       }
     }catch(error){primaryError+="; Threads embed: "+String(error?.message||error).slice(0,160)}
   }
-  const restricted=key==="tiktok"&&/protected|age.?restricted|status\s*10216|login required|requires login|private|Native TikTok metadata/i.test(primaryError);
+  const restricted=key==="tiktok"&&isExplicitTikTokRestriction(primaryError);
   const userMessage=restricted
     ? "TikTok tidak mengirim stream video publik untuk tautan ini. Provider juga gagal mengambil metadata; video mungkin dibatasi usia, privasi, wilayah, atau memerlukan login. Coba tautan video lain yang dapat diputar tanpa login."
     : label+" belum bisa diproses oleh provider gratis. "+(primaryError||"Provider tidak mengembalikan hasil.").slice(0,320)+" "+(guidance[key]||"Periksa kembali tautan publik.");

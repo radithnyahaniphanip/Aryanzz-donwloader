@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
@@ -213,4 +214,42 @@ try{
   console.log("✔ A stalled provider does not prevent the quick check returning official playback before the browser timeout.");
 }finally{
   globalThis.fetch=originalFetch;
+}
+
+// A failed metadata lookup is not evidence of an access restriction.
+{
+ const source=readFileSync(new URL("../src/index.js",import.meta.url),"utf8");
+ const classifySource=source.slice(source.indexOf("function isExplicitTikTokRestriction("),source.indexOf("async function freePublicMediaInfo("));
+ const routeSource=source.slice(source.indexOf("async function platformMediaInfo("),source.indexOf("async function snackVideoNativePageFallback("));
+const scope={
+  platformForHost:()=>({providerKey:"tiktok"}),platformBackendConfigured:()=>false,
+  freePublicMediaInfo:async()=>scope.upstream,
+  genericPublicPageMediaInfo:async()=>{throw new Error("Unexpected generic fallback");},
+  scraprBridgeMediaInfo:async()=>{scope.calls++;return Response.json({ok:true,route:"fixture"});}
+};
+const {isExplicitTikTokRestriction,platformMediaInfo}=new Function("scope",
+  "with(scope){"+classifySource+routeSource+";return {isExplicitTikTokRestriction,platformMediaInfo};}")(scope);
+assert.equal(isExplicitTikTokRestriction("Native TikTok metadata: no public metadata response"),false);
+assert.equal(isExplicitTikTokRestriction("Native TikTok metadata: provider timed out"),false);
+assert.equal(isExplicitTikTokRestriction("Provider: HTTP 502"),false);
+assert.equal(isExplicitTikTokRestriction("statusCode: 10216"),true);
+assert.equal(isExplicitTikTokRestriction("login required"),true);
+assert.equal(isExplicitTikTokRestriction("private video"),true);
+assert.equal(isExplicitTikTokRestriction("creator disabled downloads"),true);
+for(const [status,data,retry] of [
+  [502,{ok:false,errorType:"provider_unavailable",fallbackTried:true},true],
+  [502,{ok:false,errorType:"source_unavailable_or_restricted"},false],
+  [429,{ok:false},false],
+  [403,{ok:false},false],
+  [502,{ok:false,code:"CREATOR_DOWNLOAD_DISABLED"},false]
+]){
+  scope.calls=0;
+  scope.upstream=Response.json(data,{status});
+  const response=await platformMediaInfo({url:"https://aryanzz.example/api/platform/info",
+    json:async()=>({url:"https://www.tiktok.com/@fixture/video/123456789012",fast:false})},{});
+  assert.equal(scope.calls,retry?1:0);
+  assert.equal(response.status,retry?200:status);
+}
+
+ console.log("PASS TikTok restriction classification and terminal fallback guards.");
 }
