@@ -25,7 +25,7 @@ assert.ok(!downloader.includes("outputNameZoom") && !downloader.includes("ary-ou
 assert.ok(!downloader.includes("Mode otomatis membaca informasi jaringan HP"), "network helper text is removed");
 assert.ok(!downloader.includes("Hanya unduh konten milikmu atau yang diizinkan."), "extra disclaimer below filename is removed");
 assert.ok(downloader.includes('speedSelect.id="aryDownloadSpeed"'), "download speed selector remains functional");
-assert.ok(downloader.includes("const shouldEscalateFast=fast") && downloader.includes('expectedPlatform:selectedPlatform,fast:false') && downloader.includes("otomatis mencoba pemeriksaan lengkap"), "Quick Mode automatically escalates to the full provider cascade for any supported platform without a playable stream");
+assert.ok(downloader.includes("const shouldEscalateFast=!stopExtraction&&fast") && downloader.includes("source_unavailable_or_restricted") && downloader.includes("CREATOR_DOWNLOAD_DISABLED") && downloader.includes('expectedPlatform:selectedPlatform,fast:false') && downloader.includes("otomatis mencoba pemeriksaan lengkap"), "Quick Mode automatically escalates to the full provider cascade for eligible links without a playable stream, not restricted links");
 const audioResultCss = read("../public/audio-result-clean.css");
 assert.ok(
   downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
