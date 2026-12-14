@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
-let alternateEnabled=false,drummerRecoveryCalls=0;
+let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0;
 const shortUrl="https://vt.tiktok.com/ZSpWr1b8a/";
 const canonicalUrl="https://www.tiktok.com/@givydev/video/7681592254049307924";
 const videoBytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
@@ -61,7 +61,11 @@ try{
     }
     if(url.hostname==="btch-downloader-api-green.vercel.app")
       return new Response(JSON.stringify({success:false,error:"provider unavailable"}),{status:502,headers:{"content-type":"application/json"}});
-    if(alternateEnabled&&url.hostname==="download-tktk-video.drummerduck.com")drummerRecoveryCalls++;
+    if(alternateEnabled&&url.hostname==="download-tktk-video.drummerduck.com"){
+      drummerRecoveryCalls++;
+      return Response.json({ok:true,data:{title:"Stale metadata",play:"https://cdn.example/expired.mp4"}});
+    }
+    if(url.hostname==="cdn.example"&&url.pathname==="/expired.mp4"){staleNormalCalls++;return new Response("expired",{status:404});}
     if(alternateEnabled&&url.hostname==="tk.seekubo.com")return Response.json({success:true,data:{title:"Alternate fixture",play:"https://cdn.example/tiktok-video.mp4"}});
     if(alternateEnabled&&url.hostname==="tdownv4.sl-bjs.workers.dev")return Response.json({content_type:"video",download_url:"https://cdn.example/expired.mp4"});
     if(alternateEnabled&&url.pathname==="/api/fetch-media")return new Response("not found",{status:404});
@@ -152,6 +156,20 @@ try{
   assert.equal(verified.formats[0].mimeType,"video/mp4");
   assert.equal(drummerRecoveryCalls,0);
   console.log("✔ TikTok alternate recovery rejects stale candidates and returns only a verified MP4");
+  for(const fast of [true,false]){
+    const normal=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+      method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.230"},
+      body:JSON.stringify({url:canonicalUrl,expectedPlatform:"tiktok",fast})
+    }),{});
+    assert.equal(normal.status,200);
+    const picked=await normal.json();
+    assert.equal(picked.providerName,"Seekubo fallback");
+    assert.ok(picked.formats.every(item=>item.verified===true&&!item.url.includes("expired.mp4")));
+    assert.ok(picked.formats.some(item=>item.mode==="video"&&item.mimeType==="video/mp4"));
+  }
+  assert.ok(drummerRecoveryCalls>0,"Ordinary check still attempts the current providers");
+  assert.ok(staleNormalCalls>0,"Test must see a fast provider's actual 404");
+  console.log("✔ Quick and full TikTok checks ignore the fastest stale provider and keep a working MP4");
 }finally{
   globalThis.fetch=originalFetch;
 }

@@ -3182,40 +3182,44 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
   ];
   const tasks=targets.flatMap(targetUrl=>providersFor(targetUrl)
     .filter(provider=>!options.verifiedAlternates||provider.name!=="DrummerDuck").map(provider=>({targetUrl,...provider})));
-  if(fast){
-    const attempts=tasks.map(task=>task.run().then(async value=>{
-      const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
-      if(!normalized?.formats?.some(item=>item?.mode==="video"&&item?.downloadUrl))throw new Error(task.name+" tidak memberikan stream video.");
-      if(options.verifiedAlternates){
-        const candidates=normalized.formats.filter(i=>i.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
-        const checked=await Promise.all(candidates.map(async item=>{
-          try{
-            const probe=new URL(item.downloadUrl);
-            if(probe.origin!==new URL(requestUrl).origin||probe.pathname!=="/api/social-file")return null;
-            probe.searchParams.set("probe","1");
-            const response=await socialMediaFile(new Request(probe.href));
-            const proof=await response.json();
-            return response.ok&&proof.valid===true&&proof.signature==="valid"&&proof.mimeType==="video/mp4"
-              ?{...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext}:null;
-          }catch{return null;}
-        }));
-        normalized.formats=checked.filter(Boolean);
-        if(!normalized.formats.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
-      }
-      return normalized;
-    }).catch(error=>{
-      errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(error?.message||error).slice(0,100));
-      throw error;
+  const requestOrigin=new URL(requestUrl).origin;
+  async function acceptVerifiedProvider(task,value){
+    const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
+    const distinct=new Set();
+    const candidates=(mode,cap)=>normalized.formats.filter(item=>{
+      if(item.mode!==mode||!item.downloadUrl||(mode==="video"&&item.ext!=="mp4"))return false;
+      const key=mode+"|"+item.downloadUrl;
+      if(distinct.has(key))return false;
+      distinct.add(key);return true;
+    }).slice(0,cap);
+    const checked=await Promise.all([...candidates("video",2),...(!options.verifiedAlternates?candidates("audio",1):[])].map(async item=>{
+      try{
+        const probe=new URL(item.downloadUrl);
+        if(probe.origin!==requestOrigin||probe.pathname!=="/api/social-file"||probe.username||probe.password)return null;
+        probe.searchParams.delete("preview");
+        probe.searchParams.set("probe","1");
+        const response=await socialMediaFile(new Request(probe.href));
+        const proof=await response.json();
+        if(!response.ok||proof.valid!==true||proof.signature!=="valid")return null;
+        if(item.mode==="video"?proof.mimeType!=="video/mp4":!String(proof.mimeType||"").startsWith("audio/"))return null;
+        return {...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext,filesize:proof.bytes||item.filesize};
+      }catch{return null;}
     }));
-    try{return await Promise.any(attempts)}
-    catch{throw new Error("Quick fallback: "+errors.slice(0,6).join("; ").slice(0,480)||"Semua provider TikTok alternatif tidak merespons.");}
+    const formats=checked.filter(Boolean);
+    const videos=formats.filter(item=>item.mode==="video");
+    if(!videos.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
+    return {...normalized,formats,capabilities:{...normalized.capabilities,mp4:true,preview:true,
+      audio:formats.some(item=>item.mode==="audio"),mp4Qualities:[...new Set(videos.map(item=>item.height).filter(Boolean))]}};
   }
-  const results=await Promise.allSettled(tasks.map(task=>task.run()));
-  for(let i=0;i<results.length;i++){
-    const result=results[i],task=tasks[i];
-    if(result.status!=="fulfilled"){errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(result.reason?.message||result.reason).slice(0,95));continue;}
-    try{return normalizeTikTokFallbackPayload(result.value,task.targetUrl,requestUrl,task.name)}
-    catch(error){errors.push(task.name+": "+String(error?.message||error).slice(0,95));}
+  // A provider that is fast to return metadata can still point to a dead CDN.
+  // Only a provider that supplies a readable file can win either race.
+  const attempts=tasks.map(task=>task.run().then(value=>acceptVerifiedProvider(task,value)).catch(error=>{
+    errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(error?.message||error).slice(0,100));
+    throw error;
+  }));
+  try{return await Promise.any(attempts)}
+  catch{
+    if(fast)throw new Error("Quick fallback: "+errors.slice(0,6).join("; ").slice(0,480));
   }
   const nativeErrors=[];
   const nativeResults=await Promise.allSettled(targets.slice(0,2).map(targetUrl=>tikTokNativePageFallback(targetUrl,requestUrl,8000)));
