@@ -1,5 +1,7 @@
 name: Authorized live media — backend and Chrome QA
 on:
+  push:
+    branches: [fix/media-download-validation-dec14]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened]
@@ -7,7 +9,7 @@ permissions:
   contents: read
 jobs:
   authorized-live-backend:
-    if: github.head_ref == 'fix/media-download-validation-dec14' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/fix/media-download-validation-dec14') || (github.event_name == 'pull_request' && github.head_ref == 'fix/media-download-validation-dec14' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -61,6 +63,7 @@ jobs:
           import {mkdtemp,stat,rm} from "node:fs/promises";
           import {tmpdir} from "node:os";
           import path from "node:path";
+          import {PLATFORM_CATALOG_BY_ID} from "./src/platform-catalog.js";
           const {chromium}=await import(process.env.ARYANZZ_LIVE_PLAYWRIGHT);
           const base="http://127.0.0.1:39185";
           const auth={Authorization:"Bearer "+process.env.PLATFORM_API_TOKEN};
@@ -73,6 +76,9 @@ jobs:
             assert.ok(Array.isArray(extra)&&extra.length<=20);
             for(const f of extra){
               assert.ok(f.platform&&f.url&&f.license&&(f.video||f.audio),"Explicit authorization and media modes required");
+              const source=new URL(f.url);
+              const platform=PLATFORM_CATALOG_BY_ID.get(f.platform);
+              assert.ok(source.protocol==="https:"&&!source.username&&!source.password&&platform?.domains.some(domain=>source.hostname===domain||source.hostname.endsWith("."+domain)),"Fixture URL must belong to the declared platform");
               fixtures.push(f);
             }
           }
@@ -81,7 +87,7 @@ jobs:
           const minimumCoverage=[
             ["tiktok","video"],["tiktok","audio"],
             ["youtube","video"],["youtube","audio"],
-            ["instagram","video"]
+            ["instagram","video"],["facebook","video"]
           ];
           const hasFixture=(platform,mode)=>fixtures.some(f=>f.platform===platform&&f[mode]===true);
           const missingFixtures=minimumCoverage
@@ -153,6 +159,7 @@ jobs:
                 info=await response.json();
                 assert.equal(response.ok,true,JSON.stringify(info));
                 assert.equal(info.ok,true);
+                assert.ok(Number.isFinite(Number(info.duration))&&Number(info.duration)>0,"Source duration must be available for verification");
                 console.log(JSON.stringify({platform:f.platform,result:"REAL_METADATA",heights:info.formats?.map(x=>x.height),duration:info.duration,audio:info.audioAvailable}));
               }catch(error){failures.push({platform:f.platform,stage:"metadata",error:String(error.message||error)});continue;}
               const heights=[480,720,1080,1440,2160].filter(h=>info.formats?.some(x=>x.height===h));
@@ -180,7 +187,7 @@ jobs:
           NODE
 
   authorized-originals:
-    if: github.head_ref == 'fix/media-download-validation-dec14' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/fix/media-download-validation-dec14') || (github.event_name == 'pull_request' && github.head_ref == 'fix/media-download-validation-dec14' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
