@@ -17,6 +17,8 @@ const ORIGINS = (process.env.ALLOWED_ORIGINS || "*").split(",").map(x => x.trim(
 const TEMP = path.join(os.tmpdir(), "aryanzz-downloads");
 const MAX_FILE_BYTES = 500 * 1024 * 1024;
 const MAX_DURATION = 3 * 60 * 60;
+const MAX_ACTIVE_DOWNLOADS = 2;
+let activeDownloads=0,activeExtractors=0;
 mkdirSync(TEMP, { recursive: true });
 
 app.set("trust proxy", 1);
@@ -36,22 +38,28 @@ app.use("/api", rateLimit({
   skip: req => req.originalUrl.split("?")[0] === "/api/health"
 }));
 
-const ALLOWED = ["youtube.com","youtu.be","youtube-nocookie.com","tiktok.com","instagram.com","threads.net","facebook.com","fb.watch","pinterest.com","pin.it","x.com","twitter.com","reddit.com","redd.it","vimeo.com","dailymotion.com","dai.ly","soundcloud.com","twitch.tv","streamable.com","tumblr.com","bilibili.com","b23.tv","vk.com","ok.ru","rutube.ru","likee.video","snapchat.com","imgur.com","bandcamp.com","mixcloud.com","ted.com","archive.org","loom.com","rumble.com","odysee.com","weibo.com","xiaohongshu.com"];
+const ALLOWED = ["youtube.com","youtu.be","youtube-nocookie.com","tiktok.com","instagram.com","threads.net","threads.com","facebook.com","fb.watch","pinterest.com","pin.it","x.com","twitter.com","reddit.com","redd.it","vimeo.com","dailymotion.com","dai.ly","soundcloud.com","twitch.tv","streamable.com","tumblr.com","bilibili.com","b23.tv","vk.com","ok.ru","rutube.ru","likee.video","snapchat.com","imgur.com","bandcamp.com","mixcloud.com","ted.com","archive.org","loom.com","rumble.com","odysee.com","weibo.com","xiaohongshu.com"];
 function validateUrl(raw) {
   let u;
   try { u = new URL(raw); } catch { throw new Error("URL tidak valid."); }
   if (!["http:","https:"].includes(u.protocol)) throw new Error("Hanya URL HTTP/HTTPS yang diizinkan.");
   const host = u.hostname.toLowerCase();
   if (!ALLOWED.some(d => host === d || host.endsWith("." + d))) throw new Error("Domain belum didukung untuk ekstraksi platform.");
-  if (u.username || u.password) throw new Error("URL dengan kredensial tidak diizinkan.");
+  if (u.username || u.password || u.port) throw new Error("URL dengan kredensial atau port khusus tidak diizinkan.");
   return u.href;
 }
-function run(args, timeout = 180000) {
+function run(args, timeout = 180000, signal) {
+  if(signal?.aborted)return Promise.reject(Object.assign(new Error("Permintaan dibatalkan."),{status:499}));
+  if(activeExtractors>=3)return Promise.reject(Object.assign(new Error("Mesin ekstraksi sedang penuh. Coba lagi dalam 5 detik."),{status:503}));
+  activeExtractors++;
   return new Promise((resolve,reject) => {
-    const child = spawn(YTDLP,["--no-js-runtimes","--js-runtimes",YTDLP_JS_RUNTIME,...args],{stdio:["ignore","pipe","pipe"]});
+    let child;
+    try{child=spawn(YTDLP,["--no-js-runtimes","--js-runtimes",YTDLP_JS_RUNTIME,"--ignore-config",...args],{stdio:["ignore","pipe","pipe"]});}catch(e){activeExtractors--;reject(e);return;}
     let stdout="",stderr="",done=false;
-    const timer=setTimeout(()=>{child.kill("SIGKILL");finish(new Error("Waktu proses habis. Coba kualitas lebih rendah."));},timeout);
-    function finish(err,val){if(done)return;done=true;clearTimeout(timer);err?reject(err):resolve(val);}
+    const abort=()=>{child.kill("SIGKILL");finish(Object.assign(new Error("Permintaan dibatalkan."),{status:499}));};
+    const timer=setTimeout(()=>{child.kill("SIGKILL");finish(Object.assign(new Error("Waktu proses habis. Coba kualitas lebih rendah."),{status:504}));},timeout);
+    function finish(err,val){if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener("abort",abort);activeExtractors--;err?reject(err):resolve(val);}
+    signal?.addEventListener("abort",abort,{once:true});
     child.stdout.on("data",d=>{stdout+=d.toString();if(stdout.length>4_000_000){child.kill("SIGKILL");finish(new Error("Metadata terlalu besar."));}});
     child.stderr.on("data",d=>{stderr+=d.toString();if(stderr.length>24000)stderr=stderr.slice(-24000);});
     child.on("error",()=>finish(new Error("yt-dlp tidak tersedia pada server.")));
@@ -61,12 +69,15 @@ function run(args, timeout = 180000) {
 function cleanTitle(s){return String(s||"aryanzz-media").replace(/[\\/:*?"<>|\r\n]+/g,"_").slice(0,100);}
 function qualityHeight(q){const n=Number(q);return [144,180,240,360,480,720,1080,1440,2160,4320].includes(n)?n:720;}
 
-function runBinary(command,args,timeout=45000){
+function runBinary(command,args,timeout=45000,signal){
+  if(signal?.aborted)return Promise.reject(Object.assign(new Error("Permintaan dibatalkan."),{status:499}));
   return new Promise((resolve,reject)=>{
     const child=spawn(command,args,{stdio:["ignore","pipe","pipe"]});
     const chunks=[];let size=0,stderr="",done=false;
-    const timer=setTimeout(()=>{child.kill("SIGKILL");finish(new Error("Waktu ekstraksi audio habis."));},timeout);
-    function finish(error,value){if(done)return;done=true;clearTimeout(timer);error?reject(error):resolve(value);}
+    const abort=()=>{child.kill("SIGKILL");finish(Object.assign(new Error("Permintaan dibatalkan."),{status:499}));};
+    const timer=setTimeout(()=>{child.kill("SIGKILL");finish(Object.assign(new Error("Waktu pemeriksaan media habis."),{status:504}));},timeout);
+    function finish(error,value){if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener("abort",abort);error?reject(error):resolve(value);}
+    signal?.addEventListener("abort",abort,{once:true});
     child.stdout.on("data",chunk=>{size+=chunk.length;if(size>20*1024*1024){child.kill("SIGKILL");finish(new Error("Sampel audio terlalu besar."));return;}chunks.push(chunk);});
     child.stderr.on("data",chunk=>{stderr=(stderr+chunk.toString()).slice(-5000);});
     child.on("error",()=>finish(new Error(command+" tidak tersedia pada container.")));
@@ -157,10 +168,10 @@ app.post("/api/search",requirePlatformToken,async(req,res)=>{
 app.post("/api/info",requirePlatformToken,async(req,res)=>{
   try {
     const url=validateUrl(req.body?.url);
-    const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],90000);
+    const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download","--socket-timeout","8","--retries","1","--extractor-retries","1",url],18000);
     const info=JSON.parse(raw);
     const formats=Array.isArray(info.formats)?info.formats:[];
-    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
+    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.width)>0?Math.min(Number(f.width),Number(f.height)):Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
     const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
     res.json({
       ok:true,
@@ -172,11 +183,16 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
       audioAvailable,
       formats:heights.map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
     });
-  } catch(e){res.status(400).json({ok:false,error:e.message});}
+  } catch(e){if(e.status===503)res.setHeader("Retry-After","5");res.status(e.status||400).json({ok:false,error:e.message});}
 });
 async function handleMediaDownload(req,res){
-  let output, jobDir;
-  const cleanup=()=>{if(jobDir)try{rmSync(jobDir,{recursive:true,force:true});}catch{}};
+  if(activeDownloads>=MAX_ACTIVE_DOWNLOADS){res.setHeader("Retry-After","5");return res.status(503).json({ok:false,error:"Antrean unduhan penuh. Coba lagi dalam 5 detik."});}
+  activeDownloads++;
+  let output,jobDir,released=false;
+  const controller=new AbortController(),signal=controller.signal;
+  const deadline=setTimeout(()=>controller.abort(),270000);
+  res.once("close",()=>{if(!res.writableFinished)controller.abort();});
+  const cleanup=()=>{if(released)return;released=true;clearTimeout(deadline);activeDownloads--;if(jobDir)try{rmSync(jobDir,{recursive:true,force:true});}catch{}};
   try {
     const url=validateUrl(req.body?.url||req.query?.url);
     const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
@@ -192,16 +208,16 @@ async function handleMediaDownload(req,res){
     mkdirSync(jobDir,{mode:0o700});
     output=path.join(jobDir,"media"+(mode==="audio"?".mp3":".mp4"));
     // Bounded fragment concurrency speeds up HLS/DASH while retries absorb transient provider resets.
-    const transferTuning=["--retries","5","--fragment-retries","10","--extractor-retries","3","--concurrent-fragments","4","--socket-timeout","20"];
+    const transferTuning=["--retries","2","--fragment-retries","2","--extractor-retries","1","--concurrent-fragments","4","--socket-timeout","10"];
     const args=mode==="audio"
       ? ["--no-warnings","--no-playlist",...transferTuning,"--format","bestaudio/best","--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"-x","--audio-format","mp3","--audio-quality",audioBitrate+"K","-o",output,url]
-      : ["--no-warnings","--no-playlist",...transferTuning,"--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"--format",`bv[height=${height}]+ba/b[height=${height}]`,"--merge-output-format","mp4","--remux-video","mp4","-o",output,url];
-    await run(args,240000);
+      : ["--no-warnings","--no-playlist",...transferTuning,"--max-filesize",String(MAX_FILE_BYTES),"--match-filter",`duration <= ${MAX_DURATION}`,"--format",`bv[height=${height}][width>=${height}]+ba/b[height=${height}][width>=${height}]/bv[width=${height}][height>${height}]+ba/b[width=${height}][height>${height}]`,"--merge-output-format","mp4","--remux-video","mp4","-o",output,url];
+    await run(args,180000,signal);
     if(!existsSync(output))throw new Error("File hasil tidak ditemukan.");
     const size=statSync(output).size;
     if(size<=0)throw new Error("File hasil kosong.");
     if(size>MAX_FILE_BYTES)throw new Error("File melebihi batas 500 MB.");
-    const inspect=async file=>JSON.parse((await runBinary("ffprobe",["-v","error","-show_entries","format=format_name,duration:stream=codec_type,codec_name,width,height,bit_rate","-of","json",file],30000)).toString("utf8"));
+    const inspect=async file=>JSON.parse((await runBinary("ffprobe",["-v","error","-show_entries","format=format_name,duration:stream=codec_type,codec_name,width,height,bit_rate","-of","json",file],15000,signal)).toString("utf8"));
     let proof=await inspect(output);
     const duration=Number(proof.format?.duration);
     if(!Number.isFinite(duration)||duration<=0||duration>MAX_DURATION+1)throw new Error("Durasi media hasil tidak valid atau melebihi batas.");
@@ -211,7 +227,7 @@ async function handleMediaDownload(req,res){
       if(track?.codec_name!=="mp3")throw new Error("Stream MP3 tidak valid.");
       if(Number(track.bit_rate)!==audioBitrate*1000){
         const corrected=path.join(jobDir,"corrected.mp3");
-        await runBinary("ffmpeg",["-nostdin","-v","error","-i",output,"-map","0:a:0","-vn","-c:a","libmp3lame","-b:a",audioBitrate+"k",corrected],180000);
+        await runBinary("ffmpeg",["-nostdin","-v","error","-i",output,"-map","0:a:0","-vn","-c:a","libmp3lame","-b:a",audioBitrate+"k",corrected],60000,signal);
         proof=await inspect(corrected);
         track=proof.streams?.find(x=>x.codec_type==="audio");
         if(track?.codec_name!=="mp3"||Number(track.bit_rate)!==audioBitrate*1000||Math.abs(Number(proof.format?.duration)-duration)>0.5||!Number.isFinite(Number(proof.format?.duration)))throw new Error("Bitrate atau durasi MP3 hasil tidak sesuai.");
@@ -221,10 +237,14 @@ async function handleMediaDownload(req,res){
     }else{
       if(!String(proof.format?.format_name||"").split(",").includes("mp4"))throw new Error("File hasil bukan kontainer MP4.");
       const dimensions=proof.streams?.find(x=>x.codec_type==="video");
-      const actualHeight=Number(dimensions?.height)||0;
+      const width=Number(dimensions?.width)||0,frameHeight=Number(dimensions?.height)||0;
+      const actualHeight=Math.min(width,frameHeight);
       if(!actualHeight)throw new Error("Resolusi video hasil tidak dapat diverifikasi oleh FFprobe.");
-      if(Math.abs(actualHeight-height)>3)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
+      if(actualHeight!==height)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
     }
+    // Decode every frame before returning a downloadable file, not just its header.
+    await runBinary("ffmpeg",["-nostdin","-v","error","-xerror","-err_detect","explode","-i",output,...(mode==="audio"?["-map","0:a:0"]:["-map","0:v:0","-map","0:a:0?"]),"-f","null","-"],90000,signal);
+    if(signal.aborted)throw Object.assign(new Error("Permintaan unduhan melewati batas waktu."),{status:504});
     const requestedTitle=String(req.body?.title||req.query?.title||"aryanzz-media").replace(/\.[a-z0-9]{2,8}$/i,"");
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
     res.setHeader("Cache-Control","no-store");
@@ -232,7 +252,7 @@ async function handleMediaDownload(req,res){
     res.download(output,filename,cleanup);
   } catch(e){
     cleanup();
-    if(!res.headersSent)res.status(400).json({ok:false,error:e.message});
+    if(!res.headersSent&&!res.destroyed){if(e.status===503)res.setHeader("Retry-After","5");res.status(signal.aborted?504:e.status||400).json({ok:false,error:e.message});}
   }
 }
 app.get("/api/download",requirePlatformToken,handleMediaDownload);
