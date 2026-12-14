@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
-let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0;
+let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0,expireEveryCdn=false;
 const shortUrl="https://vt.tiktok.com/ZSpWr1b8a/";
 const canonicalUrl="https://www.tiktok.com/@givydev/video/7681592254049307924";
 const videoBytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
@@ -77,6 +77,7 @@ try{
       return new Response(JSON.stringify({error:"provider unavailable"}),{status:500,headers:{"content-type":"application/json"}});
     if(url.hostname==="www.tikwm.com")
       return new Response(JSON.stringify({code:-1,msg:"Url parsing is failed!"}),{status:200,headers:{"content-type":"application/json"}});
+    if(expireEveryCdn&&url.hostname==="cdn.example")return new Response("expired",{status:404});
     if(url.hostname==="cdn.example"&&(url.pathname==="/tiktok-video.mp4"||url.pathname==="/tiktok-video-api.mp4"))
       return new Response(videoBytes,{status:206,headers:{"content-type":"video/mp4","content-length":String(videoBytes.length),"content-range":"bytes 0-"+(videoBytes.length-1)+"/"+videoBytes.length,"accept-ranges":"bytes"}});
     throw new Error("Unexpected mocked fetch: "+url.href);
@@ -170,6 +171,15 @@ try{
   assert.ok(drummerRecoveryCalls>0,"Ordinary check still attempts the current providers");
   assert.ok(staleNormalCalls>0,"Test must see a fast provider's actual 404");
   console.log("✔ Quick and full TikTok checks ignore the fastest stale provider and keep a working MP4");
+  expireEveryCdn=true;
+  const dead=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.231"},
+    body:JSON.stringify({url:canonicalUrl,expectedPlatform:"tiktok",fast:false})
+  }),{});
+  const unavailable=await dead.json();
+  assert.ok(!(unavailable.formats||[]).some(item=>item.mode==="video"&&item.downloadUrl),
+    "Full TikTok check must not revive stale file links from native page metadata");
+  console.log("✔ Full scan refuses expired file URLs even when public page metadata is intact.");
 }finally{
   globalThis.fetch=originalFetch;
 }

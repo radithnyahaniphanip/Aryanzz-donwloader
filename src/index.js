@@ -655,7 +655,8 @@ async function platformMediaInfo(request,env){
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
     const fallbackData=await fallback.clone().json().catch(()=>({}));
     const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-    if(fallbackHasMedia)return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
+    const verifiedFallback=fallbackHasMedia?(key==="tiktok"?await verifyTikTokDownloadInfo(fallbackData,request.url):fallbackData):null;
+    if(verifiedFallback)return json({...verifiedFallback,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
     if(fallbackData?.isLive||fallbackData?.isUpcoming)return fallback;
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
@@ -1006,8 +1007,9 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
   if(key==="tiktok"&&!isTikTokPhotoRoute){
     try{
       const nativeData=await tikTokNativePageFallback(canonicalUrl,requestUrl,7000);
-      if(nativeData?.ok!==false&&Array.isArray(nativeData.formats)&&nativeData.formats.some(item=>item?.downloadUrl||item?.url)){
-        return json({...nativeData,providerName:"TikTok native public metadata fallback",fallbackUsed:true,canonicalUrl:canonicalUrl!==rawUrl?canonicalUrl:undefined});
+      const verified=await verifyTikTokDownloadInfo(nativeData,requestUrl);
+      if(verified){
+        return json({...verified,providerName:"TikTok native public metadata fallback",fallbackUsed:true,canonicalUrl:canonicalUrl!==rawUrl?canonicalUrl:undefined});
       }
       primaryError+="; TikTok native: no verified direct media";
     }catch(error){primaryError+="; TikTok native: "+String(error?.message||error).slice(0,180)}
@@ -1017,8 +1019,9 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
       const entry=platformForHost(new URL(canonicalUrl).hostname)||platformForHost(new URL(rawUrl).hostname);
       const response=await genericPublicPageMediaInfo(canonicalUrl,requestUrl,entry,6500);
       const fallback=await response.json().catch(()=>({}));
-      if(response.ok&&fallback.ok&&Array.isArray(fallback.formats)&&fallback.formats.length){
-        return json({...fallback,providerName:"TikTok public-page fallback",provider:"HTML media fallback",fallbackUsed:true,primaryProviderError:primaryError.slice(0,300)});
+      const verified=response.ok&&fallback.ok?await verifyTikTokDownloadInfo(fallback,requestUrl):null;
+      if(verified){
+        return json({...verified,providerName:"TikTok public-page fallback",provider:"HTML media fallback",fallbackUsed:true,primaryProviderError:primaryError.slice(0,300)});
       }
       primaryError+="; TikTok HTML fallback: "+String(fallback.error||"no direct media").slice(0,140);
     }catch(error){primaryError+="; TikTok HTML fallback: "+String(error?.message||error).slice(0,140)}
@@ -3149,6 +3152,36 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
   normalized.author=data.author?.nickname||data.author?.username||data.author?.unique_id||data.author||null;
   return normalized;
 }
+async function verifyTikTokDownloadInfo(normalized,requestUrl,{videoOnly=false}={}){
+    const requestOrigin=new URL(requestUrl).origin;
+    if(!Array.isArray(normalized?.formats))return null;
+    const distinct=new Set();
+    const candidates=(mode,cap)=>normalized.formats.filter(item=>{
+      if(item.mode!==mode||!item.downloadUrl||(mode==="video"&&item.ext!=="mp4"))return false;
+      const key=mode+"|"+item.downloadUrl;
+      if(distinct.has(key))return false;
+      distinct.add(key);return true;
+    }).slice(0,cap);
+    const checked=await Promise.all([...candidates("video",2),...(!videoOnly?candidates("audio",1):[])].map(async item=>{
+      try{
+        const probe=new URL(item.downloadUrl);
+        if(probe.origin!==requestOrigin||probe.pathname!=="/api/social-file"||probe.username||probe.password)return null;
+        probe.searchParams.delete("preview");
+        probe.searchParams.set("probe","1");
+        const response=await socialMediaFile(new Request(probe.href));
+        const proof=await response.json();
+        if(!response.ok||proof.valid!==true||proof.signature!=="valid")return null;
+        if(item.mode==="video"?proof.mimeType!=="video/mp4":!String(proof.mimeType||"").startsWith("audio/"))return null;
+        return {...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext,filesize:proof.bytes||item.filesize};
+      }catch{return null;}
+    }));
+    const formats=checked.filter(Boolean);
+    const videos=formats.filter(item=>item.mode==="video");
+    if(!videos.length)return null;
+    return {...normalized,formats,capabilities:{...normalized.capabilities,mp4:true,preview:true,
+      audio:formats.some(item=>item.mode==="audio"),mp4Qualities:[...new Set(videos.map(item=>item.height).filter(Boolean))]}};
+  }
+
 async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options={}){
   const fast=options.fast===true;
   const providerTimeout=fast?Math.max(1200,Math.min(5000,Number(options.timeoutMs)||4800)):9000;
@@ -3182,34 +3215,11 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
   ];
   const tasks=targets.flatMap(targetUrl=>providersFor(targetUrl)
     .filter(provider=>!options.verifiedAlternates||provider.name!=="DrummerDuck").map(provider=>({targetUrl,...provider})));
-  const requestOrigin=new URL(requestUrl).origin;
   async function acceptVerifiedProvider(task,value){
     const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
-    const distinct=new Set();
-    const candidates=(mode,cap)=>normalized.formats.filter(item=>{
-      if(item.mode!==mode||!item.downloadUrl||(mode==="video"&&item.ext!=="mp4"))return false;
-      const key=mode+"|"+item.downloadUrl;
-      if(distinct.has(key))return false;
-      distinct.add(key);return true;
-    }).slice(0,cap);
-    const checked=await Promise.all([...candidates("video",2),...(!options.verifiedAlternates?candidates("audio",1):[])].map(async item=>{
-      try{
-        const probe=new URL(item.downloadUrl);
-        if(probe.origin!==requestOrigin||probe.pathname!=="/api/social-file"||probe.username||probe.password)return null;
-        probe.searchParams.delete("preview");
-        probe.searchParams.set("probe","1");
-        const response=await socialMediaFile(new Request(probe.href));
-        const proof=await response.json();
-        if(!response.ok||proof.valid!==true||proof.signature!=="valid")return null;
-        if(item.mode==="video"?proof.mimeType!=="video/mp4":!String(proof.mimeType||"").startsWith("audio/"))return null;
-        return {...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext,filesize:proof.bytes||item.filesize};
-      }catch{return null;}
-    }));
-    const formats=checked.filter(Boolean);
-    const videos=formats.filter(item=>item.mode==="video");
-    if(!videos.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
-    return {...normalized,formats,capabilities:{...normalized.capabilities,mp4:true,preview:true,
-      audio:formats.some(item=>item.mode==="audio"),mp4Qualities:[...new Set(videos.map(item=>item.height).filter(Boolean))]}};
+    const verified=await verifyTikTokDownloadInfo(normalized,requestUrl,{videoOnly:options.verifiedAlternates===true});
+    if(!verified)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
+    return verified;
   }
   // A provider that is fast to return metadata can still point to a dead CDN.
   // Only a provider that supplies a readable file can win either race.
@@ -3225,7 +3235,12 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
   const nativeResults=await Promise.allSettled(targets.slice(0,2).map(targetUrl=>tikTokNativePageFallback(targetUrl,requestUrl,8000)));
   for(let index=0;index<nativeResults.length;index++){
     const result=nativeResults[index],targetUrl=targets[index];
-    if(result.status==="fulfilled"){await verifyTikTokPhotoVideoFormats(result.value,targetUrl);return result.value;}
+    if(result.status==="fulfilled"){
+      const verified=await verifyTikTokDownloadInfo(result.value,requestUrl);
+      if(verified)return verified;
+      nativeErrors.push(new URL(targetUrl).hostname+": tidak ada file MP4 yang lolos pemeriksaan");
+      continue;
+    }
     nativeErrors.push(new URL(targetUrl).hostname+": "+String(result.reason?.message||result.reason).slice(0,180));
   }
   const providerSummary=errors.slice(0,8).join("; ").slice(0,260);
