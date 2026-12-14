@@ -253,6 +253,12 @@ async function handleMediaDownload(req,res){
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
     res.setHeader("Cache-Control","no-store");
     if(res.destroyed){cleanup();return;}
+    // Preparation has a hard deadline; an active large transfer may take longer.
+    // Terminate stalled sockets so abandoned downloads release their queue slot and disk files.
+    clearTimeout(deadline);
+    res.setTimeout(90000,()=>{
+      if(!res.writableFinished&&!res.destroyed){controller.abort();res.destroy();}
+    });
     res.download(output,filename,error=>{
       cleanup();
       if(!error||res.destroyed)return;
