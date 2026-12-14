@@ -410,7 +410,8 @@
         track.classList.remove("is-indeterminate");bar.style.width=overall.toFixed(1)+"%";track.setAttribute("aria-valuenow",String(Math.round(overall)));
       }else{track.classList.add("is-indeterminate");track.removeAttribute("aria-valuenow");bar.style.width="34%";}
     }
-    progressText.textContent=stage+(stagePercent===null?"":" · "+stagePercent+"% tahap ini");
+    const bytesComplete=stagePercent===100;
+    progressText.textContent=bytesComplete?"Data tahap ini diterima · file belum siap.":stage+(stagePercent===null?"":" · "+stagePercent+"% tahap ini");
     const eta=known&&stats.rate>0?Math.max(0,total-received)/stats.rate:null;
     progressMeta.textContent="Transfer tahap ini: "+formatDownloadSize(received)+(known?" / "+formatDownloadSize(total):" · ukuran total belum tersedia")+" · "+formatDownloadRate(stats.rate)+(eta===null?"":" · sisa ±"+formatDownloadEta(eta))+" · "+target;
   }
