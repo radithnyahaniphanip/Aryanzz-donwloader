@@ -252,7 +252,17 @@ async function handleMediaDownload(req,res){
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
     res.setHeader("Cache-Control","no-store");
     if(res.destroyed){cleanup();return;}
-    res.download(output,filename,cleanup);
+    res.download(output,filename,error=>{
+      cleanup();
+      if(!error||res.destroyed)return;
+      // Express expects the callback to terminate a failed transfer. Never
+      // leave the browser waiting for a response, or append JSON to a partial MP4.
+      if(res.headersSent){res.destroy(error);return;}
+      res.removeHeader("Content-Disposition");
+      res.removeHeader("Content-Length");
+      res.removeHeader("Content-Range");
+      res.status(502).json({ok:false,error:"Transfer file dari backend gagal. Coba ulang unduhan."});
+    });
   } catch(e){
     cleanup();
     if(!res.headersSent&&!res.destroyed){if(e.status===503)res.setHeader("Retry-After","5");res.status(signal.aborted?504:e.status||400).json({ok:false,error:e.message});}
