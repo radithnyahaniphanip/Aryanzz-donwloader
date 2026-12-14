@@ -28,7 +28,18 @@
   publishDownloadState();
   function downloadTimeoutSignal(ms){
     const timeout=AbortSignal.timeout(ms),parent=activeDownloadController?.signal;
-    return parent&&typeof AbortSignal.any==="function"?AbortSignal.any([parent,timeout]):parent||timeout;
+    if(!parent)return timeout;
+    if(typeof AbortSignal.any==="function")return AbortSignal.any([parent,timeout]);
+    // Older Android Chromium supports AbortController but not AbortSignal.any.
+    // Preserve both the deadline and cancellation instead of dropping timeout.
+    const controller=new AbortController();
+    const cleanup=()=>{parent.removeEventListener("abort",onParent);timeout.removeEventListener("abort",onTimeout);};
+    const onParent=()=>{cleanup();controller.abort(parent.reason);};
+    const onTimeout=()=>{cleanup();controller.abort(timeout.reason);};
+    if(parent.aborted)onParent();
+    else if(timeout.aborted)onTimeout();
+    else{parent.addEventListener("abort",onParent,{once:true});timeout.addEventListener("abort",onTimeout,{once:true});}
+    return controller.signal;
   }
   function stopYouTubeLiveMonitor(){
     if(activeYouTubeLiveMonitor?.timer)clearTimeout(activeYouTubeLiveMonitor.timer);
@@ -2655,10 +2666,9 @@ function socialNetworkPlan(selected=0){
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
       const serverPreparedTikTok=info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&
-        Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="video"||item?.mode==="audio")){
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&info.code!=="CREATOR_DOWNLOAD_DISABLED"){
         intro.textContent="Memeriksa file TikTok…";
-        let formats=await verifyTikTokDownloads(info.formats);
+        let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[]);
         if(runId!==analysisRunId)return;
         if(!formats.some(item=>item.mode==="video")&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&checkedTikTokPage.origin==="https://www.tiktok.com"){
           intro.textContent="File pertama gagal · mencoba sumber TikTok lain…";
