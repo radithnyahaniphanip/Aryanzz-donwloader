@@ -6301,9 +6301,27 @@ async function bypassSflLink(request){
 const SFL_BYPASS_BUCKETS=new Map();
 
 
+
+function maintenanceWhatsAppNumber(env){
+  const value=String(env.ARYANZZ_MAINTENANCE_WHATSAPP||"").trim();
+  return /^62[1-9][0-9]{7,12}$/.test(value)?value:"";
+}
+function maintenanceContactRedirect(env){
+  const number=maintenanceWhatsAppNumber(env);
+  return number
+    ?new Response(null,{status:302,headers:{location:"https://wa.me/"+number,"cache-control":"no-store","referrer-policy":"no-referrer","x-robots-tag":"noindex, nofollow"}})
+    :new Response("Kontak pemeliharaan belum tersedia.",{status:404,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"no-store"}});
+}
+function addMaintenanceContactBanner(html,env){
+  if(!maintenanceWhatsAppNumber(env))return html;
+  const banner='<style>.ary-maint-contact{box-sizing:border-box;position:relative;z-index:4;max-width:1100px;margin:14px auto;padding:14px 18px;border:1px solid #526282;border-radius:14px;background:#162033;color:#f5f7fd;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font:inherit}.ary-maint-contact strong{display:block;font-size:1rem}.ary-maint-contact p{color:#d4deee;margin:3px 0 0;font-size:.9rem}.ary-maint-actions{display:flex;gap:8px;flex-wrap:wrap}.ary-maint-actions a{display:inline-flex;align-items:center;min-height:42px;padding:0 12px;border-radius:8px;color:#f5f7fd;background:#304365;text-decoration:none;font-weight:600}.ary-maint-actions a:hover{background:#415882}.ary-maint-actions a:focus-visible{outline:2px solid #a9ccff;outline-offset:2px}@media(max-width:1140px){.ary-maint-contact{margin-left:12px;margin-right:12px}}</style><aside class="ary-maint-contact" aria-label="Sedang dalam perbaikan"><div><strong>Sedang dalam perbaikan</strong><p>Beberapa fitur unduhan sedang kami perbaiki.</p></div><div class="ary-maint-actions"><a href="/api/maintenance/contact/whatsapp" target="_blank" rel="noopener noreferrer">Hubungi via WhatsApp</a><a href="https://www.youtube.com/@aryanz2855" target="_blank" rel="noopener noreferrer">YouTube</a></div></aside>';
+  return html.replace(/<body\b[^>]*>/i,opening=>opening+banner);
+}
+
 const workerHandler = {async fetch(request,env){
   const url=new URL(request.url);
   const publicOrigin=getPublicOrigin(env);
+  if(url.pathname==="/api/maintenance/contact/whatsapp"&&(request.method==="GET"||request.method==="HEAD"))return maintenanceContactRedirect(env);
   let moderationResponse=null;
   try {
     moderationResponse=await moderationGate(request,env);
@@ -6838,8 +6856,13 @@ const workerHandler = {async fetch(request,env){
   const assetResponse=await env.ASSETS.fetch(request);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
   if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
-    const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
+    let html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
+    if((url.pathname==="/"||url.pathname==="/index.html")&&maintenanceWhatsAppNumber(env)){
+      html=addMaintenanceContactBanner(html,env);
+      headers.delete("content-length");
+      headers.delete("etag");
+    }
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");
     headers.set("pragma","no-cache");
     headers.set("expires","0");
