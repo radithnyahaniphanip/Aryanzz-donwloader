@@ -1395,6 +1395,27 @@
     const audio=mode==="audio";
     const bitrate=[128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192;
     const quality=Number(height)||720;
+    // Non-YouTube sources belong to the general platform backend, not the
+    // Railway YouTube-only job API. Never label metadata as a saved file.
+    if(platformIdForUrl(source)!=="youtube"&&info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true){
+      if(audio?info.serverMp3Available!==true:!(info.serverMp4Heights||[]).includes(quality))
+        throw new Error("Backend belum mengonfirmasi format yang dipilih.");
+      const target=new URL("/api/download",location.origin);
+      const title=String(info.outputName||info.title||"aryanzz-media").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"");
+      target.searchParams.set("url",source.href);
+      target.searchParams.set("mode",audio?"audio":"video");
+      target.searchParams.set("title",title);
+      target.searchParams.set(audio?"bitrate":"quality",String(audio?bitrate:quality));
+      const filename=safeFilename(title+(audio?".mp3":"-"+quality+"p.mp4"));
+      progressText.textContent=audio?"Membuat MP3 di backend platform…":"Membuat MP4 "+quality+"p di backend platform…";
+      if(progressMeta)progressMeta.textContent="Menunggu file hasil server; transfer akan diukur setelah file tersedia.";
+      await downloadStreamToBlob(target.href,0,filename,audio?"audio/mpeg":"video/mp4",mode,bar,progressText,progressMeta,bar?.parentElement?.parentElement,{
+        maxBytes:(Number(navigator.deviceMemory)||2)>=4?80*1024*1024:24*1024*1024,
+        timeoutMs:330000,serverPrepared:true,exactHeight:audio?0:quality,exactAudioBitrate:audio?bitrate:0,expectedDuration:info.duration
+      });
+      remember(source.href,filename,mode,audio?bitrate:quality);
+      return filename;
+    }
     const endpoint=audio?"/api/youtube/server/audio/jobs":"/api/youtube/server/mp4/jobs";
     const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality};
     const startResponse=await fetch(endpoint,{
@@ -1652,8 +1673,16 @@ function socialNetworkPlan(selected=0){
       const error=new Error("Sumber mengirim halaman atau data teks, bukan file media.");error.code="MEDIA_VALIDATION_FAILED";throw error;
     }
     const headerTotal=Number(response.headers.get("content-length")||0),total=headerTotal||Number(expectedSize)||0;
+    if(options.serverPrepared){
+      const correctMime=mode==="audio"?responseMime==="audio/mpeg":responseMime==="video/mp4";
+      if(!correctMime||response.status!==200||response.headers.has("content-range")||!Number.isSafeInteger(headerTotal)||headerTotal<=0){
+        await response.body?.cancel().catch(()=>{});
+        const error=new Error("Backend tidak mengirim file media utuh dengan ukuran dan format yang valid.");error.code="MEDIA_VALIDATION_FAILED";throw error;
+      }
+    }
+    const expectedExactSize=options.serverPrepared?headerTotal:expectedSize;
     if(options.exactHeight&&(response.status!==200||response.headers.has("content-range")||
-      headerTotal&&headerTotal!==expectedSize)){
+      headerTotal&&headerTotal!==expectedExactSize)){
       await response.body?.cancel().catch(()=>{});
       const error=new Error("Respons MP4 bukan file utuh dengan ukuran sumber yang diperiksa.");error.code="MEDIA_VALIDATION_FAILED";throw error;
     }
@@ -1693,8 +1722,19 @@ function socialNetworkPlan(selected=0){
       progressText.textContent="Memeriksa struktur video…";
       if(progressMeta)progressMeta.textContent="Transfer selesai · memvalidasi file "+formatDownloadSize(blob.size)+".";
       try{
-        if(options.exactHeight)await inspectExactPreparedMp4(blob,expectedSize,options.exactHeight,options.expectedDuration);
+        if(options.exactHeight)await inspectExactPreparedMp4(blob,expectedExactSize,options.exactHeight,options.expectedDuration);
         else await inspectMp4Blob(blob);
+      }catch(error){error.code="MEDIA_VALIDATION_FAILED";throw error;}
+    }
+    if(options.exactAudioBitrate){
+      progressText.textContent="Memeriksa seluruh frame dan bitrate MP3…";
+      try{
+        const proofUrl=new URL("/exact-mp3-output.mjs",location.origin);
+        const build=String(document.querySelector('meta[name="aryanzz-build-id"]')?.content||"");
+        if(!/^\d+\.\d+\.\d+(?:-preview\.[a-f0-9]{8})?$/.test(build))throw new Error("Versi pemeriksa MP3 tidak dapat dipastikan.");
+        proofUrl.searchParams.set("v",build);
+        const {verifyExactMp3Output}=await import(proofUrl.href);
+        verifyExactMp3Output(new Uint8Array(await blob.arrayBuffer()),{bitrate:options.exactAudioBitrate,maxBytes});
       }catch(error){error.code="MEDIA_VALIDATION_FAILED";throw error;}
     }
     if(activeDownloadController?.signal.aborted)throw new Error("Unduhan dibatalkan.");
@@ -2614,12 +2654,13 @@ function socialNetworkPlan(selected=0){
       const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&
+      const serverPreparedTikTok=info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true;
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&
         Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="video"||item?.mode==="audio")){
         intro.textContent="Memeriksa file TikTok…";
         let formats=await verifyTikTokDownloads(info.formats);
         if(runId!==analysisRunId)return;
-        if(!formats.some(item=>item.mode==="video")&&/^DrummerDuck/i.test(String(info.providerName||""))){
+        if(!formats.some(item=>item.mode==="video")&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&checkedTikTokPage.origin==="https://www.tiktok.com"){
           intro.textContent="File pertama gagal · mencoba sumber TikTok lain…";
           try{
             const alternate=await postJson("/api/platform/info",{url:checkedTikTokPage.href,expectedPlatform:"tiktok",verifyTikTokAlternates:true},14000);
