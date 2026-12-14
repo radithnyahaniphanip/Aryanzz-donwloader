@@ -618,7 +618,7 @@ async function platformMediaInfo(request,env){
           ok:true,title:String(data.title||"Media").slice(0,300),extractor:String(data.extractor||platformEntry.name).slice(0,100),
           duration:Number(data.duration)||null,thumbnail:typeof data.thumbnail==="string"?data.thumbnail:null,
           webpage_url:parsed.href,type:heights.length?"video":audioAvailable?"audio":"video",mediaMode:heights.length?"video":audioAvailable?"audio":"video",
-          providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",providerReady:true,
+          providerName:"Self-hosted yt-dlp",provider:"yt-dlp + FFmpeg",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg",
           serverMp4Heights:heights,serverMp3Available:audioAvailable,formats,
           message:"Metadata dan format diperoleh dari backend yt-dlp + FFmpeg. File hanya dinyatakan selesai setelah server menghasilkan MP4 atau MP3 yang nyata."
         });
@@ -1346,7 +1346,7 @@ async function platformBackendRequest(env,path,body,timeout=300000){
   const origin=platformBackendOrigin(env),token=String(env?.PLATFORM_API_TOKEN||"").trim();
   if(!origin||!token)return null;
   try{
-    return await fetch(origin+path,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+token},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
+    return await fetch(origin+path,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+token},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout),redirect:"error"});
   }catch{return null}
 }
 async function proxyPlatform(request,env,path){
@@ -1377,11 +1377,13 @@ async function proxyPlatformDownload(request,env){
   if(!isPlatformLink(raw))return null;
   try{parseMediaUrl(raw);return null}catch{}
   if(!platformBackendConfigured(env))return json({error:"Backend yt-dlp + FFmpeg belum terhubung. Unduhan tautan platform belum tersedia melalui jalur server."},503);
-  const mode=url.searchParams.get("mode")==="audio"?"audio":"video";
+  const mode=url.searchParams.get("mode")||"video";
+  if(!["video","audio"].includes(mode))return json({error:"Mode unduhan tidak valid."},400);
   const quality=String(url.searchParams.get("quality")||"720");
+  if(mode==="video"&&!["144","180","240","360","480","720","1080","1440","2160","4320"].includes(quality))return json({error:"Resolusi MP4 tidak didukung."},400);
   const title=String(url.searchParams.get("title")||"").slice(0,120);
-  const requestedBitrate=Number(url.searchParams.get("bitrate"));
-  const bitrate=String([128,192,256,320].includes(requestedBitrate)?requestedBitrate:192);
+  const bitrate=String(url.searchParams.get("bitrate")||"192");
+  if(mode==="audio"&&!["128","192","256","320"].includes(bitrate))return json({error:"Bitrate MP3 tidak didukung."},400);
   const params=new URLSearchParams({url:raw,mode,quality});
   if(mode==="audio")params.set("bitrate",bitrate);
   if(title)params.set("title",title);
@@ -1389,8 +1391,17 @@ async function proxyPlatformDownload(request,env){
   try{
     const response=await fetch(origin+"/api/download?"+params.toString(),{
       method:"GET",headers:{authorization:"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},
-      signal:AbortSignal.timeout(300000),cache:"no-store"
+      signal:AbortSignal.timeout(300000),cache:"no-store",redirect:"error"
     });
+    if(response.ok){
+      const expectedMime=mode==="audio"?"audio/mpeg":"video/mp4";
+      const mime=(response.headers.get("content-type")||"").split(";")[0].trim().toLowerCase();
+      const length=Number(response.headers.get("content-length"));
+      if(response.status!==200||mime!==expectedMime||!Number.isSafeInteger(length)||length<=0||!response.body||response.headers.has("content-range")){
+        await response.body?.cancel().catch(()=>{});
+        return json({error:"Backend tidak mengirim file media utuh dengan format dan ukuran yang valid."},502);
+      }
+    }
     const headers=new Headers({"cache-control":"no-store","x-content-type-options":"nosniff"});
     for(const name of ["content-type","content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
     return new Response(response.body,{status:response.status,headers});
