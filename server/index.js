@@ -166,9 +166,12 @@ app.post("/api/search",requirePlatformToken,async(req,res)=>{
 });
 
 app.post("/api/info",requirePlatformToken,async(req,res)=>{
+  const controller=new AbortController();
+  res.once("close",()=>{if(!res.writableFinished)controller.abort();});
   try {
     const url=validateUrl(req.body?.url);
-    const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download","--socket-timeout","8","--retries","1","--extractor-retries","1",url],18000);
+    const fast=req.body?.fast===true;
+    const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download","--socket-timeout",fast?"4":"8","--retries",fast?"0":"1","--extractor-retries",fast?"0":"1",url],fast?6000:18000,controller.signal);
     const info=JSON.parse(raw);
     const formats=Array.isArray(info.formats)?info.formats:[];
     const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.width)>0?Math.min(Number(f.width),Number(f.height)):Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
@@ -183,7 +186,7 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
       audioAvailable,
       formats:heights.map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
     });
-  } catch(e){if(e.status===503)res.setHeader("Retry-After","5");res.status(e.status||400).json({ok:false,error:e.message});}
+  } catch(e){if(!res.destroyed&&!res.headersSent){if(e.status===503)res.setHeader("Retry-After","5");res.status(e.status||400).json({ok:false,error:e.message});}}
 });
 async function handleMediaDownload(req,res){
   if(activeDownloads>=MAX_ACTIVE_DOWNLOADS){res.setHeader("Retry-After","5");return res.status(503).json({ok:false,error:"Antrean unduhan penuh. Coba lagi dalam 5 detik."});}
