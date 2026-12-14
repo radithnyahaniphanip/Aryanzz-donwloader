@@ -591,11 +591,6 @@ async function platformMediaInfo(request,env){
     }
   }
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
-  if(key==="aio"){
-    const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-    if(bridge)return bridge;
-    return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
-  }
   if(platformBackendConfigured(env)){
     const response=await platformBackendRequest(env,"/api/info",{url:parsed.href,fast:body?.fast===true},body?.fast===true?7000:20000);
     if(response&&response.ok){
@@ -633,6 +628,8 @@ async function platformMediaInfo(request,env){
     }
   }
   if(key==="aio"){
+    const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
+    if(bridge)return bridge;
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
 
