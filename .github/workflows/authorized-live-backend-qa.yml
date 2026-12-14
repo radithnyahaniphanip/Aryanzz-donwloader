@@ -1,0 +1,147 @@
+name: Authorized live media — backend and Chrome QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  authorized-live-backend:
+    if: github.head_ref == 'fix/media-download-validation-dec14' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install actual extractor, FFmpeg and Chromium
+        run: |
+          set -euo pipefail
+          npm ci --no-audit --no-fund
+          python3 -m venv "$RUNNER_TEMP/aryanzz-ytdlp"
+          "$RUNNER_TEMP/aryanzz-ytdlp/bin/pip" install yt-dlp yt-dlp-ejs
+          echo "$RUNNER_TEMP/aryanzz-ytdlp/bin" >> "$GITHUB_PATH"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          fi
+          dir="$RUNNER_TEMP/aryanzz-live-browser"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_LIVE_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Real authorized platform extraction and native browser save
+        env:
+          ARYANZZ_AUTHORIZED_QA_SOURCES: ${{ vars.ARYANZZ_AUTHORIZED_QA_SOURCES }}
+        run: |
+          set -euo pipefail
+          export PLATFORM_API_TOKEN="$(openssl rand -hex 24)"
+          echo "::add-mask::$PLATFORM_API_TOKEN"
+          export PORT=39185
+          export ALLOWED_ORIGINS=http://127.0.0.1:39185
+          node server/index.js >"$RUNNER_TEMP/aryanzz-live-server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true; tail -60 "$RUNNER_TEMP/aryanzz-live-server.log"' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 2 http://127.0.0.1:39185/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:39185/api/health >/dev/null
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import {spawnSync} from "node:child_process";
+          import {mkdtemp,stat,rm} from "node:fs/promises";
+          import {tmpdir} from "node:os";
+          import path from "node:path";
+          const {chromium}=await import(process.env.ARYANZZ_LIVE_PLAYWRIGHT);
+          const base="http://127.0.0.1:39185";
+          const auth={Authorization:"Bearer "+process.env.PLATFORM_API_TOKEN};
+          // The reuploaded Sintel trailer explicitly identifies the CC BY 3.0
+          // license; see https://durian.blender.org/sharing/ for attribution.
+          // No login, DRM bypass, cookies, proxies or synthetic extraction.
+          const fixtures=[{platform:"vimeo",url:"https://vimeo.com/11721242",license:"CC BY 3.0 — Blender Foundation | durian.blender.org",video:true,audio:true}];
+          if(process.env.ARYANZZ_AUTHORIZED_QA_SOURCES){
+            const extra=JSON.parse(process.env.ARYANZZ_AUTHORIZED_QA_SOURCES);
+            assert.ok(Array.isArray(extra)&&extra.length<=20);
+            for(const f of extra){
+              assert.ok(f.platform&&f.url&&f.license&&(f.video||f.audio),"Explicit authorization and media modes required");
+              fixtures.push(f);
+            }
+          }
+          const dir=await mkdtemp(path.join(tmpdir(),"aryanzz-live-qa-"));
+          const browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+          const context=await browser.newContext({acceptDownloads:true,isMobile:true,hasTouch:true,viewport:{width:360,height:780},extraHTTPHeaders:auth});
+          const page=await context.newPage();
+          const failures=[];
+          const probe=(file)=>{
+            const p=spawnSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",file],{encoding:"utf8",timeout:20000});
+            assert.equal(p.status,0,p.stderr);return JSON.parse(p.stdout);
+          };
+          async function nativeSave(fixture,mode,selected,duration){
+            await page.goto(base+"/ping");
+            const name=fixture.platform+"-"+mode+"-"+selected+(mode==="audio"?".mp3":".mp4");
+            const target=new URL("/api/download",base);
+            target.searchParams.set("url",fixture.url);
+            target.searchParams.set("mode",mode);
+            target.searchParams.set(mode==="audio"?"bitrate":"quality",String(selected));
+            target.searchParams.set("title","Authorized media QA");
+            const started=Date.now();
+            let rejectHttp;
+            const httpFailure=new Promise((_,reject)=>{rejectHttp=reject});
+            const onResponse=response=>{
+              if(response.url()===target.href&&response.status()>=400)
+                rejectHttp(new Error("Backend HTTP "+response.status()+" for "+name));
+            };
+            page.on("response",onResponse);
+            try{
+              const pending=Promise.race([page.waitForEvent("download",{timeout:280000}),httpFailure]);
+              await page.evaluate(href=>{const a=document.createElement("a");a.href=href;a.download="";document.body.append(a);a.click();},target.href);
+              const download=await pending;
+              const file=path.join(dir,name);
+              await download.saveAs(file);
+              assert.equal(await download.failure(),null);
+              const elapsed=(Date.now()-started)/1000;
+              const bytes=(await stat(file)).size;
+              assert.ok(bytes>1000,"File must contain actual media bytes");
+              const proof=probe(file);
+              const streams=proof.streams||[];
+              const actualDuration=Number(proof.format?.duration);
+              assert.ok(Number.isFinite(actualDuration)&&actualDuration>0);
+              if(Number.isFinite(duration)&&duration>0)assert.ok(Math.abs(actualDuration-duration)<=Math.max(1,duration*.02),"Duration differs from the authorized source");
+              if(mode==="video"){
+                const video=streams.find(x=>x.codec_type==="video");
+                assert.ok(video&&String(proof.format.format_name).split(",").includes("mp4"));
+                assert.equal(Math.min(Number(video.width),Number(video.height)),selected);
+                if(fixture.audio)assert.ok(streams.some(x=>x.codec_type==="audio"),"Source audio missing");
+              }else{
+                const audio=streams.find(x=>x.codec_type==="audio");
+                assert.equal(audio?.codec_name,"mp3");
+                assert.equal(Number(audio?.bit_rate),selected*1000);
+              }
+              const decoded=spawnSync("ffmpeg",["-nostdin","-v","error","-xerror","-err_detect","explode","-i",file,"-f","null","-"],{encoding:"utf8",timeout:90000});
+              assert.equal(decoded.status,0,decoded.stderr);
+              console.log(JSON.stringify({result:"PASS_REAL_NATIVE_DOWNLOAD",platform:fixture.platform,mode,selected,bytes,duration:actualDuration,totalSeconds:elapsed,effectiveMBps:bytes/1000000/Math.max(elapsed,.001),license:fixture.license}));
+              await rm(file,{force:true});
+            }finally{page.off("response",onResponse);}
+          }
+          try{
+            for(const f of fixtures){
+              let info;
+              try{
+                const response=await fetch(base+"/api/info",{method:"POST",headers:{...auth,"content-type":"application/json"},body:JSON.stringify({url:f.url,fast:false}),signal:AbortSignal.timeout(22000)});
+                info=await response.json();
+                assert.equal(response.ok,true,JSON.stringify(info));
+                assert.equal(info.ok,true);
+                console.log(JSON.stringify({platform:f.platform,result:"REAL_METADATA",heights:info.formats?.map(x=>x.height),duration:info.duration,audio:info.audioAvailable}));
+              }catch(error){failures.push({platform:f.platform,stage:"metadata",error:String(error.message||error)});continue;}
+              const heights=[480,720,1080,1440,2160].filter(h=>info.formats?.some(x=>x.height===h));
+              if(f.video&&!heights.length)failures.push({platform:f.platform,stage:"quality",error:"No authorized source height in requested 480–2160p range"});
+              if(f.audio&&!info.audioAvailable)failures.push({platform:f.platform,stage:"audio",error:"No audio source"});
+              for(const [mode,selected] of [...(f.video?heights.map(h=>["video",h]):[]),...(f.audio&&info.audioAvailable?[128,192,256,320].map(b=>["audio",b]):[])]){
+                try{await nativeSave(f,mode,selected,Number(info.duration));}
+                catch(error){failures.push({platform:f.platform,mode,selected,error:String(error.message||error)});}
+              }
+            }
+          }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
+          console.log("AUTHORIZED_LIVE_FAILURES",JSON.stringify(failures));
+          assert.equal(failures.length,0,"Real authorized platform extraction or browser delivery failed");
+          NODE
