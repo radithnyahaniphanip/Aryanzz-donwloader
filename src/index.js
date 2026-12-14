@@ -7005,3 +7005,5 @@ async function securityFetch(request,env){
 export { MembershipStore };
 export default {fetch:securityFetch};
 
+
+export {ShiroQrisService} from "./shiro-qris-entrypoint.js";
