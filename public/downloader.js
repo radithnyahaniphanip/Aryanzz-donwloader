@@ -2668,7 +2668,9 @@ function socialNetworkPlan(selected=0){
       const serverPreparedTikTok=info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true;
       if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&info.code!=="CREATOR_DOWNLOAD_DISABLED"){
         intro.textContent="Memeriksa file TikTok…";
-        let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[]);
+        const sourceFormats=Array.isArray(info.formats)?info.formats:[];
+        let downloadProbeChecked=sourceFormats.some(item=>item?.mode==="video"||item?.mode==="audio");
+        let formats=await verifyTikTokDownloads(sourceFormats);
         if(runId!==analysisRunId)return;
         if(!formats.some(item=>item.mode==="video")&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&checkedTikTokPage.origin==="https://www.tiktok.com"){
           intro.textContent="File pertama gagal · mencoba sumber TikTok lain…";
@@ -2679,12 +2681,13 @@ function socialNetworkPlan(selected=0){
             if(verified.length){
               info={...info,...alternate};
               formats=[...verified,...formats.filter(item=>item.mode==="audio")];
+              downloadProbeChecked=true;
             }
           }catch{}
           if(runId!==analysisRunId)return;
         }
         const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
-        info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
+        info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked};
       }
       const hasVideoFormat=(info.formats||[]).some(item=>item?.mode==="video"||item?.type==="video"||/^video\//i.test(String(item?.mimeType||item?.mime_type||""))||["mp4","m4v","webm","mov","avi","3gp"].includes(String(item?.ext||"").toLowerCase()));
       // Threads posts may contain a video and a photo carousel in the same post.
