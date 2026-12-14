@@ -487,13 +487,19 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
 }
 async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=false}={}) {
   if(!scraprBridgeConfigured(env)||!platformEntry)return null;
+  // Bound the complete bridge attempt, including catalogue lookup. Never
+  // retry against a bridge that has already rejected auth or rate-limited us.
+  const deadline=Date.now()+(fast?12000:24000);
   const catalog=await scraprBridgeCatalog(env);
   if(!catalog.ok)return null;
   const candidates=scraprMethodCandidates(catalog.methods,platformEntry.id);
   if(!candidates.length)return null;
   for(const candidate of candidates){
+    const remaining=deadline-Date.now();
+    if(remaining<1000)break;
     const audioOnly=Array.isArray(platformEntry.mediaModes)&&platformEntry.mediaModes.includes("audio")&&!platformEntry.mediaModes.includes("video");
-    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:fast?10000:16000});
+    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:Math.min(remaining,fast?10000:16000)});
+    if([401,403,429,503].includes(resolved.status))break;
     if(!resolved.ok||!resolved.data?.ok)continue;
     const data=resolved.data;
     const rawDownloads=Array.isArray(data.downloads)?data.downloads:[];
@@ -643,7 +649,12 @@ async function platformMediaInfo(request,env){
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
-  try{
+  // Explicit access restrictions are terminal, not reasons to try more extractors.
+  if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primary;
+  // The full public cascade has already tried page extraction for these
+  // sources. Do not repeat the identical HTML request before the bridge.
+  const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
+  if(!pageAlreadyChecked)try{
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
     const fallbackData=await fallback.clone().json().catch(()=>({}));
     const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
