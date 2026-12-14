@@ -76,6 +76,18 @@ jobs:
               fixtures.push(f);
             }
           }
+          // The catalogue's open-file test is a different job. A catalogue
+          // pass or a lone Vimeo URL must not mark social extraction as ready.
+          const minimumCoverage=[
+            ["tiktok","video"],["tiktok","audio"],
+            ["youtube","video"],["youtube","audio"],
+            ["instagram","video"]
+          ];
+          const hasFixture=(platform,mode)=>fixtures.some(f=>f.platform===platform&&f[mode]===true);
+          const missingFixtures=minimumCoverage
+            .filter(([platform,mode])=>!hasFixture(platform,mode))
+            .map(([platform,mode])=>({platform,mode,stage:"authorized_fixture_missing"}));
+          const verified=new Set();
           const dir=await mkdtemp(path.join(tmpdir(),"aryanzz-live-qa-"));
           const browser=await chromium.launch({headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
           const context=await browser.newContext({acceptDownloads:true,isMobile:true,hasTouch:true,viewport:{width:360,height:780},extraHTTPHeaders:auth});
@@ -129,6 +141,7 @@ jobs:
               const decoded=spawnSync("ffmpeg",["-nostdin","-v","error","-xerror","-err_detect","explode","-i",file,"-f","null","-"],{encoding:"utf8",timeout:90000});
               assert.equal(decoded.status,0,decoded.stderr);
               console.log(JSON.stringify({result:"PASS_REAL_NATIVE_DOWNLOAD",platform:fixture.platform,mode,selected,bytes,duration:actualDuration,totalSeconds:elapsed,effectiveMBps:bytes/1000000/Math.max(elapsed,.001),license:fixture.license}));
+              verified.add(fixture.platform+":"+mode+":"+selected);
               await rm(file,{force:true});
             }finally{page.off("response",onResponse);}
           }
@@ -151,6 +164,17 @@ jobs:
               }
             }
           }finally{await browser.close();await rm(dir,{recursive:true,force:true});}
+          const missingVerified=minimumCoverage.flatMap(([platform,mode])=>{
+            if(!hasFixture(platform,mode))return [];
+            const required=mode==="audio"?[128,192,256,320]:[];
+            const anyVideo=mode==="video"&&[480,720,1080,1440,2160].some(quality=>verified.has(platform+":"+mode+":"+quality));
+            return mode==="video"
+              ?(anyVideo?[]:[{platform,mode,stage:"no_verified_native_save"}])
+              :required.filter(rate=>!verified.has(platform+":"+mode+":"+rate))
+                .map(selected=>({platform,mode,selected,stage:"no_verified_native_save"}));
+          });
+          failures.push(...missingFixtures,...missingVerified);
+          console.log("AUTHORIZED_LIVE_COVERAGE",JSON.stringify([...verified].sort()));
           console.log("AUTHORIZED_LIVE_FAILURES",JSON.stringify(failures));
           assert.equal(failures.length,0,"Real authorized platform extraction or browser delivery failed");
           NODE
