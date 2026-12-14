@@ -6621,7 +6621,8 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
   if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
     const primary=await playlistApi(request,env);
-    if(primary.status<500)return primary;
+    const primaryData=await primary.clone().json().catch(()=>({}));
+    if(primary.status<500&&(primary.status!==200||Array.isArray(primaryData.items)&&primaryData.items.length>0))return primary;
     // The newer playlist workspace and the established AI playlist search use
     // independent YouTube discovery paths. Keep the richer route first, then
     // reuse the already-tested public/Data API fallback instead of returning
