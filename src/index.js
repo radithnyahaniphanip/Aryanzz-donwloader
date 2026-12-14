@@ -597,7 +597,7 @@ async function platformMediaInfo(request,env){
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
   if(platformBackendConfigured(env)){
-    const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
+    const response=await platformBackendRequest(env,"/api/info",{url:parsed.href,fast:body?.fast===true},body?.fast===true?7000:20000);
     if(response&&response.ok){
       const data=await response.json().catch(()=>({}));
       const heights=[...new Set((Array.isArray(data.formats)?data.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
