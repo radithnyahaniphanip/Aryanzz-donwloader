@@ -1,0 +1,36 @@
+name: Shiro — live provider verification
+on:
+  push:
+    branches: [shiro-provider-sync-20261214]
+    paths: ['.github/workflows/shiro-live-provider-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Test production chat and provider credentials
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          const root='https://shiro-aryanzz.aryanz.workers.dev';
+          const check=async (label,url,init={})=>{
+            try{
+              const r=await fetch(url,{...init,signal:AbortSignal.timeout(85000)});
+              const data=await r.json().catch(()=>null);
+              console.log(JSON.stringify({label,status:r.status,ok:r.ok,code:data?.code||null,hasAnswer:typeof data?.answer==='string'&&data.answer.trim().length>0,hasModelList:Array.isArray(data?.data)||Array.isArray(data?.models),hasProviderText:typeof data?.choices?.[0]?.message?.content==='string'&&data.choices[0].message.content.trim().length>0}));
+              return {r,data};
+            }catch(e){console.log(JSON.stringify({label,error:e.name}));return null;}
+          };
+          const h={'content-type':'application/json',origin:root,'user-agent':'Shiro-Live-QA-198','x-shiro-search':'off'};
+          const result=await check('production-chat',root+'/api/chat',{method:'POST',headers:h,body:JSON.stringify({message:'Jelaskan secara singkat mengapa daun tumbuhan umumnya berwarna hijau dengan contoh satu kalimat.',history:[],mode:'chat'})});
+          const openrouter=process.env.OPENROUTER_API_KEY;
+          if(openrouter)await check('openrouter-free','https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{authorization:'Bearer '+openrouter,'content-type':'application/json'},body:JSON.stringify({model:'openrouter/free',messages:[{role:'user',content:'Reply with one word: ready'}],max_tokens:64,stream:false})});
+          if(process.env.GROQ_API_KEY)await check('groq-model-list','https://api.groq.com/openai/v1/models',{headers:{authorization:'Bearer '+process.env.GROQ_API_KEY}});
+          if(process.env.GEMINI_API_KEY)await check('gemini-model-list','https://generativelanguage.googleapis.com/v1beta/models',{headers:{'x-goog-api-key':process.env.GEMINI_API_KEY}});
+          if(!result?.r.ok||result.data?.ok!==true||!result.data?.answer?.trim())process.exitCode=1;
+          JS
