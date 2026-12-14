@@ -1360,14 +1360,24 @@ async function proxyPlatform(request,env,path){
     }
     if(path==="/api/download")return json({error:"Backend ekstraksi belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-    return freePublicMediaInfo(body.url,request.url);
+    return freePublicMediaInfo(body.url,request.url,{fast:body?.fast===true});
   }
-  const response=await platformBackendRequest(env,path,body);
+  const response=await platformBackendRequest(env,path,body,path==="/api/info"?(body?.fast===true?7000:20000):300000);
+  if(path==="/api/info"){
+    if(response?.ok){
+      const data=await response.json().catch(()=>null);
+      const available=data?.ok!==false&&(data?.audioAvailable===true||(Array.isArray(data?.formats)&&data.formats.some(item=>item?.mode==="audio"||Number(item?.height)>0)));
+      if(available)return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg"});
+    }else if(response?.body){await response.body.cancel().catch(()=>{});}
+    // A configured but unavailable extractor must not disable public recovery.
+    if(isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
+      const serverInfo=await scraprYoutubeInfo(body.url,env).catch(()=>null);
+      if(serverInfo?.providerReady)return json(serverInfo);
+    }
+    if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
+    return freePublicMediaInfo(body.url,request.url,{fast:body?.fast===true});
+  }
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
-  if(path==="/api/info"&&response.ok){
-    const data=await response.clone().json().catch(()=>null);
-    if(data&&typeof data==="object")return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg"});
-  }
   const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
   for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
   return new Response(response.body,{status:response.status,headers});
