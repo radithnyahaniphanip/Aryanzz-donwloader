@@ -1332,18 +1332,22 @@ async function socialMediaFile(request){
   if(responseIsPartial&&rangeHeader)headers.set("content-range",rangeHeader);
   return new Response(body,{status:responseIsPartial?206:200,headers});
 }
-function platformBackendOrigin(env){
+function platformBackendConnection(env){
+  const explicitOrigin=String(env?.PLATFORM_API_ORIGIN||"").trim(),explicitToken=String(env?.PLATFORM_API_TOKEN||"").trim();
+  const useBridge=!explicitOrigin&&!explicitToken&&env?.PLATFORM_USE_SCRAPR_BRIDGE==="true";
+  const raw=useBridge?String(env?.SCRAPR_BRIDGE_URL||"").trim():explicitOrigin;
+  const token=useBridge?String(env?.SCRAPR_BRIDGE_TOKEN||"").trim():explicitToken;
   try{
-    const parsed=new URL(String(env?.PLATFORM_API_ORIGIN||"").trim());
-    if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash)return "";
-    return parsed.origin;
-  }catch{return ""}
+    const parsed=new URL(raw);
+    if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.port||parsed.pathname!=="/"||parsed.search||parsed.hash||!token||(useBridge&&token.length<24))return null;
+    return {origin:parsed.origin,token};
+  }catch{return null;}
 }
-function platformBackendConfigured(env){
-  return !!(platformBackendOrigin(env)&&String(env?.PLATFORM_API_TOKEN||"").trim());
-}
+function platformBackendOrigin(env){return platformBackendConnection(env)?.origin||"";}
+function platformBackendToken(env){return platformBackendConnection(env)?.token||"";}
+function platformBackendConfigured(env){return !!platformBackendConnection(env);}
 async function platformBackendRequest(env,path,body,timeout=300000){
-  const origin=platformBackendOrigin(env),token=String(env?.PLATFORM_API_TOKEN||"").trim();
+  const origin=platformBackendOrigin(env),token=platformBackendToken(env);
   if(!origin||!token)return null;
   try{
     return await fetch(origin+path,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+token},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout),redirect:"error"});
@@ -1400,7 +1404,7 @@ async function proxyPlatformDownload(request,env){
   const origin=platformBackendOrigin(env);
   try{
     const response=await fetch(origin+"/api/download?"+params.toString(),{
-      method:"GET",headers:{authorization:"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},
+      method:"GET",headers:{authorization:"Bearer "+platformBackendToken(env)},
       signal:AbortSignal.timeout(300000),cache:"no-store",redirect:"error"
     });
     if(response.ok){

@@ -7,12 +7,13 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, unlinkSync, statSync, writeFileSync, rmSync, renameSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import {pathToFileURL} from "node:url";
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
 const YTDLP = process.env.YTDLP_PATH || "yt-dlp";
 const YTDLP_JS_RUNTIME = process.env.YTDLP_JS_RUNTIME || "node";
-const API_TOKEN = process.env.PLATFORM_API_TOKEN || "";
+const API_TOKEN = process.env.PLATFORM_API_TOKEN || (process.env.ARYANZZ_UNIFIED_DOWNLOADER==="true"?process.env.SCRAPR_BRIDGE_TOKEN:"") || "";
 const ORIGINS = (process.env.ALLOWED_ORIGINS || "*").split(",").map(x => x.trim());
 const TEMP = path.join(os.tmpdir(), "aryanzz-downloads");
 const MAX_FILE_BYTES = 500 * 1024 * 1024;
@@ -333,4 +334,7 @@ app.post("/api/music/scan",requirePlatformToken,express.raw({type:"application/o
 });
 
 app.use(express.static(path.join(process.cwd(),"public")));
-app.listen(PORT,()=>console.log("ARYANZZ listening on "+PORT));
+export {app};
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+ app.listen(PORT,()=>console.log("ARYANZZ listening on "+PORT));
+}
