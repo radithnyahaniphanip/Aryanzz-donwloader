@@ -131,6 +131,11 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   });
   assert.equal(rejected.status,400,"Backend must reject source domains outside the allowlist");
 
+  for(const invalid of [{mode:"video",quality:"999"},{mode:"audio",bitrate:"999"}]){
+    const response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,...invalid}),{headers:{authorization:"Bearer "+token}});
+    assert.equal(response.status,400,"Unsupported settings must not silently use defaults");
+  }
+
   for(const bitrate of [128,192,256,320]){
     const mp3Response=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio",bitrate:String(bitrate),title:"ARYANZZ Test Clip"}),{
       headers:{authorization:"Bearer "+token}
@@ -147,6 +152,9 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     await writeFile(outputMp3,new Uint8Array(await mp3Response.arrayBuffer()));
     assert.ok((await readFile(outputMp3)).length>1000,"MP3 output must contain real audio bytes");
     assert.match(probe(outputMp3),/mp3/i,"MP3 output must be recognized by ffprobe");
+    const actual=spawnSync("ffprobe",["-v","error","-select_streams","a:0","-show_entries","stream=bit_rate","-of","default=noprint_wrappers=1:nokey=1",outputMp3],{encoding:"utf8"});
+    assert.equal(actual.status,0);
+    assert.equal(Number(actual.stdout.trim()),bitrate*1000,"Output bitrate must match selected bitrate, even when extractor returns VBR");
   }
 
   for(const quality of [144,180,240,360,480,720,1080,1440,2160,4320]){
