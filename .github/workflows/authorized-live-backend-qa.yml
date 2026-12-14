@@ -18,7 +18,11 @@ jobs:
       - name: Install actual extractor, FFmpeg and Chromium
         run: |
           set -euo pipefail
-          npm ci --no-audit --no-fund
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund --no-package-lock
+          fi
           python3 -m venv "$RUNNER_TEMP/aryanzz-ytdlp"
           "$RUNNER_TEMP/aryanzz-ytdlp/bin/pip" install yt-dlp yt-dlp-ejs
           echo "$RUNNER_TEMP/aryanzz-ytdlp/bin" >> "$GITHUB_PATH"
