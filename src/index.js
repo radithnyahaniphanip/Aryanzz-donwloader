@@ -844,6 +844,7 @@ function tikTokUrlCandidates(rawUrl,canonicalUrl){
 }
 async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
   const fast=options.fast===true;
+  const startedAt=Date.now();
   const key=freePlatformKey(rawUrl);
   if(!key)return json({error:"Platform belum didukung oleh provider gratis."},400);
   const labels={tiktok:"TikTok",instagram:"Instagram",snackvideo:"SnackVideo",capcut:"CapCut",pinterest:"Pinterest",facebook:"Facebook",twitter:"X",reddit:"Reddit",vimeo:"Vimeo",threads:"Threads",soundcloud:"SoundCloud"};
@@ -969,8 +970,20 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
       return json({ok:true,platform:"tiktok",title:"TikTok Photo Mode",duration:null,formats:[],embedUrl:player.href,embedId:photoItemId,providerName:"TikTok Photo Mode · official embed",providerReady:true,directDownloadAvailable:false,downloadMessage:"Pemutar resmi TikTok tersedia. Provider publik belum memberikan foto asli atau stream MP4 yang lolos validasi.",canonicalUrl:canonicalUrl!==rawUrl?canonicalUrl:undefined,diagnostics:primaryError.slice(0,900)},200);
     }
   }
+  let quickWaitExpired=false;
   if(key==="tiktok"&&!isTikTokPhotoRoute){
-    const fallbackResult=await tikTokFallbackPromise;
+    // Leave room below the browser's 11.5s timeout to return a playable
+    // official preview or a retryable status, never an unverified attachment.
+    let quickTimer;
+    const remaining=Math.max(0,9500-(Date.now()-startedAt));
+    let fallbackResult;
+    try{
+      fallbackResult=fast?await Promise.race([
+        tikTokFallbackPromise,
+        new Promise(resolve=>{quickTimer=setTimeout(()=>resolve({ok:false,timedOut:true,error:"Pemeriksaan file melebihi batas waktu cepat."}),remaining);})
+      ]):await tikTokFallbackPromise;
+    }finally{if(quickTimer!==undefined)clearTimeout(quickTimer);}
+    quickWaitExpired=fallbackResult?.timedOut===true;
     if(fallbackResult?.ok){
       const fallback=fallbackResult.value;
       await verifyTikTokPhotoVideoFormats(fallback,canonicalUrl);
@@ -997,7 +1010,7 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
     return json({
       ok:false,platform:"tiktok",
       error:"Link TikTok dikenali, tetapi TikTok atau provider publik belum mengirim stream dalam batas pemeriksaan cepat. Video mungkin dibatasi wilayah, umur, login, atau layanan sumber sedang gangguan. Gunakan pemeriksaan penuh untuk jalur yang lebih mendalam.",
-      errorType:"source_unavailable_or_restricted",provider:"Quick fallback cascade",fallbackTried:true,
+      errorType:quickWaitExpired?"quick_timeout":"source_unavailable_or_restricted",provider:"Quick fallback cascade",fallbackTried:true,
       fastResponse:true,diagnostics:primaryError.slice(0,1100),
       canonicalUrl:canonicalUrl!==rawUrl?canonicalUrl:undefined
     },502);

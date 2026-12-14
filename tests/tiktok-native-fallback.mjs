@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
-let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0,expireEveryCdn=false;
+let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0,expireEveryCdn=false,stallQuickProvider=false;
 const shortUrl="https://vt.tiktok.com/ZSpWr1b8a/";
 const canonicalUrl="https://www.tiktok.com/@givydev/video/7681592254049307924";
 const videoBytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
@@ -61,6 +61,8 @@ try{
     }
     if(url.hostname==="btch-downloader-api-green.vercel.app")
       return new Response(JSON.stringify({success:false,error:"provider unavailable"}),{status:502,headers:{"content-type":"application/json"}});
+    if(stallQuickProvider&&["download-tktk-video.drummerduck.com","tk.seekubo.com","tdownv4.sl-bjs.workers.dev","www.tikwm.com"].includes(url.hostname))
+      return new Promise(()=>{});
     if(alternateEnabled&&url.hostname==="download-tktk-video.drummerduck.com"){
       drummerRecoveryCalls++;
       return Response.json({ok:true,data:{title:"Stale metadata",play:"https://cdn.example/expired.mp4"}});
@@ -180,6 +182,17 @@ try{
   assert.ok(!(unavailable.formats||[]).some(item=>item.mode==="video"&&item.downloadUrl),
     "Full TikTok check must not revive stale file links from native page metadata");
   console.log("✔ Full scan refuses expired file URLs even when public page metadata is intact.");
+  stallQuickProvider=true;
+  const started=Date.now();
+  const late=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+    method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.232"},
+    body:JSON.stringify({url:"https://www.tiktok.com/video/8876543210987654321",expectedPlatform:"tiktok",fast:true})
+  }),{});
+  const limited=await late.json();
+  assert.ok(Date.now()-started<11000,"Quick check must reply before Chrome abandons the request");
+  assert.equal(limited.providerName,"TikTok Embed Player");
+  assert.equal(limited.formats.length,0);
+  console.log("✔ A stalled provider does not prevent the quick check returning official playback before the browser timeout.");
 }finally{
   globalThis.fetch=originalFetch;
 }
