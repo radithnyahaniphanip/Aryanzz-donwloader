@@ -5992,20 +5992,15 @@ export async function searchYouTube(request,env={}){
     if(hybridResults.length)return json({ok:true,query,results:hybridResults.slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:item.verified===true&&item.downloadable===true,downloadable:item.downloadable===true,searchOnly:!(item.verified===true&&item.downloadable===true),searchProvider:item.searchProvider||item.provider||"YouTube public search"})),provider:"YouTube official search + public instances",fallbackUsed:true,searchOnlyCount:hybridResults.filter(item=>item.verified!==true||item.downloadable!==true).length});
     return freeYouTubeSearch(query,variants);
   };
-  if(!env.PLATFORM_API_ORIGIN||!env.PLATFORM_API_TOKEN){
+  if(!platformBackendConfigured(env)){
     if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return publicFallback();
   }
-  let origin;
-  try{
-    const parsed=new URL(env.PLATFORM_API_ORIGIN);
-    if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error("origin tidak aman");
-    origin=parsed.origin;
-  }catch{return publicFallback()}
+  const origin=platformBackendOrigin(env);
   try{
     const response=await fetch(origin+"/api/search",{
       method:"POST",
-      headers:{"content-type":"application/json","accept":"application/json","authorization":"Bearer "+env.PLATFORM_API_TOKEN},
+      headers:{"content-type":"application/json","accept":"application/json","authorization":"Bearer "+platformBackendToken(env)},
       body:JSON.stringify({query}),
       signal:AbortSignal.timeout(18000),
       cache:"no-store"
@@ -6643,7 +6638,8 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/apify/store")return handleApifyStore(request);
   if(url.pathname==="/api/playlist/search"&&request.method==="GET"&&String(url.searchParams.get("platform")||"youtube").toLowerCase()==="youtube"){
     const primary=await playlistApi(request,env);
-    if(primary.status<500)return primary;
+    const primaryData=await primary.clone().json().catch(()=>({}));
+    if(primary.status<500&&(primary.status!==200||Array.isArray(primaryData.items)&&primaryData.items.length>0))return primary;
     // The newer playlist workspace and the established AI playlist search use
     // independent YouTube discovery paths. Keep the richer route first, then
     // reuse the already-tested public/Data API fallback instead of returning
