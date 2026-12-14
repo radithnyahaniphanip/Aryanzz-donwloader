@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import worker from "../src/index.js";
 
 const originalFetch=globalThis.fetch;
-let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0,expireEveryCdn=false,stallQuickProvider=false;
+let alternateEnabled=false,drummerRecoveryCalls=0,staleNormalCalls=0,expireEveryCdn=false,stallQuickProvider=false,stalePrimary=false,primaryRequests=0;
 const shortUrl="https://vt.tiktok.com/ZSpWr1b8a/";
 const canonicalUrl="https://www.tiktok.com/@givydev/video/7681592254049307924";
 const videoBytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
@@ -58,6 +58,10 @@ try{
         video:{duration:9,playAddr:"https://cdn.example/tiktok-video-api.mp4",downloadAddr:"https://cdn.example/tiktok-video-api.mp4",bitrateInfo:[{GearName:"normal_480_0",Bitrate:500000,PlayAddr:{UrlList:["https://cdn.example/tiktok-video-api.mp4"]}}]}
       }}}),{status:200,headers:{"content-type":"application/json"}});
       return new Response(JSON.stringify({statusCode:10216}),{status:403,headers:{"content-type":"application/json"}});
+    }
+    if(stalePrimary&&url.hostname==="btch-downloader-api-green.vercel.app"&&url.pathname==="/api/download/tiktok"){
+      primaryRequests++;
+      return Response.json({success:true,normalized:{title:"Stale primary fixture",media:[{type:"video",url:"https://cdn.example/expired.mp4",mimeType:"video/mp4",ext:"mp4",height:720}]}});
     }
     if(url.hostname==="btch-downloader-api-green.vercel.app")
       return new Response(JSON.stringify({success:false,error:"provider unavailable"}),{status:502,headers:{"content-type":"application/json"}});
@@ -173,6 +177,20 @@ try{
   assert.ok(drummerRecoveryCalls>0,"Ordinary check still attempts the current providers");
   assert.ok(staleNormalCalls>0,"Test must see a fast provider's actual 404");
   console.log("✔ Quick and full TikTok checks ignore the fastest stale provider and keep a working MP4");
+  stalePrimary=true;
+  for(const fast of [true,false]){
+    const primary=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
+      method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.233"},
+      body:JSON.stringify({url:canonicalUrl,expectedPlatform:"tiktok",fast})
+    }),{});
+    assert.equal(primary.status,200);
+    const picked=await primary.json();
+    assert.equal(picked.providerName,"Seekubo fallback");
+    assert.ok(picked.formats.length&&picked.formats.every(item=>item.verified===true&&!item.url.includes("expired.mp4")));
+  }
+  assert.ok(primaryRequests>0);
+  stalePrimary=false;
+  console.log("✔ Stale JSON HTTP 200 from the primary provider cannot bypass file validation.");
   expireEveryCdn=true;
   const dead=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
     method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"192.0.2.231"},

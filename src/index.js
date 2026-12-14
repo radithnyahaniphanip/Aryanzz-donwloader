@@ -842,6 +842,13 @@ function tikTokUrlCandidates(rawUrl,canonicalUrl){
   }
   return candidates;
 }
+async function beforeTikTokQuickDeadline(task,startedAt,timeoutResult){
+  let timer;
+  const remaining=Math.max(0,9500-(Date.now()-startedAt));
+  try{
+    return await Promise.race([task,new Promise(resolve=>{timer=setTimeout(()=>resolve(timeoutResult),remaining);})]);
+  }finally{if(timer!==undefined)clearTimeout(timer);}
+}
 async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
   const fast=options.fast===true;
   const startedAt=Date.now();
@@ -925,6 +932,10 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
         // video/photo spoofing must never be traded for speed.
         if(key==="tiktok"&&fast&&isTikTokPhotoRoute)await verifyTikTokPhotoVideoFormats(normalized,canonicalUrl);
         if(key==="tiktok"&&!isTikTokPhotoRoute){
+          const verification=verifyTikTokDownloadInfo(normalized,requestUrl);
+          const proof=fast?await beforeTikTokQuickDeadline(verification,startedAt,null):await verification;
+          if(!proof)throw new Error("Provider utama TikTok tidak memberikan file MP4 yang lolos pemeriksaan.");
+          Object.assign(normalized,proof);
           if(!fast&&tikTokFallbackPromise){
             const fallbackResult=await tikTokFallbackPromise;
             if(fallbackResult?.ok){
@@ -974,15 +985,7 @@ async function freePublicMediaInfo(rawUrl,requestUrl,options={}){
   if(key==="tiktok"&&!isTikTokPhotoRoute){
     // Leave room below the browser's 11.5s timeout to return a playable
     // official preview or a retryable status, never an unverified attachment.
-    let quickTimer;
-    const remaining=Math.max(0,9500-(Date.now()-startedAt));
-    let fallbackResult;
-    try{
-      fallbackResult=fast?await Promise.race([
-        tikTokFallbackPromise,
-        new Promise(resolve=>{quickTimer=setTimeout(()=>resolve({ok:false,timedOut:true,error:"Pemeriksaan file melebihi batas waktu cepat."}),remaining);})
-      ]):await tikTokFallbackPromise;
-    }finally{if(quickTimer!==undefined)clearTimeout(quickTimer);}
+    const fallbackResult=fast?await beforeTikTokQuickDeadline(tikTokFallbackPromise,startedAt,{ok:false,timedOut:true,error:"Pemeriksaan file melebihi batas waktu cepat."}):await tikTokFallbackPromise;
     quickWaitExpired=fallbackResult?.timedOut===true;
     if(fallbackResult?.ok){
       const fallback=fallbackResult.value;
