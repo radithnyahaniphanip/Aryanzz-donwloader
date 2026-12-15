@@ -70,6 +70,19 @@ if(args[0]!=="--no-js-runtimes"||args[1]!=="--js-runtimes"||args[2]!=="node"){
   process.exit(2);
 }
 if(args.includes("--dump-single-json")){
+  const failureCases=[
+    ["source-429-regression","ERROR: HTTP Error 429: Too Many Requests"],
+    ["source-unavailable-regression","ERROR: [youtube] This content isn’t available."],
+    ["source-denied-regression","ERROR: HTTP Error 403: Forbidden"],
+    ["source-restricted-regression","ERROR: Downloading is disabled"],
+    ["source-network-regression","ERROR: Connection reset by peer"],
+    ["source-unsupported-regression","ERROR: Unsupported URL"],
+    ["source-format-regression","ERROR: Requested format is not available"],
+    ["source-unknown-regression","ERROR: unexpected extractor details at https://example.invalid/private?token=fixture"]
+  ];
+  const selectedFailure=failureCases.find(([name])=>args.some(arg=>arg.includes(name)));
+  if(selectedFailure){console.error(selectedFailure[1]);process.exit(1);}
+
   if(args.some(arg=>arg.includes("info-timeout-regression")||arg.includes("info-requires-login-regression"))){
     console.error(args.some(arg=>arg.includes("info-timeout-regression"))?"ERROR: read timed out (read timeout=8.0)":"ERROR: Sign in to see this private video");
     process.exit(1);
@@ -118,7 +131,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   `;
   server=spawn(process.execPath,["--input-type=module","-e",launchBridge],{
     cwd:root,
-    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,YTDLP_JS_RUNTIME:"node",ARGV_CAPTURE_PATH:argsCapture,ALLOWED_ORIGINS:"*"},
+    env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,YTDLP_JS_RUNTIME:"node",ARGV_CAPTURE_PATH:argsCapture,ALLOWED_ORIGINS:"*",PLATFORM_RATE_LIMIT:"60"},
     stdio:["ignore","pipe","pipe"]
   });
   let stdout="",stderr="";
@@ -156,6 +169,25 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     const result=await response.json();
     assert.equal(result.code,code);
     assert.doesNotMatch(result.error,/kualitas lebih rendah|timeout=|ERROR:/i);
+  }
+  // Regression of platform error mapping: these are simulated extractor failures,
+  // not proof that a live platform can currently supply downloadable media.
+  for(const [name,status,code] of [
+    ["source-429-regression",429,"MEDIA_SOURCE_RATE_LIMIT"],
+    ["source-unavailable-regression",422,"MEDIA_SOURCE_UNAVAILABLE"],
+    ["source-denied-regression",422,"MEDIA_SOURCE_ACCESS_DENIED"],
+    ["source-restricted-regression",422,"MEDIA_SOURCE_RESTRICTED"],
+    ["source-network-regression",502,"MEDIA_SOURCE_NETWORK"],
+    ["source-unsupported-regression",422,"MEDIA_SOURCE_UNSUPPORTED"],
+    ["source-format-regression",422,"MEDIA_FORMAT_UNAVAILABLE"],
+    ["source-unknown-regression",502,"MEDIA_EXTRACTION_FAILED"]
+  ]){
+    const response=await fetch(base+"/api/info",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({url:"https://youtu.be/"+name})});
+    assert.equal(response.status,status);
+    const result=await response.json();
+    assert.equal(result.code,code);
+    assert.equal(result.ok,false);
+    assert.doesNotMatch(result.error,/ERROR:|example.invalid|token=fixture/i);
   }
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
