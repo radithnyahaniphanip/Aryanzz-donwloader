@@ -112,3 +112,26 @@ for(const invalid of ["html","partial"]){
   assert.equal((await proxy(proxyRequest({mode:"video",quality:"1080"}),testEnv)).status,502);
 }
 console.log("PASS: simulated backend identity and invalid media response rejection");
+
+const quick=source.slice(source.indexOf("  function startTikTokAudio("),source.indexOf("  function init() {"));
+const startTikTokAudio=new Function(quick+"; return startTikTokAudio;")();
+let clicks=0,changes=0;
+const audioOption={disabled:false};
+const quickMode={value:"video",querySelector:()=>audioOption,dispatchEvent:event=>{assert.equal(event.type,"change");changes++;}};
+const quickFormat={value:"m4a"};
+const quickStart={disabled:false,click:()=>clicks++};
+const quickCancel={hidden:true};
+startTikTokAudio(quickMode,quickFormat,quickStart,quickCancel);
+assert.equal(quickMode.value,"audio");
+assert.equal(quickFormat.value,"mp3");
+assert.equal(clicks,1);
+assert.equal(changes,1);
+quickCancel.hidden=false;
+startTikTokAudio(quickMode,quickFormat,quickStart,quickCancel);
+quickCancel.hidden=true;
+audioOption.disabled=true;
+startTikTokAudio(quickMode,quickFormat,quickStart,quickCancel);
+assert.equal(clicks,1,"A busy or unavailable download never starts a second request");
+assert.match(source,/if\(hasAudioSource&&hasVideoTransfer&&audioFormat\.querySelector/);
+assert.match(source,/Lihat pratinjau TikTok/);
+console.log("PASS TikTok one-tap audio uses the validated download path and refuses busy or unavailable media");
