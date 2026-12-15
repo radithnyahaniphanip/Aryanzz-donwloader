@@ -3989,6 +3989,7 @@ function socialNetworkPlan(selected=0){
         }
       }
     } catch (error) {
+      if(runId!==analysisRunId)return;
       mediaKinds?.report({info:{},photos:0,route:mediaKinds.routeHint?.(url.href)});
       showError(out,error,url.href);
       if(fast&&runId===analysisRunId){
@@ -4118,12 +4119,29 @@ function socialNetworkPlan(selected=0){
       linkStatus.style.cssText="flex:1 1 130px;font-size:.85em;overflow-wrap:anywhere";
       const clear=make("button","tag ary-clear-link","Hapus");
       clear.type="button";clear.style.minHeight="44px";
+      let lastLinkValue=normalizeMediaInput(input.value)?.href||input.value.trim();
       const syncLink=()=>{const u=normalizeMediaInput(input.value);
         linkStatus.textContent=!input.value.trim()?"Tempel satu tautan publik.":!u?"Tautan belum valid.":platformEntryForUrl(u)||platformName(u)!=="Direct Media URL"?platformName(u)+" terdeteksi.":directMediaDescriptorForUrl(u)?"File media terdeteksi.":"Periksa dukungan tautan.";
         clear.disabled=!input.value||button.disabled||!!activeDownloadController||!!activeDownloadFfmpeg;
       };
       clear.addEventListener("click",()=>{if(button.disabled||activeDownloadController||activeDownloadFfmpeg)return;analysisRunId++;stopYouTubeLiveMonitor();input.value="";const out=$("downloadResult");if(out){out.replaceChildren();out.hidden=true;}input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();});
-      input.addEventListener("input",syncLink);
+      input.addEventListener("input",()=>{
+        const next=normalizeMediaInput(input.value)?.href||input.value.trim();
+        if(next!==lastLinkValue){
+          if(activeDownloadController||activeDownloadFfmpeg){input.value=lastLinkValue;syncLink();return;}
+          lastLinkValue=next;
+          analysisRunId++;
+          stopYouTubeLiveMonitor();
+          const out=$("downloadResult");
+          if(out){
+            out.querySelectorAll("video,audio").forEach(player=>{try{player.pause();player.removeAttribute("src");player.load();}catch{}});
+            out.querySelectorAll("iframe").forEach(frame=>{try{frame.removeAttribute("src")}catch{}});
+            out.replaceChildren();out.hidden=true;
+          }
+          button.disabled=false;button.textContent="Periksa tautan";
+        }
+        syncLink();
+      });
       input.addEventListener("paste",event=>{
         const raw=event.clipboardData?.getData("text");
         if(!raw)return;
@@ -4166,7 +4184,7 @@ function socialNetworkPlan(selected=0){
           }
           return;
         }
-        input.value=url.href;syncLink();
+        input.value=url.href;lastLinkValue=url.href;syncLink();
         button.textContent="Periksa tautan";
         clear.disabled=true;
         void checkLink(url,button).finally(syncLink).catch(()=>{});
