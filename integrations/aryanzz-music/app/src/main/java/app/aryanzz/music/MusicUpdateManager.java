@@ -55,6 +55,7 @@ public final class MusicUpdateManager {
     }
 
     public static UpdateInfo checkForUpdate() throws Exception {
+        if (BuildConfig.VELORA_STANDALONE) return null;
         HttpURLConnection connection = (HttpURLConnection) new URL(RELEASES_API).openConnection();
         connection.setConnectTimeout(10000);
         connection.setReadTimeout(15000);

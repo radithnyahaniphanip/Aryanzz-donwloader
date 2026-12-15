@@ -8,6 +8,7 @@ def signingKeyAlias = System.getenv("ARYANZZ_ANDROID_KEY_ALIAS")
 def signingKeyPassword = System.getenv("ARYANZZ_ANDROID_KEY_PASSWORD")
 def hasReleaseSigning = [signingStorePath, signingStorePassword, signingKeyAlias, signingKeyPassword]
         .every { it != null && !it.isEmpty() }
+def veloraStandalone = providers.gradleProperty("veloraStandalone").orElse("false").get() == "true"
 def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger()
 def ciVersionCode = 200000 + ciRunNumber
 def configuredMusicApiBaseUrl = (project.findProperty("musicApiBaseUrl")
@@ -31,6 +32,8 @@ android {
     defaultConfig {
         // Keep the established Tube package so a same-key Music release can replace it in place.
         applicationId "app.aryanzz.tube"
+        if (veloraStandalone) applicationId "app.aryanzz.velora"
+        buildConfigField "boolean", "VELORA_STANDALONE", veloraStandalone.toString()
         minSdk 24
         targetSdk 35
         versionCode ciVersionCode
@@ -51,6 +54,10 @@ android {
         }
     }
 
+    if (veloraStandalone) {
+        sourceSets.debug.manifest.srcFile "src/velora/AndroidManifest.xml"
+    }
+
     buildFeatures { buildConfig true }
 
     compileOptions {
@@ -66,6 +73,12 @@ android {
             if (hasReleaseSigning) signingConfig signingConfigs.release
             minifyEnabled false
         }
+    }
+}
+
+androidComponents {
+    beforeVariants(selector().withBuildType("release")) { variant ->
+        if (veloraStandalone) variant.enable = false
     }
 }
 
