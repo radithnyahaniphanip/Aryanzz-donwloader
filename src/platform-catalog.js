@@ -33,6 +33,10 @@ export const PLATFORM_CATALOG_BY_ID = new Map(PLATFORM_CATALOG.map(platform => [
 export const PLATFORM_DOMAINS = [...new Set(PLATFORM_CATALOG.flatMap(platform => platform.domains))];
 export function platformForHost(hostname) {
   const host = String(hostname || "").toLowerCase().replace(/^www\./, "");
-  return PLATFORM_CATALOG.find(platform => platform.domains.some(domain => host === domain || host.endsWith("." + domain))) || null;
+  let best=null, longest=0;
+  for(const platform of PLATFORM_CATALOG)for(const domain of platform.domains){
+    if(domain.length>longest&&(host===domain||host.endsWith("."+domain))){best=platform;longest=domain.length;}
+  }
+  return best;
 }
 if (PLATFORM_CATALOG.length !== 200) throw new Error("ARYANZZ catalogue must contain exactly 200 platform choices.");

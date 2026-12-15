@@ -74,7 +74,11 @@
     const url=value instanceof URL?value:safeUrl(String(value||""));
     if(!url)return null;
     const host=url.hostname.toLowerCase().replace(/^www\./,"");
-    return platformCatalogEntries().find(platform=>(platform.domains||[]).some(domain=>host===domain||host.endsWith("."+domain)))||null;
+    let best=null,longest=0;
+    for(const platform of platformCatalogEntries())for(const domain of platform.domains||[]){
+      if(domain.length>longest&&(host===domain||host.endsWith("."+domain))){best=platform;longest=domain.length;}
+    }
+    return best;
   }
   function platformIdForUrl(value) {
     const entry=platformEntryForUrl(value);
@@ -1927,6 +1931,27 @@ function socialNetworkPlan(selected=0){
     for(const chunk of chunks){input.set(chunk,offset);offset+=chunk.byteLength;}
     return input;
   }
+    // Keep quality and mux preference. Within each equivalent group use the
+    // first completed verified response, not the slowest earlier provider.
+    function socialProbePriority(item,mode,audioFormat){
+      if(mode==="video")return String(Number(item.height)||0)+":"+String(Boolean(item.videoOnly));
+      return audioFormat==="mp3"?"mp3-encode":String(item.ext)===audioFormat?"original":"alternate";
+    }
+    async function* readySocialProbes(entries,mode,audioFormat){
+      const groups=new Map();
+      entries.forEach(({candidate,task},id)=>{
+        const key=socialProbePriority(candidate,mode,audioFormat);
+        if(!groups.has(key))groups.set(key,new Map());
+        groups.get(key).set(id,Promise.resolve(task).then(result=>({id,result}),()=>({id,result:{candidate,error:"Pemeriksaan sumber gagal."}})));
+      });
+      for(const pending of groups.values()){
+        while(pending.size){
+          const {id,result}=await Promise.race(pending.values());
+          pending.delete(id);
+          yield result;
+        }
+      }
+    }
     async function downloadFile(url, mode, quality, bar, progressText, info={}, requestedAudioFormat="mp3",progressMeta=null,audioBitrate=192) {
       if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady)
         return await downloadSelfHostedFile(url,mode,quality,bar,progressText,progressMeta,info,audioBitrate);
@@ -1960,7 +1985,7 @@ function socialNetworkPlan(selected=0){
         let lastMuxError="";
         progressText.textContent="Memeriksa kualitas asli dan stream yang tersedia…";
         if(progressMeta)progressMeta.textContent="ARYANZZ memeriksa resolusi, tanda tangan file, dan pasangan audio/video sebelum memilih unduhan.";
-        const probeTasks=orderedCandidates.map(async candidate=>{
+        const inspectCandidate=async candidate=>{
           const candidateUrl=safeUrl(candidate.downloadUrl);
           if(!candidateUrl||candidateUrl.origin!==location.origin||candidateUrl.pathname!=="/api/social-file")return {candidate,error:"Tautan unduhan tidak melewati pemeriksaan keamanan ARYANZZ."};
           const probeUrl=new URL(candidateUrl.href);probeUrl.searchParams.delete("expected");probeUrl.searchParams.set("probe","1");
@@ -1970,11 +1995,11 @@ function socialNetworkPlan(selected=0){
             if(probeResponse.ok&&candidateCheck.valid===true)return {candidate,candidateUrl,check:candidateCheck};
             return {candidate,error:String(candidateCheck.error||"File tidak lolos validasi (HTTP "+probeResponse.status+").").slice(0,180)};
           }catch(error){return {candidate,error:String(error?.message||error).slice(0,180)}}
-        });
+        };
+        const probeTasks=orderedCandidates.map(candidate=>({candidate,task:inspectCandidate(candidate)}));
         const probeErrors=[];
-        let selectedResult=null;
-        for(const probeTask of probeTasks){
-          const result=await probeTask;
+        let selectedResult=null,exactTransfers=0;
+        for await(const result of readySocialProbes(probeTasks,mode,requestedAudioFormat)){
           if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
           if(!result.check?.valid){
             if(result.error)probeErrors.push(result.error);
@@ -1999,6 +2024,32 @@ function socialNetworkPlan(selected=0){
           if(mode==="video"&&result.candidate.videoOnly){
             try{return await muxSocialVideo(result.candidate,info,bar,progressText,progressMeta,quality)}
             catch(error){lastMuxError=String(error?.message||error).slice(0,200);continue;}
+          }
+          if(mode==="video"&&result.check.extension==="mp4"&&!result.candidate.videoOnly){
+            const exactHeight=Number(quality)||0,reportedSize=Number(result.check.bytes)||0;
+            const probedSize=result.check.rangeSupported?exactRangeTotal(result.check.contentRange):reportedSize;
+            if(canStageExactMp4(probedSize,exactHeight)&&probedSize===reportedSize){
+              if(exactTransfers>=2)continue;
+              exactTransfers++;
+              const filenameBase=safeFilename(info.outputName||info.title||"aryanzz-media").replace(/\.[a-z0-9]{2,5}$/i,"");
+              const downloadUrl=new URL(result.candidateUrl.href);
+              downloadUrl.searchParams.set("filename",filenameBase);
+              downloadUrl.searchParams.set("expected",String(reportedSize));
+              const filename=filenameBase+".mp4",container=bar.parentElement?.parentElement;
+              try{
+                await downloadStreamToBlob(downloadUrl.href,reportedSize,filename,"video/mp4",mode,bar,progressText,progressMeta,container,{
+                  maxBytes:reportedSize,requireSignature:true,verifyExpectedSize:true,exactHeight,expectedDuration:info.duration
+                });
+              }catch(error){
+                if(activeDownloadController?.signal.aborted||error?.name==="AbortError")throw error;
+                probeErrors.push(String(error?.message||error).slice(0,180));
+                resetDownloadRate(progressMeta);
+                if(bar)bar.style.width="0%";
+                progressText.textContent="Sumber gagal saat transfer · mencoba sumber setara…";
+                continue;
+              }
+              remember(url,filename,mode,quality);return filename;
+            }
           }
           selectedResult=result;break;
         }
@@ -2025,14 +2076,6 @@ function socialNetworkPlan(selected=0){
         // progressive MP4/native MP3 instead of assembling multi-megabyte Blobs in RAM.
         // Adaptive video-only sources still use the mux path to preserve their audio.
         if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly){
-          const exactHeight=Number(quality)||0;
-          const probedSize=check.rangeSupported?exactRangeTotal(check.contentRange):reportedSize;
-          if(canStageExactMp4(probedSize,exactHeight)&&probedSize===reportedSize){
-            await downloadStreamToBlob(downloadUrl.href,reportedSize,filename,"video/mp4",mode,bar,progressText,progressMeta,container,{
-              maxBytes:reportedSize,requireSignature:true,verifyExpectedSize:true,exactHeight,expectedDuration:info.duration
-            });
-            remember(url,filename,mode,quality);return filename;
-          }
           return nativeHandoff("Tanda awal MP4 terverifikasi. Chrome mengunduh stream langsung tanpa merakit Blob di memori.");
         }
         if(mode==="audio"&&requestedAudioFormat!=="mp3")

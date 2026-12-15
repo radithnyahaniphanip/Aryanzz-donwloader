@@ -9,13 +9,13 @@ assert.match(worker,/const raceProfiles=async\(requestedRange\)=>[\s\S]*await Pr
  "CDN referer profiles must race instead of waiting through sequential provider failures");
 assert.match(worker,/fastProbe\?5500:11000/,"Provider response timeout must be bounded and parallel");
 assert.match(worker,/body\?\.fast===true\?24000:60000/,"Self-hosted provider must not block the free fallback for 90-120 seconds");
-const exactSocialStart=downloader.indexOf('if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)');
+const exactSocialStart=downloader.indexOf('if(mode==="video"&&result.check.extension==="mp4"&&!result.candidate.videoOnly)');
 const exactSocialEnd=downloader.indexOf('if(mode==="audio"&&requestedAudioFormat!=="mp3")',exactSocialStart);
 assert.ok(exactSocialStart>=0&&exactSocialEnd>exactSocialStart);
 const exactSocial=downloader.slice(exactSocialStart,exactSocialEnd);
 assert.match(downloader,/probeUrl\.searchParams\.delete\("expected"\);\s*probeUrl\.searchParams\.set\("probe","1"\)/,
  "A cached URL size hint must not become probe evidence");
-assert.match(exactSocial,/const probedSize=check\.rangeSupported\?exactRangeTotal\(check\.contentRange\):reportedSize;/);
+assert.match(exactSocial,/const probedSize=result\.check\.rangeSupported\?exactRangeTotal\(result\.check\.contentRange\):reportedSize;/);
 assert.match(exactSocial,/canStageExactMp4\(probedSize,exactHeight\)&&probedSize===reportedSize/,
  "Stage only a bounded exact quality with a corroborated probe length");
 assert.match(exactSocial,/requireSignature:true,verifyExpectedSize:true,exactHeight/);
