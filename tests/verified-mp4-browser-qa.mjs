@@ -166,7 +166,11 @@ try{
     assert.equal(scenario.probes,3);assert.equal(scenario.started,0);assert.equal(downloads.length,0);
     console.log("PASS triple controlled HTTP 404 at link inspection: official preview only, no download");continue;
    }
-   await page.locator("#aryQuality").selectOption("1080",{timeout:10000});
+   const advanced=result.locator("details.ary-tiktok-download-options");
+   await advanced.locator("summary").waitFor({state:"visible",timeout:10000});
+   assert.equal(await advanced.evaluate(el=>el.open),false,"TikTok shows download actions before advanced quality controls");
+   await advanced.locator("summary").tap();
+   await result.locator("#aryQuality").selectOption("1080",{timeout:10000});
    if(name==="valid"){
     const offered=await result.locator("#aryQuality option").evaluateAll(options=>options.map(option=>[option.value,option.textContent]));
     assert.deepEqual(offered.map(([value])=>value),["720","1080"],"Only the two provider-reported resolutions appear");
