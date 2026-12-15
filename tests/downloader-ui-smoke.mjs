@@ -137,23 +137,35 @@ function inspectFixture() {
   const node = (textContent = "") => {
     const target = new EventTarget();
     target.textContent = textContent;
+    target.style = {};
+    target.attributes = {};
+    target.children = [];
+    target.setAttribute = (key,value) => { target.attributes[key]=value; };
+    target.append = (...children) => target.children.push(...children);
+    target.prepend = (...children) => target.children.unshift(...children);
+    target.replaceChildren = (...children) => {target.children=[...children];};
+    target.focus = () => {};
     target.click = () => target.dispatchEvent(new Event("click", { cancelable:true }));
     return target;
   };
   const button = node("Periksa ↗"), input = node(), status = node("ready"), result = node();
   const elements = { analyze:button, url:input, linkMediaKindHelp:status, downloadResult:result };
   input.value = "https://example.test/sample.mp4";
+  const controls=[];input.parentElement={before:child=>controls.push(child)};
   const calls = [];
   const sandbox = { document:{ readyState:"loading", getElementById:id=>elements[id] },
-    $:id=>elements[id], checkLink:(url, control)=>calls.push([url.href,control]),
-    normalizeMediaInput:raw=>new URL(raw), refreshBackendStatus(){}, setTimeout:()=>1, clearTimeout(){} };
+    $:id=>elements[id], checkLink:(url, control)=>{calls.push([url.href,control]);return Promise.resolve();},
+    make:(_tag,_cls,label)=>node(label), navigator:{}, Event,
+    activeDownloadController:null,activeDownloadFfmpeg:null,analysisRunId:0,stopYouTubeLiveMonitor(){},
+    platformEntryForUrl:()=>null,platformName:()=>"Direct Media URL",directMediaDescriptorForUrl:()=>({mode:"video"}),
+    normalizeMediaInput:raw=>{try{return new URL(raw)}catch{return null}}, refreshBackendStatus(){}, setTimeout:()=>1, clearTimeout(){} };
   const enter = composing => {
     const event = new Event("keydown", { cancelable:true });
     Object.assign(event, { key:"Enter", isComposing:composing });
     input.dispatchEvent(event);
   };
   vm.runInNewContext(earlyInspect[1], sandbox);
-  return { button,input,status,calls,enter,init:()=>vm.runInNewContext(initSource,sandbox) };
+  return { button,input,status,calls,enter,controls,init:()=>vm.runInNewContext(initSource,sandbox) };
 }
 for (const action of ["click","enter","ordinary","edited","composing"]) {
   const fixture = inspectFixture();
@@ -163,6 +175,10 @@ for (const action of ["click","enter","ordinary","edited","composing"]) {
   assert.equal(fixture.calls.length,0);
   if (action === "click" || action === "enter") assert.match(fixture.status.textContent,/Memuat/);
   fixture.init();
+  assert.equal(fixture.input.attributes["aria-label"],"Tautan media");
+  assert.equal(fixture.controls.length,1);
+  assert.equal(fixture.controls[0].children[0].textContent,"Hapus");
+  assert.match(fixture.controls[0].children[1].textContent,/File media terdeteksi/);
   assert.equal(fixture.status.textContent,"ready");
   assert.equal(fixture.calls.length, (action === "click" || action === "enter") ? 1 : 0,
     "startup replays a pending, unchanged request once and never auto-checks on ordinary load");
