@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {spawnSync} from "node:child_process";
 import {scraprBridgeOrigin,scraprBridgeConfigured,scraprMethodCandidates,scraprBridgeRequest,scraprBridgeStatus,scraprBridgeCatalog,scraprBridgeResolve} from "../src/scrapr-bridge.js";
 import {createApp} from "../integrations/scrapr-bridge/server.cjs";
 import {RATES as MP3_RATES} from "../integrations/scrapr-bridge/youtube-audio.cjs";
@@ -47,6 +48,10 @@ try{
  const health=await fetch(base+"/health");
  const healthData=await health.json();
  assert.equal(health.status,200);assert.equal(healthData.ok,true);assert.ok(healthData.methodCount>=2);
+ const stitchHealth=await fetch(base+"/ai/video/stitch/health");
+ const stitchHealthData=await stitchHealth.json();
+ assert.equal(stitchHealth.status,503,"video stitching must remain disabled when the internal bridge token is missing");
+ assert.equal(stitchHealthData.ready,false);
  const catalog=await fetch(base+"/catalog");
  assert.equal(catalog.status,200);assert.ok((await catalog.json()).methods.some(x=>x.method==="tiktok.snaptik"));
  const valid=await fetch(base+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({method:"tiktok.snaptik",input:"https://www.tiktok.com/@demo/video/1234567890123456789",format:"mp4"})});
@@ -54,6 +59,29 @@ try{
  const rejected=await fetch(base+"/resolve",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({method:"tiktok.snaptik",input:"http://127.0.0.1/private",format:"mp4"})});
  assert.equal(rejected.status,400,"Private/internal URLs must be rejected by the bridge.");
 }finally{await new Promise(resolve=>server.close(resolve));}
+
+const bridgeToken="bridge-test-token-12345678901234567890";
+const secureServer=createApp({library:mockLibrary,token:bridgeToken});
+await new Promise(resolve=>secureServer.listen(0,"127.0.0.1",resolve));
+const secureBase="http://127.0.0.1:"+secureServer.address().port;
+try{
+ const unauthorized=await fetch(secureBase+"/ai/video/stitch/health");
+ assert.equal(unauthorized.status,401,"the FFmpeg preflight endpoint must require the internal bridge token");
+ const health=await fetch(secureBase+"/ai/video/stitch/health",{headers:{authorization:"Bearer "+bridgeToken}});
+ const data=await health.json();
+ const runtimeReady=spawnSync("ffmpeg",["-version"],{stdio:"ignore"}).status===0&&
+  spawnSync("ffprobe",["-version"],{stdio:"ignore"}).status===0;
+ assert.equal(data.ready,runtimeReady);
+ assert.equal(health.status,runtimeReady?200:503);
+ if(runtimeReady){
+  assert.equal(data.features.aiVideoStitch,true);
+  assert.equal(data.features.ffmpeg,true);
+  assert.equal(data.features.ffprobe,true);
+  assert.equal(data.limits.maxDurationSeconds,120);
+  assert.equal(data.limits.maxQueuedJobs,2);
+  assert.equal(data.capacity.queueAvailable,true);
+ }
+}finally{await new Promise(resolve=>secureServer.close(resolve));}
 
 const originalFetch=globalThis.fetch;
 let calls=[],singleUrlResponse=false;

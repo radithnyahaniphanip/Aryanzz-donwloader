@@ -5,7 +5,7 @@
 (function(root){
  "use strict";
  const encoder=new TextEncoder();
- const xml=s=>String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+ const xml=s=>String(s??"").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
   .replace(/"/g,"&quot;").replace(/'/g,"&apos;");
  const safeName=s=>String(s||"aryanzz-file").normalize("NFKD").replace(/[^\w .-]+/g,"")
   .trim().replace(/[ .]+/g,"-").slice(0,70)||"aryanzz-file";
@@ -176,8 +176,11 @@
  }
 
  function pdf(answer){
-  const raw=String(answer||"").slice(0,50000).normalize("NFKD")
-   .replace(/[^\x20-\x7e\n\r\t]/g,"?");
+  const raw=String(answer||"").replace(/\r\n/g,"\n");
+  if(raw.length>50000)throw Error("PDF teks melebihi batas 50.000 karakter. Gunakan Word atau bagi dokumen.");
+  // The lightweight Helvetica PDF writer does not embed Unicode fonts.
+  // Never silently substitute Arabic, CJK, emoji or mathematical symbols.
+  if(/[^\x20-\x7e\n\r\t]/.test(raw))throw Error("PDF teks lokal belum mendukung karakter Unicode ini. Gunakan DOCX untuk mempertahankan teks asli, atau cetak melalui browser dengan font yang sesuai.");
   const wrapped=[];for(const line of raw.split(/\r?\n/)){
    const plain=line.replace(/\t/g,"    ").trim();
    if(!plain){wrapped.push("");continue;}

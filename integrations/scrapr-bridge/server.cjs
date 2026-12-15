@@ -5,6 +5,7 @@ const http=require("node:http");
 const {URL}=require("node:url");
 const {isIP}=require("node:net");
 const {timingSafeEqual}=require("node:crypto");
+const {spawnSync}=require("node:child_process");
 const {createYoutubeMp4Service}=require("./youtube-mp4.cjs");
 const {createCreativeFallbackService}=require("./creative-fallback.cjs");
 const {createYoutubeAudioService}=require("./youtube-audio.cjs");
@@ -122,6 +123,7 @@ function createApp({library,token="",now=Date.now}){
   const creative=createCreativeFallbackService();
   const youtubeAudio=createYoutubeAudioService({trustedProxy:!!token});
   const videoStitch=createVideoStitchService({trustedProxy:!!token});
+  let videoStitchRuntimeReady=null;
   const send=(res,code,data)=>{
     res.writeHead(code,{"content-type":"application/json; charset=utf-8",
       "cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"});
@@ -130,9 +132,31 @@ function createApp({library,token="",now=Date.now}){
   return http.createServer(async(req,res)=>{
     const path=new URL(req.url||"/","http://internal").pathname;
     if(path==="/health"&&req.method==="GET")
-      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.6.0",
-        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"cloudflare-one-time-proof"}});
+      return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.7.0",
+        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"disabled"}});
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
+    if(path==="/ai/video/stitch/health"&&req.method==="GET"){
+      if(!token)return send(res,503,{ok:false,ready:false,reason:"bridge-token-required"});
+      if(videoStitchRuntimeReady===null){
+        const ffmpeg=spawnSync("ffmpeg",["-version"],{stdio:"ignore"});
+        const ffprobe=spawnSync("ffprobe",["-version"],{stdio:"ignore"});
+        videoStitchRuntimeReady=ffmpeg.status===0&&ffprobe.status===0;
+      }
+      try{await videoStitch.ready;}catch{
+        return send(res,503,{ok:false,ready:false,reason:"video-storage-unavailable",
+          persistentStorageReady:false,capacity:videoStitch.capacity()});
+      }
+      const storage=await videoStitch.storageStatus();
+      const persistentRequired=process.env.ARYANZZ_REQUIRE_PERSISTENT_MEDIA_STORAGE==="true";
+      const storageReady=storage.available&&(!persistentRequired||storage.persistent);
+      const ready=videoStitchRuntimeReady&&storageReady;
+      return send(res,ready?200:503,{ok:ready,ready,capacity:videoStitch.capacity(),
+        persistentStorageReady:storage.persistent,
+        storageAvailable:storage.available,storageFreeBytes:storage.freeBytes,
+        storageClassARemaining:storage.classARemaining??null,storageClassBRemaining:storage.classBRemaining??null,
+        features:{aiVideoStitch:true,ffmpegStitchModule:true,ffmpeg:videoStitchRuntimeReady,ffprobe:videoStitchRuntimeReady},
+        limits:{maxDurationSeconds:120,maxSegments:8,maxSegmentSeconds:15,maxConcurrentJobs:1,maxQueuedJobs:2,retentionSeconds:storage.retentionSeconds}});
+    }
     if(path.startsWith("/creative/")){
       const result=await creative.handle(req,res,new URL(req.url,"http://internal"));
       if(result!==false)return;

@@ -10,7 +10,7 @@ assert.ok(start>=0&&end>start);
 const studio=html.slice(start,end).replace('aria-labelledby="aryAiTitle" hidden','aria-labelledby="aryAiTitle"');
 const styles=[...html.matchAll(/<link\s[^>]*\bhref="(\/[^?"<>]+\.css)(?:\?[^"]*)?"[^>]*>/g)].map(a=>a[1]);
 assert.ok(styles.indexOf("/ai-studio.css")>=0&&styles.indexOf("/ai-chat-modern.css")>styles.indexOf("/ai-studio.css"));
-const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-chat-intent.js","ai-tools-catalog.js","ai-plugin-hub.js","ai-composer-plus.js","shiro-animation.js","ai-studio.js"];
+const scripts=["ai-rich-text.js","ai-document-import.js","ai-file-workspace.js","ai-chat-intent.js","ai-tools-catalog.js","ai-plugin-hub.js","ai-composer-plus.js","shiro-animation.js","ai-sfx-engine.js","ai-vfx-engine.js","ai-studio.js"];
 const origin="https://shiro-ui.invalid";
 const browser=await chromium.launch({channel:"chrome"});
 const opened=[];
@@ -185,10 +185,24 @@ try{
    }
   }
   await page.waitForFunction(()=>!document.getElementById("aryAiSend").disabled);
-  assert.equal(recorded.length,starting+1);
-  assert.equal(recorded.at(-1).path,"/api/ai/"+kind);
+  assert.equal(recorded.length,starting+2);
+  assert.equal(recorded.at(-2).path,"/api/ai/creative/plan","creative preflight must happen after explicit price confirmation");
+  assert.equal(recorded.at(-1).path,"/api/ai/"+kind,"only the selected media endpoint executes after preflight");
   assert.equal(await draft.inputValue(),"");
  }
+ await draft.fill("Buatkan VFX hologram dan petir 1 detik");
+ assert.equal(await page.locator("#aryAiCost").textContent(),"0 Credits · VFX lokal");
+ const beforeVfx=recorded.length;
+ await send.tap();
+ const vfxPreview=page.locator('video[aria-label="Pratinjau klip efek visual"]');
+ await vfxPreview.waitFor({state:"visible",timeout:15000});
+ assert.match(await vfxPreview.getAttribute("src"),/^blob:/);
+ const vfxDownload=page.locator(".ary-ai-download-link").filter({hasText:/Unduh (WEBM|MP4)/}).last();
+ await vfxDownload.waitFor({state:"visible"});
+ assert.match(await vfxDownload.getAttribute("href"),/^blob:/);
+ assert.equal(recorded.length,beforeVfx+1);
+ assert.equal(recorded.at(-1).path,"/api/ai/creative/plan","local VFX may preflight but must not call a paid media endpoint");
+ assert.equal(await page.locator("#aryAiBalance").textContent(),"598");
  console.log("PASS single conversation: ordinary or quoted/negated requests remain chat, typed image/video/voice/music require price confirmation; denial preserves draft; no media POST before approval.");
 }finally{
  await browser.close();

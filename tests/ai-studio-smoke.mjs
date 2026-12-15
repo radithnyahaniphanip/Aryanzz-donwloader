@@ -7,13 +7,24 @@ import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PR
 import {buildVisualRequest,needsImageReference} from "../src/ai-image-intent.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
 const html=read("public/index.html"),client=read("public/ai-studio.js"),css=read("public/ai-studio.css"),api=read("src/index.js");
-const wrangler=read("wrangler.toml"),mig=read("migrations/0009_ai_studio.sql");
+const wrangler=read("wrangler.toml"),mig=read("migrations/0009_ai_studio.sql"),agentMigration=read("migrations/0018_shiro_agent_tasks.sql");
 assert.match(wrangler,/\[ai\]\s*binding\s*=\s*"AI"/);
 assert.ok(wrangler.includes('binding = "AUTH_DB"'));
 assert.ok(html.includes('id="aiStudio"')&&html.includes('data-panel="aiStudio"'));
 for(const id of ["aryAiPrompt","aryAiForm","aryAiMode","aryAiMessages","aryAiFileFormat","aryAiExport","aryAiPrint"])
  assert.ok(html.includes('id="'+id+'"'),id+" missing");
 assert.ok(html.includes("/ai-studio.js")&&html.includes("/ai-studio.css"));
+assert.ok(html.includes("/ai-sfx-engine.js")&&html.indexOf("/ai-sfx-engine.js")<html.indexOf("/ai-studio.js"),
+ "The local SFX engine must load before the Shiro composer.");
+assert.ok(client.includes("window.ARYANZZSfxEngine")&&client.includes("0 Credits · SFX lokal")&&
+ client.includes("SFX WAV berhasil dibuat di perangkat"),
+ "SFX requests must use the local zero-credit WAV generator and show a downloadable result.");
+assert.ok(html.includes("/ai-vfx-engine.js")&&html.indexOf("/ai-vfx-engine.js")<html.indexOf("/ai-studio.js"),
+ "The local VFX engine must load before the Shiro composer.");
+assert.ok(client.includes("window.ARYANZZVfxEngine")&&client.includes("0 Credits · VFX lokal")&&
+ client.includes("Klip VFX berhasil dirender di perangkat"),
+ "VFX requests must use the local zero-credit video renderer and show a downloadable result.");
+
 assert.ok(api.includes('handleAIStudio(request,env)'));
 assert.ok(client.includes('credentials:"same-origin"'));
 assert.ok(client.includes("textContent="),"Never render model HTML as raw markup");
@@ -26,9 +37,72 @@ assert.ok(extras.includes("balance>=?4"),"Credits are debited atomically without
 assert.ok(extras.includes("refund_"),"Failed AI requests must refund credits");
 assert.ok(extras.includes("gatewayId:\"default\""),"Internet search runs through Cloudflare AI Gateway");
 const aiServer=read("src/ai-studio.js");
+const aiClient=read("public/ai-studio.js");
+const stitchServer=read("src/ai-video-stitch.js");
+const creativeEngine=read("src/ai-creative-engine.js");
+assert.ok(aiServer.includes('import {creativeCapabilities,buildCreativePlan,verifyCreativeArtifact} from "./ai-creative-engine.js"'),
+ "AI Studio must use the shared Shiro Creative Engine.");
+assert.ok(aiServer.includes('import {handleAiVideoStitch} from "./ai-video-stitch.js"')&&
+ aiServer.includes('path==="/api/ai/video/stitch"')&&stitchServer.includes('clipDurations'),
+ "Long MP4 stitching must use the authenticated Worker proxy and validate segment metadata.");
+assert.ok(aiServer.includes('duration,ratio}')&&aiServer.includes('mediaDetails')&&stitchServer.includes('INSERT OR IGNORE INTO ai_messages'),
+ "Each saved AI video segment must retain its actual duration and aspect ratio for safe stitching.");
+assert.ok(aiClient.includes("duration>120")&&aiClient.includes("Credits ditagih")&&aiClient.includes("segmentDurations")&&aiClient.includes("prompt:text"),
+ "Long-video requests above 120 seconds must be rejected before any provider segment or Credits are used.");
+const stitchHealthIndex=aiClient.indexOf('api("video/stitch?health=1")');
+const firstPaidSegmentIndex=aiClient.indexOf('post("video",{prompt:videoContinuityPrompt');
+assert.ok(stitchHealthIndex>=0&&firstPaidSegmentIndex>stitchHealthIndex,
+ "The authenticated FFmpeg health preflight must finish before the first paid video segment is generated.");
+assert.ok(aiClient.includes('error.status!==429')&&aiClient.includes('next.status==="queued"')&&aiClient.includes('queuePosition'),
+ "Long-video generation must retry a full queue without regenerating paid clips and show the actual queue position.");
+assert.ok(aiClient.includes("error.status=res.status"),
+ "The API client must preserve HTTP 429 so the existing queue retry can run without regenerating paid clips.");
+assert.ok(aiServer.includes('path==="/api/ai/creative/plan"')&&aiServer.includes('path==="/api/ai/creative/capabilities"'),
+ "Creative planning and capability status must be exposed through authenticated AI routes.");
+assert.ok(aiServer.includes('verifyCreativeArtifact("image",render)')&&
+ aiServer.includes('verifyCreativeArtifact("audio",{url:audio.href,probeOk:probe.ok,contentType:probe.contentType})')&&
+ aiServer.includes('verifyCreativeArtifact("video",{url:video.href,probeOk:probe.ok,contentType:probe.contentType})'),
+ "Image/audio/video outputs must pass artifact verification before success responses.");
+assert.ok(creativeEngine.includes('AI_VIDEO_STITCH_UNAVAILABLE')&&creativeEngine.includes('browser-local-sfx')&&
+ creativeEngine.includes('browser-local-vfx')&&creativeEngine.includes('AI_3D_RENDERER_NOT_INTEGRATED'),
+ "The Creative Engine must expose implemented local SFX/VFX and honestly report remaining production dependencies.");
+assert.ok(client.includes('post("creative/plan"')&&client.includes('creativeGuidance')&&
+ client.includes('Rencana produksi saja — file media belum dibuat'),
+ "The composer must preflight creative work and label plan-only results.");
 assert.ok(aiServer.includes('path==="/api/ai/wallet"')&&aiServer.includes('path==="/api/ai/profile"'),
  "Account AI profile and wallet routes belong to the AI module");
 assert.ok(aiServer.includes("conversationContext(prior,"),"AI should use preceding turns with context budgets");
+assert.ok(aiServer.includes('runShiroReadOnlyAgent({'),"Real public research must execute through the registered Agent Core adapter.");
+assert.ok(agentMigration.includes("ai_agent_tasks")&&agentMigration.includes("ai_agent_steps"),
+ "Agent task history must have separate account-owned task and step records.");
+assert.ok(agentMigration.includes("FOREIGN KEY(user_id) REFERENCES auth_users(id) ON DELETE CASCADE")&&
+ agentMigration.includes("FOREIGN KEY(thread_id) REFERENCES ai_threads(id) ON DELETE CASCADE"),
+ "Agent history must be deleted with its account or conversation.");
+assert.ok(aiServer.includes('path==="/api/ai/agent/tasks"')&&aiServer.includes('path==="/api/ai/agent/task"'),
+ "Account-owned agent task list and detail endpoints must exist.");
+assert.ok(aiServer.includes("WHERE id=?1 AND user_id=?2 LIMIT 1"),
+ "Agent task detail must enforce account ownership in the database query.");
+assert.ok(aiServer.includes("JSON.stringify(taskEvents)"),
+ "Only the sanitized agent event trace, not page text or tool output, is stored in task history.");
+
+assert.ok(aiServer.includes("agent:agentSummary||undefined"),"Chat responses must expose only the safe Agent Core execution summary.");
+const agentAdapters=read("src/ai-agent-adapters.js");
+assert.ok(agentAdapters.includes('id:"web.research"')&&agentAdapters.includes('id:"data.inspect_csv"')&&
+ agentAdapters.includes('id:"github.inspect_public_repository"')&&agentAdapters.includes('risk:"read"'),
+ "Only server-owned read-only public research, CSV and public GitHub tools are connected in this phase.");
+assert.ok(client.includes('"data.inspect_csv"')&&client.includes('"github.inspect_public_repository"')&&client.includes("CSV dianalisis"),
+ "The chat UI must identify CSV and public repository work in the agent trace.");
+const githubReader=read("src/ai-github-reader.js");
+assert.ok(githubReader.includes('https://api.github.com')&&githubReader.includes('redirect:"error"')&&
+ githubReader.includes('GITHUB_NOT_PUBLIC'),
+ "GitHub inspection must be restricted to public repositories and safe API reads.");
+assert.ok(aiServer.includes("offlineRequested=explicitNoWeb(text)")&&aiServer.includes("const toolUse=!offlineRequested"),"Explicit offline requests disable direct URL reads and provider tools.");
+assert.ok(client.includes("addThreadAgentHistory(threadId,requestedView)")&&client.includes('api("agent/tasks?threadId="+encodeURIComponent(id))'),"Reopened threads must expose their own persisted agent task history.");
+assert.ok(aiServer.includes("githubReadFn:readPublicGitHubRepository"),
+ "The chat server must route GitHub links through the dedicated read-only adapter.");
+assert.ok(client.includes("addAgentStatus(response,data.agent)")&&client.includes('api("agent/task?id="+encodeURIComponent(agent.id))'),
+ "The chat UI must show the actual Agent Core work trace and retrieve its account-owned task record.");
+
 assert.ok(aiServer.includes('path==="/api/ai/settings"'),"Model preferences API must be account-owned");
 assert.ok(aiServer.includes('chooseModel(body,chatEntitlement,{chatAccess:true,autoEffort:"high"})')&&
  aiServer.includes("function chatEntitlementFor(membership)")&&

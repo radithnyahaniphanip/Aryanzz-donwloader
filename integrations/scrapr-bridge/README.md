@@ -22,10 +22,29 @@ Use a Node.js 20+ web service. The existing production deployment is the Railway
 
 No working Railway Node host = NO WORKING Scrapr extractor. The Worker reports a disconnected bridge instead of inventing results. The existing Railway service is already deployed; merging changes under `integrations/scrapr-bridge/` triggers its configured rebuild. Do not create a duplicate service.
 
+## Durable MP4 storage (S3-compatible)
+
+The video stitch service supports a private S3-compatible bucket for completed MP4 files and its job index. The recommended starter is Tigris Standard storage: its official pricing page lists 5 GB, 10,000 Class A and 100,000 Class B requests per month, with zero egress fees. Check the current provider allowance before public release; the service defaults to a 5 GB storage cap and blocks new paid jobs when less than one maximum-job reserve remains.
+
+Create a private bucket in Tigris (for example, `aryanzz-media`), create an access key with read/write access limited to that bucket, then set these Railway variables on the existing `scrapr-node` service:
+
+- `S3_ENDPOINT=https://t3.storage.dev`
+- `S3_REGION=auto`
+- `S3_BUCKET=<your-private-bucket-name>`
+- `S3_ACCESS_KEY_ID=<Tigris access key ID>`
+- `S3_SECRET_ACCESS_KEY=<Tigris secret access key>`
+- `S3_MAX_STORAGE_BYTES=5368709120`
+- `ARYANZZ_REQUIRE_PERSISTENT_MEDIA_STORAGE=true`
+
+Never commit the access key or secret to GitHub, Worker variables, HTML, or browser JavaScript. The bridge uploads completed MP4 files to `videos/<job-id>.mp4` and stores job state in `jobs/index.json`. It resumes queued/in-progress jobs after a Railway restart, serves downloads through the authenticated Worker proxy, and removes expired objects after seven days. Temporary source clips and FFmpeg work files remain on Railway's local temporary disk and are not retained.
+
+Until the private bucket and both credentials are configured, the production Worker preflight deliberately blocks paid long-video generation before any clip is created or Credits are used. A 500 MB Railway volume is not used as the public media store because it is too small for this workload.
+
 ## API
 
 Internal Node backend (all except /health require Authorization: Bearer <SCRAPR_BRIDGE_TOKEN>):
 - GET /health (public readiness only)
+- POST /ai/video/stitch with `{ "urls": [...], "duration": 30, "ratio": "16:9", "clipDurations": [15, 15] }`; authenticated Worker-only, 2–8 verified HTTPS clip URLs, 1–15 seconds per segment, 16–120 seconds total. Completed MP4 files and the job index are retained in the configured private S3-compatible bucket for up to 7 days; Railway local disk is used only for temporary FFmpeg work. The bridge blocks new paid jobs when object storage, temporary workspace or monthly S3 request headroom is low. Poll GET /ai/video/stitch/:jobId and retrieve GET /ai/video/stitch/:jobId/file. The bridge probes each clip, preserves its audio or inserts a silent track if missing, and exports H.264/AAC MP4 in the requested aspect ratio.
 - GET /catalog (authenticated method catalogue)
 - POST /resolve with {"method":"tiktok.snaptik","input":"https://www.tiktok.com/@example/video/1234567890123456789","format":"mp4"}
 - GET /youtube/mp4/qualities?id=<11-character-video-id>

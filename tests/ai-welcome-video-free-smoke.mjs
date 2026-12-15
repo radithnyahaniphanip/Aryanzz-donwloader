@@ -123,6 +123,7 @@ assert.ok(ui.includes("const styledPrompt=videoStylePrompt(text)")&&ui.includes(
 assert.ok(ui.includes("Mode video tanpa kredit belum tersedia")&&ui.includes("Generator video belum aktif")
  &&!ui.includes("offerCreativeFallback")&&!ui.includes('post("creative/jobs"'),
  "Shiro must not advertise the removed free creative renderer; free requests are rejected before billing.");
-assert.ok(server.includes('path.startsWith("/api/ai/creative/")')&&server.includes("AI_CREATIVE_FALLBACK_UNAVAILABLE"),
- "Removed media fallback endpoints must fail closed.");
+assert.ok(server.includes('path==="/api/ai/creative/plan"')&&server.includes('path==="/api/ai/creative/capabilities"')&&
+  !server.includes('path.startsWith("/api/ai/creative/')&&!server.includes('path==="/api/ai/creative/jobs"'),
+ "Only the bounded no-cost creative planner and capability metadata are exposed; retired renderer fallback endpoints remain unimplemented.");
 console.log("PASS welcome 1000 only once/new registered IDs; debit/refund; credit-only Shiro chat; membership-gated video 1–20s and 9:16");

@@ -1,0 +1,115 @@
+name: Shiro Universal Agent Core QA
+# Push validation also covers staged S3 request-budget and restart-recovery changes.
+on:
+  push:
+    branches: ['feature/shiro-universal-agent-foundation-20261213']
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/ai-agent-core.js'
+      - 'src/ai-creative-engine.js'
+      - 'src/ai-video-stitch.js'
+      - 'src/aryanzz-external-video.js'
+      - 'tests/ai-video-stitch-smoke.mjs'
+      - 'tests/ai-xai-video-smoke.mjs'
+      - 'integrations/scrapr-bridge/ai-video-stitch.cjs'
+      - 'integrations/scrapr-bridge/server.cjs'
+      - 'integrations/scrapr-bridge/media-object-store.cjs'
+      - 'integrations/scrapr-bridge/Dockerfile'
+      - 'integrations/scrapr-bridge/package.json'
+      - 'tests/scrapr-video-stitch-smoke.mjs'
+      - 'tests/scrapr-video-stitch-queue-smoke.mjs'
+      - 'tests/scrapr-video-stitch-persistence-smoke.mjs'
+      - 'tests/scrapr-video-stitch-object-store-smoke.mjs'
+      - 'tests/media-object-store-smoke.mjs'
+      - 'tests/ai-creative-engine-smoke.mjs'
+      - 'src/shiro-persistent-runner.js'
+      - 'src/shiro-job-workflows.js'
+      - 'src/shiro-public-jobs.js'
+      - 'src/ai-agent-adapters.js'
+      - 'src/ai-github-reader.js'
+      - 'src/ai-studio.js'
+      - 'public/ai-studio.js'
+      - 'public/index.html'
+      - 'public/shiro-python-console.js'
+      - 'tests/shiro-python-console-smoke.mjs'
+      - 'public/ai-auto-artifacts.js'
+      - 'tests/shiro-message-exports-smoke.mjs'
+      - 'public/ai-studio.css'
+      - 'migrations/0018_shiro_agent_tasks.sql'
+      - 'tests/ai-agent-core-smoke.mjs'
+      - 'tests/shiro-persistent-runner-smoke.mjs'
+      - 'tests/shiro-public-jobs-smoke.mjs'
+      - 'tests/ai-agent-chat-integration-smoke.mjs'
+      - 'tests/ai-github-reader-smoke.mjs'
+      - 'tests/ai-studio-smoke.mjs'
+      - 'docs/SHIRO-UNIVERSAL-AGENT-GITHUB-PLAN.md'
+      - 'docs/SHIRO-CLOUDFLARE-FAILOVER-MIGRATION.md'
+      - 'docs/aryanzz-ai-gateway.md'
+      - 'integrations/scrapr-bridge/README.md'
+      - '.github/workflows/shiro-universal-agent-core-qa.yml'
+permissions:
+  contents: read
+jobs:
+  shiro-agent-core:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate agent and chat integration syntax
+        run: |
+          node --check src/ai-agent-core.js
+          node --check src/ai-creative-engine.js
+          node --check src/ai-video-stitch.js
+          node --check src/aryanzz-external-video.js
+          node --check integrations/scrapr-bridge/ai-video-stitch.cjs
+          node --check integrations/scrapr-bridge/server.cjs
+          node --check integrations/scrapr-bridge/media-object-store.cjs
+          node --check tests/scrapr-video-stitch-queue-smoke.mjs
+          node --check tests/scrapr-video-stitch-persistence-smoke.mjs
+          node --check tests/scrapr-video-stitch-object-store-smoke.mjs
+          node --check tests/media-object-store-smoke.mjs
+          node --check src/shiro-persistent-runner.js
+          node --check src/shiro-job-workflows.js
+          node --check src/shiro-public-jobs.js
+          node --check src/ai-agent-adapters.js
+          node --check src/ai-github-reader.js
+          node --check src/ai-studio.js
+          node --check public/ai-studio.js
+      - name: Run Shiro Creative Engine routing and artifact tests
+        run: node tests/ai-creative-engine-smoke.mjs
+      - name: Test xAI video provider selection and 15-second segments
+        run: node tests/ai-xai-video-smoke.mjs
+      - name: Test account-scoped FFmpeg long-video stitching proxy
+        run: node tests/ai-video-stitch-smoke.mjs
+      - name: Test FFmpeg audio and aspect-ratio assembly plan
+        run: node tests/scrapr-video-stitch-smoke.mjs
+      - name: Test bounded FIFO FFmpeg queue and backpressure
+        run: node tests/scrapr-video-stitch-queue-smoke.mjs
+      - name: Test local persistent-storage recovery after process restart
+        run: node tests/scrapr-video-stitch-persistence-smoke.mjs
+      - name: Test S3-compatible media object storage adapter
+        run: node tests/media-object-store-smoke.mjs
+      - name: Test MP4 object-store recovery after Railway restarts
+        run: node tests/scrapr-video-stitch-object-store-smoke.mjs
+      - name: Run agent core security and execution tests
+        run: node tests/ai-agent-core-smoke.mjs
+      - name: Run chat research adapter integration tests
+        run: node tests/ai-agent-chat-integration-smoke.mjs
+      - name: Run public GitHub reader security tests
+        run: node tests/ai-github-reader-smoke.mjs
+      - name: Run existing AI Studio regression suite
+        run: node tests/ai-studio-smoke.mjs
+      - name: Run portable persistent agent runner tests
+        run: node tests/shiro-persistent-runner-smoke.mjs
+      - name: Test authenticated public task lifecycle
+        run: node tests/shiro-public-jobs-smoke.mjs
+      - name: Validate per-message document export
+        run: node tests/shiro-message-exports-smoke.mjs
+      - name: Test isolated local Python console controls
+        run: node tests/shiro-python-console-smoke.mjs

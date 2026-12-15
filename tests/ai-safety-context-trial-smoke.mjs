@@ -11,6 +11,14 @@ const latestFirst=[
 ];
 assert.deepEqual(conversationContext(latestFirst).map(m=>m.content),
  ["Berapa 2+3?","2+3=5.","Berapa ibu kota Jepang?"],"DB DESC messages must become chronological once, not twice");
+const manyShortTurns=Array.from({length:60},(_,i)=>({
+ role:i%2===0?"assistant":"user",content:"turn-"+i
+}));
+const expandedHistory=conversationContext(manyShortTurns,34000);
+assert.equal(expandedHistory.length,40,"Long conversations should retain up to 40 recent short turns within the same character budget.");
+assert.equal(expandedHistory[0].content,"turn-39","Retained turns must be chronological after selecting the latest 40.");
+assert.equal(expandedHistory.at(-1).content,"turn-0","The most recent prior turn must remain last.");
+
 assert.equal(classifyAiInput("Apa arti kata 'anjing' dalam bahasa Indonesia?"),null,"Quoted language-study request is benign");
 assert.equal(classifyAiInput("Tolong blokir https://pornhub.com/ untuk keamanan"),null,"Abuse report is benign");
 assert.equal(classifyAiInput("buat analisis ekonomi dan sejarah"),null);
@@ -64,7 +72,22 @@ for(const [i,days] of [[1,7],[2,370],[3,2190]]){
  assert.ok(fifth.disabledUntil>=step+days*86400000);
 }
 const server=file("src/ai-studio.js"),ui=file("public/ai-studio.js"),html=file("public/index.html");
-assert.equal(server.split("const denied=await enforceContent(").length-1,4,"Moderation before every media type");
+assert.equal(server.split("const denied=await enforceContent(").length-1,5,
+ "The bounded creative planner and all four media-generation routes must enforce moderation.");
+const mediaRoutePairs=[
+ ['if(path==="/api/ai/image"','if(path==="/api/ai/music"'],
+ ['if(path==="/api/ai/music"','if(path==="/api/ai/voice"'],
+ ['if(path==="/api/ai/voice"','if(path==="/api/ai/video"'],
+ ['if(path==="/api/ai/video"','return reply({ok:false,error:"Endpoint AI atau metode tidak didukung."},405);']
+];
+for(const [startMarker,endMarker] of mediaRoutePairs){
+ const start=server.indexOf(startMarker),end=server.indexOf(endMarker,start+startMarker.length);
+ assert.ok(start>=0&&end>start&&server.slice(start,end).includes("enforceContent("),
+  "Each image, music, voice and video generation route must moderate its prompt before provider execution.");
+}
+assert.ok(server.includes('if(path==="/api/ai/creative/plan"')&&
+ server.slice(server.indexOf('if(path==="/api/ai/creative/plan"'),server.indexOf('if(path==="/api/ai/customise-catalog"')).includes("enforceContent("),
+ "The creative planning endpoint must moderate its prompt.");
 assert.ok(server.includes("const moderationError=await enforceContent(text)"),"Chat messages moderated before model spend");
 assert.ok(server.includes("validateMediaThread(db,user,body)"),"Saved media thread ownership must be enforced");
 for(const kind of ["image","music","voice","video"])assert.ok(server.includes('savedMediaSafe(db,user,body,"'+kind+'"'),kind+" results must save account history");

@@ -124,7 +124,7 @@ function videoRequestedDuration(text){
  const seconds=t.match(/(?:^|\D)(\d{1,3})\s*(?:detik|seconds?|secs?)(?!\w)/i);
  return seconds?Number(seconds[1]):Number(videoDuration?.value||5);
 }
-const isLongVideoRequest=text=>videoRequestedDuration(text)>20;
+const isLongVideoRequest=text=>videoRequestedDuration(text)>15;
 const isVoiceIdea=text=>/^(?:tolong\s+|coba\s+|please\s+)?(?:aku\s+|saya\s+)?(?:mau\s+|pengen\s+|ingin\s+)?(?:buatkan|bikinin|bikin|buat|generate|tuliskan)\b/i.test(String(text||""))&&/\b(?:voice\s*over|narasi|mp3|audio|tentang|kisah|cerita)\b/i.test(String(text||""));
 const freeMediaIntent=text=>/\b(?:gratis|free|tanpa\s+(?:kredit|premium)|non.?premium)\b/i.test(String(text||""));
 const VIDEO_STYLE_GUIDES=Object.freeze({
@@ -194,6 +194,7 @@ async function api(path,options={}){
  if(!res.ok||data.ok===false){
   const error=new Error(data.error||"Layanan AI tidak tersedia.");
   error.code=data.code||"AI_REQUEST_FAILED";
+  error.status=res.status;
   error.category=data.category||"";
   error.diagnosticCode=typeof data.diagnosticCode==="string"?data.diagnosticCode:"";
   error.creditsRefunded=data.creditsRefunded===true;
@@ -447,6 +448,8 @@ function updateCost(){
  const enhanceLocal=vision&&window.ARYANZZPhotoEnhance?.intent?.(text)===true;
  const formulaPoster=!localMedia&&!photoAttachment&&window.ARYANZZFormulaPoster?.intent(text)===true;
  const automatic=!formulaPoster&&!localMedia&&!photoAttachment?window.ARYANZZChatMediaIntent?.detect(text):null;
+ if(automatic?.kind==="sfx"){$("aryAiCost").textContent="0 Credits · SFX lokal";$("aryAiSend").title="Buat SFX WAV di perangkat";return;}
+ if(automatic?.kind==="vfx"){$("aryAiCost").textContent="0 Credits · VFX lokal";$("aryAiSend").title="Buat klip efek visual di perangkat";return;}
  const documentIntent=window.ARYANZZAutoArtifacts?.intent?.(text);
  const {target:shiroAvatarIntent,upgrade:upgradeShiroAvatar}=!vision&&!file&&!localMedia?avatarAction(text):{};
  const videoReferenceIntent=localMedia?.kind==="video"&&isVideoReferenceRequest(text);
@@ -761,6 +764,31 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false,
    b.addEventListener("click",handler);actions.append(b);return b;
   };
   action("Salin",()=>void copyChatText(textToCopy));
+  if(role==="assistant"&&!media&&!literal){
+   const exportButton=action("Simpan file",()=>{
+    if(wrap.querySelector(".ary-ai-message-export")){wrap.querySelector(".ary-ai-message-export").remove();exportButton.setAttribute("aria-expanded","false");return;}
+    const panel=document.createElement("div");panel.className="ary-ai-message-export ary-ai-generated-file";
+    const select=document.createElement("select");select.setAttribute("aria-label","Format ekspor pesan");
+    for(const [value,label] of [["docx","Word (.docx)"],["pdf","PDF teks"],["xlsx","Excel (.xlsx)"],["pptx","PowerPoint (.pptx)"],["csv","CSV"],["md","Markdown"],["txt","Teks"]]){
+     const option=document.createElement("option");option.value=value;option.textContent=label;select.append(option);
+    }
+    const save=document.createElement("button");save.type="button";save.textContent="Unduh";
+    const status=document.createElement("small");status.setAttribute("role","status");
+    save.onclick=()=>{
+     try{
+      const kind=select.value,blob=window.ARYANZZAutoArtifacts?.create?.(content,kind);
+      if(!(blob instanceof Blob)||!blob.size)throw Error("File belum berhasil dibuat.");
+      const objectUrl=URL.createObjectURL(blob),link=document.createElement("a");
+      link.href=objectUrl;link.download="shiro-pesan-"+(messageId||Date.now())+"."+kind;
+      document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);
+      status.textContent="Berkas dibuat dari pesan ini. Periksa isinya.";
+     }catch(error){status.textContent=String(error?.message||error);}
+    };
+    panel.append(select,save,status);wrap.append(panel);exportButton.setAttribute("aria-expanded","true");select.focus();
+   });
+   exportButton.setAttribute("aria-expanded","false");
+  }
+
   if(role==="user")action("Edit & kirim ulang",()=>{
    prompt.value=content;prompt.focus();note("Teks disalin ke kolom ketik; pesan lama tetap tersimpan.");
   });
@@ -768,6 +796,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false,
   if(artifact){
    action("✎ Edit file",()=>window.ARYANZZFileWorkspace?.applyAnswer(content));
    if(artifact.ext==="html")action("▶ Preview",()=>previewCode(content));
+   if(artifact.ext==="py")action("Jalankan Python",()=>{try{if(!window.ShiroPythonConsole)throw Error("Modul Python belum dimuat.");window.ShiroPythonConsole.open(wrap,artifact.code);}catch(error){note(String(error?.message||error),true);}});
    action("↓ Kode",()=>downloadCode(content));
    action("⇢ Code to APK",()=>toCodeToApk(content));
   }
@@ -780,7 +809,7 @@ function addMessage(role,text,messageId="",ownerThreadId=threadId,animate=false,
  messages.append(wrap);if(!animate)followLiveEdge();
  return wrap;
 }
-function addVerifiedDataSummary(card,data){
+function addVerifiedDataSummary(card,data,csvExport){
  if(!data?.ok||!Array.isArray(data.columns))return;
  const details=document.createElement("details");details.className="ary-ai-generated-file";
  const summary=document.createElement("summary");
@@ -818,7 +847,80 @@ function addVerifiedDataSummary(card,data){
   select.addEventListener("change",draw);draw();
  }
 
+ if(typeof csvExport==="string"&&csvExport.length&&csvExport.length<=50000){
+  const download=document.createElement("button");download.type="button";download.className="ary-ai-agent-history";
+  download.textContent="Unduh hasil statistik (.csv)";
+  download.addEventListener("click",()=>{
+   const url=URL.createObjectURL(new Blob(["\uFEFF",csvExport],{type:"text/csv;charset=utf-8"}));
+   const link=document.createElement("a");link.href=url;link.download="shiro-statistik.csv";
+   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+  });
+  details.append(download);
+ }
  const note=document.createElement("small");note.textContent="Angka dihitung oleh kode dari CSV yang dikirim, bukan tebakan model. Kolom campuran dianggap teks.";details.append(note);
+ (card.querySelector(".ary-ai-bubble")||card).append(details);
+}
+function addAgentStatus(card,agent){
+ if(!agent||!Array.isArray(agent.steps)||!agent.steps.length)return;
+ const labels={
+  sources_and_page_read:"Sumber ditemukan dan halaman dibaca",
+  page_read:"Halaman publik dibaca",
+  page_read_failed:"Halaman publik gagal dibaca",
+  github_repository_read:"Repository GitHub publik berhasil diperiksa",
+  github_repository_unavailable:"Repository GitHub tidak dapat dibaca",
+  sources_found:"Sumber publik ditemukan",
+  page_read_search_unavailable:"Halaman terbaca; pencarian tidak tersedia",
+  unavailable:"Pencarian publik tidak tersedia",
+  no_sources:"Tidak ada sumber publik ditemukan",
+  csv_analyzed:"CSV dianalisis",
+  csv_and_research:"CSV dianalisis dan riset publik dijalankan",
+  csv_and_repository:"CSV dianalisis dan repository GitHub diperiksa",
+  csv_invalid:"Format CSV perlu diperiksa"
+ };
+ const details=document.createElement("details");details.className="ary-ai-agent-status";
+ const summary=document.createElement("summary");
+ const completed=Math.max(0,Number(agent.completedSteps)||0),total=Math.max(0,Number(agent.totalSteps)||agent.steps.length);
+ summary.textContent="Jejak kerja Shiro Agent · "+completed+"/"+total+" langkah · "+
+  (labels[agent.outcome]|| (agent.status==="completed"?"Selesai":"Belum selesai"));
+ const list=document.createElement("ol");
+ const toolLabels={"web.research":"Mencari sumber publik dan membaca halaman yang relevan","data.inspect_csv":"Menghitung statistik deskriptif dari lampiran CSV","github.inspect_public_repository":"Memeriksa metadata dan file repository GitHub publik"};
+ for(const step of agent.steps.slice(0,8)){
+  const item=document.createElement("li");
+  item.textContent=(toolLabels[step.tool]||"Menjalankan alat terdaftar")+
+   (step.status==="completed"?" · selesai":step.status==="failed"?" · gagal":" · belum dijalankan");
+  list.append(item);
+ }
+ details.append(summary,list);
+ if(typeof agent.id==="string"&&/^agent-[a-f0-9-]{36}$/i.test(agent.id)){
+  const inspect=document.createElement("button");inspect.type="button";
+  inspect.className="ary-ai-agent-history";inspect.textContent="Periksa catatan tugas tersimpan";
+  inspect.addEventListener("click",async()=>{
+   if(inspect.disabled)return;
+   inspect.disabled=true;inspect.textContent="Memuat catatan tugas…";
+   try{
+    const stored=await api("agent/task?id="+encodeURIComponent(agent.id));
+    const audit=document.createElement("div");audit.className="ary-ai-agent-audit";
+    const state=document.createElement("small");
+    state.textContent="Status tersimpan: "+String(stored.task?.status||"—")+
+     (stored.task?.outcome?" · "+String(stored.task.outcome):"");
+    audit.append(state);
+    const history=document.createElement("ol");
+    for(const step of Array.isArray(stored.steps)?stored.steps.slice(0,8):[]){
+     const item=document.createElement("li");
+     item.textContent=String(step.tool||"Alat")+
+      " · "+String(step.status||"—")+
+      " · risiko "+String(step.risk||"—");
+     history.append(item);
+    }
+    if(history.children.length)audit.append(history);
+    details.append(audit);inspect.remove();
+   }catch(error){
+    inspect.disabled=false;inspect.textContent="Coba periksa catatan lagi";
+    note("Catatan tugas tidak dapat dimuat: "+String(error?.message||error),true);
+   }
+  });
+  details.append(inspect);
+ }
  (card.querySelector(".ary-ai-bubble")||card).append(details);
 }
 function addResearchStatus(card,research){
@@ -1125,6 +1227,109 @@ async function deleteSelectedThreads(){
  finally{updateThreadSelection();}
 }
 
+// Task records predate message-level associations. Show them as thread-level
+// history instead of guessing which assistant message produced each task.
+function addPublicJobPanel(id,requestedView){
+ const panel=document.createElement("details");panel.className="ary-ai-agent-status";
+ const title=document.createElement("summary");title.textContent="Tugas repository berkelanjutan";
+ const desc=document.createElement("small");desc.textContent="Maksimal 3 tautan GitHub publik. Hasil cuplikan disimpan per akun. Jalankan langkah secara manual; belum ada scheduler otomatis.";
+ const input=document.createElement("textarea");input.rows=3;input.placeholder="https://github.com/pemilik/repository";input.setAttribute("aria-label","Tautan repository publik, satu per baris");input.style.width="100%";
+ const create=document.createElement("button");create.type="button";create.className="ary-ai-agent-history";create.textContent="Buat tugas";
+ const refresh=document.createElement("button");refresh.type="button";refresh.className="ary-ai-agent-history";refresh.textContent="Muat tugas tersimpan";
+ const body=document.createElement("div"),status=document.createElement("small");status.setAttribute("role","status");
+ panel.append(title,desc,input,create,refresh,status,body);
+ const current=()=>requestedView===viewVersion&&threadId===id&&panel.isConnected;
+ let working=false;
+ async function operation(action){
+  if(working||!current())return;
+  working=true;create.disabled=refresh.disabled=true;status.textContent="Memproses…";
+  try{
+   if(action)await post("agent/public-jobs",action);
+   const response=await api("agent/public-jobs?threadId="+encodeURIComponent(id));
+   if(!current())return;
+   body.replaceChildren();
+   for(const job of Array.isArray(response.jobs)?response.jobs:[]){
+    if(job.threadId!==id)continue;
+    const item=document.createElement("details");item.className="ary-ai-agent-status";
+    const heading=document.createElement("summary");heading.textContent=job.state+" · "+job.nextStep+"/"+job.targets.length+" langkah";item.append(heading);
+    const targets=document.createElement("p");targets.textContent=job.targets.join("\n");targets.style.whiteSpace="pre-wrap";targets.style.overflowWrap="anywhere";item.append(targets);
+    if(["queued","running"].includes(job.state)){
+     const next=document.createElement("button");next.type="button";next.textContent="Jalankan / lanjutkan";next.className="ary-ai-agent-history";next.onclick=()=>operation({action:"tick",id:job.id});
+     const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Batalkan";cancel.className="ary-ai-agent-history";cancel.onclick=()=>operation({action:"cancel",id:job.id});item.append(next,cancel);
+    }
+    if(job.lastError){const error=document.createElement("small");error.textContent="Status baca: "+job.lastError;item.append(error);}
+    if(job.results?.length){
+     const report=document.createElement("button");report.type="button";report.className="ary-ai-agent-history";report.textContent="Unduh laporan sumber (.json)";
+     report.onclick=()=>{const objectUrl=URL.createObjectURL(new Blob([JSON.stringify(job.results,null,2)],{type:"application/json"}));const link=document.createElement("a");link.href=objectUrl;link.download="shiro-laporan-repository.json";document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),30000);};item.append(report);
+     for(const result of job.results){const evidence=document.createElement("pre");evidence.textContent=result.url+"\n"+result.excerpt+(result.truncated?"\n[Cuplikan dibatasi]":"");evidence.style.whiteSpace="pre-wrap";evidence.style.overflowWrap="anywhere";item.append(evidence);}
+    }
+    body.append(item);
+   }
+   status.textContent=response.jobs?.length?"Tugas tersimpan.":"Belum ada tugas.";
+   if(action?.action==="create")input.value="";
+  }catch(error){if(current())status.textContent="Gagal: "+String(error.message||"Coba lagi");}
+  finally{working=false;create.disabled=refresh.disabled=false;}
+ }
+ refresh.onclick=()=>operation(null);
+ create.onclick=()=>operation({action:"create",threadId:id,urls:input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});
+ panel.addEventListener("toggle",()=>{if(panel.open&&!body.children.length&&!working)operation(null);});
+ messages.append(panel);
+}
+function addThreadAgentHistory(id,requestedView){
+ const panel=document.createElement("details");panel.className="ary-ai-agent-status ary-ai-thread-agent-history";
+ const summary=document.createElement("summary");summary.textContent="Riwayat pekerjaan Shiro Agent";
+ const body=document.createElement("div");body.className="ary-ai-agent-audit";
+ const load=document.createElement("button");load.type="button";load.className="ary-ai-agent-history";
+ load.textContent="Tampilkan catatan tugas";
+ body.append(load);panel.append(summary,body);
+ const current=()=>requestedView===viewVersion&&threadId===id&&panel.isConnected;
+ load.addEventListener("click",async()=>{
+  if(load.disabled||!current())return;
+  load.disabled=true;load.textContent="Memuat catatan…";
+  try{
+   const result=await api("agent/tasks?threadId="+encodeURIComponent(id));
+   if(!current())return;
+   const tasks=Array.isArray(result.tasks)?result.tasks.slice(0,50):[];
+   body.replaceChildren();
+   const label=document.createElement("small");
+   label.textContent=tasks.length?tasks.length+" tugas terakhir dalam percakapan ini.":"Belum ada tugas agent tersimpan.";
+   body.append(label);
+   for(const task of tasks){
+    if(task.threadId!==id||typeof task.id!=="string"||!/^agent-[a-f0-9-]{36}$/i.test(task.id))continue;
+    const item=document.createElement("details");item.className="ary-ai-agent-status";
+    const title=document.createElement("summary");
+    const date=new Date(Number(task.updatedAt));
+    const timestamp=Number.isFinite(date.getTime())?date.toLocaleString("id-ID"):"";
+    title.textContent=String(task.goal||"Tugas agent")+" · "+String(task.status||"—")+(timestamp?" · "+timestamp:"");
+    item.append(title);body.append(item);
+    const view=document.createElement("button");view.type="button";view.className="ary-ai-agent-history";
+    view.textContent="Lihat langkah";item.append(view);
+    view.addEventListener("click",async()=>{
+     if(view.disabled||!current())return;
+     view.disabled=true;view.textContent="Memuat langkah…";
+     try{
+      const stored=await api("agent/task?id="+encodeURIComponent(task.id));
+      if(!current()||!item.isConnected)return;
+      if(stored.task?.threadId!==id)throw Error("Catatan tugas tidak sesuai percakapan.");
+      const steps=Array.isArray(stored.steps)?stored.steps:[];
+      const host=document.createElement("div");
+      addAgentStatus(host,{id:null,status:stored.task.status,outcome:stored.task.outcome,
+       totalSteps:steps.length,completedSteps:steps.filter(step=>step.status==="completed").length,steps});
+      if(!steps.length)host.textContent="Tidak ada langkah tersimpan.";
+      item.append(host);view.remove();
+     }catch(error){
+      if(!current())return;
+      view.disabled=false;view.textContent="Gagal memuat · coba lagi";
+     }
+    });
+   }
+  }catch(error){
+   if(!current())return;
+   load.disabled=false;load.textContent="Gagal memuat · coba lagi";
+  }
+ });
+ messages.append(panel);
+}
 async function openThread(id){
  if(busy&&mode.value!=="chat")return;
  const requestedView=++viewVersion;openingThread=true;
@@ -1139,6 +1344,7 @@ async function openThread(id){
    if(msg.role==="assistant")lastAnswer=msg.content;
   }
   if(!data.messages?.length)showEmpty();
+  else {addThreadAgentHistory(threadId,requestedView);addPublicJobPanel(threadId,requestedView);}
    // Reopening a thread must not restore an old music/video player.
   toggleHistory(false);await listThreads();
   note(busy?"Riwayat terbuka. Jawaban sebelumnya masih diproses.":"Percakapan sebelumnya tersambung.");
@@ -1218,14 +1424,37 @@ function videoContinuityPrompt(text,index,total){
    "Introduce the scene naturally with smooth motion. ")+
   "Use realistic motion, no text, no transitions to unrelated scenes.";
 }
-async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio}){
- const duration=videoRequestedDuration(text),count=Math.ceil(duration/20),styledText=videoStylePrompt(text);
+async function generateLongVideo({text,requestedThread,requestedView,pending,progress,ratio,durationOverride}){
+ const duration=Number.isInteger(durationOverride)?durationOverride:videoRequestedDuration(text);
+ if(!Number.isInteger(duration)||duration<16||duration>120)
+  throw Error("Video gabungan otomatis mendukung durasi 16–120 detik. Permintaan di atas 120 detik dihentikan sebelum klip dibuat atau Credits ditagih.");
+ const count=Math.ceil(duration/15),styledText=videoStylePrompt(text);
+ if(count<2||count>8)throw Error("Jumlah segmen video di luar batas aman. Tidak ada klip baru yang dibuat.");
+ const segmentDurations=Array.from({length:count},(_,i)=>Math.min(15,duration-i*15));
+ if(segmentDurations.reduce((sum,value)=>sum+value,0)!==duration)
+  throw Error("Pembagian durasi video tidak valid. Tidak ada klip baru yang dibuat.");
+ progress?.stage(2,"Memeriksa dan membangunkan server FFmpeg sebelum menggunakan Credits…");
+ let stitchReady=false,lastHealthError=null;
+ for(let attempt=0;attempt<2&&!stitchReady;attempt++){
+  try{
+   const health=await api("video/stitch?health=1");
+   stitchReady=health.ready===true;
+   if(!stitchReady)throw Error("Server FFmpeg belum melaporkan kesiapan.");
+  }catch(error){
+   lastHealthError=error;
+   if(attempt===0){
+    progress?.stage(3,"Server sedang dibangunkan atau memeriksa FFmpeg…");
+    await new Promise(resolve=>window.setTimeout(resolve,2500));
+   }
+  }
+ }
+ if(!stitchReady)throw Error("Server FFmpeg belum siap. Tidak ada klip yang dibuat dan Credits belum digunakan. "+String(lastHealthError?.message||"Periksa koneksi server."));
  let targetThread=requestedThread;const clips=[];
  for(let i=0;i<count;i++){
-  const seconds=Math.min(20,duration-i*20);
+  const seconds=segmentDurations[i];
   progress?.stage(5+Math.round(i/count*55),"Membuat klip "+(i+1)+"/"+count+" · "+seconds+" detik");
   const part=await post("video",{prompt:videoContinuityPrompt(styledText,i,count),
-   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"cloudflare"});
+   threadId:targetThread,model:modelChoice.value,effort:videoEffortNow(),duration:seconds,aspectRatio:ratio,videoProvider:"auto"});
   if(!part.history?.saved||!part.history.message?.id)
    throw Error("Klip "+(i+1)+" berhasil diproses tetapi belum tersimpan di riwayat; penyatuan otomatis tidak aman. Simpan klip terpisah.");
   targetThread=part.history.threadId;
@@ -1234,19 +1463,40 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   progress?.stage(5+Math.round((i+1)/count*55),"Klip "+(i+1)+"/"+count+" selesai · seluruh klip siap: "+(i+1)+"/"+count);
  }
  progress?.stage(63,"Seluruh "+count+" klip selesai · menyiapkan satu MP4…");
- const joined=await post("video/stitch",{threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration});
- if(!joined.jobId)throw Error("Server penggabung belum mengembalikan ID pekerjaan.");
- progress?.stage(68,"Menyatukan klip otomatis di server FFmpeg…");
+ const stitchBody={threadId:targetThread,messageIds:clips.map(x=>x.messageId),ratio,duration,prompt:text};
+ let joined=null,lastSubmitError=null;
+ for(let attempt=0;attempt<80&&!joined;attempt++){
+  try{joined=await post("video/stitch",stitchBody);}
+  catch(error){
+   lastSubmitError=error;
+   if(error.status!==429||attempt===79)throw error;
+   progress?.stage(63,"Antrean FFmpeg penuh. Klip sudah tersimpan; menunggu slot server…");
+   await new Promise(resolve=>window.setTimeout(resolve,10000));
+  }
+ }
+ if(!joined?.jobId)throw Error(lastSubmitError?.message||"Server penggabung belum mengembalikan ID pekerjaan.");
+ progress?.stage(68,joined.status==="queued"?"Video masuk antrean FFmpeg…":"Menyatukan klip otomatis di server FFmpeg…");
  let ready=null;
- for(let attempt=0;attempt<340;attempt++){
+ for(let attempt=0;attempt<1000;attempt++){
   const next=await api("video/stitch?job="+encodeURIComponent(joined.jobId));
   if(next.status==="failed")throw Error(next.error||"Penggabungan video tidak berhasil.");
-  const actual=Math.min(99,70+Math.round(Math.min(100,Number(next.progress)||0)*.29));
-  progress?.stage(actual,next.stage||"Menggabungkan MP4…");
+  if(next.status==="queued"){
+   const position=Number(next.queuePosition)>0?" · posisi antrean "+next.queuePosition:"";
+   progress?.stage(68,(next.stage||"Menunggu giliran FFmpeg")+position);
+  }else{
+   const actual=Math.min(99,70+Math.round(Math.min(100,Number(next.progress)||0)*.29));
+   progress?.stage(actual,next.stage||"Menggabungkan MP4…");
+  }
   if(next.status==="ready"&&next.fileReady){ready=next;break;}
   await new Promise(resolve=>window.setTimeout(resolve,2200));
  }
  if(!ready)throw Error("Penggabungan video belum selesai. Periksa pekerjaan di server; MP4 belum siap.");
+ if(ready.historySaved===false){
+  for(let retry=0;retry<2&&ready.historySaved===false;retry++){
+   await new Promise(resolve=>window.setTimeout(resolve,500));
+   try{ready=await api("video/stitch?job="+encodeURIComponent(joined.jobId));}catch{}
+  }
+ }
  if(requestedView===viewVersion){
   threadId=targetThread;pending.setMessageId?.(clips[0].userMessageId,targetThread);
   const src="/api/ai/video/stitch?job="+encodeURIComponent(joined.jobId)+"&file=1&inline=1";
@@ -1256,7 +1506,7 @@ async function generateLongVideo({text,requestedThread,requestedView,pending,pro
   download.href="/api/ai/video/stitch?job="+encodeURIComponent(joined.jobId)+"&file=1";
   download.textContent="↓ Unduh MP4 gabungan ("+duration+" detik)";
   bubble?.append(download);
-  note("Video gabungan "+duration+" detik siap. Persentase 100% menandakan file MP4 selesai dirender. Unduh sebelum tautan kedaluwarsa.");
+  note(ready.historySaved===false?"Video gabungan "+duration+" detik siap, tetapi riwayat belum tersimpan. Unduh MP4 sekarang sebelum tautan kedaluwarsa.":"Video gabungan "+duration+" detik siap dan sudah ditambahkan ke riwayat. Unduh sebelum tautan kedaluwarsa.");
   await listThreads();
  }else note("Video gabungan siap. Hasil sementara ada di server, unduh sebelum kedaluwarsa.");
  return {ready:true,threadId:targetThread,jobId:joined.jobId};
@@ -1364,6 +1614,9 @@ async function send(explicit=false){
  const referenceEdit=upgradeShiroAvatar||!sceneDraft&&!enhancePhoto&&!file&&!localMedia&&window.ARYANZZChatMediaIntent?.referenceEdit?.(text,{attached:vision,previous:!!lastImage})===true;
  const image=referenceEdit||(!vision&&selectedMode==="image"),video=!referenceEdit&&!vision&&selectedMode==="video",voice=!referenceEdit&&!vision&&selectedMode==="voice",music=!referenceEdit&&!vision&&selectedMode==="music";
  const voiceScript=voice?(automatic?.voiceText||""):"";
+ const websiteCreation=/^(?:(?:(?:aku|saya|gue|gua|gw|kami|i)\s+(?:mau|ingin|pengen|butuh|want|need)(?:\s+to)?\s+)?(?:(?:tolong|coba|mohon|please|bisa|bisakah)\s+){0,3})(?:buatkan|buatin|buat|bikin(?:kan|in)?|hasilkan|ciptakan|generate|render|create|make|build|develop)\b[\s\S]{0,300}\b(?:website|web\s*app|landing\s*page|situs|aplikasi\s*web|dashboard\s*web)\b/i.test(text);
+ const creativePlanRequested=!!automatic||websiteCreation||!!outputFormat||image||video||voice||music;
+ let creativePlan=null;
  if(voice&&!voiceScript&&(!text||/^(?:bacakan|bacakan teks berikut)\s*[:：]?$/i.test(text))){note("Tulis naskah atau ide voice-over; ARYANZZ bisa membuat naskah sekaligus menghasilkan MP3.",true);return;}
  if((music||voice)&&freeMediaIntent(text)&&!attachment&&!file&&!localMedia){
   note(music?"Generator musik tanpa kredit belum tersedia. Gunakan penyedia musik AI aktif dan Credits.":"Voice-over MP3 tanpa kredit belum tersedia. Gunakan penyedia voice AI aktif dan Credits.",true);
@@ -1428,6 +1681,63 @@ async function send(explicit=false){
  progress?.start();
  prompt.value="";
  try{
+  if(creativePlanRequested){
+   try{creativePlan=await post("creative/plan",{prompt:text,duration:videoRequestedDuration(text)});}
+   catch(error){creativePlan=null;console.warn("[SHIRO_CREATIVE] preflight_unavailable",error.code||"NETWORK");}
+   if(creativePlan?.recognized&&["image","video","voice","music"].includes(creativePlan.intent)&&creativePlan.execution!=="ready"){
+    const messages={
+     AI_VIDEO_STITCH_UNAVAILABLE:"Durasi video ini membutuhkan penggabungan server-side yang belum tersedia. Tidak ada Credits yang dipotong.",
+     AI_VIDEO_DURATION_LIMIT_EXCEEDED:"Durasi video gabungan maksimal 120 detik pada jalur saat ini. Tidak ada klip yang dibuat atau Credits yang dipotong.",
+     AI_VIDEO_PROVIDER_MISSING:"Provider video belum siap. Tidak ada Credits yang dipotong.",
+     AI_IMAGE_PROVIDER_MISSING:"Provider gambar belum siap. Tidak ada Credits yang dipotong.",
+     AI_VOICE_PROVIDER_MISSING:"Provider voice belum siap. Tidak ada Credits yang dipotong.",
+     AI_MUSIC_PROVIDER_MISSING:"Provider musik belum siap. Tidak ada Credits yang dipotong."
+    };
+    const reason=creativePlan.blockers?.map(code=>messages[code]).filter(Boolean)[0]||creativePlan.note||"Jalur produksi belum siap.";
+    throw Object.assign(new Error(reason),{code:"AI_CREATIVE_ROUTE_BLOCKED"});
+   }
+   if(video&&videoRequestedDuration(text)>20&&!creativePlan)
+    throw Object.assign(new Error("Penggabungan MP4 server-side belum tersedia. Tidak ada Credits yang dipotong."),{code:"AI_CREATIVE_ROUTE_BLOCKED"});
+  }
+  if(automatic?.kind==="sfx"){
+   const engine=window.ARYANZZSfxEngine;
+   if(!engine?.generate)throw Error("Generator SFX lokal belum tersedia di browser ini.");
+   const generated=await engine.generate(text);
+   if(requestedView===viewVersion){
+    stopThinking();
+    const card=addMessage("assistant","SFX prosedural berhasil dibuat secara lokal. File WAV siap diputar dan diunduh.");
+    const bubble=card.querySelector(".ary-ai-bubble");
+    const player=document.createElement("audio");player.controls=true;player.preload="metadata";player.src=generated.url;
+    player.setAttribute("aria-label","Pratinjau sound effect");player.style.width="100%";
+    const download=document.createElement("a");download.href=generated.url;download.download=generated.filename;
+    download.className="ary-ai-download-link";download.textContent="↓ Unduh WAV";
+    const details=document.createElement("small");details.textContent="WAV · PCM 16-bit stereo · 44,1 kHz · "+generated.duration+" detik · "+Math.ceil(generated.sizeBytes/1024)+" KB · "+generated.labels.join(" + ");
+    bubble?.append(player,download,details);
+    window.addEventListener("pagehide",()=>engine.dispose(generated.url),{once:true});
+    note("SFX WAV berhasil dibuat di perangkat. Tidak memakai Credits; unduh sebelum menutup halaman.");
+   }
+   return;
+  }
+  if(automatic?.kind==="vfx"){
+   const engine=window.ARYANZZVfxEngine;
+   if(!engine?.generate)throw Error("Generator VFX lokal belum tersedia di browser ini.");
+   const generated=await engine.generate(text);
+   if(requestedView!==viewVersion){engine.dispose(generated.url);return;}
+   {
+    stopThinking();
+    const card=addMessage("assistant","Klip efek visual prosedural berhasil dirender secara lokal. File video siap diputar dan diunduh.");
+    const bubble=card.querySelector(".ary-ai-bubble");
+    const player=document.createElement("video");player.controls=true;player.playsInline=true;player.preload="metadata";player.src=generated.url;
+    player.setAttribute("aria-label","Pratinjau klip efek visual");player.style.width="100%";player.style.maxHeight="480px";
+    const download=document.createElement("a");download.href=generated.url;download.download=generated.filename;
+    download.className="ary-ai-download-link";download.textContent="↓ Unduh "+generated.format.toUpperCase();
+    const details=document.createElement("small");details.textContent=generated.format.toUpperCase()+" · tanpa audio · "+generated.width+" × "+generated.height+" px · "+generated.fps+" fps · "+generated.duration+" detik · "+Math.ceil(generated.sizeBytes/1024)+" KB · "+generated.label;
+    bubble?.append(player,download,details);
+    window.addEventListener("pagehide",()=>engine.dispose(generated.url),{once:true});
+    note("Klip VFX berhasil dirender di perangkat. Tidak memakai Credits; format mengikuti codec browser.");
+   }
+   return;
+  }
   if(localMedia&&nativeMediaMime(localMedia)){
    const mimeType=nativeMediaMime(localMedia),data=await post("vision",{media:{mimeType,data:await mediaBase64(localMedia.file)},message:text,threadId:requestedThread});
    window.ARYANZZLocalMedia.clear();
@@ -1452,9 +1762,14 @@ async function send(explicit=false){
      note("Referensi dianalisis · Shiro sedang merender konsep "+selectedStyle+" orisinal…");
      const renderPrompt=videoPromptFromReference(text,lastAnswer);
      const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b1\s*:\s*1\b/.test(text)?"1:1":/\b16\s*:\s*9\b/.test(text)?"16:9":videoRatio.value;
-     const rendered=await post("video",{prompt:renderPrompt,threadId:data.threadId,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,videoProvider:"cloudflare"});
-     showMediaOutput(rendered,"video",text,rendered.video,pending,requestedView);
-     updateCredits(rendered.credits);
+     const renderDuration=videoRequestedDuration(text);
+     if(renderDuration>15){
+      await generateLongVideo({text:renderPrompt,requestedThread:data.threadId,requestedView,pending,progress:null,ratio:aspectRatio,durationOverride:renderDuration});
+     }else{
+      const rendered=await post("video",{prompt:renderPrompt,threadId:data.threadId,model:modelChoice.value,effort:videoEffortNow(),duration:renderDuration,aspectRatio,videoProvider:"auto"});
+      showMediaOutput(rendered,"video",text,rendered.video,pending,requestedView);
+      updateCredits(rendered.credits);
+     }
     }else if(referenceIntent){
      note(videoEnabled&&!localVisualOnly?"Konsep video sudah siap. Saldo belum cukup untuk render MP4; isi Credits lalu kirim ulang.":"Shiro sudah menganalisis frame dan menyiapkan prompt video orisinal. Renderer MP4 internal belum aktif; belum ada file video yang dibuat.");
     }else{
@@ -1511,10 +1826,17 @@ async function send(explicit=false){
    const aspectRatio=/\b9\s*:\s*16\b/.test(text)?"9:16":/\b16\s*:\s*9\b/.test(text)?"16:9":/\b1\s*:\s*1\b/.test(text)?"1:1":videoRatio.value;
    const styledPrompt=videoStylePrompt(text);
    if(styledPrompt.length>1200){note("Deskripsi video maksimal 1.200 karakter termasuk arahan gaya visual.",true);return;}
-   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio});
+   const data=await post("video",{prompt:styledPrompt,threadId:requestedThread,model:modelChoice.value,effort:videoEffortNow(),duration:videoRequestedDuration(text),aspectRatio,videoProvider:"auto"});
    showMediaOutput(data,"video",text,data.video,pending,requestedView);updateCredits(data.credits);
   }else{
-   const modelText=outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text;
+   const planOnlyIntent=creativePlan?.route==="chat-production-plan"?creativePlan.intent:
+    ["sfx","vfx","3d"].includes(automatic?.kind)?automatic.kind:null;
+   const creativeGuidance=planOnlyIntent?
+    "\n\nCreative Engine Shiro: kemampuan ini saat ini menghasilkan rencana produksi, bukan file media. Susun output teknis yang dapat dipakai: "+(creativePlan?.steps||[]).map(step=>step.label).join("; ")+". Jelaskan secara eksplisit blocker berikut: "+(creativePlan?.blockers||["generator khusus belum terhubung"]).join(", ")+". Jangan mengklaim file audio, video, VFX atau render 3D sudah dibuat. Untuk SFX buat cue sheet bertimestamp dan layer suara; untuk VFX buat shot list, compositing dan effect stack; untuk 3D buat scene specification, material, lighting, camera dan rig.":
+    (creativePlan?.intent==="website"||websiteCreation)?
+    "\n\nCreative Engine Shiro: hasilkan source code website lengkap dan dapat ditinjau, pisahkan file dengan jelas, sertakan cara menjalankan dan preview. Jangan mengklaim website sudah di-host atau di-deploy.":
+    "";
+   const modelText=(outputFormat&&!formulaPoster?text+"\nHasilkan isi berkas "+outputFormat.toUpperCase()+" yang lengkap dan siap diekspor. Jangan memberikan tutorial atau mengklaim file sudah dibuat; sistem akan mengonversi isi jawaban ke berkas. Untuk spreadsheet gunakan tabel berisi data dan header yang nyata. Untuk PPTX, buat setiap slide sebagai heading Markdown ## Judul slide dan isi berupa poin ringkas; jangan gunakan tabel lebar.":formulaPoster?text+"\nSusun materi visual sesuai TOPIK yang diminta, dengan rumus, definisi simbol, contoh relevan dan langkah penyelesaian jika ada soal. Jangan mengganti topik dengan contoh lain. Jika belum ada angka, gunakan contoh yang jelas dilabeli sebagai contoh. Periksa hasil dan jangan mengaku telah membuat gambar; PNG akan disusun lokal dari jawaban ini.":text)+creativeGuidance;
    let liveCard=null,liveText="",liveDelivered=false,liveTimer=null,liveStage="";
    const drawLive=()=>{
     liveTimer=null;
@@ -1581,6 +1903,15 @@ async function send(explicit=false){
      response.querySelector(".ary-ai-bubble")?.append(edit);
     }
     if(data.partial){const warning=document.createElement("small");warning.className="ary-ai-stream-interrupted";warning.textContent="Jawaban belum lengkap; ekspor otomatis dinonaktifkan.";response.append(warning);}
+    if(creativePlan?.route==="chat-production-plan"||["sfx","vfx","3d"].includes(automatic?.kind)){
+     const planNote=document.createElement("small");planNote.className="ary-ai-stream-interrupted";
+     planNote.textContent="Rencana produksi saja — file media belum dibuat. "+(creativePlan?.blockers||["Generator khusus belum terhubung."]).join(", ");
+     response.querySelector(".ary-ai-bubble")?.append(planNote);
+    }else if(creativePlan?.intent==="website"){
+     const planNote=document.createElement("small");planNote.className="ary-ai-live-stage";
+     planNote.textContent="Source code dan preview dapat ditinjau; hosting/deployment belum dijalankan.";
+     response.querySelector(".ary-ai-bubble")?.append(planNote);
+    }
     if(outputFormat&&!data.partial){
      try{window.ARYANZZAutoArtifacts?.render?.(response,lastAnswer,outputFormat,text,true);}
      catch(error){note("Jawaban tersedia, tetapi file "+outputFormat.toUpperCase()+" belum bisa dibuat: "+String(error?.message||error),true);}
@@ -1605,7 +1936,7 @@ async function send(explicit=false){
      response.querySelector(".ary-ai-bubble")?.append(controls);
      if(imported)response.dataset.codeTransferred="true";
     }
-    addVerifiedDataSummary(response,data.dataAnalysis);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
+    addVerifiedDataSummary(response,data.dataAnalysis,data.dataAnalysisExport);addAgentStatus(response,data.agent);addResearchStatus(response,data.research);addSources(response,data.sources);addToolSuggestions(response,data.toolSuggestions);updateCredits(data.credits);
     if(!liveDelivered&&!localReply)revealReply(response);else followLiveEdge();
     if(!motionClaim){
      if(data.mediaAction)void window.ARYANZZMediaChat?.execute?.(response,data.mediaAction);
@@ -1613,7 +1944,7 @@ async function send(explicit=false){
     }
     // Keep the explicitly attached local file available for follow-up turns.
     // It stays in browser memory only and the user can remove it from the attachment chip.
-    note(data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
+    note((creativePlan?.route==="chat-production-plan"||["sfx","vfx","3d"].includes(automatic?.kind))?"Rencana produksi tersimpan. File media belum dibuat karena generator khusus belum terhubung.":creativePlan?.intent==="website"?"Kode website tersedia untuk ditinjau; belum di-host atau di-deploy.":data.mediaAction?"Perintah unduh "+data.mediaAction.format.toUpperCase()+" diproses · tanpa kredit AI chat.":
      data.mediaLookup?"Pencarian media berjalan · tanpa kredit AI chat.":
      data.partial?"Sebagian jawaban tersedia; minta 'lanjutkan' untuk detail berikutnya.":
      data.usingFallback?"Percakapan tersimpan. Mesin cadangan digunakan karena mesin utama tidak tersedia.":
