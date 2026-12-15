@@ -80,7 +80,7 @@ for(const cancelFirst of [true,false]){
 }
 const already=new AbortController();already.abort();
 assert.equal(timeoutFactory({timeout:()=>new AbortController().signal},AbortController,already)(50).aborted,true);
-assert.ok(source.includes("!serverPreparedTikTok&&info.code!=="+JSON.stringify("CREATOR_DOWNLOAD_DISABLED")));
+assert.match(source,/if\(tikTokVideoId[^\n]+!serverPreparedTikTok[^\n]+info\.code!=="CREATOR_DOWNLOAD_DISABLED"/);
 assert.ok(source.includes("const sourceFormats=Array.isArray(info.formats)?info.formats:[];"));
 assert.ok(source.includes("verifyTikTokDownloads(sourceFormats)"));
 assert.ok(source.includes("embedUrl:player.href,downloadProbeChecked}"));
@@ -90,10 +90,10 @@ const workerSource=readFileSync(new URL("../src/index.js",import.meta.url),"utf8
 const routeStart=workerSource.indexOf("async function proxyPlatformDownload(");
 const routeEnd=workerSource.indexOf("\nasync function platformStatus(",routeStart);
 assert.ok(routeStart>=0&&routeEnd>routeStart);
-const routeFactory=new Function("isPlatformLink","parseMediaUrl","platformBackendConfigured","platformBackendOrigin","json","fetch",workerSource.slice(routeStart,routeEnd)+";return proxyPlatformDownload;");
+const routeFactory=new Function("isPlatformLink","parseMediaUrl","platformBackendConfigured","platformBackendOrigin","platformBackendToken","json","fetch",workerSource.slice(routeStart,routeEnd)+";return proxyPlatformDownload;");
 const proxyCalls=[];
 let responseMode="valid";
-const proxy=routeFactory(()=>true,()=>{throw Error("platform link")},()=>true,()=>"https://backend.example",(data,status)=>Response.json(data,{status}),async (target,init)=>{
+const proxy=routeFactory(()=>true,()=>{throw Error("platform link")},()=>true,()=>"https://backend.example",env=>env.PLATFORM_API_TOKEN,(data,status)=>Response.json(data,{status}),async (target,init)=>{
   proxyCalls.push({target,init});
   if(responseMode==="html")return new Response("<html>bad upstream</html>",{headers:{"content-type":"text/html","content-length":"25"}});
   if(responseMode==="partial")return new Response(new Uint8Array([1,2]),{status:206,headers:{"content-type":"video/mp4","content-length":"2","content-range":"bytes 0-1/8"}});

@@ -34,7 +34,7 @@
     if(timeout&&parent&&typeof AbortSignal.any==="function")return AbortSignal.any([parent,timeout]);
     let timer;
     const cancel=()=>controller.abort(parent?.reason||new DOMException("Unduhan dibatalkan.","AbortError"));
-    const expire=()=>controller.abort(new DOMException("Waktu pemeriksaan atau transfer habis.","TimeoutError"));
+    const expire=()=>controller.abort(timeout?.reason ?? new DOMException("Waktu pemeriksaan atau transfer habis.","TimeoutError"));
     const cleanup=()=>{if(timer!==undefined)clearTimeout(timer);parent?.removeEventListener("abort",cancel);timeout?.removeEventListener("abort",expire);};
     controller.signal.addEventListener("abort",cleanup,{once:true});
     if(parent?.aborted){cancel();return controller.signal;}
@@ -485,6 +485,18 @@
     link.dataset.aryanzzAutoDownload="true";
     link.style.cssText="position:fixed;left:-10000px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1";
     (document.body||container||document.documentElement).append(link);
+    if(container){
+      container.querySelector("[data-aryanzz-retry-download]")?.remove();
+      const retry=document.createElement("a");
+      retry.href=href;
+      if(filename)retry.download=filename;
+      retry.rel="noopener";
+      retry.className="btn";
+      retry.dataset.aryanzzRetryDownload="true";
+      retry.textContent=label||"⬇ Simpan lewat Chrome";
+      retry.style.cssText="display:inline-flex;align-items:center;min-height:44px;margin-top:8px";
+      container.append(retry);
+    }
     link.click();
     setTimeout(()=>link.remove(),1500);
     return link;
@@ -1769,7 +1781,7 @@ function socialNetworkPlan(selected=0){
     progressText.textContent=videoResult?"Diserahkan ke Chrome":"Diserahkan ke Chrome · "+filename;
     const size=Number(options.size)||0;
     const sizeLabel=size?(options.exact===false?"Perkiraan ukuran: ±":"Ukuran file terdeteksi: ")+formatDownloadSize(size)+" · ":"Ukuran total belum diberikan provider · ";
-    progressMeta.textContent=videoResult?"Cek daftar Unduhan Chrome untuk memastikan file tersimpan.":sizeLabel+(options.reason||"Chrome menangani transfer langsung agar memori perangkat tetap aman.")+" ARYANZZ tidak dapat melihat progres atau memastikan file tersimpan. Cek daftar Unduhan Chrome.";
+    progressMeta.textContent=videoResult?"Cek Unduhan Chrome. Kalau belum muncul, ketuk tombol unduh di bawah.":sizeLabel+(options.reason||"Chrome menangani transfer langsung agar memori perangkat tetap aman.")+" ARYANZZ tidak dapat melihat progres atau memastikan file tersimpan. Cek daftar Unduhan Chrome.";
   }
   async function downloadSocialRanges(downloadUrl,size,filename,mime,mode,lanes,bar,progressText,progressMeta,container){
     const chunkSize=8*1024*1024,count=Math.ceil(size/chunkSize),parts=new Array(count),controllers=new Set();
