@@ -68,7 +68,7 @@ jobs:
           const base="http://127.0.0.1:39185";
           const auth={Authorization:"Bearer "+process.env.PLATFORM_API_TOKEN};
           // Use only explicitly authorized test media for the social platforms in scope.
-          const fixtures=[];
+          const fixtures=[{platform:"youtube",url:"https://www.youtube.com/watch?v=HomAZcKm3Jo",license:"CC BY 3.0 — Blender Foundation | durian.blender.org/sharing/",video:true,audio:true}];
           const inScope=new Set(["tiktok","youtube","instagram","facebook"]);
           if(process.env.ARYANZZ_AUTHORIZED_QA_SOURCES){
             const extra=JSON.parse(process.env.ARYANZZ_AUTHORIZED_QA_SOURCES);
