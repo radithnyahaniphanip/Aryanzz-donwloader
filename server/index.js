@@ -4,9 +4,10 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 import { spawn } from "node:child_process";
 import { randomUUID, timingSafeEqual } from "node:crypto";
-import { existsSync, mkdirSync, unlinkSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, unlinkSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { exactDownloadOptions, EXACT_VIDEO_HEIGHTS, MP3_TARGET_BITRATES } from "../src/media-download-options.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -59,7 +60,7 @@ function run(args, timeout = 180000) {
   });
 }
 function cleanTitle(s){return String(s||"aryanzz-media").replace(/[\\/:*?"<>|\r\n]+/g,"_").slice(0,100);}
-function qualityHeight(q){const n=Number(q);return [144,180,240,360,480,720,1080,1440,2160,4320].includes(n)?n:720;}
+
 
 function runBinary(command,args,timeout=45000){
   return new Promise((resolve,reject)=>{
@@ -160,7 +161,7 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download",url],90000);
     const info=JSON.parse(raw);
     const formats=Array.isArray(info.formats)?info.formats:[];
-    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
+    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.height)).filter(h=>EXACT_VIDEO_HEIGHTS.includes(h)))].sort((a,b)=>a-b);
     const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
     res.json({
       ok:true,
@@ -170,18 +171,26 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
       thumbnail:info.thumbnail||null,
       webpage_url:info.webpage_url||url,
       audioAvailable,
+      mp3TargetBitrates:audioAvailable?MP3_TARGET_BITRATES:[],
+      mp3TargetBitratesDescribeSource:false,
       formats:heights.map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
     });
   } catch(e){res.status(400).json({ok:false,error:e.message});}
 });
+async function verifyDownloadOutput(file,mode){
+  const raw=await runBinary("ffprobe",["-v","error","-select_streams",mode==="audio"?"a:0":"v:0",
+    "-show_entries","stream=codec_name,height,bit_rate:format=format_name","-of","json",file],30000);
+  const data=JSON.parse(raw.toString("utf8"));
+  return {stream:data.streams?.[0]||{},containers:String(data.format?.format_name||"").split(",")};
+}
 async function handleMediaDownload(req,res){
-  let output;
+  let output,converted;
   try {
     const url=validateUrl(req.body?.url||req.query?.url);
-    const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
-    const height=qualityHeight(req.body?.quality??req.query?.quality);
-    const requestedBitrate=Number(req.body?.bitrate??req.query?.bitrate);
-    const audioBitrate=[128,192,256,320].includes(requestedBitrate)?requestedBitrate:192;
+    const {mode,height,audioBitrate}=exactDownloadOptions({
+      mode:req.body?.mode??req.query?.mode,quality:req.body?.quality??req.query?.quality,
+      bitrate:req.body?.bitrate??req.query?.bitrate
+    });
     const id=randomUUID();
     output=path.join(TEMP,id+(mode==="audio"?".mp3":".mp4"));
     // Bounded fragment concurrency speeds up HLS/DASH while retries absorb transient provider resets.
@@ -194,13 +203,39 @@ async function handleMediaDownload(req,res){
     const size=statSync(output).size;
     if(size<=0)throw new Error("File hasil kosong.");
     if(size>MAX_FILE_BYTES)throw new Error("File melebihi batas 500 MB.");
+    let checked;
+    try{checked=await verifyDownloadOutput(output,mode);}
+    catch{throw new Error("Format file hasil tidak dapat diverifikasi. File tidak dikirim.");}
     if(mode==="video"){
-      const probeRaw=await runBinary("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","json",output],30000);
-      let dimensions;
-      try{dimensions=JSON.parse(probeRaw.toString("utf8")).streams?.[0]||null;}catch{dimensions=null;}
-      const actualHeight=Number(dimensions?.height)||0;
-      if(!actualHeight)throw new Error("Resolusi video hasil tidak dapat diverifikasi oleh FFprobe.");
-      if(Math.abs(actualHeight-height)>3)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
+      const actualHeight=Number(checked.stream.height)||0;
+      if(!checked.containers.includes("mp4")||!actualHeight)
+        throw new Error("Format atau resolusi MP4 hasil tidak dapat diverifikasi. File tidak dikirim.");
+      if(actualHeight!==height)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan pilihan "+height+"p. File tidak dikirim.");
+      res.setHeader("X-Aryanzz-Output-Height",String(actualHeight));
+    }else{
+      if(!checked.containers.includes("mp3")||checked.stream.codec_name!=="mp3")
+        throw new Error("File audio bukan MP3 yang valid. File tidak dikirim.");
+      let corrected=false;
+      if(Number(checked.stream.bit_rate)!==audioBitrate*1000){
+        // A provider may already return MP3, so the extractor can skip its requested encode.
+        // Re-use the validated local file once, never re-fetch its remote URL.
+        converted=output+".encoded.mp3";
+        const sampleRate=audioBitrate>160?["-ar","44100"]:[];
+        try{
+          await runBinary("ffmpeg",["-nostdin","-v","error","-i",output,"-map","0:a:0","-vn",
+            "-c:a","libmp3lame",...sampleRate,"-b:a",audioBitrate+"k",converted],60000);
+          checked=await verifyDownloadOutput(converted,"audio");
+        }catch{throw new Error("Bitrate MP3 yang dipilih belum dapat dihasilkan. Coba bitrate lain.");}
+        const encodedSize=statSync(converted).size;
+        if(!checked.containers.includes("mp3")||checked.stream.codec_name!=="mp3"
+            ||Number(checked.stream.bit_rate)!==audioBitrate*1000||!encodedSize||encodedSize>MAX_FILE_BYTES){
+          throw new Error("Bitrate MP3 tidak sesuai dengan pilihan. File tidak dikirim.");
+        }
+        renameSync(converted,output);
+        corrected=true;
+      }
+      res.setHeader("X-Aryanzz-Output-Bitrate",String(audioBitrate));
+      res.setHeader("X-Aryanzz-Audio-Encoding",corrected?"re-encoded-target":"verified-target");
     }
     const requestedTitle=String(req.body?.title||req.query?.title||"aryanzz-media").replace(/\.[a-z0-9]{2,8}$/i,"");
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
@@ -208,6 +243,7 @@ async function handleMediaDownload(req,res){
     res.download(output,filename,()=>{try{if(existsSync(output))unlinkSync(output);}catch{}});
   } catch(e){
     try{if(output&&existsSync(output))unlinkSync(output);}catch{}
+    try{if(converted&&existsSync(converted))unlinkSync(converted);}catch{}
     if(!res.headersSent)res.status(400).json({ok:false,error:e.message});
   }
 }
