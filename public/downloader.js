@@ -451,7 +451,11 @@
       signal: downloadTimeoutSignal(timeoutMs)
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Object.assign(new Error(data.error || "Server downloader tidak dapat memproses tautan."),{httpStatus:response.status,code:data.code||"",errorType:data.errorType||"",canonicalUrl:typeof data.canonicalUrl==="string"?data.canonicalUrl:""});
+    if (!response.ok) {
+      const maintenance=response.status===503&&(/maintenance/i.test(String(data.code||""))||/sedang dalam perbaikan/i.test(String(data.error||"")));
+      const message=maintenance?"Layanan unduhan sedang dalam perbaikan. Tautan kamu belum diperiksa.":response.status===429?"Layanan sedang membatasi permintaan. Coba lagi nanti.":data.error||"Server downloader tidak dapat memproses tautan.";
+      throw Object.assign(new Error(message),{httpStatus:response.status,code:data.code||"",errorType:data.errorType||"",canonicalUrl:typeof data.canonicalUrl==="string"?data.canonicalUrl:""});
+    }
     return data;
   }
   function safeFilename(value,fallback){
@@ -4025,7 +4029,7 @@ function socialNetworkPlan(selected=0){
       const health=await healthResponse.json().catch(()=>({}));
       if(!healthResponse.ok){
         node.dataset.state="warn";
-        node.textContent="Status Worker belum dapat dibaca. Unduhan file langsung tetap bisa dicoba.";
+        node.textContent=healthResponse.status===503?"Layanan sedang dalam perbaikan. Unduhan publik belum tersedia.":"Status layanan belum dapat diverifikasi.";
         return;
       }
       if(health.mode==="cloudflare-worker-zero-server-hybrid"&&health.youtubeDownloader){
@@ -4101,12 +4105,39 @@ function socialNetworkPlan(selected=0){
     const button = $("analyze");
     const input = $("url");
     if (button && input) {
+      input.placeholder="Tempel tautan video, foto, atau audio";
+      input.setAttribute("aria-label","Tautan media");
+      input.setAttribute("inputmode","url");
+      input.setAttribute("autocapitalize","off");
+      input.setAttribute("spellcheck","false");
+      const linkControls=make("div","ary-link-controls");
+      linkControls.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center";
+      const linkStatus=make("span","muted","Tempel satu tautan publik.");
+      linkStatus.setAttribute("role","status");
+      linkStatus.setAttribute("aria-live","polite");
+      linkStatus.style.cssText="flex:1 1 130px;font-size:.85em;overflow-wrap:anywhere";
+      const clear=make("button","tag ary-clear-link","Hapus");
+      clear.type="button";clear.style.minHeight="44px";
+      const syncLink=()=>{const u=normalizeMediaInput(input.value);
+        linkStatus.textContent=!input.value.trim()?"Tempel satu tautan publik.":!u?"Tautan belum valid.":platformEntryForUrl(u)||platformName(u)!=="Direct Media URL"?platformName(u)+" terdeteksi.":directMediaDescriptorForUrl(u)?"File media terdeteksi.":"Periksa dukungan tautan.";
+        clear.disabled=!input.value||button.disabled||!!activeDownloadController||!!activeDownloadFfmpeg;
+      };
+      clear.addEventListener("click",()=>{if(button.disabled||activeDownloadController||activeDownloadFfmpeg)return;analysisRunId++;stopYouTubeLiveMonitor();input.value="";const out=$("downloadResult");if(out){out.replaceChildren();out.hidden=true;}input.dispatchEvent(new Event("input",{bubbles:true}));input.focus();});
+      input.addEventListener("input",syncLink);
+      input.addEventListener("paste",event=>{
+        const raw=event.clipboardData?.getData("text");
+        if(!raw)return;
+        const link=normalizeMediaInput(raw);
+        if(!link)return;
+        event.preventDefault();input.value=link.href;input.dispatchEvent(new Event("input",{bubbles:true}));
+      });
+      linkControls.append(clear,linkStatus);input.parentElement.before(linkControls);syncLink();
       if(navigator.clipboard?.readText){
         const paste=make("button","tag ary-paste-link","Tempel");
         paste.type="button";
         paste.setAttribute("aria-label","Tempel tautan dari papan klip");
-        paste.style.marginBlockEnd="8px";
-        input.parentElement.before(paste);
+        paste.style.minHeight="44px";
+        linkControls.prepend(paste);
         paste.addEventListener("click",async ()=>{
           input.focus();
           const previous=input.value;
@@ -4120,10 +4151,12 @@ function socialNetworkPlan(selected=0){
           }catch{
             const hint=$("linkMediaKindHelp");
             if(hint)hint.textContent="Tekan lama kolom tautan lalu pilih Tempel.";
+            linkStatus.textContent="Izin clipboard tidak tersedia. Tekan lama kolom lalu pilih Tempel.";
           }
         });
       }
       const analyze = raw => {
+        if(button.disabled||activeDownloadController||activeDownloadFfmpeg)return;
         const url = normalizeMediaInput(raw.trim());
         if (!url) {
           const out = $("downloadResult");
@@ -4133,7 +4166,10 @@ function socialNetworkPlan(selected=0){
           }
           return;
         }
-        checkLink(url, button);
+        input.value=url.href;syncLink();
+        button.textContent="Periksa tautan";
+        clear.disabled=true;
+        void checkLink(url,button).finally(syncLink).catch(()=>{});
       };
       const pending = button.aryanzzTakePendingAnalysis?.();
       delete button.aryanzzTakePendingAnalysis;
