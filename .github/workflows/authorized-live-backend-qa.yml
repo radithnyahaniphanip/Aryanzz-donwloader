@@ -67,14 +67,14 @@ jobs:
           const {chromium}=await import(process.env.ARYANZZ_LIVE_PLAYWRIGHT);
           const base="http://127.0.0.1:39185";
           const auth={Authorization:"Bearer "+process.env.PLATFORM_API_TOKEN};
-          // The reuploaded Sintel trailer explicitly identifies the CC BY 3.0
-          // license; see https://durian.blender.org/sharing/ for attribution.
-          // No login, DRM bypass, cookies, proxies or synthetic extraction.
-          const fixtures=[{platform:"vimeo",url:"https://vimeo.com/11721242",license:"CC BY 3.0 — Blender Foundation | durian.blender.org",video:true,audio:true}];
+          // Use only explicitly authorized test media for the social platforms in scope.
+          const fixtures=[];
+          const inScope=new Set(["tiktok","youtube","instagram","facebook"]);
           if(process.env.ARYANZZ_AUTHORIZED_QA_SOURCES){
             const extra=JSON.parse(process.env.ARYANZZ_AUTHORIZED_QA_SOURCES);
             assert.ok(Array.isArray(extra)&&extra.length<=20);
             for(const f of extra){
+              if(!inScope.has(f?.platform))continue;
               assert.ok(f.platform&&f.url&&f.license&&(f.video||f.audio),"Explicit authorization and media modes required");
               const source=new URL(f.url);
               const platform=PLATFORM_CATALOG_BY_ID.get(f.platform);
@@ -83,7 +83,7 @@ jobs:
             }
           }
           // The catalogue's open-file test is a different job. A catalogue
-          // pass or a lone Vimeo URL must not mark social extraction as ready.
+          // pass must not mark social extraction as ready.
           const minimumCoverage=[
             ["tiktok","video"],["tiktok","audio"],
             ["youtube","video"],["youtube","audio"],
