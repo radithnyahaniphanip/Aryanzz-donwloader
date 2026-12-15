@@ -2448,6 +2448,12 @@ function socialNetworkPlan(selected=0){
     return checked.filter(Boolean);
   }
 
+  function canShowTikTokVideoBeforeGallery({isShort,canonicalVideoId,formats,signalsPhotos}){
+    if(!isShort||!canonicalVideoId||signalsPhotos)return false;
+    return Array.isArray(formats)&&formats.some(item=>
+      item?.mode==="video"&&item.verified===true&&item.mimeType==="video/mp4"&&!!item.downloadUrl);
+  }
+
   async function checkLink(url, button, options={}) {
     const fast=options.deep!==true;
     stopYouTubeLiveMonitor();
@@ -2741,8 +2747,11 @@ function socialNetworkPlan(selected=0){
       // Wait for both branches so a valid MP4 never hides the attached photo gallery.
       const providerSignalsPhotos=["mixed-video-photo","photo-carousel","photo"].includes(String(info?.contentKind||""))||
        (Array.isArray(info?.mediaKinds)&&info.mediaKinds.includes("photo"));
+      const quickTikTokVideo=canShowTikTokVideoBeforeGallery({
+        isShort:isTikTokShortLink,canonicalVideoId:tikTokVideoId,formats:info.formats,signalsPhotos:providerSignalsPhotos
+      });
       const imageNeedsWait=shouldTryImageExtraction&&(
-       !hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||isTikTokShortLink||
+       !hasVideoFormat||isThreadsPlatform||isTikTokPhotoPost||(isTikTokShortLink&&!quickTikTokVideo)||
        isYouTubePhotoPost||isPhotoRoute||isSocialImagePostRoute||providerSignalsPhotos
       );
       // Some canonical short URLs resolve to a mixed-media post only after
