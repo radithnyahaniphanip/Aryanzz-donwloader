@@ -120,3 +120,25 @@ try{
   }
 }finally{globalThis.fetch=sourceFetch;}
 console.log("PASS direct source rejects HTML and JSON instead of reporting a media download.");
+
+async function checkTransfer({body,status=200,range,declared,contentRange,expectedStatus=status,expectedBody,bodyFails=false}){
+  globalThis.fetch=async()=>new Response(body,{status,headers:{"content-type":"video/mp4",...(declared===undefined?{}:{"content-length":String(declared)}),...(contentRange?{"content-range":contentRange}:{})}});
+  try{
+    const response=await handler.fetch(new Request(origin+"/api/download?"+new URLSearchParams({url:mediaUrl}),{headers:range?{range}:{}}),{});
+    assert.equal(response.status,expectedStatus);
+    if(expectedStatus>=400)assert.equal(response.headers.has("content-disposition"),false);
+    if(bodyFails)await assert.rejects(response.arrayBuffer(),/Transfer file terpotong|Ukuran transfer/);
+    if(expectedBody!==undefined)assert.equal(await response.text(),expectedBody);
+  }finally{globalThis.fetch=sourceFetch;}
+}
+await checkTransfer({body:"abcdef",declared:6,expectedBody:"abcdef"});
+await checkTransfer({body:"abc",declared:6,bodyFails:true});
+await checkTransfer({body:"abcdef",declared:3,bodyFails:true});
+await checkTransfer({body:"def",status:206,range:"bytes=3-",declared:3,contentRange:"bytes 3-5/6",expectedBody:"def"});
+await checkTransfer({body:"def",status:206,range:"bytes=-3",declared:3,contentRange:"bytes 3-5/6",expectedBody:"def"});
+await checkTransfer({body:"def",status:206,declared:3,contentRange:"bytes 3-5/6",expectedStatus:502});
+await checkTransfer({body:"def",status:206,range:"bytes=2-",declared:3,contentRange:"bytes 3-5/6",expectedStatus:502});
+await checkTransfer({body:"def",status:206,range:"bytes=3-",declared:4,contentRange:"bytes 3-5/6",expectedStatus:502});
+await checkTransfer({body:"d",status:206,range:"bytes=3-",declared:3,contentRange:"bytes 3-5/6",bodyFails:true});
+await checkTransfer({body:"",declared:0,expectedStatus:502});
+console.log("PASS complete byte counts, exact resumed ranges, and failed short/excess transfers");

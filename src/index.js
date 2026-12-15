@@ -4002,20 +4002,65 @@ async function download(request){
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
   if(isDirectMediaDocument(upstream)){await upstream.body.cancel().catch(()=>{});return directMediaDocumentError();}
-  const size=Number(upstream.headers.get("content-length")||0);
-  const contentRange=String(upstream.headers.get("content-range")||"");
-  const totalMatch=contentRange.match(/\/(\d+)$/);
-  const totalSize=Number(totalMatch?.[1]||size);
-  if(totalSize>MAX_BYTES){await upstream.body.cancel();return json({error:"Ukuran file melebihi batas 100 MB."},413)}
+  const length=upstream.headers.get("content-length");
+  const encoded=upstream.headers.get("content-encoding");
+  const identity=!encoded||encoded.toLowerCase()==="identity";
+  const size=length!==null&&/^\d+$/.test(length)?Number(length):null;
+  const partial=upstream.status===206;
+  const contentRange=upstream.headers.get("content-range")||"";
+  const match=/^bytes (\d+)-(\d+)\/(\d+)$/i.exec(contentRange);
+  const requested=/^bytes=(\d*)-(\d*)$/i.exec(range||"");
+  const [start,end,total]=match?match.slice(1).map(Number):[NaN,NaN,NaN];
+  const partialSize=end-start+1;
+  if(partial&&(!identity||!requested||(!requested[1]&&!requested[2])||
+      ![start,end,total].every(Number.isSafeInteger)||end<start||end>=total||
+      (requested[1]?start!==Number(requested[1])||(requested[2]&&end>Number(requested[2])):end!==total-1||start!==Math.max(0,total-Number(requested[2])))||
+      (size!==null&&size!==partialSize))){
+    await upstream.body.cancel().catch(()=>{});
+    return json({ok:false,code:"DIRECT_MEDIA_INVALID_RANGE",error:"Bagian file dari sumber tidak sesuai. Unduh ulang dari awal."},502);
+  }
+  const expected=partial?partialSize:identity?size:null;
+  if((partial?total:expected)>MAX_BYTES){await upstream.body.cancel();return json({error:"Ukuran file melebihi batas 100 MB."},413);}
+  if(expected===0){
+    await upstream.body.cancel();
+    return json({ok:false,code:"DIRECT_MEDIA_EMPTY",error:"Sumber mengirim file kosong."},502);
+  }
   let received=0;
-  const limited=upstream.body.pipeThrough(new TransformStream({transform(chunk,controller){received+=chunk.byteLength;if(received>MAX_BYTES){controller.error(new Error("File melebihi batas 100 MB."));return}controller.enqueue(chunk)}}));
+  const reader=upstream.body.getReader();
+  let limited=new ReadableStream({
+    async pull(controller){
+      const {done,value}=await reader.read();
+      if(done){
+        reader.releaseLock();
+        if(received===0||expected!==null&&received!==expected)controller.error(new Error("Transfer file terpotong."));
+        else controller.close();
+        return;
+      }
+      received+=value.byteLength;
+      if(received>MAX_BYTES||expected!==null&&received>expected){
+        void reader.cancel().catch(()=>{});
+        controller.error(new Error("Ukuran transfer file tidak sesuai."));return;
+      }
+      controller.enqueue(value);
+    },
+    cancel(reason){return reader.cancel(reason);}
+  });
+  // Workers preserves Content-Length for FixedLengthStream; keep transfer resumable in Chrome.
+  if(expected!==null&&typeof FixedLengthStream==="function"){
+    const fixed=new FixedLengthStream(expected);
+    limited.pipeTo(fixed.writable).catch(()=>{});
+    limited=fixed.readable;
+  }
+
   const headers=new Headers({
     "content-type":upstream.headers.get("content-type")||"application/octet-stream",
     "content-disposition":'attachment; filename="'+fileName(parsed.url,parsed.ext)+'"',
     "cache-control":"no-store",
     "x-content-type-options":"nosniff"
   });
-  for(const name of ["content-length","content-range","accept-ranges","etag","last-modified"])if(upstream.headers.get(name))headers.set(name,upstream.headers.get(name));
+  if(expected!==null)headers.set("content-length",String(expected));
+  if(partial)headers.set("content-range",contentRange);
+  for(const name of ["accept-ranges","etag","last-modified"])if(upstream.headers.get(name))headers.set(name,upstream.headers.get(name));
   if(!headers.has("accept-ranges"))headers.set("accept-ranges","none");
   return new Response(limited,{status:upstream.status,headers});
 }
