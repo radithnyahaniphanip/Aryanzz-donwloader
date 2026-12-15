@@ -3962,12 +3962,22 @@ async function socialImageFile(request){
 }
 
 
+// Some share pages return HTTP 200 at a media-looking URL, but the body
+// is an HTML login/error page or a JSON error, never a downloadable file.
+function isDirectMediaDocument(response){
+  const type=(response.headers.get("content-type")||"").split(";",1)[0].trim().toLowerCase();
+  return type==="text/html"||type==="application/xhtml+xml"||type==="application/json"||type.endsWith("+json");
+}
+function directMediaDocumentError(){
+  return json({ok:false,code:"DIRECT_MEDIA_NOT_FILE",error:"Tautan tidak mengirim file media. Gunakan tautan unduhan langsung dari sumber."},422);
+}
 async function info(request){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   let parsed;try{parsed=parseMediaUrl(body?.url)}catch(e){return json({error:e.message},400)}
   try{
     const {response,parsed:final}=await getUpstream(parsed,"HEAD");
     if(!response.ok)return json({error:"Server sumber menjawab HTTP "+response.status+"."},502);
+    if(isDirectMediaDocument(response))return directMediaDocumentError();
     const contentRange=String(response.headers.get("content-range")||"");
     const totalMatch=contentRange.match(/\/(\d+)$/);
     const size=Number(totalMatch?.[1]||response.headers.get("content-length")||0);
@@ -3991,6 +4001,7 @@ async function download(request){
     return new Response(null,{status:416,headers});
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
+  if(isDirectMediaDocument(upstream)){await upstream.body.cancel().catch(()=>{});return directMediaDocumentError();}
   const size=Number(upstream.headers.get("content-length")||0);
   const contentRange=String(upstream.headers.get("content-range")||"");
   const totalMatch=contentRange.match(/\/(\d+)$/);

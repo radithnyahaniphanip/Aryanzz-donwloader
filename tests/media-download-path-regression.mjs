@@ -96,3 +96,27 @@ assert.ok(mp3.includes("let data,deepAttempted=false")&&
   "A fast MP3 metadata timeout or provider throttle must trigger exactly one full extraction fallback");
 
 console.log("ARYANZZ media path regression passed: direct links, playlist handoff, title search fallback, verified MP4 and honest MP3 availability.");
+
+
+const {default:handler}=await import("../src/index.js");
+const mediaUrl="https://files.example/authorized.mp4";
+const origin="https://aryanzz-fixture.example";
+const sourceFetch=globalThis.fetch;
+try{
+  for(const type of ["text/html; charset=utf-8","application/xhtml+xml","application/problem+json"]){
+    globalThis.fetch=async(input,init)=>{
+      assert.equal(String(input),mediaUrl);
+      return new Response(init.method==="HEAD"?null:"Not a media file",{headers:{"content-type":type}});
+    };
+    for(const request of [
+      new Request(origin+"/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:mediaUrl})}),
+      new Request(origin+"/api/download?"+new URLSearchParams({url:mediaUrl}))
+    ]){
+      const result=await handler.fetch(request,{});
+      assert.equal(result.status,422);
+      assert.equal(result.headers.has("content-disposition"),false);
+      assert.equal((await result.json()).code,"DIRECT_MEDIA_NOT_FILE");
+    }
+  }
+}finally{globalThis.fetch=sourceFetch;}
+console.log("PASS direct source rejects HTML and JSON instead of reporting a media download.");
