@@ -145,6 +145,7 @@ function inspectFixture() {
     target.prepend = (...children) => target.children.unshift(...children);
     target.replaceChildren = (...children) => {target.children=[...children];};
     target.focus = () => {};
+    target.querySelectorAll = () => [];
     target.click = () => target.dispatchEvent(new Event("click", { cancelable:true }));
     return target;
   };
@@ -165,7 +166,7 @@ function inspectFixture() {
     input.dispatchEvent(event);
   };
   vm.runInNewContext(earlyInspect[1], sandbox);
-  return { button,input,status,calls,enter,controls,init:()=>vm.runInNewContext(initSource,sandbox) };
+  return { button,input,status,result,calls,enter,controls,init:()=>vm.runInNewContext(initSource,sandbox) };
 }
 for (const action of ["click","enter","ordinary","edited","composing"]) {
   const fixture = inspectFixture();
@@ -187,6 +188,23 @@ for (const action of ["click","enter","ordinary","edited","composing"]) {
   assert.equal(fixture.calls.at(-1)[1],fixture.button);
   assert.equal(fixture.calls.length,(action === "click" || action === "enter") ? 2 : 1);
 }
+
+// Editing a URL must invalidate a pending analysis and remove old result controls.
+{
+  const fixture=inspectFixture();
+  fixture.init();
+  fixture.button.click();
+  fixture.button.disabled=true;
+  fixture.result.append("old download");
+  fixture.input.value="https://example.test/another.mp4";
+  fixture.input.dispatchEvent(new Event("input"));
+  assert.equal(fixture.result.hidden,true);
+  assert.equal(fixture.result.children.length,0);
+  assert.equal(fixture.button.disabled,false);
+  fixture.button.click();
+  assert.equal(fixture.calls.at(-1)[0],"https://example.test/another.mp4");
+}
+assert.ok(downloaderSource.includes("if(runId!==analysisRunId)return;\n      mediaKinds?.report"),"A stale failed analysis must not overwrite a newer result");
 
 assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row\{grid-template-columns:minmax\(0,1fr\) 44px auto!important\}/,
   "the permalink row must reserve a clear-button track before any URL is entered");
