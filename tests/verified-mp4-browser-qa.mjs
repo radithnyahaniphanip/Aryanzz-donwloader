@@ -11,6 +11,9 @@ const assets=resolve(dirname(fileURLToPath(import.meta.url)),"../public");
 const createClip=height=>execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","color=s="+(height===1080?"1920x1080":"1280x720")+":r=3",
  "-f","lavfi","-i","sine=frequency=440","-t","2","-c:v","libx264","-preset","ultrafast","-c:a","aac","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
 const correct=createClip(1080), wrong=createClip(720), sha=bytes=>createHash("sha256").update(bytes).digest("hex");
+// A legal ISO-BMFF free box makes a large but cheaply decoded QA file.
+const pad=Buffer.alloc(96*1024*1024);pad.writeUInt32BE(pad.length,0);pad.write("free",4,"ascii");
+const large=Buffer.concat([correct,pad]);
 const post="https://www.tiktok.com/@licensefixture/video/1234567890123456789", title="Authorized Transfer Fixture";
 const playlistUrl="https://www.youtube.com/playlist?list=PLAryanzzQaFixture01";
 const playlistItems=[["fixture0001","Playlist fixture 1080p",1080],["fixture0002","Playlist fixture 720p",720]].map(([id,title,height])=>({id,title,height,platform:"youtube",url:"https://www.youtube.com/watch?v="+id,canInspectMp4:true}));
@@ -74,13 +77,19 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-404","playlist"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-404","playlist","cancel","large-native"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
-  scenario={name,clip:name==="wrong-dimensions"?wrong:correct,gate,started:0,probes:0};
+  scenario={name,clip:name==="wrong-dimensions"?wrong:name==="large-native"?large:correct,gate,started:0,probes:0};
   const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:"block"});
   try{
    await ctx.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
+   if(name==="large-native")await ctx.addInitScript(()=>{
+    Object.defineProperty(navigator,"deviceMemory",{configurable:true,get:()=>2});
+    window.aryQaBlobCalls=0;
+    const create=URL.createObjectURL.bind(URL);
+    URL.createObjectURL=object=>{if(object instanceof Blob)window.aryQaBlobCalls++;return create(object);};
+   });
    const page=await ctx.newPage(), downloads=[];
    const seen=[];
    page.on("download",d=>downloads.push(d));
@@ -163,6 +172,22 @@ try{
     assert.deepEqual(offered.map(([value])=>value),["720","1080"],"Only the two provider-reported resolutions appear");
     assert.ok(offered.every(([,label])=>label.includes("uji file saat unduh")),"Neither reported height implies a verified attachment");
    }
+   if(name==="large-native"){
+    const before=await page.evaluate(()=>window.aryQaBlobCalls);
+    const pending=page.waitForEvent("download",{timeout:30000});
+    await start.tap();release();
+    const file=await pending;
+    assert.equal(await file.failure(),null);
+    const path=await file.path();
+    assert.equal(statSync(path).size,large.length);
+    assert.equal(sha(readFileSync(path)),sha(large));
+    assert.equal(await page.evaluate(()=>window.aryQaBlobCalls),before,"Large native save must not assemble an in-page Blob");
+    assert.equal(await page.evaluate(()=>navigator.deviceMemory),2);
+    assert.equal(scenario.started,1,"One native file request, no page-side transfer first");
+    execFileSync("ffmpeg",["-v","error","-xerror","-i",path,"-f","null","-"]);
+    console.log("PASS 96 MiB+ MP4 in simulated 2 GB Android Chromium, Chrome native save, exact hash, full decode and no page Blob.");
+    continue;
+   }
    if(name==="native"){
     await result.locator("#aryOutputName").fill(longFilename);
     const pending=page.waitForEvent("download",{timeout:15000});
@@ -198,6 +223,15 @@ try{
    assert.ok(visiblePercent>0&&visiblePercent<=50,"Real browser progress stays within sent bytes: "+liveProgress);
    assert.equal(scenario.started,1,"Only one live fixture byte request during preparation");
    assert.equal(downloads.length,0,"No Chrome download before complete transfer and exact validation");
+   if(name==="cancel"){
+    await result.getByRole("button",{name:"Batalkan",exact:true}).tap();
+    await result.getByText("Unduhan dibatalkan.",{exact:true}).waitFor({timeout:12000});
+    assert.equal(downloads.length,0);
+    assert.equal(await result.getByRole("button",{name:"Coba lagi",exact:true}).isEnabled(),true);
+    release();
+    console.log("PASS cancellation mid-transfer never starts a Chrome save, and retry is available.");
+    continue;
+   }
    const pending=name==="valid"?page.waitForEvent("download",{timeout:15000}):null;
    release();
    if(pending){
