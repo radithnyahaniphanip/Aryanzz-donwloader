@@ -146,12 +146,12 @@ try{
    await start.tap();
    const progress=result.locator(".download-progress-meta");
    try{
-    await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:10000});
+    await page.waitForFunction(()=>/Transfer tahap ini:.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:10000});
    }catch(error){
     throw new Error("No visible byte progress: "+JSON.stringify({seen,started:scenario.started,ui:await result.innerText()}),{cause:error});
    }
    const liveProgress=await progress.textContent();
-   const visiblePercent=Number(liveProgress.match(/Total (\d+)%/)?.[1]);
+   const visiblePercent=Number((await result.locator(".download-progress-text").textContent()).match(/(\d+)% tahap ini/)?.[1]);
    // Chromium can split the first server half into much smaller reads.
    assert.ok(visiblePercent>0&&visiblePercent<=50,"Real browser progress stays within sent bytes: "+liveProgress);
    assert.equal(scenario.started,1,"Only one live fixture byte request during preparation");
