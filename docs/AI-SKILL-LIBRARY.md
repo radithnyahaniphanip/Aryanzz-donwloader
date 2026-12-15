@@ -1,6 +1,6 @@
 # Shiroo ARYANZZ — GitHub Skill Library
 
-This library exposes seven opt-in skill guides to the account-scoped Shiroo ARYANZZ assistant. The runtime stores concise, locally authored operating guidance and upstream references; it does not execute code from GitHub skill repositories or grant new tool permissions.
+This library exposes seven verified upstream opt-in skill guides and five locally authored engine planning guides to the account-scoped Shiroo ARYANZZ assistant. The runtime stores concise, locally authored operating guidance and upstream references; it does not execute code from GitHub skill repositories or grant new tool permissions.
 
 ## Imported skills
 
@@ -13,6 +13,20 @@ This library exposes seven opt-in skill guides to the account-scoped Shiroo ARYA
 | HyperFrames Video | https://github.com/Unclecheng-li/AI_Animation/blob/3d17ba3eb0b0ea631b593bc646b01b83c8d861e4/skills/hyperframes/SKILL.md | Guide deterministic, seekable HTML/CSS/GSAP compositions, validation, rendering, and MP4 QA. The upstream HyperFrames engine/CLI is not vendored or installed. |
 | Animate · Motion Design | https://github.com/Krishna-Modi12/frontend-design-pro/blob/8ff612f36fe5166c87d40bbe7790ca34e8d319f5/catalog/animations/SKILL.md | Guide motion intent, timing, easing, framework choice, interruptibility, performance, and reduced-motion accessibility. |
 | Lemo-Opuscar Code Film Director | https://github.com/Unclecheng-li/AI_Animation/blob/3d17ba3eb0b0ea631b593bc646b01b83c8d861e4/skills/lemo-opuscar/SKILL.md | Guide style selection, story/shot planning, deterministic Canvas/WebGL frame rendering, audio sync, and final MP4 QA. The upstream engine, full style library, and runtime dependencies are not bundled. |
+
+## New engine planning guides (upstream verification pending)
+
+These five locally authored guides are visible in Skills, but are not verified GitHub imports or executable connectors. No upstream source or commit is claimed until the exact repository, license and skill file are verified.
+
+| Guide | Exact command prefix | Scope |
+|---|---|---|
+| Higgsfield | `/skill higgsfield:` | Cinematic camera, storyboard, video brief |
+| Ollama | `/skill ollama:` | Model selection, local inference architecture, secure backend |
+| OmniVoice | `/skill omnivoice:` | Speech brief and consent-aware reference audio; exact upstream project pending |
+| ACE-Step | `/skill ace_step:` | Original music, lyrics, arrangement, audio QA |
+| Wan 2.2 | `/skill wan_2_2:` | Text/image-to-video brief, model and GPU checks |
+
+Enable each guide before use and append a specific task. These guides follow the same explicit invocation and guarded-output restrictions as imported guides. They do not alter membership, credits, or provider selection. A future integration must verify official sources, licenses, runtime dependencies and authentication; model workloads may need a separate GPU backend and asynchronous job lifecycle, not direct execution in the Cloudflare Worker.
 
 ## Safety and capability boundaries
 
