@@ -174,9 +174,11 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     const fast=req.body?.fast===true;
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download","--socket-timeout",fast?"4":"8","--retries",fast?"0":"1","--extractor-retries",fast?"0":"1",url],fast?6000:18000,controller.signal);
     const info=JSON.parse(raw);
+    if(info._type==="playlist"||info._type==="multi_video"||Array.isArray(info.entries))return res.status(422).json({ok:false,code:"MEDIA_COLLECTION",error:"Tautan ini berisi beberapa media. Pilih satu item di Cari Playlist atau tempel tautan file yang spesifik."});
     const formats=Array.isArray(info.formats)?info.formats:[];
     const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.width)>0?Math.min(Number(f.width),Number(f.height)):Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
     const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
+    if(!heights.length&&!audioAvailable)return res.status(422).json({ok:false,code:"MEDIA_FORMAT_UNAVAILABLE",error:"Sumber ini tidak menyediakan MP4 atau audio yang dapat diunduh."});
     res.json({
       ok:true,
       title:info.title||"Media",

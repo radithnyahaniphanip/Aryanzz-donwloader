@@ -70,6 +70,11 @@ if(args[0]!=="--no-js-runtimes"||args[1]!=="--js-runtimes"||args[2]!=="node"){
   process.exit(2);
 }
 if(args.includes("--dump-single-json")){
+  if(args.some(arg=>arg.includes("collection-regression")||arg.includes("empty-formats-regression"))){
+    const info=args.some(arg=>arg.includes("collection-regression"))?{_type:"playlist",entries:[{title:"Clip"}]}:{title:"No supported formats",formats:[]};
+    process.stdout.write(JSON.stringify(info),()=>process.exit(0));
+    return;
+  }
   process.stdout.write(JSON.stringify({
     title:"ARYANZZ Test Clip",extractor_key:"Test",duration:2,
     formats:[
@@ -132,6 +137,14 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   assert.equal(info.ok,true);
   assert.equal(info.audioAvailable,true);
   assert.deepEqual(info.formats.map(item=>item.height),[144,180,240,360,480,720,1080,1440,2160,4320]);
+
+  for(const [name,code] of [["collection-regression","MEDIA_COLLECTION"],["empty-formats-regression","MEDIA_FORMAT_UNAVAILABLE"]]){
+    const response=await fetch(base+"/api/info",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({url:"https://archive.org/details/"+name})});
+    assert.equal(response.status,422);
+    const result=await response.json();
+    assert.equal(result.ok,false);
+    assert.equal(result.code,code);
+  }
 
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
