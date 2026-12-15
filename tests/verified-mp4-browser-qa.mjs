@@ -12,6 +12,8 @@ const createClip=height=>execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","
  "-f","lavfi","-i","sine=frequency=440","-t","2","-c:v","libx264","-preset","ultrafast","-c:a","aac","-movflags","frag_keyframe+empty_moov","-f","mp4","pipe:1"]);
 const correct=createClip(1080), wrong=createClip(720), sha=bytes=>createHash("sha256").update(bytes).digest("hex");
 const post="https://www.tiktok.com/@licensefixture/video/1234567890123456789", title="Authorized Transfer Fixture";
+const playlistUrl="https://www.youtube.com/playlist?list=PLAryanzzQaFixture01";
+const playlistItems=[["fixture0001","Playlist fixture 1080p",1080],["fixture0002","Playlist fixture 720p",720]].map(([id,title,height])=>({id,title,height,platform:"youtube",url:"https://www.youtube.com/watch?v="+id,canInspectMp4:true}));
 const photoPost="https://www.tiktok.com/@licensefixture/photo/1234567890123456788";
 const longFilename="🦸🏿‍♂️ ".repeat(4)+"#"+ "videoasli".repeat(14);
 const typeByExt={".html":"text/html; charset=utf-8",".js":"application/javascript",".mjs":"application/javascript",".json":"application/json",".css":"text/css",".svg":"image/svg+xml"};
@@ -25,6 +27,23 @@ const server=createServer((req,res)=>{
  if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
   return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
  if(u.pathname==="/api/direct-file"&&scenario.name==="direct-404"){res.writeHead(404,{"content-type":"text/plain"}).end("Fixture source not found");return;}
+ if(scenario?.name==="playlist"){
+  if(u.pathname==="/api/playlist/search")return json(res,{ok:true,items:[{url:playlistUrl,title:"ARYANZZ playlist fixture"}]});
+  if(u.pathname==="/api/playlist/resolve")return json(res,{ok:true,platform:"youtube",url:playlistUrl,items:playlistItems});
+  if(u.pathname==="/api/info"||u.pathname==="/api/platform/info"||u.pathname.startsWith("/api/youtube/")){
+   const f=scenario.item;
+   return json(res,{ok:true,platform:"youtube",title:f.title,type:"video",duration:2,
+    providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg",
+    serverMp4Heights:[f.height],audioAvailable:false,formats:[{mode:"video",ext:"mp4",height:f.height,label:f.height+"p"}]});
+  }
+  if(u.pathname==="/api/download"){
+   const f=scenario.item,bytes=f.height===1080?correct:wrong;
+   if(u.searchParams.get("url")!==f.url||u.searchParams.get("quality")!==String(f.height))
+    return res.writeHead(422).end("Wrong playlist item or quality");
+   res.writeHead(200,{"content-type":"video/mp4","content-length":bytes.length,"connection":"close"});
+   return res.end(bytes);
+  }
+ }
  if(u.pathname==="/api/social/search")return json(res,{ok:true,results:[{url:post,title,platform:"tiktok",mediaMode:"video",searchOnly:true}]});
  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")
   return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,author:{nickname:"Fixture Creator"},
@@ -55,7 +74,7 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-404"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-404","playlist"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
   scenario={name,clip:name==="wrong-dimensions"?wrong:correct,gate,started:0,probes:0};
@@ -70,6 +89,29 @@ try{
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
    if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+   if(name==="playlist"){
+    for(const item of playlistItems){
+     scenario.item=item;
+     await page.locator("#downloadPlaylistMode").tap();
+     await page.locator("#playlistQuery").fill("ARYANZZ playlist fixture");
+     await page.getByRole("button",{name:"Cari Daftar Putar",exact:true}).tap();
+     await page.getByRole("button",{name:"Lihat semua item",exact:true}).tap();
+     const card=page.locator(".ary-playlist-item").filter({hasText:item.title});
+     await card.getByRole("button",{name:"Periksa MP4",exact:true}).tap();
+     assert.equal(await page.locator("#url").inputValue(),item.url);
+     const result=page.locator("#downloadResult");
+     await result.locator("#aryQuality").selectOption(String(item.height),{timeout:12000});
+     const pending=page.waitForEvent("download",{timeout:16000});
+     await result.getByRole("button",{name:"⬇ Unduh MP4",exact:true}).tap();
+     const saved=await pending;
+     assert.equal(await saved.failure(),null);
+     assert.equal(sha(readFileSync(await saved.path())),sha(item.height===1080?correct:wrong));
+    }
+    assert.equal(downloads.length,2);
+    assert.ok(seen.some(route=>route.startsWith("/api/playlist/search?")));
+    console.log("PASS Cari Playlist UI: search, two results selected independently, exact 1080p/720p and two verified Chrome saves (local fixtures).");
+    continue;
+   }
    if(name==="direct-404"){
     const result=page.locator("#downloadResult");
     await page.locator("#url").fill("https://fixture.invalid/missing.mp4");

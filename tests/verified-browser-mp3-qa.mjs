@@ -95,8 +95,8 @@ try{
    await result.locator("#aryAudioBitrate").selectOption("320");
    await result.getByRole("button",{name:"⬇ Unduh MP3",exact:true}).tap();
    const progress=result.locator(".download-progress-meta");
-   await page.waitForFunction(()=>/Terunduh.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:12000});
-   const received=Number((await progress.textContent()).match(/Total (\d+)%/)?.[1]);
+   await page.waitForFunction(()=>/Transfer tahap ini:.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:12000});
+   const received=Number((await result.locator(".download-progress-text").textContent()).match(/(\d+)% tahap ini/)?.[1]);
    assert.ok(received>0&&received<=50);
    assert.equal(scenario.receives,1);
    assert.equal(downloads.length,0,"No native save before the source arrives");
