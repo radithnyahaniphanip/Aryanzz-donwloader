@@ -12,7 +12,7 @@ const {randomUUID}=require("node:crypto");
 const {spawn}=require("node:child_process");
 const {pipeline}=require("node:stream/promises");
 const {Readable,Transform}=require("node:stream");
-const TTL=20*60*1000,MAX_CLIPS=6,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
+const TTL=20*60*1000,MAX_CLIPS=8,MAX_INPUT_BYTES=85*1024*1024,MAX_OUTPUT_BYTES=330*1024*1024;
 // Railway never receives a user's cookie or the upstream AI provider key.
 // A Cloudflare-issued, single-use authorization must match the exact clip list.
 // No unverified browser-supplied URLs may reach the downloader/FFmpeg process.
@@ -56,7 +56,7 @@ async function safeUrl(value){
  // Trust only the hostnames configured for actual video inference output.
  // Prevent the bridge from becoming a general-purpose URL fetcher.
  const configured=String(process.env.ARYANZZ_VIDEO_SOURCE_HOSTS||"").toLowerCase().split(",").map(x=>x.trim()).filter(Boolean);
- const defaults=["r2.dev","cloudflarestorage.com","aig.cloudflare.com","replicate.delivery","fal.media","fal.ai"];
+ const defaults=["r2.dev","cloudflarestorage.com","aig.cloudflare.com","replicate.delivery","fal.media","fal.ai","vidgen.x.ai"];
  const allowed=configured.length?configured:defaults;
  if(!allowed.some(d=>host===d||host.endsWith("."+d)))return null;
  const addresses=await dns.lookup(host,{all:true,verbatim:true}).catch(()=>[]);
@@ -92,17 +92,60 @@ async function downloadVideo(url,dest,signal){
  }
  throw Error("VIDEO_SOURCE_TOO_MANY_REDIRECTS");
 }
-function runFfmpeg(files,target,ratio,job){
+const LOCAL_MEDIA_PROTOCOLS="file,pipe";
+function probeClip(file){
+ return new Promise((resolve,reject)=>{
+  const child=spawn("ffprobe",["-v","error","-protocol_whitelist",LOCAL_MEDIA_PROTOCOLS,"-f","mov",
+   "-show_entries","stream=codec_type,duration,start_time:stream_disposition=attached_pic:format=duration","-of","json",file],
+   {stdio:["ignore","pipe","ignore"]});
+  let out="";
+  const timer=setTimeout(()=>{child.kill("SIGKILL");reject(Error("VIDEO_SOURCE_PROBE_TIMEOUT"));},10000);
+  child.stdout.on("data",chunk=>{
+   out+=chunk.toString();
+   if(out.length>32768){child.kill("SIGKILL");reject(Error("VIDEO_SOURCE_PROBE_TOO_LARGE"));}
+  });
+  child.on("error",()=>{clearTimeout(timer);reject(Error("VIDEO_PROBE_UNAVAILABLE"));});
+  child.on("close",code=>{
+   clearTimeout(timer);
+   if(code!==0)return reject(Error("VIDEO_SOURCE_PROBE_FAILED"));
+   try{
+    const data=JSON.parse(out),streams=data.streams||[];
+    const video=streams.find(s=>s.codec_type==="video"&&s.disposition?.attached_pic!==1),
+      audio=streams.find(s=>s.codec_type==="audio");
+    const seconds=Number(video?.duration)||Number(data.format?.duration);
+    if(!video||!Number.isFinite(seconds)||seconds<=0||seconds>120)return reject(Error("VIDEO_SOURCE_DURATION_INVALID"));
+    const rawOffset=(Number(audio?.start_time)||0)-(Number(video.start_time)||0);
+    const offset=Number.isFinite(rawOffset)?Math.max(-seconds,Math.min(seconds,rawOffset)):0;
+    resolve({seconds:Math.max(1,Math.round(seconds*30))/30,hasAudio:!!audio,offset});
+   }catch{reject(Error("VIDEO_SOURCE_PROBE_INVALID"));}
+  });
+ });
+}
+function runFfmpeg(files,clips,target,ratio,job){
  return new Promise((resolve,reject)=>{
   const portrait=ratio==="9:16",square=ratio==="1:1",width=square?1024:portrait?720:1280,height=square?1024:portrait?1280:720;
   const scale="fps=30,scale="+width+":"+height+":force_original_aspect_ratio=decrease,"+
    "pad="+width+":"+height+":(ow-iw)/2:(oh-ih)/2,setsar=1,setpts=PTS-STARTPTS";
-  const transforms=files.map((file,i)=>"["+i+":v:0]"+scale+"[v"+i+"]").join(";");
-  const concat=files.map((_,i)=>"[v"+i+"]").join("")+"concat=n="+files.length+":v=1:a=0[outv]";
-  const args=["-hide_banner","-loglevel","error","-y",
-   ...files.flatMap(f=>["-i",f]),"-filter_complex",transforms+";"+concat,
-   "-map","[outv]","-an","-c:v","libx264","-preset","veryfast",
-   "-crf","27","-pix_fmt","yuv420p","-movflags","+faststart",
+  const keepAudio=clips.some(clip=>clip.hasAudio);
+  const transforms=files.map((file,i)=>"["+i+":V:0]"+scale+"[v"+i+"]");
+  if(keepAudio)clips.forEach((clip,i)=>{
+   // Each segment contributes the audio for its own video duration, never
+   // bleeding into the following clip. Only missing/short audio is padded.
+   const duration=clip.seconds.toFixed(6);
+   const align=clip.offset<-.001?"atrim=start="+(-clip.offset).toFixed(6)+",asetpts=PTS-STARTPTS,":
+    clip.offset>.001?"adelay="+Math.round(clip.offset*1000)+":all=1,":"";
+   const audio=clip.hasAudio?"["+i+":a:0]asetpts=PTS-STARTPTS,aresample=48000,"+
+    "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo,"+align+"apad,":
+    "anullsrc=r=48000:cl=stereo,aformat=sample_fmts=fltp,";
+   transforms.push(audio+"atrim=duration="+duration+",asetpts=PTS-STARTPTS[a"+i+"]");
+  });
+  const concat=files.map((_,i)=>"[v"+i+"]"+(keepAudio?"[a"+i+"]":"")).join("")+
+   "concat=n="+files.length+":v=1:a="+(keepAudio?"1[outv][outa]":"0[outv]");
+  const args=["-hide_banner","-loglevel","error","-nostdin","-y",
+   ...files.flatMap(f=>["-protocol_whitelist",LOCAL_MEDIA_PROTOCOLS,"-f","mov","-i",f]),
+   "-filter_complex",transforms.join(";")+";"+concat,
+   "-map","[outv]",...(keepAudio?["-map","[outa]","-c:a","aac","-b:a","128k","-ar","48000","-ac","2"]:["-an"]),
+   "-c:v","libx264","-preset","veryfast","-crf","27","-pix_fmt","yuv420p","-movflags","+faststart",
    "-progress","pipe:2","-nostats",target];
   const child=spawn("ffmpeg",args,{stdio:["ignore","ignore","pipe"]});
   let errors="";
@@ -146,7 +189,9 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    clearTimeout(timeout);
    job.stage="Menggabungkan klip dengan FFmpeg";
    job.output=path.join(job.dir,"aryanzz-video.mp4");
-   await runFfmpeg(files,job.output,job.ratio,job);
+   const clips=[];
+   for(const file of files)clips.push(await probeClip(file));
+   await runFfmpeg(files,clips,job.output,job.ratio,job);
    const stat=await fsp.stat(job.output);
    if(stat.size<1000||stat.size>MAX_OUTPUT_BYTES)throw Error("VIDEO_ASSEMBLY_OUTPUT_INVALID");
    job.size=stat.size;job.progress=100;job.status="ready";job.stage="MP4 siap";
@@ -173,7 +218,7 @@ function createVideoStitchService({now=Date.now,trustedProxy=false,verifyProof=v
    let data;try{data=JSON.parse(raw);}catch{return respond(res,400,{ok:false,error:"JSON tidak valid."});}
    const urls=Array.isArray(data.urls)?data.urls:[];
    if(urls.length<2||urls.length>MAX_CLIPS||urls.some(x=>typeof x!=="string"))
-    return respond(res,400,{ok:false,error:"Diperlukan 2–6 klip video resmi."});
+    return respond(res,400,{ok:false,error:"Diperlukan 2–8 klip video resmi."});
    if(!["9:16","16:9","1:1"].includes(data.ratio))return respond(res,400,{ok:false,error:"Rasio tidak didukung."});
    if(!trustedProxy){
     if(!/^[0-9a-f]{64}$/.test(String(data.authorizationToken||"")))

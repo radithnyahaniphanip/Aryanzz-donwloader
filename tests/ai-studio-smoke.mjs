@@ -3,6 +3,7 @@ import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import {handleAIStudio,moondreamVisionRequest,moondreamVisionText} from "../src/ai-studio.js";
 import {runChatInference,aiErrorCategory} from "../src/ai-inference.js";
+import {AI_PROFILES,AI_EFFORTS,tierGenerationBudget} from "../src/ai-models.js";
 import {generateImageWithFallback,FAST_IMAGE_MODEL,IMAGE_FALLBACK_MODEL,IMAGE_PREMIUM_MODEL,parseImageReferences} from "../src/ai-image-providers.js";
 import {buildVisualRequest,needsImageReference} from "../src/ai-image-intent.js";
 const read=name=>readFileSync(new URL("../"+name,import.meta.url),"utf8");
@@ -38,6 +39,18 @@ assert.ok(aiServer.includes("function chooseVideoModel(input,entitlement)")&&
  "Media generation settings must retain the separate membership gate.");
 assert.ok(read("migrations/0012_ai_model_preferences.sql").includes("ai_model_preferences"),"Settings D1 table must be migrated");
 assert.ok(client.includes('post("settings"'),"Model settings must save from the UI");
+assert.ok(aiServer.includes("handleAiVideoStitch(request,env,db,user)"),"Long-video stitch requests must reach the authenticated bridge proxy");
+assert.ok(aiServer.includes("video:12")&&aiServer.includes("outputTokenLimit:6000"),"Daily video allowance and the 6000-token output ceiling must be explicit");
+assert.ok(html.includes('id="aryAiCreditAnimation"')&&html.includes('id="aryAiUsageLimits"'),"Credit animation and usage-limit settings must be present");
+assert.ok(client.includes("function addOutputUsage")&&client.includes("Riset publik · "), "Output estimate and elapsed research timer must be visible");
+assert.ok(client.includes("void send(true)")&&client.includes("longVideoRecovery.videoProvider"),"Retry must actually resubmit and resume completed long-video clips with the same renderer.");
+assert.ok(aiServer.includes("XAI_API_KEY belum terpasang di Cloudflare"),"Video quota errors must disclose when the configured xAI fallback is missing its API key.");
+assert.ok(css.includes("aryAiCreditPulse")&&css.includes("ary-ai-usage-track"),"Credit animation and usage-limit meter styles must exist");
+assert.equal(aiErrorCategory({message:"The main model has reached its usage limit"}),"QUOTA","Provider usage-limit errors must be classified as quota failures");
+for(const profile of AI_PROFILES)for(const effort of AI_EFFORTS){
+ assert.ok(tierGenerationBudget(profile,effort)<=6000,"All Shiro output budgets must stay at or below 6000 tokens");
+ assert.ok(tierGenerationBudget(profile,effort,{codeTask:true})<=6000,"Code output budgets must stay at or below 6000 tokens");
+}
 const context={window:{}};runInNewContext(read("public/ai-chat-intent.js"),context);
 const intent=context.window.ARYANZZChatMediaIntent;
 assert.ok(html.includes('id="aryAiModeLabel">Percakapan')&&!html.includes('id="aryAiModeMenu"'),"Only one public conversation; no forced media selection.");
@@ -277,8 +290,13 @@ assert.equal(stalledCalls,1,"Timeout must not start an additional potentially bi
 await assert.rejects(runLiveChat({AI:{run:async()=>new ReadableStream({start(){}})}},"primary",{messages:[]},()=>{},{timeoutMs:10}),isInferenceTimeout);
 const doneStream=await runLiveChat({AI:{run:async()=>new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Halo!"}}]}\n\ndata: [DONE]\n\n'));}})}},"primary",{messages:[]},()=>{},{timeoutMs:100});
 assert.equal(doneStream.text,"Halo!");
-console.log("PASS greeting bypass, inference deadlines and terminal stream event without waiting for upstream EOF");
+let streamedInput;
+await runLiveChat({AI:{run:async(_engine,input)=>{streamedInput=input;return new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Batas."}}]}\n\ndata: [DONE]\n\n'));}});}}},"primary",{messages:[],max_completion_tokens:12000},()=>{},{timeoutMs:100});
+assert.equal(streamedInput.max_completion_tokens,6000,"Streaming output must share the 6000-token ceiling");
+console.log("PASS greeting bypass, inference deadlines, terminal stream event and 6000-token streaming ceiling");
 
 let ossPayload;
 await runChatInference({AI:{run:async(_engine,input)=>{ossPayload=input;return {response:"Jawaban lengkap."};}}},"@cf/openai/gpt-oss-20b",{messages:[],max_tokens:1000},{fast:true,strictBudget:true});
 assert.equal(ossPayload.max_tokens,1000);assert.equal(ossPayload.max_completion_tokens,1000);assert.equal(ossPayload.reasoning_effort,"low");
+await runChatInference({AI:{run:async(_engine,input)=>{ossPayload=input;return {response:"Jawaban dibatasi."};}}},"@cf/openai/gpt-oss-20b",{messages:[],max_completion_tokens:12000},{strictBudget:true});
+assert.equal(ossPayload.max_tokens,6000);assert.equal(ossPayload.max_completion_tokens,6000,"Strict inference must cap provider output at 6000 tokens");

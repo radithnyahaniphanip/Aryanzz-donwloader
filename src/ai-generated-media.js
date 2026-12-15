@@ -13,6 +13,10 @@ export function generatedMediaUrl(output,kind){
   throw failure("AI_MEDIA_PROVIDER_NOT_COMPLETED","CAPACITY");
  throw failure("AI_MEDIA_PROVIDER_NO_FILE","INFERENCE");
 }
+// Keep the usual failure code unless the missing fallback is relevant to a quota failure.
+export function videoUnavailableCode(category,fallbackMissing){
+ return category==="QUOTA"&&fallbackMissing?"AI_VIDEO_PROVIDER_QUOTA":"AI_VIDEO_UNAVAILABLE";
+}
 export function publicMediaErrorCode(error){
  const safe=new Set([
   "AI_MEDIA_PROVIDER_FAILED","AI_MEDIA_PROVIDER_NOT_COMPLETED",

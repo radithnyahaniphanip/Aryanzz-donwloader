@@ -127,14 +127,14 @@ export function publicAiCatalog(entitlement={active:false,tier:null,period:null}
 }
 // The branded tiers share the real provider models. These budgets are ceilings,
 // not guarantees of output length, upstream quota, or successful verification.
-export const TIER_OUTPUT_CAPS=Object.freeze({throls37:6144,astrail40:8192,ultra44:9000,hxultra49:10000,astrarail:10500,zouxultra:11000,throxfolr:11500,hourfix:12000});
+export const TIER_OUTPUT_CAPS=Object.freeze({throls37:6000,astrail40:6000,ultra44:6000,hxultra49:6000,astrarail:6000,zouxultra:6000,throxfolr:6000,hourfix:6000});
 export function tierGenerationBudget(profile,effort,{quickTask=false,codeTask=false}={}){
  if(!profile||!effort)return 0;
- if(quickTask&&!codeTask)return Math.min(1150,effort.output);
- const cap=TIER_OUTPUT_CAPS[profile.id],rank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
- if(!cap||rank<2)return codeTask?(rank===0?4300:Math.max(5200,effort.output)):Math.min(6200,effort.output);
+ if(quickTask&&!codeTask)return Math.min(1150,effort.output,6000);
+ const cap=Math.min(6000,TIER_OUTPUT_CAPS[profile.id]||6000),rank=AI_EFFORTS.findIndex(e=>e.id===effort.id);
+ if(rank<2)return codeTask?Math.min(6000,rank===0?4300:Math.max(5200,effort.output)):Math.min(6000,effort.output);
  const ratio=[0,0,.48,.60,.76,.9,1][rank]||0;
- return Math.min(cap,Math.max(effort.output,codeTask?5500:0,Math.round(cap*ratio)));
+ return Math.min(6000,cap,Math.max(effort.output,codeTask?5500:0,Math.round(cap*ratio)));
 }
 export function resolveTierExecutionPlan(profile,effort,entitlement,task={}){
  if(!canUseChatEffort(profile,effort,entitlement))return null;

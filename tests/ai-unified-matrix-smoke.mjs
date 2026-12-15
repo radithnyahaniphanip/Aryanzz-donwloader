@@ -58,6 +58,8 @@ for(const [modelIndex,profile] of AI_PROFILES.entries())for(const effort of AI_E
  const spec=modelRunOptions(profile,effort,"System",[{role:"user",content:"Uji coba"}]);
  assert.ok(spec.messages?.[0]?.content.includes("System"),"Model effort must change actual inference instructions");
  assert.equal(spec.max_tokens,tierGenerationBudget(profile,effort));
+ assert.ok(spec.max_tokens>0&&spec.max_tokens<=6000);
+ assert.ok(tierGenerationBudget(profile,effort,{codeTask:true})<=6000);
  assert.equal(resolveTierExecutionPlan(profile,effort,yearly).maxTokens,spec.max_tokens);
  const video=requestedVideoSettings({prompt:"Pemandangan pantai",duration:5,effort:effort.id,aspectRatio:"9:16"});
  assert.equal(video.ok,true);
@@ -119,7 +121,8 @@ try{
 console.log("PASS: 420 paid profile × reasoning × mode configurations, lower credits Topux–Ultra, unchanged HX+, automatic fallback and truth-based media progress");
 
 const tierIds=["throls37","astrail40","ultra44","hxultra49","astrarail","zouxultra","throxfolr","hourfix"];
-assert.deepEqual(tierIds.map(id=>resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly).maxTokens),[6144,8192,9000,10000,10500,11000,11500,12000]);
+assert.deepEqual(tierIds.map(id=>resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),yearly).maxTokens),tierIds.map(()=>6000),
+ "Every top-tier chat plan must request at most the advertised 6,000 tokens at maximum effort");
 for(const id of tierIds){
  assert.equal(resolveTierExecutionPlan(profileOf(id),effortOf("astra-max"),{active:false}),null);
  assert.equal(resolveTierExecutionPlan(profileOf(id),effortOf("high"),yearly).thinking,"high");
@@ -129,5 +132,6 @@ assert.equal(resolveTierExecutionPlan(profileOf("hourfix"),effortOf("astra-max")
 assert.equal(profileOf("ary22"),null);
 assert.equal(resolveTierExecutionPlan(profileOf("ary22"),null,{active:false}),null);
 assert.ok(source("src/ai-studio.js").includes("execution?.maxTokens||tierGenerationBudget"));
-assert.ok(source("src/aryanzz-provider-router.js").includes("Math.min(12000,Number(maxTokens)||1300)"));
+assert.ok(source("src/ai-studio.js").includes("maxTokens:execution?.maxTokens||tierGenerationBudget"),
+ "Federated Shiro chat must use the bounded app budget rather than the provider adapter's own maximum");
 console.log("PASS paid tier generation budgets, authorization and actual provider token ceiling");

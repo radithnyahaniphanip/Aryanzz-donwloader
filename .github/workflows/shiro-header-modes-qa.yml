@@ -8,6 +8,14 @@ on:
       - 'public/ai-chat-modern.css'
       - 'public/ai-studio.js'
       - 'public/ai-chat-intent.js'
+      - 'src/ai-studio.js'
+      - 'src/ai-video-stitch.js'
+      - 'src/ai-inference.js'
+      - 'src/ai-models.js'
+      - 'integrations/scrapr-bridge/ai-video-stitch.cjs'
+      - 'tests/ai-studio-smoke.mjs'
+      - 'tests/ai-video-stitch-smoke.mjs'
+      - 'tests/ai-xai-video-smoke.mjs'
       - 'tests/shiro-header-modes-browser.mjs'
       - '.github/workflows/shiro-header-modes-qa.yml'
 permissions:
@@ -24,5 +32,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Shiro AI output, quota and video stitching regression
+        run: |
+          node --check src/ai-studio.js
+          node --check src/ai-video-stitch.js
+          node --check src/ai-inference.js
+          node --check src/ai-models.js
+          node --check public/ai-studio.js
+          node --check integrations/scrapr-bridge/ai-video-stitch.cjs
+          node tests/ai-studio-smoke.mjs
+          node tests/ai-video-stitch-smoke.mjs
+          node tests/ai-xai-video-smoke.mjs
       - run: npm install --no-save --package-lock=false playwright@1.57.0
       - run: google-chrome --version && node tests/shiro-header-modes-browser.mjs

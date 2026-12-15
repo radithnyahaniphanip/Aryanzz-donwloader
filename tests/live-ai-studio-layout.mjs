@@ -158,20 +158,48 @@ async function check(browser,label,width,height,mobile){
    // regular chat/media composer with temporary account-scoped credits.
    await page.evaluate(()=>window.aryanzzShowPanel?.("aiStudio"));
    await page.locator("#aiStudio.active").waitFor({state:"visible",timeout:10000});
-   // The customer selects a file directly; AI sends it automatically and
-   // returns a downloadable revised file, without opening a manual editor.
+   // Local TXT/CSV creation is intentionally available. AI attachments
+   // remain staged locally until the separate, explicit Send action.
    await page.waitForFunction(()=>!!window.ARYANZZFileWorkspace&&!!window.ARYANZZDocumentImport,null,{timeout:7000});
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiPlusFile").waitFor({state:"visible",timeout:5000});
-   assert.equal(await page.locator("#aryAiPlusNewFile").isVisible(),false);
+   assert.equal(await page.locator("#aryAiPlusNewFile").isVisible(),true);
+   assert.match(await page.locator("#aryAiPlusNewFile").innerText(),/Buat file lokal/i);
    assert.equal(await page.locator("#aryAiPlusEditFile").isVisible(),false);
+   await page.locator("#aryAiPlusNewFile").click();
+   const localEditor=page.locator("#aryAiLocalFileWorkspace");
+   await localEditor.waitFor({state:"visible",timeout:5000});
+   assert.equal(await localEditor.getByRole("button",{name:"TXT",exact:true}).isVisible(),true);
+   assert.equal(await localEditor.getByRole("button",{name:"CSV",exact:true}).isVisible(),true);
+   await localEditor.getByRole("button",{name:"Tutup",exact:true}).click();
+   await localEditor.waitFor({state:"hidden",timeout:5000});
+   await page.locator("#aryAiComposerPlus").click();
+   let fileChatRequests=0;
+   const observeFileChat=request=>{
+    if(request.method()==="POST"&&new URL(request.url()).pathname==="/api/ai/chat")fileChatRequests++;
+   };
+   page.on("request",observeFileChat);
+   const sourceHtml="<!doctype html><html><body><h1>Game lokal</h1></body></html>";
    await page.locator("#aryAiFileInput").setInputFiles({
     name:"game-contoh.html",mimeType:"text/html",
-    buffer:Buffer.from("<!doctype html><html><body><h1>Game lokal</h1></body></html>")
+    buffer:Buffer.from(sourceHtml)
    });
+   await page.locator("#aryAiFileChip").getByText(/game-contoh\.html/).waitFor({state:"visible",timeout:10000});
+   assert.equal(await page.evaluate(()=>window.ARYANZZFileWorkspace.current()?.name),"game-contoh.html");
+   assert.equal(await page.evaluate(()=>window.ARYANZZFileWorkspace.current()?.content),sourceHtml);
+   assert.equal(fileChatRequests,0,"Selecting a file must not submit AI work");
+   await page.locator("#aryAiPrompt").fill("Periksa dan perbaiki file HTML ini.");
+   const submitted=page.waitForRequest(request=>request.method()==="POST"&&new URL(request.url()).pathname==="/api/ai/chat");
+   await page.locator("#aryAiSend").click();
+   const fileRequest=(await submitted).postDataJSON();
+   assert.equal(fileRequest.file.name,"game-contoh.html");
+   assert.equal(fileRequest.file.content,sourceHtml);
+   assert.match(fileRequest.message,/Periksa dan perbaiki file HTML ini/);
    const revised=page.locator("#aryAiMessages .ary-ai-result-file").last();
    await revised.locator("a[download]").waitFor({state:"visible",timeout:15000});
    assert.equal(await revised.locator("a[download]").getAttribute("download"),"game-contoh-revisi.html");
+   page.off("request",observeFileChat);
+   assert.equal(fileChatRequests,1,"Explicit Send must submit exactly one file chat request");
    assert.equal(await page.locator("#aryAiFileWorkspace").isVisible(),false);
    await page.locator("#aryAiComposerPlus").click();
    await page.locator("#aryAiPlusPlugin").click();
@@ -185,7 +213,7 @@ async function check(browser,label,width,height,mobile){
    assert.equal(await page.locator("#aryAiProvider").inputValue(),"auto","Shiro must route through the single automatic provider option.");
    assert.match(providers[0],/Shiro ARYANZZ\s*[·-]\s*pilih jalur terbaik/i,"The unified provider must use the current Shiro-first automatic-routing label.");
    assert.doesNotMatch(providers[0],/\b(?:OpenAI|Claude|Gemini|GroqCloud|Grok|OpenRouter)\b/i,"The public selector must not reveal underlying provider brands.");
-   console.log("PASS "+label+" +file automatic review and reply attachment, unified model and native Game HTML5 plugin");
+   console.log("PASS "+label+" +local file editor, explicit Send and reply attachment, unified model and native Game HTML5 plugin");
 
    assert.equal(await page.locator("#aryAiQaPanel").count(),0,"Standalone owner MAX test panel must be removed");
    assert.equal(await page.locator("#aryAiQaToggle").count(),0,"No owner-only testing button in public AI Studio");
