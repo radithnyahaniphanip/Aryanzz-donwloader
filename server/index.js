@@ -189,7 +189,17 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
       audioAvailable,
       formats:heights.map(height=>({mode:"video",ext:"mp4",height,label:height+"p"}))
     });
-  } catch(e){if(!res.destroyed&&!res.headersSent){if(e.status===503)res.setHeader("Retry-After","5");res.status(e.status||400).json({ok:false,error:e.message});}}
+  } catch(e){
+    if(res.destroyed||res.headersSent)return;
+    if(e.status===503)res.setHeader("Retry-After","5");
+    if(e.status===504||/read timed out|connect(?:ion)? timed out|operation timed out/i.test(e.message)){
+      return res.status(504).json({ok:false,code:"MEDIA_INFO_TIMEOUT",error:"Sumber belum mengirim informasi media tepat waktu. Coba periksa ulang tautannya sebentar lagi."});
+    }
+    if(/sign in|logged[- ]in|log in|login required/i.test(e.message)){
+      return res.status(422).json({ok:false,code:"MEDIA_SOURCE_LOGIN_REQUIRED",error:"Sumber meminta akses masuk sehingga file tidak bisa diambil lewat tautan ini."});
+    }
+    res.status(e.status||400).json({ok:false,error:e.message});
+  }
 });
 async function handleMediaDownload(req,res){
   if(activeDownloads>=MAX_ACTIVE_DOWNLOADS){res.setHeader("Retry-After","5");return res.status(503).json({ok:false,error:"Antrean unduhan penuh. Coba lagi dalam 5 detik."});}

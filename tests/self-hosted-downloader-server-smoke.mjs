@@ -70,6 +70,10 @@ if(args[0]!=="--no-js-runtimes"||args[1]!=="--js-runtimes"||args[2]!=="node"){
   process.exit(2);
 }
 if(args.includes("--dump-single-json")){
+  if(args.some(arg=>arg.includes("info-timeout-regression")||arg.includes("info-requires-login-regression"))){
+    console.error(args.some(arg=>arg.includes("info-timeout-regression"))?"ERROR: read timed out (read timeout=8.0)":"ERROR: Sign in to see this private video");
+    process.exit(1);
+  }
   if(args.some(arg=>arg.includes("collection-regression")||arg.includes("empty-formats-regression"))){
     const info=args.some(arg=>arg.includes("collection-regression"))?{_type:"playlist",entries:[{title:"Clip"}]}:{title:"No supported formats",formats:[]};
     process.stdout.write(JSON.stringify(info),()=>process.exit(0));
@@ -146,6 +150,13 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.equal(result.code,code);
   }
 
+  for(const [name,status,code] of [["info-timeout-regression",504,"MEDIA_INFO_TIMEOUT"],["info-requires-login-regression",422,"MEDIA_SOURCE_LOGIN_REQUIRED"]]){
+    const response=await fetch(base+"/api/info",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({url:"https://youtu.be/"+name})});
+    assert.equal(response.status,status);
+    const result=await response.json();
+    assert.equal(result.code,code);
+    assert.doesNotMatch(result.error,/kualitas lebih rendah|timeout=|ERROR:/i);
+  }
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
   const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
