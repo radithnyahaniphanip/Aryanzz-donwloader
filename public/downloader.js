@@ -3113,7 +3113,9 @@ function socialNetworkPlan(selected=0){
         const source=make("a","tag",photoEmbed?"Buka postingan di TikTok ↗":"Buka video di TikTok ↗");
         source.href=photoEmbed?photoSource:"https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
         source.target="_blank";source.rel="noopener noreferrer";
-        if(photoEmbed)box.append(title,note,source,wrap,status);else box.append(title,meta,wrap,status,note,source);
+        const preview=make("details","ary-tiktok-preview-details");
+        preview.append(make("summary","","Lihat pratinjau TikTok"),wrap,status);
+        box.append(title,meta,note,source,preview);
         return;
       }
       if(info.isLive&&!hasVideoFormat&&!imageGallery){
@@ -3719,7 +3721,9 @@ function socialNetworkPlan(selected=0){
       speedLabel.hidden=!(isYouTube||hasProviderDownloadFormats);speedSelect.hidden=speedLabel.hidden;
       const audioHint = make("p","muted",directMedia?"Unduhan langsung memakai pengelola unduhan Chrome.":isYouTube?(progressiveHeights.length?"MP4 utuh yang sesuai batas perangkat diperiksa sebelum dikirim ke Chrome.":"Sebagian kualitas memerlukan penggabungan video dan audio. Hanya kualitas yang sesuai batas perangkat yang ditampilkan."):"Tautan platform memerlukan sumber publik yang mendukung unduhan.");
       audioHint.hidden=true;
-      box.append(formatLabel, mode, qualityLabel, quality, qualityHint, outputNameLabel, outputNameWrap, speedLabel, speedSelect);
+      const tiktokOptions=isTikTokPlatform?make("details","ary-tiktok-download-options"):null;
+      if(tiktokOptions)tiktokOptions.append(make("summary","","Kualitas, bitrate, dan nama file"));
+      (tiktokOptions||box).append(formatLabel, mode, qualityLabel, quality, qualityHint, outputNameLabel, outputNameWrap, speedLabel, speedSelect);
       outputName.addEventListener("input",()=>{info.outputName=outputName.value.trim().slice(0,90);});
       info.outputName=outputName.value.trim();
 
@@ -3754,7 +3758,7 @@ function socialNetworkPlan(selected=0){
       audioBitrate.id="aryAudioBitrate";
       [["128","128 kbps"],["192","192 kbps · rekomendasi"],["256","256 kbps"],["320","320 kbps"]].forEach(([value,label])=>{const option=make("option","",label);option.value=value;if(value==="192")option.selected=true;audioBitrate.append(option)});
       audioBitrate.hidden=true;
-      box.append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
+      (tiktokOptions||box).append(audioLabel,audioFormat,bitrateLabel,audioBitrate);
       const actions = make("div", "feature-row");
       const start = make("button", "primary youtube-start", isYouTube&&!info.providerReady&&!serverMp4Heights.length?"MP4 belum tersedia":"⬇ Unduh MP4");
       start.type = "button";
@@ -3803,7 +3807,15 @@ function socialNetworkPlan(selected=0){
       }
       const engineStatus=make("small","youtube-engine-status","");engineStatus.hidden=true;
       const clearEngineStatus=()=>{engineStatus.hidden=true;engineStatus.style.display="none";engineStatus.textContent="";};
-      box.append(progress, progressText, progressMeta, engineStatus, actions);
+      if(tiktokOptions){
+        if(hasAudioSource&&hasVideoTransfer&&audioFormat.querySelector('option[value="mp3"]')){
+          const quickAudio=make("button","tag","Unduh MP3");
+          quickAudio.type="button";
+          quickAudio.addEventListener("click",()=>startTikTokAudio(mode,audioFormat,start,cancel));
+          actions.insertBefore(quickAudio,cancel);
+        }
+        box.append(actions,tiktokOptions,progress,progressText,progressMeta,engineStatus);
+      }else box.append(progress, progressText, progressMeta, engineStatus, actions);
       if(showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
       if(isAudioOnlyCatalog){
         addAudioDiscovery(box,info.title||"");
@@ -4069,10 +4081,39 @@ function socialNetworkPlan(selected=0){
     dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
   }
   installMediaViewer();
+  function startTikTokAudio(mode,audioFormat,start,cancel){
+    if(start.disabled||!cancel.hidden||mode.querySelector('option[value="audio"]')?.disabled)return;
+    mode.value="audio";
+    audioFormat.value="mp3";
+    mode.dispatchEvent(new Event("change"));
+    if(!start.disabled)start.click();
+  }
   function init() {
     const button = $("analyze");
     const input = $("url");
     if (button && input) {
+      if(navigator.clipboard?.readText){
+        const paste=make("button","tag ary-paste-link","Tempel");
+        paste.type="button";
+        paste.setAttribute("aria-label","Tempel tautan dari papan klip");
+        paste.style.marginBlockEnd="8px";
+        input.parentElement.before(paste);
+        paste.addEventListener("click",async ()=>{
+          input.focus();
+          const previous=input.value;
+          try{
+            const copied=await navigator.clipboard.readText();
+            const link=normalizeMediaInput(copied.trim());
+            if(!link)throw new Error("Tidak ada tautan");
+            if(input.value!==previous)return;
+            input.value=link.href;
+            input.dispatchEvent(new Event("input",{bubbles:true}));
+          }catch{
+            const hint=$("linkMediaKindHelp");
+            if(hint)hint.textContent="Tekan lama kolom tautan lalu pilih Tempel.";
+          }
+        });
+      }
       const analyze = raw => {
         const url = normalizeMediaInput(raw.trim());
         if (!url) {
