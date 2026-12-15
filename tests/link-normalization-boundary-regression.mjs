@@ -135,3 +135,17 @@ assert.equal(clicks,1,"A busy or unavailable download never starts a second requ
 assert.match(source,/if\(hasAudioSource&&hasVideoTransfer&&audioFormat\.querySelector/);
 assert.match(source,/Lihat pratinjau TikTok/);
 console.log("PASS TikTok one-tap audio uses the validated download path and refuses busy or unavailable media");
+
+const galleryRace=source.slice(source.indexOf("  function canShowTikTokVideoBeforeGallery("),source.indexOf("  async function checkLink("));
+const canShowTikTokVideoBeforeGallery=new Function(galleryRace+";return canShowTikTokVideoBeforeGallery;")();
+const verifiedMP4={mode:"video",verified:true,mimeType:"video/mp4",downloadUrl:"/api/download?fixture"};
+const shortClip={isShort:true,canonicalVideoId:"1234567890",formats:[verifiedMP4],signalsPhotos:false};
+assert.equal(canShowTikTokVideoBeforeGallery(shortClip),true);
+for(const x of [
+  {isShort:false},{canonicalVideoId:null},{signalsPhotos:true},{formats:[]},
+  {formats:[{...verifiedMP4,verified:false}]},
+  {formats:[{...verifiedMP4,downloadUrl:null}]},
+  {formats:[{...verifiedMP4,mimeType:"text/html"}]}
+])assert.equal(canShowTikTokVideoBeforeGallery({...shortClip,...x}),false);
+assert.match(source,/isTikTokShortLink&&!quickTikTokVideo/);
+console.log("PASS verified TikTok videos do not wait for an unrelated photo probe; photo and unverified cases still wait");
