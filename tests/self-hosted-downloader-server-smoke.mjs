@@ -87,6 +87,12 @@ if(args.includes("--dump-single-json")){
     console.error(args.some(arg=>arg.includes("info-timeout-regression"))?"ERROR: read timed out (read timeout=8.0)":"ERROR: Sign in to see this private video");
     process.exit(1);
   }
+  if(args.some(arg=>arg.includes("mixed-drm-regression")||arg.includes("drm-only-regression"))){
+    const mixed=args.some(arg=>arg.includes("mixed-drm-regression"));
+    const formats=[{height:2160,width:3840,vcodec:"h264",acodec:"aac",has_drm:true},...(mixed?[{height:1920,width:1080,vcodec:"h264",acodec:"aac"}]:[])];
+    process.stdout.write(JSON.stringify({title:"Media format fixture",formats}),()=>process.exit(0));
+    return;
+  }
   if(args.some(arg=>arg.includes("collection-regression")||arg.includes("empty-formats-regression"))){
     const info=args.some(arg=>arg.includes("collection-regression"))?{_type:"playlist",entries:[{title:"Clip"}]}:{title:"No supported formats",formats:[]};
     process.stdout.write(JSON.stringify(info),()=>process.exit(0));
@@ -189,6 +195,17 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.equal(result.ok,false);
     assert.doesNotMatch(result.error,/ERROR:|example.invalid|token=fixture/i);
   }
+  const mixedResponse=await fetch(base+"/api/info",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({url:"https://archive.org/details/mixed-drm-regression"})});
+  assert.equal(mixedResponse.status,200);
+  const mixedInfo=await mixedResponse.json();
+  assert.deepEqual(mixedInfo.formats.map(item=>item.height),[1080],"Protected formats must not be advertised; portrait resolution uses the short side");
+  assert.equal(mixedInfo.audioAvailable,true);
+  const protectedResponse=await fetch(base+"/api/info",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify({url:"https://archive.org/details/drm-only-regression"})});
+  assert.equal(protectedResponse.status,422);
+  assert.equal((await protectedResponse.json()).code,"MEDIA_SOURCE_RESTRICTED");
+  const unsupportedMode=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"photo"}),{headers:{authorization:"Bearer "+token}});
+  assert.equal(unsupportedMode.status,400);
+  assert.equal((await unsupportedMode.json()).code,"MEDIA_MODE_INVALID");
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
   const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
