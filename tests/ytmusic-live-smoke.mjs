@@ -99,3 +99,38 @@ console.log(
   "; visitor data:",
   visitorData ? "present" : "not provided"
 );
+
+// Exercise the song-only filter used by ARYANZZ's expanded unified search.
+// This improves exact track discovery while keeping catalogue metadata separate
+// from the app's independently validated full-track playback sources.
+const songResponse = await requestWithRetry(endpoint, {
+  method: "POST",
+  headers,
+  body: JSON.stringify({
+    context: { client, user: {} },
+    query: "Daft Punk",
+    params: "EgWKAQIIAWoMEA4QChADEAQQCRAF"
+  })
+});
+const songText = await songResponse.text();
+let songData;
+try {
+  songData = JSON.parse(songText);
+} catch {
+  throw new Error("YouTube Music returned a non-JSON song-filtered response");
+}
+const songRenderers = [];
+function walkSongs(value) {
+  if (Array.isArray(value)) {
+    for (const item of value) walkSongs(item);
+  } else if (value && typeof value === "object") {
+    if (value.musicResponsiveListItemRenderer) {
+      songRenderers.push(value.musicResponsiveListItemRenderer);
+    }
+    for (const item of Object.values(value)) walkSongs(item);
+  }
+}
+walkSongs(songData);
+assert.ok(songRenderers.length > 0,
+  "YouTube Music song-filtered search must return exact song catalogue items");
+console.log("PASS YouTube Music song-filtered search:", songRenderers.length, "song results");

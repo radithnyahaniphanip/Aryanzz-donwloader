@@ -72,7 +72,9 @@ for (const item of docs.slice(0, 12)) {
   const file = files.find(entry => {
     const name = String(entry?.name || "").toLowerCase();
     const isPrivate = ["true", "1", "yes"].includes(String(entry?.private || "false").toLowerCase());
-    return !isPrivate && playableExtensions.some(extension => name.endsWith(extension));
+    const duration = Number(entry?.length || 0);
+    return !isPrivate && (!(duration > 0) || duration > 30)
+      && playableExtensions.some(extension => name.endsWith(extension));
   });
   if (!file?.name) continue;
 
@@ -94,7 +96,7 @@ for (const item of docs.slice(0, 12)) {
   break;
 }
 
-assert.ok(playable, "Internet Archive must expose at least one public, openly licensed audio file");
+assert.ok(playable, "Internet Archive must expose at least one public, openly licensed audio file that is not a declared 30-second preview");
 console.log(
   "PASS Internet Archive licensed audio catalogue and stream:",
   String(playable.item.title || "Untitled").replace(/[\\r\\n]/g, " ").slice(0, 80),

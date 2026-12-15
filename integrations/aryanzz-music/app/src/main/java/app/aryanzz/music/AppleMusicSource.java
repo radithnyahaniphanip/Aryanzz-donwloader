@@ -17,20 +17,42 @@ public final class AppleMusicSource {
     private AppleMusicSource() {}
 
     public static List<MusicTrack> search(String query, int limit) throws Exception {
+        return search(query, limit, 0);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, int offset) throws Exception {
         String clean = query == null ? "" : query.trim();
         if (clean.isEmpty()) return new ArrayList<>();
 
-        int safeLimit = Math.max(1, Math.min(limit, 50));
+        int safeLimit = Math.max(1, Math.min(limit, 200));
+        int safeOffset = Math.max(0, offset);
         List<MusicTrack> indonesia = new ArrayList<>();
         try {
-            indonesia = searchCountry(clean, safeLimit, "id");
+            indonesia = searchCountry(clean, safeLimit, safeOffset, "id");
         } catch (Exception ignored) {}
-        return indonesia.isEmpty() ? searchCountry(clean, safeLimit, "us") : indonesia;
+        return indonesia.isEmpty()
+                ? searchCountry(clean, safeLimit, safeOffset, "us") : indonesia;
     }
 
     public static List<MusicTrack> topCharts(int limit) throws Exception {
         int safeLimit = Math.max(1, Math.min(limit, 50));
-        String address = "https://rss.marketingtools.apple.com/api/v2/id/music/most-played/50/songs.json";
+        Exception lastError = null;
+        // Prefer Indonesia; fall back to the US chart only when Apple's ID feed is unavailable.
+        for (String country : new String[]{"id", "us"}) {
+            try {
+                List<MusicTrack> tracks = topChartsCountry(safeLimit, country);
+                if (!tracks.isEmpty()) return tracks;
+            } catch (Exception error) {
+                lastError = error;
+            }
+        }
+        if (lastError != null) throw lastError;
+        return new ArrayList<>();
+    }
+
+    private static List<MusicTrack> topChartsCountry(int safeLimit, String country) throws Exception {
+        String address = "https://rss.marketingtools.apple.com/api/v2/"
+                + country + "/music/most-played/50/songs.json";
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(10000);
@@ -41,7 +63,7 @@ public final class AppleMusicSource {
         try {
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) {
-                throw new IllegalStateException("Apple Music chart returned HTTP " + status);
+                throw new IllegalStateException("Apple Music " + country + " chart returned HTTP " + status);
             }
             StringBuilder body = new StringBuilder();
             try (InputStream input = connection.getInputStream();
@@ -54,6 +76,8 @@ public final class AppleMusicSource {
             JSONArray results = feed == null ? null : feed.optJSONArray("results");
             List<MusicTrack> tracks = new ArrayList<>();
             if (results == null) return tracks;
+            String chartName = "id".equals(country)
+                    ? "Apple Music Top 50 Indonesia" : "Apple Music Top 50 US";
             for (int i = 0; i < results.length() && tracks.size() < safeLimit; i++) {
                 JSONObject item = results.optJSONObject(i);
                 if (item == null) continue;
@@ -65,7 +89,7 @@ public final class AppleMusicSource {
                 String artwork = secureUrl(item.optString("artworkUrl", ""));
                 tracks.add(new MusicTrack(id, title, artist, "", artwork, "",
                         "apple_catalog", storeUrl, 0L, false,
-                        "Apple Music Top 50 Indonesia", "", "", ""));
+                        chartName, "", "", ""));
             }
             return tracks;
         } finally {
@@ -73,11 +97,12 @@ public final class AppleMusicSource {
         }
     }
 
-    private static List<MusicTrack> searchCountry(String query, int limit, String country)
+    private static List<MusicTrack> searchCountry(String query, int limit, int offset, String country)
             throws Exception {
         String address = "https://itunes.apple.com/search?term="
                 + URLEncoder.encode(query, StandardCharsets.UTF_8.name())
-                + "&entity=song&country=" + country + "&limit=" + limit;
+                + "&entity=song&country=" + country + "&limit=" + limit
+                + "&offset=" + offset;
 
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setRequestMethod("GET");
@@ -122,7 +147,8 @@ public final class AppleMusicSource {
                         item.optString("collectionName", ""),
                         artwork, "", "apple_catalog", storeUrl,
                         item.optLong("trackTimeMillis", 0L), false,
-                        "Apple Music", "", "", ""));
+                        "Apple Music", "", "", "",
+                        MusicTrack.yearFromDate(item.optString("releaseDate", ""))));
             }
             return tracks;
         } finally {

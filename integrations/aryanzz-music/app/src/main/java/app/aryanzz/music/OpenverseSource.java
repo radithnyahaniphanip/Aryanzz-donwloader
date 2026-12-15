@@ -33,6 +33,11 @@ public final class OpenverseSource {
     }
 
     public static List<MusicTrack> search(String query, int limit, String sourceFilter) throws Exception {
+        return search(query, limit, sourceFilter, 1);
+    }
+
+    public static List<MusicTrack> search(String query, int limit, String sourceFilter, int page)
+            throws Exception {
         String clean = query == null ? "" : query.trim();
         List<MusicTrack> tracks = new ArrayList<>();
         if (clean.isEmpty()) return tracks;
@@ -42,7 +47,7 @@ public final class OpenverseSource {
                 + "?q=" + URLEncoder.encode(clean, StandardCharsets.UTF_8.name())
                 + "&category=music"
                 + "&filter_dead=true"
-                + "&page=1"
+                + "&page=" + Math.max(1, page)
                 + "&page_size=" + safeLimit;
         String cleanSource = sourceFilter == null ? "" : sourceFilter.trim();
         if (!cleanSource.isEmpty()) {
@@ -98,6 +103,29 @@ public final class OpenverseSource {
                 String landingUrl = item.optString("foreign_landing_url", "");
                 String licenseUrl = item.optString("license_url", "");
                 String licenseCode = item.optString("license", "");
+                String normalizedLicenseCode = licenseCode.trim().toLowerCase(Locale.ROOT);
+                String normalizedLicenseUrl = licenseUrl.toLowerCase(Locale.ROOT);
+                boolean reusableLicenseCode = "by".equals(normalizedLicenseCode)
+                        || "by-sa".equals(normalizedLicenseCode)
+                        || "cc0".equals(normalizedLicenseCode)
+                        || "pdm".equals(normalizedLicenseCode)
+                        || "publicdomain".equals(normalizedLicenseCode);
+                boolean reusableLicenseUrl = normalizedLicenseUrl.contains("/licenses/by/")
+                        || normalizedLicenseUrl.contains("/licenses/by-sa/")
+                        || normalizedLicenseUrl.contains("/publicdomain/");
+                // Only CC BY, CC BY-SA, CC0 and Public Domain terms enter the
+                // monetizable catalogue. NC, ND and unknown licences are excluded.
+                if (!reusableLicenseCode && !reusableLicenseUrl) continue;
+                if (normalizedLicenseCode.contains("by-nc")
+                        || normalizedLicenseCode.contains("by-nd")
+                        || normalizedLicenseCode.contains("non-commercial")
+                        || normalizedLicenseCode.contains("noncommercial")
+                        || normalizedLicenseCode.contains("no-derivatives")
+                        || normalizedLicenseCode.contains("all rights reserved")
+                        || normalizedLicenseUrl.contains("/by-nc/")
+                        || normalizedLicenseUrl.contains("/by-nd/")) {
+                    continue;
+                }
                 if (id.isEmpty() || title.isEmpty()
                         || !mediaUrl.startsWith("https://")
                         || !landingUrl.startsWith("https://")
@@ -112,8 +140,12 @@ public final class OpenverseSource {
                 String provider = item.optString("provider",
                         item.optString("source", "Openverse"));
                 String artwork = item.optString("thumbnail", "");
+                // Openverse's API defines duration in milliseconds (not seconds).
                 long durationMs = Math.max(0L,
-                        (long) (item.optDouble("duration", 0.0) * 1000.0));
+                        Math.round(item.optDouble("duration", 0.0)));
+                // Reject declared preview-sized assets. Unknown duration remains eligible
+                // for discovery, but is not used as proof of a full-length recording.
+                if (durationMs > 0L && durationMs <= 30000L) continue;
 
                 tracks.add(new MusicTrack(
                         id, title, creator, "", artwork, mediaUrl,
