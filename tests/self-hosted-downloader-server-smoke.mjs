@@ -99,7 +99,15 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   await writeFile(fakeYtDlp,fakeScript);
   await chmod(fakeYtDlp,0o755);
   const port=await freePort();
-  server=spawn(process.execPath,["server/index.js"],{
+  // Start the exact Railway bridge router around the actual Express backend.
+  // The unrelated Scrapr package is not needed for these routes.
+  const launchBridge=`
+    import {app} from "./server/index.js";
+    import bridge from "./integrations/scrapr-bridge/server.cjs";
+    const service=bridge.createApp({library:{},token:process.env.PLATFORM_API_TOKEN,platformApp:app});
+    service.listen(Number(process.env.PORT),"127.0.0.1");
+  `;
+  server=spawn(process.execPath,["--input-type=module","-e",launchBridge],{
     cwd:root,
     env:{...process.env,PORT:String(port),PLATFORM_API_TOKEN:token,YTDLP_PATH:fakeYtDlp,YTDLP_JS_RUNTIME:"node",ARGV_CAPTURE_PATH:argsCapture,ALLOWED_ORIGINS:"*"},
     stdio:["ignore","pipe","pipe"]
@@ -187,6 +195,70 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   const fullDecode=spawnSync("ffmpeg",["-v","error","-xerror","-i",outputMp4,"-f","null","-"],{encoding:"utf8"});
   assert.equal(fullDecode.status,0,"Full saved file must decode");
   console.log("PASS portrait 480p and complete decode");
+
+  // Run the real Worker handler against the real local HTTP backend. Only the
+  // transport origin is mapped to loopback; authorization and response bodies
+  // travel through the backend. No Cloudflare or Railway account is contacted.
+  const {default:worker}=await import("../src/index.js");
+  const originalFetch=globalThis.fetch;
+  const qaOrigin="https://backend-fixture.example";
+  const localWorkerOrigin="https://aryanzz-fixture.example";
+  const explicit={PLATFORM_API_ORIGIN:qaOrigin,PLATFORM_API_TOKEN:token};
+  const bridge={PLATFORM_USE_SCRAPR_BRIDGE:"true",SCRAPR_BRIDGE_URL:qaOrigin,SCRAPR_BRIDGE_TOKEN:token};
+  const calls=[];
+  const request=(mode,value)=>new Request(localWorkerOrigin+"/api/download?"+new URLSearchParams({url:sourceUrl,mode,[mode==="audio"?"bitrate":"quality"]:String(value)}));
+  globalThis.fetch=async(input,init={})=>{
+    const target=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
+    assert.equal(target.origin,qaOrigin);
+    assert.ok(["/api/info","/api/download"].includes(target.pathname));
+    assert.equal(init.redirect,"error");
+    calls.push({path:target.pathname,params:target.searchParams});
+    return originalFetch(base+target.pathname+target.search,init);
+  };
+  try{
+    const rules=[{env:{...bridge,PLATFORM_USE_SCRAPR_BRIDGE:"false"},expected:503},{env:{...bridge,PLATFORM_API_ORIGIN:qaOrigin},expected:503}];
+    for(const {env,expected} of rules){
+      const rejected=await worker.fetch(request("video",1080),env);
+      assert.equal(rejected.status,expected,"Disabled or partial configuration must not fall into an unintended backend");
+    }
+    assert.equal(calls.length,0);
+    const deny=await worker.fetch(request("video",1080),{...explicit,PLATFORM_API_TOKEN:"incorrect-test-token"});
+    assert.ok([401,403].includes(deny.status),"Refuse bad credentials without a media attachment");
+    assert.equal(deny.headers.has("content-disposition"),false);
+    await deny.body?.cancel();
+    const infoRes=await worker.fetch(new Request(localWorkerOrigin+"/api/platform/info",{
+      method:"POST",headers:{"content-type":"application/json"},
+      body:JSON.stringify({url:sourceUrl,expectedPlatform:"youtube"})
+    }),bridge);
+    assert.equal(infoRes.status,200);
+    const result=await infoRes.json();
+    assert.equal(result.providerReady,true);
+    assert.ok(result.serverMp4Heights.includes(1080));
+    assert.equal(result.serverMp3Available,true);
+    for(const {mode,value,env,file,mime} of [
+      {mode:"video",value:1080,env:bridge,file:outputMp4,mime:"video/mp4"},
+      {mode:"audio",value:320,env:explicit,file:outputMp3,mime:"audio/mpeg"}
+    ]){
+      const response=await worker.fetch(request(mode,value),env);
+      assert.equal(response.status,200,await response.clone().text());
+      assert.equal(response.headers.get("content-type"),mime);
+      assert.match(response.headers.get("content-disposition")||"",/^attachment;/i);
+      const bytes=new Uint8Array(await response.arrayBuffer());
+      assert.equal(bytes.length,Number(response.headers.get("content-length")));
+      assert.ok(bytes.length>1000);
+      assert.equal(calls.at(-1).params.get(mode==="audio"?"bitrate":"quality"),String(value));
+      await writeFile(file,bytes);
+      if(mode==="video")assert.equal(probeHeight(file),value);
+      else{
+        const actual=spawnSync("ffprobe",["-v","error","-select_streams","a:0","-show_entries","stream=bit_rate","-of","default=noprint_wrappers=1:nokey=1",file],{encoding:"utf8"});
+        assert.equal(actual.status,0);
+        assert.equal(Number(actual.stdout.trim()),value*1000);
+      }
+      const decoded=spawnSync("ffmpeg",["-v","error","-xerror","-i",file,"-f","null","-"],{encoding:"utf8"});
+      assert.equal(decoded.status,0,"The full transfer through Worker must decode");
+    }
+  }finally{globalThis.fetch=originalFetch;}
+  console.log("PASS Worker to local backend: explicit and bridge setup, unauthorized and misconfigured rejection, real exact MP4/MP3 bytes and full decode.");
 
   console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
 }finally{
