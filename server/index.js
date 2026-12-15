@@ -49,6 +49,20 @@ function validateUrl(raw) {
   if (u.username || u.password || u.port) throw new Error("URL dengan kredensial atau port khusus tidak diizinkan.");
   return u.href;
 }
+function classifyExtractorFailure(raw){
+  const message=String(raw||"").slice(-24000);
+  const failure=(status,code,error)=>Object.assign(new Error(error),{status,code});
+  if(/HTTP Error 429|too many requests|rate.limit/i.test(message))return failure(429,"MEDIA_SOURCE_RATE_LIMIT","Platform sedang membatasi permintaan. Coba lagi nanti.");
+  if(/sign in|logged[- ]in|log in|login required|private video|private account/i.test(message))return failure(422,"MEDIA_SOURCE_LOGIN_REQUIRED","Sumber meminta akses masuk sehingga file tidak bisa diambil lewat tautan ini.");
+  if(/DRM|copyright restriction|not available in your country|geo.restricted|download(?:ing)? (?:is |has been )?disabled/i.test(message))return failure(422,"MEDIA_SOURCE_RESTRICTED","Sumber membatasi akses atau unduhan. Gunakan media yang dapat diunduh dengan izin.");
+  if(/HTTP Error (?:401|403)|access denied|forbidden/i.test(message))return failure(422,"MEDIA_SOURCE_ACCESS_DENIED","Platform menolak akses ke media ini. Pastikan tautan publik dan unduhan diizinkan.");
+  if(/HTTP Error (?:404|410)|this content (?:isn.t|is not) available|video unavailable|no longer available|has been removed|video not found|post not found/i.test(message))return failure(422,"MEDIA_SOURCE_UNAVAILABLE","Media tidak tersedia dari platform. Periksa apakah tautan masih aktif.");
+  if(/read timed out|connect(?:ion)? timed out|operation timed out/i.test(message))return failure(504,"MEDIA_INFO_TIMEOUT","Sumber belum merespons tepat waktu. Coba periksa ulang tautannya.");
+  if(/connection reset|temporary failure|network is unreachable|HTTP Error 5\d\d/i.test(message))return failure(502,"MEDIA_SOURCE_NETWORK","Koneksi ke platform gagal sementara. Coba kembali nanti.");
+  if(/unsupported URL/i.test(message))return failure(422,"MEDIA_SOURCE_UNSUPPORTED","Jenis tautan ini belum didukung oleh mesin ekstraksi.");
+  if(/requested format is not available|no video formats/i.test(message))return failure(422,"MEDIA_FORMAT_UNAVAILABLE","Format media yang diminta tidak tersedia pada sumber.");
+  return failure(502,"MEDIA_EXTRACTION_FAILED","Mesin belum berhasil mengambil media dari platform. Coba tautan publik lain atau ulangi nanti.");
+}
 function run(args, timeout = 180000, signal) {
   if(signal?.aborted)return Promise.reject(Object.assign(new Error("Permintaan dibatalkan."),{status:499}));
   if(activeExtractors>=3)return Promise.reject(Object.assign(new Error("Mesin ekstraksi sedang penuh. Coba lagi dalam 5 detik."),{status:503}));
@@ -64,7 +78,7 @@ function run(args, timeout = 180000, signal) {
     child.stdout.on("data",d=>{stdout+=d.toString();if(stdout.length>4_000_000){child.kill("SIGKILL");finish(new Error("Metadata terlalu besar."));}});
     child.stderr.on("data",d=>{stderr+=d.toString();if(stderr.length>24000)stderr=stderr.slice(-24000);});
     child.on("error",()=>finish(new Error("yt-dlp tidak tersedia pada server.")));
-    child.on("close",code=>code===0?finish(null,stdout):finish(new Error(stderr.trim().split("\n").slice(-3).join(" ").slice(-900)||"Proses media gagal.")));
+    child.on("close",code=>code===0?finish(null,stdout):finish(classifyExtractorFailure(stderr)));
   });
 }
 function cleanTitle(s){return String(s||"aryanzz-media").replace(/[\\/:*?"<>|\r\n]+/g,"_").slice(0,100);}
@@ -198,7 +212,8 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     if(/sign in|logged[- ]in|log in|login required/i.test(e.message)){
       return res.status(422).json({ok:false,code:"MEDIA_SOURCE_LOGIN_REQUIRED",error:"Sumber meminta akses masuk sehingga file tidak bisa diambil lewat tautan ini."});
     }
-    res.status(e.status||400).json({ok:false,error:e.message});
+    if(e.status===429)res.setHeader("Retry-After","60");
+    res.status(e.status||400).json({ok:false,...(e.code?{code:e.code}:{}),error:e.message});
   }
 });
 async function handleMediaDownload(req,res){
@@ -284,7 +299,7 @@ async function handleMediaDownload(req,res){
     });
   } catch(e){
     cleanup();
-    if(!res.headersSent&&!res.destroyed){if(e.status===503)res.setHeader("Retry-After","5");res.status(signal.aborted?504:e.status||400).json({ok:false,error:e.message});}
+    if(!res.headersSent&&!res.destroyed){if(e.status===503)res.setHeader("Retry-After","5");if(e.status===429)res.setHeader("Retry-After","60");res.status(signal.aborted?504:e.status||400).json({ok:false,...(e.code?{code:e.code}:{}),error:e.message});}
   }
 }
 app.get("/api/download",requirePlatformToken,handleMediaDownload);
