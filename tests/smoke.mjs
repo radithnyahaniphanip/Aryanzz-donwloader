@@ -695,9 +695,16 @@ try{
   globalThis.fetch=originalBackendFetch;
 }
 const originalSocialFetch=globalThis.fetch;
+const mp4Bytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
+const mp3ProbeBytes=Uint8Array.from([0x49,0x44,0x33,0x04,0,0,0,0,0,0]);
 try{
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example"&&["/video-720.mp4","/video-1080.mp4","/audio.mp3"].includes(url.pathname)){
+      const audio=url.pathname.endsWith(".mp3"),bytes=audio?mp3ProbeBytes:mp4Bytes;
+      assert.match(new Headers(init.headers).get("range")||"",/^bytes=0-/);
+      return new Response(bytes,{status:206,headers:{"content-type":audio?"audio/mpeg":"video/mp4","content-length":String(bytes.length),"content-range":`bytes 0-${bytes.length-1}/${bytes.length}`,"accept-ranges":"bytes"}});
+    }
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
     assert.equal(url.pathname,"/api/download/tiktok");
     assert.equal(url.searchParams.get("url"),"https://www.tiktok.com/@demo/video/1234567890");
@@ -717,6 +724,7 @@ try{
   assert.equal(socialData.providerName,"Public API");
   assert.equal(socialData.title,"Test TikTok");
   assert.equal(socialData.formats.length,3);
+  assert.ok(socialData.formats.every(item=>item.verified===true));
   assert.equal(socialData.formats[0].mode,"video");
   assert.equal(socialData.formats[0].height,1080,"1080p text labels must normalize into a selectable resolution");
   assert.equal(socialData.formats[1].height,720);
@@ -724,7 +732,6 @@ try{
   assert.match(socialData.formats[0].downloadUrl,/api\/social-file/);
   assert.match(socialData.formats[0].previewUrl,/preview=1/);
   assert.equal(new URL(socialData.formats[0].downloadUrl).origin,"https://aryanzz.example");
-  const mp4Bytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input.url);
     assert.equal(url.hostname,"cdn.example");
@@ -791,6 +798,9 @@ try{
   ];
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example"&&url.pathname==="/tiktok.mp4"){
+      return new Response(mp4Bytes,{status:206,headers:{"content-type":"video/mp4","content-length":String(mp4Bytes.length),"content-range":`bytes 0-${mp4Bytes.length-1}/${mp4Bytes.length}`,"accept-ranges":"bytes"}});
+    }
     if(url.hostname==="instagr.am")return new Response(null,{status:302,headers:{location:"https://www.instagram.com/p/TestInstagram/"}});
     if(url.hostname==="www.instagram.com")return new Response('<html><head><link rel="canonical" href="https://www.instagram.com/p/TestInstagram/"></head><body></body></html>',{status:200,headers:{"content-type":"text/html"}});
     if(url.hostname==="s.snackvideo.com")return new Response("public page unavailable in provider-matrix fixture",{status:404});
