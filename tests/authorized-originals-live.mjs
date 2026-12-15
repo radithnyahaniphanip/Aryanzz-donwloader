@@ -10,6 +10,8 @@ import path from "node:path";
 import {searchCuratedVideos,getCuratedVideoFile} from "../src/curated-open-video.js";
 import {searchCuratedAudio,getCuratedAudioFile} from "../src/curated-open-audio.js";
 
+import worker from "../src/index.js";
+
 const {chromium}=await import(process.env.ARYANZZ_LIVE_PLAYWRIGHT);
 const dir=await mkdtemp(path.join(tmpdir(),"aryanzz-authorized-originals-"));
 const failures=[];
@@ -19,7 +21,8 @@ const server=http.createServer(async(req,res)=>{
     const pathname=new URL(request.url).pathname;
     if(pathname==="/"){res.writeHead(200,{"content-type":"text/html"});res.end("<!doctype html><title>Authorized original test</title>");return;}
     const response=pathname==="/api/open-video/file"?await getCuratedVideoFile(request):
-      pathname==="/api/open-audio/file"?await getCuratedAudioFile(request):new Response("Not found",{status:404});
+      pathname==="/api/open-audio/file"?await getCuratedAudioFile(request):
+      pathname==="/api/download"?await worker.fetch(request,{}):new Response("Not found",{status:404});
     res.writeHead(response.status,Object.fromEntries(response.headers));
     if(response.body)await pipeline(Readable.fromWeb(response.body),res);
     else res.end();
@@ -75,6 +78,18 @@ try{
         assert.ok(Math.abs(Number(proof.format.duration)-item.durationSeconds)<1);
         if(format.audioChannels)assert.ok(proof.streams.some(s=>s.codec_type==="audio"));
         await rm(file,{force:true});
+        if(item.id==="sintel-official-trailer"){
+          const direct="https://download.blender.org/durian/trailer/sintel_trailer-"+format.height+"p.mp4";
+          const checked=await worker.fetch(new Request(base+"/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:direct})}),{});
+          assert.equal(checked.status,200);
+          const details=await checked.json();
+          assert.equal(details.extension,"mp4");
+          assert.equal(details.size,format.bytes);
+          const downloadUrl="/api/download?"+new URLSearchParams({url:direct});
+          const verified=await save({...format,downloadUrl},"direct-sintel-"+format.height+".mp4");
+          assert.equal(verified.proof.streams.find(s=>s.codec_type==="video")?.height,format.height);
+          await rm(verified.file,{force:true});
+        }
       }catch(error){failures.push({query,height:format.height,error:String(error.message)});}
     }
   }
