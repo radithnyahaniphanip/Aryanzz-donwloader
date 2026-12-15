@@ -180,6 +180,19 @@ app.post("/api/search",requirePlatformToken,async(req,res)=>{
   }catch(error){res.status(502).json({error:error.message||"Pencarian judul gagal. Coba kata kunci lain."});}
 });
 
+function mediaFormatAvailability(info){
+  const all=Array.isArray(info.formats)?info.formats.filter(f=>f&&typeof f==="object"):[];
+  // Do not advertise restricted formats or invent qualities by upscaling.
+  const formats=all.filter(f=>f.has_drm!==true);
+  const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.width)>0?Math.min(Number(f.width),Number(f.height)):Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
+  const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||(!all.length&&info.has_drm!==true&&!!(info.acodec&&info.acodec!=="none"));
+  return {heights,audioAvailable,restricted:info.has_drm===true||(all.length>0&&formats.length===0)};
+}
+function validateDownloadMode(value){
+  const mode=value??"video";
+  if(mode!=="video"&&mode!=="audio")throw Object.assign(new Error("Mode unduhan tidak valid."),{status:400,code:"MEDIA_MODE_INVALID"});
+  return mode;
+}
 app.post("/api/info",requirePlatformToken,async(req,res)=>{
   const controller=new AbortController();
   res.once("close",()=>{if(!res.writableFinished)controller.abort();});
@@ -189,9 +202,8 @@ app.post("/api/info",requirePlatformToken,async(req,res)=>{
     const raw=await run(["--dump-single-json","--no-warnings","--no-playlist","--skip-download","--socket-timeout",fast?"4":"8","--retries",fast?"0":"1","--extractor-retries",fast?"0":"1",url],fast?6000:18000,controller.signal);
     const info=JSON.parse(raw);
     if(info._type==="playlist"||info._type==="multi_video"||Array.isArray(info.entries))return res.status(422).json({ok:false,code:"MEDIA_COLLECTION",error:"Tautan ini berisi beberapa media. Pilih satu item di Cari Playlist atau tempel tautan file yang spesifik."});
-    const formats=Array.isArray(info.formats)?info.formats:[];
-    const heights=[...new Set(formats.filter(f=>f.vcodec&&f.vcodec!=="none"&&f.height).map(f=>Number(f.width)>0?Math.min(Number(f.width),Number(f.height)):Number(f.height)).filter(h=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(h)))].sort((a,b)=>a-b);
-    const audioAvailable=formats.some(f=>f.acodec&&f.acodec!=="none")||!!(info.acodec&&info.acodec!=="none");
+    const {heights,audioAvailable,restricted}=mediaFormatAvailability(info);
+    if(restricted)return res.status(422).json({ok:false,code:"MEDIA_SOURCE_RESTRICTED",error:"Format sumber dilindungi dan tidak tersedia untuk unduhan."});
     if(!heights.length&&!audioAvailable)return res.status(422).json({ok:false,code:"MEDIA_FORMAT_UNAVAILABLE",error:"Sumber ini tidak menyediakan MP4 atau audio yang dapat diunduh."});
     res.json({
       ok:true,
@@ -226,7 +238,7 @@ async function handleMediaDownload(req,res){
   const cleanup=()=>{if(released)return;released=true;clearTimeout(deadline);activeDownloads--;if(jobDir)try{rmSync(jobDir,{recursive:true,force:true});}catch{}};
   try {
     const url=validateUrl(req.body?.url||req.query?.url);
-    const mode=(req.body?.mode??req.query?.mode)==="audio"?"audio":"video";
+    const mode=validateDownloadMode(req.body?.mode??req.query?.mode);
     const rawHeight=req.body?.quality??req.query?.quality;
     const height=qualityHeight(rawHeight);
     if(mode==="video"&&rawHeight!=null&&Number(rawHeight)!==height)throw new Error("Resolusi tidak didukung.");
