@@ -113,34 +113,86 @@
   return lines.map(x=>[x]);
  }
  function column(index){let s="";for(let n=index;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;}
- function xlsx(answer){
- const rows=tableRows(answer).slice(0,650),maxCols=Math.max(1,...rows.map(row=>Math.min(24,row.length))),lastCol=column(maxCols),lastRow=Math.max(1,rows.length);
- const sheet=rows.map((row,i)=>'<row r="'+(i+1)+'">'+Array.from({length:maxCols},(_,j)=>{
-  const ref=column(j+1)+(i+1),trim=String(row[j]??"").trim(),style=i===0?' s="1"':"";
-  const formula=/^=(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|MEDIAN|STDEV\.S|VAR\.S|IF|IFERROR|SUMIF|COUNTIF|ROUND|ABS|CORREL|SLOPE|INTERCEPT|RSQ|QUARTILE\.INC|FORECAST\.LINEAR)\([A-Z0-9$,:._,"' +\-*\/<>=]+\)$/i.test(trim)&&!/\[[^\]]+\]|https?:|WEBSERVICE|HYPERLINK|DDE/i.test(trim);
-  if(i>0&&formula)return '<c r="'+ref+'"'+style+'><f>'+xml(trim.slice(1))+'</f><v></v></c>';
-const numeric=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trim)&&trim.length<18;
-  if(numeric)return '<c r="'+ref+'"'+style+'><v>'+trim+'</v></c>';
-  const value=/^[=+@]/.test(trim)?"'"+trim:trim;
-  return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
- }).join("")+'</row>').join("");
- const types='<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
- const workbook='<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Hasil ARYANZZ" sheetId="1" r:id="rId1"/></sheets><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>';
- const rels='<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+ function xlsx(answer,sourceText=""){
+ const collect=(input,defaultName)=>{
+  const sections=[];let current={name:defaultName,lines:[]};
+  const flush=()=>{if(current.lines.some(line=>String(line).trim()))sections.push(current);};
+  for(const line of String(input||"").split(/\r?\n/)){
+   const heading=line.trim().match(/^#{1,3}\s*(?:Sheet|Lembar)\s*[:\-]\s*(.+)$/i);
+   const sourceSheet=line.trim().match(/^\[Sheet:\s*([^\]]+)\]/i);
+   const sourceFile=line.trim().match(/^\[FILE:\s*([^\]]+)\]/i);
+   if(heading||sourceSheet||sourceFile){
+    flush();current={name:(heading?.[1]||sourceSheet?.[1]||sourceFile?.[1]||defaultName).trim(),lines:[]};
+    continue;
+   }
+   current.lines.push(line);
+  }
+  flush();
+  return sections;
+ };
+ const parseRows=lines=>{
+  const clean=lines.filter(line=>String(line).trim());
+  const pipe=clean.filter(line=>String(line).trim().startsWith("|"));
+  if(pipe.length>=2){
+   return pipe.map(line=>String(line).trim().replace(/^\|/,"").replace(/\|$/,"").split("|").map(x=>x.trim()))
+    .filter(row=>!row.every(cell=>/^:?-{2,}:?$/.test(cell))).slice(0,650);
+  }
+  const tab=clean.filter(line=>String(line).includes("\t"));
+  if(tab.length>=2)return csvRows(clean.join("\n"),"\t").slice(0,650);
+  const comma=clean.filter(line=>String(line).includes(","));
+  if(comma.length>=2)return csvRows(clean.join("\n"),",").slice(0,650);
+  const semicolon=clean.filter(line=>String(line).includes(";"));
+  if(semicolon.length>=2)return csvRows(clean.join("\n"),";").slice(0,650);
+  return clean.slice(0,650).map(line=>[String(line).trim()]);
+ };
+ const groups=[
+  ...collect(answer,"Hasil").map(section=>({name:section.name,rows:parseRows(section.lines)})),
+  ...collect(sourceText,"Data Sumber").map(section=>({name:"Sumber - "+section.name,rows:parseRows(section.lines)}))
+ ].filter(group=>group.rows.length);
+ if(!groups.length)groups.push({name:"Hasil",rows:tableRows(answer).slice(0,650)});
+ const used=new Set();
+ for(const group of groups.slice(0,10)){
+  const base=String(group.name||"Sheet").replace(/[\[\]:*?\/\\]/g," ").trim().slice(0,31)||"Sheet";
+  let name=base,n=2;
+  while(used.has(name.toLowerCase())){
+   const suffix=" "+n++;name=base.slice(0,31-suffix.length)+suffix;
+  }
+  group.name=name;used.add(name.toLowerCase());
+ }
+ const sheetParts=[],sheetRels=[],overrides=[],sheetNames=[];
+ const count=Math.min(groups.length,10);
+ for(let index=0;index<count;index++){
+  const group=groups[index],rows=(group.rows.length?group.rows:[["Output"],[""]]).slice(0,650);
+  const maxCols=Math.max(1,...rows.map(row=>Math.min(24,row.length))),lastCol=column(maxCols),lastRow=rows.length;
+  const sheet=rows.map((row,i)=>'<row r="'+(i+1)+'">'+Array.from({length:maxCols},(_,j)=>{
+   const ref=column(j+1)+(i+1),trim=String(row[j]??"").trim(),style=i===0?' s="1"':"";
+   const formula=/^=(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|MEDIAN|STDEV\.S|VAR\.S|IF|IFERROR|SUMIF|COUNTIF|ROUND|ABS|CORREL|SLOPE|INTERCEPT|RSQ|QUARTILE\.INC|FORECAST\.LINEAR)\([A-Z0-9$,:._,"' +\-*\/<>=]+\)$/i.test(trim)&&!/\[[^\]]+\]|https?:|WEBSERVICE|HYPERLINK|DDE/i.test(trim);
+   if(i>0&&formula)return '<c r="'+ref+'"'+style+'><f>'+xml(trim.slice(1))+'</f><v></v></c>';
+   const numeric=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trim)&&trim.length<18;
+   if(numeric)return '<c r="'+ref+'"'+style+'><v>'+trim+'</v></c>';
+   const value=/^[=+@]/.test(trim)?"'"+trim:trim;
+   return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
+  }).join("")+'</row>').join("");
+  const sheetXml='<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>'+sheet+'</sheetData>'+(lastRow>1?'<autoFilter ref="A1:'+lastCol+lastRow+'"/>':"")+'</worksheet>';
+  sheetParts.push(["xl/worksheets/sheet"+(index+1)+".xml",sheetXml]);
+  sheetRels.push('<Relationship Id="rId'+(index+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(index+1)+'.xml"/>');
+  overrides.push('<Override PartName="/xl/worksheets/sheet'+(index+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>');
+  sheetNames.push('<sheet name="'+xml(group.name)+'" sheetId="'+(index+1)+'" r:id="rId'+(index+1)+'"/>');
+ }
+ const workbook='<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+sheetNames.join("")+'</sheets><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>';
+ const rels='<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheetRels.join("")+'<Relationship Id="rId'+(count+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
  const styles='<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF176B87"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
- const sheetXml='<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>'+sheet+'</sheetData>'+(lastRow>1?'<autoFilter ref="A1:'+lastCol+lastRow+'"/>':"")+'</worksheet>';
+ const types='<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+overrides.join("")+'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
  return zip([
   ["[Content_Types].xml",types],
   ["_rels/.rels",'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
   ["xl/workbook.xml",workbook],
   ["xl/_rels/workbook.xml.rels",rels],
   ["xl/styles.xml",styles],
-  ["xl/worksheets/sheet1.xml",sheetXml]
+  ...sheetParts
  ],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 }
-// Generate an actual editable Office Open XML presentation. No macros,
- // external relationships or embedded executable content.
- function pptx(answer){
+function pptx(answer){
   const raw=String(answer||"").replace(/\r/g,"").trim();
   const slides=[];let title="Presentasi ARYANZZ",lines=[];
   const flush=()=>{
@@ -261,11 +313,11 @@ function portfolio(answer){
  return new Blob([html],{type:"text/html;charset=utf-8"});
 }
 
-function create(answer,format){
+function create(answer,format,options={}){
   if(!String(answer||"").trim())throw Error("Jawaban AI masih kosong; file tidak dibuat.");
   if(String(answer).length>100000)throw Error("Jawaban terlalu panjang untuk diekspor sekaligus.");
   if(format==="docx")return docx(answer);
-  if(format==="xlsx")return xlsx(answer);
+  if(format==="xlsx")return xlsx(answer,options?.source||"");
   if(format==="pdf")return pdf(answer);
   if(format==="pptx")return pptx(answer);if(format==="portfolio")return portfolio(answer);
   if(format==="txt")return new Blob([String(answer)],{type:"text/plain;charset=utf-8"});
