@@ -19,6 +19,19 @@ jobs:
           node --check public/shiro-office-import.js
           node --check public/shiro-office-artifacts.js
           node --check public/shiro-office.js
+      - name: Check full local analysis contract
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const intake = fs.readFileSync("public/shiro-office-import.js", "utf8");
+          const office = fs.readFileSync("public/shiro-office.js", "utf8");
+          for (const token of ["MAX_LOCAL_TEXT=1000000", "analysisContent", "analysisTruncated", "rowsPerSheet:500"]) {
+            if (!intake.includes(token)) throw new Error("Import contract missing: " + token);
+          }
+          for (const token of ["result.analysisContent||result.content", "result.analysisTruncated===true", "state.parsed.analysisContent||state.parsed.content", "truncateUtf8(attachment,20000)"]) {
+            if (!office.includes(token)) throw new Error("Office analysis contract missing: " + token);
+          }
+          NODE
       - name: Generate Office artifacts
         run: |
           node --input-type=commonjs <<'NODE'
