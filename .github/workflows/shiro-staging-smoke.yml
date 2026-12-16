@@ -48,6 +48,7 @@ jobs:
           if (data.app !== "Shiro Aryanzz") throw new Error("Unexpected app identity.");
           if (data.chat !== false) throw new Error("Staging chat must remain disabled until isolated model credentials are configured.");
           if (data.backgroundTasks !== true) throw new Error("Isolated D1 task storage or staging rate limiter is not ready.");
+          if (data.specialistModels !== true) throw new Error("Specialist reasoning profiles are not configured on staging.");
           console.log(JSON.stringify({
             app: data.app,
             chat: data.chat,
@@ -92,12 +93,24 @@ jobs:
             --data '{"email":"staging-probe@example.invalid"}' \
             --output "$RUNNER_TEMP/shiro-otp-guard.json" --write-out "%{http_code}" \
             "$BASE_URL/auth/email/otp")"
-          test "$code" = "503" || { echo "Unexpected OTP guard HTTP $code"; cat "$RUNNER_TEMP/shiro-otp-guard.json"; exit 1; }
+          test "$code" = "200" || { echo "Unexpected OTP staging HTTP $code"; cat "$RUNNER_TEMP/shiro-otp-guard.json"; exit 1; }
           node --input-type=module - "$RUNNER_TEMP/shiro-otp-guard.json" <<'NODE'
           import fs from "node:fs";
           const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          if (data.ok !== false || !String(data.summary || "").includes("Login Supabase belum diaktifkan")) {
-            throw new Error("OTP guard did not return the expected disabled-staging response.");
+          if (data.ok !== true || !String(data.summary || "").includes("Jika akun terdaftar")) {
+            throw new Error("Supabase OTP endpoint did not return the expected privacy-preserving response.");
           }
-          console.log("PASS staging origin accepted; OTP delivery remains disabled and no email was sent.");
+          console.log("PASS isolated Supabase Auth accepted the OTP request for a nonexistent .invalid address; no account was created and no email was sent.");
           NODE
+      - name: Verify Dot inference remains disabled until controlled cost test
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://shiro-aryanzz-staging.aryanz.workers.dev"
+          UA="Shiro-Staging-Smoke/1.0 (github.com/radithnyahaniphanip/Aryanzz-donwloader)"
+          code="$(curl --silent --show-error --retry 2 --connect-timeout 15 --max-time 40 \
+            --user-agent "$UA" --header "Accept: application/json" \
+            --output "$RUNNER_TEMP/shiro-dot-guard.json" --write-out "%{http_code}" \
+            "$BASE_URL/api/dot/jobs")"
+          test "$code" = "503" || { echo "Unexpected Dot guard HTTP $code"; cat "$RUNNER_TEMP/shiro-dot-guard.json"; exit 1; }
+          echo "PASS Dot endpoint remains disabled; no model inference or token usage was triggered."
