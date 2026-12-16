@@ -64,7 +64,7 @@
   const m2=popVar,m3=a.reduce((t,x)=>t+(x-mean)**3,0)/n,m4=a.reduce((t,x)=>t+(x-mean)**4,0)/n;
   const skew=m2?m3/Math.pow(m2,1.5):null,kurt=m2?m4/(m2*m2)-3:null;
   const outliers=a.filter(x=>x<q1-1.5*iqr||x>q3+1.5*iqr);
-  return {n,mean,median,mode:modes.length?modes.join(", "):"No repeated mode",min,max,range:max-min,q1,q3,iqr,populationVariance:popVar,sampleVariance:sampleVar,standardDeviation:sd,coefficientVariation:cv,skewness:skew,excessKurtosis:kurt,outlierCount:outliers.length,outlierValues:outliers.slice(0,20)};
+  return {n,sum,mean,median,mode:modes.length?modes.join(", "):"No repeated mode",min,max,range:max-min,p10:quantile(a,.10),q1,q3,p90:quantile(a,.90),iqr,populationVariance:popVar,sampleVariance:sampleVar,standardDeviation:sd,coefficientVariation:cv,skewness:skew,excessKurtosis:kurt,outlierCount:outliers.length,outlierValues:outliers.slice(0,20)};
  }
  function correlation(a,b){
   const pairs=[];for(let i=0;i<Math.min(a.length,b.length);i++){if(Number.isFinite(a[i])&&Number.isFinite(b[i]))pairs.push([a[i],b[i]]);}
@@ -90,7 +90,8 @@
    const raw=data.map(row=>row[i]??"");
    const values=raw.map(parseNumber),valid=values.filter(v=>v!==null);
    missing.push({name,count:raw.length-valid.length});
-   if(valid.length>=3&&valid.length/raw.length>=.65){const all=values.map(v=>v===null?NaN:v);numeric.push({name,index:i,values:all,stats:statsFor(valid)});}
+   const identifier=/\b(?:id|kode|code|sku|barcode|nomor|no\.?|phone|telepon|nik|zip|postal|rekening|account)\b/i.test(name);
+   if(!identifier&&valid.length>=3&&valid.length/raw.length>=.65){const all=values.map(v=>v===null?NaN:v);numeric.push({name,index:i,values:all,stats:statsFor(valid)});}
    else{const map=new Map();for(const v of raw){const key=String(v??"").trim();if(key)map.set(key,(map.get(key)||0)+1);}if(map.size&&map.size<=100)categorical.push({name,unique:map.size,top:[...map.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8)});}
   });
   const seen=new Set();let duplicates=0;for(const row of data){const k=JSON.stringify(row);if(seen.has(k))duplicates++;else seen.add(k);}
@@ -105,10 +106,11 @@
   const out=["DETERMINISTIC DATA AUDIT — calculated locally from the uploaded file."];
   for(const r of reports){
    out.push("\nDATASET: "+r.name+" | Rows: "+r.rows+" | Columns: "+r.columns+" | Duplicate rows: "+r.duplicates);
+   out.push("MISSING VALUES BY VARIABLE");for(const m of r.missing)out.push(m.name+": "+m.count+" missing ("+fmt(r.rows?m.count/r.rows*100:0)+"%).");
    if(r.numeric.length){
     out.push("NUMERIC VARIABLE SUMMARY");
-    out.push("Variable | n | Missing | Mean | Median | Mode | Min | Q1 | Q3 | Max | IQR | Sample SD | Sample variance | CV% | Outliers");
-    for(const c of r.numeric){const s=c.stats,m=r.missing.find(x=>x.name===c.name);out.push([c.name,s.n,m?m.count:0,fmt(s.mean),fmt(s.median),s.mode,fmt(s.min),fmt(s.q1),fmt(s.q3),fmt(s.max),fmt(s.iqr),fmt(s.standardDeviation),fmt(s.sampleVariance),fmt(s.coefficientVariation),s.outlierCount].join(" | "));}
+    out.push("Variable | n | Sum | Mean | Median | Mode | Min | P10 | Q1 | Q3 | P90 | Max | Range | IQR | Sample SD | Sample variance | Population variance | CV% | Skewness | Excess kurtosis | Outliers");
+    for(const c of r.numeric){const s=c.stats;out.push([c.name,s.n,fmt(s.sum),fmt(s.mean),fmt(s.median),s.mode,fmt(s.min),fmt(s.p10),fmt(s.q1),fmt(s.q3),fmt(s.p90),fmt(s.max),fmt(s.range),fmt(s.iqr),fmt(s.standardDeviation),fmt(s.sampleVariance),fmt(s.populationVariance),fmt(s.coefficientVariation),fmt(s.skewness),fmt(s.excessKurtosis),s.outlierCount+(s.outlierValues.length?": "+s.outlierValues.map(fmt).join(", "):"")].join(" | "));}
    }else out.push("No numeric columns with enough valid observations were detected.");
    if(r.correlations.length){out.push("PEARSON CORRELATIONS");for(const c of r.correlations)out.push(c.x+" vs "+c.y+": r="+fmt(c.r)+" (n="+c.n+").");}
    if(r.regressions.length){out.push("SIMPLE LINEAR REGRESSION (descriptive only)");for(const x of r.regressions)out.push(x.y+" = "+fmt(x.intercept)+" + "+fmt(x.slope)+" × "+x.x+"; R²="+fmt(x.rSquared)+"; n="+x.n+".");}
@@ -149,6 +151,7 @@
   return slug||"hasil-shiro-office";
  }
  function extFor(format){return format==="portfolio"?"html":format;}
+ function truncateUtf8(value,maxBytes){const text=String(value||""),bytes=new TextEncoder().encode(text);if(bytes.byteLength<=maxBytes)return text;return new TextDecoder().decode(bytes.slice(0,maxBytes))+"\n[Konten lampiran dipotong agar muat pada batas permintaan.]";}
  function showAnswer(data,format){
   state.answer=String(data.answer||"");state.format=format;
   $("office-answer").textContent=state.answer;
@@ -161,6 +164,7 @@
   if(event)event.preventDefault();
   const prompt=$("office-prompt").value.trim(),selected=$("office-format").value;
   if(!prompt){say("Isi instruksi terlebih dahulu.","error");return;}
+  if(prompt.length>6000||new TextEncoder().encode(prompt).byteLength>8000){say("Instruksi maksimal 6.000 karakter dan 8 KB agar muat diproses AI.","error");return;}
   const files=Array.from($("office-files").files||[]);
   const format=resolveFormat(selected,prompt);
   $("office-run").disabled=true;$("office-download").disabled=true;$("office-result").hidden=true;
@@ -169,8 +173,9 @@
    if(files.length){
     if(files.length>5)throw Error("Maksimal 5 file sekali proses.");
     const parsed=await parseFiles(files);
-    attachment="FILE SOURCE: "+(parsed.sourceFiles||files.map(f=>f.name)).join(", ")+"\n\n"+String(parsed.content||"").slice(0,15500);
+    attachment="FILE SOURCE: "+(Array.isArray(parsed.sourceFiles)?parsed.sourceFiles.map(x=>x.name||String(x)).join(", "):files.map(f=>f.name))+"\n\n"+String(parsed.content||"");
     if(state.stats)attachment+="\n\n"+state.stats;
+    attachment=truncateUtf8(attachment,20000);
    }else{$("office-stats-wrap").hidden=true;state.parsed=null;state.stats="";}
    const message=prompt+"\n\n[SHIRO OFFICE STUDIO — OUTPUT CONTRACT]\nFormat yang diminta: "+format.toUpperCase()+".\n"+outputGuide(format)+"\n\nJika data numerik tersedia, gunakan hasil perhitungan deterministik pada lampiran sebagai angka acuan. Jangan menghitung ulang dengan tebakan. Jelaskan batasan analisis dan jangan menyimpulkan sebab-akibat dari korelasi.";
    say("Mengirim tugas ke Shiro dan menyusun hasil…","info");
