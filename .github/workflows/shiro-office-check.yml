@@ -51,7 +51,10 @@ jobs:
             "| Total | =SUM(B2:B3) |",
             "",
             "## Findings",
-            "- Margin is 75 percent."
+            "- Margin is 75 percent.",
+            "## Project",
+            "- [Project website](https://example.com)",
+            "- ![Project screenshot](https://example.com/project.png)"
           ].join("\n");
           const ext = {docx:"docx",xlsx:"xlsx",pptx:"pptx",portfolio:"html",pdf:"pdf"};
           (async () => {
@@ -131,5 +134,7 @@ jobs:
           assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF"), "PDF output structure missing"
           html = Path("/tmp/shiro-office-portfolio.html").read_text(encoding="utf-8")
           assert "<!doctype html>" in html.lower() and "<section" in html, "Portfolio HTML structure missing"
+          assert '<a href="https://example.com" target="_blank" rel="noopener noreferrer">Project website</a>' in html, "Portfolio project link missing"
+          assert '<img src="https://example.com/project.png"' in html, "Portfolio image missing"
           print("DOCX, XLSX, PPTX ZIP/XML and portfolio HTML checks passed.")
           PY
