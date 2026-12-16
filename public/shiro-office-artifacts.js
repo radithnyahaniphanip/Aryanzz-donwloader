@@ -116,7 +116,7 @@
  function xlsx(answer,sourceText=""){
  const collect=(input,defaultName)=>{
   const sections=[];let current={name:defaultName,lines:[]};
-  const flush=()=>{if(current.lines.some(line=>String(line).trim()&&!/^#{1,6}\\s/.test(String(line).trim())))sections.push(current);};
+  const flush=()=>{if(current.lines.some(line=>String(line).trim()&&!/^#{1,6}\s/.test(String(line).trim())))sections.push(current);};
   for(const line of String(input||"").split(/\r?\n/)){
    const heading=line.trim().match(/^#{1,3}\s*(?:Sheet|Lembar)\s*[:\-]\s*(.+)$/i);
    const sourceSheet=line.trim().match(/^\[Sheet:\s*([^\]]+)\]/i);
