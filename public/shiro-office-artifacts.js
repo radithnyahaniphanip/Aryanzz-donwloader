@@ -151,7 +151,7 @@
  ].filter(group=>group.rows.length);
  if(!groups.length)groups.push({name:"Hasil",rows:tableRows(answer).slice(0,650)});
  const used=new Set();
- for(const group of groups.slice(0,10)){
+ for(const group of groups.slice(0,16)){
   const base=String(group.name||"Sheet").replace(/[\[\]:*?\/\\]/g," ").trim().slice(0,31)||"Sheet";
   let name=base,n=2;
   while(used.has(name.toLowerCase())){
@@ -160,7 +160,7 @@
   group.name=name;used.add(name.toLowerCase());
  }
  const sheetParts=[],sheetRels=[],overrides=[],sheetNames=[];
- const count=Math.min(groups.length,10);
+ const count=Math.min(groups.length,16);
  for(let index=0;index<count;index++){
   const group=groups[index],rows=(group.rows.length?group.rows:[["Output"],[""]]).slice(0,650);
   const maxCols=Math.max(1,...rows.map(row=>Math.min(50,row.length))),lastCol=column(maxCols),lastRow=rows.length;
