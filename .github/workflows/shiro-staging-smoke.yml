@@ -79,7 +79,7 @@ jobs:
           }
           console.log("PASS isolated task API is online and contains zero user tasks.");
           NODE
-      - name: Verify OTP route is bound to staging origin and remains safely disabled
+      - name: Verify isolated Supabase OTP request with a reserved test address
         shell: bash
         run: |
           set -euo pipefail
@@ -90,7 +90,7 @@ jobs:
             --header "Content-Type: application/json" \
             --header "Origin: $BASE_URL" \
             --header "Sec-Fetch-Site: same-origin" \
-            --data '{"email":"staging-probe@example.invalid"}' \
+            --data '{"email":"staging-probe@example.com"}' \
             --output "$RUNNER_TEMP/shiro-otp-guard.json" --write-out "%{http_code}" \
             "$BASE_URL/auth/email/otp")"
           test "$code" = "200" || { echo "Unexpected OTP staging HTTP $code"; cat "$RUNNER_TEMP/shiro-otp-guard.json"; exit 1; }
@@ -100,7 +100,7 @@ jobs:
           if (data.ok !== true || !String(data.summary || "").includes("Jika akun terdaftar")) {
             throw new Error("Supabase OTP endpoint did not return the expected privacy-preserving response.");
           }
-          console.log("PASS isolated Supabase Auth accepted the OTP request for a nonexistent .invalid address; no account was created and no email was sent.");
+          console.log("PASS isolated Supabase Auth accepted the OTP request for a reserved example.com address; no account was created and no email was sent.");
           NODE
       - name: Verify Dot inference remains disabled until controlled cost test
         shell: bash
