@@ -123,7 +123,7 @@
   if(selected!=="auto")return selected;
   const t=String(prompt||"").toLowerCase();
   if(/powerpoint|pptx|presentasi|slide/.test(t))return "pptx";
-  if(/\\bpdf\\b|portable document/.test(t))return "pdf";
+  if(/\bpdf\b|portable document/.test(t))return "pdf";
   if(/portfolio|portofolio/.test(t))return "portfolio";
   if(/excel|xlsx|spreadsheet|statistik|statistika|formula|dashboard|analisis data/.test(t))return "xlsx";
   if(/word|docx|laporan|proposal|surat|dokumen|memo/.test(t))return "docx";
