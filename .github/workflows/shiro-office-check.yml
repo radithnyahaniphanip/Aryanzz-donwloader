@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Check JavaScript syntax
         run: |
           node --check public/shiro-office-import.js
@@ -22,6 +22,7 @@ jobs:
       - name: Generate Office artifacts
         run: |
           node --input-type=commonjs <<'NODE'
+          const fs = require("fs");
           globalThis.window = globalThis;
           require("./public/shiro-office-artifacts.js");
           const api = globalThis.ARYANZZAutoArtifacts;
@@ -39,13 +40,15 @@ jobs:
             "## Findings",
             "- Margin is 75 percent."
           ].join("\n");
+          const ext = {docx:"docx",xlsx:"xlsx",pptx:"pptx",portfolio:"html"};
           (async () => {
-            for (const format of ["docx", "xlsx", "pptx", "portfolio"]) {
+            for (const format of Object.keys(ext)) {
               const blob = api.create(sample, format);
               if (!blob || typeof blob.size !== "number" || blob.size < 500) {
                 throw new Error("Invalid " + format + " artifact");
               }
               const bytes = Buffer.from(await blob.arrayBuffer());
+              fs.writeFileSync("/tmp/shiro-office-" + format + "." + ext[format], bytes);
               if (format === "xlsx" && !bytes.includes(Buffer.from("<f>SUM(B2:B3)</f>"))) {
                 throw new Error("Excel formula was not emitted as a formula cell");
               }
@@ -58,3 +61,52 @@ jobs:
             }
           })().catch(error => { console.error(error); process.exit(1); });
           NODE
+      - name: Validate Office ZIP and XML structure
+        run: |
+          python - <<'PY'
+          import zipfile
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          checks = {
+              "docx": {
+                  "file": "/tmp/shiro-office-docx.docx",
+                  "required": ["[Content_Types].xml", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels"],
+                  "xml": ["[Content_Types].xml", "word/document.xml", "word/styles.xml", "word/_rels/document.xml.rels"],
+              },
+              "xlsx": {
+                  "file": "/tmp/shiro-office-xlsx.xlsx",
+                  "required": ["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels"],
+                  "xml": ["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels"],
+              },
+              "pptx": {
+                  "file": "/tmp/shiro-office-pptx.pptx",
+                  "required": ["[Content_Types].xml", "ppt/presentation.xml", "ppt/slides/slide1.xml", "ppt/slideMasters/slideMaster1.xml"],
+                  "xml": ["[Content_Types].xml", "ppt/presentation.xml", "ppt/slides/slide1.xml", "ppt/slideMasters/slideMaster1.xml"],
+              },
+          }
+          for kind, spec in checks.items():
+              path = Path(spec["file"])
+              assert path.exists() and path.stat().st_size > 500, f"{kind}: output file missing or too small"
+              with zipfile.ZipFile(path) as archive:
+                  assert archive.testzip() is None, f"{kind}: ZIP CRC check failed"
+                  names = set(archive.namelist())
+                  for required in spec["required"]:
+                      assert required in names, f"{kind}: missing {required}"
+                  for name in spec["xml"]:
+                      ET.fromstring(archive.read(name))
+                  if kind == "docx":
+                      doc = archive.read("word/document.xml")
+                      assert b"<w:tbl>" in doc and b"<w:p>" in doc, "DOCX table/paragraph missing"
+                  if kind == "xlsx":
+                      sheet = archive.read("xl/worksheets/sheet1.xml")
+                      book = archive.read("xl/workbook.xml")
+                      assert b"<f>SUM(B2:B3)</f>" in sheet, "XLSX formula missing"
+                      assert b"autoFilter" in sheet and b"pane" in sheet, "XLSX filter/frozen header missing"
+                      assert b"fullCalcOnLoad" in book, "XLSX automatic recalculation missing"
+                  if kind == "pptx":
+                      assert b"slide1.xml" in archive.read("ppt/presentation.xml"), "PPTX slide reference missing"
+          html = Path("/tmp/shiro-office-portfolio.html").read_text(encoding="utf-8")
+          assert "<!doctype html>" in html.lower() and "<section" in html, "Portfolio HTML structure missing"
+          print("DOCX, XLSX, PPTX ZIP/XML and portfolio HTML checks passed.")
+          PY
