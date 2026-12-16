@@ -3,7 +3,7 @@
  */
 (function(root){
  "use strict";
- const MAX_BYTES=6*1024*1024,MAX_TEXT=18000;
+ const MAX_BYTES=6*1024*1024,MAX_TEXT=18000,MAX_LOCAL_TEXT=1000000;
  const extOf=name=>(String(name||"").match(/\.([a-z0-9]+)$/i)?.[1]||"").toLowerCase();
  const txt=new TextDecoder("utf-8");
  const read16=(view,i)=>view.getUint16(i,true),read32=(view,i)=>view.getUint32(i,true);
@@ -57,39 +57,60 @@
  });
  function xmlText(source){
   return entities(String(source||"")
+   .replace(/<\/(?:w:tc|a:tc|table:table-cell)>/g,"\t")
    .replace(/<\/(?:w:p|a:p|text:p|row|table:table-row)>/g,"\n")
    .replace(/<w:tab\b[^>]*\/>/g,"\t").replace(/<w:br\b[^>]*\/>/g,"\n")
    .replace(/<[^>]+>/g," ").replace(/[ \t]+/g," ").replace(/\n\s+/g,"\n")
    .replace(/\n{3,}/g,"\n\n")).trim();
  }
- function readableResult(file,content){
+ function readableResult(file,content,meta={}){
   const text=String(content||"").trim();
   if(!text)throw Error("Berkas ini tidak memiliki teks yang dapat dibaca. PDF hasil scan memerlukan OCR.");
-  if(text.length>MAX_TEXT)throw Error("Dokumen berisi "+text.length+" karakter; batas analisis per permintaan 12.000. Bagi dokumen menjadi beberapa bagian agar revisinya tidak terpotong.");
-  return {name:file.name,content:text,mimeType:file.type||"text/plain"};
+  const analysisContent=text.slice(0,MAX_LOCAL_TEXT);
+  const analysisTruncated=meta.analysisTruncated===true||text.length>MAX_LOCAL_TEXT;
+  return {name:file.name,content:text.slice(0,MAX_TEXT),analysisContent,analysisTruncated,analysisChars:analysisContent.length,fullChars:text.length,mimeType:file.type||"text/plain"};
  }
  function parseXlsxItems(items){
   const files=new Map(items.map(item=>[item.name,item.text]));
-  const parseXml=value=>{const doc=new DOMParser().parseFromString(String(value||''),'application/xml');if(doc.getElementsByTagName('parsererror').length)throw Error('Struktur XML XLSX rusak.');return doc;};
-  const elements=(doc,name)=>Array.from(doc.getElementsByTagNameNS('*',name));
-  const workbook=files.get('xl/workbook.xml'),relText=files.get('xl/_rels/workbook.xml.rels');
-  if(!workbook)throw Error('Workbook Excel tidak memiliki workbook.xml.');
+  const parseXml=value=>{const doc=new DOMParser().parseFromString(String(value||""),"application/xml");if(doc.getElementsByTagName("parsererror").length)throw Error("Struktur XML XLSX rusak.");return doc;};
+  const elements=(doc,name)=>Array.from(doc.getElementsByTagNameNS("*",name));
+  const workbook=files.get("xl/workbook.xml"),relText=files.get("xl/_rels/workbook.xml.rels");
+  if(!workbook)throw Error("Workbook Excel tidak memiliki workbook.xml.");
   const wb=parseXml(workbook),rels=relText?parseXml(relText):null,relMap=new Map();
-  if(rels)for(const rel of elements(rels,'Relationship'))relMap.set(rel.getAttribute('Id'),rel.getAttribute('Target'));
-  const sharedDoc=files.get('xl/sharedStrings.xml')?parseXml(files.get('xl/sharedStrings.xml')):null;
-  const shared=sharedDoc?elements(sharedDoc,'si').map(si=>elements(si,'t').map(t=>t.textContent||'').join('')):[];
-  const sheets=elements(wb,'sheet'),colIndex=ref=>{const letters=(String(ref||'').match(/^[A-Z]+/i)||['A'])[0].toUpperCase();let value=0;for(const ch of letters)value=value*26+ch.charCodeAt(0)-64;return value-1;};
-  const safeCell=value=>String(value??'').replace(/\t/g,' ').replace(/\r?\n/g,' ').slice(0,400),output=[];
-  const definitions=sheets.length?sheets.map((sheet,index)=>({name:sheet.getAttribute('name')||('Sheet '+(index+1)),target:relMap.get(sheet.getAttribute('r:id'))||('worksheets/sheet'+(index+1)+'.xml')})):[...files.keys()].filter(name=>/^xl\/worksheets\/sheet\d+\.xml$/.test(name)).map((target,index)=>({name:'Sheet '+(index+1),target}));
+  if(rels)for(const rel of elements(rels,"Relationship"))relMap.set(rel.getAttribute("Id"),rel.getAttribute("Target"));
+  const sharedDoc=files.get("xl/sharedStrings.xml")?parseXml(files.get("xl/sharedStrings.xml")):null;
+  const shared=sharedDoc?elements(sharedDoc,"si").map(si=>elements(si,"t").map(t=>t.textContent||"").join("")):[];
+  const sheets=elements(wb,"sheet"),colIndex=ref=>{const letters=(String(ref||"").match(/^[A-Z]+/i)||["A"])[0].toUpperCase();let value=0;for(const ch of letters)value=value*26+ch.charCodeAt(0)-64;return value-1;};
+  const safeCell=value=>String(value??"").replace(/\t/g," ").replace(/\r?\n/g," ").slice(0,400),output=[];
+  const definitions=sheets.length?sheets.map((sheet,index)=>({name:sheet.getAttribute("name")||("Sheet "+(index+1)),target:relMap.get(sheet.getAttribute("r:id"))||("worksheets/sheet"+(index+1)+".xml")}):[...files.keys()].filter(name=>/^xl\/worksheets\/sheet\d+\.xml$/.test(name)).map((target,index)=>({name:"Sheet "+(index+1),target}));
+  let truncated=definitions.length>12;
   for(const def of definitions.slice(0,12)){
-   let path=String(def.target||'').replace(/^\/+|^\.\//g,'');if(!path.startsWith('xl/'))path='xl/'+path;
+   let path=String(def.target||"").replace(/^\/+|^\.\//g,"");
+   path=path.replace(/^\.\.\//g,"");
+   if(!path.startsWith("xl/"))path="xl/"+path;
    const sheetText=files.get(path);if(!sheetText)continue;
-   const doc=parseXml(sheetText),rowEls=elements(doc,'row').slice(0,500),rows=[],formulas=[];let maxCols=0;
-   for(const rowEl of rowEls){const cells=elements(rowEl,'c'),row=[];for(const cell of cells){const ref=cell.getAttribute('r')||'',col=colIndex(ref);if(col<0||col>=50)continue;const type=cell.getAttribute('t')||'',v=elements(cell,'v')[0]?.textContent||'',f=elements(cell,'f')[0]?.textContent||'';let value=v;if(type==='s')value=shared[Number(v)]??'';else if(type==='inlineStr')value=elements(cell,'t').map(t=>t.textContent||'').join('');else if(type==='b')value=v==='1'?'TRUE':'FALSE';else if(type==='e')value='#ERROR '+v;row[col]=value;if(f)formulas.push(ref+' = '+f+' (cached: '+(v||'not calculated')+')');}maxCols=Math.max(maxCols,row.length);rows.push(Array.from({length:Math.min(50,maxCols)},(_,i)=>row[i]??''));}
-   const header='[Sheet: '+safeCell(def.name)+'] Rows: '+rows.length+' Columns: '+maxCols,table=rows.map(row=>Array.from({length:maxCols},(_,i)=>safeCell(row[i]??'')).join('\t')).join('\n'),formulaText=formulas.length?'\n[Formulas: '+safeCell(def.name)+']\n'+formulas.slice(0,120).join('\n'):'';
-   output.push(header+'\n'+table+formulaText);
+   const doc=parseXml(sheetText),allRows=elements(doc,"row");
+   if(allRows.length>500)truncated=true;
+   const rowEls=allRows.slice(0,500),rows=[],formulas=[];let maxCols=0;
+   for(const rowEl of rowEls){
+    const cells=elements(rowEl,"c"),row=[];
+    for(const cell of cells){
+     const ref=cell.getAttribute("r")||"",col=colIndex(ref);
+     if(col<0)continue;
+     if(col>=50){truncated=true;continue;}
+     const type=cell.getAttribute("t")||"",v=elements(cell,"v")[0]?.textContent||"",f=elements(cell,"f")[0]?.textContent||"";
+     let value=v;if(type==="s")value=shared[Number(v)]??"";else if(type==="inlineStr")value=elements(cell,"t").map(t=>t.textContent||"").join("");else if(type==="b")value=v==="1"?"TRUE":"FALSE";else if(type==="e")value="#ERROR "+v;
+     row[col]=value;if(f)formulas.push(ref+" = "+f+" (cached: "+(v||"not calculated")+")");
+    }
+    maxCols=Math.max(maxCols,row.length);rows.push(Array.from({length:Math.min(50,maxCols)},(_,i)=>row[i]??""));
+   }
+   const header="[Sheet: "+safeCell(def.name)+"] Rows: "+rows.length+" Columns: "+maxCols;
+   const table=rows.map(row=>Array.from({length:maxCols},(_,i)=>safeCell(row[i]??"")).join("\t")).join("\n");
+   const formulaText=formulas.length?"\n[Formulas: "+safeCell(def.name)+"]\n"+formulas.slice(0,120).join("\n"):"";
+   output.push(header+"\n"+table+formulaText);
   }
-  if(!output.length)throw Error('Tidak ada worksheet Excel yang dapat dibaca.');return output.join('\n\n');
+  if(!output.length)throw Error("Tidak ada worksheet Excel yang dapat dibaca.");
+  return {text:output.join("\n\n"),truncated,limits:{sheets:12,rowsPerSheet:500,columnsPerSheet:50}};
  }
  async function parseOffice(file,onProgress){
   onProgress?.({stage:"read",message:"Membaca struktur dokumen Office",value:12});
@@ -101,8 +122,8 @@
   const items=await zipEntries(array,allowed,onProgress);
   if(!items.length)throw Error("Isi dokumen tidak terbaca atau format Office tidak didukung.");
   onProgress?.({stage:"prepare",message:"Menyusun teks dokumen untuk AI",value:90});
-  const content=kind==="xlsx"?parseXlsxItems(items):items.map(item=>"["+item.name+"]\n"+xmlText(item.text)).join("\n\n");
-  const parsed=readableResult(file,content);
+  const extracted=kind==="xlsx"?parseXlsxItems(items):{text:items.map(item=>"["+item.name+"]\n"+xmlText(item.text)).join("\n\n"),truncated:false};
+  const parsed=readableResult(file,extracted.text,{analysisTruncated:extracted.truncated});
   onProgress?.({stage:"ready",message:"File siap dianalisis AI",value:100});
   return parsed;
  }
@@ -165,10 +186,10 @@
    if(item.base64)throw Error("PDF dilampirkan satu per permintaan.");
    parsed.push(item);
   }
-  const content=parsed.map(item=>"[FILE: "+item.name+"]\n"+item.content).join("\n\n");
-  if(content.length>MAX_TEXT)
-   throw Error("Gabungan dokumen melebihi 12.000 karakter. Pilih lebih sedikit file atau kirim dalam beberapa pesan.");
-  const result={name:parsed.length+" dokumen",content,mimeType:"text/plain",
+  const content=parsed.map(item=>"[FILE: "+item.name+"]\n"+item.content).join("\n\n").slice(0,MAX_TEXT);
+  const full=parsed.map(item=>"[FILE: "+item.name+"]\n"+(item.analysisContent||item.content)).join("\n\n");
+  const analysisContent=full.slice(0,MAX_LOCAL_TEXT);
+  const result={name:parsed.length+" dokumen",content,analysisContent,analysisTruncated:parsed.some(item=>item.analysisTruncated===true)||full.length>MAX_LOCAL_TEXT,analysisChars:analysisContent.length,fullChars:full.length,mimeType:"text/plain",
    sourceFiles:parsed.map(item=>({name:item.name,mimeType:item.mimeType}))};
   try{onProgress({stage:"ready",message:parsed.length+" dokumen siap dianalisis AI",value:100})}catch{}
   return result;
