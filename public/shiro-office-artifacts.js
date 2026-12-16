@@ -163,7 +163,7 @@
  const count=Math.min(groups.length,10);
  for(let index=0;index<count;index++){
   const group=groups[index],rows=(group.rows.length?group.rows:[["Output"],[""]]).slice(0,650);
-  const maxCols=Math.max(1,...rows.map(row=>Math.min(24,row.length))),lastCol=column(maxCols),lastRow=rows.length;
+  const maxCols=Math.max(1,...rows.map(row=>Math.min(50,row.length))),lastCol=column(maxCols),lastRow=rows.length;
   const sheet=rows.map((row,i)=>'<row r="'+(i+1)+'">'+Array.from({length:maxCols},(_,j)=>{
    const ref=column(j+1)+(i+1),trim=String(row[j]??"").trim(),style=i===0?' s="1"':"";
    const formula=/^=(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|MEDIAN|STDEV\.S|VAR\.S|IF|IFERROR|SUMIF|COUNTIF|ROUND|ABS|CORREL|SLOPE|INTERCEPT|RSQ|QUARTILE\.INC|FORECAST\.LINEAR)\([A-Z0-9$,:._,"' +\-*\/<>=]+\)$/i.test(trim)&&!/\[[^\]]+\]|https?:|WEBSERVICE|HYPERLINK|DDE/i.test(trim);
