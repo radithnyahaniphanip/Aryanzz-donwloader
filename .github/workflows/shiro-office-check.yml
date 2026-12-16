@@ -19,6 +19,19 @@ jobs:
           node --check public/shiro-office-import.js
           node --check public/shiro-office-artifacts.js
           node --check public/shiro-office.js
+      - name: Check Office page wiring and artifact limits
+        run: |
+          node <<'NODE'
+          const fs = require("fs");
+          const html = fs.readFileSync("public/shiro-office.html", "utf8");
+          const artifacts = fs.readFileSync("public/shiro-office-artifacts.js", "utf8");
+          for (const token of ["office-import.js?v=office-6", "office-artifacts.js?v=office-6", "office.js?v=office-6"]) {
+            if (!html.includes(token)) throw new Error("Office page asset missing: " + token);
+          }
+          for (const token of ["groups.slice(0,16)", "Math.min(50,row.length)", "target=\\"_blank\\" rel=\\"noopener noreferrer\\"", "referrerpolicy=\\"no-referrer\\""]) {
+            if (!artifacts.includes(token)) throw new Error("Office artifact feature missing: " + token);
+          }
+          NODE
       - name: Check full local analysis contract
         run: |
           node <<'NODE'
