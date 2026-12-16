@@ -1,6 +1,11 @@
 name: Shiro staging smoke
 
 on:
+  push:
+    branches:
+      - shiro-staging-smoke-20261216
+    paths:
+      - ".github/workflows/shiro-staging-smoke.yml"
   pull_request:
     paths:
       - ".github/workflows/shiro-staging-smoke.yml"
