@@ -43,7 +43,7 @@ jobs:
           const ext = {docx:"docx",xlsx:"xlsx",pptx:"pptx",portfolio:"html"};
           (async () => {
             for (const format of Object.keys(ext)) {
-              const blob = api.create(sample, format);
+              const blob = api.create(sample, format, format === "xlsx" ? {source:"[Sheet: Source Data] Rows: 2 Columns: 2\nItem\tValue\nA\t10"} : {});
               if (!blob || typeof blob.size !== "number" || blob.size < 500) {
                 throw new Error("Invalid " + format + " artifact");
               }
@@ -76,8 +76,8 @@ jobs:
               },
               "xlsx": {
                   "file": "/tmp/shiro-office-xlsx.xlsx",
-                  "required": ["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels"],
-                  "xml": ["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels"],
+                  "required": ["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels"],
+                  "xml": ["[Content_Types].xml", "xl/workbook.xml", "xl/worksheets/sheet1.xml", "xl/worksheets/sheet2.xml", "xl/styles.xml", "xl/_rels/workbook.xml.rels"],
               },
               "pptx": {
                   "file": "/tmp/shiro-office-pptx.pptx",
@@ -104,6 +104,8 @@ jobs:
                       assert b"<f>SUM(B2:B3)</f>" in sheet, "XLSX formula missing"
                       assert b"autoFilter" in sheet and b"pane" in sheet, "XLSX filter/frozen header missing"
                       assert b"fullCalcOnLoad" in book, "XLSX automatic recalculation missing"
+                      assert b"Summary" in book and b"Sumber - Source Data" in book, "XLSX multi-sheet workbook missing source sheet"
+                      assert b"Item" in archive.read("xl/worksheets/sheet2.xml"), "XLSX source data was not preserved"
                   if kind == "pptx":
                       presentation = archive.read("ppt/presentation.xml")
                       rels = archive.read("ppt/_rels/presentation.xml.rels")
