@@ -105,7 +105,10 @@ jobs:
                       assert b"autoFilter" in sheet and b"pane" in sheet, "XLSX filter/frozen header missing"
                       assert b"fullCalcOnLoad" in book, "XLSX automatic recalculation missing"
                   if kind == "pptx":
-                      assert b"slide1.xml" in archive.read("ppt/presentation.xml"), "PPTX slide reference missing"
+                      presentation = archive.read("ppt/presentation.xml")
+                      rels = archive.read("ppt/_rels/presentation.xml.rels")
+                      assert b"r:id=" in presentation and b"slides/slide1.xml" in rels, "PPTX slide relationship missing"
+                      ET.fromstring(rels)
           html = Path("/tmp/shiro-office-portfolio.html").read_text(encoding="utf-8")
           assert "<!doctype html>" in html.lower() and "<section" in html, "Portfolio HTML structure missing"
           print("DOCX, XLSX, PPTX ZIP/XML and portfolio HTML checks passed.")
