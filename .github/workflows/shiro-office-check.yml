@@ -1,0 +1,60 @@
+name: Shiro Office Studio checks
+
+on:
+  push:
+    branches: [shiro-office-staging]
+  pull_request:
+    branches: [main]
+
+jobs:
+  office:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check JavaScript syntax
+        run: |
+          node --check public/shiro-office-import.js
+          node --check public/shiro-office-artifacts.js
+          node --check public/shiro-office.js
+      - name: Generate Office artifacts
+        run: |
+          node --input-type=commonjs <<'NODE'
+          globalThis.window = globalThis;
+          require("./public/shiro-office-artifacts.js");
+          const api = globalThis.ARYANZZAutoArtifacts;
+          if (!api || typeof api.create !== "function") throw new Error("Office artifact API missing");
+          const sample = [
+            "# Sample report",
+            "",
+            "## Sheet: Summary",
+            "| Metric | Value |",
+            "|---|---:|",
+            "| Revenue | 1200 |",
+            "| Cost | 300 |",
+            "| Total | =SUM(B2:B3) |",
+            "",
+            "## Findings",
+            "- Margin is 75 percent."
+          ].join("\n");
+          (async () => {
+            for (const format of ["docx", "xlsx", "pptx", "portfolio"]) {
+              const blob = api.create(sample, format);
+              if (!blob || typeof blob.size !== "number" || blob.size < 500) {
+                throw new Error("Invalid " + format + " artifact");
+              }
+              const bytes = Buffer.from(await blob.arrayBuffer());
+              if (format === "xlsx" && !bytes.includes(Buffer.from("<f>SUM(B2:B3)</f>"))) {
+                throw new Error("Excel formula was not emitted as a formula cell");
+              }
+              if (format === "docx" && !bytes.includes(Buffer.from("<w:tbl>"))) {
+                throw new Error("Word table was not emitted");
+              }
+              if (format === "portfolio" && !bytes.includes(Buffer.from("<!doctype html>"))) {
+                throw new Error("Portfolio HTML was not emitted");
+              }
+            }
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
