@@ -42,6 +42,7 @@ jobs:
           const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (data.app !== "Shiro Aryanzz") throw new Error("Unexpected app identity.");
           if (data.chat !== false) throw new Error("Staging chat must remain disabled until isolated model credentials are configured.");
+if (data.backgroundTasks !== true) throw new Error("Isolated D1 task storage or staging rate limiter is not ready.");
           console.log(JSON.stringify({
             app: data.app,
             chat: data.chat,
@@ -51,4 +52,47 @@ jobs:
             selfHostedConfigured: data.selfHostedConfigured
           }));
           console.log("PASS read-only status endpoint; no production service or provider credentials enabled");
+          NODE
+
+      - name: Verify isolated task storage remains empty
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://shiro-aryanzz-staging.aryanz.workers.dev"
+          UA="Shiro-Staging-Smoke/1.0 (github.com/radithnyahaniphanip/Aryanzz-donwloader)"
+          code="$(curl --silent --show-error --retry 2 --connect-timeout 15 --max-time 40 \
+            --user-agent "$UA" --header "Accept: application/json" \
+            --output "$RUNNER_TEMP/shiro-tasks.json" --write-out "%{http_code}" \
+            "$BASE_URL/api/tasks")"
+          test "$code" = "200" || { echo "Unexpected tasks HTTP $code"; cat "$RUNNER_TEMP/shiro-tasks.json"; exit 1; }
+          node --input-type=module - "$RUNNER_TEMP/shiro-tasks.json" <<'NODE'
+          import fs from "node:fs";
+          const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (data.ok !== true || !Array.isArray(data.tasks) || data.tasks.length !== 0) {
+            throw new Error("Staging task storage is not empty or did not respond correctly.");
+          }
+          console.log("PASS isolated task API is online and contains zero user tasks.");
+          NODE
+      - name: Verify OTP route is bound to staging origin and remains safely disabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://shiro-aryanzz-staging.aryanz.workers.dev"
+          UA="Shiro-Staging-Smoke/1.0 (github.com/radithnyahaniphanip/Aryanzz-donwloader)"
+          code="$(curl --silent --show-error --retry 2 --connect-timeout 15 --max-time 40 \
+            --user-agent "$UA" --header "Accept: application/json" \
+            --header "Content-Type: application/json" \
+            --header "Origin: $BASE_URL" \
+            --header "Sec-Fetch-Site: same-origin" \
+            --data '{"email":"staging-probe@example.invalid"}' \
+            --output "$RUNNER_TEMP/shiro-otp-guard.json" --write-out "%{http_code}" \
+            "$BASE_URL/auth/email/otp")"
+          test "$code" = "503" || { echo "Unexpected OTP guard HTTP $code"; cat "$RUNNER_TEMP/shiro-otp-guard.json"; exit 1; }
+          node --input-type=module - "$RUNNER_TEMP/shiro-otp-guard.json" <<'NODE'
+          import fs from "node:fs";
+          const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (data.ok !== false || !String(data.summary || "").includes("Login Supabase belum diaktifkan")) {
+            throw new Error("OTP guard did not return the expected disabled-staging response.");
+          }
+          console.log("PASS staging origin accepted; OTP delivery remains disabled and no email was sent.");
           NODE
