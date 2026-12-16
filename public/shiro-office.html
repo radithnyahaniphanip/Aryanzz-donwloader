@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0c1118">
+<title>Shiro Office & Data Studio</title>
+<style>
+:root{color-scheme:dark;--bg:#0c1118;--panel:#151f2b;--line:#2c3b4d;--text:#edf4fb;--muted:#a9bacb;--accent:#75d5c3;--danger:#ff8b8b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 80% 0,#1d3c4c 0,transparent 38%),var(--bg);color:var(--text);font:15px/1.6 system-ui,-apple-system,Segoe UI,sans-serif}
+a{color:var(--accent);text-decoration:none}.top{border-bottom:1px solid var(--line);padding:16px 22px;display:flex;align-items:center;justify-content:space-between;gap:12px}.top strong{letter-spacing:.03em}.wrap{max-width:1120px;margin:auto;padding:28px 20px 70px}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.08;margin:8px 0 12px;letter-spacing:-.04em}.lead{max-width:760px;color:var(--muted);margin:0 0 24px}.grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(280px,.9fr);gap:18px}.panel{background:linear-gradient(145deg,#172431,#111a24);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}.panel h2{font-size:1.1rem;margin:0 0 14px}.field{display:grid;gap:7px;margin:14px 0}.field label{font-weight:650}.hint{color:var(--muted);font-size:.86rem}textarea,select,input[type=file]{width:100%;background:#0c151e;color:var(--text);border:1px solid #405367;border-radius:10px;padding:12px;font:inherit}textarea{min-height:150px;resize:vertical}select{min-height:46px}input[type=file]{font-size:.9rem}button{border:1px solid #4b6d78;background:#176b87;color:#fff;border-radius:10px;padding:11px 16px;font:inherit;font-weight:700;cursor:pointer}button.secondary{background:transparent;border-color:var(--line);color:var(--text)}button:disabled{opacity:.5;cursor:wait}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#09121a;border:1px solid var(--line);border-radius:12px;padding:14px;color:#dbe8f2;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace}.status{margin:14px 0 0;color:var(--muted);min-height:24px}.status[data-kind=error]{color:var(--danger)}.status[data-kind=success]{color:var(--accent)}.result{margin-top:20px}.meta{color:var(--muted);font-size:.88rem;margin-bottom:10px}.stats-note{color:var(--muted);font-size:.85rem;margin:8px 0}.hidden{display:none!important}
+@media(max-width:800px){.grid{grid-template-columns:1fr}.wrap{padding:22px 14px 50px}.panel{padding:16px}.top{padding:14px}}
+</style>
+<script src="/office-import.js" defer></script>
+<script src="/office-artifacts.js" defer></script>
+<script src="/office.js" defer></script>
+</head>
+<body>
+<div class="top"><strong>SHIRO · OFFICE & DATA STUDIO</strong><a href="/">← Kembali ke Shiro</a></div>
+<main class="wrap">
+<h1>Office & Data Studio</h1>
+<p class="lead">Buat dokumen Word, workbook Excel, presentasi PowerPoint, dan situs portofolio. Unggah CSV/XLSX/DOCX/PPTX untuk diekstrak di browser; statistik deskriptif dan beberapa analisis numerik dihitung secara lokal sebelum ringkasan dikirim ke Shiro.</p>
+<form id="office-form">
+<div class="grid">
+<section class="panel">
+<h2>Instruksi dan output</h2>
+<div class="field"><label for="office-prompt">Apa yang ingin dibuat atau dianalisis?</label><textarea id="office-prompt" required placeholder="Contoh: Analisis data penjualan, buat ringkasan statistik tiap variabel, korelasi, regresi sederhana, rekomendasi, dan workbook Excel dengan formula."></textarea></div>
+<div class="field"><label for="office-format">Format hasil</label><select id="office-format"><option value="auto">Otomatis sesuai instruksi</option><option value="xlsx">Microsoft Excel (.xlsx)</option><option value="docx">Microsoft Word (.docx)</option><option value="pptx">Microsoft PowerPoint (.pptx)</option><option value="portfolio">Website portofolio (.html)</option><option value="csv">CSV (.csv)</option></select></div>
+<div class="field"><label for="office-files">Data atau dokumen sumber</label><input id="office-files" type="file" multiple accept=".xlsx,.csv,.tsv,.docx,.pptx,.txt,.md,.json,.ods,.odt,.odp"><div id="office-file-list" class="hint">Belum ada file.</div><div class="hint">Maksimal 5 file. Format PDF belum tersedia di modul impor Office ini.</div></div>
+<div class="actions"><button id="office-run" type="submit">Analisis & Buat</button><button id="office-clear" class="secondary" type="button">Bersihkan</button></div>
+<div id="office-status" class="status" role="status" aria-live="polite"></div>
+</section>
+<section id="office-stats-wrap" class="panel" hidden>
+<h2>Audit statistik lokal</h2>
+<p class="stats-note">Angka dihitung dari nilai yang berhasil dibaca. Periksa pemisah ribuan/desimal, tanggal, satuan, dan definisi variabel sebelum menyimpulkan.</p>
+<pre id="office-stats">Belum ada data.</pre>
+</section>
+</div>
+</form>
+<section id="office-result" class="panel result" hidden>
+<h2>Hasil Shiro</h2>
+<div id="office-meta" class="meta"></div>
+<pre id="office-answer"></pre>
+<div class="actions"><button id="office-download" type="button" disabled>Unduh file</button><button id="office-copy" type="button" class="secondary">Salin jawaban</button></div>
+</section>
+</main>
+</body>
+</html>
