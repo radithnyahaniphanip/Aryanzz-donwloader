@@ -101,9 +101,9 @@
   if(numeric.length>1)for(let j=1;j<Math.min(numeric.length,5);j++){const r=regression(numeric[0].values,numeric[j].values);if(r)regressions.push({x:numeric[0].name,y:numeric[j].name,...r});}
   return {name:table.name,rows:data.length,columns:headers.length,duplicates,missing,numeric,categorical,correlations,regressions};
  }
- function statsText(tables){
+ function statsText(tables,partial=false){
   const reports=tables.map(analyzeTable).filter(Boolean);if(!reports.length)return "";
-  const out=["DETERMINISTIC DATA AUDIT — calculated locally from the uploaded file."];
+  const out=["DETERMINISTIC DATA AUDIT — calculated locally from the uploaded file.",partial?"WARNING: import cap reached; these statistics cover only the parsed portion and must not be treated as complete.":"Coverage: all parsed rows within the import limits are included (maximum 12 sheets, 500 rows per sheet, 50 columns per sheet, and 1 MB of extracted text)."];
   for(const r of reports){
    out.push("\nDATASET: "+r.name+" | Rows: "+r.rows+" | Columns: "+r.columns+" | Duplicate rows: "+r.duplicates);
    out.push("MISSING VALUES BY VARIABLE");for(const m of r.missing)out.push(m.name+": "+m.count+" missing ("+fmt(r.rows?m.count/r.rows*100:0)+"%).");
@@ -116,7 +116,7 @@
    if(r.regressions.length){out.push("SIMPLE LINEAR REGRESSION (descriptive only)");for(const x of r.regressions)out.push(x.y+" = "+fmt(x.intercept)+" + "+fmt(x.slope)+" × "+x.x+"; R²="+fmt(x.rSquared)+"; n="+x.n+".");}
    if(r.categorical.length){out.push("CATEGORICAL FREQUENCIES");for(const c of r.categorical.slice(0,5))out.push(c.name+": "+c.top.map(x=>x[0]+" ("+x[1]+")").join(", "));}
   }
-  out.push("\nMethod notes: sample variance and sample SD use n−1; quartiles use linear interpolation; outliers use 1.5×IQR fences; Pearson r and OLS are descriptive, not causal. Missing or non-numeric cells are excluded per variable. Review date formats, currency separators, IDs, and measurement units before inference.");
+  out.push("\nMethod notes: sample variance and sample SD use n−1; quartiles use linear interpolation; outliers use 1.5×IQR fences; Pearson r and OLS are descriptive, not causal. Missing or non-numeric cells are excluded per variable. Date formats, currency separators, IDs, and measurement units must be reviewed before inference.");
   return out.join("\n").slice(0,6500);
  }
  function resolveFormat(selected,prompt){
@@ -142,8 +142,8 @@
   if(!window.ARYANZZDocumentImport||typeof window.ARYANZZDocumentImport.parseMany!=="function")throw Error("Modul pembaca dokumen belum dimuat.");
   const result=await window.ARYANZZDocumentImport.parseMany(files,{onProgress:e=>say(e.message||"Membaca file…","info")});
   state.parsed=result;
-  const tables=tablesFromText(result.content||"");
-  state.stats=statsText(tables);
+  const tables=tablesFromText(result.analysisContent||result.content||"");
+  state.stats=statsText(tables,result.analysisTruncated===true);
   $("office-stats").textContent=state.stats||"Tidak ditemukan tabel numerik yang cukup untuk statistik otomatis.";
   $("office-stats-wrap").hidden=false;
   return result;
@@ -175,7 +175,7 @@
    if(files.length){
     if(files.length>5)throw Error("Maksimal 5 file sekali proses.");
     const parsed=await parseFiles(files);
-    attachment="FILE SOURCE: "+(Array.isArray(parsed.sourceFiles)?parsed.sourceFiles.map(x=>x.name||String(x)).join(", "):files.map(f=>f.name))+"\n\n"+String(parsed.content||"");
+    attachment="FILE SOURCE: "+(Array.isArray(parsed.sourceFiles)?parsed.sourceFiles.map(x=>x.name||String(x)).join(", "):files.map(f=>f.name))+"\n\n"+String(parsed.content||"").slice(0,9000);
     if(state.stats)attachment+="\n\n"+state.stats;
     attachment=truncateUtf8(attachment,20000);
    }else{$("office-stats-wrap").hidden=true;state.parsed=null;state.stats="";}
@@ -192,7 +192,7 @@
   if(!state.answer||!state.format)return;
   if(!window.ARYANZZAutoArtifacts||typeof window.ARYANZZAutoArtifacts.create!=="function"){say("Modul pembuat Office belum dimuat.","error");return;}
   try{
-   const blob=window.ARYANZZAutoArtifacts.create(state.answer,state.format,{source:state.format==="xlsx"&&state.parsed?state.parsed.content:""});
+   const blob=window.ARYANZZAutoArtifacts.create(state.answer,state.format,{source:state.format==="xlsx"&&state.parsed?(state.parsed.analysisContent||state.parsed.content):""});
    if(state.downloadUrl)URL.revokeObjectURL(state.downloadUrl);
    state.downloadUrl=URL.createObjectURL(blob);
    const link=document.createElement("a");
@@ -205,7 +205,7 @@
   const files=Array.from(this.files||[]);
   $("office-file-list").textContent=files.length?files.map(f=>f.name+" ("+(f.size/1024).toFixed(1)+" KB)").join(" · "):"Belum ada file.";
   if(!files.length){state.parsed=null;state.stats="";$("office-stats-wrap").hidden=true;return;}
-  try{say("Membaca dan memeriksa file…","info");await parseFiles(files);say("File terbaca. Statistik awal dihitung secara lokal.","success");}
+  try{say("Membaca dan memeriksa file…","info");const parsed=await parseFiles(files);say(parsed.analysisTruncated?"File terbaca, tetapi batas impor membuat statistik hanya mencakup sebagian data.":"File terbaca. Statistik dihitung dari seluruh data yang berhasil diparse.","success");}
   catch(error){say(String(error&&error.message||error),"error");}
  });
  $("office-form").addEventListener("submit",generate);
