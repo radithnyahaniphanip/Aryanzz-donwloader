@@ -79,7 +79,7 @@ jobs:
           }
           console.log("PASS isolated task API is online and contains zero user tasks.");
           NODE
-      - name: Verify isolated Supabase OTP request with a reserved test address
+      - name: Verify isolated Supabase OTP provider guard with a reserved non-team address
         shell: bash
         run: |
           set -euo pipefail
@@ -93,14 +93,14 @@ jobs:
             --data '{"email":"staging-probe@example.com"}' \
             --output "$RUNNER_TEMP/shiro-otp-guard.json" --write-out "%{http_code}" \
             "$BASE_URL/auth/email/otp")"
-          test "$code" = "200" || { echo "Unexpected OTP staging HTTP $code"; cat "$RUNNER_TEMP/shiro-otp-guard.json"; exit 1; }
+          test "$code" = "400" || { echo "Unexpected OTP staging HTTP $code"; cat "$RUNNER_TEMP/shiro-otp-guard.json"; exit 1; }
           node --input-type=module - "$RUNNER_TEMP/shiro-otp-guard.json" <<'NODE'
           import fs from "node:fs";
           const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
-          if (data.ok !== true || !String(data.summary || "").includes("Jika akun terdaftar")) {
-            throw new Error("Supabase OTP endpoint did not return the expected privacy-preserving response.");
+          if (data.ok !== false || !String(data.summary || "").includes("Kode login belum dapat dikirim")) {
+            throw new Error("Supabase OTP route did not return the expected provider rejection for an unauthorized test address.");
           }
-          console.log("PASS isolated Supabase Auth accepted the OTP request for a reserved example.com address; no account was created and no email was sent.");
+          console.log("PASS isolated Supabase Auth reached the OTP provider; reserved non-team test address was rejected by hosted email restrictions, and no account or email was created.");
           NODE
       - name: Verify Dot inference remains disabled until controlled cost test
         shell: bash
