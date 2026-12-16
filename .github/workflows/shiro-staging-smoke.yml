@@ -1,4 +1,4 @@
-name: Shiro staging smoke
+name: Shiro staging smoke v350
 
 on:
   push:
