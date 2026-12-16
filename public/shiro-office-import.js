@@ -82,7 +82,7 @@
   const shared=sharedDoc?elements(sharedDoc,"si").map(si=>elements(si,"t").map(t=>t.textContent||"").join("")):[];
   const sheets=elements(wb,"sheet"),colIndex=ref=>{const letters=(String(ref||"").match(/^[A-Z]+/i)||["A"])[0].toUpperCase();let value=0;for(const ch of letters)value=value*26+ch.charCodeAt(0)-64;return value-1;};
   const safeCell=value=>String(value??"").replace(/\t/g," ").replace(/\r?\n/g," ").slice(0,400),output=[];
-  const definitions=sheets.length?sheets.map((sheet,index)=>({name:sheet.getAttribute("name")||("Sheet "+(index+1)),target:relMap.get(sheet.getAttribute("r:id"))||("worksheets/sheet"+(index+1)+".xml")}):[...files.keys()].filter(name=>/^xl\/worksheets\/sheet\d+\.xml$/.test(name)).map((target,index)=>({name:"Sheet "+(index+1),target}));
+  const definitions=sheets.length?sheets.map((sheet,index)=>({name:sheet.getAttribute("name")||("Sheet "+(index+1)),target:relMap.get(sheet.getAttribute("r:id"))||("worksheets/sheet"+(index+1)+".xml")})):[...files.keys()].filter(name=>/^xl\/worksheets\/sheet\d+\.xml$/.test(name)).map((target,index)=>({name:"Sheet "+(index+1),target}));
   let truncated=definitions.length>12;
   for(const def of definitions.slice(0,12)){
    let path=String(def.target||"").replace(/^\/+|^\.\//g,"");
