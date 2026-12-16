@@ -1,0 +1,54 @@
+name: Shiro staging smoke
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/shiro-staging-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Read-only Shiro staging probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check staging homepage
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://shiro-aryanzz-staging.aryanz.workers.dev"
+          UA="Shiro-Staging-Smoke/1.0 (github.com/radithnyahaniphanip/Aryanzz-donwloader)"
+          curl --fail --silent --show-error --retry 2 --connect-timeout 15 --max-time 40 \
+            --user-agent "$UA" --header "Accept: text/html" \
+            "$BASE_URL/" --output "$RUNNER_TEMP/shiro-staging.html"
+          grep -qi "Shiro" "$RUNNER_TEMP/shiro-staging.html"
+          echo "PASS staging homepage returned Shiro HTML"
+      - name: Check read-only status endpoint and staging safety flags
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE_URL="https://shiro-aryanzz-staging.aryanz.workers.dev"
+          UA="Shiro-Staging-Smoke/1.0 (github.com/radithnyahaniphanip/Aryanzz-donwloader)"
+          code="$(curl --silent --show-error --retry 2 --connect-timeout 15 --max-time 40 \
+            --user-agent "$UA" --header "Accept: application/json" \
+            --output "$RUNNER_TEMP/shiro-status.json" --write-out "%{http_code}" \
+            "$BASE_URL/api/status")"
+          test "$code" = "200" || { echo "Unexpected status HTTP $code"; cat "$RUNNER_TEMP/shiro-status.json"; exit 1; }
+          node --input-type=module - "$RUNNER_TEMP/shiro-status.json" <<'NODE'
+          import fs from "node:fs";
+          const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+          if (data.app !== "Shiro Aryanzz") throw new Error("Unexpected app identity.");
+          if (data.chat !== false) throw new Error("Staging chat must remain disabled until isolated model credentials are configured.");
+          console.log(JSON.stringify({
+            app: data.app,
+            chat: data.chat,
+            backgroundTasks: data.backgroundTasks,
+            claude: data.claude,
+            specialistModels: data.specialistModels,
+            selfHostedConfigured: data.selfHostedConfigured
+          }));
+          console.log("PASS read-only status endpoint; no production service or provider credentials enabled");
+          NODE
