@@ -28,7 +28,7 @@ jobs:
           for (const token of ["office-import.js?v=office-6", "office-artifacts.js?v=office-6", "office.js?v=office-6"]) {
             if (!html.includes(token)) throw new Error("Office page asset missing: " + token);
           }
-          for (const token of ["groups.slice(0,16)", "Math.min(50,row.length)", "target=\\"_blank\\" rel=\\"noopener noreferrer\\"", "referrerpolicy=\\"no-referrer\\""]) {
+          for (const token of ["groups.slice(0,16)", "Math.min(50,row.length)", 'target="_blank" rel="noopener noreferrer"', 'referrerpolicy="no-referrer"']) {
             if (!artifacts.includes(token)) throw new Error("Office artifact feature missing: " + token);
           }
           NODE
