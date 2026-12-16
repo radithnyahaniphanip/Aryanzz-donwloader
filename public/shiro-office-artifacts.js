@@ -119,9 +119,7 @@
   const ref=column(j+1)+(i+1),trim=String(row[j]??"").trim(),style=i===0?' s="1"':"";
   const formula=/^=(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|MEDIAN|STDEV\.S|VAR\.S|IF|IFERROR|SUMIF|COUNTIF|ROUND|ABS|CORREL|SLOPE|INTERCEPT|RSQ|QUARTILE\.INC|FORECAST\.LINEAR)\([A-Z0-9$,:._,"' +\-*\/<>=]+\)$/i.test(trim)&&!/\[[^\]]+\]|https?:|WEBSERVICE|HYPERLINK|DDE/i.test(trim);
   if(i>0&&formula)return '<c r="'+ref+'"'+style+'><f>'+xml(trim.slice(1))+'</f><v></v></c>';
-  const formula=/^=(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|MEDIAN|STDEV\.S|VAR\.S|CORREL|SLOPE|INTERCEPT|RSQ)\([A-Z0-9$,:.]+\)$/i.test(trim);
-   if(i>0&&formula)return "<c r=\""+ref+"\"><f>"+xml(trim.slice(1))+"</f><v></v></c>";
-   const numeric=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trim)&&trim.length<18;
+const numeric=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trim)&&trim.length<18;
   if(numeric)return '<c r="'+ref+'"'+style+'><v>'+trim+'</v></c>';
   const value=/^[=+@]/.test(trim)?"'"+trim:trim;
   return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
