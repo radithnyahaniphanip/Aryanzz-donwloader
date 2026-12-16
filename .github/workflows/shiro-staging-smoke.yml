@@ -47,7 +47,7 @@ jobs:
           const data = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
           if (data.app !== "Shiro Aryanzz") throw new Error("Unexpected app identity.");
           if (data.chat !== false) throw new Error("Staging chat must remain disabled until isolated model credentials are configured.");
-if (data.backgroundTasks !== true) throw new Error("Isolated D1 task storage or staging rate limiter is not ready.");
+          if (data.backgroundTasks !== true) throw new Error("Isolated D1 task storage or staging rate limiter is not ready.");
           console.log(JSON.stringify({
             app: data.app,
             chat: data.chat,
