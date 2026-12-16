@@ -114,25 +114,31 @@
  }
  function column(index){let s="";for(let n=index;n>0;n=Math.floor((n-1)/26))s=String.fromCharCode(65+(n-1)%26)+s;return s;}
  function xlsx(answer){
-  const rows=tableRows(answer).slice(0,650);
-  const sheet=rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.slice(0,24).map((raw,j)=>{
-   const ref=column(j+1)+(i+1),trim=String(raw||"").trim();
-   const numeric=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trim)&&trim.length<18;
-   if(numeric)return '<c r="'+ref+'"><v>'+trim+'</v></c>';
-   // Inline strings prevent spreadsheet-formula execution when importing AI text.
-   const value=/^[=+@]/.test(trim)? "'"+trim:trim;
-   return '<c r="'+ref+'" t="inlineStr"><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
-  }).join("")+'</row>').join("");
-  const types='<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>';
-  return zip([
-   ["[Content_Types].xml",types],
-   ["_rels/.rels",'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-   ["xl/workbook.xml",'<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Hasil ARYANZZ" sheetId="1" r:id="rId1"/></sheets></workbook>'],
-   ["xl/_rels/workbook.xml.rels",'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>'],
-   ["xl/worksheets/sheet1.xml",'<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+sheet+'</sheetData></worksheet>']
-  ],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
- }
- // Generate an actual editable Office Open XML presentation. No macros,
+ const rows=tableRows(answer).slice(0,650),maxCols=Math.max(1,...rows.map(row=>Math.min(24,row.length))),lastCol=column(maxCols),lastRow=Math.max(1,rows.length);
+ const sheet=rows.map((row,i)=>'<row r="'+(i+1)+'">'+Array.from({length:maxCols},(_,j)=>{
+  const ref=column(j+1)+(i+1),trim=String(row[j]??"").trim(),style=i===0?' s="1"':"";
+  const formula=/^=(?:SUM|AVERAGE|COUNT|COUNTA|MIN|MAX|MEDIAN|STDEV\.S|VAR\.S|IF|IFERROR|SUMIF|COUNTIF|ROUND|ABS|CORREL|SLOPE|INTERCEPT|RSQ|QUARTILE\.INC|FORECAST\.LINEAR)\([A-Z0-9$,:._,"' +\-*\/<>=]+\)$/i.test(trim)&&!/\[[^\]]+\]|https?:|WEBSERVICE|HYPERLINK|DDE/i.test(trim);
+  if(i>0&&formula)return '<c r="'+ref+'"'+style+'><f>'+xml(trim.slice(1))+'</f><v></v></c>';
+  const numeric=/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trim)&&trim.length<18;
+  if(numeric)return '<c r="'+ref+'"'+style+'><v>'+trim+'</v></c>';
+  const value=/^[=+@]/.test(trim)?"'"+trim:trim;
+  return '<c r="'+ref+'" t="inlineStr"'+style+'><is><t xml:space="preserve">'+xml(value)+'</t></is></c>';
+ }).join("")+'</row>').join("");
+ const types='<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>';
+ const workbook='<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Hasil ARYANZZ" sheetId="1" r:id="rId1"/></sheets><calcPr calcMode="auto" fullCalcOnLoad="1" forceFullCalc="1"/></workbook>';
+ const rels='<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>';
+ const styles='<?xml version="1.0"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Aptos"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF176B87"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ const sheetXml='<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="18"/><sheetData>'+sheet+'</sheetData>'+(lastRow>1?'<autoFilter ref="A1:'+lastCol+lastRow+'"/>':"")+'</worksheet>';
+ return zip([
+  ["[Content_Types].xml",types],
+  ["_rels/.rels",'<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+  ["xl/workbook.xml",workbook],
+  ["xl/_rels/workbook.xml.rels",rels],
+  ["xl/styles.xml",styles],
+  ["xl/worksheets/sheet1.xml",sheetXml]
+ ],"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+}
+// Generate an actual editable Office Open XML presentation. No macros,
  // external relationships or embedded executable content.
  function pptx(answer){
   const raw=String(answer||"").replace(/\r/g,"").trim();
