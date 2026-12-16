@@ -40,7 +40,7 @@ jobs:
             "## Findings",
             "- Margin is 75 percent."
           ].join("\n");
-          const ext = {docx:"docx",xlsx:"xlsx",pptx:"pptx",portfolio:"html"};
+          const ext = {docx:"docx",xlsx:"xlsx",pptx:"pptx",portfolio:"html",pdf:"pdf"};
           (async () => {
             for (const format of Object.keys(ext)) {
               const blob = api.create(sample, format, format === "xlsx" ? {source:"[Sheet: Source Data] Rows: 2 Columns: 2\nItem\tValue\nA\t10"} : {});
@@ -57,6 +57,9 @@ jobs:
               }
               if (format === "portfolio" && !bytes.includes(Buffer.from("<!doctype html>"))) {
                 throw new Error("Portfolio HTML was not emitted");
+              }
+              if (format === "pdf" && (!bytes.subarray(0,8).toString("ascii").startsWith("%PDF-1.4") || !bytes.toString("ascii").trimEnd().endsWith("%%EOF"))) {
+                throw new Error("PDF structure was not emitted");
               }
             }
           })().catch(error => { console.error(error); process.exit(1); });
@@ -111,6 +114,8 @@ jobs:
                       rels = archive.read("ppt/_rels/presentation.xml.rels")
                       assert b"r:id=" in presentation and b"slides/slide1.xml" in rels, "PPTX slide relationship missing"
                       ET.fromstring(rels)
+          pdf = Path("/tmp/shiro-office-pdf.pdf").read_bytes()
+          assert pdf.startswith(b"%PDF-1.4") and pdf.rstrip().endswith(b"%%EOF"), "PDF output structure missing"
           html = Path("/tmp/shiro-office-portfolio.html").read_text(encoding="utf-8")
           assert "<!doctype html>" in html.lower() and "<section" in html, "Portfolio HTML structure missing"
           print("DOCX, XLSX, PPTX ZIP/XML and portfolio HTML checks passed.")
