@@ -21,7 +21,7 @@ export const catalog=sources.map(s=>({...s,formats:s.formats.map(([label,url,byt
 const memo=new Map(),inflight=new Map();
 const failure=(error,status=400,headers={})=>Response.json({error},{status,headers:{"cache-control":"no-store",...headers}});
 async function fetchOriginal(entry){
- const res=await fetch(entry.url,{redirect:"error",credentials:"omit",signal:AbortSignal.timeout(22000)});
+ const res=await fetch(entry.url,{redirect:"manual",credentials:"omit",signal:AbortSignal.timeout(22000)});
  if(res.status!==200||!res.body||Number(res.headers.get("content-length")||entry.bytes)!==entry.bytes)throw Error("File asli belum dapat diambil.");
  const buf=new Uint8Array(entry.bytes),reader=res.body.getReader();let n=0;
  try{

@@ -22,3 +22,18 @@ test("Wrong file bytes cannot result in a native attachment",async()=>{
   assert.equal(requested,"https://download.blender.org/durian/trailer/sintel_trailer-480p.mp4");
  }finally{globalThis.fetch=old;}
 });
+
+test("Cloudflare-compatible manual fetch never follows a non-pinned redirect",async()=>{
+ const old=globalThis.fetch;let calls=0;
+ globalThis.fetch=async(_url,options)=>{
+  ++calls;
+  assert.equal(options.redirect,"manual");
+  return new Response(null,{status:302,headers:{location:"https://unlisted.example/other.mp4"}});
+ };
+ try{
+  const r=await get("/api/v3/file?id=sintel-480p");
+  assert.equal(r.status,502);
+  assert.equal(calls,1);
+  assert.equal(r.headers.get("content-disposition"),null);
+ }finally{globalThis.fetch=old;}
+});
