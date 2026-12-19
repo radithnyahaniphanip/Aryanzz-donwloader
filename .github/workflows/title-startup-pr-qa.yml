@@ -25,3 +25,5 @@ jobs:
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
       - name: Test delayed and failed controller on the existing page fixture
         run: node tests/title-tab-early-click-smoke.mjs
+      - name: Test Video and Audio selection after choosing a result
+        run: node tests/title-picked-download-mode-browser.mjs

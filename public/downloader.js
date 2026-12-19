@@ -2476,7 +2476,10 @@ function socialNetworkPlan(selected=0){
     mediaKinds?.start(url.href);
     const playlistMediaMode=pendingIntent?.url===url.href&&["audio","video"].includes(pendingIntent.mode)
       ?pendingIntent.mode:null;
-    const requestedMediaMode=playlistMediaMode;
+    const forwardedMode=["audio","video"].includes(options.mode)?options.mode:null;
+    const requestedMediaMode=forwardedMode||playlistMediaMode;
+    const titleSelection=options.titleSelection||(playlistMediaMode&&pendingIntent?.fromTitleSearch
+      ?{title:String(pendingIntent.title||"").trim().slice(0,180)}:null);
     if(playlistMediaMode){
       delete window.ARYANZZMediaIntent;
       delete window.ARYANZZ_REQUESTED_MEDIA_MODE;
@@ -2678,6 +2681,7 @@ function socialNetworkPlan(selected=0){
         }
       }
       if(runId!==analysisRunId)return;
+      if(titleSelection?.title&&(!info.title||info.title==="Video YouTube"))info={...info,title:titleSelection.title};
       // Cached audio metadata is not a current, verified download source. Media
       // saved as real offline files remains accessible through Pustaka separately.
       const cachedAudioInfo=info?._aryanzzCached===true&&(
@@ -3407,9 +3411,9 @@ function socialNetworkPlan(selected=0){
         const hasVideo=isYouTube?(serverMp4Heights.length>0||youtubeRestoredMp4Formats(info).some(item=>!youtubeRequiresLocalMux(item)||youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4)))
           :(info.formats||[]).some(item=>item.mode==="video"&&(hasProviderDownloadFormats?!!item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||(info.formats||[]).some(audio=>audio.mode==="audio"&&!!audio.downloadUrl&&(item.ext==="webm"?["webm","opus","ogg"].includes(String(audio.ext||"").toLowerCase()):["m4a","aac","mp3"].includes(String(audio.ext||"").toLowerCase()))&&(!item.instance||!audio.instance||item.instance===audio.instance))):true));
         const hasAudio=hasAudioSource;
-        if(videoOption)videoOption.disabled=!hasVideo;
+        if(videoOption)videoOption.disabled=!hasVideo&&requestedMediaMode!=="video";
         if(audioOption)audioOption.disabled=!hasAudio;
-        if(!hasVideo&&hasAudio)mode.value="audio";
+        if(!hasVideo&&hasAudio&&requestedMediaMode!=="video")mode.value="audio";
         if(hasProviderDownloadFormats&&!hasVideo&&(info.formats||[]).some(item=>item.mode==="video")){
           const note=make("small","warning","Video terdeteksi, tetapi provider tidak menyediakan file video dengan format asli yang dapat diunduh.");
           box.append(note);
@@ -3637,6 +3641,12 @@ function socialNetworkPlan(selected=0){
         }
         box.append(actions,tiktokOptions,progress,progressText,progressMeta,engineStatus);
       }else box.append(progress, progressText, progressMeta, engineStatus, actions);
+      if(titleSelection&&requestedMediaMode==="video"&&!hasVideoTransfer&&!info.offlineMetadataOnly){
+        const retryFormats=make("button","tag ary-title-retry-formats","Periksa lagi kualitas MP4");
+        retryFormats.type="button";
+        retryFormats.addEventListener("click",()=>checkLink(url,button,{deep:true,mode:"video",titleSelection}),{once:true});
+        actions.append(retryFormats);
+      }
       if(showGalleryAfterAudio){box.append(imageGallery,imageGalleryNote,imageGalleryAction);}
       if(isAudioOnlyCatalog){
         addAudioDiscovery(box,info.title||"");
@@ -3651,7 +3661,7 @@ function socialNetworkPlan(selected=0){
       });
       mode.addEventListener("change", () => {
         quality.disabled = mode.value === "audio"||directMedia||!heights.length;
-        qualityLabel.style.opacity = mode.value === "audio" ? ".45" : "1";
+        qualityLabel.hidden=quality.hidden=mode.value==="audio";
         audioFormat.hidden=mode.value!=="audio"||directMedia||audioChoices.length===0;
         audioLabel.hidden=audioFormat.hidden;
         audioBitrate.hidden=mode.value!=="audio"||!hasAudioSource||directMedia||audioFormat.value!=="mp3";
@@ -3803,7 +3813,7 @@ function socialNetworkPlan(selected=0){
       if(fast&&runId===analysisRunId){
         const retry=make("button","tag ary-fast-link-retry","Coba pemeriksaan lengkap");
         retry.type="button";
-        retry.addEventListener("click",()=>checkLink(url,button,{deep:true}),{once:true});
+        retry.addEventListener("click",()=>checkLink(url,button,{deep:true,mode:requestedMediaMode,titleSelection}),{once:true});
         const note=make("p","muted","Pemeriksaan cepat belum mendapatkan hasil yang cukup. Kamu bisa mencoba jalur lengkap jika sumber publik merespons lambat.");
         out.append(note,retry);
       }
