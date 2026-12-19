@@ -825,7 +825,7 @@ function build(){
  clearSearch.addEventListener("click",()=>{search.value="";draw();search.focus();});
  searchField.append(search,clearSearch);controls.append(searchField,category);
  const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
- const stats=el("div","ary-directory-status");stats.append(count);const showAll=el("input");showAll.type="checkbox";const check=el("label","ary-catalog-ready");check.append(showAll,"Tampilkan yang belum siap");stats.append(check);showAll.onchange=()=>draw();
+ const stats=el("div","ary-directory-status");stats.append(count);const showAll=el("input");showAll.type="checkbox";showAll.checked=true;const check=el("label","ary-catalog-ready");check.append(showAll,"Sertakan alat yang sedang dikembangkan");stats.append(check);showAll.onchange=()=>draw();
  const results=el("div","ary-catalog-results");
  const work=el("div","ary-catalog-work");work.hidden=true;work.id="aryDirectoryWork";
  const workspaceBar=el("div","ary-solo-bar");
@@ -1416,11 +1416,13 @@ function build(){
   if(!activate){hideWork();setDirectoryView("workspace");workCaption.textContent="Alat belum tersedia. Kembali ke Katalog untuk memilih alat lain.";return false;}
   activate(false);return true;
  };
- resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{navigateWork(externalPage()?"/ruang-alat":"#ruang-alat");setDirectoryView("workspace");}};
+ resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{returnToCatalog(true);}};
  returnToCatalog=(write=false,dispose=false)=>{
   if(dispose){hideWork();workCaption.textContent="Pilih alat di Katalog untuk membuka ruang kerjanya.";}
   if(write)address("");
   setDirectoryView("catalog");
+ region.hidden=false;
+ entry.hidden=true;
  };
  draw();return box;
 }
@@ -1443,7 +1445,7 @@ if(directoryHeading){
  effectsButton.setAttribute("aria-expanded","false");
  const shiro=el("a","ary-shiro-jump","✦ Shiro");shiro.href="https://shiro-aryanzz.aryanz.workers.dev/";shiro.setAttribute("aria-label","Buka halaman Shiro Aryanzz");
  const homeLink=el("a","ary-workspace-home","← Beranda");homeLink.href="/";
- const classic=el("button","","Alat lama");classic.type="button";classic.onclick=()=>{delete root.dataset.aryaDirectory;region.hidden=true;catalogButton.setAttribute("aria-pressed","false");studioButton.setAttribute("aria-pressed","false");};switcher.append(catalogButton,studioButton,classic);
+ const classic=el("button","","Alat lama");classic.type="button";classic.onclick=()=>{delete root.dataset.aryaDirectory;region.hidden=true;catalogButton.setAttribute("aria-pressed","false");studioButton.setAttribute("aria-pressed","false");};switcher.append(catalogButton);
  directoryHeading.after(switcher);
  setDirectoryView=(next)=>{
   const showing=next==="catalog";
@@ -1455,7 +1457,7 @@ if(directoryHeading){
  };
  const showCatalog=()=>returnToCatalog(true);
  catalogButton.addEventListener("click",showCatalog);
- studioButton.addEventListener("click",()=>resumeWorkspace());
+ /* Ruang kerja dibuka hanya setelah alat benar-benar dipilih. */
  const revealTools=()=>{
   const outer=root.closest("#toolsArea");
   if(outer?.hidden)document.querySelector('nav[aria-label="Navigasi utama"] [data-nav="allTools"]')?.click();
@@ -1463,7 +1465,7 @@ if(directoryHeading){
  const restoreAddress=()=>{
   const slug=toolAddress();
   if(slug){revealTools();openToolAddress(slug);}
-  else if(location.hash==="#ruang-alat"||/^\/ruang-alat\/?$/.test(location.pathname)){revealTools();setDirectoryView("workspace");}
+  else if(location.hash==="#ruang-alat"||/^\/ruang-alat\/?$/.test(location.pathname)){revealTools();returnToCatalog();}
   else if(location.hash==="#katalog-alat"||/^\/katalog-alat\/?$/.test(location.pathname)||root.dataset.aryaDirectory==="workspace"){if(location.hash||externalPage())revealTools();returnToCatalog();}
  };
  document.addEventListener("aryanzz:catalog-requested",showCatalog);
@@ -1970,3 +1972,6 @@ const observer=new MutationObserver(refresh);
 observer.observe(root,{subtree:true,childList:true});
 refresh();
 })();
+
+/* Tool directory: show the real catalogue first; legacy shortcut tiles stay hidden. */
+(()=>{const style=document.createElement("style");style.textContent="#toolsArea #allTools #toolGrid>.tool:not(.ary-catalog-entry){display:none!important}#toolsArea #allTools #toolGrid>.ary-catalog-entry{display:none!important}.ary-tool-cover{position:relative;overflow:hidden;isolation:isolate;background-image:radial-gradient(circle at 1px 1px,rgba(207,225,255,.15) 1px,transparent 1.6px),linear-gradient(135deg,rgba(255,255,255,.08),transparent 42%,rgba(0,0,0,.16));background-size:9px 9px,100% 100%;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -12px 22px rgba(0,0,0,.18),0 7px 18px rgba(0,0,0,.2)}.ary-tool-cover:after{content:\"\";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.12) 48%,transparent 72%);opacity:.42}.ary-tool-cover svg{position:relative;z-index:2;filter:drop-shadow(0 3px 5px rgba(0,0,0,.28))}";document.head.append(style);})();
