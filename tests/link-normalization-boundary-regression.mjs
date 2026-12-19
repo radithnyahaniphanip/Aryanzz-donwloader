@@ -133,7 +133,8 @@ audioOption.disabled=true;
 startTikTokAudio(quickMode,quickFormat,quickStart,quickCancel);
 assert.equal(clicks,1,"A busy or unavailable download never starts a second request");
 assert.match(source,/if\(hasAudioSource&&hasVideoTransfer&&audioFormat\.querySelector/);
-assert.match(source,/Lihat pratinjau TikTok/);
+assert.match(source,/Sumber belum memberikan file video atau audio yang dapat diputar dan diunduh di Aryanzz/);
+assert.doesNotMatch(source,/make\("iframe"|showTikTokOfficialPlayer/);
 console.log("PASS TikTok one-tap audio uses the validated download path and refuses busy or unavailable media");
 
 const galleryRace=source.slice(source.indexOf("  function canShowTikTokVideoBeforeGallery("),source.indexOf("  async function checkLink("));
