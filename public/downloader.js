@@ -1209,7 +1209,7 @@
       const track=bar?.parentElement;
       track?.classList.add("is-indeterminate");track?.removeAttribute("aria-valuenow");
       progressText.textContent="Mengubah stream audio menjadi MP3…";
-      progressMeta.textContent=info.local?"Mengubah audio dari file di perangkat.":"Audio asli sudah diunduh. Menggunakan encoder MP3 pada perangkat, tanpa mengambil video.";
+      progressMeta.textContent="Audio asli sudah diunduh. Menggunakan encoder MP3 pada perangkat, tanpa mengambil video.";
       await engine.writeFile(input,bytes);
       signal?.throwIfAborted();
       const code=await engine.exec(["-v","error","-xerror","-i",input,"-map","0:a:0","-vn","-c:a","libmp3lame","-b:a",rate+"k","-ar","44100","-id3v2_version","3","-fs",String(maxInput),"-y",output],300000);
@@ -3844,7 +3844,6 @@ function socialNetworkPlan(selected=0){
               link.type="button";link.dataset.sourceLink="1";
               link.onclick=()=>{const input=document.getElementById("url");input?.focus();input?.select()};
               actions.after(link);
-              const local=make("button","tag","Gunakan video di perangkat");local.type="button";local.onclick=()=>{const panel=$("localAudioTools");if(panel){panel.open=true;panel.scrollIntoView({block:"center"})}};link.after(local);
             }
           }
 
@@ -4009,42 +4008,7 @@ function socialNetworkPlan(selected=0){
     dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
   }
   installMediaViewer();
-  function mountLocalAudio(){
-    const host=$("linkModePanel");
-    if(!host||$("localAudioTools"))return;
-    const details=document.createElement("details");
-    details.id="localAudioTools";details.style.cssText="margin:14px 0;max-width:100%;min-width:0";
-    const limit=(Number(navigator.deviceMemory)||4)<=2?24:80;
-    details.innerHTML='<summary style="cursor:pointer;padding:10px 0;font-weight:600">Video di perangkat → MP3</summary><p class="muted">Pilih MP4, M4A, atau WebM hingga '+limit+' MB. Konversi berlangsung di perangkat.</p><input class="field" style="max-width:100%" type="file" aria-label="Pilih file video atau audio" accept=".mp4,.m4a,.webm,video/mp4,video/webm,audio/mp4"><select aria-label="Bitrate MP3 lokal" class="field" style="margin:10px 0"><option value="128">128 kbps</option><option selected value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select><button class="primary" type="button">Unduh MP3 dari file</button><div role="status" style="overflow-wrap:anywhere"></div><p class="muted">Untuk unggahan YouTube milikmu, ambil file dari <a href="https://studio.youtube.com/" target="_blank" rel="noopener noreferrer">YouTube Studio</a>. Jika kreator membagikan alamat MP4 atau MP3, tempel alamat itu di kolom atas.</p>';
-    host.append(details);
-    const input=details.querySelector("input"),rate=details.querySelector("select"),btn=details.querySelector("button"),out=details.querySelector("div");
-    input.onchange=rate.onchange=()=>out.replaceChildren();
-    btn.onclick=async()=>{
-      const file=input.files[0];
-      if(!file||!file.size||file.size>limit*1048576){out.textContent="Pilih file berisi audio hingga "+limit+" MB.";return}
-      if(activeDownloadController){out.textContent="Tunggu unduhan yang masih berjalan.";return}
-      const controller=new AbortController();activeDownloadController=controller;
-      input.disabled=rate.disabled=btn.disabled=true;
-      const bar=document.createElement("span"),msg=document.createElement("p"),meta=document.createElement("small"),track=document.createElement("div");
-      track.append(bar);out.replaceChildren(track,msg,meta);msg.textContent="Memeriksa file…";
-      try{
-        const bytes=new Uint8Array(await file.arrayBuffer());
-        const ext=directMediaSignatureMatches(bytes.subarray(0,64),"mp4")?"mp4":directMediaSignatureMatches(bytes.subarray(0,64),"webm")?"webm":"";
-        if(!ext){msg.textContent="Format tidak dikenali. Pilih MP4, M4A, atau WebM.";return}
-        controller.signal.throwIfAborted();
-        await convertYoutubeAudioStreamToMp3(bytes,ext,{title:file.name,local:true},bar,msg,meta,Number(rate.value));
-        out.querySelector("[data-ary-mp3-manual-save]")?.remove();
-      }catch(err){
-        msg.textContent=controller.signal.aborted?"Konversi dibatalkan.":"MP3 gagal dibuat. Pastikan video berisi suara.";
-        meta.textContent=controller.signal.aborted?"":String(err.message||err).slice(0,150);
-      }finally{
-        if(activeDownloadController===controller){activeDownloadController=null;activeDownloadFfmpeg=null;publishDownloadState()}
-        input.disabled=rate.disabled=btn.disabled=false;
-      }
-    };
-  }
   function init() {
-    mountLocalAudio();
     const button = $("analyze");
     const input = $("url");
     if (button && input) {
