@@ -4,8 +4,8 @@ import {runInNewContext} from "node:vm";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const audio=read("public/audio-direct-mp3.js");
 const downloader=read("public/downloader.js");
-assert.ok(audio.includes("publicAudioUrl")&&audio.includes("mountInlinePlayer")&&audio.includes("officialEmbedUrl"),
- "Audio playback must use a verified public MP3 source or the platform's official player");
+assert.ok(audio.includes("publicAudioUrl")&&audio.includes("mountInlinePlayer")&&!audio.includes("officialEmbedUrl"),
+ "Audio playback must use a verified public MP3 source without an official embed");
 assert.ok(audio.includes("audio/mpeg")&&!audio.includes("/api/scrapr/"),
  "Only real public MP3 files are eligible; no Scrapr audio-conversion endpoint remains");
 assert.ok(downloader.includes("publicAudioUrl")&&downloader.includes("downloadSmart"),
@@ -22,34 +22,28 @@ class PlayerNode {
  focus(){this.focused=true}
  click(){this.events.click?.()}
 }
-const playerWindow={};
-runInNewContext(audio,{window:playerWindow,URL,document:{createElement:tag=>new PlayerNode(tag)}});
+const playerWindow={},origin="https://aryanzz.example";
+runInNewContext(audio,{window:playerWindow,URL,location:{origin},document:{createElement:tag=>new PlayerNode(tag)}});
 const mount=playerWindow.ARYANZZAudioMP3.mountInlinePlayer;
-const host=new PlayerNode("div");
-assert.equal(mount(host,"https://www.youtube.com/watch?v=F0d8JJUNkqo",{title:"Tabola Bale"}),true);
-const [open,stage,retry,close,note]=host.children[0].children;
-assert.equal(retry.hidden,true);assert.equal(stage.children.length,0);
-open.click();
-const firstFrame=stage.children[0],frameUrl=new URL(firstFrame.src);
-assert.equal(frameUrl.origin,"https://www.youtube-nocookie.com");
-assert.equal(frameUrl.pathname,"/embed/F0d8JJUNkqo");
-assert.equal(frameUrl.searchParams.get("controls"),"1");
-assert.equal(frameUrl.searchParams.has("autoplay"),false);
-assert.equal(firstFrame.allow.includes("autoplay"),false);
-assert.equal(firstFrame.referrerPolicy,"strict-origin-when-cross-origin");
-assert.equal(note.attrs.role,"status");assert.equal(retry.hidden,false);
-assert.match(note.textContent,/Jika waktu putar tetap di 0:00/);
-retry.click();
-assert.notEqual(stage.children[0],firstFrame);
-assert.equal(stage.children[0].src,firstFrame.src);
-assert.equal(stage.children.length,1);
-assert.match(note.textContent,/Meminta pemutar dimuat ulang/);
-close.click();assert.equal(retry.hidden,true);assert.equal(stage.children.length,0);
-retry.click();assert.equal(stage.children.length,0);
-open.click();assert.equal(stage.children[0].src,firstFrame.src);
-const spotify=new PlayerNode("div");
-assert.equal(mount(spotify,"https://open.spotify.com/track/1234567890123456789012"),true);
-const [spotifyOpen,spotifyStage,spotifyClose]=spotify.children[0].children;
-spotifyOpen.click();assert.equal(spotifyClose.textContent,"Tutup pemutar");
-assert.equal(new URL(spotifyStage.children[0].src).hostname,"open.spotify.com");
-console.log("PASS: official YouTube exact-result retry, native controls, no autoplay or redirect, close/reopen, and Spotify isolation.");
+const platforms=[
+ "https://www.youtube.com/watch?v=F0d8JJUNkqo","https://open.spotify.com/track/1234567890123456789012",
+ "https://www.tiktok.com/@test/video/1234567890123456789","https://www.instagram.com/reel/Example/",
+ "https://www.facebook.com/watch/?v=123456789","https://soundcloud.com/test/song",
+ "https://www.dailymotion.com/video/x1234","https://x.com/test/status/123456"
+];
+for(const url of platforms){
+ const host=new PlayerNode("div");
+ assert.equal(mount(host,url,{title:"Metadata only"}),false);
+ assert.equal(mount(host,url,{verified:true,previewUrl:"https://foreign.invalid/api/social-file"}),false);
+ assert.equal(mount(host,url,{verified:true,previewUrl:"/api/unknown"}),false);
+ assert.equal(host.children.length,0);
+}
+const native=new PlayerNode("div");
+assert.equal(mount(native,platforms[5],{verified:true,previewUrl:"/api/social-file?probe=1&fixture=good"}),true);
+const player=native.children[0].children[0].children.find(n=>n.tag==="audio");
+assert.ok(player);
+const url=new URL(player.src);
+assert.equal(url.origin,origin);
+assert.equal(url.searchParams.get("preview"),"1");
+assert.equal(url.searchParams.has("probe"),false);
+console.log("PASS: eight platforms only play through a verified same-origin audio file; no metadata-only embeds.");

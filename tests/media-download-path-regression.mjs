@@ -59,9 +59,9 @@ assert.ok(audioStart>=0&&audioEnd>audioStart);
 assert.ok(audioCard.includes("if(direct){")&&
   audioCard.indexOf('make("button","primary ary-audio-one-tap"')>audioCard.indexOf("if(direct){"),
   "Metadata-only platforms must not display a broken Download MP3 button");
-assert.ok(audioCard.includes("Spotify dapat diputar melalui pemutar resminya")&&
-  audioCard.includes("tidak menyediakan file MP3 unduhan"),
-  "Spotify must keep its official player and clearly avoid promising an MP3 file");
+assert.ok(audioCard.includes("Spotify tidak menyediakan file MP3 untuk tautan ini.")&&
+  !audioCard.includes("mountInlinePlayer"),
+  "Metadata-only Spotify must not embed a foreign player or promise an MP3 file");
 
 assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"video"))')&&
   playlist.includes('audio.addEventListener("click",()=>openAudio(item))')&&
@@ -86,7 +86,7 @@ assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
   "The legacy configured platform backend must preserve the selected MP3 bitrate");
 assert.ok(backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
   "The Render backend must extract audio-only and apply the requested MP3 bitrate");
-assert.ok(backend.includes('"--format",`bv[height=${height}]+ba/b[height=${height}]`')
+assert.ok(backend.includes('"--format",`bv[height=${height}][width>=${height}]+ba/b[height=${height}][width>=${height}]/bv[width=${height}][height>${height}]+ba/b[width=${height}][height>${height}]`')&&backend.includes("const actualHeight=Math.min(width,frameHeight)")&&backend.includes("if(actualHeight!==height)")
   &&backend.includes('"--remux-video","mp4"')&&!backend.includes('"--recode-video","mp4"'),
   "The Render backend must select the exact requested MP4 resolution and remux without a slow full re-encode.");
 assert.ok(mp3.includes("let data,deepAttempted=false")&&
@@ -96,3 +96,49 @@ assert.ok(mp3.includes("let data,deepAttempted=false")&&
   "A fast MP3 metadata timeout or provider throttle must trigger exactly one full extraction fallback");
 
 console.log("ARYANZZ media path regression passed: direct links, playlist handoff, title search fallback, verified MP4 and honest MP3 availability.");
+
+
+const {default:handler}=await import("../src/index.js");
+const mediaUrl="https://files.example/authorized.mp4";
+const origin="https://aryanzz-fixture.example";
+const sourceFetch=globalThis.fetch;
+try{
+  for(const type of ["text/html; charset=utf-8","application/xhtml+xml","application/problem+json"]){
+    globalThis.fetch=async(input,init)=>{
+      assert.equal(String(input),mediaUrl);
+      return new Response(init.method==="HEAD"?null:"Not a media file",{headers:{"content-type":type}});
+    };
+    for(const request of [
+      new Request(origin+"/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:mediaUrl})}),
+      new Request(origin+"/api/download?"+new URLSearchParams({url:mediaUrl}))
+    ]){
+      const result=await handler.fetch(request,{});
+      assert.equal(result.status,422);
+      assert.equal(result.headers.has("content-disposition"),false);
+      assert.equal((await result.json()).code,"DIRECT_MEDIA_NOT_FILE");
+    }
+  }
+}finally{globalThis.fetch=sourceFetch;}
+console.log("PASS direct source rejects HTML and JSON instead of reporting a media download.");
+
+async function checkTransfer({body,status=200,range,declared,contentRange,expectedStatus=status,expectedBody,bodyFails=false}){
+  globalThis.fetch=async()=>new Response(body,{status,headers:{"content-type":"video/mp4",...(declared===undefined?{}:{"content-length":String(declared)}),...(contentRange?{"content-range":contentRange}:{})}});
+  try{
+    const response=await handler.fetch(new Request(origin+"/api/download?"+new URLSearchParams({url:mediaUrl}),{headers:range?{range}:{}}),{});
+    assert.equal(response.status,expectedStatus);
+    if(expectedStatus>=400)assert.equal(response.headers.has("content-disposition"),false);
+    if(bodyFails)await assert.rejects(response.arrayBuffer(),/Transfer file terpotong|Ukuran transfer/);
+    if(expectedBody!==undefined)assert.equal(await response.text(),expectedBody);
+  }finally{globalThis.fetch=sourceFetch;}
+}
+await checkTransfer({body:"abcdef",declared:6,expectedBody:"abcdef"});
+await checkTransfer({body:"abc",declared:6,bodyFails:true});
+await checkTransfer({body:"abcdef",declared:3,bodyFails:true});
+await checkTransfer({body:"def",status:206,range:"bytes=3-",declared:3,contentRange:"bytes 3-5/6",expectedBody:"def"});
+await checkTransfer({body:"def",status:206,range:"bytes=-3",declared:3,contentRange:"bytes 3-5/6",expectedBody:"def"});
+await checkTransfer({body:"def",status:206,declared:3,contentRange:"bytes 3-5/6",expectedStatus:502});
+await checkTransfer({body:"def",status:206,range:"bytes=2-",declared:3,contentRange:"bytes 3-5/6",expectedStatus:502});
+await checkTransfer({body:"def",status:206,range:"bytes=3-",declared:4,contentRange:"bytes 3-5/6",expectedStatus:502});
+await checkTransfer({body:"d",status:206,range:"bytes=3-",declared:3,contentRange:"bytes 3-5/6",bodyFails:true});
+await checkTransfer({body:"",declared:0,expectedStatus:502});
+console.log("PASS complete byte counts, exact resumed ranges, and failed short/excess transfers");

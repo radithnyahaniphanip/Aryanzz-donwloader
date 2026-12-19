@@ -45,16 +45,15 @@ assert.ok(updates.includes('new CustomEvent("aryanzz:update-installed"')&&notifi
 assert.ok(titleSearch.includes('window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,item.url'),"Title search mounts the inline audio player");
 assert.ok(titleSearch.includes('void window.ARYANZZAudioMP3?.downloadSmart?.({'),"Title search sends MP3 requests through the verified audio job");
 assert.ok(!titleSearch.includes("Putar di YouTube"),"Title-search audio results do not send playback to YouTube");
-assert.ok(linkSearch.includes("mountInlinePlayer"),"Pasted audio links use the same inline player");
-assert.ok(linkSearch.includes('if(audioPreview||requestedMediaMode==="audio")'),"Pasted links expose in-page playback for audio mode or verified audio formats across supported platforms");
-assert.ok(linkSearch.includes("platform:platformName(url)"),"The inline player keeps the original source platform identity");
+assert.ok(linkSearch.includes('make("audio","v737-media-preview")'),"Pasted verified audio links use a native player");
+assert.ok(linkSearch.includes('item?.verified===true&&nativePreviewFor(item)'),"Pasted audio must be verified");
 assert.ok(!linkSearch.includes('ARYANZZAudioMP3?.addFallback?.(box,url.href'),"YouTube must not show an MP3 server-download button when no verified audio stream exists");
 assert.ok(musicFinder.includes("▶ Putar di sini")&&musicFinder.includes("youtube-nocookie.com/embed/"),"Music Finder plays through the official in-page player");
-assert.ok(audio.includes('button.textContent="▶ Putar di sini"'),"The inline audio action is labeled Putar di sini");
+assert.ok(audio.includes('play.setAttribute("aria-label","Putar audio")'),"Native audio control is labeled");
 assert.ok(audio.includes('a.click();return a;'),"Verified MP3 files are handed to the browser download flow");
-assert.ok(audio.includes("function officialEmbedUrl(raw)"),"The player resolves supported official platform embeds");
-assert.ok(audio.includes('original.protocol!=="https:"'),"Unsafe source URLs are rejected");
-assert.ok(audioCss.includes(".ary-inline-official-play"),"Inline audio controls have dedicated responsive styles");
+assert.ok(!audio.includes('createElement("iframe")'),"Downloader audio never constructs an iframe");
+assert.ok(audio.includes('url.origin!==location.origin'),"Verified preview only uses the same-origin media endpoint");
+assert.ok(audioCss.includes(".ary-native-audio-player"),"Inline audio controls have dedicated responsive styles");
 assert.ok(audioCss.includes("#titleSearchResults:has(.v674-audio-inline-result){grid-template-columns:minmax(0,1fr)!important;align-items:stretch}"),"Audio search results use a full-width mobile-friendly layout");
 
 console.log("ARYANZZ quiet updates, Music maintenance dialog, inline audio playback and MP3 download regression checks PASS");

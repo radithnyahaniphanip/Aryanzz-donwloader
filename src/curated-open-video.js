@@ -33,7 +33,7 @@ const earthrise=Object.freeze({
     "earthrise window reflection clip","nasa earthrise window reflection clip","cuplikan pantulan jendela earthrise nasa","klip earthrise nasa","earthrise nasa clip"]),
   assets:earthriseAssets,
   outputName:height=>"earthrise-window-reflection-"+height+"p.mp4",
-  source:height=>"https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/refl_"+height+"p30.mp4"
+  source:height=>"https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004100/a004129/refl_"+height+"p30.mp4"
 });
 const sintel=Object.freeze({id:ID,title:TITLE,creator,
   attribution:"Sintel — Official Trailer © Blender Foundation • CC BY 3.0",

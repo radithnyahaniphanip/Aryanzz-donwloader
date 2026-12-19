@@ -16,7 +16,7 @@ assert.ok(matrix.includes('youtube:"https://www.youtube.com/watch?v=BaW_jenozKc"
   &&matrix.includes('row.platform==="youtube"&&sampleLinks.youtube'),
   "The provider matrix must test a known YouTube sample and a public Spotify playlist instead of reporting empty search results as extraction failures.");
 assert.ok(downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl')
-  &&downloader.includes("Spotify diputar melalui pemutar resminya di halaman ini")
-  &&playlist.includes("function officialEmbed(raw)"),
-  "Spotify must retain its official in-page player fallback without promising MP3 extraction.");
+  &&downloader.includes("Spotify tidak menyediakan file audio untuk diputar atau diunduh langsung")
+  &&!playlist.includes('element("iframe"'),
+  "Spotify must show an honest in-page unavailable state without promising MP3 extraction.");
 console.log("PASS SnackVideo official Kwai CDN redirect, known YouTube extraction sample, and Spotify official embed diagnostics.");

@@ -744,7 +744,7 @@
     // the first-visit onboarding; existing accounts restore via the cookie.
     let priorIdentity="";
     try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
-    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !downloaderEngagedDuringOnboarding()){
+    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !$("downloadTitleMode") && !downloaderEngagedDuringOnboarding()){
       openAccount("register");
       say("Buat akun dengan ID ARYANZZ, atau pilih Masuk jika sudah memiliki akun.");
     }

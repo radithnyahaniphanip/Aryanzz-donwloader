@@ -253,7 +253,7 @@ const checks=[
   ["V80.0 provider status exposes separate TikTok, Instagram, SnackVideo and CapCut capabilities",["tiktok","instagram","snackvideo","capcut"].every(id=>platformCatalog.includes('"id":"'+id+'"'))&&workerSource.includes("async function platformStatus(env)")&&workerSource.includes("liveAvailability:")&&workerSource.includes('url.pathname==="/api/platform/status"')],
   ["V80.0 social search parser accepts HTML result anchors with href and class in either order",workerSource.includes("const anchors=")&&workerSource.includes("attrs.match")&&workerSource.includes("result__a")],
   ["V80.0 provider parser accepts alternate video_url and audio_url response shapes",workerSource.includes("normalized?.video_url")&&workerSource.includes("rawResult.video?.url")&&workerSource.includes("normalized?.audio_url")],
-  ["V77.0 social video previews use a same-origin range-enabled inline proxy",workerSource.includes("async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={})")&&workerSource.includes("if(requestedRange)headers.range=requestedRange;")&&workerSource.includes('new URL("/api/social-file",requestUrl)')&&workerSource.includes('const previewUrl=new URL(downloadUrl.href);previewUrl.searchParams.set("preview","1")')&&downloader.includes("const previewSourceFor=(candidate,direct=false)=>")&&downloader.includes('source.origin!==location.origin||source.pathname!=="/api/social-file"')&&downloader.includes('source.searchParams.set("preview","1")')&&downloader.includes("preview.src=source.href;")],
+  ["V77.0 social video previews use a same-origin range-enabled inline proxy",workerSource.includes("async function fetchSocialUpstream(mediaUrl,sourceUrl,rangeHeader,options={})")&&workerSource.includes("if(requestedRange)headers.range=requestedRange;")&&workerSource.includes('new URL("/api/social-file",requestUrl)')&&workerSource.includes('const previewUrl=new URL(downloadUrl.href);previewUrl.searchParams.set("preview","1")')&&downloader.includes("const nativePreviewFor=candidate=>")&&downloader.includes('source.pathname!=="/api/social-file"&&!(info.directMedia&&source.pathname==="/api/direct-file")')&&downloader.includes('source.searchParams.set("preview","1")')&&downloader.includes("preview.src=source.href;")],
   ["V77.0 social preview and Chrome resume preserve Content-Range and Accept-Ranges",workerSource.includes('headers.set("content-range",rangeHeader)')&&workerSource.includes('headers.set("accept-ranges","bytes")')&&workerSource.includes("socialMimeForExtension(requestedExt,mode)")],
   ["V77.0 social media probes report total size and stop stalled streams",workerSource.includes("const totalBytes=rangeTotal")&&workerSource.includes("async function readSocialChunk")&&workerSource.includes("60 detik. Unduhan dihentikan")],
   ["V77.0 social downloads show measured progress and save only after a complete validated Blob",downloader.includes("async function readBrowserChunk")&&downloader.includes("function updateDownloadProgress(bar,progressText,progressMeta,options={})")&&downloader.includes("Math.min(99,Math.floor(received/size*100))")&&downloader.includes("if(received!==size||parts.some(part=>!part))")&&downloader.includes("const blob=new Blob(parts,{type:mime});")&&downloader.includes("if(blob.size!==size)")&&downloader.includes("blob=new Blob(chunks,{type:finalMime})")&&downloader.includes("if(verifyTotal&&received!==total)")&&downloader.includes("await saveBrowserBlob(blob,filename,container")&&downloader.includes('bar.style.width="100%"')],
@@ -695,9 +695,16 @@ try{
   globalThis.fetch=originalBackendFetch;
 }
 const originalSocialFetch=globalThis.fetch;
+const mp4Bytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
+const mp3ProbeBytes=Uint8Array.from([0x49,0x44,0x33,0x04,0,0,0,0,0,0]);
 try{
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example"&&["/video-720.mp4","/video-1080.mp4","/audio.mp3"].includes(url.pathname)){
+      const audio=url.pathname.endsWith(".mp3"),bytes=audio?mp3ProbeBytes:mp4Bytes;
+      assert.match(new Headers(init.headers).get("range")||"",/^bytes=0-/);
+      return new Response(bytes,{status:206,headers:{"content-type":audio?"audio/mpeg":"video/mp4","content-length":String(bytes.length),"content-range":`bytes 0-${bytes.length-1}/${bytes.length}`,"accept-ranges":"bytes"}});
+    }
     assert.equal(url.hostname,"btch-downloader-api-green.vercel.app");
     assert.equal(url.pathname,"/api/download/tiktok");
     assert.equal(url.searchParams.get("url"),"https://www.tiktok.com/@demo/video/1234567890");
@@ -717,6 +724,7 @@ try{
   assert.equal(socialData.providerName,"Public API");
   assert.equal(socialData.title,"Test TikTok");
   assert.equal(socialData.formats.length,3);
+  assert.ok(socialData.formats.every(item=>item.verified===true));
   assert.equal(socialData.formats[0].mode,"video");
   assert.equal(socialData.formats[0].height,1080,"1080p text labels must normalize into a selectable resolution");
   assert.equal(socialData.formats[1].height,720);
@@ -724,7 +732,6 @@ try{
   assert.match(socialData.formats[0].downloadUrl,/api\/social-file/);
   assert.match(socialData.formats[0].previewUrl,/preview=1/);
   assert.equal(new URL(socialData.formats[0].downloadUrl).origin,"https://aryanzz.example");
-  const mp4Bytes=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
   globalThis.fetch=async(input,init={})=>{
     const url=new URL(typeof input==="string"?input:input.url);
     assert.equal(url.hostname,"cdn.example");
@@ -791,6 +798,9 @@ try{
   ];
   globalThis.fetch=async(input)=>{
     const url=new URL(typeof input==="string"?input:input.url);
+    if(url.hostname==="cdn.example"&&url.pathname==="/tiktok.mp4"){
+      return new Response(mp4Bytes,{status:206,headers:{"content-type":"video/mp4","content-length":String(mp4Bytes.length),"content-range":`bytes 0-${mp4Bytes.length-1}/${mp4Bytes.length}`,"accept-ranges":"bytes"}});
+    }
     if(url.hostname==="instagr.am")return new Response(null,{status:302,headers:{location:"https://www.instagram.com/p/TestInstagram/"}});
     if(url.hostname==="www.instagram.com")return new Response('<html><head><link rel="canonical" href="https://www.instagram.com/p/TestInstagram/"></head><body></body></html>',{status:200,headers:{"content-type":"text/html"}});
     if(url.hostname==="s.snackvideo.com")return new Response("public page unavailable in provider-matrix fixture",{status:404});

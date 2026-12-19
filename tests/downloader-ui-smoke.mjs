@@ -30,15 +30,13 @@ const audioResultCss = read("../public/audio-result-clean.css");
 assert.ok(
   downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
   downloader.includes("ary-audio-v2") &&
-  downloader.includes("ary-audio-v2-play") &&
-  downloader.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href') &&
-  downloader.includes("Spotify diputar melalui pemutar resminya di halaman ini.") &&
-  downloader.includes("Spotify tidak menyediakan file MP3 unduhan") &&
+  !downloader.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href') &&
+  downloader.includes("Spotify tidak menyediakan file audio untuk diputar atau diunduh langsung") &&
   downloader.includes('const isCollection=["playlist","album","show"].includes(info.spotifyType)') &&
   downloader.includes('"♫ Pilih lagu"') &&
   !downloader.slice(downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){'),
     downloader.indexOf("const isTikTokResolvedPhotoPost")).includes("downloadSmart"),
-  "Spotify links use the official in-page player, collection browsing and no unsupported MP3 extraction"
+  "Spotify remains metadata-only without an embedded player or unsupported MP3"
 );
 assert.ok(
   audioResultCss.includes("@media(max-width:520px)") &&
@@ -137,23 +135,36 @@ function inspectFixture() {
   const node = (textContent = "") => {
     const target = new EventTarget();
     target.textContent = textContent;
+    target.style = {};
+    target.attributes = {};
+    target.children = [];
+    target.setAttribute = (key,value) => { target.attributes[key]=value; };
+    target.append = (...children) => target.children.push(...children);
+    target.prepend = (...children) => target.children.unshift(...children);
+    target.replaceChildren = (...children) => {target.children=[...children];};
+    target.focus = () => {};
+    target.querySelectorAll = () => [];
     target.click = () => target.dispatchEvent(new Event("click", { cancelable:true }));
     return target;
   };
   const button = node("Periksa ↗"), input = node(), status = node("ready"), result = node();
   const elements = { analyze:button, url:input, linkMediaKindHelp:status, downloadResult:result };
   input.value = "https://example.test/sample.mp4";
+  const controls=[];input.parentElement={before:child=>controls.push(child)};
   const calls = [];
   const sandbox = { document:{ readyState:"loading", getElementById:id=>elements[id] },
-    $:id=>elements[id], checkLink:(url, control)=>calls.push([url.href,control]),
-    normalizeMediaInput:raw=>new URL(raw), refreshBackendStatus(){}, setTimeout:()=>1, clearTimeout(){} };
+    $:id=>elements[id], checkLink:(url, control)=>{calls.push([url.href,control]);return Promise.resolve();},
+    make:(_tag,_cls,label)=>node(label), navigator:{}, Event,
+    activeDownloadController:null,activeDownloadFfmpeg:null,analysisRunId:0,stopYouTubeLiveMonitor(){},
+    platformEntryForUrl:()=>null,platformName:()=>"Direct Media URL",directMediaDescriptorForUrl:()=>({mode:"video"}),
+    normalizeMediaInput:raw=>{try{return new URL(raw)}catch{return null}}, refreshBackendStatus(){}, setTimeout:()=>1, clearTimeout(){} };
   const enter = composing => {
     const event = new Event("keydown", { cancelable:true });
     Object.assign(event, { key:"Enter", isComposing:composing });
     input.dispatchEvent(event);
   };
   vm.runInNewContext(earlyInspect[1], sandbox);
-  return { button,input,status,calls,enter,init:()=>vm.runInNewContext(initSource,sandbox) };
+  return { button,input,status,result,calls,enter,controls,init:()=>vm.runInNewContext(initSource,sandbox) };
 }
 for (const action of ["click","enter","ordinary","edited","composing"]) {
   const fixture = inspectFixture();
@@ -163,6 +174,10 @@ for (const action of ["click","enter","ordinary","edited","composing"]) {
   assert.equal(fixture.calls.length,0);
   if (action === "click" || action === "enter") assert.match(fixture.status.textContent,/Memuat/);
   fixture.init();
+  assert.equal(fixture.input.attributes["aria-label"],"Tautan media");
+  assert.equal(fixture.controls.length,1);
+  assert.equal(fixture.controls[0].children[0].textContent,"Hapus");
+  assert.match(fixture.controls[0].children[1].textContent,/File media terdeteksi/);
   assert.equal(fixture.status.textContent,"ready");
   assert.equal(fixture.calls.length, (action === "click" || action === "enter") ? 1 : 0,
     "startup replays a pending, unchanged request once and never auto-checks on ordinary load");
@@ -171,6 +186,23 @@ for (const action of ["click","enter","ordinary","edited","composing"]) {
   assert.equal(fixture.calls.at(-1)[1],fixture.button);
   assert.equal(fixture.calls.length,(action === "click" || action === "enter") ? 2 : 1);
 }
+
+// Editing a URL must invalidate a pending analysis and remove old result controls.
+{
+  const fixture=inspectFixture();
+  fixture.init();
+  fixture.button.click();
+  fixture.button.disabled=true;
+  fixture.result.append("old download");
+  fixture.input.value="https://example.test/another.mp4";
+  fixture.input.dispatchEvent(new Event("input"));
+  assert.equal(fixture.result.hidden,true);
+  assert.equal(fixture.result.children.length,0);
+  assert.equal(fixture.button.disabled,false);
+  fixture.button.click();
+  assert.equal(fixture.calls.at(-1)[0],"https://example.test/another.mp4");
+}
+assert.ok(downloaderSource.includes("if(runId!==analysisRunId)return;\n      mediaKinds?.report"),"A stale failed analysis must not overwrite a newer result");
 
 assert.match(downloaderRefresh, /#home #linkModePanel>\.v674-input-row\{grid-template-columns:minmax\(0,1fr\) 44px auto!important\}/,
   "the permalink row must reserve a clear-button track before any URL is entered");

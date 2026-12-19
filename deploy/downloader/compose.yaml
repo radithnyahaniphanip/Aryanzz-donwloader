@@ -1,0 +1,43 @@
+# Isolated OCI / Linux VM backend candidate. Not a production deployment.
+# From repo root: docker compose --env-file /secure/aryanzz-qa.env -f deploy/downloader/compose.yaml up -d --build
+# Required env file (chmod 600, never commit): BACKEND_HOST=<your TLS hostname>
+# PLATFORM_API_TOKEN=<openssl rand -hex 32>
+# Point DNS to the VM; restrict SSH to operator IP and expose only TCP 80/443.
+# This container is not published directly; use HTTPS through Caddy.
+services:
+  downloader:
+    build:
+      context: ../..
+      dockerfile: deploy/downloader/standalone.Dockerfile
+    init: true
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      PLATFORM_API_TOKEN: "${PLATFORM_API_TOKEN:?Set a unique backend token in the private env file}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-https://aryanzz-donwloader.aryanz.workers.dev}"
+      CONTAINER_INTERNAL_MODE: "false"
+      PLATFORM_RATE_LIMIT: "8"
+    expose:
+      - "3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+  tls:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      downloader:
+        condition: service_healthy
+    command: ["caddy", "reverse-proxy", "--from", "https://${BACKEND_HOST:?Set a public TLS hostname}", "--to", "downloader:3000"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - tls_data:/data
+      - tls_config:/config
+volumes:
+  tls_data:
+  tls_config:

@@ -1,0 +1,36 @@
+name: Standalone downloader QA (no Railway)
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  standalone:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/media-download-validation-dec14'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/platform-backend-connection-regression.mjs
+      - run: docker build -f deploy/downloader/standalone.Dockerfile -t aryanzz-standalone:qa .
+      - name: Check real standalone image and authentication
+        run: |
+          set -euo pipefail
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          docker run -d --rm --init --name aryanzz-standalone-qa -p 127.0.0.1:39187:3000 -e PLATFORM_API_TOKEN="$token" aryanzz-standalone:qa
+          trap 'docker stop -t 5 aryanzz-standalone-qa || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS --max-time 2 http://127.0.0.1:39187/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:39187/api/health
+          base=http://127.0.0.1:39187
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' "$base/api/info")" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' "$base/api/info")" = 400
+          docker exec aryanzz-standalone-qa yt-dlp --version
+          docker exec aryanzz-standalone-qa ffmpeg -version
