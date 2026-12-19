@@ -4061,7 +4061,9 @@ async function download(request){
   if(expected!==null)headers.set("content-length",String(expected));
   if(partial)headers.set("content-range",contentRange);
   for(const name of ["accept-ranges","etag","last-modified"])if(upstream.headers.get(name))headers.set(name,upstream.headers.get(name));
-  if(!headers.has("accept-ranges"))headers.set("accept-ranges","none");
+  // A validated 206 proves byte support even when the origin omits or mislabels it.
+  if(partial)headers.set("accept-ranges","bytes");
+  else if(!headers.has("accept-ranges"))headers.set("accept-ranges","none");
   return new Response(limited,{status:upstream.status,headers});
 }
 

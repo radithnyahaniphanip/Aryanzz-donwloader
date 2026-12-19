@@ -63,7 +63,7 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({executablePath:process.env.ARYANZZ_TAP_CHROME||undefined,headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const corrupt of [false,true]){
+ for(const [bitrate,corrupt] of [[128,false],[192,false],[256,false],[320,false],[320,true]]){
   let release;
   scenario={corrupt,receives:0,unblock:new Promise(resolve=>release=resolve)};
   const context=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:"block"});
@@ -92,7 +92,7 @@ try{
    const result=page.locator("#downloadResult");
    await result.locator("#aryMode").selectOption("audio",{timeout:12000});
    await result.locator("#aryAudioFormat").selectOption("mp3");
-   await result.locator("#aryAudioBitrate").selectOption("320");
+   await result.locator("#aryAudioBitrate").selectOption(String(bitrate));
    await result.getByRole("button",{name:"⬇ Unduh MP3",exact:true}).tap();
    const progress=result.locator(".download-progress-meta");
    await page.waitForFunction(()=>/Transfer tahap ini:.*\//.test(document.querySelector("#downloadResult .download-progress-meta")?.textContent||""),null,{timeout:12000});
@@ -111,19 +111,19 @@ try{
     assert.equal(await download.failure(),null);
     assert.match(download.suggestedFilename(),/\.mp3$/);
     const file=await download.path(),bytes=readFileSync(file);
-    const proof=verifyExactMp3Output(bytes,{bitrate:320,sampleRate:44100,durationSeconds:2});
+    const proof=verifyExactMp3Output(bytes,{bitrate,sampleRate:44100,durationSeconds:2});
     const catalog=JSON.parse(execFileSync("ffprobe",["-v","error","-show_streams","-show_format","-of","json",file]));
-    assert.equal(catalog.streams[0].codec_name,"mp3");assert.equal(catalog.streams[0].bit_rate,"320000");
+    assert.equal(catalog.streams[0].codec_name,"mp3");assert.equal(catalog.streams[0].bit_rate,String(bitrate*1000));
     assert.equal(catalog.streams[0].sample_rate,"44100");assert.equal(catalog.streams[0].channels,2);
     execFileSync("ffmpeg",["-v","error","-xerror","-err_detect","explode","-i",file,"-f","null","-"]);
-    assert.match(await progress.textContent(),/320 kbps terverifikasi.*Chrome/);
+    assert.match(await progress.textContent(),new RegExp(bitrate+" kbps terverifikasi.*Chrome"));
     assert.equal(downloads.length,1);
-    console.log("PASS real Android Chromium + WASM: actual 320 kbps Chrome file, "+bytes.length+" bytes, "+proof.frames+" frames, full native FFmpeg decode.");
+    console.log("PASS real Android Chromium + WASM: actual "+bitrate+" kbps Chrome file, "+bytes.length+" bytes, "+proof.frames+" frames, full native FFmpeg decode.");
    }else{
     await result.getByRole("button",{name:"Coba lagi",exact:true}).waitFor({state:"visible",timeout:45000});
     assert.equal(downloads.length,0,"A corrupt source must not produce native output or fallback");
     assert.match(await result.innerText(),/Encoder MP3 gagal/);
-    assert.equal(await result.locator("#aryAudioBitrate").inputValue(),"320");
+    assert.equal(await result.locator("#aryAudioBitrate").inputValue(),String(bitrate));
     assert.equal(await result.locator(".v851-complete-copy").count(),0);
     console.log("PASS real Android Chromium + WASM: corrupt WAV receives no MP3 or alternate native save.");
    }
