@@ -42,6 +42,10 @@ const server=createServer((req,res)=>{
    formats:[media],type:"audio",duration:2});
  }
  if(u.pathname==="/api/social-file"){
+  if(u.searchParams.get("preview")==="1"){
+   res.writeHead(200,{"content-type":"audio/wav","content-length":wav.length});
+   return res.end(wav);
+  }
   if(u.searchParams.get("probe")==="1")return sendJson(res,{ok:true,valid:true,mimeType:"audio/wav",extension:"wav",bytes:wav.length});
   const task=scenario,bytes=task.corrupt?bad:wav,half=Math.floor(bytes.length/2);
   task.receives++;
@@ -99,6 +103,9 @@ try{
    const received=Number((await result.locator(".download-progress-text").textContent()).match(/(\d+)% tahap ini/)?.[1]);
    assert.ok(received>0&&received<=50);
    assert.equal(scenario.receives,1);
+   const player=result.locator("audio");
+   assert.equal(await player.count(),1);
+   assert.equal(await player.evaluate(el=>el.preload),"none");
    assert.equal(downloads.length,0,"No native save before the source arrives");
    const pending=!corrupt?Promise.race([
     page.waitForEvent("download",{timeout:45000}),

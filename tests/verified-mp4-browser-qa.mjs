@@ -29,6 +29,17 @@ const server=createServer((req,res)=>{
   downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,...(scenario?.name==="404"?{url:"https://fixture.invalid/preview-"+i+".mp4"}:{}),filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
  if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
   return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
+ if(u.pathname==="/api/direct-file"&&scenario.name==="direct-native"){
+  const select=u.searchParams.get("url");
+  if(select!=="https://fixture.invalid/owned.mp4")return res.writeHead(404).end();
+  const preview=u.searchParams.get("preview")==="1";
+  if(!preview&&req.headers.range==="bytes=0-63"){
+   res.writeHead(206,{"content-type":"video/mp4","content-length":64,"content-range":"bytes 0-63/"+correct.length});
+   return res.end(correct.subarray(0,64));
+  }
+  res.writeHead(200,{"content-type":"video/mp4","content-length":correct.length,"content-disposition":preview?"inline":"attachment; filename=owned.mp4"});
+  return res.end(correct);
+ }
  if(u.pathname==="/api/direct-file"&&scenario.name==="direct-404"){res.writeHead(404,{"content-type":"text/plain"}).end("Fixture source not found");return;}
  if(scenario?.name==="playlist"){
   if(u.pathname==="/api/playlist/search")return json(res,{ok:true,items:[{url:playlistUrl,title:"ARYANZZ playlist fixture"}]});
@@ -52,7 +63,10 @@ const server=createServer((req,res)=>{
   return json(res,{ok:true,platform:"tiktok",title,formats:scenario.name==="preview"?[]:media,type:"video",duration:2,providerReady:true,author:{nickname:"Fixture Creator"},
    ...(scenario.name==="preview"?{embedUrl:"https://www.tiktok.com/player/v1/1234567890123456789",embedId:"1234567890123456789"}:{})});
  if(u.pathname==="/api/social-file"){
-  if(scenario.name==="404"&&u.searchParams.get("preview")==="1"){res.writeHead(404).end();return;}
+  if(u.searchParams.get("preview")==="1"){
+   if(scenario.name==="404")return res.writeHead(404).end();
+   return res.writeHead(200,{"content-type":"video/mp4","content-length":correct.length}).end(correct);
+  }
   const test=scenario, clip=u.searchParams.get("fixture")==="720"?wrong:test.clip,n=Math.floor(clip.length/2);
   if(u.searchParams.get("probe")==="1"){
    test.probes++;
@@ -77,7 +91,7 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-404","playlist","cancel","large-native"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-native","direct-404","playlist","cancel","large-native"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
   scenario={name,clip:name==="wrong-dimensions"?wrong:name==="large-native"?large:correct,gate,started:0,probes:0};
@@ -121,6 +135,26 @@ try{
     console.log("PASS Cari Playlist UI: search, two results selected independently, exact 1080p/720p and two verified Chrome saves (local fixtures).");
     continue;
    }
+   if(name==="direct-native"){
+    const result=page.locator("#downloadResult");
+    await page.locator("#url").fill("https://fixture.invalid/owned.mp4");
+    await page.locator("#analyze").tap();
+    const video=result.locator("video");
+    await video.waitFor();
+    assert.ok((await video.getAttribute("src")).startsWith(origin+"/api/direct-file?preview=1"));
+    await result.getByRole("button",{name:"Putar video",exact:true}).tap();
+    await page.waitForFunction(()=>document.querySelector("#downloadResult video").currentTime>.1);
+    assert.equal(await video.evaluate(v=>v.videoHeight),1080);
+    assert.equal(await result.locator("iframe").count(),0);
+    const pending=page.waitForEvent("download",{timeout:15000});
+    await result.getByRole("button",{name:"Unduh file asli",exact:true}).tap();
+    const saved=await pending;
+    assert.equal(await saved.failure(),null);
+    assert.equal(sha(readFileSync(await saved.path())),sha(correct));
+    assert.equal(page.url(),origin+"/");assert.equal(ctx.pages().length,1);
+    console.log("PASS direct MP4: pasted link, actual same-origin play, original Chrome save, no navigation.");
+    continue;
+   }
    if(name==="direct-404"){
     const result=page.locator("#downloadResult");
     await page.locator("#url").fill("https://fixture.invalid/missing.mp4");
@@ -135,15 +169,14 @@ try{
     const result=page.locator("#downloadResult");
     await page.locator("#url").fill(photoPost);
     await page.locator("#analyze").tap();
-    await result.getByText("Ini unggahan foto, bukan video MP4. Foto belum bisa diunduh lewat ARYANZZ. Di TikTok, pilih Bagikan → Simpan foto jika tersedia.",{exact:true}).waitFor();
-    const frame=result.getByTitle("Pemutar resmi TikTok · TikTok Photo Mode");
-    assert.equal(await frame.getAttribute("src"),"https://www.tiktok.com/player/v1/1234567890123456788?controls=1");
-    assert.equal(await result.getByRole("link",{name:/Buka postingan di TikTok/}).getAttribute("href"),photoPost);
+    await result.getByText(/Foto asli belum dapat diverifikasi/).waitFor();
+    assert.equal(await result.locator("iframe").count(),0);
+    assert.equal(await result.locator('a[target="_blank"]').count(),0);
     assert.equal(await result.getByRole("button",{name:/Unduh|Buat video slideshow/i}).count(),0);
     assert.ok(seen.some(route=>route.startsWith("/api/image/extract?")));
     assert.equal(seen.some(route=>route.startsWith("/api/platform/info")),false,"Direct photo mode does not start a second metadata flow");
     assert.equal(scenario.probes,0);assert.equal(downloads.length,0);
-    console.log("PASS real /photo link entry: official preview with no verified photos/MP4, no transfer");continue;
+    console.log("PASS real /photo link entry: honest in-app state with no verified photos/MP4, no transfer");continue;
    }
    await page.locator("#downloadTitleMode").tap();
    await page.locator("#titleSearch").fill(title);
@@ -152,19 +185,19 @@ try{
    const result=page.locator("#downloadResult");
    const start=result.getByRole("button",{name:"⬇ Unduh MP4",exact:true});
    if(name==="preview"){
-    await result.getByText("Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.",{exact:true}).waitFor();
-    assert.equal(await result.locator("iframe").count(),1);
-    assert.equal(await result.getByRole("link",{name:/Buka video di TikTok/}).count(),1);
+    await result.getByText(/belum memberikan file video atau audio/).waitFor();
+    assert.equal(await result.locator("iframe").count(),0);
+    assert.equal(await result.locator('a[target="_blank"]').count(),0);
     assert.equal(await start.count(),0);assert.equal(downloads.length,0);assert.equal(scenario.probes,0);
-    console.log("PASS official TikTok preview only, no MP4 action or transfer");continue;
+    console.log("PASS embed-only TikTok result stays in Aryanzz without a fake download");continue;
    }
    if(name==="404"){
-    await result.getByText("File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.",{exact:true}).waitFor({timeout:12000});
-    assert.equal(await result.locator('iframe[src^="https://www.tiktok.com/player/v1/"]').count(),1);
+    await result.getByText(/belum memberikan file video atau audio/).waitFor({timeout:12000});
+    assert.equal(await result.locator("iframe").count(),0);
     assert.equal(await result.locator("#aryQuality").count(),0,"Preflight failures must not offer a resolution");
     assert.equal(await start.count(),0);
     assert.equal(scenario.probes,3);assert.equal(scenario.started,0);assert.equal(downloads.length,0);
-    console.log("PASS triple controlled HTTP 404 at link inspection: official preview only, no download");continue;
+    console.log("PASS triple controlled HTTP 404 at link inspection: no external player and no download");continue;
    }
    const advanced=result.locator("details.ary-tiktok-download-options");
    await advanced.locator("summary").waitFor({state:"visible",timeout:10000});

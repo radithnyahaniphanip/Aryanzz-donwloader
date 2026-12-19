@@ -26,6 +26,19 @@ try {
   assert.equal(plain.headers.get("accept-ranges"),"none");
   await plain.arrayBuffer();
 
+  globalThis.fetch=async()=>new Response(expected,{headers:{"content-type":"application/octet-stream","content-length":"4"}});
+  const preview=await worker.fetch(new Request(endpoint+"&preview=1"),{});
+  assert.equal(preview.status,200);
+  assert.equal(preview.headers.get("content-type"),"video/mp4");
+  assert.equal(preview.headers.get("x-content-type-options"),"nosniff");
+  assert.match(preview.headers.get("content-disposition"),/^inline;/);
+  assert.deepEqual(new Uint8Array(await preview.arrayBuffer()),expected);
+
+  globalThis.fetch=async()=>new Response("<html>not a video</html>",{headers:{"content-type":"text/html"}});
+  const badPreview=await worker.fetch(new Request(endpoint+"&preview=1"),{});
+  assert.equal(badPreview.status,422);
+  assert.equal(badPreview.headers.get("content-disposition"),null);
+
   globalThis.fetch=async()=>new Response(expected,{status:206,headers:{"content-type":"video/mp4","content-range":"bytes 22-25/40","content-length":"4"}});
   const invalid=await worker.fetch(new Request(endpoint,{headers:{range:"bytes=23-26"}}),{});
   assert.equal(invalid.status,502);

@@ -3990,6 +3990,8 @@ async function download(request){
   if(request.method==="GET")body={url:new URL(request.url).searchParams.get("url")||""};
   else{try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}}
   let parsed;try{parsed=parseMediaUrl(body?.url)}catch(e){return json({error:e.message},400)}
+  const endpoint=new URL(request.url);
+  const preview=request.method==="GET"&&endpoint.pathname==="/api/direct-file"&&endpoint.searchParams.get("preview")==="1";
   const range=request.headers.get("range");
   let upstream;
   try{const result=await getUpstream(parsed,"GET",range);upstream=result.response;parsed=result.parsed}
@@ -4002,6 +4004,11 @@ async function download(request){
   }
   if(![200,206].includes(upstream.status)||!upstream.body)return json({error:"Server sumber tidak menyediakan file (HTTP "+upstream.status+")."},502);
   if(isDirectMediaDocument(upstream)){await upstream.body.cancel().catch(()=>{});return directMediaDocumentError();}
+  const previewMime=preview&&(socialMimeForExtension(parsed.ext,"video")||socialMimeForExtension(parsed.ext,"audio"))?.mime;
+  if(preview&&!previewMime){
+    await upstream.body.cancel().catch(()=>{});
+    return json({ok:false,code:"DIRECT_MEDIA_PREVIEW_UNSUPPORTED",error:"Format ini tidak dapat diputar di Aryanzz."},415);
+  }
   const length=upstream.headers.get("content-length");
   const encoded=upstream.headers.get("content-encoding");
   const identity=!encoded||encoded.toLowerCase()==="identity";
@@ -4053,8 +4060,8 @@ async function download(request){
   }
 
   const headers=new Headers({
-    "content-type":upstream.headers.get("content-type")||"application/octet-stream",
-    "content-disposition":'attachment; filename="'+fileName(parsed.url,parsed.ext)+'"',
+    "content-type":previewMime||upstream.headers.get("content-type")||"application/octet-stream",
+    "content-disposition":(preview?'inline; filename="':'attachment; filename="')+fileName(parsed.url,parsed.ext)+'"',
     "cache-control":"no-store",
     "x-content-type-options":"nosniff"
   });
