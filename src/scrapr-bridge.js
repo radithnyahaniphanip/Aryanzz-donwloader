@@ -22,7 +22,12 @@ const PLATFORM_METHODS = Object.freeze({
 let cachedCatalog = null;
 let cachedCatalogUntil = 0;
 
+export function standalonePlatformBackend(env) {
+  return env?.PLATFORM_STANDALONE_ONLY === "true";
+}
+
 export function scraprBridgeOrigin(env) {
+  if (standalonePlatformBackend(env)) return "";
   try {
     const url = new URL(String(env?.SCRAPR_BRIDGE_URL || "").trim());
     if (url.protocol !== "https:" || url.username || url.password || url.port ||

@@ -15,7 +15,7 @@ import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
-import {scraprBridgeConfigured,scraprBridgeStatus,scraprBridgeCatalog,scraprMethodCandidates,scraprBridgeResolve} from "./scrapr-bridge.js";
+import {standalonePlatformBackend,scraprBridgeConfigured,scraprBridgeStatus,scraprBridgeCatalog,scraprMethodCandidates,scraprBridgeResolve} from "./scrapr-bridge.js";
 import {scraprYoutubeInfo,handleScraprYoutubeRoute} from "./scrapr-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
@@ -1365,12 +1365,14 @@ async function socialMediaFile(request){
 }
 function platformBackendConnection(env){
   const explicitOrigin=String(env?.PLATFORM_API_ORIGIN||"").trim(),explicitToken=String(env?.PLATFORM_API_TOKEN||"").trim();
-  const useBridge=!explicitOrigin&&!explicitToken&&env?.PLATFORM_USE_SCRAPR_BRIDGE==="true";
+  const standalone=standalonePlatformBackend(env);
+  const useBridge=!standalone&&!explicitOrigin&&!explicitToken&&env?.PLATFORM_USE_SCRAPR_BRIDGE==="true";
   const raw=useBridge?String(env?.SCRAPR_BRIDGE_URL||"").trim():explicitOrigin;
   const token=useBridge?String(env?.SCRAPR_BRIDGE_TOKEN||"").trim():explicitToken;
   try{
     const parsed=new URL(raw);
     if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.port||parsed.pathname!=="/"||parsed.search||parsed.hash||!token||(useBridge&&token.length<24))return null;
+    if(standalone&&(token.length<24||/(^|\.)railway\.app$/i.test(parsed.hostname)))return null;
     return {origin:parsed.origin,token};
   }catch{return null;}
 }

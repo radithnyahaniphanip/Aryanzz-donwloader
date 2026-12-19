@@ -278,6 +278,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   const localWorkerOrigin="https://aryanzz-fixture.example";
   const explicit={PLATFORM_API_ORIGIN:qaOrigin,PLATFORM_API_TOKEN:token};
   const bridge={PLATFORM_USE_SCRAPR_BRIDGE:"true",SCRAPR_BRIDGE_URL:qaOrigin,SCRAPR_BRIDGE_TOKEN:token};
+  const standalone={...bridge,...explicit,PLATFORM_STANDALONE_ONLY:"true"};
   const calls=[];
   const request=(mode,value)=>new Request(localWorkerOrigin+"/api/download?"+new URLSearchParams({url:sourceUrl,mode,[mode==="audio"?"bitrate":"quality"]:String(value)}));
   globalThis.fetch=async(input,init={})=>{
@@ -309,8 +310,8 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     assert.ok(result.serverMp4Heights.includes(1080));
     assert.equal(result.serverMp3Available,true);
     for(const {mode,value,env,file,mime} of [
-      {mode:"video",value:1080,env:bridge,file:outputMp4,mime:"video/mp4"},
-      {mode:"audio",value:320,env:explicit,file:outputMp3,mime:"audio/mpeg"}
+      {mode:"video",value:1080,env:standalone,file:outputMp4,mime:"video/mp4"},
+      {mode:"audio",value:320,env:standalone,file:outputMp3,mime:"audio/mpeg"}
     ]){
       const response=await worker.fetch(request(mode,value),env);
       assert.equal(response.status,200,await response.clone().text());
@@ -331,7 +332,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
       assert.equal(decoded.status,0,"The full transfer through Worker must decode");
     }
   }finally{globalThis.fetch=originalFetch;}
-  console.log("PASS Worker to local backend: explicit and bridge setup, unauthorized and misconfigured rejection, real exact MP4/MP3 bytes and full decode.");
+  console.log("PASS Worker to local backend: standalone and bridge setup, unauthorized and misconfigured rejection, real exact MP4/MP3 bytes and full decode.");
 
   console.log("PASS self-hosted downloader backend: yt-dlp metadata, authenticated MP3 extraction, MP4 merge, real media signatures and ffprobe validation.");
 }finally{

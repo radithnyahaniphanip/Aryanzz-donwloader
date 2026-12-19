@@ -8,13 +8,13 @@ services:
   downloader:
     build:
       context: ../..
-      dockerfile: Dockerfile
+      dockerfile: deploy/downloader/standalone.Dockerfile
     init: true
     restart: unless-stopped
     environment:
       PORT: "3000"
-      PLATFORM_API_TOKEN: "${PLATFORM_API_TOKEN:?Set a unique QA token in the private env file}"
-      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-https://aryanzz-qa.invalid}"
+      PLATFORM_API_TOKEN: "${PLATFORM_API_TOKEN:?Set a unique backend token in the private env file}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-https://aryanzz-donwloader.aryanz.workers.dev}"
       CONTAINER_INTERNAL_MODE: "false"
       PLATFORM_RATE_LIMIT: "8"
     expose:
