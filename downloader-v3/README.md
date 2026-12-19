@@ -17,3 +17,11 @@ Build with `npm ci && npm run build` before a Workers preview. The replaceable L
 Build first with `npm ci && npm run build`. With Chromium, FFmpeg, FFprobe and Playwright available, run
 `NODE_USE_ENV_PROXY=1 PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs CHROMIUM_PATH=/path/to/chromium node tests/live-browser.mjs`.
 The live test fetches authorized Blender, NASA and Xiph originals, checks saved bytes and decodes the files. Its social checks deliberately prove the supported unavailable state, not a successful extraction from those platforms. Treat an upstream error or an unverified Android device as open evidence, not a passed release.
+
+### Platform link checks
+
+V3 recognizes legacy platform host names without loading the V2 extractors. A recognized link is not a download guarantee. One verified publisher mapping is available: the official Blender Sintel **trailer** YouTube post opens the separately hosted CC BY original from Blender. The full film link does not get silently substituted with the trailer. This does not enable generic YouTube or social downloading.
+
+Run the V3 legacy-domain and authorized publisher link matrix with the same browser settings:
+`NODE_USE_ENV_PROXY=1 PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs CHROMIUM_PATH=/path/to/chromium node tests/platform-matrix.mjs`.
+A passing host matrix proves detection and honest no-file states, not download support for those hosts.

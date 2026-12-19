@@ -1,9 +1,9 @@
+import {platformFor,permittedPostOriginal} from "./post-links.mjs";
 const $=id=>document.getElementById(id);
 const result=$("result"),status=$("status");
 const max=48*1024*1024;
 const modes={link:["Periksa tautan","Gunakan tautan file yang kamu miliki atau boleh diunduh."],search:["Cari judul","Pencarian mencakup katalog berkas terbuka, bukan indeks semua platform."],playlist:["Buat playlist","Simpan hingga 12 tautan dalam daftar ini. Pilih tiap tautan untuk diperiksa."]};
 const mimeByExt={mp4:"video/mp4",webm:"video/webm",mp3:"audio/mpeg",flac:"audio/flac",wav:"audio/wav",m4a:"audio/mp4",ogg:"audio/ogg"};
-const platforms=[["TikTok","tiktok.com"],["YouTube","youtube.com","youtu.be","youtube-nocookie.com"],["Instagram","instagram.com"],["Facebook","facebook.com","fb.watch"],["Spotify","spotify.com","spotify.link"],["X","x.com","twitter.com"],["SoundCloud","soundcloud.com"],["Threads","threads.net","threads.com"],["Dailymotion","dailymotion.com","dai.ly"],["SnackVideo","snackvideo.com","kwai.com"]];
 let session=0,controller=null,blobUrl="",encodedUrl="",encoder=null,catalogPromise;
 const node=(tag,text)=>{const e=document.createElement(tag);if(text)e.textContent=text;return e};
 function say(text,warning=false){status.textContent=text;status.classList.toggle("warn",warning)}
@@ -31,7 +31,7 @@ function validUrl(text){
    /^\d+(?:\.\d+)+$|^(?:localhost|\[)/.test(h)||/\.(?:local|internal|localhost|lan|home|test)$/.test(h))throw Error("Gunakan tautan HTTPS dari host publik.");
  u.hash="";return u;
 }
-function isSocial(u){return platforms.find(([, ...domains])=>domains.some(d=>u.hostname===d||u.hostname.endsWith("."+d)))?.[0];}
+function isSocial(u){return platformFor(u)?.label;}
 function extOf(name){return String(name).split(".").at(-1).toLowerCase();}
 function safeName(name,ext){let n;try{n=decodeURIComponent(name)}catch{n=name}return String(n||"aryanzz."+ext).replace(/[<>:"/\\|?*\x00-\x1f]/g,"_").slice(0,96)||"aryanzz."+ext;}
 function matches(b,ext){
@@ -122,8 +122,9 @@ async function loadCatalog(){
  if(!catalogPromise)catalogPromise=fetch("/api/v3/catalog",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error("Katalog belum tersedia.");return r.json()}).catch(e=>{catalogPromise=null;throw e});
  return catalogPromise;
 }
-function mountCatalog(s,initial,task){
+function mountCatalog(s,initial,task,post=null){
  const box=node("article");box.append(node("h3",s.title));
+ if(post)box.append(node("p",post.label));
  const chooser=node("select");chooser.setAttribute("aria-label","Format asli "+s.title);
  for(const f of s.formats){const opt=node("option",f.label+" · "+fmt(f.bytes));opt.value=f.id;chooser.append(opt);}
  if(initial)chooser.value=initial.id;
@@ -186,7 +187,14 @@ async function readDirect(u,task){
 async function inspect(raw){
  const task=reset();
  try{
-  const u=validUrl(raw),social=isSocial(u);
+  const u=validUrl(raw),social=isSocial(u),post=permittedPostOriginal(u);
+  if(post){
+   say("Memeriksa file resmi dari penerbit…");
+   const item=(await loadCatalog()).find(s=>s.id===post.catalogId);
+   if(task!==session)return;
+   if(!item)throw Error("Salinan resmi belum tersedia dalam katalog.");
+   say("");mountCatalog(item,item.formats.at(-1),task,post);return;
+  }
   if(social){
    const box=node("article");box.append(node("h3",social+" terdeteksi"),node("p","Ini tautan postingan, bukan file yang dapat diambil oleh V3."),node("p","Gunakan file milikmu, tautan unduh dari kreator, atau cari judul yang tersedia di katalog Aryanzz."));
    result.append(box);say("Tidak ada file yang disiapkan.",true);return;
