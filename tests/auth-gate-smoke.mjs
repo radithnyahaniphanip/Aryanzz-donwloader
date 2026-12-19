@@ -70,8 +70,8 @@ const engagementEnd=client.indexOf("  const startAuthInit=",engagementStart);
 assert.ok(engagementStart>=0&&engagementEnd>engagementStart);
 const onboardingOpen=client.match(/    if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\);\n\s*say\([^\n]+\);\n    \}/)?.[0];
 assert.ok(onboardingOpen,"the automatic onboarding branch must remain separately testable");
-function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden=false,accountOpen=false,hasUser=false,priorIdentity=""}={}){
-  const elements={linkModePanel:{hidden:panelHidden},url:{value},analyze:{},downloadResult:{hidden:!resultVisible}};
+function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden=false,accountOpen=false,hasUser=false,priorIdentity="",guestDownloader=false}={}){
+  const elements={downloadTitleMode:guestDownloader?{}:null,linkModePanel:{hidden:panelHidden},url:{value},analyze:{},downloadResult:{hidden:!resultVisible}};
   let opened=0;
   const sandbox={document:{activeElement:elements[focus]}, $:id=>elements[id],priorIdentity,
     window:{aryanzzAuthUser:hasUser?{}:null,ARYANZZAccountOpen:accountOpen},
@@ -88,3 +88,6 @@ assert.equal(shouldAutoOpenSignup({panelHidden:true,value:"https://example.test/
 assert.equal(shouldAutoOpenSignup({accountOpen:true}),0,"do not replace an existing manually opened dialog");
 assert.equal(shouldAutoOpenSignup({hasUser:true}),0,"signed-in sessions never get unsolicited signup");
 assert.equal(shouldAutoOpenSignup({priorIdentity:"ARY-123456ABCD"}),0,"returning guests never get unsolicited signup");
+
+assert.equal(shouldAutoOpenSignup({guestDownloader:true}),0,"new Downloader visitors stay in guest mode before any interaction");
+assert.equal(shouldAutoOpenSignup({guestDownloader:true,panelHidden:true}),0,"Cari Judul stays in guest mode even when link panel is hidden");
