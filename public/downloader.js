@@ -2700,7 +2700,7 @@ function socialNetworkPlan(selected=0){
         (item?.mode==="video"||item?.mode==="audio"||item?.type==="video"||item?.type==="audio")&&
         (item?.downloadUrl)
       );
-      const stopExtraction=[401,403,429].includes(info?.httpStatus)||info?.code==="CREATOR_DOWNLOAD_DISABLED"||["login_required","source_unavailable_or_restricted"].includes(info?.errorType);
+      const stopExtraction=[401,403,429].includes(info?.httpStatus)||["CREATOR_DOWNLOAD_DISABLED","MEDIA_SOURCE_LOGIN_REQUIRED","MEDIA_SOURCE_RESTRICTED","MEDIA_SOURCE_ACCESS_DENIED"].includes(info?.code)||["login_required","source_unavailable_or_restricted"].includes(info?.errorType);
       const shouldEscalateFast=!stopExtraction&&fast&&!isYouTube&&!isDirectFile&&!isTikTokPhotoPost&&!isYouTubePhotoPost&&!isPhotoRoute&&!isThreadsPlatform&&selectedPlatform!=="spotify"&&!(catalogPlatform?.mediaModes?.length===1&&catalogPlatform.mediaModes[0]==="audio"&&!window.ARYANZZAudioMP3?.canDownload?.(url.href))&&!info?.isLive&&!info?.isUpcoming&&!hasQuickPlayableMedia;
       if(shouldEscalateFast){
         intro.textContent=detectedPlatform+" belum memberikan stream siap pada jalur cepat. ARYANZZ otomatis mencoba pemeriksaan lengkap…";
@@ -2724,7 +2724,7 @@ function socialNetworkPlan(selected=0){
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
       const serverPreparedTikTok=info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&!serverPreparedTikTok&&![401,403,429].includes(info.httpStatus)&&!["CREATOR_DOWNLOAD_DISABLED","MEDIA_SOURCE_LOGIN_REQUIRED","MEDIA_SOURCE_RESTRICTED","MEDIA_SOURCE_ACCESS_DENIED"].includes(info.code)&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
         intro.textContent="Memeriksa file TikTok…";
         const sourceFormats=Array.isArray(info.formats)?info.formats:[];
         let downloadProbeChecked=sourceFormats.some(item=>item?.mode==="video"||item?.mode==="audio");

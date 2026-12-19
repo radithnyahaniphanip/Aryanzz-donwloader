@@ -284,7 +284,7 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
     const target=new URL(typeof input==="string"?input:input instanceof URL?input.href:input.url);
     assert.equal(target.origin,qaOrigin);
     assert.ok(["/api/info","/api/download"].includes(target.pathname));
-    assert.equal(init.redirect,"error");
+    assert.equal(init.redirect,"manual");
     calls.push({path:target.pathname,params:target.searchParams});
     return originalFetch(base+target.pathname+target.search,init);
   };

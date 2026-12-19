@@ -22,8 +22,10 @@ jobs:
           node --check src/index.js
           node --check integrations/scrapr-bridge/server.cjs
           node tests/scrapr-bridge-smoke.mjs
+          node tests/railway-platform-image-smoke.mjs
+          node tests/platform-backend-connection-regression.mjs
       - name: Build existing-service unified image
-        run: docker build -f deploy/downloader/railway-unified.Dockerfile -t aryanzz-unified:qa .
+        run: docker build -f integrations/scrapr-bridge/Dockerfile -t aryanzz-unified:qa integrations/scrapr-bridge
       - name: Verify actual container health and authorization
         run: |
           set -euo pipefail

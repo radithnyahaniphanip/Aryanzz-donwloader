@@ -205,11 +205,10 @@ if(require.main===module){
   if(library){
     (async()=>{
       let platformApp=null;
-      if(process.env.ARYANZZ_UNIFIED_DOWNLOADER==="true"){
-        if(token.length<24)throw Error("Unified downloader membutuhkan token internal.");
+      if(process.env.ARYANZZ_UNIFIED_DOWNLOADER==="true"&&token.length>=24){
         // Both layers use the same existing server-only token; never expose it to clients.
         if(process.env.PLATFORM_API_TOKEN&&process.env.PLATFORM_API_TOKEN!==token)throw Error("Token platform dan bridge tidak cocok.");
-        ({app:platformApp}=await import("../../server/index.js"));
+        ({app:platformApp}=await import("./platform-backend/index.mjs"));
       }
       const server=createApp({library,token,platformApp});
       const port=Number(process.env.PORT)||8789;
