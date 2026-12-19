@@ -1,0 +1,7 @@
+{
+  "name":"aryanzz-downloader-v3",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"node build.mjs","test":"node --test tests/worker.test.mjs","dev":"npm run build && node dev.mjs"},
+  "devDependencies":{"@breezystack/lamejs":"1.2.7"}
+}
