@@ -48,6 +48,7 @@ function rangeFor(raw,n){
 }
 export default {async fetch(request,env){
  const u=new URL(request.url);
+ if(u.pathname==="/api/v3/release"&&request.method==="GET")return Response.json({app:"aryanzz-downloader-v3",commit:/^[a-f0-9]{40}$/.test(env?.V3_RELEASE_SHA||"")?env.V3_RELEASE_SHA:null},{headers:{"cache-control":"no-store"}});
  if(u.pathname==="/api/v3/catalog"&&request.method==="GET")return Response.json(catalog,{headers:{"cache-control":"no-store"}});
  if(!u.pathname.startsWith("/api/"))return env.ASSETS.fetch(request);
  if(u.pathname!=="/api/v3/file")return failure("Rute tidak dikenal.",404);

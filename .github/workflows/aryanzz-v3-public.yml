@@ -1,0 +1,75 @@
+name: Publish Aryanzz V3 separate website
+
+on:
+  push:
+    branches: ["release/aryanzz-v3-20261219"]
+    paths:
+      - "downloader-v3/**"
+      - ".github/workflows/aryanzz-v3-public.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aryanzz-downloader-v3-public
+  cancel-in-progress: false
+
+jobs:
+  v3:
+    if: github.repository == 'radithnyahaniphanip/Aryanzz-donwloader' && github.ref == 'refs/heads/release/aryanzz-v3-20261219'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: downloader-v3
+        shell: bash
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Build and unit test the independent V3 worker
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npm test
+          npx --yes wrangler@4.167.0 deploy --dry-run --outdir "${RUNNER_TEMP}/aryanzz-v3-bundle"
+      - name: Publish only the separate V3 Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          test -n "${CLOUDFLARE_API_TOKEN:-}" || { echo "::error::Cloudflare deployment token is not configured."; exit 1; }
+          test -n "${CLOUDFLARE_ACCOUNT_ID:-}" || { echo "::error::Cloudflare account ID is not configured."; exit 1; }
+          grep -Fxq 'name = "aryanzz-downloader-v3"' wrangler.toml
+          grep -Fxq 'workers_dev = true' wrangler.toml
+          npx --yes wrangler@4.167.0 deploy --var "V3_RELEASE_SHA:${GITHUB_SHA}"
+      - name: Verify live release and original MP4 attachment
+        run: |
+          site="https://aryanzz-downloader-v3.aryanz.workers.dev"
+          export site
+          node --input-type=module - <<'JS'
+          import assert from "node:assert/strict";
+          const base=process.env.site, signal=()=>AbortSignal.timeout(30000);
+          for(let n=0;n<6;n++){
+            try{
+              const r=await fetch(base+"/api/v3/release",{signal:signal()});assert.ok(r.ok);
+              const x=await r.json();assert.equal(x.app,"aryanzz-downloader-v3");assert.equal(x.commit,process.env.GITHUB_SHA);break;
+            }catch(e){if(n===5)throw e;await new Promise(resolve=>setTimeout(resolve,3500));}
+          }
+          const page=await fetch(base+"/",{signal:signal()});
+          assert.ok(page.ok);assert.match(await page.text(),/Aryanzz Downloader V3/);
+          const catalog=await (await fetch(base+"/api/v3/catalog",{signal:signal()})).json();
+          assert.ok(catalog.some(x=>x.id==="sintel"&&x.formats.some(f=>f.id==="sintel-480p")));
+          const attachment=await fetch(base+"/api/v3/file?id=sintel-480p",{signal:signal(),headers:{range:"bytes=0-31"}});
+          assert.equal(attachment.status,206);
+          assert.match(attachment.headers.get("content-disposition")||"",/^attachment;/);
+          assert.equal(attachment.headers.get("content-range"),"bytes 0-31/4372373");
+          const bytes=new Uint8Array(await attachment.arrayBuffer());
+          assert.equal(bytes.length,32);assert.equal(new TextDecoder().decode(bytes.slice(4,8)),"ftyp");
+          JS
+          echo "Verified independent V3 website: ${site}"
