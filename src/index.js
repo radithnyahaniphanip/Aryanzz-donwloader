@@ -1,3 +1,4 @@
+import {mediaIndex} from "./media-index.js";
 import { searchCuratedVideos, getCuratedVideoFile } from "./curated-open-video.js";
 import { searchCuratedAudio, getCuratedAudioFile } from "./curated-open-audio.js";
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
@@ -644,8 +645,8 @@ async function platformMediaInfo(request,env){
 
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
-  const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true&&key!=="threads")return primary;
+  const primaryStarted=Date.now();const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
+  if(body?.fast===true&&!["threads","facebook","instagram","tiktok"].includes(key))return primary;
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
@@ -653,6 +654,17 @@ async function platformMediaInfo(request,env){
   if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primary;
   // The full public cascade has already tried page extraction for these
   // sources. Do not repeat the identical HTML request before the bridge.
+  if(body?.fast===true&&key!=="threads"){
+    if(Date.now()-primaryStarted>=9400||!["facebook","instagram","tiktok"].includes(key)||primary.status===429||primaryData?.errorType==="source_unavailable_or_restricted"||primaryData?.formats?.length||primaryData?.images?.length)return primary;
+    let timer;
+    try{
+      const extra=await Promise.race([
+        scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:true}),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,9500-(Date.now()-primaryStarted)))})
+      ]);
+      return extra||primary;
+    }catch{return primary}finally{clearTimeout(timer)}
+  }
   const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
   if(!pageAlreadyChecked)try{
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
@@ -6865,6 +6877,10 @@ const workerHandler = {async fetch(request,env){
     return json({ok:false,error:"Rute unduhan YouTube tidak ditemukan."},404);
   }
   if(url.pathname==="/api/info"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/info");if(proxied)return proxied;return info(request);}
+  if(url.pathname==="/api/media-index"&&request.method==="GET"){
+    if(socialRateLimited(request))return Response.json([],{status:429});
+    return mediaIndex(request);
+  }
   if(url.pathname==="/api/direct-file"&&request.method==="GET")return download(request);
   if(url.pathname==="/api/download"&&request.method==="GET"){
     const proxied=await proxyPlatformDownload(request,env);
