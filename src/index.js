@@ -645,8 +645,8 @@ async function platformMediaInfo(request,env){
 
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
-  const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true&&key!=="threads")return primary;
+  const primaryStarted=Date.now();const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
+  if(body?.fast===true&&!["threads","facebook","instagram","tiktok"].includes(key))return primary;
   const primaryData=await primary.clone().json().catch(()=>({}));
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
@@ -654,6 +654,17 @@ async function platformMediaInfo(request,env){
   if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primary;
   // The full public cascade has already tried page extraction for these
   // sources. Do not repeat the identical HTML request before the bridge.
+  if(body?.fast===true&&key!=="threads"){
+    if(Date.now()-primaryStarted>=9400||!["facebook","instagram","tiktok"].includes(key)||primary.status===429||primaryData?.errorType==="source_unavailable_or_restricted"||primaryData?.formats?.length||primaryData?.images?.length)return primary;
+    let timer;
+    try{
+      const extra=await Promise.race([
+        scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:true}),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),Math.max(0,9500-(Date.now()-primaryStarted)))})
+      ]);
+      return extra||primary;
+    }catch{return primary}finally{clearTimeout(timer)}
+  }
   const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
   if(!pageAlreadyChecked)try{
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
