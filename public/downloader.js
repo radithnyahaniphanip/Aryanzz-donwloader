@@ -2647,7 +2647,7 @@ function socialNetworkPlan(selected=0){
       // Restore the stable two-source MP4 path: when the community YouTube
       // hybrid only returns metadata, check the older public extraction route.
       // Do not substitute HTML/embed-only responses for a playable MP4 file.
-      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&info?.code!=="MEDIA_INSPECTION_TIMEOUT"&&
          !(Array.isArray(info?.formats)&&info.formats.some(item=>
            item?.mode==="video"&&(item.downloadUrl||item.url)))){
         intro.textContent="Jalur YouTube utama belum menyediakan MP4 · mencoba sumber cadangan yang dulu stabil…";
@@ -2668,7 +2668,7 @@ function socialNetworkPlan(selected=0){
       }
       const hasHybridAudio=Array.isArray(info?.formats)&&info.formats.some(item=>item?.mode==="audio"&&(item.url||item.downloadUrl));
       const needsServerMuxFallback=youtubeRestoredMp4Formats(info).some(item=>youtubeRequiresLocalMux(item)&&!youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4));
-      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&
+      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&info?.code!=="MEDIA_INSPECTION_TIMEOUT"&&info.providerName!=="Self-hosted yt-dlp"&&
          (!youtubeRestoredMp4Formats(info).length||(!hasHybridAudio&&info.serverMp3Available!==true)||needsServerMuxFallback)){
         intro.textContent="Sumber MP4 utama belum menyediakan file · memeriksa format MP4 tambahan…";
         try{

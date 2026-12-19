@@ -4284,7 +4284,7 @@ async function currentHybridInvidiousSearchInstances(){
   return hybridInvidiousSearchRegistryCache.slice();
 }
 const HYBRID_PROVIDER_HEALTH=new Map();
-async function hybridProbeGroup(instances,pathFor,parser){
+async function hybridProbeGroup(instances,pathFor,parser,parentSignal){
   const provider=parser===hybridFromPiped?"Piped":"Invidious",now=Date.now();
   const ordered=instances.slice().sort((a,b)=>{
     const ah=HYBRID_PROVIDER_HEALTH.get(a)||{},bh=HYBRID_PROVIDER_HEALTH.get(b)||{};
@@ -4296,13 +4296,14 @@ async function hybridProbeGroup(instances,pathFor,parser){
   const candidates=ready.length?ready:ordered;
   const settled=await Promise.all(candidates.map(async instance=>{
     try{
-      const data=await hybridFetchJson(instance+pathFor);
+      const data=await hybridFetchJson(instance+pathFor,parentSignal);
       const result=parser(data,instance);
       if(!result)throw new Error("Metadata tidak memuat stream MP4 yang didukung.");
       HYBRID_PROVIDER_HEALTH.set(instance,{lastSuccess:Date.now(),cooldownUntil:0,failures:0});
       return {ok:true,result};
     }catch(error){
       const message=String(error?.message||"permintaan gagal").slice(0,150);
+      if(parentSignal?.aborted)return {ok:false,diagnostic:{provider,instance,error:"Pemeriksaan dihentikan."}};
       const status=Number(message.match(/HTTP (\d{3})/i)?.[1])||0;
       const previous=HYBRID_PROVIDER_HEALTH.get(instance)||{};
       const failures=Math.min(5,(Number(previous.failures)||0)+1);
@@ -4351,12 +4352,12 @@ function hybridYouTubeLiveState(details={},liveDetails={},streaming={},playabili
   const isLiveArchive=liveContent&&!isLive&&!isUpcoming&&(duration>0||hasEnd||playability==="LIVE_STREAM_OFFLINE");
   return {isLive,isUpcoming,isLiveArchive};
 }
-async function hybridInnerTubePlayer(videoId,client){
+async function hybridInnerTubePlayer(videoId,client,parentSignal){
   const response=await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false",{
     method:"POST",
     headers:{"content-type":"application/json","accept":"application/json","origin":"https://www.youtube.com","referer":"https://www.youtube.com/","user-agent":client.ua,"x-youtube-client-name":client.header,"x-youtube-client-version":client.version},
     body:JSON.stringify({context:{client:client.context},videoId,contentCheckOk:true,racyCheckOk:true}),
-    signal:AbortSignal.timeout(6500),cache:"no-store"
+    signal:parentSignal?AbortSignal.any([parentSignal,AbortSignal.timeout(6500)]):AbortSignal.timeout(6500),cache:"no-store"
   });
   const data=await response.json().catch(()=>null);
   if(!response.ok||!data)throw new Error("YouTube InnerTube "+client.name+" HTTP "+response.status);
@@ -4454,14 +4455,28 @@ async function youtubePublicMetadata(request, env) {
   });
 }
 
-async function hybridInnerTubeGroup(videoId){
+async function hybridInnerTubeGroup(videoId,parentSignal){
   const settled=await Promise.all(HYBRID_INNERTUBE_CLIENTS.map(async client=>{
-    try{return {ok:true,result:await hybridInnerTubePlayer(videoId,client)}}
+    try{return {ok:true,result:await hybridInnerTubePlayer(videoId,client,parentSignal)}}
     catch(error){return {ok:false,diagnostic:{provider:"YouTube InnerTube "+client.name,error:String(error?.message||error).slice(0,150)}}}
   }));
   return {results:settled.filter(item=>item.ok).map(item=>item.result),diagnostics:settled.filter(item=>!item.ok).map(item=>item.diagnostic)};
 }
 async function hybridYoutubeInfo(request){
+  const controller=new AbortController();
+  const signal=AbortSignal.any([request.signal,controller.signal]);
+  let timer;
+  const deadline=new Promise(resolve=>{
+    timer=setTimeout(()=>{
+      controller.abort();
+      resolve(json({ok:true,providerName:"Hybrid",provider:"Unavailable",providerReady:false,formats:[],
+        code:"MEDIA_INSPECTION_TIMEOUT",providerMessage:"Batas waktu pemeriksaan sumber habis. Belum ada file MP4 atau MP3 yang terverifikasi."}));
+    },18000);
+  });
+  try{return await Promise.race([hybridYoutubeInfoUntil(request,signal),deadline]);}
+  finally{clearTimeout(timer);}
+}
+async function hybridYoutubeInfoUntil(request,inspectionSignal){
   const raw=new URL(request.url).searchParams.get("url")||"";
   if(!isYouTubeUrl(raw))return json({error:"URL YouTube tidak valid."},400);
   const id=youtubeVideoId(raw);
@@ -4471,7 +4486,7 @@ async function hybridYoutubeInfo(request){
   const [piped,inv,innerTube]=await Promise.all([
     currentHybridPipedInstances(),
     currentHybridInvidiousInstances(),
-    hybridInnerTubeGroup(id)
+    hybridInnerTubeGroup(id,inspectionSignal)
   ]);
   const innerTubeLive=innerTube.results.find(item=>item.isLive||item.isUpcoming);
   if(innerTubeLive){
@@ -4481,8 +4496,8 @@ async function hybridYoutubeInfo(request){
     return json({...innerTubeLive,videoId:id,isLive:Boolean(innerTubeLive.isLive),isUpcoming:Boolean(innerTubeLive.isUpcoming),isLiveArchive:false,liveStatus:innerTubeLive.isLive?"LIVE":"UPCOMING",liveManifestUrl,liveManifestAvailable:Boolean(liveManifestUrl||innerTube.results.some(item=>item.liveManifestAvailable)),liveEmbedUrl:"https://www.youtube-nocookie.com/embed/"+id,providerReady:true,formats:formats.map((format,index)=>({...format,id:"f"+index})),providers:innerTube.results.map(item=>({provider:item.provider,instance:item.instance,formatCount:item.formats?.length||0})),diagnostics:innerTube.diagnostics.slice(0,20)});
   }
   const [pipedProbe,invProbe]=await Promise.all([
-    hybridProbeGroup(piped.slice(0,10),"/streams/"+encodeURIComponent(id),hybridFromPiped),
-    hybridProbeGroup(inv.slice(0,6),"/api/v1/videos/"+encodeURIComponent(id)+"?local=true",hybridFromInvidious)
+    hybridProbeGroup(piped.slice(0,10),"/streams/"+encodeURIComponent(id),hybridFromPiped,inspectionSignal),
+    hybridProbeGroup(inv.slice(0,6),"/api/v1/videos/"+encodeURIComponent(id)+"?local=true",hybridFromInvidious,inspectionSignal)
   ]);
   const available=[...innerTube.results,...pipedProbe.results,...invProbe.results];
   const diagnostics=[...innerTube.diagnostics,...pipedProbe.diagnostics,...invProbe.diagnostics];
@@ -4500,7 +4515,7 @@ async function hybridYoutubeInfo(request){
     return json({...primary,videoId:id,isLive,isUpcoming,isLiveArchive,liveStatus:isLive?"LIVE":isUpcoming?"UPCOMING":isLiveArchive?"ARCHIVE":null,liveManifestUrl,liveManifestAvailable:Boolean(liveManifestUrl||available.some(item=>item.liveManifestAvailable)),liveEmbedUrl:"https://www.youtube-nocookie.com/embed/"+id,providerReady:true,formats:formats.map((format,index)=>({...format,id:"f"+index})),providers:available.map(item=>({provider:item.provider,instance:item.instance,formatCount:item.formats?.length||0})),diagnostics:diagnostics.slice(0,20)});
   }
   let preview={};
-  try{const u=new URL("https://www.youtube.com/oembed");u.searchParams.set("url",raw);u.searchParams.set("format","json");const res=await fetch(u.toString(),{headers:{accept:"application/json"},signal:AbortSignal.timeout(5000)});if(res.ok)preview=await res.json();}catch{}
+  try{const u=new URL("https://www.youtube.com/oembed");u.searchParams.set("url",raw);u.searchParams.set("format","json");const res=await fetch(u.toString(),{headers:{accept:"application/json"},signal:AbortSignal.any([inspectionSignal,AbortSignal.timeout(5000)])});if(res.ok)preview=await res.json();}catch{}
   return json({ok:true,providerReady:false,providerName:"Hybrid",provider:"Unavailable",videoId:id,liveEmbedUrl:"https://www.youtube-nocookie.com/embed/"+id,title:String(preview.title||"Video YouTube").slice(0,300),thumbnail:typeof preview.thumbnail_url==="string"?preview.thumbnail_url:null,formats:[],providerMessage:"YouTube mengenali ID video, tetapi provider publik belum mengembalikan stream yang bisa diunduh. Tautan tetap dikenali; coba ulangi atau tunggu arsip LIVE selesai diproses.",diagnostics:diagnostics.slice(0,20)});
 }
 function hybridFilename(title,ext){
