@@ -59,9 +59,9 @@ assert.ok(audioStart>=0&&audioEnd>audioStart);
 assert.ok(audioCard.includes("if(direct){")&&
   audioCard.indexOf('make("button","primary ary-audio-one-tap"')>audioCard.indexOf("if(direct){"),
   "Metadata-only platforms must not display a broken Download MP3 button");
-assert.ok(audioCard.includes("Spotify dapat diputar melalui pemutar resminya")&&
-  audioCard.includes("tidak menyediakan file MP3 unduhan"),
-  "Spotify must keep its official player and clearly avoid promising an MP3 file");
+assert.ok(audioCard.includes("Spotify tidak menyediakan file MP3 untuk tautan ini.")&&
+  !audioCard.includes("mountInlinePlayer"),
+  "Metadata-only Spotify must not embed a foreign player or promise an MP3 file");
 
 assert.ok(playlist.includes('video.addEventListener("click",()=>handoff(item,"video"))')&&
   playlist.includes('audio.addEventListener("click",()=>openAudio(item))')&&
