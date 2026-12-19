@@ -833,3 +833,12 @@
 }
 
 #toolsArea #allTools .ary-tool-cover[data-cover-motion="once"]{--arya-cover-duration:300ms;--ary-inner-duration:300ms}
+
+#toolsArea #allTools #aryaEffectsControl,#toolsArea #allTools .ary-directory-switcher{display:none!important}
+.ary-notice{width:min(85vw,360px);background:#141e32;color:#eef6ff;border:1px solid #738fa5;border-radius:22px;padding:24px;text-align:center;font:600 17px/1.5 system-ui}
+.ary-notice::backdrop{background:#030919ba;backdrop-filter:blur(5px)}
+.ary-notice button{padding:12px 26px;background:#315f94;color:white;border-radius:15px}
+#aryToolCatalog .ary-plan{color:#ffc982;font-size:.74rem}
+#aryToolCatalog .ary-cover-subject{filter:drop-shadow(0px 3px 1px #070c20aa)}
+#aryToolCatalog .ary-cover-detail{filter:drop-shadow(0 1px 2px #0008)}
+#aryToolCatalog .ary-tool-cover::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(132deg,#fff1 0 1px,transparent 1px 5px),radial-gradient(ellipse at 16% 0%,#ffffff38,transparent 60%);mix-blend-mode:soft-light}

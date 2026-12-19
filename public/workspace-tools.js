@@ -101,7 +101,9 @@ apply();
 const root=document.getElementById("allTools");
 const grid=root?.querySelector("#toolGrid");
 if(!root||!grid)return;
-const sections=[
+const notice=text=>window.aryToolNotice(text);
+ function showShiro(){notice("Sedang dalam tahap pengerjaan dan perbaikan")}
+ const sections=[
  ["Gambar",[
   ["hapus-background","Hapus latar gambar"],["kompres-gambar","Kompres gambar"],["kompres-kb","Atur ukuran gambar dalam KB"],["ubah-ukuran","Ubah ukuran gambar"],["upscale-image","Perbesar resolusi"],["konversi-gambar","Konversi format gambar"],["pas-foto","Pas foto siap cetak"],["ganti-background","Ganti latar foto"],["hapus-objek","Hapus objek foto"],["gambar-ke-teks","Ekstrak teks dari foto (OCR)"],["watermark-gambar","Tanda air gambar"],["sensor-gambar","Blur dan sensor foto"],["trace-vektor","Gambar ke vektor"],["svg-ke-xml","Konversi SVG ke XML"],["foto-produk","Foto produk marketplace"]]],
  ["Video",[
@@ -122,6 +124,7 @@ const sections=[
 ];
 /* Project extras are not part of the original 102 directory targets. */
 const extraTools=[
+ ["baris-unik","Hapus baris duplikat"],["daftar-tugas","Buat daftar centang"],["json-csv","JSON ke CSV"],["shiro-status","Shiro ARYANZZ"],
  ["hitung-karakter","Hitung karakter dan kata"],
  ["format-json","Rapikan dan validasi JSON"],
  ["base64-teks","Konversi teks dan Base64"],
@@ -598,7 +601,12 @@ function exportSheet(title,lines,filename,invite=false){
  return {body,filename,mime:"text/html;charset=utf-8",summary:"Dokumen siap diunduh atau dicetak dari browser.",preview:title+"\n"+lines.map(x=>x.join(" · ")).join("\n")};
 }
 function rows(raw){const v=raw.trim().split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(v.length<3)throw Error("Isi minimal tiga baris sesuai petunjuk.");return v}
+function textResult(body,filename,summary){return {body,filename,summary,preview:body.slice(0,4000),mime:filename.endsWith(".csv")?"text/csv;charset=utf-8":"text/plain;charset=utf-8"}}
+function cleanRows(raw){const rows=raw.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!rows.length)throw Error("Isi minimal satu baris.");return rows}
 const nativeTextTools=Object.freeze({
+ "baris-unik":{note:"Baris kosong diabaikan. Urutan pertama dipertahankan.",accept:".txt",label:"Daftar baris",button:"Hapus duplikat",run(raw){const rows=cleanRows(raw),v=[...new Set(rows)];return textResult(v.join("\n"),"unik.txt",(rows.length-v.length)+" duplikat dihapus.")}},
+ "daftar-tugas":{note:"Masukkan satu tugas per baris.",accept:".txt,.md",label:"Tugas",button:"Susun daftar",run(raw){const rows=cleanRows(raw);return textResult(rows.map(x=>"- [ ] "+x).join("\n"),"tugas.md",rows.length+" tugas")}},
+ "json-csv":{note:'Masukkan daftar objek JSON, misalnya [{"nama":"Ayu","nilai":90}].',accept:".txt,.json",label:"Data JSON",button:"Buat CSV",run(raw){const rows=JSON.parse(raw);if(!Array.isArray(rows)||!rows.length||rows.length>10000||rows.some(r=>!r||typeof r!=="object"||Array.isArray(r)))throw Error("Gunakan 1–10.000 objek JSON.");const keys=[...new Set(rows.flatMap(Object.keys))];if(!keys.length||keys.length*rows.length>200000)throw Error("Periksa jumlah kolom.");const quote=x=>{let v=typeof x==="object"&&x!==null?JSON.stringify(x):String(x??"");if(typeof x==="string"&&/^\s*[=+@-]/.test(v))v="'"+v;return '"'+v.replaceAll('"','""')+'"'};return textResult([keys,...rows.map(r=>keys.map(k=>Object.hasOwn(r,k)?r[k]:""))].map(r=>r.map(quote).join(",")).join("\r\n"),"hasil.csv",rows.length+" baris data")}},
  "laporan-pkl":{label:"Nama, sekolah, tempat PKL, lalu kegiatan per baris",accept:".txt",note:"Tulis nama di baris pertama, sekolah di baris kedua, tempat PKL di baris ketiga. Tambahkan kegiatan di bawahnya.",button:"Buat laporan",run(raw){const [name,school,office,...tasks]=rows(raw);return exportSheet("Laporan Praktik Kerja Lapangan",[["Penyusun",name+" · "+school],["Lokasi PKL",office],["Pendahuluan","Tujuan kegiatan dan waktu pelaksanaan\n.........................................."],["Catatan kegiatan",tasks.map((x,i)=>(i+1)+". "+x).join("\n")||".........................................."],["Kesimpulan dan saran",".........................................."],["Pengesahan","Pembimbing sekolah                         Pembimbing lapangan"]],"laporan-pkl.html")}},
  "undangan-digital":{label:"Acara, waktu, lokasi, lalu pesan per baris",accept:".txt",note:"Baris pertama nama acara, kedua tanggal dan jam, ketiga lokasi. Tambahkan pesan jika perlu.",button:"Buat undangan",run(raw){const [title,time,place,...msg]=rows(raw);return exportSheet(title,[["Waktu",time],["Tempat",place],["Pesan",msg.join("\n")||"Kami menantikan kehadiran Anda."]],"undangan.html",true)}},
  "lamaran":{label:"Perusahaan; Posisi; Status; Tanggal",accept:".txt,.csv",note:"Satu lamaran per baris. Contoh Bumi; Desainer; Wawancara; 2026-12-21. Impor kembali CSV hasil untuk memperbarui status.",button:"Rekap lamaran",run(raw){
@@ -722,6 +730,7 @@ const careerForms=Object.freeze({
  ]
 });
 const cardDetails=Object.freeze({
+ "baris-unik":["TXT","Bersihkan daftar tanpa mengubah urutan."],"daftar-tugas":["MD","Ubah catatan menjadi checklist."],"json-csv":["CSV","Ekspor data JSON ke tabel."],"shiro-status":["AI","Dalam perbaikan"],
  "cv":["A4 · PDF","Isi profil, pengalaman, pendidikan, dan keahlian."],
  "surat":["A4 · PDF","Susun surat lamaran dan unduh PDF."],
  "rekap-kehadiran":["CSV","Hitung hadir, izin, sakit, dan alpa. Unduh rekap CSV."],
@@ -825,7 +834,7 @@ function build(){
  clearSearch.addEventListener("click",()=>{search.value="";draw();search.focus();});
  searchField.append(search,clearSearch);controls.append(searchField,category);
  const count=el("p","ary-tools-results-meta");count.setAttribute("role","status");
- const stats=el("div","ary-directory-status");stats.append(count);const showAll=el("input");showAll.type="checkbox";showAll.checked=true;const check=el("label","ary-catalog-ready");check.append(showAll,"Sertakan alat yang sedang dikembangkan");stats.append(check);showAll.onchange=()=>draw();
+ const stats=el("div","ary-directory-status");stats.append(count);const showAll=el("input");showAll.type="checkbox";const check=el("label","ary-catalog-ready");check.append(showAll,"Tampilkan yang belum siap");stats.append(check);showAll.onchange=()=>draw();
  const results=el("div","ary-catalog-results");
  const work=el("div","ary-catalog-work");work.hidden=true;work.id="aryDirectoryWork";
  const workspaceBar=el("div","ary-solo-bar");
@@ -1048,7 +1057,7 @@ function build(){
   controls.append(stepLabel,add,undo,reset);
   work.replaceChildren(title,note,controls,rows,status,close);work.hidden=false;paint();teams[0].input.focus();
  }
- function isReady(item){return !!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||(careerForms[item.slug]&&window.ARYNativePDF?.createCareerDocument)||nativeTextTools[item.slug]||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
+ function isReady(item){return item.slug==="shiro-status"||!!((item.slug==="cover-makalah"&&window.ARYNativePDF?.createSchoolCover)||(item.slug==="papan-skor"||item.slug==="rubrik")||(careerForms[item.slug]&&window.ARYNativePDF?.createCareerDocument)||nativeTextTools[item.slug]||localTools[item.slug]||imageTools[item.slug]||window.ARYNativePDF?.supports(item.slug)||window.ARYNativePassPhoto?.supports(item.slug)||window.ARYRouteMotion?.supports(item.slug)||native[item.slug]);}
  function openSchoolCover(item){
   hideWork();
   const job=generation,form=el("form"),line=el("p");line.setAttribute("role","status");
@@ -1297,6 +1306,11 @@ function build(){
       button.setAttribute("aria-controls",work.id);
      }
      const activate=(write=true)=>{
+      if(!inlineTool){
+        const required=original?.dataset.membershipMin;
+        if(required&&!window.ARYANZZMembership?.canAccess?.(required)){notice(item.title+" tersedia di paket "+required.toUpperCase()+".");return}
+        open();return
+      }
       if(write)address(item.slug);
       setDirectoryView("workspace");
       workCaption.textContent="";
@@ -1316,7 +1330,9 @@ function build(){
      });
      actions.append(button);
     };
-    const inline=(button,open)=>wireAction(button,open,true);
+    if(item.slug==="shiro-status"){
+ const b=el("button","tag");b.type="button";b.setAttribute("aria-label","Shiro ARYANZZ");b.onclick=showShiro;actions.append(b)}
+ const inline=(button,open)=>wireAction(button,open,true);
     if(careerForms[item.slug]&&window.ARYNativePDF?.createCareerDocument){
      const button=el("button","tag");button.type="button";
      button.setAttribute("aria-label","Gunakan di Aryanzz: "+item.title);
@@ -1378,6 +1394,7 @@ function build(){
     }
     const selector=native[item.slug];
     const original=selector?grid.querySelector(selector):null;
+    if(original?.dataset.membershipMin)title.append(el("span","ary-plan"," · "+original.dataset.membershipMin.toUpperCase()));
     if(!actions.children.length&&original){
      const button=el("button","tag");
      button.type="button";
@@ -1413,16 +1430,14 @@ function build(){
    search.value="";category.value="";draw();
   }
   const activate=runnerBySlug.get(slug);
-  if(!activate){hideWork();setDirectoryView("workspace");workCaption.textContent="Alat belum tersedia. Kembali ke Katalog untuk memilih alat lain.";return false;}
+  if(!activate){hideWork();setDirectoryView("catalog");workCaption.textContent="Alat belum tersedia. Kembali ke Katalog untuk memilih alat lain.";return false;}
   activate(false);return true;
  };
- resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{returnToCatalog(true);}};
+ resumeWorkspace=()=>{if(activeSlug){address(activeSlug);openToolAddress(activeSlug);}else{navigateWork(externalPage()?"/ruang-alat":"#ruang-alat");setDirectoryView("workspace");}};
  returnToCatalog=(write=false,dispose=false)=>{
   if(dispose){hideWork();workCaption.textContent="Pilih alat di Katalog untuk membuka ruang kerjanya.";}
   if(write)address("");
   setDirectoryView("catalog");
- region.hidden=false;
- entry.hidden=true;
  };
  draw();return box;
 }
@@ -1445,8 +1460,14 @@ if(directoryHeading){
  effectsButton.setAttribute("aria-expanded","false");
  const shiro=el("a","ary-shiro-jump","✦ Shiro");shiro.href="https://shiro-aryanzz.aryanz.workers.dev/";shiro.setAttribute("aria-label","Buka halaman Shiro Aryanzz");
  const homeLink=el("a","ary-workspace-home","← Beranda");homeLink.href="/";
- const classic=el("button","","Alat lama");classic.type="button";classic.onclick=()=>{delete root.dataset.aryaDirectory;region.hidden=true;catalogButton.setAttribute("aria-pressed","false");studioButton.setAttribute("aria-pressed","false");};switcher.append(catalogButton);
- directoryHeading.after(switcher);
+ window.aryToolNotice=text=>{
+ const d=document.createElement("dialog");d.className="ary-notice";d.append(el("p","",text));const close=el("button","tag","Tutup");close.onclick=()=>d.close();d.append(close);d.onclose=()=>d.remove();document.body.append(d);d.showModal()};
+ 
+ window.addEventListener("click",e=>{
+ if(e.target.closest?.('[data-panel="aiStudio"],[data-nav="aiStudio"],.ary-shiro-jump')){e.preventDefault();e.stopImmediatePropagation();showShiro()}
+ if(e.target.closest?.('[data-nav="allTools"]')){returnToCatalog(false);if(location.hash.startsWith("#alat/"))address("",true)}
+ },true);
+ 
  setDirectoryView=(next)=>{
   const showing=next==="catalog";
   root.dataset.aryaDirectory=showing?"catalog":"workspace";
@@ -1457,7 +1478,7 @@ if(directoryHeading){
  };
  const showCatalog=()=>returnToCatalog(true);
  catalogButton.addEventListener("click",showCatalog);
- /* Ruang kerja dibuka hanya setelah alat benar-benar dipilih. */
+ studioButton.addEventListener("click",()=>resumeWorkspace());
  const revealTools=()=>{
   const outer=root.closest("#toolsArea");
   if(outer?.hidden)document.querySelector('nav[aria-label="Navigasi utama"] [data-nav="allTools"]')?.click();
@@ -1739,6 +1760,10 @@ const extraArt=Object.freeze({
 });
 
 const toolArt=Object.freeze({
+ "shiro-status":[[aRect(56,24,88,62,"#55409d"),aRound(100,55,23,"#886edc")],[aPath("M100 31Q104 51 124 55Q104 59 100 79Q96 59 76 55Q96 51 100 31Z",artInk,2,"#ffffff")]],
+ "json-csv":[[aRect(37,30,50,54,"#3e4775"),aRect(108,25,60,62,"#256050")],[aPath("M58 41l-12 15 12 15m8-30 12 15-12 15M110 42h56m-56 15h56m-56 15h56M128 26v60m20-60v60",artInk,3)]],
+ "baris-unik":[[aRect(49,20,90,72,"#235966"),aRect(60,12,90,72,"#504577")],[aPath("M71 30h63M71 45h48M71 60h33m12 5 8 8 22-24",artInk,4)]],
+ "daftar-tugas":[[aRect(62,18,76,81,"#4d384a"),aRect(83,11,34,14,"#d69c55")],[aPath("M70 40l5 5 10-10m-15 23 5 5 10-10m-15 23 5 5 10-10M94 41h34M94 59h34M94 77h34",artInk,3)]],
  ...extraArt,
  "cover-makalah":[[aRect(65,13,70,85,"#293f55"),aPath("M98 13h37v31z",artInk,2),aPath("M75 48h50m-44 31h38m-32 7h26",artInk,3)],[aRound(100,62,9,"#6c4e43",artWarm),aPath("m95 62 4 4 6-7",artWarm,2)]],
  "rubrik":[[aRect(43,22,114,63,"#3e324e"),aPath("M51 39h98m-98 15h98m-98 15h98M77 31v46m23-46v46m23-46v46",artInk,2),aRect(101,55,20,13,"#765034")],[aPath("m104 62 5 4 8-8",artWarm,3),aRound(143,80,12,"#5c4057",artWarm),aText(143,85,"%",10,artWarm)]],
@@ -1972,6 +1997,3 @@ const observer=new MutationObserver(refresh);
 observer.observe(root,{subtree:true,childList:true});
 refresh();
 })();
-
-/* Tool directory: show the real catalogue first; legacy shortcut tiles stay hidden. */
-(()=>{const style=document.createElement("style");style.textContent="#toolsArea #allTools #toolGrid>.tool:not(.ary-catalog-entry){display:none!important}#toolsArea #allTools #toolGrid>.ary-catalog-entry{display:none!important}.ary-tool-cover{position:relative;overflow:hidden;isolation:isolate;background-image:radial-gradient(circle at 1px 1px,rgba(207,225,255,.15) 1px,transparent 1.6px),linear-gradient(135deg,rgba(255,255,255,.08),transparent 42%,rgba(0,0,0,.16));background-size:9px 9px,100% 100%;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),inset 0 -12px 22px rgba(0,0,0,.18),0 7px 18px rgba(0,0,0,.2)}.ary-tool-cover:after{content:\"\";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(115deg,transparent 15%,rgba(255,255,255,.12) 48%,transparent 72%);opacity:.42}.ary-tool-cover svg{position:relative;z-index:2;filter:drop-shadow(0 3px 5px rgba(0,0,0,.28))}";document.head.append(style);})();
