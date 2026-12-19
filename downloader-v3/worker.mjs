@@ -55,12 +55,14 @@ export default {async fetch(request,env){
  if([...u.searchParams.keys()].some(k=>!["id","view"].includes(k))||u.searchParams.getAll("id").length!==1||u.searchParams.getAll("view").length>1)return failure("Parameter tidak valid.");
  const id=u.searchParams.get("id"),entry=entries.get(id);
  if(!entry)return failure("File belum terdaftar.",404);
- const range=rangeFor(request.headers.get("range"),entry.bytes);
- if(!range)return new Response(null,{status:416,headers:{"content-range":"bytes */"+entry.bytes}});
+ const etag='"sha256-'+entry.digest+'"';
+ const ifRange=request.headers.get("if-range");
+ const range=rangeFor(!ifRange||ifRange===etag?request.headers.get("range"):null,entry.bytes);
+ if(!range)return new Response(null,{status:416,headers:{"content-range":"bytes */"+entry.bytes,"etag":etag}});
  const [start,end,status]=range,view=u.searchParams.get("view")==="1";
  try{
   const all=await original(id,entry);
-  const headers={"content-type":entry.mime,"content-length":String(end-start+1),"accept-ranges":"bytes","cache-control":"private, no-store","x-content-type-options":"nosniff","content-disposition":(view?"inline":"attachment")+'; filename="'+entry.name+'"'};
+  const headers={"content-type":entry.mime,"content-length":String(end-start+1),"accept-ranges":"bytes","etag":etag,"cache-control":"private, no-store","x-content-type-options":"nosniff","content-disposition":(view?"inline":"attachment")+'; filename="'+entry.name+'"'};
   if(status===206)headers["content-range"]="bytes "+start+"-"+end+"/"+entry.bytes;
   return new Response(request.method==="HEAD"?null:all.subarray(start,end+1),{status,headers});
  }catch(e){return failure(e.message||"Berkas belum tersedia.",502);}

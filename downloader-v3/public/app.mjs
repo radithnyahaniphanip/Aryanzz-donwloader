@@ -57,9 +57,9 @@ function mountFile(box,{title,name,mime,player,download,credit,license,file=null
  media.addEventListener("error",()=>{note.textContent="Browser tidak bisa memutar format ini. File asli tetap tersedia untuk disimpan.";note.className="warn"});
  save.addEventListener("click",()=>say("Permintaan simpan diserahkan ke pengelola unduhan browser."));
  box.append(media,save,note);
- if(convert&&typeof OfflineAudioContext==="function")attachConverter(box,player,name,file);
+ if(convert&&typeof OfflineAudioContext==="function")attachConverter(box,player,name,file,media);
 }
-function attachConverter(box,src,name,file){
+function attachConverter(box,src,name,file,media){
  const wrap=node("details"),summary=node("summary","Buat MP3"),rate=node("select"),output=node("div");
  rate.setAttribute("aria-label","Bitrate MP3");
  for(const b of [128,192,256,320]){const opt=node("option",b+" kbps");opt.value=b;rate.append(opt);}
@@ -77,6 +77,15 @@ function attachConverter(box,src,name,file){
   const active=()=>job===ticket&&task===session&&box.isConnected;
   try{
    if(file&&file.size>max)throw Error("File melebihi batas konversi 48 MiB.");
+   if(media.readyState<1&&!media.error)await new Promise(resolve=>{
+    const finish=()=>{clearTimeout(timer);media.removeEventListener("loadedmetadata",finish);media.removeEventListener("error",finish);resolve();};
+    const timer=setTimeout(finish,5000);
+    media.addEventListener("loadedmetadata",finish);
+    media.addEventListener("error",finish);
+   });
+   if(!active())return;
+   if(!Number.isFinite(media.duration)||media.duration<=0)throw Error("Durasi belum bisa dipastikan. Pilih file audio atau video yang dapat diputar.");
+   if(media.duration>600)throw Error("Konversi lokal dibatasi sampai 10 menit.");
    const bytes=await (async()=>{if(file)return file.arrayBuffer();
     const r=await fetch(src,{signal:AbortSignal.timeout(24000)});
     if(!r.ok)throw Error("Trek audio belum dapat diambil.");

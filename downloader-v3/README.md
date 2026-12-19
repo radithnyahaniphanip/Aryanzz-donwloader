@@ -11,3 +11,9 @@ Independent test workspace. No V2 JavaScript, social player, scraper, account, o
 Public original credits are shown beside each asset.
 
 Build with `npm ci && npm run build` before a Workers preview. The replaceable LAME module is @breezystack/lamejs 1.2.7, LGPL-3.0, from https://github.com/breezystack/lamejs (unmodified). Its build entry is `build.mjs`, which only copies the encoder and its notice into the static assets. Upstream LAME: https://lame.sourceforge.io/.
+
+### Release verification
+
+Build first with `npm ci && npm run build`. With Chromium, FFmpeg, FFprobe and Playwright available, run
+`NODE_USE_ENV_PROXY=1 PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs CHROMIUM_PATH=/path/to/chromium node tests/live-browser.mjs`.
+The live test fetches authorized Blender, NASA and Xiph originals, checks saved bytes and decodes the files. Its social checks deliberately prove the supported unavailable state, not a successful extraction from those platforms. Treat an upstream error or an unverified Android device as open evidence, not a passed release.
