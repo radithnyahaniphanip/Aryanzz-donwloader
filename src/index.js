@@ -1,3 +1,4 @@
+import {mediaIndex} from "./media-index.js";
 import { searchCuratedVideos, getCuratedVideoFile } from "./curated-open-video.js";
 import { searchCuratedAudio, getCuratedAudioFile } from "./curated-open-audio.js";
 const BUILD_VERSION = "__ARYANZZ_VERSION__";
@@ -6865,6 +6866,10 @@ const workerHandler = {async fetch(request,env){
     return json({ok:false,error:"Rute unduhan YouTube tidak ditemukan."},404);
   }
   if(url.pathname==="/api/info"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/info");if(proxied)return proxied;return info(request);}
+  if(url.pathname==="/api/media-index"&&request.method==="GET"){
+    if(socialRateLimited(request))return Response.json([],{status:429});
+    return mediaIndex(request);
+  }
   if(url.pathname==="/api/direct-file"&&request.method==="GET")return download(request);
   if(url.pathname==="/api/download"&&request.method==="GET"){
     const proxied=await proxyPlatformDownload(request,env);
