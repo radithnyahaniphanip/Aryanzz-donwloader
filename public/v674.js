@@ -652,7 +652,7 @@ if(searchType?.value==="audio"){
  feedback.setAttribute("aria-live","polite");
  if(!downloadAllowed){
   feedback.textContent=String(item.platform||"").toLowerCase()==="spotify"
-   ?"Spotify menyediakan pemutar resmi di ARYANZZ, tetapi tidak menyediakan file MP3 penuh untuk diunduh. Hasil Spotify diputar melalui embed resmi."
+   ?"Spotify belum menyediakan file audio yang bisa diputar atau diunduh langsung di Aryanzz untuk hasil ini."
    :canCreateSourceMp3
     ?"Sumber audio belum memiliki file MP3 terverifikasi. ARYANZZ akan memeriksa file MP3 asli dari sumber sebelum menyimpannya."
     :needsSourceCheck

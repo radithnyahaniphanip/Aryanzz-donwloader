@@ -2828,22 +2828,15 @@ function socialNetworkPlan(selected=0){
         if(String(info.artist||"").trim())details.append(make("small","ary-audio-v2-artist",info.artist));
         head.append(details);
         const actions=make("div","ary-audio-v2-actions");
-        // Spotify's official embed keeps its own play and progress controls in-page.
-        const playHost=make("div","ary-audio-v2-player-host");
-        window.ARYANZZAudioMP3?.mountInlinePlayer?.(playHost,info.externalUrl||url.href,{
-          title:info.title||"Audio Spotify",platform:"Spotify",thumbnail:info.thumbnail,buttonClass:"ary-audio-v2-play"
-        });
         const isCollection=["playlist","album","show"].includes(info.spotifyType);
         if(isCollection){
           const browse=make("button","tag ary-audio-v2-list","♫ Pilih lagu");
           browse.type="button";
           browse.addEventListener("click",()=>window.ARYANZZPlaylist?.open?.(info.externalUrl||url.href));
-          actions.append(playHost,browse);
+          actions.append(browse);
         }else{
-          const status=make("small","ary-audio-v2-status",
-            "Spotify diputar melalui pemutar resminya di halaman ini. Spotify tidak menyediakan file MP3 unduhan dari tautan track; pemutaran penuh mengikuti akun, wilayah, dan ketentuan Spotify.");
+          const status=make("small","ary-audio-v2-status","Spotify tidak menyediakan file audio untuk diputar atau diunduh langsung di Aryanzz dari tautan ini.");
           status.setAttribute("role","status");status.setAttribute("aria-live","polite");
-          actions.append(playHost);
           card.append(head,actions,status);
         }
         if(isCollection)card.append(head,actions);
@@ -3109,22 +3102,12 @@ function socialNetworkPlan(selected=0){
           }else{
             feedback.classList.add("warning");
             feedback.textContent=selectedPlatform==="spotify"
-              ?"Spotify dapat diputar melalui pemutar resminya, tetapi tidak menyediakan file MP3 unduhan."
+              ?"Spotify tidak menyediakan file MP3 untuk tautan ini."
               :selectedPlatform==="youtube"
-              ?"YouTube diputar melalui pemutar resmi. ARYANZZ tidak mengubah stream YouTube menjadi file MP3."
-              :"Sumber ini belum menyediakan file MP3 publik yang dapat diverifikasi. Pemutar resmi tetap dapat digunakan jika tersedia.";
+              ?"Sumber belum memberikan file audio yang dapat diputar di Aryanzz."
+              :"Sumber ini belum menyediakan file MP3 publik yang dapat diverifikasi. ";
           }
           audioCard.append(feedback);
-          const playerHost=make("div","ary-audio-source-player");
-          const playerMounted=window.ARYANZZAudioMP3?.mountInlinePlayer?.(playerHost,url.href,{
-            title:info.title||"Audio",platform:catalogPlatform?.name||selectedPlatform,thumbnail:info.thumbnail
-          });
-          if(playerMounted)audioCard.append(playerHost);
-          else{
-            const sourceLink=make("a","ary-audio-source-link","▶ Buka sumber resmi");
-            sourceLink.href=info.externalUrl||url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
-            audioCard.append(sourceLink);
-          }
           return;
         }
         if(isYouTube){

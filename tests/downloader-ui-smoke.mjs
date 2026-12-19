@@ -30,15 +30,13 @@ const audioResultCss = read("../public/audio-result-clean.css");
 assert.ok(
   downloader.includes('selectedPlatform==="spotify"&&info?.embedUrl') &&
   downloader.includes("ary-audio-v2") &&
-  downloader.includes("ary-audio-v2-play") &&
-  downloader.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href') &&
-  downloader.includes("Spotify diputar melalui pemutar resminya di halaman ini.") &&
-  downloader.includes("Spotify tidak menyediakan file MP3 unduhan") &&
+  !downloader.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href') &&
+  downloader.includes("Spotify tidak menyediakan file audio untuk diputar atau diunduh langsung") &&
   downloader.includes('const isCollection=["playlist","album","show"].includes(info.spotifyType)') &&
   downloader.includes('"♫ Pilih lagu"') &&
   !downloader.slice(downloader.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){'),
     downloader.indexOf("const isTikTokResolvedPhotoPost")).includes("downloadSmart"),
-  "Spotify links use the official in-page player, collection browsing and no unsupported MP3 extraction"
+  "Spotify remains metadata-only without an embedded player or unsupported MP3"
 );
 assert.ok(
   audioResultCss.includes("@media(max-width:520px)") &&

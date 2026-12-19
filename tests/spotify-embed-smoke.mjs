@@ -8,8 +8,8 @@ const spotifyUiStart = downloaderUi.indexOf('if(selectedPlatform==="spotify"&&in
 const spotifyUiEnd = downloaderUi.indexOf("const isTikTokResolvedPhotoPost", spotifyUiStart);
 assert.ok(spotifyUiStart >= 0 && spotifyUiEnd > spotifyUiStart, "Spotify link results must have a dedicated UI path");
 const spotifyUi = downloaderUi.slice(spotifyUiStart, spotifyUiEnd);
-assert.ok(spotifyUi.includes("mountInlinePlayer"), "Spotify must play through its official in-page embed");
-assert.ok(spotifyUi.includes("Spotify diputar melalui pemutar resminya"), "Spotify UI must explain official playback limits");
+assert.ok(!spotifyUi.includes("mountInlinePlayer"), "Spotify inspection must not mount a third-party player");
+assert.ok(spotifyUi.includes("Spotify tidak menyediakan file audio untuk diputar atau diunduh langsung"), "Spotify UI explains unavailable native media");
 assert.ok(!spotifyUi.includes("Download MP3") && !spotifyUi.includes("downloadSmart"), "Spotify track results must not offer an unsupported MP3 download action");
 const start = source.indexOf("async function spotifyEmbedInfo");
 const end = source.indexOf("\nasync function platformMediaInfo", start);

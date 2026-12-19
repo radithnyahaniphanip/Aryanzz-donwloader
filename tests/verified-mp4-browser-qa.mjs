@@ -18,6 +18,9 @@ const post="https://www.tiktok.com/@licensefixture/video/1234567890123456789", t
 const playlistUrl="https://www.youtube.com/playlist?list=PLAryanzzQaFixture01";
 const playlistItems=[["fixture0001","Playlist fixture 1080p",1080],["fixture0002","Playlist fixture 720p",720]].map(([id,title,height])=>({id,title,height,platform:"youtube",url:"https://www.youtube.com/watch?v="+id,canInspectMp4:true}));
 const photoPost="https://www.tiktok.com/@licensefixture/photo/1234567890123456788";
+const spotifyTrack="https://open.spotify.com/track/1234567890123456789012";
+const spotifyPlayer="https://open.spotify.com/embed/track/1234567890123456789012";
+const searchAudio={title:"Metadata-only Spotify fixture",url:spotifyTrack,externalUrl:spotifyTrack,platform:"spotify",mediaMode:"audio",searchOnly:true,embedUrl:spotifyPlayer};
 const longFilename="🦸🏿‍♂️ ".repeat(4)+"#"+ "videoasli".repeat(14);
 const typeByExt={".html":"text/html; charset=utf-8",".js":"application/javascript",".mjs":"application/javascript",".json":"application/json",".css":"text/css",".svg":"image/svg+xml"};
 let scenario;
@@ -27,6 +30,14 @@ const server=createServer((req,res)=>{
  req.resume();
  const media=(scenario?.name==="404"?[1080,1080,1080]:[1080,720]).map((height,i)=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,width:height===1080?1920:1280,
   downloadUrl:origin+"/api/social-file?fixture="+height+"&candidate="+i,...(scenario?.name==="404"?{url:"https://fixture.invalid/preview-"+i+".mp4"}:{}),filesize:scenario?.name==="native"?0:height===1080?scenario?.clip.length:wrong.length}));
+ if(scenario?.name==="no-embeds"){
+  if(u.pathname==="/api/platform/info"||u.pathname==="/api/info")return json(res,{...searchAudio,ok:true,formats:[],type:"audio",spotifyType:"track"});
+  if(u.pathname==="/api/music/search"||u.pathname==="/api/social/search")return json(res,{ok:true,results:[searchAudio]});
+  if(u.pathname==="/api/playlist/resolve"){
+   if(++scenario.resolves===1)return res.writeHead(502,{"content-type":"application/json"}).end('{"ok":false,"error":"Fixture gagal memuat metadata"}');
+   return json(res,{ok:true,platform:"youtube",url:playlistUrl,items:playlistItems});
+  }
+ }
  if(u.pathname==="/api/image/extract"&&scenario.name==="photo-preview")
   return json(res,{ok:false,images:[],error:"Unverified fixture gallery",retryable:true});
  if(u.pathname==="/api/direct-file"&&scenario.name==="direct-native"){
@@ -91,10 +102,10 @@ await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
 const origin="http://127.0.0.1:"+server.address().port;
 const browser=await chromium.launch({headless:true,executablePath:process.env.ARYANZZ_CHROMIUM_PATH||undefined,args:["--no-sandbox","--disable-dev-shm-usage"]});
 try{
- for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-native","direct-404","playlist","cancel","large-native"]){
+ for(const name of ["valid","wrong-dimensions","truncated","404","preview","photo-preview","native","direct-native","direct-404","no-embeds","playlist","cancel","large-native"]){
   let release;
   const gate=new Promise(resolve=>release=resolve);
-  scenario={name,clip:name==="wrong-dimensions"?wrong:name==="large-native"?large:correct,gate,started:0,probes:0};
+  scenario={name,clip:name==="wrong-dimensions"?wrong:name==="large-native"?large:correct,gate,started:0,probes:0,resolves:0};
   const ctx=await browser.newContext({viewport:{width:393,height:852},isMobile:true,hasTouch:true,acceptDownloads:true,serviceWorkers:"block"});
   try{
    await ctx.route("**/*",route=>new URL(route.request().url()).origin===origin?route.continue():route.abort());
@@ -112,6 +123,33 @@ try{
    await page.goto(origin+"/",{waitUntil:"domcontentloaded"});
    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
    if(await page.locator("#aryAuthClose").isVisible())await page.locator("#aryAuthClose").tap();
+   if(name==="no-embeds"){
+    const result=page.locator("#downloadResult");
+    await page.locator("#url").fill(spotifyTrack);
+    await page.locator("#analyze").tap();
+    await result.getByText(/Spotify tidak menyediakan file audio/).waitFor({timeout:10000});
+    assert.equal(await result.locator("iframe,audio,video").count(),0);
+    await page.locator("#downloadTitleMode").tap();
+    await page.evaluate(()=>window.aryanzzAutoSelectPlatform("spotify"));
+    await page.locator("#titleSearchType").selectOption("audio");
+    await page.locator("#titleSearch").fill("Metadata-only Spotify fixture");
+    await page.locator("#titleSearchBtn").tap();
+    const search=page.locator("#titleSearchResults");
+    await search.getByText("Metadata-only Spotify fixture",{exact:true}).waitFor({timeout:10000});
+    assert.equal(await search.locator("iframe,audio,video").count(),0);
+    assert.equal(await search.getByRole("button",{name:"MP3 tidak tersedia"}).isDisabled(),true);
+    await page.locator("#downloadPlaylistMode").tap();
+    await page.locator("#playlistQuery").fill(playlistUrl);
+    await page.getByRole("button",{name:"Cari Daftar Putar",exact:true}).tap();
+    const list=page.locator("#playlistItems");
+    await list.getByRole("button",{name:"Periksa playlist lagi"}).tap();
+    await list.getByRole("button",{name:"Periksa MP4"}).first().waitFor({timeout:10000});
+    assert.equal(await list.locator("iframe,audio,video").count(),0);
+    assert.equal(scenario.resolves,2);assert.equal(downloads.length,0);
+    assert.equal(page.url(),origin+"/");assert.equal(ctx.pages().length,1);
+    console.log("PASS no external embeds: Spotify pasted link, title audio, and YouTube playlist failure/retry/success.");
+    continue;
+   }
    if(name==="playlist"){
     for(const item of playlistItems){
      scenario.item=item;
