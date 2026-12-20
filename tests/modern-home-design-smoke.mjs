@@ -4,6 +4,7 @@ import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
 const css=await readFile(new URL("../public/modern-home.css",import.meta.url),"utf8");
 const downloader=await readFile(new URL("../public/downloader.js",import.meta.url),"utf8");
+const modeController=await readFile(new URL("../public/v674.js",import.meta.url),"utf8");
 
 assert.ok(html.includes('<link rel="stylesheet" href="/modern-home.css?v=1.0">'),
   "The new home stylesheet must be loaded from the existing public page.");
@@ -29,8 +30,9 @@ assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"),
   "The three downloader modes must be presented as equal tabs.");
 assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))!important"),
   "The platform picker must remain readable on mobile.");
-assert.ok(downloader.includes('getElementById("downloadLinkMode")')&&
-  downloader.includes('getElementById("downloadTitleMode")')&&
-  downloader.includes('getElementById("downloadPlaylistMode")'),
+assert.ok(modeController.includes('$("downloadLinkMode")')&&
+  modeController.includes('$("downloadTitleMode")')&&
+  modeController.includes('$("platformPicker")')&&
+  downloader.includes("function downloadSelfHostedFile"),
   "The visual refresh must preserve the existing downloader mode controllers.");
 console.log("PASS ARYANZZ premium home design: responsive visual layer added without removing downloader controls.");
