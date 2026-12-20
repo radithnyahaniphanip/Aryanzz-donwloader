@@ -6,7 +6,7 @@ import { createHash } from "node:crypto";
 const root = process.cwd();
 const packagePath = resolve(root, "package.json");
 const packageJson = JSON.parse(readFileSync(packagePath, "utf8"));
-const publicRelease = String(packageJson.release || "V2").trim() || "V2";
+const publicRelease = String(packageJson.release || "V3").trim() || "V3";
 const [major, minor, patch] = String(packageJson.version || "95.0.0").split(".").map(value => Number(value) || 0);
 
 // Production releases must come from the serialized GitHub Actions pipeline.
