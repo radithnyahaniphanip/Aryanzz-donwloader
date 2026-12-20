@@ -424,76 +424,66 @@ jobs:
           }
           NODE
 
-      - name: Probe live TikTok MP4 provider and download proxy for downloader changes
-        if: (github.event_name == 'pull_request' && (github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205' || github.head_ref == 'fix/v2-local-mp3-from-verified-video')) || (github.event_name == 'push' && github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205')
+      - name: Probe live TikTok MP4 and YouTube title search on the isolated Worker Preview
+        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
         continue-on-error: true
         timeout-minutes: 5
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR_HEAD_REF: ${{ github.head_ref || github.ref_name }}
         run: |
           node --input-type=module <<'NODE'
           import {spawnSync} from "node:child_process";
           const account=process.env.CLOUDFLARE_ACCOUNT_ID;
           const token=process.env.CLOUDFLARE_API_TOKEN;
-          const repository=process.env.GITHUB_REPOSITORY;
-          const sha=process.env.PR_HEAD_SHA;
-          const githubToken=process.env.GITHUB_TOKEN;
-          if(!account||!token||!repository||!sha||!githubToken){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED missing diagnostic credentials");
+          const sha=String(process.env.PR_HEAD_SHA||"").toLowerCase();
+          const branch=String(process.env.PR_HEAD_REF||"");
+          if(!account||!token||!/^[0-9a-f]{40}$/.test(sha)||!branch){
+            console.log("LIVE_PREVIEW_PROBE_SKIPPED missing preview credentials or commit identity");
             process.exit(0);
           }
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
-          const checksResponse=await fetch("https://api.github.com/repos/"+repository+"/commits/"+sha+"/check-runs?per_page=100",{
-            headers:{Authorization:"Bearer "+githubToken,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
-            signal:AbortSignal.timeout(15000)
-          });
-          const checks=await checksResponse.json().catch(()=>({}));
-          const check=(checks.check_runs||[]).find(item=>String(item.name||"").includes("Workers Builds")&&item.details_url);
-          const match=String(check?.details_url||"").match(/\/builds\/([0-9a-f-]{36})(?:$|[?#])/i);
-          if(!checksResponse.ok||!match){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED",JSON.stringify({checksHttp:checksResponse.status,buildCheckFound:!!check}));
+          const api="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/workers/aryanzz-donwloader";
+          const shortSha=sha.slice(0,7),versionSuffix=sha.slice(0,8);
+          let deployment=null,preview=null,lastError=null;
+          for(let attempt=0;attempt<30&&!deployment;attempt++){
+            try{
+              const listUrl=new URL(api+"/previews");
+              listUrl.searchParams.set("per_page","100");
+              listUrl.searchParams.set("name",branch);
+              const listResponse=await fetch(listUrl,{headers,signal:AbortSignal.timeout(15000)});
+              const list=await listResponse.json().catch(()=>({}));
+              if(!listResponse.ok||list.success!==true)throw new Error("Preview list HTTP "+listResponse.status);
+              preview=(list.result||[]).find(item=>item.name===branch)||null;
+              if(preview){
+                const deploymentsResponse=await fetch(api+"/previews/"+encodeURIComponent(preview.id)+"/deployments?per_page=100&page=1",{headers,signal:AbortSignal.timeout(15000)});
+                const deployments=await deploymentsResponse.json().catch(()=>({}));
+                if(!deploymentsResponse.ok||deployments.success!==true)throw new Error("Preview deployments HTTP "+deploymentsResponse.status);
+                deployment=(deployments.result||[]).find(item=>String(item.annotations?.["workers/tag"]||"").toLowerCase()===shortSha&&String(item.env?.ARYANZZ_BUILD_VERSION?.text||"").endsWith(versionSuffix))||null;
+              }
+            }catch(error){lastError=error}
+            if(!deployment)await new Promise(resolve=>setTimeout(resolve,4000));
+          }
+          if(!preview||!deployment){
+            console.log("LIVE_PREVIEW_PROBE_SKIPPED",JSON.stringify({previewFound:!!preview,expectedCommit:shortSha,lastError:String(lastError?.message||"deployment not ready").slice(0,180)}));
             process.exit(0);
           }
-          const buildId=match[1];
-          const metaResponse=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+buildId,{headers,signal:AbortSignal.timeout(15000)});
-          const meta=await metaResponse.json().catch(()=>({}));
-          const build=meta.result||{};
-          const trigger=build.build_trigger_metadata||{};
-          const preview=String(build.preview_url||"");
-          console.log("TIKTOK_PREVIEW_BUILD",JSON.stringify({
-            buildId,http:metaResponse.status,outcome:build.build_outcome||null,
-            branch:trigger.branch||null,commit:trigger.commit_hash||null,
-            previewAvailable:!!preview
-          }));
-          if(!metaResponse.ok||build.build_outcome!=="success"||!preview){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED preview build is not ready");
-            process.exit(0);
+          const env=deployment.env||{};
+          const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","MEMBERSHIP_STORE","AI"];
+          const present=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
+          if(present.length)throw new Error("Preview contains production resources or secrets: "+present.join(", "));
+          const url=new URL((deployment.urls||[])[0]||"");
+          if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev"))throw new Error("Exact Preview deployment URL is missing or untrusted.");
+          console.log("PASS isolated Preview matches PR commit and contains no production account, payment, AI, or provider secrets.",JSON.stringify({commit:shortSha,deployment:deployment.id,preview:preview.name}));
+          for(const [name,file] of [["TIKTOK","tests/live-tiktok-user-link.mjs"],["TITLE_SEARCH","tests/live-title-search-smoke.mjs"]]){
+            const result=spawnSync(process.execPath,[file],{encoding:"utf8",timeout:240000,env:{...process.env,WORKER_URL:url.origin}});
+            const output=String(result.stdout||"")+"\\n"+String(result.stderr||"");
+            for(const line of output.split(/\\r?\\n/))if(line.trim())console.log(name+"_PREVIEW",line.slice(0,1400));
+            console.log(name+"_PREVIEW_EXIT",String(result.status));
+            if(result.error)console.log(name+"_PREVIEW_ERROR",String(result.error.message||result.error).slice(0,200));
           }
-          const url=new URL(preview);
-          if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev")){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED untrusted preview host");
-            process.exit(0);
-          }
-          const result=spawnSync(process.execPath,["tests/live-tiktok-user-link.mjs"],{
-            encoding:"utf8",timeout:240000,
-            env:{...process.env,WORKER_URL:url.origin}
-          });
-          const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
-          for(const line of output.split(/\r?\n/))if(line.trim())console.log("TIKTOK_PREVIEW",line.slice(0,1400));
-          console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
-          if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
-          const search=spawnSync(process.execPath,["tests/live-title-search-smoke.mjs"],{
-            encoding:"utf8",timeout:240000,
-            env:{...process.env,WORKER_URL:url.origin}
-          });
-          const searchOutput=String(search.stdout||"")+"\n"+String(search.stderr||"");
-          for(const line of searchOutput.split(/\r?\n/))if(line.trim())console.log("TITLE_SEARCH_PREVIEW",line.slice(0,1400));
-          console.log("TITLE_SEARCH_PREVIEW_EXIT",String(search.status));
-          if(search.error)console.log("TITLE_SEARCH_PREVIEW_ERROR",String(search.error.message||search.error).slice(0,200));
           NODE
 
   deploy:
