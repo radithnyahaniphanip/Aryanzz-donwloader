@@ -736,28 +736,9 @@
     syncRegistrationMode();
     if ($("aryAuthFoot")) $("aryAuthFoot").textContent = "";
     say("");
-    // First-time visitors see the actual signup/login UI immediately.
-    // The guest bootstrap runs after auth initialization, so it cannot
-    // silently hide the modal before an account is established.
-    // Reopening the registration modal on every refresh made returning
-    // visitors believe their account had disappeared. New visitors still get
-    // the first-visit onboarding; existing accounts restore via the cookie.
-    let priorIdentity="";
-    try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
-    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !downloaderEngagedDuringOnboarding()){
-      openAccount("register");
-      say("Buat akun dengan ID ARYANZZ, atau pilih Masuk jika sudah memiliki akun.");
-    }
+    // The public downloader is guest-first. Account creation is opt-in through
+    // the header account button; never block a first-time visitor with a modal.
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
-  }
-  // Auth readiness may arrive between filling a URL and tapping Periksa.
-  // Suppress only unsolicited onboarding; explicit account and moderation paths are unchanged.
-  function downloaderEngagedDuringOnboarding(){
-    const panel=$("linkModePanel"), input=$("url");
-    if(!panel||panel.hidden||!input)return false;
-    const result=$("downloadResult");
-    return document.activeElement===input || document.activeElement===$("analyze") ||
-      Boolean(input.value.trim()) || Boolean(result&&!result.hidden);
   }
   const startAuthInit=()=>Promise.resolve(init()).catch(error=>{console.warn("[ARYANZZ_AUTH] init_failed",error?.message||"unknown");return null;});
   window.aryanzzAuthReady=new Promise(resolve=>{
