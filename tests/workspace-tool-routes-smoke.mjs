@@ -21,7 +21,7 @@ assert.ok(routeJs.includes('history.pushState')&&routeJs.includes('popstate'),"t
 assert.ok(routeJs.includes('document.readyState==="interactive"' )&&routeJs.includes('DOMContentLoaded',routeJs.indexOf("function bootAfterParsing")),"deep links must wait for dynamically mounted panels before opening a route");
 assert.ok(routeJs.includes('setMeta(item)')&&routeJs.includes('canonical.href'),"each tool page must set its own title and canonical URL");
 assert.ok(routeCss.includes('.ary-tool-routebar')&&routeCss.includes('body.ary-tool-route'),"tool pages must use the focused route shell");
-assert.ok(routeCss.includes('#toolbox100 .t100-library'),"100 Tools pages must hide the catalogue rail and focus the selected tool");
+assert.ok(routeCss.includes('body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-library'),"individual 100-tool pages must hide the catalogue rail and focus the selected tool");
 assert.ok(routeCss.includes('#toolGrid .tool small'),"tool discovery cards must avoid long descriptions");
 assert.ok(toolbox.includes('select(id){const item=tools.find'),"toolbox must expose direct selection for deep links");
 assert.ok(manifest.workspaces.tools.js.includes('/workspace-tool-routes.js'));
