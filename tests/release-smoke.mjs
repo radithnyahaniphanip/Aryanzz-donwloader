@@ -345,9 +345,7 @@ const checks = [
     downloaderJs.includes("MP4 gabung audio")&&
     downloaderJs.includes("function downloadServerMp4")&&
     downloaderJs.includes("function downloadSelfHostedFile")&&
-    downloaderJs.includes('/api/youtube/server/mp4/jobs')&&
-    downloaderJs.includes('/api/youtube/server/audio/jobs')&&
-    downloaderJs.includes('while(!job.fileReady&&job.status!=="ready"&&job.status!=="failed")')&&
+     downloaderJs.includes('new URL("/api/download",location.origin)')&&
     downloaderJs.includes("handoffDownloadToChrome(container,fileUrl,filename")],
   ["TikTok Photo Mode routes bypass the video-only metadata filter and inspect hydration JSON", worker.includes("isTikTokPhotoRoute") && worker.includes("__UNIVERSAL_DATA_FOR_REHYDRATION__") && worker.includes("urlList") && worker.includes("images.length>=35")],
   ["Downloader checks photo galleries for image-capable and auto-detect platforms", downloaderJs.includes("shouldTryImageExtraction") && downloaderJs.includes("imageGallery") && downloaderJs.includes("isTikTokPhotoPost")],
