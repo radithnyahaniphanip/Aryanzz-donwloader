@@ -278,7 +278,7 @@
  border-bottom:1px solid var(--ary-identity-line);
  background:linear-gradient(110deg,var(--ary-identity-glow),transparent 78%);
 }
-#toolsArea[data-ary-tool-theme="sticker"] #v1LightTools .v1lt-view[data-v1lt-view="image-sticker"] .v1lt-canvas-wrap{
+#toolsArea[data-ary-tool-theme="sticker"] #v1LightTools .v1lt-view[data-v1lt-view="image-sticker"] .v1lt-canvas{
  border:1px dashed var(--ary-identity-accent);
  border-radius:16px;
  background-color:#211b1b;
