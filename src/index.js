@@ -15,8 +15,7 @@ import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
-import {scraprBridgeConfigured,scraprBridgeStatus,scraprBridgeCatalog,scraprMethodCandidates,scraprBridgeResolve} from "./scrapr-bridge.js";
-import {scraprYoutubeInfo,handleScraprYoutubeRoute} from "./scrapr-youtube.js";
+import {selfHostedYoutubeInfo,handleSelfHostedYoutubeRoute} from "./self-hosted-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -485,87 +484,6 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
   }catch{}
   return json({ok:true,platform:"spotify",type:"audio",mediaMode:"audio",title,artist,thumbnail,embedUrl,externalUrl,spotifyType:kind,spotifyId:id,providerName:"Spotify official embed",provider:"Spotify Embed Player",providerReady:true,directDownloadAvailable:false,formats:[],message:"Pemutar resmi Spotify siap. Login Spotify mungkin diperlukan; sebagian konten hanya menyediakan cuplikan sesuai kebijakan Spotify."});
 }
-async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=false}={}) {
-  if(!scraprBridgeConfigured(env)||!platformEntry)return null;
-  // Bound the complete bridge attempt, including catalogue lookup. Never
-  // retry against a bridge that has already rejected auth or rate-limited us.
-  const deadline=Date.now()+(fast?12000:24000);
-  const catalog=await scraprBridgeCatalog(env);
-  if(!catalog.ok)return null;
-  const candidates=scraprMethodCandidates(catalog.methods,platformEntry.id);
-  if(!candidates.length)return null;
-  for(const candidate of candidates){
-    const remaining=deadline-Date.now();
-    if(remaining<1000)break;
-    const audioOnly=Array.isArray(platformEntry.mediaModes)&&platformEntry.mediaModes.includes("audio")&&!platformEntry.mediaModes.includes("video");
-    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:Math.min(remaining,fast?10000:16000)});
-    if([401,403,429,503].includes(resolved.status))break;
-    if(!resolved.ok||!resolved.data?.ok)continue;
-    const data=resolved.data;
-    const rawDownloads=Array.isArray(data.downloads)?data.downloads:[];
-    const fallbackItems=Array.isArray(data.items)?data.items:[];
-    const sourceItems=[...(rawDownloads.length?rawDownloads:fallbackItems)];
-    if(data.url&&!sourceItems.some(item=>String(item?.url||"")===String(data.url))){
-      sourceItems.push({url:data.url,type:data.type||"video",quality:"Original"});
-    }
-    const media=[];
-    for(const item of sourceItems.slice(0,30)){
-      const url=String(item?.url||"").trim();
-      const safe=safePublicMediaUrl(url);if(!safe)continue;
-      const ext=(safe.pathname.match(/\.([a-z0-9]{2,5})$/i)||[])[1]?.toLowerCase()||"";
-      const kind=String(item?.type||item?.kind||"").toLowerCase();
-      const label=String(item?.quality||item?.type||item?.title||ext.toUpperCase()||"Media").slice(0,90);
-      const audio=["mp3","m4a","aac","opus","ogg","wav","flac"].includes(ext)||/audio|mp3|m4a|aac|opus|flac/.test(kind+" "+label);
-      const video=["mp4","m4v","webm","mov","avi","3gp"].includes(ext)||/video|mp4|webm/.test(kind+" "+label);
-      if(!audio&&!video)continue;
-      media.push({url:safe.href,type:audio?"audio":"video",ext:ext||(audio?"mp3":"mp4"),label,
-        height:Number(item?.height)||Number(String(label).match(/(144|180|240|360|480|540|576|720|900|960|1080|1440|2160|4320)p?/i)?.[1]||0)||undefined,
-        sizeBytes:Number(item?.sizeBytes||item?.size||0)||undefined});
-    }
-    const normalized=freeProviderMediaInfo({normalized:{
-      title:String(data.title||platformEntry.name+" media").slice(0,300),
-      thumbnail:data.thumbnail||null,duration:Number(data.duration)||null,
-      uploader:data.uploader||data.author||null,media
-    }},rawUrl,requestUrl);
-    if(!normalized?.formats?.length)continue;
-    normalized.providerName="@coflyn/scrapr";
-    normalized.provider="Scrapr Bridge";
-    normalized.extractor=candidate.method;
-    normalized.providerReady=true;
-    normalized.scraprBridge=true;
-    normalized.formats=normalized.formats.map(item=>({...item,verified:false,providerVerified:false}));
-    normalized.message="Scrapr menemukan kandidat media publik. File MP4/MP3 tetap diperiksa melalui proxy ARYANZZ sebelum dinyatakan valid.";
-    return json(normalized);
-  }
-  return null;
-}
-
-async function scraprBridgeStatusResponse(env){
-  const [health,catalog]=await Promise.all([scraprBridgeStatus(env),scraprBridgeCatalog(env,{refresh:true})]);
-  return json({ok:health.online===true&&catalog.ok===true,service:"ARYANZZ Scrapr Bridge",configured:health.configured,
-    online:health.online,version:health.version||null,methodCount:health.methodCount||catalog.methods.length||0,
-    catalogReady:catalog.ok,enabledMethodCount:catalog.methods.length,
-    authConfigured:health.authConfigured===true,error:health.error||catalog.error||null});
-}
-async function scraprBridgeCatalogResponse(env){
-  const catalog=await scraprBridgeCatalog(env,{refresh:true});
-  return json({ok:catalog.ok,methods:catalog.methods,error:catalog.error||undefined},catalog.ok?200:503);
-}
-async function scraprBridgeResolveResponse(request,env){
-  if(socialRateLimited(request))return json({ok:false,error:"Batas pemeriksaan provider tercapai. Tunggu satu menit lalu coba lagi."},429);
-  const contentLength=Number(request.headers.get("content-length")||0);
-  if(contentLength>12000)return json({ok:false,error:"Body terlalu besar."},413);
-  let body;try{body=await request.json()}catch{return json({ok:false,error:"Body JSON tidak valid."},400)}
-  if(!body||typeof body!=="object"||Array.isArray(body))return json({ok:false,error:"Body JSON tidak valid."},400);
-  const raw=String(body.url||"").trim();
-  let parsed;try{parsed=new URL(raw)}catch{return json({ok:false,error:"Tautan tidak valid."},400)}
-  const platformEntry=platformForHost(parsed.hostname);
-  if(!platformEntry||!isPlatformLink(parsed.href))return json({ok:false,error:"Domain platform tidak termasuk katalog ARYANZZ."},400);
-  const result=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env);
-  if(!result)return json({ok:false,error:"Scrapr belum menemukan file media publik yang dapat diverifikasi untuk tautan ini."},404);
-  return result;
-}
-
 async function platformMediaInfo(request,env){
   let body;try{body=await request.json()}catch{return json({error:"Body JSON tidak valid."},400)}
   const raw=String(body?.url||"").trim();
@@ -597,9 +515,11 @@ async function platformMediaInfo(request,env){
     }
   }
   if(key==="spotify")return spotifyEmbedInfo(parsed.href,request.url);
+  if(key==="youtube"&&platformBackendConfigured(env)){
+    const youtubeInfo=await selfHostedYoutubeInfo(parsed.href,env,request.headers.get("cf-connecting-ip")||"");
+    if(youtubeInfo?.providerReady)return json(youtubeInfo);
+  }
   if(key==="aio"){
-    const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-    if(bridge)return bridge;
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
   if(platformBackendConfigured(env)){
@@ -633,8 +553,6 @@ async function platformMediaInfo(request,env){
     // If yt-dlp cannot handle a specific site or is temporarily unavailable,
     // continue into the public provider cascade instead of blocking downloads.
     if(key==="aio"){
-      const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-      if(bridge)return bridge;
       return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
     }
   }
@@ -663,8 +581,6 @@ async function platformMediaInfo(request,env){
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
   }
-  const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-  if(bridge)return bridge;
   return primary;
 }
 async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
@@ -1365,11 +1281,7 @@ async function proxyPlatform(request,env,path){
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
   if(!platformBackendConfigured(env)){
-    if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
-      const serverInfo=await scraprYoutubeInfo(body.url,env);
-      if(serverInfo?.providerReady)return json(serverInfo);
-    }
-    if(path==="/api/download")return json({error:"Backend ekstraksi belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
+    if(path==="/api/download")return json({error:"Mesin unduhan ARYANZZ belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan mesin yt-dlp + FFmpeg yang aktif."},503);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
@@ -1420,16 +1332,13 @@ async function platformStatus(env){
   });
   const dedicated=platforms.filter(platform=>platform.extractorStatus==="dedicated").length;
   const configured=platformBackendConfigured(env);
-  const scraprConfigured=scraprBridgeConfigured(env);
-  const scraprTokenConfigured=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
-  const externalYoutubeBackendConfigured=scraprConfigured&&scraprTokenConfigured;
   return json({
-    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":externalYoutubeBackendConfigured?"external-scrapr-ytdlp":"public-community-api",
-    mode:configured?"hybrid":externalYoutubeBackendConfigured?"external-ytdlp-fallback":"zero-server",
-    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":externalYoutubeBackendConfigured?"External yt-dlp + FFmpeg melalui Scrapr Bridge non-Railway yang diaktifkan secara eksplisit":"Cloudflare Worker + public free community extractor",
+    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":"public-community-api",
+    mode:configured?"self-hosted":"community-fallback",
+    engine:configured?"ARYANZZ Media Engine · yt-dlp + FFmpeg":"Cloudflare Worker + public community fallback",
     selfHostedDownloader:configured,platformBackendConfigured:configured,
-    youtubeServerBackendConfigured:externalYoutubeBackendConfigured,
-    scraprBridge:{configured:scraprConfigured,tokenConfigured:scraprTokenConfigured,youtubeMp4:externalYoutubeBackendConfigured,youtubeMp3:externalYoutubeBackendConfigured},
+    youtubeServerBackendConfigured:configured,
+    mediaEngine:{configured,search:configured,mp4:configured,mp3:configured,progressJobs:configured},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
@@ -1919,6 +1828,30 @@ async function searchSocial(request,env={}){
   }
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
+  if(canonicalPlatform==="youtube"&&platformBackendConfigured(env)){
+    const engineResponse=await platformBackendRequest(env,"/api/search",{query},95000);
+    if(engineResponse?.ok){
+      const engineData=await engineResponse.json().catch(()=>({}));
+      const results=(Array.isArray(engineData.results)?engineData.results:[]).filter(item=>item&&isYouTubeUrl(item.url)).map(item=>({
+        title:String(item.title||"Video YouTube").slice(0,300),url:String(item.url),
+        thumbnail:typeof item.thumbnail==="string"?item.thumbnail:null,
+        duration:Number(item.duration)||null,platform:"youtube",mediaMode:desiredMode,
+        verified:false,downloadable:false,searchOnly:true,
+        channel:String(item.channel||"YouTube").slice(0,180),
+        snippet:String(item.channel||"Video YouTube").slice(0,180),
+        searchProvider:"ARYANZZ Media Engine"
+      }));
+      return json({ok:true,platform,query,mediaType:desiredMode,results,
+        candidateCount:results.length,ddgCandidateCount:0,bingCandidateCount:0,relevantCount:results.length,
+        thumbnailCount:results.filter(item=>item.thumbnail).length,verifiedCount:0,searchOnlyCount:results.length,
+        unavailableCount:0,unsupportedCandidateCount:0,verificationFailedCount:0,fallbackUsed:false,
+        youtubeFallbackAttempted:false,youtubeFallbackCandidateCount:0,youtubeDataApiCandidateCount:0,
+        platformSearchTargetCount:1,searchEngineQueryCount:1,candidateSamples:[],
+        providerDiagnostics:{engine:"ARYANZZ Media Engine · yt-dlp",results:results.length},
+        searchVariants:[query],verification:"verify-on-selection",verificationLimit:0,
+        searchScope:"self-hosted-youtube-search",returnedPublicResults:results.length,verifiedChecks:0});
+    }
+  }
   const site=domains.map(domain=>"site:"+domain).join(" OR ");
   const searchTargets=platform==="all"
     ?PLATFORM_CATALOG.filter(item=>!item.aliasOf&&platformSupportsSearchMode(item.id,desiredMode))
@@ -6793,9 +6726,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/image/extract"&&request.method==="GET")return imageExtractV81(request);
   if(url.pathname==="/api/image/file"&&request.method==="GET")return imageFile(request);
   if(url.pathname==="/api/music/recognize"&&request.method==="POST")return recognizeMusic(request,env);
-  if(url.pathname==="/api/scrapr/status"&&request.method==="GET")return scraprBridgeStatusResponse(env);
-  if(url.pathname==="/api/scrapr/catalog"&&request.method==="GET")return scraprBridgeCatalogResponse(env);
-  if(url.pathname==="/api/scrapr/resolve"&&request.method==="POST")return scraprBridgeResolveResponse(request,env);
+
   if(url.pathname==="/api/platform/status"&&request.method==="GET")return platformStatus(env);
   if(url.pathname==="/api/youtube/home-feed"&&request.method==="GET")return youtubeHomeFeed(request,env);
   if(url.pathname==="/api/youtube/channels/search"&&request.method==="POST")return searchYouTubeChannels(request,env);
@@ -6868,10 +6799,10 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/threads/direct"&&request.method==="GET")return threadsDirectMediaInfo(request);
   if(url.pathname==="/api/platform/info"&&request.method==="POST")return platformMediaInfo(request,env);
   if(url.pathname.startsWith("/api/youtube/server/")){
-    if(request.method==="POST"&&/\/jobs$/.test(url.pathname)&&socialRateLimited(request))return json({ok:false,error:"Batas pembuatan unduhan YouTube tercapai. Tunggu sebentar lalu coba lagi."},429);
-    const proxied=await handleScraprYoutubeRoute(request,env,url.pathname);
+    if(!platformBackendConfigured(env))return json({ok:false,error:"ARYANZZ Media Engine belum dikonfigurasi."},503);
+    const proxied=await handleSelfHostedYoutubeRoute(request,env,url.pathname);
     if(proxied)return proxied;
-    return json({ok:false,error:"Rute unduhan YouTube tidak ditemukan."},404);
+    return json({ok:false,error:"Rute pekerjaan YouTube tidak ditemukan."},404);
   }
   if(url.pathname==="/api/info"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/info");if(proxied)return proxied;return info(request);}
   if(url.pathname==="/api/direct-file"&&request.method==="GET")return download(request);
@@ -7004,9 +6935,9 @@ async function securityFetch(request,env){
     const response=await workerHandler.fetch(request,env);
     return securityHeaders(response,requestId);
   }catch(error){
-    const secret=String(env?.SCRAPR_BRIDGE_TOKEN||"");
+    const secrets=[env?.PLATFORM_API_TOKEN,env?.ARYANZZ_APK_BUILD_TOKEN].map(value=>String(value||"")).filter(Boolean);
     const rawDetail=String(error?.message||"");
-    const detail=(secret?rawDetail.replaceAll(secret,"[redacted]"):rawDetail).slice(0,160);
+    const detail=secrets.reduce((value,secret)=>value.replaceAll(secret,"[redacted]"),rawDetail).slice(0,160);
     console.error("[ARYANZZ_SECURITY] worker_exception",requestId,error instanceof Error?error.name:"unknown",detail);
     return securityError("Layanan sementara tidak tersedia. Coba lagi nanti.",500,requestId);
   }
