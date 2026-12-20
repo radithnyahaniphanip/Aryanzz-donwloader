@@ -218,6 +218,7 @@ body #home .v674-download{
   body #home>.v89-welcome .v89-welcome-mark{animation-duration:9s!important}
 }
 @media(prefers-reduced-motion:reduce){
+  body #home>.v89-welcome::after{display:none!important}
   body #home>.v89-welcome,
   body #home>.v89-welcome::after,
   body #home>.v89-welcome .v89-welcome-copy,
@@ -229,8 +230,8 @@ body #home .v674-download{
     transform:none!important;
   }
 }
+body[data-motion="off"] #home>.v89-welcome::after{display:none!important}
 body[data-motion="off"] #home>.v89-welcome,
-body[data-motion="off"] #home>.v89-welcome::after,
 body[data-motion="off"] #home>.v89-welcome .v89-welcome-copy,
 body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark,
 body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark::before,
