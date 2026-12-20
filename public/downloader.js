@@ -2982,71 +2982,25 @@ function socialNetworkPlan(selected=0){
         return;
       }
       const tiktokPhotoOnly=(isTikTokPhotoPost||isTikTokResolvedPhotoPost)&&!imageGallery;
-      const photoSource=tiktokPhotoOnly?verifiedTikTokPhotoSource(info.canonicalUrl||url.href):null;
-      const photoPage=photoSource?new URL(photoSource):null;
-      const photoItemId=photoPage?.pathname.match(/\/photo\/(\d{8,})\/?$/)?.[1];
-      const photoEmbed=photoItemId&&!(info.formats||[]).some(item=>item?.mode==="video"&&item?.verified===true&&item?.downloadUrl)
-        ?new URL("/player/v1/"+photoItemId,photoPage.origin):null;
-      if(photoEmbed)photoEmbed.searchParams.set("controls","1");
-      if(tiktokPhotoOnly&&!photoEmbed){
-        box.replaceChildren(make("b","youtube-title","TikTok Photo Mode terdeteksi"),
-          make("p","warning","Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia untuk hasil ini."),
-          make("p","muted",imageData.retryable?"Penyedia tidak merespons atau sedang membatasi permintaan. Coba lagi nanti atau gunakan file foto yang kamu miliki.":"Jika kamu memiliki foto aslinya, gunakan file tersebut untuk membuat slideshow."));
-        const official=verifiedTikTokPhotoSource(info.canonicalUrl);
-        if(official){
+      if(tiktokPhotoOnly){
+        const photoSource=verifiedTikTokPhotoSource(info.canonicalUrl||url.href)||verifiedTikTokPhotoSource(url.href);
+        const message=imageData.code==="CREATOR_DOWNLOAD_DISABLED"
+          ?"Kreator menonaktifkan simpan foto."
+          :"Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia untuk hasil ini.";
+        box.replaceChildren(make("b","youtube-title",info.title||"TikTok Photo Mode"),make("p","warning",message));
+        if(photoSource){
           const sourceLink=make("a","tag","Buka postingan di TikTok");
-          sourceLink.href=official;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+          sourceLink.href=photoSource;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
           box.append(sourceLink);
         }
         return;
       }
-      if(isTikTokPlatform&&!imageGallery&&(photoEmbed||!hasAnyFormat&&info.embedUrl)){
-        box.replaceChildren();
-        const title=make("b","youtube-title",info.title||"Video TikTok");
-        const meta=make("small","warning",["Pratinjau saja · unduhan belum tersedia",info.embedAuthor||""].filter(Boolean).join(" · "));
-        const wrap=make("div","ary-video-preview-wrap ary-tiktok-player");
-        const frame=make("iframe","youtube-embed-frame");
-        const embed=photoEmbed||new URL(info.embedUrl);
-        if(embed.origin!=="https://www.tiktok.com"||!/^\/player\/v1\/\d{8,}$/.test(embed.pathname))throw new Error("Alamat player TikTok tidak valid.");
-        frame.src=embed.href;
-        frame.title="Pemutar resmi TikTok · "+(info.title||"video");
-        frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";
-        frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share";
-        const dimensionFormat=(info.formats||[]).find(item=>item?.mode==="video"&&Number(item.width)>0&&Number(item.height)>0);
-        const embedWidth=Number(info.width||info.videoWidth||dimensionFormat?.width)||9;
-        const embedHeight=Number(info.height||info.videoHeight||dimensionFormat?.height)||16;
-        const embedAspect=embedWidth+" / "+embedHeight;
-        const embedRatio=embedWidth/embedHeight;
-        wrap.style.setProperty("--ary-tiktok-aspect",embedAspect);
-        wrap.style.setProperty("--ary-tiktok-width",Math.max(1,Math.min(420,window.innerWidth-48,window.innerHeight*.74*embedRatio))+"px");
-        frame.allowFullscreen=true;
-        frame.style.cssText="display:block;width:100%;height:100%;min-height:0;margin:0 auto;border:0;border-radius:14px;background:#000;aspect-ratio:"+embedAspect;
-        const status=make("small","muted",photoEmbed?"Geser untuk melihat foto di pratinjau TikTok.":info.downloadProbeChecked?"Pratinjau resmi TikTok.":"Memuat pemutar resmi TikTok · durasi akan muncul saat player mengirim metadata.");
-        const onPlayerMessage=event=>{
-          if(event.origin!=="https://www.tiktok.com"||event.source!==frame.contentWindow)return;
-          const message=event.data;
-          if(!message||message["x-tiktok-player"]!==true)return;
-          if(photoEmbed){
-            if(message.type==="onPlayerError")status.textContent="Pratinjau foto gagal dimuat. Buka postingan di TikTok.";
-            return;
-          }
-          if(message.type==="onCurrentTime"&&message.value&&typeof message.value==="object"){
-            const current=Number(message.value.currentTime),total=Number(message.value.duration);
-            if(Number.isFinite(total)&&total>0){
-              const fmt=value=>Math.floor(value/60)+":"+String(Math.floor(value%60)).padStart(2,"0");
-              status.textContent="Player TikTok aktif · "+(Number.isFinite(current)?fmt(Math.max(0,current))+" / ":"")+fmt(total);
-            }
-          }else if(message.type==="onPlayerReady")status.textContent="Player TikTok siap · tekan putar untuk memulai video.";
-          else if(message.type==="onStateChange"&&Number(message.value)===1)status.textContent="Video TikTok sedang diputar.";
-          else if(message.type==="onPlayerError")status.textContent="Player TikTok tidak dapat memutar video ini. Periksa akses publik di TikTok.";
-        };
-        window.addEventListener("message",onPlayerMessage);
-        wrap.append(frame);
-        const note=make("p","ary-player-note",photoEmbed?(imageData.code==="CREATOR_DOWNLOAD_DISABLED"?"Kreator menonaktifkan simpan foto.":"Ini unggahan foto, bukan video MP4. Foto belum bisa diunduh lewat ARYANZZ. Di TikTok, pilih Bagikan → Simpan foto jika tersedia."):info.downloadProbeChecked?"File MP4 atau MP3 dari sumber belum lolos pemeriksaan. Pratinjau masih tersedia.":"Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.");
-        const source=make("a","tag",photoEmbed?"Buka postingan di TikTok ↗":"Buka video di TikTok ↗");
-        source.href=photoEmbed?photoSource:"https://www.tiktok.com/video/"+encodeURIComponent(info.embedId||"");
-        source.target="_blank";source.rel="noopener noreferrer";
-        if(photoEmbed)box.append(title,note,source,wrap,status);else box.append(title,meta,wrap,status,note,source);
+      if(isTikTokPlatform&&!imageGallery&&!hasAnyFormat&&!info.isLive&&!info.isUpcoming){
+        box.replaceChildren(make("b","youtube-title",info.title||"Video TikTok"),
+          make("p","warning","File MP4 atau MP3 belum terverifikasi. Pemutar dan unduhan belum tersedia."));
+        const sourceLink=make("a","tag","Buka video di TikTok");
+        sourceLink.href=url.href;sourceLink.target="_blank";sourceLink.rel="noopener noreferrer";
+        box.append(sourceLink);
         return;
       }
       if(info.isLive&&!hasVideoFormat&&!imageGallery){
@@ -3311,57 +3265,6 @@ function socialNetworkPlan(selected=0){
             preview.removeAttribute("src");
             preview.load();
           };
-          const showTikTokOfficialPlayer=()=>{
-            if(!isCurrentPreview()||!isTikTokPlatform)return false;
-            let embedUrl=String(info.embedUrl||"");
-            if(!embedUrl){
-              let canonical=null;try{canonical=safeUrl(info.canonicalUrl||url.href)}catch{}
-              const itemId=String(info.embedId||canonical?.pathname.match(/\/(?:video|photo)\/(\d{8,})/i)?.[1]||url.pathname.match(/\/(?:video|photo)\/(\d{8,})/i)?.[1]||"");
-              if(itemId){
-                const embed=new URL("https://www.tiktok.com/player/v1/"+itemId);
-                for(const [key,value] of Object.entries({controls:"1",timestamp:"1",description:"1",music_info:"1",rel:"0"}))embed.searchParams.set(key,value);
-                embedUrl=embed.href;
-              }
-            }
-            let embed;try{embed=new URL(embedUrl)}catch{return false}
-            if(embed.origin!=="https://www.tiktok.com"||!/^\/player\/v1\/\d{8,}$/.test(embed.pathname))return false;
-            const frame=make("iframe","youtube-embed-frame");
-            frame.src=embed.href;frame.title="Pemutar resmi TikTok · "+(info.title||"video");
-            frame.loading="lazy";frame.referrerPolicy="strict-origin-when-cross-origin";
-            frame.allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share";
-            const dimensionFormat=(info.formats||[]).find(item=>item?.mode==="video"&&Number(item.width)>0&&Number(item.height)>0);
-            const embedWidth=Number(info.width||info.videoWidth||dimensionFormat?.width)||9;
-            const embedHeight=Number(info.height||info.videoHeight||dimensionFormat?.height)||16;
-            const embedAspect=embedWidth+" / "+embedHeight;
-            const embedRatio=embedWidth/embedHeight;
-            previewWrap.style.setProperty("--ary-tiktok-aspect",embedAspect);
-            previewWrap.style.setProperty("--ary-tiktok-width",Math.max(1,Math.min(420,window.innerWidth-48,window.innerHeight*.74*embedRatio))+"px");
-            frame.allowFullscreen=true;
-            frame.style.cssText="display:block;width:100%;height:100%;min-height:0;margin:0 auto;border:0;border-radius:14px;background:#000;aspect-ratio:"+embedAspect;
-            const onPlayerMessage=event=>{
-              if(runId!==analysisRunId||!frame.isConnected){
-                window.removeEventListener("message",onPlayerMessage);
-                return;
-              }
-              if(event.origin!=="https://www.tiktok.com"||event.source!==frame.contentWindow)return;
-              const message=event.data;
-              if(!message||message["x-tiktok-player"]!==true)return;
-              if(message.type==="onCurrentTime"&&message.value&&typeof message.value==="object"){
-                const current=Number(message.value.currentTime),total=Number(message.value.duration);
-                if(Number.isFinite(total)&&total>0){
-                  const fmt=value=>Math.floor(value/60)+":"+String(Math.floor(value%60)).padStart(2,"0");
-                  previewStatus.textContent="Pratinjau TikTok · "+(Number.isFinite(current)?fmt(Math.max(0,current))+" / ":"")+fmt(total);
-                  mediaMetaLine.textContent=[info.extractor||"TikTok",fmt(total),info.size?(info.size/1048576).toFixed(1)+" MB":""].filter(Boolean).join(" · ");
-                }
-              }
-            };
-            detachNativePreview();
-            window.addEventListener("message",onPlayerMessage);
-            previewWrap.replaceChildren(frame);
-            previewStatus.textContent="Pratinjau TikTok · file unduhan diperiksa terpisah.";
-            previewStatus.className="ary-player-status";
-            return true;
-          };
           const showUnavailablePreview=()=>{
             if(!isCurrentPreview())return;
             detachNativePreview();
@@ -3426,7 +3329,7 @@ function socialNetworkPlan(selected=0){
                if(setPreviewCandidate(previewCandidateIndex,true,"Stream proxy gagal; mencoba CDN sumber"))return;
              }
              if(tryNextPreviewCandidate("Stream sebelumnya gagal"))return;
-             if(!showTikTokOfficialPlayer())showUnavailablePreview();
+             showUnavailablePreview();
            });
            preview.addEventListener("canplay",()=>{if(!isCurrentPreview())return;clearPreviewWatchdog();previewStatus.textContent="Video siap diputar · kontrol dan durasi aktif.";previewStatus.className="muted"});
            preview.addEventListener("playing",()=>{if(!isCurrentPreview())return;clearPreviewWatchdog();previewStatus.textContent="Video sedang diputar.";previewStatus.className="muted"});
@@ -3470,7 +3373,7 @@ function socialNetworkPlan(selected=0){
                  previewDirectFallbackTried=true;
                  if(setPreviewCandidate(previewCandidateIndex,true,"Metadata belum tiba; mencoba CDN sumber"))return;
                }
-               if(!tryNextPreviewCandidate("Waktu tunggu metadata habis")&&!showTikTokOfficialPlayer())showUnavailablePreview();
+               if(!tryNextPreviewCandidate("Waktu tunggu metadata habis"))showUnavailablePreview();
              },6500);
            };
            setPreviewCandidate(0,false,"Memuat pratinjau video");
