@@ -76,6 +76,12 @@ try{
     await authGate.waitFor({state:"hidden",timeout:10000});
    }
   }
+  // Simulate an entitled client only for layout inspection. Every /api request
+  // is stubbed above, so this cannot create a real account or grant server access.
+  await page.waitForFunction(()=>Boolean(window.ARYANZZMembership),null,{timeout:15000});
+  await page.evaluate(()=>{
+   if(window.ARYANZZMembership)window.ARYANZZMembership.canAccess=()=>true;
+  });
 
   for(const card of cards){
    const target=base+"/tools/"+card.slug;
