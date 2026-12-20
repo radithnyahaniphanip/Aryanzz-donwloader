@@ -220,12 +220,17 @@ jobs:
           npm install --prefix /tmp/aryanzz-photo-qa --no-save playwright@1.62.1
           /tmp/aryanzz-photo-qa/node_modules/.bin/playwright install chromium
           ARYANZZ_PHOTO_PLAYWRIGHT=/tmp/aryanzz-photo-qa/node_modules/playwright/index.mjs node tests/link-media-auto-detection.mjs
-      - name: Run auth, payment, and release regression tests
+      - name: Run Turnstile login regression
         if: always()
-        run: |
-          node tests/auth-login-turnstile-smoke.mjs
-          node tests/kaskuy-qris-fallback-smoke.mjs
-          npm run test:release
+        run: node tests/auth-login-turnstile-smoke.mjs
+
+      - name: Run Kaskuy QRIS fallback regression
+        if: always()
+        run: node tests/kaskuy-qris-fallback-smoke.mjs
+
+      - name: Run full release regression suite
+        if: always()
+        run: npm run test:release
       - name: Run full regression suite
         if: always()
         run: npm test
