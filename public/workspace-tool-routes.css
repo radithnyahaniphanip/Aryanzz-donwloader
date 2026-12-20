@@ -69,22 +69,22 @@ body.ary-tool-route #toolsArea>.panel.active :is(input,select,textarea):focus-vi
   outline:2px solid rgba(115,190,215,.7);outline-offset:2px;
 }
 body.ary-tool-route #toolbox100{padding:0!important}
-body.ary-tool-route #toolbox100>.t100-head,
-body.ary-tool-route #toolbox100>.t100-toolbar,
-body.ary-tool-route #toolbox100>#t100GuideView,
-body.ary-tool-route #toolbox100 .t100-library,
-body.ary-tool-route #toolbox100 .t100-selected,
-body.ary-tool-route #toolbox100 .t100-note,
-body.ary-tool-route #toolbox100>.back-home{display:none!important}
-body.ary-tool-route #toolbox100 .t100-layout{display:block!important}
-body.ary-tool-route #toolbox100 .t100-work{
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>.t100-head,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>.t100-toolbar,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>#t100GuideView,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-library,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-selected,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-note,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>.back-home{display:none!important}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-layout{display:block!important}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-work{
   width:100%;max-width:920px;margin:0 auto;padding:clamp(16px,3vw,30px);
   border:1px solid rgba(153,181,210,.16);border-radius:22px;
   background:linear-gradient(155deg,rgba(18,31,47,.94),rgba(10,19,31,.96));
   box-shadow:0 20px 54px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.04);
 }
-body.ary-tool-route #toolbox100 .t100-actions{display:flex;flex-wrap:wrap;gap:8px}
-body.ary-tool-route #toolbox100 .t100-actions button{min-height:42px;border-radius:11px}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-actions button{min-height:42px;border-radius:11px}
 body.ary-tool-route #allTools .v674-tools-head p{display:none}
 body.ary-tool-route #toolGrid .tool small,
 body.ary-tool-route #toolGrid .tool .v674-tool-category{display:none!important}
@@ -105,8 +105,8 @@ body.ary-tool-route #toolGrid .tool .v674-tool-category{display:none!important}
   .ary-tool-route-heading{border-left:0;padding-left:2px}
   .ary-tool-route-heading strong{font-size:14px}
   body.ary-tool-route #toolsArea{padding:16px 12px 48px}
-  body.ary-tool-route #toolbox100 .t100-work{padding:14px;border-radius:17px}
-  body.ary-tool-route #toolbox100 .t100-actions button{flex:1 1 auto}
+  body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-work{padding:14px;border-radius:17px}
+  body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-actions button{flex:1 1 auto}
 }
 @media(prefers-reduced-motion:reduce){
   body.ary-tool-route #toolsArea>.panel.active{animation:none}
