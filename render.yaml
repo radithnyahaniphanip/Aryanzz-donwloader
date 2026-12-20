@@ -1,10 +1,13 @@
 services:
   - type: web
-    name: aryanzz-downloader
+    name: aryanzz-downloader-backend
     runtime: docker
+    region: singapore
     plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeployTrigger: off
     envVars:
       - key: PLATFORM_API_TOKEN
         sync: false
