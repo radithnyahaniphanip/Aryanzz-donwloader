@@ -172,7 +172,7 @@ const robotsEnd = worker.indexOf('if(request.method==="OPTIONS"', robotsStart);
 const robotsRoute = worker.slice(robotsStart, robotsEnd);
 assert.ok(robotsRoute.includes("User-agent: *\\nAllow: /"), "Worker robots response must use newline escapes");
 assert.ok(robotsRoute.includes('(musicPublic?"":"Disallow: /youtube-app'), "Worker robots must allow the Music page only when public release mode is enabled.");
-assert.ok(sitemapRoute.includes('...(musicPublic?["/youtube-app.html"]:[])'), "Worker sitemap must list Music only when public release mode is enabled.");
+assert.ok(sitemapHelper.includes('...(musicPublic?["/youtube-app.html"]:[])'), "Worker sitemap must list Music only when public release mode is enabled.");
 assert.ok(robotsRoute.includes('(musicPublic?"":"Disallow: /youtube-app'), "Worker must block Music indexing while the release flag is false.");
 assert.ok(!robotsRoute.includes("User-agent: *\\\\n"), "Worker robots response must not emit literal backslash-n text");
 
