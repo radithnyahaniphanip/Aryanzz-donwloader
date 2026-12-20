@@ -239,6 +239,7 @@ try{
      const videoExport=page.waitForEvent("download",{timeout:60000});
      await page.locator("#amsExport").click();
      const videoDownload=await videoExport;
+     assert.equal(await videoDownload.failure(),null,viewport.name+" Motion Studio export must finish saving in Chromium");
      assert.match(videoDownload.suggestedFilename(),/\\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
      const captureSize=await page.evaluate(()=>window.__amsCaptureSize);
      assert.deepEqual(captureSize,{width:3840,height:2160,fps:24},viewport.name+" Motion Studio 4K export must capture a 3840×2160 canvas");
