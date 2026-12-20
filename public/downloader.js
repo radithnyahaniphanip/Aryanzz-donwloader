@@ -3672,7 +3672,11 @@ function socialNetworkPlan(selected=0){
       const progressMeta = make("small","download-progress-meta","Siap diunduh.");
       const audioFormat=make("select","field");
       audioFormat.id="aryAudioFormat";
-      const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:(info.providerName==="Hybrid"||hasProviderDownloadFormats)?[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]):[["mp3","MP3"],["m4a","M4A"]];
+      const providerAudioChoices=[...new Set((info.formats||[]).filter(item=>item.mode==="audio").map(item=>String(item.ext||"").toLowerCase()).filter(Boolean))].map(ext=>[ext,ext.toUpperCase()]);
+      const sourceAudioChoices=info.serverMp3Available===true?[["mp3","MP3 · yt-dlp + FFmpeg"]]:
+        (info.providerName==="Hybrid"||hasProviderDownloadFormats)
+          ?(providerAudioChoices.length?providerAudioChoices:embeddedVideoAudioSourceAvailable?[["mp3","MP3 · Ekstrak dari video"]]:[])
+          :[["mp3","MP3"],["m4a","M4A"]];
       const canSaveOriginalAudio=!isYouTube&&!directMedia&&info.providerName!=="Self-hosted yt-dlp"&&
         (info.formats||[]).some(item=>item.mode==="audio"&&directMediaSourceAvailable(info,item));
       const audioChoices=!hasAudioSource?[]:!directMedia&&sourceAudioChoices.length
