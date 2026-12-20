@@ -14,9 +14,9 @@ async function refreshReleaseBadge(){
   const build=String(release?.buildId||"").trim();
   if(!/^\d+\.\d+\.\d+$/.test(build))return;
   const shortBuild=build.split(".").pop();
-  badge.textContent="V2 GRATIS";
-  badge.title="ARYANZZ V2 GRATIS · Build "+build;
-  badge.setAttribute("aria-label","ARYANZZ V2 GRATIS · Build aktif "+build);
+  badge.textContent="V3 GRATIS";
+  badge.title="ARYANZZ V3 GRATIS · Build "+build;
+  badge.setAttribute("aria-label","ARYANZZ V3 GRATIS · Build aktif "+build);
   badge.dataset.buildId=build;
  }catch{}
 }
