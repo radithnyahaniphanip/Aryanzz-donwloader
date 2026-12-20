@@ -3498,7 +3498,10 @@ function socialNetworkPlan(selected=0){
         .map(Number).filter(height=>[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)&&height<=(premiumResolutions?4320:1080));
       // A recognized track-page domain only identifies the provider. It does not
       // prove that a source file can be encoded at the chosen output bitrate.
-      const hasAudioSource=info.serverMp3Available===true||(info.formats||[]).some(item=>
+      const embeddedVideoAudioSourceAvailable=!isYouTube&&(info.formats||[]).some(item=>
+        item?.mode==="video"&&item?.downloadUrl&&["mp4","m4v","mov","webm","avi","3gp"].includes(String(item.ext||"").toLowerCase())&&
+        item.videoOnly!==true&&(item.hasAudio===true||item.videoOnly===false||item.has_audio===true||item.audio===true));
+      const hasAudioSource=info.serverMp3Available===true||embeddedVideoAudioSourceAvailable||(info.formats||[]).some(item=>
         item.mode==="audio"&&(isYouTube?!!(item.url||item.downloadUrl):directMediaSourceAvailable(info,item)));
       const isAudioOnlyCatalog=!!catalogPlatform?.mediaModes?.includes("audio")&&!catalogPlatform?.mediaModes?.includes("video");
       [["video",isYouTube?"Video · MP4 + audio otomatis":"Video · MP4 / WebM"],["audio",isYouTube?"Audio saja":"Audio MP3 / M4A"]].forEach(([value,label]) => {
