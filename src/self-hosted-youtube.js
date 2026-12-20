@@ -37,10 +37,12 @@ function allowedEnginePath(pathname,method) {
   if (/^\/youtube\/audio\/jobs\/[a-f0-9-]{36}(?:\/file)?$/i.test(pathname)) return verb === "GET";
   return false;
 }
-function mediaEngineOrigin(env) {
+export function mediaEngineOrigin(env) {
   try {
     const url=new URL(String(env?.PLATFORM_API_ORIGIN||"").trim());
     if(url.protocol!=="https:"||url.username||url.password||url.port||url.pathname!=="/"||url.search||url.hash)return "";
+    const host=url.hostname.toLowerCase().replace(/\.$/,"");
+    if(/(?:^|\.)railway\.(?:app|internal)$/.test(host))return "";
     return url.origin;
   } catch { return ""; }
 }
@@ -83,12 +85,17 @@ export async function selfHostedYoutubeInfo(rawUrl,env,clientIp="") {
     mediaEngineFetch(env,"/youtube/audio/health",{timeoutMs:8000,clientIp})
   ]);
   const [mp4Data,audioData] = await Promise.all([responseJson(mp4),responseJson(audio)]);
-  const audioAvailable = audio.response?.ok === true && audioData.ok === true;
+  const audioEngineReady = audio.response?.ok === true && audioData.ok === true;
   const heights = mp4.response?.ok === true && mp4Data.ok === true && Array.isArray(mp4Data.heights)
     ? [...new Set(mp4Data.heights.map(Number).filter(height=>VIDEO_HEIGHTS.has(height)))].sort((a,b)=>a-b)
     : [];
+  const sourceMetadataReady = mp4.response?.ok === true && mp4Data.ok === true;
+  // The health endpoint only verifies that the encoder is alive. It cannot
+  // authorize or prove that the selected video supplies playable audio.
+  const sourceAudioAvailable = sourceMetadataReady && (Number(mp4Data.sourceAudioTracks)>0 || heights.length>0);
+  const audioAvailable = audioEngineReady && sourceAudioAvailable;
   const recognizableYoutubeError = /^YOUTUBE_/.test(String(mp4Data.code||""));
-  const providerReady = audioAvailable || mp4.response?.ok === true || recognizableYoutubeError;
+  const providerReady = sourceMetadataReady || recognizableYoutubeError;
   if (!providerReady) return null;
   const formats = [
     ...heights.map(height=>({mode:"video",ext:"mp4",mimeType:"video/mp4",height,label:height+"p MP4",videoOnly:false,verified:true})),
@@ -104,7 +111,7 @@ export async function selfHostedYoutubeInfo(rawUrl,env,clientIp="") {
     formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,
     audioAvailable,serverMp4Error:mp4Error,
     serverMp4Code:String(mp4Data.code||"").slice(0,80),
-    serverMp3Error:audioAvailable?"":String(audioData.error||audio.error||"Layanan MP3 belum siap.").slice(0,250),
+    serverMp3Error:audioAvailable?"":String(!sourceAudioAvailable?(mp4Data.error||mp4.error||"Sumber ini belum menyediakan trek audio yang bisa diproses."):(audioData.error||audio.error||"Layanan MP3 belum siap.")).slice(0,250),
     serverMp4MaximumHeight:Number(mp4Data.maximumHeight)||Math.max(0,...heights),
     serverMp4MaxFileMB:380,serverMp3MaxFileMB:65,
     serverMaxDurationMinutes:30,

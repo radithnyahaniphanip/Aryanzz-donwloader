@@ -15,7 +15,7 @@ import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
-import {selfHostedYoutubeInfo,handleSelfHostedYoutubeRoute} from "./self-hosted-youtube.js";
+import {selfHostedYoutubeInfo,handleSelfHostedYoutubeRoute,mediaEngineOrigin} from "./self-hosted-youtube.js";
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -1259,13 +1259,7 @@ async function socialMediaFile(request){
   if(responseIsPartial&&rangeHeader)headers.set("content-range",rangeHeader);
   return new Response(body,{status:responseIsPartial?206:200,headers});
 }
-function platformBackendOrigin(env){
-  try{
-    const parsed=new URL(String(env?.PLATFORM_API_ORIGIN||"").trim());
-    if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.pathname!=="/"||parsed.search||parsed.hash)return "";
-    return parsed.origin;
-  }catch{return ""}
-}
+function platformBackendOrigin(env){return mediaEngineOrigin(env);}
 function platformBackendConfigured(env){
   return !!(platformBackendOrigin(env)&&String(env?.PLATFORM_API_TOKEN||"").trim());
 }
@@ -1286,6 +1280,10 @@ async function proxyPlatform(request,env,path){
     if(path==="/api/download")return json({error:"Mesin unduhan ARYANZZ belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan mesin yt-dlp + FFmpeg yang aktif."},503);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
+  }
+  if(path==="/api/info"){
+    const youtubeInfo=await selfHostedYoutubeInfo(body.url,env,request.headers.get("cf-connecting-ip")||"");
+    if(youtubeInfo?.providerReady)return json(youtubeInfo);
   }
   const response=await platformBackendRequest(env,path,body,300000,request.headers.get("cf-connecting-ip")||"");
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);

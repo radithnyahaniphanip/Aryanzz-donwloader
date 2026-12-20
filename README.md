@@ -224,6 +224,8 @@ This setup is intended for a Docker host such as Render. The repository already 
 
 The GitHub Actions workflow deploys the Worker and static assets, and syncs the optional external backend secrets when both are configured. It no longer builds or provisions Cloudflare Containers. Without the backend, direct media files and public community extractors remain available on a best-effort basis; full self-hosted yt-dlp extraction is not active.
 
+Do not reuse the old Scrapr Bridge or Railway service. Railway-managed hostnames are rejected by the Downloader Worker; remove stale deployment variables for any custom domain that still points to the old service. Use an independent ARYANZZ Media Engine over HTTPS, or leave both platform variables unset to retain the no-backend public features. Metadata alone does not enable MP3.
+
 `PLATFORM_API_ORIGIN` can be configured as a GitHub Actions repository variable (recommended because the URL is not secret) or as a repository secret. `PLATFORM_API_TOKEN` must be a GitHub Actions repository secret and must match the token configured on the Render backend. The workflow validates the HTTPS origin and syncs both values to the Cloudflare Worker during deployment. A partial configuration is rejected.
 
 ## Downloader

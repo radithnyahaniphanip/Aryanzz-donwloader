@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {selfHostedYoutubeInfo,handleSelfHostedYoutubeRoute,youtubeVideoId} from "../src/self-hosted-youtube.js";
+import {selfHostedYoutubeInfo,handleSelfHostedYoutubeRoute,youtubeVideoId,mediaEngineOrigin} from "../src/self-hosted-youtube.js";
 import worker from "../src/index.js";
 
 const videoId="dQw4w9WgXcQ";
@@ -13,6 +13,14 @@ assert.equal(youtubeVideoId("https://www.youtube.com/shorts/"+videoId),videoId);
 assert.equal(youtubeVideoId("https://evil.example/watch?v="+videoId),"");
 assert.equal(youtubeVideoId("https://youtube.com/watch?v=bad"),"");
 assert.equal(youtubeVideoId("http://localhost/watch?v="+videoId),"");
+
+assert.equal(mediaEngineOrigin(env),env.PLATFORM_API_ORIGIN);
+for(const origin of ["https://legacy.up.railway.app","https://legacy.up.railway.app.","https://legacy.railway.internal"]){
+  const retired={...env,PLATFORM_API_ORIGIN:origin};
+  assert.equal(mediaEngineOrigin(retired),"","A previously configured Railway origin must not reactivate the downloader");
+  const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),retired);
+  assert.equal((await health.json()).platformBackendConfigured,false);
+}
 
 const dockerfile=await readFile(new URL("../Dockerfile",import.meta.url),"utf8");
 const mp4Source=await readFile(new URL("../server/youtube-mp4.cjs",import.meta.url),"utf8");
@@ -30,11 +38,15 @@ assert.deepEqual(actualHeights({formats:[with180,only360]}),[180,360],"Expose 18
 
 const originalFetch=globalThis.fetch;
 let calls=[];
+let sourceMode="accessible";
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));
   const headers=new Headers(init.headers||{});
   calls.push({url:url.href,method:init.method||"GET",authorization:headers.get("authorization"),range:headers.get("range"),body:init.body?JSON.parse(init.body):null});
   if(url.pathname==="/youtube/mp4/qualities"){
+    if(sourceMode==="restricted")return Response.json({ok:false,code:"YOUTUBE_SOURCE_RESTRICTED",error:"Video memerlukan izin sumber."},{status:422});
+    if(sourceMode==="metadata-only")return Response.json({ok:true,heights:[],sourceAudioTracks:0});
+    if(sourceMode==="audio-only")return Response.json({ok:true,heights:[],sourceAudioTracks:1});
     return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[180,360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/audio/health"){
@@ -130,6 +142,26 @@ try {
   const workerData=await workerInfo.json();
   assert.equal(workerData.providerName,"Self-hosted yt-dlp");
   assert.equal(workerData.serverMp3Available,true);
+
+  for(const pathname of ["/api/info","/api/platform/info"]){
+    for(const mode of ["restricted","metadata-only","audio-only"]){
+      sourceMode=mode;
+      const checked=await worker.fetch(new Request("https://aryanzz.example"+pathname,{
+        method:"POST",headers:{"content-type":"application/json"},
+        body:JSON.stringify({url:"https://youtu.be/"+videoId})
+      }),env);
+      assert.equal(checked.status,200);
+      const media=await checked.json();
+      assert.equal(media.serverMp3Available,mode==="audio-only",pathname+" must not offer MP3 from server health alone");
+      assert.equal(media.formats.length,mode==="audio-only"?1:0);
+      if(mode==="restricted"){
+        assert.equal(media.serverMp4Code,"YOUTUBE_SOURCE_RESTRICTED");
+        assert.match(media.serverMp3Error,/izin sumber/);
+      }
+    }
+  }
+  sourceMode="accessible";
+
 
   const titleSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
     method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.12"},
