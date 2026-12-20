@@ -6927,7 +6927,7 @@ function securityRateLimit(request,url){
 const OFFICIAL_FRAME_SOURCES=["'self'","https://challenges.cloudflare.com","https://open.spotify.com","https://platform.twitter.com","https://player.vimeo.com","https://w.soundcloud.com","https://www.dailymotion.com","https://www.instagram.com","https://www.openstreetmap.org","https://www.tiktok.com","https://www.youtube-nocookie.com"].join(" ");
 function securityHeaders(response,requestId,pathname=""){
   const headers=new Headers(response.headers);
-  const embeddableToolPage=/^\\/tools\\/[a-z0-9-]+\\/?$/i.test(String(pathname||""));
+  const embeddableToolPage=/^\/tools\/[a-z0-9-]+\/?$/i.test(String(pathname||""));
   headers.set("x-content-type-options","nosniff");
   headers.set("x-frame-options",embeddableToolPage?"SAMEORIGIN":"DENY");
   headers.set("referrer-policy","strict-origin-when-cross-origin");
