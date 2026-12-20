@@ -424,6 +424,19 @@ jobs:
           }
           NODE
 
+      - name: Deploy a clean isolated Worker Preview from Wrangler configuration
+        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
+        timeout-minutes: 5
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          echo "Creating a branch-isolated Preview using only wrangler.toml [previews] settings."
+          npx wrangler preview --ignore-base-config --name "$PR_HEAD_REF" --tag "${PR_HEAD_SHA:0:7}" --message "Isolated V2 downloader live-provider QA" --json
+
       - name: Probe live TikTok MP4 and YouTube title search on the isolated Worker Preview
         if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
         continue-on-error: true
