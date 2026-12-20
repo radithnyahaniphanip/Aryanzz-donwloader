@@ -34,6 +34,9 @@ globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));
   const headers=new Headers(init.headers||{});
   calls.push({url:url.href,method:init.method||"GET",authorization:headers.get("authorization"),range:headers.get("range"),body:init.body?JSON.parse(init.body):null});
+  if(url.origin==="https://platform-backend.example"&&url.pathname==="/api/info"){
+    return new Response(JSON.stringify({ok:true,title:"Render yt-dlp fixture",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",extractor:"yt-dlp",audioAvailable:true,formats:[{mode:"video",height:180,ext:"mp4"},{mode:"video",height:360,ext:"mp4"},{mode:"video",height:720,ext:"mp4"},{mode:"audio",ext:"mp3"}]}),{status:200,headers:{"content-type":"application/json"}});
+  }
   if(url.pathname==="/youtube/mp4/qualities"){
     return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[180,360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
   }
@@ -120,13 +123,17 @@ try {
   }),{SCRAPR_BRIDGE_URL:env.SCRAPR_BRIDGE_URL});
   assert.equal(noToken.status,503);
 
+  const backendEnv={PLATFORM_API_ORIGIN:"https://platform-backend.example",PLATFORM_API_TOKEN:"render-backend-test-token-123456789"};
   const workerInfo=await worker.fetch(new Request("https://aryanzz.example/api/info",{
     method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://www.youtube.com/watch?v="+videoId})
-  }),env);
+  }),backendEnv);
   assert.equal(workerInfo.status,200);
   const workerData=await workerInfo.json();
   assert.equal(workerData.providerName,"Self-hosted yt-dlp");
   assert.equal(workerData.serverMp3Available,true);
+  assert.deepEqual(workerData.serverMp4Heights,[180,360,720]);
+  assert.equal(calls.at(-1).url,"https://platform-backend.example/api/info");
+  assert.equal(calls.at(-1).authorization,"Bearer "+backendEnv.PLATFORM_API_TOKEN,"Worker must authenticate to the self-hosted Render backend, not the legacy Railway bridge.");
 } finally {
   globalThis.fetch=originalFetch;
 }
