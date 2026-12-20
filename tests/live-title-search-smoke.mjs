@@ -52,7 +52,7 @@ assert.equal(infoResponse.status,200,"Selecting a YouTube title result must reac
 assert.equal(info.providerReady,true,"Selected YouTube title must resolve to at least one public media stream without Railway or login.");
 const formats=Array.isArray(info.formats)?info.formats:[];
 const mp4=formats.filter(item=>item.mode==="video"&&item.ext==="mp4"&&item.url).sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0))[0];
-const audio=formats.find(item=>item.mode==="audio"&&["m4a","mp3","aac","opus","ogg"].includes(String(item.ext||"").toLowerCase())&&item.url);
+const audio=formats.find(item=>item.mode==="audio"&&["m4a","mp3","aac","opus","ogg","webm"].includes(String(item.ext||"").toLowerCase())&&item.url);
 assert.ok(mp4,"Selected YouTube title must expose a genuine MP4 stream.");
 const probe=async item=>{
   const endpoint=new URL(base+"/api/youtube/hybrid/file");
