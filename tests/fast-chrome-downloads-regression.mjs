@@ -37,6 +37,16 @@ assert.match(providerMp3,/convertYoutubeAudioStreamToMp3\(input,result\.check\.e
   "Forward the selected output bitrate to the encoder");
 assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\)\s*return nativeHandoff\("Audio asli tervalidasi\. Chrome mengunduh langsung/,
   "Keep selected original non-MP3 provider audio as native Chrome transfers");
+assert.match(providerDownload,/const embeddedAudioVideo=mode==="audio"&&requestedAudioFormat==="mp3"/,
+  "MP3 mode must fall back to a muxed public video when the provider has no separate audio stream");
+assert.match(providerDownload,/item\\.videoOnly!==true&&\\(item\\.hasAudio===true\\|\\|item\\.videoOnly===false\\|\\|item\\.has_audio===true\\|\\|item\\.audio===true\\)/,
+  "Only a source that explicitly indicates an audio track may be used for local MP3 extraction");
+assert.match(providerDownload,/orderedCandidates=\\[\\.\\.\\.directAudio,\\.\\.\\.embeddedAudioVideo\\]/,
+  "Direct audio is preferred, with one verified video-with-audio fallback");
+assert.match(downloader,/const allowed=new Set\\(\\["m4a","aac","mp3","mp4","m4v","mov","avi","3gp","webm"/,
+  "The local MP3 encoder must accept common verified video containers as input");
+assert.match(downloader,/"-map","0:a:0","-vn"/,
+  "Local MP3 extraction must map an actual audio track and omit video");
 const handoffs=[];
 const directDownload=new Function("platformName","safeFilename","fetch","downloadTimeoutSignal","handoffDownloadToChrome","remember",
   "return ("+providerDownload+");"
