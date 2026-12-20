@@ -30,7 +30,7 @@ try{
       modeColumns:style(document.querySelector(".v674-mode-switch")).gridTemplateColumns.split(" ").length,
       tabCount:tabs.length,allTabsVisible:tabs.every(x=>x.getBoundingClientRect().width>0),
       platformColumns:style(picker).gridTemplateColumns.split(" ").length,
-      stylesheetLoaded:[...document.styleSheets].some(x=>x.href?.includes("modern-home.css?v=1.2")),
+      stylesheetLoaded:(()=>{const link=document.querySelector('link[href*="modern-home.css?v=1.2"]');return !!link&&!!link.sheet;})(),
       scrollWidth:document.documentElement.scrollWidth,
       viewportWidth:innerWidth
     };
