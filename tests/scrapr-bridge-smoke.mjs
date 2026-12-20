@@ -57,18 +57,30 @@ try{
 
 const originalFetch=globalThis.fetch;
 let calls=[],singleUrlResponse=false;
+const verifiedMp4=Uint8Array.from([0,0,0,24,102,116,121,112,105,115,111,109,0,0,2,0,105,115,111,109,105,115,111,50]);
+const verifiedMp3=Uint8Array.from([73,68,51,4,0,0,0,0,0,0,255,251,144,100,0,0,0,0]);
 globalThis.fetch=async(input,init={})=>{
- const url=String(input);
- calls.push({url,authorization:new Headers(init.headers||{}).get("authorization"),body:init.body?JSON.parse(init.body):null});
- if(url==="https://scrapr.example/health")return new Response(JSON.stringify({ok:true,version:"1.6.0",methodCount:8}),{status:200,headers:{"content-type":"application/json"}});
- if(url==="https://scrapr.example/catalog")return new Response(JSON.stringify({ok:true,methods:methodRows}),{status:200,headers:{"content-type":"application/json"}});
- if(url==="https://scrapr.example/resolve"){
+ const rawUrl=typeof input==="string"?input:input instanceof URL?input.href:input.url;
+ const parsed=new URL(rawUrl);
+ const headers=new Headers(init.headers||(input instanceof Request?input.headers:{}));
+ calls.push({url:parsed.href,authorization:headers.get("authorization"),body:init.body?JSON.parse(init.body):null});
+ if(parsed.href==="https://scrapr.example/health")return new Response(JSON.stringify({ok:true,version:"1.6.0",methodCount:8}),{status:200,headers:{"content-type":"application/json"}});
+ if(parsed.href==="https://scrapr.example/catalog")return new Response(JSON.stringify({ok:true,methods:methodRows}),{status:200,headers:{"content-type":"application/json"}});
+ if(parsed.href==="https://scrapr.example/resolve"){
   const request=init.body?JSON.parse(init.body):{};
   if(singleUrlResponse)return new Response(JSON.stringify({ok:true,title:"Bilibili direct URL",url:"https://cdn.example.org/direct.mp4",type:"video"}),{status:200,headers:{"content-type":"application/json"}});
   if(request.method==="applemusic.download")return new Response(JSON.stringify({ok:true,title:"Apple Music audio",downloads:[{url:"https://cdn.example.org/song.mp3",type:"audio",quality:"MP3"}]}),{status:200,headers:{"content-type":"application/json"}});
   return new Response(JSON.stringify({ok:true,title:"TikTok demo",downloads:[{url:"https://cdn.example.org/video.mp4",type:"video",quality:"720p"}]}),{status:200,headers:{"content-type":"application/json"}});
  }
- throw new Error("Unexpected bridge URL "+url);
+ if(parsed.hostname==="cdn.example.org"){
+  const audio=parsed.pathname.endsWith(".mp3"),bytes=audio?verifiedMp3:verifiedMp4;
+  return new Response(bytes,{status:206,headers:{
+   "content-type":audio?"audio/mpeg":"video/mp4","content-length":String(bytes.byteLength),
+   "content-range":"bytes 0-"+(bytes.byteLength-1)+"/"+bytes.byteLength,"accept-ranges":"bytes"
+  }});
+ }
+ if(parsed.hostname==="btch-downloader-api-green.vercel.app")return new Response("not found",{status:404});
+ throw new Error("Unexpected bridge URL "+parsed.href);
 };
 try{
  const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
@@ -93,7 +105,9 @@ try{
  assert.equal(platformResponse.status,200,"AIO platforms should fall back to the authenticated Scrapr bridge.");
  const platformData=await platformResponse.json();
  assert.equal(platformData.scraprBridge,true);
-assert.equal(platformData.formats.find(item=>item.mode==="video").verified,false,"Provider metadata must not be treated as a verified MP4 file.");
+assert.equal(platformData.formats.find(item=>item.mode==="video").verified,true,"A Scrapr format is exposed only after its MP4 bytes pass signature verification.");
+ assert.equal(platformData.formats.find(item=>item.mode==="video").providerVerified,true);
+ assert.equal(platformData.formats.find(item=>item.mode==="video").mimeType,"video/mp4");
  assert.equal(platformData.provider,"Scrapr Bridge");
  assert.ok(platformData.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.downloadUrl.includes("/api/social-file")));
  const appleResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
