@@ -1422,14 +1422,14 @@ async function platformStatus(env){
   const configured=platformBackendConfigured(env);
   const scraprConfigured=scraprBridgeConfigured(env);
   const scraprTokenConfigured=String(env?.SCRAPR_BRIDGE_TOKEN||"").trim().length>=24;
-  const railwayYoutubeBackendConfigured=scraprConfigured&&scraprTokenConfigured;
+  const externalYoutubeBackendConfigured=scraprConfigured&&scraprTokenConfigured;
   return json({
-    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":railwayYoutubeBackendConfigured?"railway-scrapr-ytdlp":"public-community-api",
-    mode:configured?"hybrid":railwayYoutubeBackendConfigured?"railway-ytdlp-fallback":"zero-server",
-    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":railwayYoutubeBackendConfigured?"Railway yt-dlp + FFmpeg melalui Scrapr Bridge · fallback YouTube":"Cloudflare Worker + public free community extractor",
+    ok:true,configured,backend:configured?"self-hosted-yt-dlp-ffmpeg":externalYoutubeBackendConfigured?"external-scrapr-ytdlp":"public-community-api",
+    mode:configured?"hybrid":externalYoutubeBackendConfigured?"external-ytdlp-fallback":"zero-server",
+    engine:configured?"yt-dlp + FFmpeg · backend eksternal melalui Cloudflare Worker":externalYoutubeBackendConfigured?"External yt-dlp + FFmpeg melalui Scrapr Bridge non-Railway yang diaktifkan secara eksplisit":"Cloudflare Worker + public free community extractor",
     selfHostedDownloader:configured,platformBackendConfigured:configured,
-    youtubeServerBackendConfigured:railwayYoutubeBackendConfigured,
-    scraprBridge:{configured:scraprConfigured,tokenConfigured:scraprTokenConfigured,youtubeMp4:railwayYoutubeBackendConfigured,youtubeMp3:railwayYoutubeBackendConfigured},
+    youtubeServerBackendConfigured:externalYoutubeBackendConfigured,
+    scraprBridge:{configured:scraprConfigured,tokenConfigured:scraprTokenConfigured,youtubeMp4:externalYoutubeBackendConfigured,youtubeMp3:externalYoutubeBackendConfigured},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
     searchablePlatformCounts:{
