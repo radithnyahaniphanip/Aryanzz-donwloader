@@ -276,4 +276,4 @@ app.post("/api/music/scan",requirePlatformToken,express.raw({type:"application/o
 });
 
 app.use(express.static(path.join(process.cwd(),"public")));
-app.listen(PORT,()=>console.log("ARYANZZ listening on "+PORT));
+app.listen(PORT,"0.0.0.0",()=>console.log("ARYANZZ listening on "+PORT));
