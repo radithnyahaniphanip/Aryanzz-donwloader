@@ -336,7 +336,7 @@ const checks = [
   ["Dedicated social providers fall back to safe public HTML media metadata when the API fails",worker.includes("genericPublicPageMediaInfo(canonicalUrl,requestUrl,entry,7500)")&&worker.includes('key!=="youtube"&&key!=="tiktok"&&key!=="snackvideo"')],
   ["TikTok and SnackVideo use bounded public-page media fallbacks after their provider cascades fail",worker.includes("TikTok public-page fallback")&&worker.includes("SnackVideo public-page fallback")],
   ["After a download, the same source keeps format and quality controls enabled for another download",/start\.textContent\s*=\s*"⬇ Unduh lagi";\s*start\.disabled=false;mode\.disabled=directMedia;\s*quality\.disabled=mode\.value==="audio"\|\|directMedia\|\|quality\.options\.length<=1/.test(downloaderJs)&&downloaderJs.includes('box.querySelector(".v851-complete-panel")?.remove()')],
-  ["YouTube restores exact-height MP4 with device-safe adaptive mux, official playback fallback and Railway yt-dlp jobs",
+  ["YouTube restores exact-height MP4 with device-safe adaptive mux, official playback fallback and self-hosted yt-dlp stream",
     downloaderJs.includes("function youtubeCandidateQualityOrder")&&
     downloaderJs.includes("if(aExact!==bExact)")&&
     downloaderJs.includes("function youtubeInstantMp4Formats(info)")&&
@@ -345,9 +345,7 @@ const checks = [
     downloaderJs.includes("MP4 gabung audio")&&
     downloaderJs.includes("function downloadServerMp4")&&
     downloaderJs.includes("function downloadSelfHostedFile")&&
-    downloaderJs.includes('/api/youtube/server/mp4/jobs')&&
-    downloaderJs.includes('/api/youtube/server/audio/jobs')&&
-    downloaderJs.includes('while(!job.fileReady&&job.status!=="ready"&&job.status!=="failed")')&&
+     downloaderJs.includes('new URL("/api/download",location.origin)')&&
     downloaderJs.includes("handoffDownloadToChrome(container,fileUrl,filename")],
   ["TikTok Photo Mode routes bypass the video-only metadata filter and inspect hydration JSON", worker.includes("isTikTokPhotoRoute") && worker.includes("__UNIVERSAL_DATA_FOR_REHYDRATION__") && worker.includes("urlList") && worker.includes("images.length>=35")],
   ["Downloader checks photo galleries for image-capable and auto-detect platforms", downloaderJs.includes("shouldTryImageExtraction") && downloaderJs.includes("imageGallery") && downloaderJs.includes("isTikTokPhotoPost")],

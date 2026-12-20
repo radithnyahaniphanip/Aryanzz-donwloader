@@ -5,8 +5,8 @@ const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.d
 const dedicated=PLATFORM_CATALOG.filter(platform=>platform.providerKey!=="aio");
 const imagePlatforms=dedicated.filter(platform=>!platform.aliasOf&&platform.mediaModes?.includes("image"));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const sampleLinks={youtube:"https://www.youtube.com/watch?v=BaW_jenozKc",tiktok:"https://vm.tiktok.com/ZMkyTWLpV/",instagram:"https://www.instagram.com/reel/DUtY_OyjMwq/",threads:"https://www.threads.com/share/_hmjQ-mLv",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp",spotify:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"};
-const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"travel Bali",instagramlite:"travel Bali",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"video lucu Indonesia",facebooklite:"video lucu Indonesia",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"lofi hip hop",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
+const sampleLinks={youtube:"https://www.youtube.com/watch?v=BaW_jenozKc",tiktok:"https://vt.tiktok.com/ZSGVHRjGq/",instagram:"https://www.instagram.com/reel/DUtY_OyjMwq/",facebook:"https://www.facebook.com/NASA/videos/1557618349384047/",threads:"https://www.threads.com/share/_hmjQ-mLv",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp",spotify:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"};
+const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"NASA reel",instagramlite:"NASA reel",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"NASA video",facebooklite:"NASA video",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"Monstercat Alone",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
 const imageSearchQueries={tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"kucing lucu",instagramlite:"kucing lucu",capcut:"wallpaper aesthetic",pinterest:"aesthetic wallpaper",facebook:"kucing lucu",facebooklite:"kucing lucu",x:"wallpaper",threads:"aesthetic"};
 
 async function probeImage(rawUrl){
@@ -49,6 +49,8 @@ const rows=dedicated.map(platform=>({
   providerDiagnostics:null,
   embedAvailable:false,
   mediaProbe:null,
+  backendPreflight:null,
+  youtubeBackendFallback:null,
   imageSearchStatus:"not-run",
   imageResults:0,
   imagePreview:null,
@@ -79,7 +81,8 @@ for(const row of rows){
     row.providerDiagnostics=data.providerDiagnostics||null;
     if(spotify&&search.status===404)row.detail="The current production Worker does not expose /api/music/search yet; the branch adds this route, but it is not deployed.";
     else if(!search.ok||data.ok===false)row.detail=String(data.error||"Title search failed").slice(0,180);
-    const candidate=row.platform==="youtube"&&sampleLinks.youtube?{url:sampleLinks.youtube,platform:"youtube"}:searchItems.find(item=>item?.url&&(item.platform||spotify))||(sampleLinks[row.platform]?{url:sampleLinks[row.platform],platform:row.platform}:null);
+    row.searchSamples=searchItems.slice(0,5).map(item=>({title:String(item?.title||"").slice(0,120),url:item?.url||null,platform:item?.platform||row.platform,verified:item?.verified===true,searchOnly:item?.searchOnly===true}));
+    const candidate=searchItems.find(item=>item?.url&&(item.platform||spotify))||(sampleLinks[row.platform]?{url:sampleLinks[row.platform],platform:row.platform}:null);
     if(candidate){
       row.sourceUrl=candidate.url;
       try{
@@ -97,7 +100,26 @@ for(const row of rows){
             signal:AbortSignal.timeout(22000)
           });
         }
-        const info=await response.json().catch(()=>({}));
+        let info=await response.json().catch(()=>({}));
+        // Match the browser flow: try YouTube hybrid first, then the self-hosted
+        // yt-dlp path if public stream providers return no usable formats.
+        if(row.platform==="youtube"&&(!response.ok||!Array.isArray(info.formats)||!info.formats.length)){
+          try{
+            const fallback=await fetch(base+"/api/info",{
+              method:"POST",
+              headers:{"content-type":"application/json","accept":"application/json"},
+              body:JSON.stringify({url:candidate.url}),
+              cache:"no-store",signal:AbortSignal.timeout(65000)
+            });
+            const fallbackInfo=await fallback.json().catch(()=>({}));
+            row.youtubeBackendFallback={http:fallback.status,provider:fallbackInfo.providerName||null,
+              ready:fallback.ok&&fallbackInfo.providerName==="Self-hosted yt-dlp"&&fallbackInfo.providerReady===true,
+              formats:Array.isArray(fallbackInfo.formats)?fallbackInfo.formats.length:0,
+              audioAvailable:fallbackInfo.audioAvailable===true,
+              error:String(fallbackInfo.error||fallbackInfo.providerMessage||"").slice(0,180)};
+            if(row.youtubeBackendFallback.ready){response=fallback;info=fallbackInfo;}
+          }catch(error){row.youtubeBackendFallback={error:String(error?.message||error).slice(0,180)}}
+        }
         row.embedAvailable=Boolean(info.embedUrl);
         row.extractStatus=row.platform==="spotify"&&row.embedAvailable?"official-embed-only":
           response.ok&&info.ok!==false&&Array.isArray(info.formats)&&info.formats.length>0?"ok":
@@ -107,18 +129,57 @@ for(const row of rows){
         row.extractor=info.extractor||info.providerName||null;
         const probeCandidate=(info.formats||[]).find(item=>{
           if(!item?.downloadUrl||item.mode!==row.searchMode)return false;
-          try{const candidateUrl=new URL(item.downloadUrl,base);return candidateUrl.origin===new URL(base).origin&&candidateUrl.pathname==="/api/social-file"}catch{return false}
+          try{
+            const candidateUrl=new URL(item.downloadUrl,base);
+            return candidateUrl.origin===new URL(base).origin&&
+              ["/api/social-file","/api/download"].includes(candidateUrl.pathname);
+          }catch{return false}
         });
         if(probeCandidate){
           try{
-            const probeUrl=new URL(probeCandidate.downloadUrl,base);probeUrl.searchParams.set("probe","1");
-            const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(18000)});
+            const probeUrl=new URL(probeCandidate.downloadUrl,base);
+            const backendRoute=probeUrl.pathname==="/api/download";
+            probeUrl.searchParams.set("probe","1");
+            if(backendRoute&&row.searchMode==="audio")probeUrl.searchParams.set("bitrate","320");
+            const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(65000)});
             const probeData=await probeResponse.json().catch(()=>({}));
-            row.mediaProbe={http:probeResponse.status,valid:probeResponse.ok&&probeData.valid===true,
-              mimeType:probeData.mimeType||null,extension:probeData.extension||null,
-              bytes:probeData.bytes||probeData.contentLength||null,
-              error:String(probeData.error||"").slice(0,180)};
-          }catch(error){row.mediaProbe={error:String(error?.message||error).slice(0,180)}}
+            if(backendRoute){
+              row.backendPreflight={http:probeResponse.status,ready:probeResponse.ok&&probeData.ready===true,
+                mode:probeData.mode||row.searchMode,quality:probeData.quality||null,bitrate:probeData.bitrate||null,
+                availableHeights:probeData.availableHeights||[],audioAvailable:probeData.audioAvailable===true,
+                error:String(probeData.error||"").slice(0,180)};
+            }else{
+              row.mediaProbe={http:probeResponse.status,valid:probeResponse.ok&&probeData.valid===true,
+                mimeType:probeData.mimeType||null,extension:probeData.extension||null,
+                bytes:probeData.bytes||probeData.contentLength||null,
+                error:String(probeData.error||"").slice(0,180)};
+            }
+          }catch(error){
+            if(String(probeCandidate.downloadUrl).includes("/api/download"))
+              row.backendPreflight={error:String(error?.message||error).slice(0,180)};
+            else row.mediaProbe={error:String(error?.message||error).slice(0,180)};
+          }
+        }else if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true&&["video","audio"].includes(row.searchMode)){
+          try{
+            const heights=(Array.isArray(info.formats)?info.formats:[]).map(item=>Number(item?.height)).filter(Number.isFinite);
+            const quality=heights.includes(480)?480:heights.sort((a,b)=>a-b).at(-1)||0;
+            const mode=row.searchMode;
+            const ready=mode==="audio"?info.audioAvailable===true:quality>0;
+            if(ready){
+              const probeUrl=new URL("/api/download",base);
+              probeUrl.searchParams.set("url",candidate.url);
+              probeUrl.searchParams.set("mode",mode);
+              probeUrl.searchParams.set("probe","1");
+              if(mode==="audio")probeUrl.searchParams.set("bitrate","320");
+              else probeUrl.searchParams.set("quality",String(quality));
+              const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(65000)});
+              const probeData=await probeResponse.json().catch(()=>({}));
+              row.backendPreflight={http:probeResponse.status,ready:probeResponse.ok&&probeData.ready===true,
+                mode,quality:mode==="video"?quality:null,bitrate:mode==="audio"?320:null,
+                availableHeights:probeData.availableHeights||[],audioAvailable:probeData.audioAvailable===true,
+                error:String(probeData.error||"").slice(0,180)};
+            }
+          }catch(error){row.backendPreflight={error:String(error?.message||error).slice(0,180)}}
         }
         if(row.platform==="spotify"&&row.embedAvailable)row.detail=(row.detail?row.detail+" | ":"")+"Official Spotify embed only; direct MP3 export is not available.";
         else if(!response.ok||info.ok===false)row.detail=(row.detail?row.detail+" | ":"")+String(info.error||"Link extraction did not return media").slice(0,180);
@@ -235,6 +296,20 @@ for(const [kind,query] of [["video","Tabola Bale"],["audio","lofi hip hop"],["im
   console.log("[GLOBAL-SEARCH] "+JSON.stringify({kind,...live.globalSearches[kind]}));
 }
 
+try{
+  const response=await fetch(base+"/api/social/search",{
+    method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({platform:"youtube",query:"Tabola Bale",mediaType:"audio"}),
+    cache:"no-store",signal:AbortSignal.timeout(22000)
+  });
+  const data=await response.json().catch(()=>({}));
+  const items=Array.isArray(data.results)?data.results:[];
+  live.youtubeAudioSearch={http:response.status,ok:response.ok&&data.ok!==false,results:items.length,
+    source:data.source||null,platformCounts:items.reduce((acc,item)=>{const p=String(item?.platform||"unknown");acc[p]=(acc[p]||0)+1;return acc;},{}),
+    error:String(data.error||"").slice(0,180)};
+}catch(error){live.youtubeAudioSearch={error:String(error?.message||error).slice(0,180)}}
+console.log("[YOUTUBE-AUDIO-SEARCH] "+JSON.stringify(live.youtubeAudioSearch));
+
 live.imageLink=null;
 if(sampleLinks.instagram){
   try{
@@ -313,6 +388,64 @@ for(const platform of ["youtube","spotify"]){
   console.log("[PLAYLIST-SEARCH] "+JSON.stringify({platform,...live.playlists[platform]}));
 }
 
+async function verifyBackendTransfer(sourceUrl,mode,quality=480,bitrate=320){
+  const url=new URL("/api/download",base);
+  url.searchParams.set("url",sourceUrl);
+  url.searchParams.set("mode",mode);
+  if(mode==="audio")url.searchParams.set("bitrate",String(bitrate));
+  else url.searchParams.set("quality",String(quality));
+  const response=await fetch(url.href,{
+    headers:{range:"bytes=0-65535",accept:mode==="video"?"video/mp4":"audio/mpeg"},
+    cache:"no-store",signal:AbortSignal.timeout(240000)
+  });
+  const mime=String(response.headers.get("content-type")||"").split(";")[0].toLowerCase();
+  const reader=response.body?.getReader();
+  let bytes=new Uint8Array();
+  if(reader){
+    try{const chunk=await reader.read();bytes=chunk.value||bytes;}
+    finally{await reader.cancel().catch(()=>{});}
+  }
+  const mp4=bytes.length>=8&&bytes[4]===0x66&&bytes[5]===0x74&&bytes[6]===0x79&&bytes[7]===0x70;
+  const mp3=(bytes[0]===0x49&&bytes[1]===0x44&&bytes[2]===0x33)||(bytes[0]===0xff&&(bytes[1]&0xe0)===0xe0);
+  const signatureValid=mode==="video"?mp4:mp3;
+  return {http:response.status,mime,bytes:bytes.byteLength,signatureValid,
+    valid:(response.status===200||response.status===206)&&mime===(mode==="video"?"video/mp4":"audio/mpeg")&&signatureValid};
+}
+
+const youtubeAudioSource=rows.find(row=>row.platform==="youtube"&&row.sourceUrl)?.sourceUrl||sampleLinks.youtube;
+const youtubeVideoSource=rows.find(row=>row.platform==="youtube"&&row.searchMode==="video"&&row.sourceUrl)?.sourceUrl||youtubeAudioSource;
+if(youtubeAudioSource){
+  try{
+    const audioProbeUrl=new URL("/api/download",base);
+    audioProbeUrl.searchParams.set("url",youtubeAudioSource);
+    audioProbeUrl.searchParams.set("mode","audio");
+    audioProbeUrl.searchParams.set("bitrate","320");
+    audioProbeUrl.searchParams.set("probe","1");
+    const response=await fetch(audioProbeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(65000)});
+    const data=await response.json().catch(()=>({}));
+    live.backendAudioPreflight={http:response.status,ready:response.ok&&data.ready===true,
+      bitrate:Number(data.bitrate)||320,audioAvailable:data.audioAvailable===true,
+      error:String(data.error||"").slice(0,180)};
+  }catch(error){live.backendAudioPreflight={error:String(error?.message||error).slice(0,180)}}
+  console.log("[BACKEND-AUDIO-PREFLIGHT] "+JSON.stringify(live.backendAudioPreflight));
+}
+
+live.backendCoreVideoTransfers={};
+for(const platform of ["youtube","tiktok","instagram","facebook"]){
+  const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
+  if(!row?.backendPreflight?.ready||!row.sourceUrl)continue;
+  try{
+    live.backendCoreVideoTransfers[platform]=await verifyBackendTransfer(row.sourceUrl,"video",
+      Number(row.backendPreflight.quality)||480,320);
+  }catch(error){live.backendCoreVideoTransfers[platform]={error:String(error?.message||error).slice(0,180)}}
+  console.log("[BACKEND-CORE-MP4-TRANSFER] "+JSON.stringify({platform,...live.backendCoreVideoTransfers[platform]}));
+}
+if(youtubeAudioSource&&live.backendAudioPreflight?.ready===true){
+  try{live.backendYoutubeAudioTransfer=await verifyBackendTransfer(youtubeAudioSource,"audio",480,320);}
+  catch(error){live.backendYoutubeAudioTransfer={error:String(error?.message||error).slice(0,180)}}
+  console.log("[BACKEND-YOUTUBE-MP3-TRANSFER] "+JSON.stringify(live.backendYoutubeAudioTransfer));
+}
+
 const summary={
   generatedAt:new Date().toISOString(),
   catalogPlatformCount:PLATFORM_CATALOG.length,
@@ -323,7 +456,7 @@ const summary={
   videoSearchOk:rows.filter(row=>row.searchMode==="video"&&row.searchStatus==="ok").length,
   videoSearchWithResults:rows.filter(row=>row.searchMode==="video"&&row.searchResults>0).length,
   audioSearchOk:rows.filter(row=>row.searchMode==="audio"&&row.searchStatus==="ok").length,
-  audioSearchWithResults:rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length,
+  audioSearchWithResults:rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length+(Number(live.youtubeAudioSearch?.results)>0?1:0),
   mediaExtractionOk:rows.filter(row=>row.extractStatus==="ok").length,
   videoExtractionOk:rows.filter(row=>row.searchMode==="video"&&row.extractStatus==="ok").length,
   audioExtractionOk:rows.filter(row=>row.searchMode==="audio"&&row.extractStatus==="ok").length,
@@ -333,11 +466,40 @@ const summary={
   imageSearchOk:rows.filter(row=>row.imageSearchStatus==="ok").length,
   imageSearchWithResults:rows.filter(row=>row.imageResults>0).length,
   imageDownloadReady:rows.filter(row=>row.imageDownloadReady).length,
+  backendFormatReady:rows.filter(row=>row.backendPreflight?.ready===true).length,
+  backendVideoFormatsReady:rows.filter(row=>row.searchMode==="video"&&row.backendPreflight?.ready===true).length,
+  backendAudioFormatsReady:rows.filter(row=>row.searchMode==="audio"&&row.backendPreflight?.ready===true).length,
+  backendAudioPreflightReady:live.backendAudioPreflight?.ready===true,
+  backendCoreVideoTransferReady:Object.values(live.backendCoreVideoTransfers||{}).filter(item=>item?.valid===true).length,
+  backendYoutubeAudioTransferReady:live.backendYoutubeAudioTransfer?.valid===true,
   imageLink:live.imageLink,
   spotifyEmbedAvailable:rows.some(row=>row.platform==="spotify"&&row.embedAvailable),
   live,
   rows
 };
+const requiredCoreVideoPlatforms=["youtube","tiktok","instagram","facebook"];
+const coreVideoFailures=requiredCoreVideoPlatforms.filter(platform=>{
+  const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
+  const backendVerified=live.backendCoreVideoTransfers?.[platform]?.valid===true;
+  return !row||!(row.mediaProbe?.valid===true||backendVerified);
+});
+const coreSearchFailures=requiredCoreVideoPlatforms.filter(platform=>{
+  const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
+  return !row||Number(row.searchResults||0)<1;
+});
+const audioSearchWithResults=rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length+(Number(live.youtubeAudioSearch?.results)>0?1:0);
+const audioOutputReady=summary.verifiedAudioFiles>0||summary.backendYoutubeAudioTransferReady;
+const releaseBlockers=[];
+if(coreVideoFailures.length)releaseBlockers.push("Core MP4 extraction/format readiness missing: "+coreVideoFailures.join(", "));
+if(coreSearchFailures.length)releaseBlockers.push("Core platform title search returned no results: "+coreSearchFailures.join(", "));
+if(audioSearchWithResults===0||!audioOutputReady)releaseBlockers.push("Cari Judul audio and MP3 320 kbps are not both verified.");
+if(!live.playlists.youtube?.ok)releaseBlockers.push("YouTube playlist search/resolve returned no usable playlist.");
+if(!summary.live.globalSearches.video?.results)releaseBlockers.push("Global video title search returned no results.");
+if(summary.imageDownloadReady===0)releaseBlockers.push("No real image preview/download passed signature verification.");
+summary.releaseGate={passed:releaseBlockers.length===0,coreVideoFailures,coreSearchFailures,audioSearchWithResults,audioOutputReady,
+  backendCoreVideoTransferReady:summary.backendCoreVideoTransferReady,
+  backendYoutubeAudioTransferReady:summary.backendYoutubeAudioTransferReady,
+  youtubePlaylistReady:live.playlists.youtube?.ok===true,blockers:releaseBlockers};
 writeFileSync("platform-matrix.json",JSON.stringify(summary,null,2)+"\n");
 console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   catalogPlatformCount:summary.catalogPlatformCount,
@@ -358,9 +520,21 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   imageSearchOk:summary.imageSearchOk,
   imageSearchWithResults:summary.imageSearchWithResults,
   imageDownloadReady:summary.imageDownloadReady,
+  backendFormatReady:summary.backendFormatReady,
+  backendVideoFormatsReady:summary.backendVideoFormatsReady,
+  backendAudioFormatsReady:summary.backendAudioFormatsReady,
+  backendAudioPreflightReady:summary.backendAudioPreflightReady,
+  backendCoreVideoTransferReady:summary.backendCoreVideoTransferReady,
+  backendYoutubeAudioTransferReady:summary.backendYoutubeAudioTransferReady,
   imageLink:summary.imageLink,
   spotifyEmbedAvailable:summary.spotifyEmbedAvailable,
   platformStatus:summary.live.platformStatus,
   globalSearches:summary.live.globalSearches,
-  playlists:summary.live.playlists
+  youtubeAudioSearch:summary.live.youtubeAudioSearch,
+  playlists:summary.live.playlists,
+  releaseGate:summary.releaseGate
 }));
+if(!summary.releaseGate.passed){
+  console.error("[PLATFORM-MATRIX-RELEASE-BLOCKED] "+JSON.stringify(summary.releaseGate));
+  process.exitCode=1;
+}

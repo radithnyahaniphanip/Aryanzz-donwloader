@@ -16,6 +16,7 @@ assert.ok(auth.includes("REGISTRATION_DISABLED")&&auth.includes("registrationRea
 assert.ok(auth.includes("auth_user_bans")&&auth.includes("ID kamu telah di-banned"),"Moderation must block the guest ID and show the banned state");
 assert.ok(auth.includes("Akunmu telah dipulihkan. Silakan buka kembali website ARYANZZ."),"Restoration must tell the visitor public access has returned");
 assert.ok(gate.includes("const ownerMode = false;")&&gate.includes("function openAccount")&&gate.includes("function closeAccount"),"Public account dialog must be optional and the retired admin-only route must stay disabled");
+assert.ok(!gate.includes('openAccount("register");'),"Guest downloads must remain available without forced registration on first visit.");
 assert.ok(gate.includes("window.aryanzzAuthReady")&&gate.includes("localLogin"),"Account restoration must finish before guest identity bootstrap and local fallback must remain device-scoped");
 assert.ok(guest.includes("/api/auth/guest/bootstrap")&&guest.includes("aryanzz.public.guest.id.v1"),"Public client must bootstrap a server ID and use a local fallback only when the server is unavailable");
 assert.ok(guest.includes('localStorage.setItem(LOCAL_ID_KEY, String(user.id))'),"The server-issued ID must remain available as a stable local fallback during temporary outages");

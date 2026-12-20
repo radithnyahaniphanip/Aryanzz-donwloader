@@ -1,0 +1,248 @@
+/* ARYANZZ premium motion layer — visual-only, scoped to the downloader home. */
+:root{
+  --ary-motion-blue:rgba(87,146,255,.34);
+  --ary-motion-cyan:rgba(75,216,232,.25);
+  --ary-motion-violet:rgba(155,123,255,.22);
+}
+#home{
+  position:relative;
+  isolation:isolate;
+}
+#home::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  pointer-events:none;
+  inset:-18px -18px auto;
+  height:560px;
+  opacity:.78;
+  background:
+    radial-gradient(420px 260px at 82% 18%,var(--ary-motion-cyan),transparent 72%),
+    radial-gradient(380px 280px at 14% 42%,var(--ary-motion-violet),transparent 72%),
+    radial-gradient(360px 220px at 54% 0%,var(--ary-motion-blue),transparent 76%);
+  filter:blur(18px);
+  transform:translate3d(0,0,0);
+  animation:ary-home-ambient 20s ease-in-out infinite alternate;
+}
+#home .v89-welcome{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-color:rgba(125,174,244,.3);
+  box-shadow:0 26px 78px rgba(0,0,0,.27),0 0 44px rgba(60,139,238,.09),inset 0 1px rgba(255,255,255,.07);
+  animation:ary-home-enter .82s cubic-bezier(.2,.75,.25,1) both;
+}
+#home .v89-welcome::after{
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:-55% -70%;
+  pointer-events:none;
+  background:linear-gradient(112deg,transparent 43%,rgba(173,220,255,.055) 49%,rgba(255,255,255,.13) 51%,rgba(143,190,255,.055) 53%,transparent 59%);
+  transform:translate3d(-45%,0,0) rotate(12deg);
+  animation:ary-home-sheen 14s ease-in-out infinite;
+}
+#home .v89-welcome-copy{
+  animation:ary-home-copy .72s .1s cubic-bezier(.2,.75,.25,1) both;
+}
+#home .v89-welcome-mark{
+  transform-origin:50% 50%;
+  animation:ary-home-float 7s ease-in-out infinite;
+  box-shadow:0 0 0 12px rgba(87,146,255,.045),0 18px 48px rgba(0,0,0,.25),0 0 38px rgba(75,216,232,.12);
+}
+#home .v89-welcome-mark::before{
+  animation:ary-home-orbit 19s linear infinite;
+}
+#home .v674-download{
+  position:relative;
+  isolation:isolate;
+  border-color:rgba(115,166,238,.31);
+  box-shadow:0 26px 74px rgba(0,0,0,.28),0 0 42px rgba(56,130,226,.075),inset 0 1px rgba(255,255,255,.065);
+  animation:ary-home-enter .9s .1s cubic-bezier(.2,.75,.25,1) both;
+}
+#home .v674-download-heading .v674-download-mark{
+  box-shadow:0 0 26px rgba(74,174,239,.16);
+}
+#home .v674-mode-switch button{
+  transition:transform .22s cubic-bezier(.2,.75,.25,1),border-color .22s,background .22s,box-shadow .22s,color .22s;
+}
+#home .v674-mode-switch button.active,
+#home .v674-mode-switch button[aria-selected="true"]{
+  box-shadow:0 8px 24px rgba(55,132,235,.16),inset 0 1px rgba(255,255,255,.08);
+}
+#home #platformPicker .v736-platform{
+  transform:translateZ(0);
+  transition:transform .22s cubic-bezier(.2,.75,.25,1),border-color .22s,box-shadow .22s,background .22s;
+}
+#home .field{
+  transition:border-color .2s,box-shadow .2s,background .2s;
+}
+#home .field:focus{
+  border-color:rgba(99,166,255,.85);
+  box-shadow:0 0 0 4px rgba(74,139,255,.14),0 0 28px rgba(62,153,255,.1);
+}
+#home .primary,
+#home button.primary{
+  background-size:180% 100%;
+  box-shadow:0 10px 28px rgba(40,126,228,.23),inset 0 1px rgba(255,255,255,.15);
+  transition:transform .2s cubic-bezier(.2,.75,.25,1),box-shadow .2s,filter .2s,background-position .7s;
+}
+#home .shortcut,
+#home .ary-seo-guide-card,
+#home .feature-card,
+#home .tool{
+  transition:transform .22s cubic-bezier(.2,.75,.25,1),border-color .22s,box-shadow .22s,background .22s;
+}
+@media(hover:hover) and (pointer:fine){
+  #home .v674-mode-switch button:hover{transform:translateY(-2px)}
+  #home #platformPicker .v736-platform:hover{
+    transform:translateY(-4px) scale(1.015);
+    border-color:rgba(105,174,255,.72);
+    box-shadow:0 14px 30px rgba(30,95,173,.18),0 0 22px rgba(73,199,225,.08);
+  }
+  #home .primary:hover,
+  #home button.primary:hover{
+    transform:translateY(-2px);
+    filter:saturate(1.12) brightness(1.06);
+    background-position:100% 50%;
+    box-shadow:0 15px 34px rgba(40,126,228,.31),0 0 24px rgba(69,203,224,.12),inset 0 1px rgba(255,255,255,.2);
+  }
+  #home .shortcut:hover,
+  #home .ary-seo-guide-card:hover,
+  #home .feature-card:hover,
+  #home .tool:hover{
+    transform:translateY(-3px);
+    box-shadow:0 16px 34px rgba(0,0,0,.2),0 0 22px rgba(69,148,235,.08);
+  }
+}
+#home button:focus-visible,
+#home a:focus-visible,
+#home input:focus-visible{
+  outline:2px solid rgba(111,190,255,.92);
+  outline-offset:3px;
+}
+@keyframes ary-home-enter{
+  from{opacity:0;transform:translate3d(0,18px,0) scale(.992);filter:blur(3px)}
+  to{opacity:1;transform:translate3d(0,0,0) scale(1);filter:blur(0)}
+}
+@keyframes ary-home-copy{
+  from{opacity:0;transform:translate3d(0,12px,0)}
+  to{opacity:1;transform:translate3d(0,0,0)}
+}
+@keyframes ary-home-ambient{
+  from{opacity:.62;transform:translate3d(-8px,0,0) scale(.98)}
+  to{opacity:.95;transform:translate3d(10px,13px,0) scale(1.045)}
+}
+@keyframes ary-home-sheen{
+  0%,58%{transform:translate3d(-48%,0,0) rotate(12deg);opacity:0}
+  68%{opacity:1}
+  86%,100%{transform:translate3d(48%,0,0) rotate(12deg);opacity:0}
+}
+@keyframes ary-home-float{
+  0%,100%{transform:translate3d(0,0,0) rotate(0)}
+  50%{transform:translate3d(0,-6px,0) rotate(1.5deg)}
+}
+@keyframes ary-home-orbit{
+  from{transform:rotate(25deg)}
+  to{transform:rotate(385deg)}
+}
+@media(max-width:640px){
+  #home::before{height:420px;filter:blur(24px);opacity:.62}
+  #home .v89-welcome::after{animation-duration:18s}
+  #home .v89-welcome-mark{animation-duration:9s}
+}
+@media(prefers-reduced-motion:reduce){
+  #home::before,
+  #home .v89-welcome,
+  #home .v89-welcome::after,
+  #home .v89-welcome-copy,
+  #home .v89-welcome-mark,
+  #home .v89-welcome-mark::before,
+  #home .v674-download{
+    animation:none!important;
+    filter:none!important;
+    transform:none!important;
+  }
+  #home .v674-mode-switch button,
+  #home #platformPicker .v736-platform,
+  #home .field,
+  #home .primary,
+  #home button.primary,
+  #home .shortcut,
+  #home .ary-seo-guide-card,
+  #home .feature-card,
+  #home .tool{
+    transition:none!important;
+  }
+}
+body[data-motion="off"] #home::before,
+body[data-motion="off"] #home .v89-welcome,
+body[data-motion="off"] #home .v89-welcome::after,
+body[data-motion="off"] #home .v89-welcome-copy,
+body[data-motion="off"] #home .v89-welcome-mark,
+body[data-motion="off"] #home .v89-welcome-mark::before,
+body[data-motion="off"] #home .v674-download{
+  animation:none!important;
+}
+
+
+/* Override the legacy high-specificity home reset without changing its layout. */
+body #home>.v89-welcome{
+  animation:ary-home-enter .82s cubic-bezier(.2,.75,.25,1) both!important;
+}
+body #home>.v89-welcome::after{
+  display:block!important;
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:-55% -70%;
+  pointer-events:none;
+  background:linear-gradient(112deg,transparent 43%,rgba(173,220,255,.055) 49%,rgba(255,255,255,.13) 51%,rgba(143,190,255,.055) 53%,transparent 59%);
+  transform:translate3d(-45%,0,0) rotate(12deg);
+  animation:ary-home-sheen 14s ease-in-out infinite!important;
+}
+body #home>.v89-welcome .v89-welcome-copy{
+  animation:ary-home-copy .72s .1s cubic-bezier(.2,.75,.25,1) both!important;
+}
+body #home>.v89-welcome .v89-welcome-mark{
+  animation:ary-home-float 7s ease-in-out infinite!important;
+}
+body #home>.v89-welcome .v89-welcome-mark img{
+  transform-origin:50% 50%;
+  animation:ary-home-float 7s ease-in-out infinite!important;
+}
+body #home>.v89-welcome .v89-welcome-mark::before{
+  animation:ary-home-orbit 19s linear infinite!important;
+}
+body #home .v674-download{
+  animation:ary-home-enter .9s .1s cubic-bezier(.2,.75,.25,1) both!important;
+}
+@media(max-width:640px){
+  body #home>.v89-welcome::after{animation-duration:18s!important}
+  body #home>.v89-welcome .v89-welcome-mark{animation-duration:9s!important}
+}
+@media(prefers-reduced-motion:reduce){
+  body #home>.v89-welcome::after{display:none!important}
+  body #home>.v89-welcome,
+  body #home>.v89-welcome::after,
+  body #home>.v89-welcome .v89-welcome-copy,
+  body #home>.v89-welcome .v89-welcome-mark,
+  body #home>.v89-welcome .v89-welcome-mark img,
+  body #home>.v89-welcome .v89-welcome-mark::before,
+  body #home .v674-download{
+    animation:none!important;
+    filter:none!important;
+    transform:none!important;
+  }
+}
+body[data-motion="off"] #home>.v89-welcome::after{display:none!important}
+body[data-motion="off"] #home>.v89-welcome,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-copy,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark img,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark::before,
+body[data-motion="off"] #home .v674-download{
+  animation:none!important;
+  filter:none!important;
+  transform:none!important;
+}

@@ -101,7 +101,7 @@ try{
    const result=page.locator("#downloadResult");
    const start=result.getByRole("button",{name:"⬇ Unduh MP4",exact:true});
    if(name==="preview"){
-    await result.getByText("Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.",{exact:true}).waitFor();
+    await result.locator(".ary-player-note").filter({hasText:/pratinjau/i}).waitFor();
     assert.equal(await result.locator("iframe").count(),1);
     assert.equal(await result.getByRole("link",{name:/Buka video di TikTok/}).count(),1);
     assert.equal(await start.count(),0);assert.equal(downloads.length,0);assert.equal(scenario.probes,0);
@@ -139,7 +139,7 @@ try{
      assert.equal(await status.evaluate(el=>{const range=new Range();range.selectNodeContents(el);return range.getClientRects().length}),1,`Unbroken Chrome handoff at ${width}px`);
      assert.ok(await filename.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Filename stays inside result at ${width}px`);
     }
-    assert.match(await result.locator(".download-progress-meta").textContent(),/Cek daftar Unduhan Chrome/);
+    assert.match(await result.locator(".download-progress-meta").textContent(),/Cek (?:daftar )?Unduhan Chrome/);
     assert.equal(await result.locator(".v851-complete-panel").count(),0);
     console.log("PASS native Chrome handoff, fixture SHA, long filename at 320/360/393px");continue;
    }

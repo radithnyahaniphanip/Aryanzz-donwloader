@@ -10,12 +10,13 @@ assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.exa
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
 assert.deepEqual([...MP3_RATES].sort((a,b)=>a-b),[128,192,256,320],"MP3 bridge must accept all four advertised bitrates, including 320 kbps.");
 assert.equal(scraprBridgeConfigured({}),false);
-assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
-const missingTokenStatus=await scraprBridgeStatus({SCRAPR_BRIDGE_URL:"https://scrapr.example"});
+assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),false,"Legacy Railway bridge must be disabled by default.");
+assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ENABLED:"true"}),true,"Bridge access requires an explicit opt-in flag.");
+const missingTokenStatus=await scraprBridgeStatus({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ENABLED:"true"});
 assert.equal(missingTokenStatus.configured,true);
 assert.equal(missingTokenStatus.tokenConfigured,false);
 assert.equal(missingTokenStatus.online,false);
-assert.equal((await scraprBridgeCatalog({SCRAPR_BRIDGE_URL:"https://scrapr.example"},{refresh:true})).ok,false);
+assert.equal((await scraprBridgeCatalog({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ENABLED:"true"},{refresh:true})).ok,false);
 
 const methodRows=[
  {method:"tiktok.snaptik",group:"tiktok",inputType:"url",enabled:true},
@@ -71,7 +72,7 @@ globalThis.fetch=async(input,init={})=>{
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
- const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
+ const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890",SCRAPR_BRIDGE_ENABLED:"true"};
  assert.equal((await scraprBridgeStatus(env)).online,true);
  assert.equal((await scraprBridgeCatalog(env,{refresh:true})).ok,true);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://www.tiktok.com/@demo/video/1234567890123456789")).ok,true);
@@ -81,6 +82,14 @@ try{
  assert.equal(denied.ok,false);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","http://localhost/private")).ok,false);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://192.168.1.10/private")).ok,false);
+
+ const disabledCallsBefore=calls.length;
+ const disabledStatus=await worker.fetch(new Request("https://aryanzz.example/api/scrapr/status"),{
+  SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"
+ });
+ assert.equal(disabledStatus.status,200);
+ assert.equal((await disabledStatus.json()).configured,false,"The legacy bridge must stay off unless explicitly enabled.");
+ assert.equal(calls.length,disabledCallsBefore,"Default V2 requests must not contact the Railway bridge.");
 
  const request=new Request("https://aryanzz.example/api/scrapr/status");
  const statusResponse=await worker.fetch(request,env);

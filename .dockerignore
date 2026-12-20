@@ -1,0 +1,23 @@
+# Docker build context: keep runtime source and public assets only.
+node_modules
+.git
+.github
+.wrangler
+.env
+.env.*
+.dev.vars*
+*.log
+*.zip
+*.mp4
+*.mp3
+coverage
+tests
+docs
+.vscode
+.idea
+.DS_Store
+__pycache__
+*.pyc
+.cache
+tmp
+temp

@@ -62,10 +62,12 @@ const progressive=script.slice(script.indexOf("  async function downloadYoutubeP
 assert.ok(progressive.includes('mode==="video"&&String(selected.ext||"").toLowerCase()==="mp4"&&probeResult?.signatureValid'),"Native Chrome handoff must only follow positive MP4 signature preflight");
 assert.ok(progressive.includes("handoffDownloadToChrome(progressText.parentElement,transferTarget,filename"),"Send ready MP4 to Chrome instead of buffering in JS");
 assert.ok(script.includes('option.disabled=!ready;'),"Disable adaptive-only quality options");
-assert.ok(script.includes("downloadYoutubeMp4Server")&&script.includes("requestYoutubeMp4Qualities")&&
-  script.includes("/api/scrapr/youtube/mp4/jobs")&&!script.includes("scrapr-node-production.up.railway.app")&&
-  !script.includes("addRailwayYoutubeMp4Panel")&&!script.includes("Railway"),
- "YouTube MP4 uses a same-origin validated server job only when the browser has no usable source stream");
+assert.ok(script.includes("function downloadSelfHostedFile")&&
+  script.includes('new URL("/api/download",location.origin)')&&
+  script.includes('endpoint.searchParams.set("probe","1")')&&
+  script.includes("handoffDownloadToChrome(container,fileUrl,filename")&&
+  !script.includes("/api/youtube/server/")&&!script.includes("Railway"),
+ "YouTube MP4 uses a preflighted same-origin self-hosted stream and hands the file directly to Chrome");
 assert.ok(script.includes("youtubeAdaptiveMp4Safe")&&script.includes("MP4 belum tersedia dari sumber ini"),
  "Adaptive qualities are shown only when device memory and source sizes permit a safe local merge");
 assert.ok(script.includes("Pilih kualitas MP4 lain yang tersedia"),

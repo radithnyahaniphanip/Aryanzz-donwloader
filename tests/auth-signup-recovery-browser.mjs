@@ -60,6 +60,9 @@ try {
   const pass = "BrowserQA!2026Safe";
   const noticed = text=>page.locator("#aryAuthMessage").filter({hasText:text}).waitFor();
   const auth = role => page.waitForFunction(role => window.aryanzzAuthUser?.role===role,role);
+  // The public downloader is guest-first; signup is opened explicitly from the account control.
+  await page.locator("#aryAccountOpen").tap();
+  await page.locator('#aryAuthTabs [data-auth-mode="register"]').tap();
   await page.waitForFunction(() => /^ARY-[A-Z0-9]{10}$/.test(document.querySelector("#aryRegAssignedId")?.value));
   const id = await page.locator("#aryRegAssignedId").inputValue();
   for(const [node,value] of [["aryRegName","Isolated Browser QA"],["aryRegPassword",pass],["aryRegPasswordConfirm",pass]])

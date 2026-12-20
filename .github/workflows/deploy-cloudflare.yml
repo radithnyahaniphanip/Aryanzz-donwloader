@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   checks: read
+  issues: read
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('aryanzz-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'aryanzz-cloudflare-production' || format('aryanzz-{0}-{1}', github.ref_name, github.event_name)) }}
@@ -19,7 +20,7 @@ jobs:
   test:
     name: Validate V2 Full Release
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -219,28 +220,112 @@ jobs:
           npm install --prefix /tmp/aryanzz-photo-qa --no-save playwright@1.62.1
           /tmp/aryanzz-photo-qa/node_modules/.bin/playwright install chromium
           ARYANZZ_PHOTO_PLAYWRIGHT=/tmp/aryanzz-photo-qa/node_modules/playwright/index.mjs node tests/link-media-auto-detection.mjs
-      - name: Run auth, payment, and release regression tests
+      - name: Run Turnstile login regression
         if: always()
-        run: |
-          node tests/auth-login-turnstile-smoke.mjs
-          node tests/kaskuy-qris-fallback-smoke.mjs
-          npm run test:release
+        run: node tests/auth-login-turnstile-smoke.mjs
+
+      - name: Run Kaskuy QRIS fallback regression
+        if: always()
+        run: node tests/kaskuy-qris-fallback-smoke.mjs
+
+      - name: Run V2 backend documentation contract
+        if: always()
+        run: node tests/media-backend-documentation-smoke.mjs
+
+      - name: Run self-hosted YouTube Worker stream regression
+        if: always()
+        run: node tests/self-hosted-youtube-stream-smoke.mjs
+
+      - name: Run full release regression suite
+        if: always()
+        run: npm run test:release
       - name: Run full regression suite
         if: always()
         run: npm test
 
 
-      - name: Live production platform, search-engine, image and playlist matrix
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
-        continue-on-error: true
+      - name: Resolve deployed Cloudflare preview for V2 repair
+        id: preview
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          const repo=process.env.GITHUB_REPOSITORY;
+          const number=process.env.PR_NUMBER;
+          const sha=process.env.PR_HEAD_SHA||"";
+          const token=process.env.GITHUB_TOKEN;
+          const endpoint="https://api.github.com/repos/"+repo+"/issues/"+number+"/comments?per_page=100";
+          for(let attempt=0;attempt<30;attempt++){
+            const response=await fetch(endpoint,{headers:{
+              authorization:"Bearer "+token,accept:"application/vnd.github+json",
+              "x-github-api-version":"2022-11-28"
+            },cache:"no-store",signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw new Error("Cannot read PR preview status: HTTP "+response.status);
+            const comments=await response.json();
+            const comment=comments.find(item=>String(item.body||"").includes("Cloudflare builds and deploys previews")&&
+              String(item.body||"").includes(sha.slice(0,7)));
+            let deploymentUrl="";
+            const encoded=String(comment?.body||"").match(/cloudflare-bot-data\]: #([A-Za-z0-9+/=]+)/i)?.[1];
+            if(encoded){
+              try{
+                const metadata=JSON.parse(Buffer.from(encoded,"base64").toString("utf8"));
+                const row=metadata.rows?.find(item=>item.commit_hash===sha);
+                if(row?.status==="Deployed"&&Array.isArray(row.deployment_urls))
+                  deploymentUrl=row.deployment_urls.find(value=>/^https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev$/i.test(value))||"";
+              }catch{}
+            }
+            if(!deploymentUrl){
+              deploymentUrl=String(comment?.body||"").match(/<a href="(https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev)">Preview<\/a>/i)?.[1]||"";
+            }
+            if(deploymentUrl){
+              const url=new URL(deploymentUrl);
+              if(url.protocol!=="https:"||!/^[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev$/i.test(url.hostname))throw new Error("Cloudflare preview host failed validation.");
+              console.log("Cloudflare preview ready for commit "+sha.slice(0,7)+": "+url.origin);
+              const {appendFile}=await import("node:fs/promises");
+              await appendFile(process.env.GITHUB_OUTPUT,"url="+url.origin+"\n");
+              process.exit(0);
+            }
+            await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          console.log("Cloudflare preview for this exact PR commit was not deployed within five minutes; live provider matrix will be skipped.");
+          NODE
+      - name: Browser QA premium home on desktop and Android-sized Chromium
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/aryanzz-home-playwright"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          ARYANZZ_HOME_PLAYWRIGHT="$dir/node_modules/playwright/index.mjs" node tests/modern-home-browser-qa.mjs
+      - name: Live V2 repair preview platform, search-engine, image and playlist matrix
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
         run: node tests/live-platform-matrix.mjs
-      - name: Upload live platform matrix report
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
+      - name: Upload live V2 repair preview platform matrix report
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
         uses: actions/upload-artifact@v4
         with:
-          name: aryanzz-live-platform-matrix
+          name: aryanzz-v2-repair-live-platform-matrix
           path: platform-matrix.json
           if-no-files-found: ignore
+      - name: Probe public TikTok sample on V2 repair preview
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        continue-on-error: true
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
+        run: node tests/live-tiktok-user-link.mjs
+      - name: Probe the user's three TikTok short links on V2 repair preview
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
+        run: node tests/live-tiktok-user-provided-links.mjs
 
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
