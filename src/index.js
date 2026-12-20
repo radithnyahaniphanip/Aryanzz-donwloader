@@ -1389,7 +1389,13 @@ async function proxyPlatform(request,env,path){
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
   if(path==="/api/info"&&response.ok){
     const data=await response.clone().json().catch(()=>null);
-    if(data&&typeof data==="object")return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg"});
+    if(data&&typeof data==="object"){
+      const formats=Array.isArray(data.formats)?data.formats:[];
+      const serverMp4Heights=[...new Set(formats.filter(item=>item?.mode==="video"&&String(item?.ext||"").toLowerCase()==="mp4").map(item=>Number(item.height)).filter(height=>Number.isFinite(height)&&height>0))].sort((a,b)=>a-b);
+      const serverMp3Available=data.audioAvailable===true||formats.some(item=>item?.mode==="audio"&&String(item?.ext||"").toLowerCase()==="mp3");
+      return json({...data,providerName:"Self-hosted yt-dlp",providerReady:true,backend:"self-hosted-yt-dlp-ffmpeg",
+        serverMp4Heights,serverMp3Available,audioAvailable:serverMp3Available});
+    }
   }
   const headers=new Headers({"content-type":response.headers.get("content-type")||"application/json","cache-control":"no-store"});
   for(const name of ["content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
