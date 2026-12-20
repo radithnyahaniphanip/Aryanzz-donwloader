@@ -26,6 +26,8 @@ function buildRoutes(){
   const stageId=String(card.dataset.v1ltOpen||"").trim();
   addRoute({title:cardTitle(card),panel,stageId:stageId||null,card,membershipMin:card.dataset.membershipMin||""});
  });
+ const guideCard=root.querySelector("#toolGrid .ary-guide-hub-card[data-guide-open]");
+ if(guideCard)addRoute({title:cardTitle(guideCard),panel:"allTools",guideOpen:guideCard.dataset.guideOpen||"all",card:guideCard});
  const catalog=window.ARYANZZToolbox100?.catalog;
  if(Array.isArray(catalog))catalog.forEach(item=>{
   if(item?.id&&item?.title)addRoute({title:item.title,panel:"toolbox100",toolboxId:String(item.id),category:item.group||""});
@@ -86,11 +88,12 @@ function activateItem(item,{push=false,alreadyShown=false}={}){
  if(actual!==item.panel){
   const fallback=actual==="membership"?itemForPanel("membership"):null;
   if(fallback&&fallback!==item){
-   if(push)history.pushState({aryanzzToolRoute:fallback.slug},"",fallback.path);
+   history.replaceState({aryanzzToolRoute:fallback.slug},"",fallback.path);
    return activateItem(fallback,{alreadyShown:true});
   }
   return false;
  }
+ if(item.guideOpen)window.ARYANZZGuides?.open?.(item.guideOpen);
  if(item.stageId)window.ARYANZZStage1?.open?.(item.stageId);
  if(item.toolboxId){
   const selected=window.ARYANZZToolbox100?.select?.(item.toolboxId);
@@ -125,6 +128,12 @@ function routeForPanelClick(panel){
 function onClick(event){
  const origin=event.target instanceof Element?event.target:null;
  if(!origin)return;
+ const guideCard=origin.closest("#toolGrid .ary-guide-hub-card[data-guide-open]");
+ if(guideCard){
+  const item=cardRoutes.get(guideCard);
+  if(item){event.preventDefault();event.stopImmediatePropagation();activateItem(item,{push:true});}
+  return;
+ }
  const stageCard=origin.closest("#v1LightTools [data-v1lt-open]");
  if(stageCard){
   const item=stageRoutes.get(stageCard.dataset.v1ltOpen);
