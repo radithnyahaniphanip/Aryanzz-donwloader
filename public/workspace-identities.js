@@ -92,6 +92,7 @@ function apply(detail={}){
  root.dataset.view=body.dataset.view||"tool";
  body.dataset.aryToolTitle=title;
  body.dataset.aryToolIcon=icon;
+ window.ARYANZZToolsWorkspace?.syncBackbar();
  if(slug!==lastSlug){
   const panel=root.querySelector(":scope > .panel.active");
   if(panel&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
