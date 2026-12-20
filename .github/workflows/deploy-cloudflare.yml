@@ -440,7 +440,6 @@ jobs:
 
       - name: Probe live TikTok MP4 and YouTube title search on the isolated Worker Preview
         if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
-        continue-on-error: true
         timeout-minutes: 5
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -457,8 +456,7 @@ jobs:
           const branch=String(process.env.PR_HEAD_REF||"");
           const previewName=String(process.env.PREVIEW_NAME||"");
           if(!account||!token||!/^[0-9a-f]{40}$/.test(sha)||!branch||!previewName){
-            console.log("LIVE_PREVIEW_PROBE_SKIPPED missing preview credentials or commit identity");
-            process.exit(0);
+            throw new Error("Missing Cloudflare preview credentials or commit identity; live provider verification cannot be skipped.");
           }
           const headers={Authorization:"Bearer "+token,Accept:"application/json"};
           const api="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/workers/aryanzz-donwloader";
@@ -483,8 +481,7 @@ jobs:
             if(!deployment)await new Promise(resolve=>setTimeout(resolve,4000));
           }
           if(!preview||!deployment){
-            console.log("LIVE_PREVIEW_PROBE_SKIPPED",JSON.stringify({previewFound:!!preview,expectedCommit:shortSha,lastError:String(lastError?.message||"deployment not ready").slice(0,180)}));
-            process.exit(0);
+            throw new Error("Exact isolated preview deployment for this commit was not found; live provider verification cannot be skipped. "+String(lastError?.message||"deployment not ready").slice(0,180));
           }
           const env=deployment.env||{};
           const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","MEMBERSHIP_STORE","AI"];
@@ -497,10 +494,11 @@ jobs:
           console.log("PASS isolated Preview matches PR commit and contains no production account, payment, AI, or provider secrets.",JSON.stringify({commit:shortSha,deployment:deployment.id,preview:preview.name}));
           for(const [name,file] of [["TIKTOK","tests/live-tiktok-user-link.mjs"],["TITLE_SEARCH","tests/live-title-search-smoke.mjs"]]){
             const result=spawnSync(process.execPath,[file],{encoding:"utf8",timeout:240000,env:{...process.env,WORKER_URL:url.origin}});
-            const output=String(result.stdout||"")+"\\n"+String(result.stderr||"");
-            for(const line of output.split(/\\r?\\n/))if(line.trim())console.log(name+"_PREVIEW",line.slice(0,1400));
+            const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
+            for(const line of output.split(/\r?\n/))if(line.trim())console.log(name+"_PREVIEW",line.slice(0,1400));
             console.log(name+"_PREVIEW_EXIT",String(result.status));
-            if(result.error)console.log(name+"_PREVIEW_ERROR",String(result.error.message||result.error).slice(0,200));
+            if(result.error)throw new Error(name+" live preview test could not start: "+String(result.error.message||result.error).slice(0,200));
+            if(result.status!==0)throw new Error(name+" live preview verification failed with exit code "+String(result.status));
           }
           NODE
 
