@@ -6920,9 +6920,11 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
-  const assetResponse=await env.ASSETS.fetch(request);
+  const toolRoute=/^\/tools\/[a-z0-9-]+\/?$/i.test(url.pathname);
+  const assetRequest=toolRoute?new Request(new URL("/",url),request):request;
+  const assetResponse=await env.ASSETS.fetch(assetRequest);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
-  if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
+  if(request.method==="GET"&&(canonicalHtmlPaths.has(url.pathname)||toolRoute)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
     const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");
