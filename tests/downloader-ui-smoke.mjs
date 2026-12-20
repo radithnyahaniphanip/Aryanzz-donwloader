@@ -129,9 +129,11 @@ assert.ok(downloaderSource.includes('directMedia?"Unduh file asli"'),
   "Direct-file UI must still offer the original file rather than silently re-encoding");
 console.log("ARYANZZ downloader UI smoke test passed: selected-platform search, adaptive Quick Mode, Spotify embeds, checkout readiness, profile and library polish.");
 
-const earlyInspect = home.match(/<script id="aryanzzEarlyAnalyze">([\s\S]*?)<\/script>/);
-assert.ok(earlyInspect && earlyInspect.index < home.indexOf('src="/downloader.js?'),
-  "the visible inspection control gets its bootstrap before deferred downloader.js");
+const earlyInspectTag=home.match(/<script src="\\/early-activation\\.js\\?v=__ARYANZZ_VERSION__" defer><\\/script>/);
+const earlyInspect=read("../public/early-activation.js");
+assert.ok(earlyInspectTag&&earlyInspectTag.index<home.indexOf('src="/downloader.js?')
+  &&earlyInspect.includes('button.addEventListener("click",capture,{capture:true})'),
+  "the visible inspection control gets its deferred bootstrap before downloader.js without blocking HTML parsing");
 const initSource = downloader.slice(downloader.lastIndexOf("  function init()"), downloader.lastIndexOf("})();"));
 function inspectFixture() {
   const node = (textContent = "") => {
