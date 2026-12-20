@@ -48,7 +48,7 @@ function androidManifest(data){
   '</activity></application></manifest>';
 }
 async function compileDirectWebview(directory,data,html,progress){
- if(!available())throw Error("Komponen APK Android langsung belum tersedia di Railway.");
+ if(!available())throw Error("Komponen APK Android langsung belum tersedia di mesin ARYANZZ.");
  const work=path.join(directory,"direct"),res=path.join(work,"res");
  await fsp.mkdir(path.join(work,"assets"),{recursive:true});
  await fsp.writeFile(path.join(work,"AndroidManifest.xml"),androidManifest(data));
