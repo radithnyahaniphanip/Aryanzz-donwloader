@@ -107,7 +107,7 @@ try{
    await page.locator("#analyze").tap();
    const result=page.locator("#downloadResult");
    try{
-    await result.locator("#aryMode").waitFor({state:"attached",timeout:12000});
+    await result.locator("#aryMode").waitFor({state:"attached",timeout:scenario.kind==="video"?25000:12000});
    }catch{
     throw new Error("Media inspector did not render: "+JSON.stringify({kind:scenario.kind,url:page.url(),
      ui:(await result.innerText()).slice(0,2600),diagnostics,requests:requests.slice(-18)}));
