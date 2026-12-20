@@ -52,11 +52,20 @@ function init(){
   if(kind==="image"){
    const img=new Image();img.src=url;try{await img.decode()}catch(error){URL.revokeObjectURL(url);throw new Error("Gambar "+file.name+" tidak dapat dibaca.")}asset.el=img;
   }else{
-   const el=document.createElement(kind==="video"?"video":"audio");el.preload="auto";el.playsInline=true;el.src=url;el.crossOrigin="anonymous";
-   await new Promise((resolve,reject)=>{let timer=setTimeout(()=>finish(new Error("Waktu baca metadata habis untuk "+file.name)),15000);function finish(error){clearTimeout(timer);el.removeEventListener("loadedmetadata",ready);el.removeEventListener("error",failed);error?reject(error):resolve()}function ready(){finish()}function failed(){finish(new Error("File media "+file.name+" rusak atau tidak didukung browser."))}el.addEventListener("loadedmetadata",ready,{once:true});el.addEventListener("error",failed,{once:true});el.load()});
+   const el=document.createElement(kind==="video"?"video":"audio");el.preload="auto";el.playsInline=true;el.crossOrigin="anonymous";
+   await new Promise((resolve,reject)=>{let timer=setTimeout(()=>finish(new Error("Waktu baca metadata habis untuk "+file.name)),15000);function finish(error){clearTimeout(timer);el.removeEventListener("loadedmetadata",ready);el.removeEventListener("error",failed);error?reject(error):resolve()}function ready(){finish()}function failed(){finish(new Error("File media "+file.name+" rusak atau tidak didukung browser."))}el.addEventListener("loadedmetadata",ready,{once:true});el.addEventListener("error",failed,{once:true});el.src=url;el.load()});
    asset.el=el;asset.duration=Number.isFinite(el.duration)?el.duration:0;if(!asset.duration)throw new Error("Durasi media tidak dapat dibaca: "+file.name);el.addEventListener("seeked",()=>{if(!state.playing)drawFrame(state.playhead)});
   }
   state.assets.set(asset.id,asset);wireMedia(asset);return asset;
+ }
+ function releaseAssets(){
+  for(const asset of state.assets.values()){
+   if(asset.el&&asset.kind!=="image")try{asset.el.pause()}catch(error){}
+   try{asset.sourceNode?.disconnect()}catch(error){}
+   try{asset.gainNode?.disconnect()}catch(error){}
+   try{URL.revokeObjectURL(asset.url)}catch(error){}
+  }
+  state.assets.clear();
  }
  function addClip(asset,track,start){
   const duration=asset.kind==="image"?5:asset.duration;
@@ -215,7 +224,7 @@ function init(){
  function renderAll(){renderAssets();renderTimeline();renderInspector();updateHistoryButtons();$("amsPlay").disabled=!state.clips.length;$("amsExport").disabled=!state.clips.some(c=>c.track==="V1"||c.track==="V2")||state.exporting;drawFrame(state.playhead)}
  function newProject(){
   if(state.clips.length&&!window.confirm("Mulai proyek baru? Perubahan yang belum disimpan akan hilang."))return;
-  pause();for(const asset of state.assets.values())URL.revokeObjectURL(asset.url);state.assets.clear();state.clips=[];state.markers=[];state.selected=null;state.selectedAsset=null;state.projectId=null;state.playhead=0;state.history=[];state.future=[];$("amsProjectName").value="Untitled project";$("amsRatio").value="16:9";setRatio("16:9");renderAll();setStatus("Proyek baru siap","Import media untuk mulai mengedit.");
+  pause();releaseAssets();state.clips=[];state.markers=[];state.selected=null;state.selectedAsset=null;state.projectId=null;state.playhead=0;state.history=[];state.future=[];$("amsProjectName").value="Untitled project";$("amsRatio").value="16:9";setRatio("16:9");renderAll();setStatus("Proyek baru siap","Import media untuk mulai mengedit.");
  }
  function splitSelected(){
   const clip=selected();if(!clip)return;const cut=state.playhead;if(cut<=clip.start+.08||cut>=clipEnd(clip)-.08){setStatus("Posisi split tidak valid","Geser playhead ke dalam area klip.");return}
@@ -247,7 +256,7 @@ function init(){
   try{
    const db=await openDb(),project=await request(db,"projects","readonly",projectId);if(!project)throw new Error("Proyek tidak ditemukan.");
    const records=await Promise.all(project.assetIds.map(assetId=>request(db,"assets","readonly",assetId)));
-   pause();for(const asset of state.assets.values())URL.revokeObjectURL(asset.url);state.assets.clear();
+   pause();releaseAssets();
    for(const record of records){if(!record)continue;const file=new File([record.blob],record.name,{type:record.type,lastModified:record.lastModified});await makeAsset(file,record.id)}
    state.clips=project.clips.filter(c=>c.kind==="text"||state.assets.has(c.assetId));state.markers=project.markers||[];state.history=[];state.future=[];state.selectedAsset=null;state.selected=state.clips[0]?.id||null;state.playhead=0;state.projectId=project.id;state.ratio=project.ratio||"16:9";$("amsProjectName").value=project.name;$("amsRatio").value=state.ratio;setRatio(state.ratio);renderAll();$("amsProjectDialog").close?.();setStatus("Project dibuka",project.name+" · "+state.assets.size+" aset siap diedit.");
   }catch(error){setStatus("Gagal membuka proyek",error.message||"File media proyek tidak tersedia.")}
@@ -315,7 +324,7 @@ function init(){
    if(event.key.toLowerCase()==="s"&&!editing)splitSelected();
   });
   document.addEventListener("aryanzz:panel-opened",event=>{if(event.detail?.panelId!=="motionStudio")pause()});
-  window.addEventListener("pagehide",()=>{pause();for(const asset of state.assets.values())URL.revokeObjectURL(asset.url);if(state.db)state.db.close()},{once:true});
+  window.addEventListener("pagehide",()=>{pause();releaseAssets();if(state.db)state.db.close()},{once:true});
  }
  bind();setCanvasSize("720");renderAll();setStatus("Motion Studio ready","Import video, image, or audio. Start building your timeline.");
 }
