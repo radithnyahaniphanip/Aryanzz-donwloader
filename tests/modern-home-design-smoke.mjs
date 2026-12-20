@@ -7,7 +7,7 @@ const motionCss=await readFile(new URL("../public/modern-home-motion.css",import
 const downloader=await readFile(new URL("../public/downloader.js",import.meta.url),"utf8");
 const modeController=await readFile(new URL("../public/v674.js",import.meta.url),"utf8");
 
-assert.ok(html.includes('<link rel="stylesheet" href="/modern-home.css?v=1.2">'),
+assert.ok(html.includes('<link rel="stylesheet" href="/modern-home.css?v=1.3">'),
   "The new home stylesheet must be loaded from the existing public page.");
 assert.ok(html.includes('<link rel="stylesheet" href="/modern-home-motion.css?v=1.0">'),
   "The premium motion layer must be loaded from the existing public page.");
@@ -35,6 +35,9 @@ assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"),
   "The three downloader modes must be presented as equal tabs.");
 assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))!important"),
   "The platform picker must remain readable on mobile.");
+assert.ok(css.includes("padding:8px 0 calc(132px + env(safe-area-inset-bottom))!important")&&
+  css.includes(".v89-welcome-mark{display:none!important}"),
+  "Mobile home must be compact and reserve scroll room above the fixed navigation dock.");
 assert.ok(css.includes('#home .v674-download[data-mode="link"] #platformPicker.v736-platforms')&&
   css.includes("grid-template-columns:repeat(6,minmax(0,1fr))!important"),
   "The new desktop grid must override the legacy seven-column V1 selector.");
