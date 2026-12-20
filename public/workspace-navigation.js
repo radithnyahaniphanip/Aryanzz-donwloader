@@ -29,7 +29,7 @@ function registerToolRoutes(){
   let slug=slugify(title)||slugify(panelId||guideId);
   if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId||guideId)||"tool");
   if(routeBySlug.has(slug))slug+="-"+String(routeBySlug.size+1);
-  const record={slug,title,panelId:panelId||"allTools",toolId:String(card.dataset.v1ltOpen||""),guideId};
+  const record={slug,title,panelId:panelId||"allTools",toolId:String(card.dataset.v1ltOpen||""),guideId,category:String(card.dataset.category||"tools"),icon:String(card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
   card.dataset.toolRoute=slug;
   card.dataset.toolTitle=title;
   routeBySlug.set(slug,record);
@@ -87,6 +87,10 @@ function showPanel(id,options={}){
  else if(panelId!=="v1LightTools")delete document.body.dataset.aryToolId;
  if(options.guideId)document.body.dataset.aryGuideId=String(options.guideId);
  else delete document.body.dataset.aryGuideId;
+ if(options.category)document.body.dataset.aryToolCategory=String(options.category);
+ else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolCategory;
+ if(options.icon)document.body.dataset.aryToolIcon=String(options.icon);
+ else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolIcon;
  if(options.title)document.body.dataset.aryToolTitle=String(options.title);
  else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolTitle;
  if(options.slug)document.body.dataset.aryToolSlug=String(options.slug);
@@ -122,14 +126,14 @@ function showPanel(id,options={}){
   setRouteMetadata(path,actualRecord.title);
  }
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||actualRecord?.toolId||"",toolSlug:options.slug||actualRecord?.slug||"",toolTitle:options.title||actualRecord?.title||"",guideId:options.guideId||actualRecord?.guideId||""}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||actualRecord?.toolId||"",toolSlug:options.slug||actualRecord?.slug||"",toolTitle:options.title||actualRecord?.title||"",guideId:options.guideId||actualRecord?.guideId||"",category:options.category||actualRecord?.category||"tools",icon:options.icon||actualRecord?.icon||"✦"}}));
  return panelId||"home";
 }
 function activateToolRecord(record,mode="push"){
  if(!record)return showPanel("allTools");
  const path="/tools/"+record.slug;
  writePath(path,mode);
- const actual=showPanel(record.panelId,{skipUrl:true,toolId:record.toolId,title:record.title,slug:record.slug,guideId:record.guideId,record});
+ const actual=showPanel(record.panelId,{skipUrl:true,toolId:record.toolId,title:record.title,slug:record.slug,guideId:record.guideId,category:record.category,icon:record.icon,record});
  if(record.guideId){
   setRouteMetadata(path,record.title);
   return actual;
