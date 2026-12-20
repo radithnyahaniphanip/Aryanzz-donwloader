@@ -157,4 +157,5 @@ assert.ok(memberUi.includes("Mulai akses transaksi ini"),"Receipts disclose each
 assert.ok(!html.includes("Memuat katalog membership…"),"Unwanted catalog placeholder removed");
 
 assert.ok(!html.includes('data-panel="imageTools" data-membership-min="max"') && !html.includes('id="imageTools" data-membership-min="max"'), "Local Photo Studio should not require paid AI membership.");
+assert.ok(!html.includes('data-panel="motionStudio" data-membership-min="'), "Local Motion Studio editing should not require paid AI membership.");
 console.log("ARYANZZ V2 Membership history, exact weekly duration, expiry locks and receipt UI tests passed.");
