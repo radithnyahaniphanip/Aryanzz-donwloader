@@ -71,7 +71,7 @@ assert.equal(websiteSchema.name, "ARYANZZ");
 assert.equal(websiteSchema.alternateName, "ARYANZZ Downloader");
 const appSchema = homeSchemas.find(schema => schema["@type"] === "SoftwareApplication");
 assert.ok(appSchema, "SoftwareApplication schema is required");
-assert.equal(appSchema.softwareVersion, "V2");
+assert.equal(appSchema.softwareVersion, "V3 Preview");
 assert.equal(appSchema.isAccessibleForFree, true);
 assert.ok(Array.isArray(appSchema.featureList) && appSchema.featureList.length >= 4);
 
