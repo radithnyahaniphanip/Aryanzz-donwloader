@@ -37,6 +37,11 @@ globalThis.fetch=async(input,init={})=>{
   if(url.origin==="https://platform-backend.example"&&url.pathname==="/api/info"){
     return new Response(JSON.stringify({ok:true,title:"Render yt-dlp fixture",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",extractor:"yt-dlp",audioAvailable:true,formats:[{mode:"video",height:180,ext:"mp4"},{mode:"video",height:360,ext:"mp4"},{mode:"video",height:720,ext:"mp4"},{mode:"audio",ext:"mp3"}]}),{status:200,headers:{"content-type":"application/json"}});
   }
+  if(url.origin==="https://platform-backend.example"&&url.pathname==="/api/download"){
+    const audio=url.searchParams.get("mode")==="audio";
+    const bytes=audio?new Uint8Array([73,68,51,4,0,0,0,0]):new Uint8Array([0,0,0,8,102,116,121,112,105,115,111,109]);
+    return new Response(bytes,{status:200,headers:{"content-type":audio?"audio/mpeg":"video/mp4","content-length":String(bytes.length),"content-disposition":'attachment; filename="render-fixture.'+(audio?"mp3":"mp4")+'"'}});
+  }
   if(url.pathname==="/youtube/mp4/qualities"){
     return new Response(JSON.stringify({ok:true,id:videoId,title:"Demo video",duration:120,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",heights:[180,360,720,720,123],maximumHeight:720}),{status:200,headers:{"content-type":"application/json"}});
   }
@@ -133,7 +138,31 @@ try {
   assert.equal(workerData.serverMp3Available,true);
   assert.deepEqual(workerData.serverMp4Heights,[180,360,720]);
   assert.equal(calls.at(-1).url,"https://platform-backend.example/api/info");
-  assert.equal(calls.at(-1).authorization,"Bearer "+backendEnv.PLATFORM_API_TOKEN,"Worker must authenticate to the self-hosted Render backend, not the legacy Railway bridge.");
+  assert.equal(calls.at(-1).authorization,"Bearer "+backendEnv.PLATFORM_API_TOKEN,"Worker must authenticate to the self-hosted Render backend, not the legacy bridge.");
+  const videoProbeUrl=new URL("https://aryanzz.example/api/download");
+  videoProbeUrl.searchParams.set("url","https://www.youtube.com/watch?v="+videoId);
+  videoProbeUrl.searchParams.set("mode","video");videoProbeUrl.searchParams.set("quality","720");videoProbeUrl.searchParams.set("probe","1");
+  const videoProbeResponse=await worker.fetch(new Request(videoProbeUrl.href),backendEnv);
+  const videoProof=await videoProbeResponse.json();
+  assert.equal(videoProbeResponse.status,200);assert.equal(videoProof.ready,true);assert.equal(videoProof.mode,"video");assert.equal(videoProof.quality,720);
+  assert.equal(calls.at(-1).url,"https://platform-backend.example/api/info","Download preflight must verify real formats before Chrome handoff.");
+  const videoDownloadUrl=new URL(videoProbeUrl.href);videoDownloadUrl.searchParams.delete("probe");videoDownloadUrl.searchParams.set("title","Render fixture");
+  const videoDownload=await worker.fetch(new Request(videoDownloadUrl.href),backendEnv);
+  assert.equal(videoDownload.status,200);assert.equal(videoDownload.headers.get("content-type"),"video/mp4");
+  assert.match(videoDownload.headers.get("content-disposition"),/render-fixture\.mp4/);
+  assert.equal(new Uint8Array(await videoDownload.arrayBuffer())[4],102);
+  assert.equal(new URL(calls.at(-1).url).pathname,"/api/download");
+  assert.equal(calls.at(-1).authorization,"Bearer "+backendEnv.PLATFORM_API_TOKEN);
+  const audioProbeUrl=new URL("https://aryanzz.example/api/download");
+  audioProbeUrl.searchParams.set("url","https://www.youtube.com/watch?v="+videoId);
+  audioProbeUrl.searchParams.set("mode","audio");audioProbeUrl.searchParams.set("bitrate","320");audioProbeUrl.searchParams.set("probe","1");
+  const audioProbeResponse=await worker.fetch(new Request(audioProbeUrl.href),backendEnv);
+  assert.equal(audioProbeResponse.status,200);assert.equal((await audioProbeResponse.json()).ready,true);
+  const audioDownloadUrl=new URL(audioProbeUrl.href);audioDownloadUrl.searchParams.delete("probe");
+  const audioDownload=await worker.fetch(new Request(audioDownloadUrl.href),backendEnv);
+  assert.equal(audioDownload.status,200);assert.equal(audioDownload.headers.get("content-type"),"audio/mpeg");
+  assert.equal(new URL(calls.at(-1).url).searchParams.get("bitrate"),"320","The requested 320 kbps MP3 bitrate must reach the Render backend.");
+  assert.equal(calls.at(-1).authorization,"Bearer "+backendEnv.PLATFORM_API_TOKEN);
 } finally {
   globalThis.fetch=originalFetch;
 }
