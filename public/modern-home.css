@@ -407,3 +407,126 @@ body[data-theme="light"] #home .ary-seo-guide-card{
 @media(prefers-reduced-motion:reduce){
   #home .shortcut,#home .ary-seo-guide-card,#home #platformPicker .v736-platform{transition:none!important}
 }
+
+/* Final cascade layer: replace the previous purple-heavy hero/card tokens. */
+body #home>.v89-welcome{
+  display:flex!important;grid-template-columns:none!important;
+  min-height:218px!important;gap:26px!important;
+  margin:0 0 20px!important;padding:32px clamp(22px,5vw,48px)!important;
+  border:1px solid rgba(118,165,235,.22)!important;border-radius:28px!important;
+  background:
+    radial-gradient(420px 230px at 82% 40%,rgba(42,147,221,.2),transparent 72%),
+    radial-gradient(360px 210px at 14% 110%,rgba(118,91,238,.16),transparent 75%),
+    linear-gradient(120deg,#101c30 0%,#0c1628 55%,#10192e 100%)!important;
+  box-shadow:0 22px 65px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.045)!important;
+}
+body #home>.v89-welcome:before{
+  opacity:.25!important;
+  background-image:linear-gradient(rgba(150,190,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(150,190,255,.07) 1px,transparent 1px)!important;
+  background-size:34px 34px!important;
+  animation:none!important;
+}
+body #home>.v89-welcome:after{display:none!important}
+body #home>.v89-welcome .ary-v1-hero-title{
+  max-width:none!important;margin:0!important;
+  color:#f6f8ff!important;font-size:clamp(34px,5vw,54px)!important;
+  font-weight:950!important;line-height:1.04!important;letter-spacing:-2.4px!important;
+}
+body #home>.v89-welcome p{
+  max-width:540px!important;margin:14px 0 0!important;
+  color:#a8bad4!important;font-size:14px!important;line-height:1.75!important;
+}
+body #home>.v89-welcome .v89-welcome-mark{
+  display:grid!important;place-items:center!important;
+  width:104px!important;height:104px!important;flex:0 0 104px!important;
+  padding:0!important;border:1px solid rgba(127,184,255,.35)!important;
+  border-radius:30px!important;
+  background:linear-gradient(145deg,rgba(53,126,231,.25),rgba(42,201,213,.12))!important;
+  box-shadow:0 0 0 12px rgba(87,146,255,.035),0 18px 45px rgba(0,0,0,.2)!important;
+  animation:none!important;
+}
+body #home .v674-download{
+  margin-top:0!important;padding:clamp(18px,3.5vw,32px)!important;
+  border:1px solid rgba(130,171,232,.23)!important;border-radius:26px!important;
+  background:linear-gradient(145deg,rgba(17,30,50,.98),rgba(9,17,30,.98))!important;
+  box-shadow:0 26px 72px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.055)!important;
+}
+body #home .v674-download:before{
+  display:block!important;opacity:1!important;
+  background:radial-gradient(ellipse,rgba(58,139,255,.18),transparent 70%)!important;
+}
+body #home .v674-download .v674-download-heading h2{color:#f4f7ff!important}
+body #home .v674-download .v674-mode-switch{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  border:1px solid rgba(139,174,222,.14)!important;border-radius:16px!important;
+  background:#080f1b!important;
+}
+body #home .v674-download .v674-mode-switch button{
+  border:1px solid transparent!important;background:transparent!important;
+  color:#9eb0cb!important;
+}
+body #home .v674-download .v674-mode-switch button.active{
+  border-color:rgba(133,175,255,.24)!important;
+  background:linear-gradient(110deg,#316fe0,#2a9cb9)!important;
+  color:#fff!important;box-shadow:0 7px 20px rgba(36,117,218,.18)!important;
+}
+body #home .v674-download .field{
+  border-color:rgba(143,176,223,.2)!important;border-radius:14px!important;
+  background:#070e19!important;color:#f3f7ff!important;
+}
+body #home .v674-download .field:focus{
+  border-color:#5792ff!important;box-shadow:0 0 0 3px rgba(87,146,255,.13)!important;
+}
+body #home .v674-download button.primary,body #home .v674-download .primary{
+  border:0!important;border-radius:14px!important;
+  background:linear-gradient(110deg,#397dff,#28b9d1)!important;
+  color:#fff!important;box-shadow:0 8px 22px rgba(40,126,225,.19)!important;
+}
+body #home .v674-download .v736-platform{
+  border:1px solid rgba(136,169,215,.15)!important;border-radius:15px!important;
+  background:linear-gradient(145deg,rgba(19,34,56,.92),rgba(10,19,33,.95))!important;
+  box-shadow:none!important;
+}
+body #home .v674-download .v736-platform:hover{
+  border-color:rgba(93,161,255,.55)!important;
+  background:linear-gradient(145deg,#192f4d,#101c30)!important;
+}
+body #home .v674-download .v736-platform[aria-pressed="true"]{
+  border-color:rgba(91,168,255,.85)!important;
+  background:linear-gradient(145deg,rgba(44,102,177,.34),rgba(22,43,72,.96))!important;
+  box-shadow:0 0 0 2px rgba(83,151,255,.12),0 10px 24px rgba(27,90,168,.13)!important;
+}
+body .nav{
+  border:1px solid rgba(130,171,232,.2)!important;
+  background:rgba(8,15,27,.94)!important;
+  box-shadow:0 18px 52px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.06)!important;
+}
+body .nav button.active{
+  border-color:rgba(113,175,255,.34)!important;
+  background:linear-gradient(120deg,rgba(49,111,224,.38),rgba(42,156,185,.25))!important;
+  color:#fff!important;
+}
+@media(max-width:760px){
+  body #home>.v89-welcome{
+    display:block!important;min-height:0!important;gap:0!important;
+    padding:25px 23px!important;border-radius:23px!important;
+  }
+  body #home>.v89-welcome .v89-welcome-mark{
+    width:82px!important;height:82px!important;flex-basis:82px!important;
+  }
+}
+@media(max-width:560px){
+  body #home>.v89-welcome{
+    min-height:0!important;margin-bottom:14px!important;
+    padding:24px 17px 20px!important;border-radius:23px!important;
+  }
+  body #home>.v89-welcome .ary-v1-hero-title{
+    font-size:clamp(34px,9vw,44px)!important;letter-spacing:-1.7px!important;
+  }
+  body #home>.v89-welcome p{margin:10px auto 0!important;font-size:12px!important}
+  body #home>.v89-welcome .v89-welcome-mark{
+    width:54px!important;height:54px!important;flex-basis:54px!important;
+    margin:20px auto 0!important;border-radius:17px!important;
+  }
+  body #home .v674-download{margin-top:0!important;padding:16px!important;border-radius:20px!important}
+}
