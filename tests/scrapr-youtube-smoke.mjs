@@ -5,7 +5,7 @@ import worker from "../src/index.js";
 
 const videoId="dQw4w9WgXcQ";
 const jobId="11111111-2222-3333-4444-555555555555";
-const env={SCRAPR_BRIDGE_URL:"https://scrapr-node-production.up.railway.app",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
+const env={SCRAPR_BRIDGE_URL:"https://scrapr-node-production.up.railway.app",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890",SCRAPR_BRIDGE_ENABLED:"true"};
 
 assert.equal(youtubeVideoId("https://www.youtube.com/watch?v="+videoId),videoId);
 assert.equal(youtubeVideoId("https://youtu.be/"+videoId),videoId);
@@ -131,4 +131,4 @@ try {
   globalThis.fetch=originalFetch;
 }
 
-console.log("Railway YouTube yt-dlp metadata, authenticated jobs, progress and ranged MP4/MP3 proxy PASS");
+console.log("Explicitly enabled legacy bridge unit fixture: YouTube yt-dlp metadata, authenticated jobs, progress and ranged MP4/MP3 proxy PASS");
