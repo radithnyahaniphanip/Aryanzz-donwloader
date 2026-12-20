@@ -163,7 +163,7 @@ function restoreRoute(){
   if(record){activateToolRecord(record,"replace");return;}
   writePath("/tools","replace");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;
  }
- showPanel("",{skipUrl:true});
+ showPanel("home",{skipUrl:true});
  if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
 }
 window.aryanzzShowPanel=showPanel;
@@ -217,7 +217,7 @@ document.addEventListener("click",event=>{
  const navButton=origin?.closest("[data-nav]");
  if(navButton&&nav.contains(navButton)){
   const navId=navButton.dataset.nav||"home";
-  if(navId==="home"){writePath("/","push");showPanel("",{skipUrl:true});setRouteMetadata("/","ARYANZZ Downloader");}
+  if(navId==="home"){writePath("/","push");showPanel("home",{skipUrl:true});setRouteMetadata("/","ARYANZZ Downloader");}
   else if(navId==="tools"||navId==="allTools"){writePath("/tools","push");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");}
   else if(routeByPanel.has(navId))activateToolRecord(routeByPanel.get(navId),"push");
   else showPanel(navId);
