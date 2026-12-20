@@ -93,7 +93,7 @@ function apply(detail={}){
  body.dataset.aryToolIcon=icon;
  if(slug!==lastSlug){
   const panel=root.querySelector(":scope > .panel.active");
-  if(panel){
+  if(panel&&!window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches){
    panel.classList.remove("ary-identity-enter");
    void panel.offsetWidth;
    const finishEnter=event=>{
