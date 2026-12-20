@@ -5,7 +5,7 @@ services:
     region: singapore
     plan: 1c-2g
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: PLATFORM_API_TOKEN
         sync: false
@@ -22,7 +22,7 @@ services:
     region: singapore
     plan: 1c-2g
     healthCheckPath: /health
-    autoDeploy: true
+    autoDeploy: false
     envVars:
       - key: ARYANZZ_APK_BUILD_TOKEN
         sync: false
