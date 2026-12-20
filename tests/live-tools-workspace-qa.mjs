@@ -46,6 +46,19 @@ try{
    serviceWorkers:"block"
   });
   const page=await context.newPage();
+  await page.addInitScript(()=>{
+   window.__amsCaptureSize=null;window.__amsClipCalls=0;
+   const capture=HTMLCanvasElement.prototype.captureStream;
+   if(typeof capture==="function")HTMLCanvasElement.prototype.captureStream=function(...args){
+    if(this.id==="amsCanvas")window.__amsCaptureSize={width:this.width,height:this.height,fps:Number(args[0])||0};
+    return capture.apply(this,args);
+   };
+   const clip=CanvasRenderingContext2D.prototype.clip;
+   CanvasRenderingContext2D.prototype.clip=function(...args){
+    if(this.canvas?.id==="amsCanvas")window.__amsClipCalls++;
+    return clip.apply(this,args);
+   };
+  });
   page.setDefaultTimeout(20000);
   page.on("pageerror",error=>runtimeErrors.push({viewport:viewport.name,url:page.url(),message:String(error?.message||error).slice(0,240)}));
   page.on("requestfailed",request=>runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)}));
@@ -211,6 +224,23 @@ try{
     const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64");
     await page.locator("#amsImport").setInputFiles({name:"qa-still.png",mimeType:"image/png",buffer:png});
     await page.waitForFunction(()=>document.querySelectorAll("#amsTracks .ams-clip").length>=1,null,{timeout:15000});
+    await page.locator("#amsTracks .ams-clip").first().click();
+    await page.locator("#amsFitMode").selectOption("contain");
+    await page.locator("#amsMaskShape").selectOption("circle");
+    await page.waitForFunction(()=>window.__amsClipCalls>0,null,{timeout:10000});
+    assert.equal(await page.locator("#amsFitMode").inputValue(),"contain",viewport.name+" Motion Studio must apply the contain fit mode");
+    assert.equal(await page.locator("#amsMaskShape").inputValue(),"circle",viewport.name+" Motion Studio must apply the circular layer mask");
+    await page.locator("#amsTrimOut").fill("0.2");
+    await page.locator("#amsExportResolution").selectOption("2160");
+    await page.locator("#amsExportFps").selectOption("24");
+    await page.locator("#amsExportQuality").selectOption("4");
+    await page.locator("#amsExportFormat").selectOption("webm");
+    const videoExport=page.waitForEvent("download",{timeout:60000});
+    await page.locator("#amsExport").click();
+    const videoDownload=await videoExport;
+    assert.match(videoDownload.suggestedFilename(),/\\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
+    const captureSize=await page.evaluate(()=>window.__amsCaptureSize);
+    assert.deepEqual(captureSize,{width:3840,height:2160,fps:24},viewport.name+" Motion Studio 4K export must capture a 3840×2160 canvas");
     await page.locator("#amsAddTitle").click();
     await page.locator("#amsAddEffect").click();
     assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" Motion Studio must render all eight editing tracks");
