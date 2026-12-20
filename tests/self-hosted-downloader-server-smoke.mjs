@@ -124,6 +124,32 @@ if(result.status!==0)throw new Error("ffmpeg failed to create test media");
   assert.equal(info.audioAvailable,true);
   assert.deepEqual(info.formats.map(item=>item.height),[144,180,240,360,480,720,1080,1440,2160,4320]);
 
+  // Keep the server allowlist aligned with the public platform catalogue.
+  // These dedicated providers use yt-dlp when the external backend is configured.
+  const supportedProviderUrls=[
+    "https://vm.tiktok.com/ZM-test/",
+    "https://www.instagr.am/p/test/",
+    "https://threads.com/@creator/post/123",
+    "https://v.redd.it/test",
+    "https://www.xiaohongshu.com/explore/1234567890",
+    "https://xhslink.com/a/test",
+    "https://drive.google.com/file/d/test/view",
+    "https://docs.google.com/document/d/test/edit",
+    "https://www.mediafire.com/file/test/example.zip/file",
+    "https://v.douyin.com/test/",
+    "https://www.icocofun.com/share/test",
+    "https://v.kuaishou.com/test"
+  ];
+  for(const url of supportedProviderUrls){
+    const response=await fetch(base+"/api/info",{
+      method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
+      body:JSON.stringify({url})
+    });
+    assert.equal(response.status,200,"A catalogue provider URL must pass the yt-dlp allowlist: "+url+" · "+await response.clone().text());
+    const data=await response.json();
+    assert.equal(data.ok,true,"A catalogue provider URL must return valid metadata: "+url);
+  }
+
   const unauthorized=await fetch(base+"/api/download?"+new URLSearchParams({url:sourceUrl,mode:"audio"}));
   assert.equal(unauthorized.status,401,"Backend downloads must require the private bearer token");
   const rejected=await fetch(base+"/api/download?"+new URLSearchParams({url:"https://evil.example/private",mode:"audio"}),{
