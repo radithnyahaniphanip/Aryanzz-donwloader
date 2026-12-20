@@ -18,7 +18,7 @@ function resetPanelScroll(){
  });
 }
 const routeBySlug=new Map(),routeByPanel=new Map();
-const slugify=value=>String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
+const slugify=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
 function registerToolRoutes(){
  routeBySlug.clear();routeByPanel.clear();
  toolsArea.querySelectorAll("#toolGrid .tool").forEach(card=>{
