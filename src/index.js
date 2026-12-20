@@ -680,9 +680,9 @@ async function platformMediaInfo(request,env){
   let primaryData=await primary.clone().json().catch(()=>({}));
   let primaryResponse=primary;
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-  // Threads has its own canonical-post and media-version cascade; keep that
-  // route intact instead of applying the single-file social proxy filter.
-  if(primaryHasMedia&&key==="threads")return primary;
+  // Keep existing provider contracts for other networks; this strict
+  // candidate filter targets the broken TikTok/Instagram/Facebook cascades.
+  if(primaryHasMedia&&!["tiktok","instagram","facebook"].includes(key))return primary;
   if(primaryHasMedia){
     const verifiedPrimary=await verifyPublicProviderFormats(primaryData,request.url,body?.fast===true?2:8);
     const verifiedMedia=verifiedPrimary.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true);
@@ -702,6 +702,8 @@ async function platformMediaInfo(request,env){
     const fallbackData=await fallback.clone().json().catch(()=>({}));
     const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
     if(fallbackHasMedia){
+      if(!["tiktok","instagram","facebook"].includes(key))
+        return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
       const verifiedFallback=await verifyPublicProviderFormats(fallbackData,request.url,body?.fast===true?4:8);
       if(verifiedFallback.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true))
         return json({...verifiedFallback,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
