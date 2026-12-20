@@ -63,6 +63,7 @@ try{
    slug:card.dataset.toolRoute||"",
    title:card.querySelector("b")?.textContent?.trim()||"",
    panelId:card.dataset.panel||"",
+   toolId:card.dataset.v1ltOpen||"",
    guideId:card.dataset.guideOpen||""
   })).filter(item=>item.slug));
   assert.equal(cards.length,44,"The visible catalogue must register all 44 dedicated routes.");
@@ -105,6 +106,8 @@ try{
      theme:root?.dataset.aryToolTheme||"",
      view:root?.dataset.view||"",
      panel:panel?.id||"",
+     toolId:document.body.dataset.aryToolId||"",
+     subtool:panel?.querySelector(".v1lt-view:not([hidden])")?.dataset.v1ltView||"",
      panelWidth:rect?.width||0,
      scrollWidth:document.documentElement.scrollWidth,
      viewportWidth:innerWidth,
@@ -121,7 +124,11 @@ try{
    assert.ok(snapshot.theme,viewport.name+" "+card.slug+" has no visual identity theme");
    assert.ok(snapshot.accent,viewport.name+" "+card.slug+" has no theme accent token");
    assert.ok(snapshot.surface&&snapshot.browserTheme===snapshot.surface,viewport.name+" "+card.slug+" Android browser chrome does not match its workspace theme");
-   assert.ok(snapshot.panel,viewport.name+" "+card.slug+" has no active tool panel");
+   assert.equal(snapshot.panel,card.panelId||"allTools",viewport.name+" "+card.slug+" opened the wrong panel");
+   if(card.toolId){
+    assert.equal(snapshot.toolId,card.toolId,viewport.name+" "+card.slug+" selected the wrong subtool");
+    assert.equal(snapshot.subtool,card.toolId,viewport.name+" "+card.slug+" did not open its own subtool view");
+   }
    assert.ok(snapshot.panelWidth>0,viewport.name+" "+card.slug+" active panel is not visible");
    assert.ok(snapshot.cssLoaded&&snapshot.jsLoaded,viewport.name+" "+card.slug+" identity assets are missing");
    assert.ok(snapshot.scrollWidth<=snapshot.viewportWidth+4,viewport.name+" "+card.slug+" horizontal overflow: "+snapshot.scrollWidth+"px > "+snapshot.viewportWidth+"px");
