@@ -335,7 +335,7 @@ function init(){
    const records=await Promise.all(project.assetIds.map(assetId=>request(db,"assets","readonly",assetId)));
    pause();releaseAssets();
    for(const record of records){if(!record)continue;const file=new File([record.blob],record.name,{type:record.type,lastModified:record.lastModified});await makeAsset(file,record.id)}
-   state.clips=project.clips.filter(c=>c.kind==="text"||state.assets.has(c.assetId));state.markers=project.markers||[];state.history=[];state.future=[];state.selectedAsset=null;state.selected=state.clips[0]?.id||null;state.playhead=0;state.projectId=project.id;state.ratio=project.ratio||"16:9";$("amsProjectName").value=project.name;$("amsRatio").value=state.ratio;setRatio(state.ratio);renderAll();$("amsProjectDialog").close?.();setStatus("Project dibuka",project.name+" · "+state.assets.size+" aset siap diedit.");
+   state.clips=project.clips.filter(c=>c.kind==="text"||c.kind==="effect"||state.assets.has(c.assetId));state.markers=project.markers||[];state.history=[];state.future=[];state.selectedAsset=null;state.selected=state.clips[0]?.id||null;state.playhead=0;state.projectId=project.id;state.ratio=project.ratio||"16:9";$("amsProjectName").value=project.name;$("amsRatio").value=state.ratio;setRatio(state.ratio);renderAll();$("amsProjectDialog").close?.();setStatus("Project dibuka",project.name+" · "+state.assets.size+" aset siap diedit.");
   }catch(error){setStatus("Gagal membuka proyek",error.message||"File media proyek tidak tersedia.")}
  }
  async function deleteProject(projectId){

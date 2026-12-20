@@ -252,6 +252,15 @@ try{
     assert.equal(await page.locator("#amsTracks .ams-clip").count(),3,viewport.name+" importing media, adding a title and adding an effect must create three real timeline clips");
     assert.equal(await page.locator("#amsTracks .ams-clip-trim-left").count(),3,viewport.name+" Motion Studio clips must expose trim-in handles");
     assert.equal(await page.locator("#amsTracks .ams-clip-trim-right").count(),3,viewport.name+" Motion Studio clips must expose trim-out handles");
+    await page.locator("#amsProjectName").fill("Motion Studio QA");
+    await page.locator("#amsSave").click();
+    await page.waitForFunction(()=>document.querySelector("#amsStatus")?.textContent==="Project tersimpan");
+    await page.reload({waitUntil:"commit",timeout:30000});
+    await page.locator("#amsLoad").click();
+    await page.locator("#amsProjectList").getByRole("button",{name:"Open",exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector("#amsStatus")?.textContent==="Project dibuka");
+    const reopenedTracks=await page.locator("#amsTracks .ams-clip").evaluateAll(clips=>clips.map(clip=>clip.dataset.track).sort());
+    assert.deepEqual(reopenedTracks,["FX1","T1","V1"],viewport.name+" reopening a project must preserve effect, title, and media clips.");
    }else{
     await page.locator("#imageStudioFile").setInputFiles({name:"qa-photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64")});
     await page.waitForFunction(()=>document.getElementById("imageEditorEmpty")?.hidden===true&&document.getElementById("imageEditorStatus")?.textContent.includes("Gambar siap diedit"),null,{timeout:15000});
