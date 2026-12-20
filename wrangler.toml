@@ -65,7 +65,8 @@ ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
 # Isolated real APK compiler; API token is supplied only as a Worker secret.
-ARYANZZ_APK_BUILD_URL = "https://aryanzz-apk-builder-production.up.railway.app"
+PLATFORM_API_ORIGIN = ""
+ARYANZZ_APK_BUILD_URL = ""
 # Login and ID registration use the owner's requested simple flow without a CAPTCHA gate.
 # Server-side rate limits, device protection and password hashing remain active.
 AUTH_LOGIN_CAPTCHA_ENABLED = "true"
@@ -88,6 +89,8 @@ binding = "AI"
 
 [previews.vars]
 ARYANZZ_D1_SCHEMA_BOOTSTRAP = "disabled"
+PLATFORM_API_ORIGIN = ""
+ARYANZZ_APK_BUILD_URL = ""
 ARYANZZ_PUBLIC_ORIGIN = "https://qa-v2-downloader-safe-aryanzz-donwloader.aryanz.workers.dev"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
