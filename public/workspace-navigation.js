@@ -116,12 +116,13 @@ function showPanel(id,options={}){
  });
  if(!options.skipUrl)syncPanelLocation(panelId);
  const actualRecord=options.record||(routeByPanel.get(panelId)||null);
+ if(options.toolId===undefined&&actualRecord?.toolId)document.body.dataset.aryToolId=actualRecord.toolId;
  if(actualRecord&&!options.skipMetadata){
   const path="/tools/"+actualRecord.slug;
   setRouteMetadata(path,actualRecord.title);
  }
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||"",toolSlug:options.slug||"",toolTitle:options.title||"",guideId:options.guideId||""}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||actualRecord?.toolId||"",toolSlug:options.slug||actualRecord?.slug||"",toolTitle:options.title||actualRecord?.title||"",guideId:options.guideId||actualRecord?.guideId||""}}));
  return panelId||"home";
 }
 function activateToolRecord(record,mode="push"){
