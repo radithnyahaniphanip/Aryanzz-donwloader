@@ -37,7 +37,8 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const shortSha = context.payload.pull_request.head.sha.slice(0, 7);
+            const headSha = context.payload.pull_request.head.sha;
+            const shortSha = headSha.slice(0, 7);
             const deadline = Date.now() + 10 * 60 * 1000;
             const pattern = /<td><a href="(https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev)">Preview<\/a><\/td>/i;
             while (Date.now() < deadline) {
@@ -47,24 +48,45 @@ jobs:
                 issue_number: context.issue.number,
                 per_page: 100
               });
-              const comment = [...data].reverse().find(item =>
+              const comments = [...data].reverse().filter(item =>
                 item.user?.login === "cloudflare-workers-and-pages[bot]" &&
                 item.body?.includes("Cloudflare builds and deploys previews") &&
-                item.body?.includes(`<td>${shortSha}</td>`) &&
-                pattern.test(item.body)
+                pattern.test(item.body) &&
+                /Deployed/i.test(item.body)
               );
-              if (comment) {
+              for (const comment of comments) {
                 const url = comment.body.match(pattern)?.[1];
-                if (url) {
+                const previewSha = comment.body.match(/<td>([a-f0-9]{7})<\/td>/i)?.[1];
+                if (!url || !previewSha) continue;
+                if (previewSha === shortSha) {
                   core.setOutput("url", url);
-                  core.info(`Preview found for ${shortSha}: ${url}`);
+                  core.info(`Exact-commit preview found for ${shortSha}: ${url}`);
+                  return;
+                }
+                // Reuse a previously deployed preview only when every change
+                // since that deployment is test/CI-only. Never test stale app code.
+                const comparison = await github.rest.repos.compareCommits({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  base: previewSha,
+                  head: headSha
+                });
+                const changed = (comparison.data.files || []).map(file => file.filename);
+                const appChanged = changed.some(file =>
+                  !file.startsWith("tests/") &&
+                  !file.startsWith(".github/workflows/") &&
+                  file !== "package.json"
+                );
+                if (!appChanged) {
+                  core.setOutput("url", url);
+                  core.info(`Reusing deployed preview ${previewSha}; changes since it are CI/test-only: ${url}`);
                   return;
                 }
               }
-              core.info(`Waiting for Cloudflare preview for ${shortSha}...`);
+              core.info(`Waiting for a deployed preview containing application changes for ${shortSha}...`);
               await new Promise(resolve => setTimeout(resolve, 15000));
             }
-            throw new Error(`Cloudflare preview for ${shortSha} was not reported within 10 minutes.`);
+            throw new Error(`No current or safely reusable Cloudflare preview was reported for ${shortSha} within 10 minutes.`);
 
       - name: Install Chromium browser harness
         run: |
