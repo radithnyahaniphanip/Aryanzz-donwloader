@@ -37,6 +37,8 @@ assert.match(providerMp3,/convertYoutubeAudioStreamToMp3\(input,result\.check\.e
   "Forward the selected output bitrate to the encoder");
 assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\)\s*return nativeHandoff\("Audio asli tervalidasi\. Chrome mengunduh langsung/,
   "Keep selected original non-MP3 provider audio as native Chrome transfers");
+assert.match(downloader,/providerAudioChoices\.length\?providerAudioChoices:embeddedVideoAudioSourceAvailable\?\[\["mp3","MP3 · Ekstrak dari video"\]\]:\[\]/,
+  "A muxed video with audio must expose an MP3 choice even without a separate audio-only format");
 assert.match(downloader,/const embeddedVideoAudioSourceAvailable=!isYouTube/,
   "The audio format selector must enable MP3 when a verified muxed video has an audio track");
 assert.match(providerDownload,/const embeddedAudioVideo=mode==="audio"&&requestedAudioFormat==="mp3"/,
