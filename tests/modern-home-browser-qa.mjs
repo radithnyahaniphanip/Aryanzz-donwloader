@@ -20,6 +20,7 @@ try{
   await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home.css"));return !!link&&!!link.sheet;},null,{timeout:20000});
   await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home-motion.css"));return !!link&&!!link.sheet;},null,{timeout:20000});
   await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),null,{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector("#homeReleaseVersion")?.textContent.trim()==="V3 PREVIEW",null,{timeout:20000});
 
   const desktop=await page.evaluate(()=>{
     const hero=document.querySelector("#home>.v89-welcome");
@@ -29,6 +30,7 @@ try{
     const style=el=>getComputedStyle(el);
     const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};};
     return {
+      releaseBadge:(document.querySelector("#homeReleaseVersion")?.textContent||"").trim(),
       heroDisplay:style(hero).display,
       hero:box(hero),card:box(card),
       modeColumns:style(document.querySelector(".v674-mode-switch")).gridTemplateColumns.split(" ").length,
@@ -44,6 +46,7 @@ try{
       viewportWidth:innerWidth
     };
   });
+  assert.equal(desktop.releaseBadge,"V3 PREVIEW","The branch preview must not display the old V2 badge.");
   assert.equal(desktop.heroDisplay,"flex","Desktop hero must use the new horizontal premium layout.");
   assert.equal(desktop.modeColumns,3,"All three downloader modes must be visible as equal tabs.");
   assert.equal(desktop.tabCount,3);
