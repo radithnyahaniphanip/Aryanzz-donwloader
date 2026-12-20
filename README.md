@@ -183,29 +183,37 @@ Online password recovery uses the server-side trusted-device registry: a device 
 - TikTok short URLs remain on the community-provider handoff path in the zero-server edition. A post URL is not the same as a direct MP4 file URL.
 - The supplied test links could not be fetched by the web inspection tool in this environment, so no claim is made that either real-world download succeeded. Automated tests use mocked provider responses and validate routing only.
 
-## V70.1 — Zero-server Free Edition
+## V70.1 — V2 media routing and optional extraction backend
 
-ARYANZZ V70.1 removes the requirement for a self-hosted extraction server. Cloudflare Workers continues to host the website and handles direct media URLs only. No Render, Railway, VPS, Docker host, paid extractor, or private server is required.
+Cloudflare Workers hosts the ARYANZZ website and handles same-origin inspection, provider routing, format validation, and Chrome download handoff. The extraction backend is optional for direct media links and other providers, but is required for reliable native YouTube MP4/MP3 extraction when YouTube does not expose a usable public stream.
 
 ### Download behavior
 
-- **Direct media URLs:** supported media file links (for example MP4, WebM, MP3, M4A, WAV and other allowlisted formats) can be inspected and streamed through the Cloudflare Worker to the browser. Source host CORS does not apply to the server-side Worker fetch, but source host access controls, redirects, and anti-hotlink rules can still prevent a download.
-- **Social-media URLs:** ARYANZZ detects the platform and provides a handoff to the Cobalt community-instance directory. The user selects a currently active community frontend and pastes the same link there. ARYANZZ does not proxy community APIs or pretend those services are guaranteed. Instance owners control availability, supported platforms, rate limits, and privacy policies.
-- **Search by title:** works without an extractor by opening YouTube's own search results. The user copies the chosen video URL back into the Link URL tab.
+- **Direct media URLs:** allowlisted MP4, WebM, MP3, M4A, WAV and other supported file links are inspected and streamed through the Worker to Chrome. CORS is not the only constraint: source access controls, expiring signatures, redirects, hotlink rules, and range support can still prevent a transfer.
+- **YouTube:** public metadata/search fallbacks are used when no backend is configured. When the owner configures the authenticated yt-dlp + FFmpeg service, the Worker preflights the requested MP4 quality or MP3 bitrate and streams the resulting file through the same-origin `GET /api/download` route. The browser never receives the backend token.
+- **Other social platforms:** the Worker tries the platform's supported public/native adapters and validates media responses before offering a download. A provider may still reject a post, require a challenge, change its API, or return no downloadable media. Unsupported results must be shown as unavailable or handed off to the platform—not presented as a successful download.
+- **Legacy Scrapr bridge:** disabled by default. It is not the normal V2 route and requires an explicit `SCRAPR_BRIDGE_ENABLED=true` opt-in.
+- **Search by title:** returns platform search candidates in ARYANZZ. Selecting a candidate must pass its source URL into the same inspection and download flow as a pasted link; video candidates expose MP4 qualities and audio candidates expose MP3 options only when the source/backend confirms them.
 - **History and favorites:** remain local in the user's browser.
+
+### Optional self-hosted backend
+
+The repository includes `server/index.js`, `Dockerfile`, and `render.yaml` for a separate yt-dlp + FFmpeg extraction service. Railway is not part of this architecture. The Render blueprint defaults to its free plan for staging; free instances can sleep when idle and are not suitable for a dependable production download service. An always-on paid plan requires the account owner's explicit approval. The service also needs a private `PLATFORM_API_TOKEN`; configure that token as a secret on both the backend and Worker. Never commit it or put it in browser JavaScript.
+
+The Render service is not considered live merely because the blueprint exists. Verify its health endpoint, Worker-to-backend authentication, exact format preflight, and an authorized end-to-end download before claiming YouTube extraction is operational.
 
 ### Important limitations
 
-There is no reliable, permissionless, permanently free public API that ARYANZZ can use to extract every social-media platform from inside its own interface. Cobalt's public API documentation says there is no generally available pre-hosted API and hosted instances should only be used with permission. Community instances are independently operated and can go offline, require a challenge, or limit usage. Therefore social-media downloads are a community-provider handoff, not native one-click downloads inside ARYANZZ.
+There is no reliable, permissionless, permanently free public API that can extract every social-media platform from inside ARYANZZ. Platform owners can change access controls, require authentication, expire media URLs, or block automated requests. Therefore “all platforms” cannot be guaranteed by one universal extractor. ARYANZZ must report the exact provider outcome and only offer files that have been validated.
 
-Cloudflare Workers Free currently provides 100,000 requests/day, 10 ms CPU time per invocation, and 50 external subrequests per invocation. It is suitable for lightweight URL validation and proxying direct media streams, not running yt-dlp/FFmpeg extraction itself.
+Cloudflare Workers is suitable for lightweight routing and streaming, not for running yt-dlp/FFmpeg extraction itself.
 
 ### Privacy and safety
 
-- ARYANZZ does not store downloaded media on its own server.
-- Do not paste private links, login cookies, or account credentials into third-party community providers.
+- ARYANZZ does not persist downloaded media as a media library.
+- Never paste private links, login cookies, or account credentials into third-party providers.
 - Download only content you own or are authorized to save.
-- Provider availability and supported formats can change at any time.
+- Provider availability, supported formats, and quality levels can change at any time.
 
 ## V68.1 — External extraction server
 
