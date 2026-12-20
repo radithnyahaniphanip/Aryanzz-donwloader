@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoStyles,navigation] = await Promise.all([
+const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoStyles,navigation,securityWorker] = await Promise.all([
   readFile(new URL("../public/index.html",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.js",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.html",import.meta.url),"utf8"),
@@ -11,7 +11,8 @@ const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoSt
   readFile(new URL("../public/workspace-manifest.json",import.meta.url),"utf8"),
   readFile(new URL("../public/image-studio.js",import.meta.url),"utf8"),
   readFile(new URL("../public/image-studio.css",import.meta.url),"utf8"),
-  readFile(new URL("../public/workspace-navigation.js",import.meta.url),"utf8")
+  readFile(new URL("../public/workspace-navigation.js",import.meta.url),"utf8"),
+  readFile(new URL("../src/index.js",import.meta.url),"utf8")
 ]);
 
 assert.match(index,/data-panel="motionStudio"/,"Motion Studio must be discoverable in the tools menu");
@@ -94,6 +95,9 @@ assert.match(template,/data-ams-tab="stickers"/,"Creator Studio must expose Stic
 assert.match(engine,/function selectCreatorWorkspace/,"Creator Studio workspace tabs must switch real editing surfaces");
 assert.match(navigation,/data-tool-embed/,"Standalone embedded tool pages must hide duplicate application navigation");
 assert.ok(navigation.includes('const suffix=toolEmbedMode?"?embed=1":""'),"Embedded pages must preserve their embed query during route restoration");
+assert.ok(securityWorker.includes("embeddableToolPage"),"Only dedicated tool pages may opt into same-origin embedding");
+assert.ok(securityWorker.includes('headers.set("x-frame-options",embeddableToolPage?"SAMEORIGIN":"DENY")'),"Other ARYANZZ pages must retain clickjacking protection");
+assert.ok(securityWorker.includes('frame-ancestors "+(embeddableToolPage?'),"Tool iframe policy must be same-origin only");
 const parsed = JSON.parse(manifest);
 assert.ok(parsed.featureModules.some(module => module.root === "#motionStudio"),"Motion Studio must be registered in the module ownership manifest");
 console.log("PASS ARYANZZ Motion Studio 8-track editing, captions, effects, keyframes, speed ramps, transitions, blend modes, local project storage, browser-aware export, and Photo Studio advanced filters, crop positioning, text/sticker overlays, responsive styling, and PWA cache.");
