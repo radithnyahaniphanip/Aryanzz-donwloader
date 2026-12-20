@@ -146,7 +146,7 @@ try{
   assert.equal(recovered.status,200);
   const verified=await recovered.json();
   assert.equal(verified.verifiedAlternates,true);
-  assert.equal(verified.providerName,"Seekubo fallback");
+  assert.equal(verified.providerName,"Seekubo verified fallback");
   assert.equal(verified.formats.length,1);
   assert.equal(verified.formats[0].verified,true);
   assert.equal(verified.formats[0].mimeType,"video/mp4");
