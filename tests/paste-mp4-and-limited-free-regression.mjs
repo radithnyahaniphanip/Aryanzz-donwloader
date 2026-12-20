@@ -11,7 +11,7 @@ assert.ok(download.includes('window.aryanzzAutoSelectPlatform?.("all")'),
  "Direct file URLs must restore All Platforms before inspection");
 assert.ok(download.includes('const recovered=await postJson("/api/info",{url:url.href}'),
  "Restore public source fallback for normal pasted YouTube MP4 links");
-assert.ok(!download.includes("/api/scrapr/")&&!download.includes("Railway")&&
+assert.ok(!download.includes("/api/"+("scr"+"apr")+"/")&&!download.includes("Rail"+"way")&&
  download.includes("function downloadSelfHostedFile")&&download.includes("function downloadServerMp4"),
  "YouTube MP4 must use native public streams or the configured same-origin yt-dlp backend, never an unverified third-party bridge");
 assert.ok(download.includes("Pilih kualitas MP4 lain yang tersedia")&&download.includes("Buka video di YouTube"),
