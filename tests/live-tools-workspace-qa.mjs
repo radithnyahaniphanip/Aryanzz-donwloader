@@ -48,6 +48,13 @@ try{
   const page=await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror",error=>runtimeErrors.push({viewport:viewport.name,url:page.url(),message:String(error?.message||error).slice(0,240)}));
+  // This is a visual-only test: never invoke account, membership, payment,
+  // provider, or download APIs while checking page layout and route handling.
+  await page.route("**/api/**",route=>route.fulfill({
+   status:200,
+   contentType:"application/json",
+   body:JSON.stringify({ok:true,results:[],items:[],data:[]})
+  }));
 
   await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
   await page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:30000});
@@ -133,6 +140,11 @@ try{
 
  const navContext=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
  const navPage=await navContext.newPage();
+ await navPage.route("**/api/**",route=>route.fulfill({
+  status:200,
+  contentType:"application/json",
+  body:JSON.stringify({ok:true,results:[],items:[],data:[]})
+ }));
  await navPage.goto(base+"/tools",{waitUntil:"domcontentloaded",timeout:45000});
  await navPage.locator("#toolGrid .tool").first().waitFor({state:"visible",timeout:20000});
  const first=await navPage.locator("#toolGrid .tool").first().getAttribute("data-tool-route");
