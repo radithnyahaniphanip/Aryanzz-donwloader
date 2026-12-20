@@ -1,4 +1,10 @@
 /* ARYANZZ Multi-Identity Workspaces — each tool has its own visual language. */
+body[data-tool-embed="1"]{margin:0!important;padding:0!important;overflow-x:hidden!important;background:transparent!important}
+body[data-tool-embed="1"] .app-shell.wrap{display:block!important;width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;padding:0!important}
+body[data-tool-embed="1"] #home,body[data-tool-embed="1"] .nav,body[data-tool-embed="1"] .app-shell.wrap>footer,body[data-tool-embed="1"] #toolsArea>.ary-tools-backbar{display:none!important}
+body[data-tool-embed="1"] #toolsArea{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+body[data-tool-embed="1"] #toolsArea>.panel.active{width:100%!important;max-width:none!important;min-width:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important}
+body[data-tool-embed="1"] #toolsArea>.panel.active[hidden]{display:none!important}
 #toolsArea[data-view="tool"]{--ary-identity-accent:#8bbcff;--ary-identity-glow:rgba(91,153,255,.18);--ary-identity-line:rgba(151,188,235,.2);--ary-identity-surface:#111d2d;--ary-identity-radius:22px}
 #toolsArea[data-view="tool"]{position:relative;isolation:isolate;min-height:65vh}
 #toolsArea[data-view="tool"]::before,
