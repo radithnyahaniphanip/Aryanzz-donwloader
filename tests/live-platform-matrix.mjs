@@ -49,6 +49,8 @@ const rows=dedicated.map(platform=>({
   providerDiagnostics:null,
   embedAvailable:false,
   mediaProbe:null,
+  backendPreflight:null,
+  youtubeBackendFallback:null,
   imageSearchStatus:"not-run",
   imageResults:0,
   imagePreview:null,
@@ -98,7 +100,26 @@ for(const row of rows){
             signal:AbortSignal.timeout(22000)
           });
         }
-        const info=await response.json().catch(()=>({}));
+        let info=await response.json().catch(()=>({}));
+        // Match the browser flow: try YouTube hybrid first, then the self-hosted
+        // yt-dlp path if public stream providers return no usable formats.
+        if(row.platform==="youtube"&&(!response.ok||!Array.isArray(info.formats)||!info.formats.length)){
+          try{
+            const fallback=await fetch(base+"/api/info",{
+              method:"POST",
+              headers:{"content-type":"application/json","accept":"application/json"},
+              body:JSON.stringify({url:candidate.url}),
+              cache:"no-store",signal:AbortSignal.timeout(65000)
+            });
+            const fallbackInfo=await fallback.json().catch(()=>({}));
+            row.youtubeBackendFallback={http:fallback.status,provider:fallbackInfo.providerName||null,
+              ready:fallback.ok&&fallbackInfo.providerName==="Self-hosted yt-dlp"&&fallbackInfo.providerReady===true,
+              formats:Array.isArray(fallbackInfo.formats)?fallbackInfo.formats.length:0,
+              audioAvailable:fallbackInfo.audioAvailable===true,
+              error:String(fallbackInfo.error||fallbackInfo.providerMessage||"").slice(0,180)};
+            if(row.youtubeBackendFallback.ready){response=fallback;info=fallbackInfo;}
+          }catch(error){row.youtubeBackendFallback={error:String(error?.message||error).slice(0,180)}}
+        }
         row.embedAvailable=Boolean(info.embedUrl);
         row.extractStatus=row.platform==="spotify"&&row.embedAvailable?"official-embed-only":
           response.ok&&info.ok!==false&&Array.isArray(info.formats)&&info.formats.length>0?"ok":
