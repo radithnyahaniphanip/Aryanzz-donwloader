@@ -531,6 +531,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <link rel="stylesheet" href="/arya-downloader-refresh.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/arya-mythos-legend.css?v=__ARYANZZ_VERSION__">
 <link rel="stylesheet" href="/workspace-identities.css?v=__ARYANZZ_VERSION__">
+<script src="/early-activation.js?v=__ARYANZZ_VERSION__" defer></script>
 </head><body class="ary-motion-enabled arya-v2-enhanced" data-motion="on" data-view="home" data-arya-v2="on">
 <div class="app-shell wrap">
 <section id="home" class="v674-home">
@@ -541,80 +542,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 <div class="v674-mode-switch" role="tablist"><button id="downloadLinkMode" class="active" type="button" role="tab" aria-selected="true">↗ Tempel tautan</button><button id="downloadTitleMode" type="button" role="tab" aria-selected="false">⌕ Cari judul</button><button id="downloadPlaylistMode" type="button" role="tab" aria-selected="false">♫ Daftar Putar</button></div>
 <p id="aryTitleActivationStatus" class="muted" role="status" hidden></p>
 <button id="aryTitleRetry" class="tag" type="button" hidden>Coba muat Cari judul sekali lagi</button>
-<script id="aryTitleEarlyActivation">
-(()=>{
- const title=document.getElementById("downloadTitleMode");
- const status=document.getElementById("aryTitleActivationStatus");
- const retry=document.getElementById("aryTitleRetry");
- if(!title||!status||!retry)return;
- const waitMs=8000;
- let waitTimer=null,retryTimer=null,assetFailed=false,retryStarted=false,retryLoading=false;
- const pending=()=>title.dataset.controlReady!=="true"&&title.dataset.pendingActivation==="true";
- const clearWait=()=>{if(waitTimer!==null){clearTimeout(waitTimer);waitTimer=null;}};
- const showRecovery=()=>{
-  clearWait();
-  if(!pending()){retry.hidden=true;return;}
-  status.hidden=false;
-  status.textContent=retryLoading?"Mencoba memuat Cari judul lagi…":assetFailed
-   ?"Cari judul belum bisa dimuat. Tempel tautan tetap bisa digunakan. Simpan pekerjaanmu sebelum memuat ulang halaman."
-   :"Cari judul lebih lama dari biasanya. Kamu bisa menunggu atau memakai Tempel tautan. Simpan pekerjaanmu jika ingin memuat ulang halaman.";
-  retry.hidden=!assetFailed||retryStarted;
- };
- // Only a failed request for this page's exact title controller permits retry.
- window.addEventListener("error",event=>{
-  const controller=document.getElementById("aryTitleController");
-  if(!controller||event.target!==controller)return;
-  assetFailed=true;
-  showRecovery();
- },true);
- retry.addEventListener("click",()=>{
-  if(!pending()||!assetFailed||retryStarted)return;
-  const original=document.getElementById("aryTitleController");
-  if(!original)return;
-  let source;
-  try{source=new URL(original.getAttribute("src"),location.href);}catch{return;}
-  if(source.origin!==location.origin||source.pathname!=="/v674.js"||!source.searchParams.get("v")||source.searchParams.size!==1)return;
-  retryStarted=true;
-  retryLoading=true;
-  title.dataset.recoveringActivation="true";
-  showRecovery();
-  const script=document.createElement("script");
-  script.src=source.href;
-  const settled=()=>{
-   clearWait();clearTimeout(retryTimer);retryLoading=false;
-   if(title.dataset.controlReady==="true"){retry.hidden=true;return;}
-   delete title.dataset.recoveringActivation;
-   showRecovery();
-  };
-  script.addEventListener("load",settled,{once:true});
-  script.addEventListener("error",settled,{once:true});
-  document.head.append(script);
-  retryTimer=setTimeout(()=>{
-   if(!retryLoading)return;
-   retryLoading=false;
-   showRecovery();
-  },waitMs);
- });
- title.parentElement.addEventListener("click",event=>{
-  if(title.dataset.controlReady==="true")return;
-  const id=event.target.closest?.("button")?.id;
-  if(id==="downloadTitleMode"){
-   if(pending())return; // Repeated taps do not extend the waiting state.
-   title.dataset.pendingActivation="true";
-   if(assetFailed){showRecovery();return;}
-   status.hidden=false;
-   status.textContent="Menyiapkan Cari judul…";
-   waitTimer=setTimeout(showRecovery,waitMs);
-  }else if(id==="downloadLinkMode"||id==="downloadPlaylistMode"){
-   clearWait();
-   delete title.dataset.pendingActivation;
-   retry.hidden=true;
-   status.hidden=true;
-   status.textContent="";
-  }
- });
-})();
-</script>
+
 
 <div class="v736-platform-search-heading">
 <label class="v736-platform-search-label" for="platformSearch">CARI PLATFORM</label>
@@ -659,33 +587,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
  </div>
 </div>
 </div>
-<script id="aryanzzEarlyAnalyze">
-(() => {
-  const button=document.getElementById("analyze"), input=document.getElementById("url");
-  const status=document.getElementById("linkMediaKindHelp");
-  if(!button||!input)return;
-  let pending=null, timer=null;
-  const originalStatus=status?.textContent;
-  const capture=event=>{
-    event.preventDefault();event.stopImmediatePropagation();
-    pending={value:input.value};
-    if(status)status.textContent="Memuat pemeriksa tautan…";
-    if(timer===null)timer=setTimeout(()=>{
-      if(status)status.textContent="Pemeriksa belum termuat. Jika tidak segera mulai, muat ulang halaman dan coba lagi.";
-    },15000);
-  };
-  const onEnter=event=>{if(event.key==="Enter"&&!event.isComposing)capture(event);};
-  button.addEventListener("click",capture,{capture:true});
-  input.addEventListener("keydown",onEnter,{capture:true});
-  button.aryanzzTakePendingAnalysis=()=>{
-    button.removeEventListener("click",capture,{capture:true});
-    input.removeEventListener("keydown",onEnter,{capture:true});
-    clearTimeout(timer);
-    if(pending&&status)status.textContent=originalStatus;
-    return pending?.value===input.value?pending:null;
-  };
-})();
-</script>
+
 <div id="titleModePanel" hidden><label class="label" for="titleSearch">CARI VIDEO / AUDIO / GAMBAR</label><div class="v674-input-row v674-search-type-row"><select id="titleSearchType" class="field" aria-label="Jenis hasil pencarian"><option value="video">Video</option><option value="audio">Audio / MP3</option><option value="image">Gambar</option></select></div><div class="inputrow v674-input-row"><input class="field" id="titleSearch" type="search" placeholder="Contoh: DJ Alan Walker, Tabola Bale, gambar kucing…" autocomplete="off"><button class="primary" id="titleSearchBtn" type="button">Cari ⌕</button></div><p class="v674-title-help" id="titleSearchHelp">Pilih platform dan jenis hasil. Hasil hanya dari platform yang dipilih.</p><div class="v674-search-results" id="titleSearchResults" hidden aria-live="polite"></div></div>
 <section id="playlistModePanel" class="ary-playlist-workspace" hidden aria-labelledby="playlistModeTitle">
  <h3 id="playlistModeTitle">Daftar Putar Media</h3>
