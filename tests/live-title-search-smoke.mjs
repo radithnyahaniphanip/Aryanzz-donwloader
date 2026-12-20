@@ -51,6 +51,8 @@ console.log("YOUTUBE_SELECTED_SOURCE",JSON.stringify({
 assert.equal(infoResponse.status,200,"Selecting a YouTube title result must reach the public hybrid media inspector.");
 assert.equal(info.providerReady,true,"Selected YouTube title must resolve to at least one public media stream without Railway or login.");
 const formats=Array.isArray(info.formats)?info.formats:[];
+const selectedVideoId=new URL(selected.url).searchParams.get("v")||new URL(selected.url).pathname.match(/\/(?:shorts|embed|live)\/([A-Za-z0-9_-]{11})/)?.[1]||"";
+assert.match(selectedVideoId,/^[A-Za-z0-9_-]{11}$/,"Selected YouTube result must have a valid video ID.");
 const mp4=formats.filter(item=>item.mode==="video"&&item.ext==="mp4"&&item.url).sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0))[0];
 const audio=formats.find(item=>item.mode==="audio"&&["m4a","mp3","aac","opus","ogg","webm"].includes(String(item.ext||"").toLowerCase())&&item.url);
 assert.ok(mp4,"Selected YouTube title must expose a genuine MP4 stream.");
@@ -60,6 +62,9 @@ const probe=async item=>{
   endpoint.searchParams.set("instance",item.instance||info.instance||"");
   endpoint.searchParams.set("ext",item.ext);
   endpoint.searchParams.set("title",info.title||selected.title);
+  endpoint.searchParams.set("videoId",selectedVideoId);
+  endpoint.searchParams.set("mode",item.mode);
+  if(Number(item.height)>0)endpoint.searchParams.set("height",String(item.height));
   endpoint.searchParams.set("probe","1");
   const response=await fetch(endpoint,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(35000)});
   const data=await response.json().catch(()=>({}));
