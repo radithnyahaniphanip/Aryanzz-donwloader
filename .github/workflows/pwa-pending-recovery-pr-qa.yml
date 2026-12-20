@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   pending-pwa-recovery:
-    if: (github.head_ref == 'dot/recover-pending-pwa' || github.head_ref == 'dot/mp4-pwa-combined-review') && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'dot/recover-pending-pwa' || github.head_ref == 'dot/mp4-pwa-combined-review' || github.head_ref == 'fix/chrome-media-340e6ba1') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
