@@ -14,9 +14,12 @@ async function refreshReleaseBadge(){
   const build=String(release?.buildId||"").trim();
   if(!/^\d+\.\d+\.\d+$/.test(build))return;
   const shortBuild=build.split(".").pop();
-  badge.textContent="V2 GRATIS";
-  badge.title="ARYANZZ V2 GRATIS · Build "+build;
-  badge.setAttribute("aria-label","ARYANZZ V2 GRATIS · Build aktif "+build);
+  const publicVersion=document.querySelector('meta[name="aryanzz-public-version"]')?.content||"V2";
+  const releaseChannel=document.querySelector('meta[name="aryanzz-release-channel"]')?.content||"V2";
+  const badgeLabel=releaseChannel==="PREVIEW"?publicVersion+" PREVIEW":"V2 GRATIS";
+  badge.textContent=badgeLabel;
+  badge.title="ARYANZZ "+badgeLabel+" · Build "+build;
+  badge.setAttribute("aria-label","ARYANZZ "+badgeLabel+" · Build aktif "+build);
   badge.dataset.buildId=build;
  }catch{}
 }
