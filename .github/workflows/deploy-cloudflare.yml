@@ -432,10 +432,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PR_HEAD_REF: ${{ github.head_ref || github.ref_name }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          PREVIEW_NAME: "qa/v2-downloader-safe"
         run: |
           set -euo pipefail
-          echo "Creating a branch-isolated Preview using only wrangler.toml [previews] settings."
-          npx wrangler preview --ignore-base-config --name "$PR_HEAD_REF" --tag "${PR_HEAD_SHA:0:7}" --message "Isolated V2 downloader live-provider QA" --json
+          echo "Creating a new isolated Preview, separate from the older preview that inherited production resources."
+          npx wrangler preview --ignore-base-config --name "$PREVIEW_NAME" --tag "${PR_HEAD_SHA:0:7}" --message "Isolated V2 downloader live-provider QA" --json
 
       - name: Probe live TikTok MP4 and YouTube title search on the isolated Worker Preview
         if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
@@ -446,6 +447,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           PR_HEAD_REF: ${{ github.head_ref || github.ref_name }}
+          PREVIEW_NAME: "qa/v2-downloader-safe"
         run: |
           node --input-type=module <<'NODE'
           import {spawnSync} from "node:child_process";
@@ -453,7 +455,8 @@ jobs:
           const token=process.env.CLOUDFLARE_API_TOKEN;
           const sha=String(process.env.PR_HEAD_SHA||"").toLowerCase();
           const branch=String(process.env.PR_HEAD_REF||"");
-          if(!account||!token||!/^[0-9a-f]{40}$/.test(sha)||!branch){
+          const previewName=String(process.env.PREVIEW_NAME||"");
+          if(!account||!token||!/^[0-9a-f]{40}$/.test(sha)||!branch||!previewName){
             console.log("LIVE_PREVIEW_PROBE_SKIPPED missing preview credentials or commit identity");
             process.exit(0);
           }
@@ -465,11 +468,11 @@ jobs:
             try{
               const listUrl=new URL(api+"/previews");
               listUrl.searchParams.set("per_page","100");
-              listUrl.searchParams.set("name",branch);
+              listUrl.searchParams.set("name",previewName);
               const listResponse=await fetch(listUrl,{headers,signal:AbortSignal.timeout(15000)});
               const list=await listResponse.json().catch(()=>({}));
               if(!listResponse.ok||list.success!==true)throw new Error("Preview list HTTP "+listResponse.status);
-              preview=(list.result||[]).find(item=>item.name===branch)||null;
+              preview=(list.result||[]).find(item=>item.name===previewName)||null;
               if(preview){
                 const deploymentsResponse=await fetch(api+"/previews/"+encodeURIComponent(preview.id)+"/deployments?per_page=100&page=1",{headers,signal:AbortSignal.timeout(15000)});
                 const deployments=await deploymentsResponse.json().catch(()=>({}));
@@ -489,7 +492,7 @@ jobs:
           const unsafeTypes=Object.entries(env).filter(([key,value])=>value?.type==="secret_text"||(value?.type!=="plain_text"&&value?.type!=="assets")).map(([key,value])=>key+" ("+String(value?.type||"unknown")+")");
           const present=[...namedProductionResources,...unsafeTypes];
           if(present.length)throw new Error("Preview is not isolated; live probes blocked before API calls: "+present.join(", "));
-          const url=new URL((deployment.urls||[])[0]||"");
+          const url=new URL((preview.urls||[])[0]||"");
           if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev"))throw new Error("Exact Preview deployment URL is missing or untrusted.");
           console.log("PASS isolated Preview matches PR commit and contains no production account, payment, AI, or provider secrets.",JSON.stringify({commit:shortSha,deployment:deployment.id,preview:preview.name}));
           for(const [name,file] of [["TIKTOK","tests/live-tiktok-user-link.mjs"],["TITLE_SEARCH","tests/live-title-search-smoke.mjs"]]){
