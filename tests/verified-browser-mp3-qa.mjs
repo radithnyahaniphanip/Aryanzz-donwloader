@@ -34,7 +34,7 @@ const mp4=(()=>{
   const file=resolve(dir,"input.mp4");
   execFileSync("ffmpeg",["-v","error","-f","lavfi","-i","color=c=black:s=160x90:r=12:d=2",
    "-f","lavfi","-i","sine=frequency=440:duration=2","-c:v","mpeg4","-q:v","5",
-   "-c:a","aac","-b:a","96k","-shortest","-movflags","+faststart",file]);
+   "-ac","2","-ar","48000","-c:a","aac","-b:a","96k","-shortest","-movflags","+faststart",file]);
   return readFileSync(file);
  }finally{rmSync(dir,{recursive:true,force:true});}
 })();
