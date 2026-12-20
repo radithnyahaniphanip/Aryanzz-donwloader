@@ -53,6 +53,7 @@ function createYoutubeMp4Service(options={}){
   const jobs=new Map(),catalog=new Map(),buckets=new Map();
   const startProcess=options.spawn||spawn;
   const now=options.now||Date.now;
+  const trustedProxy=options.trustedProxy===true;
   let active=0,metadataActive=0;
   const metadataInflight=new Map();
   const send=(res,status,data)=>{
@@ -174,7 +175,7 @@ function createYoutubeMp4Service(options={}){
     return JSON.parse(raw);
   }
   function allow(req,limit){
-    // A tokenless bridge must not trust client-supplied x-forwarded-for.
+    // Trust the source IP header only when the authenticated Worker proxy is enabled.
     const ip=String(trustedProxy&&req.headers["x-aryanzz-ip"]?req.headers["x-aryanzz-ip"]:req.socket?.remoteAddress||"unknown");
     const bucket=buckets.get(ip)||{start:now(),reads:0,jobs:0};
     if(now()-bucket.start>=60000){bucket.start=now();bucket.reads=0;bucket.jobs=0;}
