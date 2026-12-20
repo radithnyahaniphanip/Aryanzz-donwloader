@@ -4,18 +4,20 @@ import {createApp} from "../integrations/scrapr-bridge/server.cjs";
 import {RATES as MP3_RATES} from "../integrations/scrapr-bridge/youtube-audio.cjs";
 import worker from "../src/index.js";
 
-assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"https://scrapr.example");
-assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example"}),"");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true"}),"https://scrapr.example");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),"");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr-node-production.up.railway.app",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true"}),"");
+assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"http://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true"}),"");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://user:pass@scrapr.example"}),"");
 assert.equal(scraprBridgeOrigin({SCRAPR_BRIDGE_URL:"https://scrapr.example:8443"}),"");
 assert.deepEqual([...MP3_RATES].sort((a,b)=>a-b),[128,192,256,320],"MP3 bridge must accept all four advertised bitrates, including 320 kbps.");
 assert.equal(scraprBridgeConfigured({}),false);
-assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example"}),true);
-const missingTokenStatus=await scraprBridgeStatus({SCRAPR_BRIDGE_URL:"https://scrapr.example"});
+assert.equal(scraprBridgeConfigured({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true"}),true);
+const missingTokenStatus=await scraprBridgeStatus({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true"});
 assert.equal(missingTokenStatus.configured,true);
 assert.equal(missingTokenStatus.tokenConfigured,false);
 assert.equal(missingTokenStatus.online,false);
-assert.equal((await scraprBridgeCatalog({SCRAPR_BRIDGE_URL:"https://scrapr.example"},{refresh:true})).ok,false);
+assert.equal((await scraprBridgeCatalog({SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true"},{refresh:true})).ok,false);
 
 const methodRows=[
  {method:"tiktok.snaptik",group:"tiktok",inputType:"url",enabled:true},
@@ -71,7 +73,7 @@ globalThis.fetch=async(input,init={})=>{
  throw new Error("Unexpected bridge URL "+url);
 };
 try{
- const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
+ const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
  assert.equal((await scraprBridgeStatus(env)).online,true);
  assert.equal((await scraprBridgeCatalog(env,{refresh:true})).ok,true);
  assert.equal((await scraprBridgeResolve(env,"tiktok.snaptik","https://www.tiktok.com/@demo/video/1234567890123456789")).ok,true);
