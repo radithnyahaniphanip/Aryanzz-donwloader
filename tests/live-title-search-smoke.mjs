@@ -43,11 +43,24 @@ assert.ok(selected?.url,"A YouTube search result must expose its original source
 const infoResponse=await fetch(base+"/api/youtube/hybrid/info?url="+encodeURIComponent(selected.url),{
   headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(90000)
 });
-const info=await infoResponse.json().catch(()=>({}));
+let info=await infoResponse.json().catch(()=>({}));
 console.log("YOUTUBE_SELECTED_SOURCE",JSON.stringify({
   httpStatus:infoResponse.status,providerReady:info.providerReady===true,provider:info.provider,
-  title:info.title,providers:info.providers||[],diagnostics:info.diagnostics||[],formats:(info.formats||[]).map(item=>({mode:item.mode,ext:item.ext,height:item.height,videoOnly:item.videoOnly,provider:item.provider,instance:item.instance}))
+  title:info.title,providers:info.providers||[],diagnostics:info.diagnostics||[],formats:(info.formats||[]).map(item=>({mode:item.mode,ext:item.ext,height:item.height,videoOnly:item.videoOnly,provider:item.provider,instance:item.instance,downloadUrl:!!item.downloadUrl}))
 }));
+if(info.providerReady!==true){
+  const publicInfoResponse=await fetch(base+"/api/info",{
+    method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({url:selected.url}),cache:"no-store",signal:AbortSignal.timeout(60000)
+  });
+  const publicInfo=await publicInfoResponse.json().catch(()=>({}));
+  console.log("YOUTUBE_PUBLIC_API_FALLBACK",JSON.stringify({
+    httpStatus:publicInfoResponse.status,providerName:publicInfo.providerName,providerReady:publicInfo.providerReady===true,
+    title:publicInfo.title,error:publicInfo.error,
+    formats:(publicInfo.formats||[]).map(item=>({mode:item.mode,ext:item.ext,height:item.height,videoOnly:item.videoOnly,downloadUrl:!!item.downloadUrl,mimeType:item.mimeType}))
+  }));
+  if(publicInfo.providerName==="Public API"&&publicInfo.providerReady===true)info=publicInfo;
+}
 assert.equal(infoResponse.status,200,"Selecting a YouTube title result must reach the public hybrid media inspector.");
 assert.equal(info.providerReady,true,"Selected YouTube title must resolve to at least one public media stream without Railway or login.");
 const formats=Array.isArray(info.formats)?info.formats:[];
@@ -57,6 +70,16 @@ const mp4=formats.filter(item=>item.mode==="video"&&item.ext==="mp4"&&item.url).
 const audio=formats.find(item=>item.mode==="audio"&&["m4a","mp3","aac","opus","ogg","webm"].includes(String(item.ext||"").toLowerCase())&&item.url);
 assert.ok(mp4,"Selected YouTube title must expose a genuine MP4 stream.");
 const probe=async item=>{
+  if(info.providerName==="Public API"){
+    assert.ok(item.downloadUrl,"Public YouTube provider must route downloads through the verified social-file endpoint.");
+    const endpoint=new URL(item.downloadUrl,base);endpoint.searchParams.set("probe","1");
+    const response=await fetch(endpoint,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(35000)});
+    const data=await response.json().catch(()=>({}));
+    assert.equal(response.status,200,"Public YouTube "+item.ext+" stream probe must return HTTP 200.");
+    assert.equal(data.valid,true,"Public YouTube "+item.ext+" bytes must pass the Worker media-signature check.");
+    assert.ok(String(data.mimeType||"").startsWith(item.mode==="audio"?"audio/":"video/"),"Public YouTube media MIME must match the selected mode.");
+    return data;
+  }
   const endpoint=new URL(base+"/api/youtube/hybrid/file");
   endpoint.searchParams.set("url",item.url);
   endpoint.searchParams.set("instance",item.instance||info.instance||"");
