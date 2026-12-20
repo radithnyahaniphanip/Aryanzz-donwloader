@@ -87,6 +87,8 @@ binding = "AI"
 [previews]
 
 [previews.vars]
+ARYANZZ_D1_SCHEMA_BOOTSTRAP = "disabled"
+ARYANZZ_PUBLIC_ORIGIN = "https://fix-v2-local-mp3-from-verified-video-aryanzz-donwloader.aryanz.workers.dev"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
