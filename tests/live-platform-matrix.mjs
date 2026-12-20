@@ -430,13 +430,15 @@ if(youtubeAudioSource){
   console.log("[BACKEND-AUDIO-PREFLIGHT] "+JSON.stringify(live.backendAudioPreflight));
 }
 
-const youtubeVideoRow=rows.find(row=>row.platform==="youtube"&&row.searchMode==="video");
-if(youtubeVideoSource&&youtubeVideoRow?.backendPreflight?.ready===true){
+live.backendCoreVideoTransfers={};
+for(const platform of ["youtube","tiktok","instagram","facebook"]){
+  const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
+  if(!row?.backendPreflight?.ready||!row.sourceUrl)continue;
   try{
-    live.backendYoutubeVideoTransfer=await verifyBackendTransfer(youtubeVideoSource,"video",
-      Number(youtubeVideoRow.backendPreflight.quality)||480,320);
-  }catch(error){live.backendYoutubeVideoTransfer={error:String(error?.message||error).slice(0,180)}}
-  console.log("[BACKEND-YOUTUBE-MP4-TRANSFER] "+JSON.stringify(live.backendYoutubeVideoTransfer));
+    live.backendCoreVideoTransfers[platform]=await verifyBackendTransfer(row.sourceUrl,"video",
+      Number(row.backendPreflight.quality)||480,320);
+  }catch(error){live.backendCoreVideoTransfers[platform]={error:String(error?.message||error).slice(0,180)}}
+  console.log("[BACKEND-CORE-MP4-TRANSFER] "+JSON.stringify({platform,...live.backendCoreVideoTransfers[platform]}));
 }
 if(youtubeAudioSource&&live.backendAudioPreflight?.ready===true){
   try{live.backendYoutubeAudioTransfer=await verifyBackendTransfer(youtubeAudioSource,"audio",480,320);}
@@ -468,7 +470,7 @@ const summary={
   backendVideoFormatsReady:rows.filter(row=>row.searchMode==="video"&&row.backendPreflight?.ready===true).length,
   backendAudioFormatsReady:rows.filter(row=>row.searchMode==="audio"&&row.backendPreflight?.ready===true).length,
   backendAudioPreflightReady:live.backendAudioPreflight?.ready===true,
-  backendYoutubeVideoTransferReady:live.backendYoutubeVideoTransfer?.valid===true,
+  backendCoreVideoTransferReady:Object.values(live.backendCoreVideoTransfers||{}).filter(item=>item?.valid===true).length,
   backendYoutubeAudioTransferReady:live.backendYoutubeAudioTransfer?.valid===true,
   imageLink:live.imageLink,
   spotifyEmbedAvailable:rows.some(row=>row.platform==="spotify"&&row.embedAvailable),
@@ -478,7 +480,7 @@ const summary={
 const requiredCoreVideoPlatforms=["youtube","tiktok","instagram","facebook"];
 const coreVideoFailures=requiredCoreVideoPlatforms.filter(platform=>{
   const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
-  const backendVerified=platform==="youtube"&&live.backendYoutubeVideoTransfer?.valid===true;
+  const backendVerified=live.backendCoreVideoTransfers?.[platform]?.valid===true;
   return !row||!(row.mediaProbe?.valid===true||backendVerified);
 });
 const coreSearchFailures=requiredCoreVideoPlatforms.filter(platform=>{
@@ -495,7 +497,7 @@ if(!live.playlists.youtube?.ok)releaseBlockers.push("YouTube playlist search/res
 if(!summary.live.globalSearches.video?.results)releaseBlockers.push("Global video title search returned no results.");
 if(summary.imageDownloadReady===0)releaseBlockers.push("No real image preview/download passed signature verification.");
 summary.releaseGate={passed:releaseBlockers.length===0,coreVideoFailures,coreSearchFailures,audioSearchWithResults,audioOutputReady,
-  backendYoutubeVideoTransferReady:summary.backendYoutubeVideoTransferReady,
+  backendCoreVideoTransferReady:summary.backendCoreVideoTransferReady,
   backendYoutubeAudioTransferReady:summary.backendYoutubeAudioTransferReady,
   youtubePlaylistReady:live.playlists.youtube?.ok===true,blockers:releaseBlockers};
 writeFileSync("platform-matrix.json",JSON.stringify(summary,null,2)+"\n");
@@ -522,7 +524,7 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   backendVideoFormatsReady:summary.backendVideoFormatsReady,
   backendAudioFormatsReady:summary.backendAudioFormatsReady,
   backendAudioPreflightReady:summary.backendAudioPreflightReady,
-  backendYoutubeVideoTransferReady:summary.backendYoutubeVideoTransferReady,
+  backendCoreVideoTransferReady:summary.backendCoreVideoTransferReady,
   backendYoutubeAudioTransferReady:summary.backendYoutubeAudioTransferReady,
   imageLink:summary.imageLink,
   spotifyEmbedAvailable:summary.spotifyEmbedAvailable,
