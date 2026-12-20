@@ -5,8 +5,8 @@ const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.d
 const dedicated=PLATFORM_CATALOG.filter(platform=>platform.providerKey!=="aio");
 const imagePlatforms=dedicated.filter(platform=>!platform.aliasOf&&platform.mediaModes?.includes("image"));
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-const sampleLinks={youtube:"https://www.youtube.com/watch?v=BaW_jenozKc",tiktok:"https://vt.tiktok.com/ZSGVHRjGq/",instagram:"https://www.instagram.com/reel/DUtY_OyjMwq/",threads:"https://www.threads.com/share/_hmjQ-mLv",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp",spotify:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"};
-const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"travel Bali",instagramlite:"travel Bali",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"video lucu Indonesia",facebooklite:"video lucu Indonesia",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"lofi hip hop",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
+const sampleLinks={youtube:"https://www.youtube.com/watch?v=BaW_jenozKc",tiktok:"https://vt.tiktok.com/ZSGVHRjGq/",instagram:"https://www.instagram.com/reel/DUtY_OyjMwq/",facebook:"https://www.facebook.com/NASA/videos/1557618349384047/",threads:"https://www.threads.com/share/_hmjQ-mLv",soundcloud:"https://soundcloud.com/monstercat/alone",snackvideo:"https://s.snackvideo.com/p/ztwycdXp",spotify:"https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"};
+const titleSearchQueries={youtube:"Tabola Bale",tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"NASA reel",instagramlite:"NASA reel",snackvideo:"video lucu",capcut:"template capcut viral",pinterest:"aesthetic wallpaper",facebook:"NASA video",facebooklite:"NASA video",x:"Indonesia trending",threads:"travel Bali",reddit:"cats",vimeo:"short film",soundcloud:"Monstercat Alone",spotify:"lofi hip hop",douyin:"抖音 搞笑",cocofun:"video lucu",kuaishou:"搞笑视频"};
 const imageSearchQueries={tiktok:"kucing lucu",tiktoklite:"kucing lucu",instagram:"kucing lucu",instagramlite:"kucing lucu",capcut:"wallpaper aesthetic",pinterest:"aesthetic wallpaper",facebook:"kucing lucu",facebooklite:"kucing lucu",x:"wallpaper",threads:"aesthetic"};
 
 async function probeImage(rawUrl){
@@ -425,15 +425,20 @@ const coreVideoFailures=requiredCoreVideoPlatforms.filter(platform=>{
   const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
   return !row||!(row.mediaProbe?.valid===true||row.backendPreflight?.ready===true);
 });
+const coreSearchFailures=requiredCoreVideoPlatforms.filter(platform=>{
+  const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
+  return !row||Number(row.searchResults||0)<1;
+});
 const audioSearchWithResults=rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length;
 const audioOutputReady=summary.verifiedAudioFiles>0||summary.backendAudioPreflightReady;
 const releaseBlockers=[];
 if(coreVideoFailures.length)releaseBlockers.push("Core MP4 extraction/format readiness missing: "+coreVideoFailures.join(", "));
+if(coreSearchFailures.length)releaseBlockers.push("Core platform title search returned no results: "+coreSearchFailures.join(", "));
 if(audioSearchWithResults===0||!audioOutputReady)releaseBlockers.push("Cari Judul audio and MP3 320 kbps are not both verified.");
 if(!live.playlists.youtube?.ok)releaseBlockers.push("YouTube playlist search/resolve returned no usable playlist.");
 if(!summary.live.globalSearches.video?.results)releaseBlockers.push("Global video title search returned no results.");
 if(summary.imageDownloadReady===0)releaseBlockers.push("No real image preview/download passed signature verification.");
-summary.releaseGate={passed:releaseBlockers.length===0,coreVideoFailures,audioSearchWithResults,audioOutputReady,
+summary.releaseGate={passed:releaseBlockers.length===0,coreVideoFailures,coreSearchFailures,audioSearchWithResults,audioOutputReady,
   youtubePlaylistReady:live.playlists.youtube?.ok===true,blockers:releaseBlockers};
 writeFileSync("platform-matrix.json",JSON.stringify(summary,null,2)+"\n");
 console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
