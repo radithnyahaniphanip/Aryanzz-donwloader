@@ -187,10 +187,11 @@ window.ARYANZZToolRoutes=Object.freeze({
  list:()=>[...routes.values()].map(({slug,path,title,panel,stageId,toolboxId})=>({slug,path,title,panel,stageId,toolboxId})),
  open:slug=>{const item=findItem(slug);return item?activateItem(item,{push:true}):false;}
 });
-function boot(){
+function bootAfterParsing(){
  buildRoutes();
- applyLocation();
+ if(document.readyState==="interactive")document.addEventListener("DOMContentLoaded",applyLocation,{once:true});
+ else applyLocation();
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});
-else boot();
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",()=>{buildRoutes();queueMicrotask(applyLocation);},{once:true});
+else bootAfterParsing();
 })();
