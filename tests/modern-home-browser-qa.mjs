@@ -44,6 +44,20 @@ try{
   assert.ok(desktop.scrollWidth<=desktop.viewportWidth+1,"Desktop layout must not overflow horizontally.");
   assert.ok(desktop.hero.right<=desktop.viewportWidth+1&&desktop.card.right<=desktop.viewportWidth+1);
 
+  // The new design must leave the original three working modes interactive.
+  await page.locator("#downloadTitleMode").click();
+  await page.locator("#titleModePanel").waitFor({state:"visible",timeout:5000});
+  assert.equal(await page.locator("#downloadTitleMode").getAttribute("aria-selected"),"true");
+  await page.locator("#downloadPlaylistMode").click();
+  await page.locator("#playlistModePanel").waitFor({state:"visible",timeout:5000});
+  assert.equal(await page.locator("#downloadPlaylistMode").getAttribute("aria-selected"),"true");
+  await page.locator("#downloadLinkMode").click();
+  await page.locator("#linkModePanel").waitFor({state:"visible",timeout:5000});
+  assert.equal(await page.locator("#downloadLinkMode").getAttribute("aria-selected"),"true");
+  await page.locator('#platformPicker [data-platform="youtube"]').click();
+  assert.equal(await page.locator('#platformPicker [data-platform="youtube"]').getAttribute("aria-pressed"),"true");
+  await page.locator('#platformPicker [data-platform="all"]').click();
+
   await page.setViewportSize({width:390,height:844});
   await page.waitForTimeout(150);
   const mobile=await page.evaluate(()=>{
