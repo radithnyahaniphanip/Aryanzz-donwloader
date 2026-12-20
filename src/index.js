@@ -3955,12 +3955,19 @@ const MUSIC_RATE_BUCKETS=new Map();
 function isYouTubeUrl(raw){
   try{const u=new URL(raw),h=u.hostname.toLowerCase();return ["http:","https:"].includes(u.protocol)&&["youtube.com","www.youtube.com","m.youtube.com","music.youtube.com","youtu.be","www.youtu.be","youtube-nocookie.com","www.youtube-nocookie.com"].includes(h);}catch{return false;}
 }
+// Probe the two currently documented public instances with successful stream checks first.
+ // The dynamic directory is appended afterwards; the first ten are actually probed.
 const PIPED_PUBLIC_INSTANCES=[
-"https://pipedapi.ducks.party","https://pipedapi.kavin.rocks","https://pipedapi.leptons.xyz","https://pipedapi.nosebs.ru",
-"https://pipedapi-libre.kavin.rocks","https://piped-api.privacy.com.de","https://pipedapi.adminforge.de",
-"https://api.piped.yt","https://pipedapi.drgns.space","https://pipedapi.owo.si",
-"https://pipedapi.ducks.party","https://piped-api.codespace.cz","https://pipedapi.reallyaweso.me",
-"https://api.piped.private.coffee","https://pipedapi.darkness.services","https://pipedapi.orangenet.cc"
+"https://api.piped.private.coffee","https://pipedapi.ducks.party",
+"https://pipedapi.qwik.space","https://pipedapi.aeong.one",
+"https://api.piped.minionflo.net","https://pipedapi.in.projectsegfau.lt",
+"https://api.piped.projectsegfau.lt","https://pipedapi.kavin.rocks",
+"https://pipedapi.leptons.xyz","https://pipedapi.nosebs.ru",
+"https://pipedapi-libre.kavin.rocks","https://piped-api.privacy.com.de",
+"https://pipedapi.adminforge.de","https://api.piped.yt",
+"https://pipedapi.drgns.space","https://pipedapi.owo.si",
+"https://piped-api.codespace.cz","https://pipedapi.reallyaweso.me",
+"https://pipedapi.darkness.services","https://pipedapi.orangenet.cc"
 ];
 const INVIDIOUS_PUBLIC_INSTANCES=["https://inv.nadeko.net","https://invidious.nerdvpn.de","https://invidious.tiekoetter.com"];
 const HYBRID_MEDIA_ROOTS=["kavin.rocks","leptons.xyz","nosebs.ru","privacy.com.de","adminforge.de","piped.yt","drgns.space","owo.si","ducks.party","codespace.cz","reallyaweso.me","private.coffee","darkness.services","orangenet.cc"];
