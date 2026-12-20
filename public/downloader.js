@@ -1415,43 +1415,32 @@
     const audio=mode==="audio";
     const bitrate=[128,192,256,320].includes(Number(audioBitrate))?Number(audioBitrate):192;
     const quality=Number(height)||720;
-    const endpoint=audio?"/api/youtube/server/audio/jobs":"/api/youtube/server/mp4/jobs";
-    const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality};
-    const startResponse=await fetch(endpoint,{
-      method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload),
-      cache:"no-store",signal:downloadTimeoutSignal(30000)
-    });
-    const startData=await startResponse.json().catch(()=>({}));
-    if(!startResponse.ok||!startData.id)throw new Error(startData.error||"Server Railway gagal memulai pekerjaan unduhan.");
-    const statusUrl=endpoint+"/"+encodeURIComponent(startData.id);
-    const deadline=Date.now()+(audio?240000:540000);
-    let job=startData;
-    let lastChange=Date.now(),lastPercent=-1,lastStatus="";
-    while(!job.fileReady&&job.status!=="ready"&&job.status!=="failed"){
-      if(activeDownloadController?.signal.aborted)throw new DOMException("Unduhan dibatalkan.","AbortError");
-      if(Date.now()>=deadline)throw new Error("Proses server melewati batas waktu. Coba lagi setelah antrean kosong.");
-      await new Promise(resolve=>setTimeout(resolve,1500));
-      const statusResponse=await fetch(statusUrl,{cache:"no-store",signal:downloadTimeoutSignal(15000)});
-      job=await statusResponse.json().catch(()=>({}));
-      if(!statusResponse.ok)throw new Error(job.error||"Status pekerjaan unduhan tidak dapat diperiksa.");
-      const percent=Math.max(0,Math.min(98,Number(job.progress)||0));
-      if(job.status!==lastStatus||percent>lastPercent){lastChange=Date.now();lastStatus=job.status;lastPercent=percent;}
-      if(bar)bar.style.width=percent+"%";
-      if(progressText)progressText.textContent=audio?"Membuat MP3 di server Railway…":"Membuat MP4 "+quality+"p di server Railway…";
-      if(progressMeta)progressMeta.textContent=(job.status==="queued"?"Antrean server":job.status==="processing"?"Server sedang memproses":"Menunggu server")+" · "+percent+"%"+(Date.now()-lastChange>=30000?" · belum ada kemajuan baru; kamu bisa membatalkan penantian.":"");
-    }
-    if(job.status==="failed")throw new Error(job.error||"Server tidak dapat membuat file dari sumber ini.");
-    if(!job.fileReady&&job.status!=="ready")throw new Error("File belum siap. Coba lagi setelah proses server selesai.");
-    const fileUrl=statusUrl+"/file";
+    const buildDownloadUrl=probe=>{
+      const endpoint=new URL("/api/download",location.origin);
+      endpoint.searchParams.set("url",source.href);
+      endpoint.searchParams.set("mode",audio?"audio":"video");
+      endpoint.searchParams.set("quality",String(quality));
+      if(audio)endpoint.searchParams.set("bitrate",String(bitrate));
+      const title=String(info.outputName||info.title||"").slice(0,120);
+      if(title)endpoint.searchParams.set("title",title);
+      if(probe)endpoint.searchParams.set("probe","1");
+      return endpoint;
+    };
+    const preflight=buildDownloadUrl(true);
+    const check=await fetch(preflight.href,{method:"GET",headers:{accept:"application/json"},cache:"no-store",signal:downloadTimeoutSignal(70000)});
+    const proof=await check.json().catch(()=>({}));
+    if(!check.ok||proof.ok!==true||proof.ready!==true)
+      throw new Error(String(proof.error||"Backend mandiri belum mengonfirmasi format unduhan yang dipilih.").slice(0,280));
+    const fileUrl=buildDownloadUrl(false).href;
     const extension=audio?"mp3":"mp4";
     const suffix=audio?"":"-"+quality+"p";
-    const filename=safeFilename(String(info.outputName||info.title||"aryanzz-media").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+suffix+"."+extension);
+    const filename=safeFilename(String(info.outputName||info.title||proof.title||"aryanzz-media").replace(/\.(?:mp4|mp3|m4a|webm|mov)$/i,"")+suffix+"."+extension);
     const container=bar?.parentElement?.parentElement;
     if(bar)bar.style.width="100%";
-    if(progressText)progressText.textContent=audio?"MP3 siap · mengirim file ke Chrome…":"MP4 siap · mengirim file ke Chrome…";
-    if(progressMeta)progressMeta.textContent="File sudah dibuat dan diverifikasi oleh server Railway.";
+    if(progressText)progressText.textContent=audio?"MP3 siap · menyerahkan unduhan ke Chrome…":"MP4 "+quality+"p siap · menyerahkan unduhan ke Chrome…";
+    if(progressMeta)progressMeta.textContent="Backend yt-dlp + FFmpeg mengonfirmasi format. Chrome akan menerima file setelah server membuat dan memeriksa hasilnya.";
     handoffDownloadToChrome(container,fileUrl,filename,bar,progressText,progressMeta,{
-      reason:audio?"Server Railway membuat MP3 dan memeriksa tanda tangan file sebelum diunduh.":"Server Railway membuat MP4 dan memeriksa file sebelum diunduh."
+      reason:"Backend mandiri membuat dan memeriksa file; Chrome menangani transfer langsung agar memori perangkat tetap aman."
     });
     remember(source.href,filename,mode,audio?bitrate:quality);
     return filename;
