@@ -254,3 +254,35 @@
 #toolsArea[data-ary-tool-theme="spreadsheet"] #v1LightTools .v1lt-tool-card{border-radius:8px}
 #toolsArea[data-ary-tool-theme="jwt"] #v1LightTools .v1lt-tool-card{border-radius:12px;border-left:2px solid var(--ary-identity-accent)}
 #toolsArea[data-ary-tool-theme="regex"] #v1LightTools .v1lt-tool-card{border-radius:9px}
+
+
+/* Sticker Maker is a separate image-crafting workspace, not an Emote Studio clone. */
+#toolsArea[data-ary-tool-theme="sticker"]{
+ --ary-identity-accent:#ffb49f;
+ --ary-identity-glow:rgba(245,133,111,.19);
+ --ary-identity-line:rgba(244,158,137,.2);
+ --ary-identity-surface:#211715;
+ --ary-identity-radius:18px;
+}
+#toolsArea[data-ary-tool-theme="sticker"]::before{
+ background:radial-gradient(ellipse at 8% 0%,rgba(255,143,118,.2),transparent 43%),radial-gradient(ellipse at 90% 70%,rgba(178,143,255,.13),transparent 40%);
+}
+#toolsArea[data-ary-tool-theme="sticker"] #v1LightTools .v1lt-view[data-v1lt-view="image-sticker"]{
+ border:1px solid var(--ary-identity-line);
+ border-radius:18px;
+ background:linear-gradient(145deg,rgba(63,36,33,.55),rgba(21,17,22,.9));
+ box-shadow:0 16px 38px rgba(0,0,0,.2);
+}
+#toolsArea[data-ary-tool-theme="sticker"] #v1LightTools .v1lt-view[data-v1lt-view="image-sticker"] .v1lt-view-head{
+ padding:15px;
+ border-bottom:1px solid var(--ary-identity-line);
+ background:linear-gradient(110deg,var(--ary-identity-glow),transparent 78%);
+}
+#toolsArea[data-ary-tool-theme="sticker"] #v1LightTools .v1lt-view[data-v1lt-view="image-sticker"] .v1lt-canvas-wrap{
+ border:1px dashed var(--ary-identity-accent);
+ border-radius:16px;
+ background-color:#211b1b;
+ background-image:linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%),linear-gradient(-45deg,rgba(255,255,255,.035) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgba(255,255,255,.035) 75%),linear-gradient(-45deg,transparent 75%,rgba(255,255,255,.035) 75%);
+ background-size:22px 22px;
+ background-position:0 0,0 11px,11px -11px,-11px 0;
+}
