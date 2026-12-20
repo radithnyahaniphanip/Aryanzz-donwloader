@@ -485,8 +485,10 @@ jobs:
           }
           const env=deployment.env||{};
           const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","MEMBERSHIP_STORE","AI"];
-          const present=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
-          if(present.length)throw new Error("Preview contains production resources or secrets: "+present.join(", "));
+          const namedProductionResources=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
+          const unsafeTypes=Object.entries(env).filter(([key,value])=>value?.type==="secret_text"||(value?.type!=="plain_text"&&value?.type!=="assets")).map(([key,value])=>key+" ("+String(value?.type||"unknown")+")");
+          const present=[...namedProductionResources,...unsafeTypes];
+          if(present.length)throw new Error("Preview is not isolated; live probes blocked before API calls: "+present.join(", "));
           const url=new URL((deployment.urls||[])[0]||"");
           if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev"))throw new Error("Exact Preview deployment URL is missing or untrusted.");
           console.log("PASS isolated Preview matches PR commit and contains no production account, payment, AI, or provider secrets.",JSON.stringify({commit:shortSha,deployment:deployment.id,preview:preview.name}));
