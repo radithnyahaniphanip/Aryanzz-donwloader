@@ -195,6 +195,13 @@ const toolGrid=document.getElementById("toolGrid");
 if(toolGrid)routeObserver.observe(toolGrid,{childList:true,subtree:true});
 document.addEventListener("click",event=>{
  const origin=event.target instanceof Element?event.target:null;
+ const guideCard=origin?.closest("#toolGrid .tool[data-guide-open]");
+ if(guideCard){
+  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();const record=routeBySlug.get(guideCard.dataset.toolRoute);
+  if(record)activateToolRecord(record,"push");
+  return;
+ }
  const card=origin?.closest("#toolGrid .tool[data-panel]");
  if(card){
   if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
