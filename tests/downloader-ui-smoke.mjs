@@ -154,7 +154,7 @@ function inspectFixture() {
     Object.assign(event, { key:"Enter", isComposing:composing });
     input.dispatchEvent(event);
   };
-  vm.runInNewContext(earlyInspect[1], sandbox);
+  vm.runInNewContext(earlyInspect, sandbox);
   return { button,input,status,calls,enter,init:()=>vm.runInNewContext(initSource,sandbox) };
 }
 for (const action of ["click","enter","ordinary","edited","composing"]) {
