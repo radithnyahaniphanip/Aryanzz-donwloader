@@ -123,7 +123,7 @@ function init(){
   }).catch(error=>setStatus("Gagal membaca subtitle",error.message));
  }
  function addTitle(){
-  const clip={id:id(),assetId:null,name:"Title",kind:"text",track:"T1",start:state.playhead,sourceIn:0,sourceOut:4,speed:1,speedEnd:1,speedMode:"constant",volume:1,fadeIn:.4,fadeOut:.3,zoomStart:1,zoomEnd:1,panX:0,panY:0,rotation:0,opacity:100,blendMode:"source-over",keyframes:[],easing:"smooth",filter:"none",brightness:100,contrast:100,saturation:100,text:"Tulis judul di sini",textColor:"#ffffff",textSize:64,textAlign:"center",textY:.76,textBackground:false,textAnimation:"rise",transitionIn:"none"};
+  const clip={id:id(),assetId:null,name:"Title",kind:"text",track:"T1",start:state.playhead,sourceIn:0,sourceOut:4,speed:1,speedEnd:1,speedMode:"constant",volume:1,fadeIn:.4,fadeOut:.3,zoomStart:1,zoomEnd:1,panX:0,panY:0,rotation:0,opacity:100,blendMode:"source-over",keyframes:[],easing:"smooth",filter:"none",brightness:100,contrast:100,saturation:100,text:"Tulis judul di sini",textColor:"#ffffff",textSize:64,textAlign:"center",textY:.76,textBackground:false,textAnimation:"rise",transitionIn:"none",transitionOut:"none"};
   recordUndo();state.clips.push(clip);state.selected=clip.id;renderAll();setStatus("Title layer dibuat","Edit teks dan animasinya di Clip Inspector.");
  }
  function activeClips(time,track){return state.clips.filter(c=>(!track||c.track===track)&&time>=c.start&&time<clipEnd(c))}

@@ -181,7 +181,7 @@ try{
  assert.equal(shared.length,0,"Every dedicated tool should resolve to its own accent token: "+JSON.stringify(shared));
  assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,45,
   "Every tool must resolve to one of 45 unique visual themes.");
- assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.surface)).size,44,
+ assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.surface)).size,45,
   "Every tool must use a distinct mobile browser-chrome surface color.");
 
  const navContext=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});

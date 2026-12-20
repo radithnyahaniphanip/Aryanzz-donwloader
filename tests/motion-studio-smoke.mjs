@@ -37,7 +37,10 @@ assert.match(engine,/function importCaptions/,"SRT caption import must be implem
 assert.match(engine,/function transformAt/,"Arbitrary transform keyframe interpolation must be implemented");
 assert.match(engine,/globalCompositeOperation=clip\.blendMode/,"Layer blend modes must be implemented");
 assert.match(engine,/function sourceOffsetAt/,"Variable speed curves must be integrated into media playback");
-assert.match(engine,/clip\.transitionIn==="wipe-left"/,"Clip transitions must be implemented");
+assert.match(engine,/clip\.transitionIn==="wipe-left"/,"Clip transitions in must be implemented");
+assert.match(engine,/clip\.transitionOut==="wipe-right"/,"Clip transitions out must be implemented");
+assert.match(engine,/fadeAlpha\(clip,time\)/,"Audio fades must follow clip fade in/out settings");
+assert.match(template,/id="amsTransitionOut"/,"The inspector must expose transition-out presets");
 assert.match(engine,/id:"V3"/,"A third overlay track must be registered");
 assert.match(engine,/id:"T2"/,"A caption track must be registered");
 assert.match(engine,/id:"FX1"/,"An effects track must be registered");
