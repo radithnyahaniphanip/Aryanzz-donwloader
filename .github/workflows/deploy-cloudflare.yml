@@ -255,10 +255,22 @@ jobs:
             const comments=await response.json();
             const comment=comments.find(item=>String(item.body||"").includes("Cloudflare builds and deploys previews")&&
               String(item.body||"").includes(sha.slice(0,7)));
-            const match=String(comment?.body||"").match(/<a href="(https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev)">Preview<\/a>/i);
-            if(match){
-              const url=new URL(match[1]);
-              if(url.protocol!=="https:"||url.hostname.endsWith(".workers.dev")!==true)throw new Error("Cloudflare preview host failed validation.");
+            let deploymentUrl="";
+            const encoded=String(comment?.body||"").match(/cloudflare-bot-data\\]: #([A-Za-z0-9+/=]+)/i)?.[1];
+            if(encoded){
+              try{
+                const metadata=JSON.parse(Buffer.from(encoded,"base64").toString("utf8"));
+                const row=metadata.rows?.find(item=>item.commit_hash===sha);
+                if(row?.status==="Deployed"&&Array.isArray(row.deployment_urls))
+                  deploymentUrl=row.deployment_urls.find(value=>/^https:\/\/[a-z0-9-]+-aryanzz-donwloader\\.aryanz\\.workers\\.dev$/i.test(value))||"";
+              }catch{}
+            }
+            if(!deploymentUrl){
+              deploymentUrl=String(comment?.body||"").match(/<a href="(https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev)">Preview<\/a>/i)?.[1]||"";
+            }
+            if(deploymentUrl){
+              const url=new URL(deploymentUrl);
+              if(url.protocol!=="https:"||!/^([a-z0-9-]+-)aryanzz-donwloader\\.aryanz\\.workers\\.dev$/i.test(url.hostname))throw new Error("Cloudflare preview host failed validation.");
               console.log("Cloudflare preview ready for commit "+sha.slice(0,7)+": "+url.origin);
               const {appendFile}=await import("node:fs/promises");
               await appendFile(process.env.GITHUB_OUTPUT,"url="+url.origin+"\n");
