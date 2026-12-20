@@ -5,7 +5,7 @@ import worker from "../src/index.js";
 
 const videoId="dQw4w9WgXcQ";
 const jobId="11111111-2222-3333-4444-555555555555";
-const env={PLATFORM_API_ORIGIN:"https://aryanzz-engine.example",PLATFORM_API_ALLOW_PUBLIC:"true",PLATFORM_API_TOKEN:"unit-test-token-12345678901234567890"};
+const env={PLATFORM_API_ORIGIN:"https://aryanzz-engine.example",PLATFORM_API_TOKEN:"unit-test-token-12345678901234567890"};
 
 assert.equal(youtubeVideoId("https://www.youtube.com/watch?v="+videoId),videoId);
 assert.equal(youtubeVideoId("https://youtu.be/"+videoId),videoId);
@@ -39,6 +39,9 @@ globalThis.fetch=async(input,init={})=>{
   }
   if(url.pathname==="/youtube/audio/health"){
     return new Response(JSON.stringify({ok:true,format:"mp3",maxDurationSeconds:1800,maxFileMB:65}),{status:200,headers:{"content-type":"application/json"}});
+  }
+  if(url.pathname==="/api/search"){
+    return new Response(JSON.stringify({ok:true,results:[{title:"Tabola Bale",url:"https://www.youtube.com/watch?v="+videoId,thumbnail:"https://i.ytimg.com/vi/"+videoId+"/hqdefault.jpg",duration:145,channel:"Demo Channel"}]}),{status:200,headers:{"content-type":"application/json"}});
   }
   if(url.pathname==="/youtube/mp4/jobs"&&init.method==="POST"){
     return new Response(JSON.stringify({ok:true,id:jobId,status:"processing",progress:0,fileReady:false}),{status:202,headers:{"content-type":"application/json"}});
@@ -127,6 +130,17 @@ try {
   const workerData=await workerInfo.json();
   assert.equal(workerData.providerName,"Self-hosted yt-dlp");
   assert.equal(workerData.serverMp3Available,true);
+
+  const titleSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
+    method:"POST",headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.12"},
+    body:JSON.stringify({query:"Tabola Bale",platform:"youtube",mediaType:"video"})
+  }),env);
+  assert.equal(titleSearch.status,200);
+  const titleData=await titleSearch.json();
+  assert.equal(titleData.results[0].title,"Tabola Bale");
+  assert.equal(titleData.results[0].url,"https://www.youtube.com/watch?v="+videoId);
+  assert.equal(titleData.results[0].searchOnly,true);
+  assert.equal(titleData.results[0].verified,false);
 } finally {
   globalThis.fetch=originalFetch;
 }
