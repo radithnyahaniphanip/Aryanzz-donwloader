@@ -1269,11 +1269,13 @@ function platformBackendOrigin(env){
 function platformBackendConfigured(env){
   return !!(platformBackendOrigin(env)&&String(env?.PLATFORM_API_TOKEN||"").trim());
 }
-async function platformBackendRequest(env,path,body,timeout=300000){
+async function platformBackendRequest(env,path,body,timeout=300000,clientIp=""){
   const origin=platformBackendOrigin(env),token=String(env?.PLATFORM_API_TOKEN||"").trim();
   if(!origin||!token)return null;
+  const headers={"content-type":"application/json","authorization":"Bearer "+token};
+  if(clientIp){headers["x-forwarded-for"]=String(clientIp).slice(0,80);headers["x-aryanzz-ip"]=String(clientIp).slice(0,80);}
   try{
-    return await fetch(origin+path,{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+token},body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
+    return await fetch(origin+path,{method:"POST",headers,body:JSON.stringify(body),signal:AbortSignal.timeout(timeout)});
   }catch{return null}
 }
 async function proxyPlatform(request,env,path){
@@ -1285,7 +1287,7 @@ async function proxyPlatform(request,env,path){
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
-  const response=await platformBackendRequest(env,path,body);
+  const response=await platformBackendRequest(env,path,body,300000,request.headers.get("cf-connecting-ip")||"");
   if(!response)return json({error:"Backend ekstraksi sedang tidak dapat dijangkau."},502);
   if(path==="/api/info"&&response.ok){
     const data=await response.clone().json().catch(()=>null);
@@ -1311,7 +1313,7 @@ async function proxyPlatformDownload(request,env){
   const origin=platformBackendOrigin(env);
   try{
     const response=await fetch(origin+"/api/download?"+params.toString(),{
-      method:"GET",headers:{authorization:"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},
+      method:"GET",headers:{authorization:"Bearer "+String(env.PLATFORM_API_TOKEN).trim(),"x-forwarded-for":request.headers.get("cf-connecting-ip")||"","x-aryanzz-ip":request.headers.get("cf-connecting-ip")||""},
       signal:AbortSignal.timeout(300000),cache:"no-store"
     });
     const headers=new Headers({"cache-control":"no-store","x-content-type-options":"nosniff"});
@@ -1829,7 +1831,7 @@ async function searchSocial(request,env={}){
   if(query.length<2||query.length>120)return json({error:"Masukkan judul antara 2 sampai 120 karakter."},400);
   if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
   if(canonicalPlatform==="youtube"&&platformBackendConfigured(env)){
-    const engineResponse=await platformBackendRequest(env,"/api/search",{query},95000);
+    const engineResponse=await platformBackendRequest(env,"/api/search",{query},95000,request.headers.get("cf-connecting-ip")||"");
     if(engineResponse?.ok){
       const engineData=await engineResponse.json().catch(()=>({}));
       const results=(Array.isArray(engineData.results)?engineData.results:[]).filter(item=>item&&isYouTubeUrl(item.url)).map(item=>({
