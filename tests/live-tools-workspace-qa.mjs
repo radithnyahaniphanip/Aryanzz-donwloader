@@ -66,7 +66,10 @@ try{
   page.on("request",request=>pendingResources.set(request.url(),request.resourceType()));
   page.on("requestfinished",request=>pendingResources.delete(request.url()));
   page.on("response",response=>{if(response.request().resourceType()==="script"&&response.status()>=400)runtimeErrors.push({viewport:viewport.name,url:response.url(),message:"script HTTP "+response.status()});});
-  page.on("requestfailed",request=>{pendingResources.delete(request.url());runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)}));
+  page.on("requestfailed",request=>{
+   pendingResources.delete(request.url());
+   runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)});
+  });
   // This is a visual-only test: never invoke account, membership, payment,
   // provider, or download APIs while checking page layout and route handling.
   await page.route("**/api/**",route=>route.fulfill({
@@ -112,7 +115,7 @@ try{
   ]);
   if(!firstToolWait.ok){
    console.error("HOME_DOM_DIAGNOSTICS",JSON.stringify({
-    url:page.url(),htmlToolClassCount:(String(homeBody||"").match(/class="tool(?:\\s|")/g)||[]).length,
+    url:page.url(),htmlToolClassCount:String(homeBody||"").split('class="tool').length-1,
     hasToolGrid:String(homeBody||"").includes('id="toolGrid"'),
     domToolCount:await page.locator("#toolGrid .tool").count().catch(()=>-1),
     domGridStart:await page.locator("#toolGrid").evaluate(el=>el.innerHTML.slice(0,1200)).catch(()=>"<missing>"),
