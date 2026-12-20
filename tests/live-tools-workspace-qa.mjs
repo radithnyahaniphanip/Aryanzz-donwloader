@@ -34,7 +34,7 @@ const viewports=[
  {name:"desktop",width:1440,height:960,mobile:false,scale:1},
  {name:"mobile",width:390,height:844,mobile:true,scale:2}
 ];
-const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab"]);
+const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab","aryanzz-motion-studio"]);
 
 try{
  for(const viewport of viewports){
@@ -86,8 +86,8 @@ try{
    toolId:card.dataset.v1ltOpen||"",
    guideId:card.dataset.guideOpen||""
   })).filter(item=>item.slug));
-  assert.equal(cards.length,44,"The visible catalogue must register all 44 dedicated routes.");
-  assert.equal(new Set(cards.map(item=>item.slug)).size,44,"Dedicated route slugs must be unique.");
+  assert.equal(cards.length,45,"The visible catalogue must register all 45 dedicated routes.");
+  assert.equal(new Set(cards.map(item=>item.slug)).size,45,"Dedicated route slugs must be unique.");
 
   const authGate=page.locator("#aryAuthGate");
   if(await authGate.isVisible().catch(()=>false)){
@@ -108,6 +108,7 @@ try{
    const target=base+"/tools/"+card.slug;
    const response=await page.goto(target,{waitUntil:"commit",timeout:30000});
    assert.ok(response&&response.status()===200,viewport.name+" "+card.slug+" direct URL must return HTTP 200");
+   if(card.slug==="aryanzz-motion-studio")await page.locator("#amsApp").waitFor({state:"attached",timeout:15000});
    await page.waitForFunction(expected=>{
     const root=document.getElementById("toolsArea");
     const panel=root?.querySelector(":scope > .panel.active");
@@ -178,8 +179,8 @@ try{
  }
  const shared=[...accents.entries()].filter(([,slugs])=>slugs.length>1);
  assert.equal(shared.length,0,"Every dedicated tool should resolve to its own accent token: "+JSON.stringify(shared));
- assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,44,
-  "Every tool must resolve to one of 44 unique visual themes.");
+ assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,45,
+  "Every tool must resolve to one of 45 unique visual themes.");
  assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.surface)).size,44,
   "Every tool must use a distinct mobile browser-chrome surface color.");
 
@@ -209,7 +210,7 @@ try{
   preview:base,
   commit:release.commit,
   buildId:release.buildId,
-  routes:44,
+  routes:45,
   viewports:["desktop","mobile"],
   pageLoads:results.length,
   uniqueThemes:new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,

@@ -1,0 +1,130 @@
+<div class="ams-shell" id="amsApp">
+  <header class="ams-topbar">
+    <div class="ams-brand"><span class="ams-brand-mark">A</span><div><b>ARYANZZ <em>MOTION</em></b><small>CREATIVE VIDEO WORKSPACE</small></div></div>
+    <label class="ams-project-name">PROJECT <input id="amsProjectName" maxlength="72" value="Untitled project" aria-label="Nama proyek"></label>
+    <div class="ams-top-actions">
+      <button type="button" id="amsUndo" class="ams-quiet" disabled title="Undo · Ctrl+Z">↶</button>
+      <button type="button" id="amsRedo" class="ams-quiet" disabled title="Redo · Ctrl+Shift+Z">↷</button>
+      <button type="button" id="amsNewProject" class="ams-quiet">New</button>
+      <button type="button" id="amsSave" class="ams-quiet">Save</button>
+      <button type="button" id="amsLoad" class="ams-quiet">Projects</button>
+      <button type="button" id="amsExport" class="ams-export" disabled>Export video <span>↗</span></button>
+    </div>
+  </header>
+
+  <div class="ams-commandbar">
+    <label class="ams-import"><span>＋</span> Import media<input id="amsImport" type="file" accept="video/*,audio/*,image/*" multiple></label>
+    <button type="button" id="amsAddTitle" class="ams-tool-btn">T<span>+</span> Add title</button>
+    <button type="button" id="amsAddMarker" class="ams-tool-btn">◇ Marker</button>
+    <div class="ams-command-hint"><span class="ams-live-dot"></span> Local editing · files stay on this device</div>
+    <div class="ams-spacer"></div>
+    <label class="ams-compact-select">Canvas <select id="amsRatio"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select></label>
+    <label class="ams-compact-select">Preview <select id="amsPreviewQuality"><option value="720">720p</option><option value="1080">1080p</option></select></label>
+  </div>
+
+  <div class="ams-workspace">
+    <section class="ams-preview-column">
+      <div class="ams-preview-head"><div><span class="ams-kicker">PROGRAM MONITOR</span><b>Live preview</b></div><span id="amsPreviewTime">00:00:00:00</span></div>
+      <div class="ams-preview-stage" id="amsPreviewStage" data-ratio="16:9">
+        <canvas id="amsCanvas" width="1280" height="720" aria-label="Video preview"></canvas>
+        <div class="ams-preview-empty" id="amsPreviewEmpty"><span>✦</span><b>Your story starts here</b><small>Import video, image, or audio to begin editing.</small></div>
+      </div>
+      <div class="ams-transport">
+        <div class="ams-transport-group">
+          <button type="button" id="amsToStart" aria-label="Go to start">|◀</button>
+          <button type="button" id="amsStepBack" aria-label="Previous frame">−1f</button>
+          <button type="button" id="amsPlay" class="ams-play" disabled aria-label="Play">▶</button>
+          <button type="button" id="amsStepForward" aria-label="Next frame">+1f</button>
+          <button type="button" id="amsToEnd" aria-label="Go to end">▶|</button>
+        </div>
+        <div class="ams-time-readout"><b id="amsCurrentTime">00:00.00</b><span>/</span><span id="amsTotalTime">00:00.00</span></div>
+        <label class="ams-transport-volume">Preview <input id="amsPreviewVolume" type="range" min="0" max="100" value="80"></label>
+      </div>
+      <div class="ams-asset-panel">
+        <div class="ams-panel-heading"><div><span class="ams-kicker">MEDIA BIN</span><b>Project assets</b><small id="amsAssetCount">No media imported</small></div><label class="ams-mini-import">＋ Add files<input type="file" id="amsImportMore" accept="video/*,audio/*,image/*" multiple></label></div>
+        <div id="amsAssetGrid" class="ams-asset-grid"><div class="ams-empty-assets">Your imported media will appear here.</div></div>
+      </div>
+    </section>
+
+    <aside class="ams-inspector">
+      <div class="ams-inspector-head"><div><span class="ams-kicker">PROPERTIES</span><b>Clip inspector</b></div><span id="amsSelectedKind">NO SELECTION</span></div>
+      <div id="amsInspectorEmpty" class="ams-inspector-empty"><span>◈</span><b>Select a timeline clip</b><small>Trim, animate, grade, and fine-tune each layer.</small></div>
+      <div id="amsInspectorBody" hidden>
+        <label class="ams-field">Clip name<input id="amsClipName" maxlength="80"></label>
+        <div class="ams-inspector-section">
+          <b>Timing & playback</b>
+          <div class="ams-two-fields"><label class="ams-field">Source in (s)<input id="amsTrimIn" type="number" min="0" step="0.05"></label><label class="ams-field">Source out (s)<input id="amsTrimOut" type="number" min="0" step="0.05"></label></div>
+          <label class="ams-field">Speed <select id="amsSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+          <label class="ams-field">Clip volume <output id="amsVolumeValue">100%</output><input id="amsClipVolume" type="range" min="0" max="150" value="100"></label>
+          <div class="ams-two-fields"><label class="ams-field">Fade in <input id="amsFadeIn" type="number" min="0" max="5" step="0.1" value="0"></label><label class="ams-field">Fade out <input id="amsFadeOut" type="number" min="0" max="5" step="0.1" value="0"></label></div>
+        </div>
+        <div class="ams-inspector-section">
+          <b>Motion & transform</b>
+          <label class="ams-field">Zoom start <output id="amsZoomStartValue">100%</output><input id="amsZoomStart" type="range" min="50" max="250" value="100"></label>
+          <label class="ams-field">Zoom end <output id="amsZoomEndValue">100%</output><input id="amsZoomEnd" type="range" min="50" max="250" value="100"></label>
+          <div class="ams-two-fields"><label class="ams-field">Pan X <input id="amsPanX" type="range" min="-100" max="100" value="0"></label><label class="ams-field">Pan Y <input id="amsPanY" type="range" min="-100" max="100" value="0"></label></div>
+          <label class="ams-field">Motion curve <select id="amsEasing"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option></select></label>
+        </div>
+        <div class="ams-inspector-section" id="amsGradeSection">
+          <b>Color & effects</b>
+          <label class="ams-field">Look preset <select id="amsFilter"><option value="none">Original</option><option value="cinema">Cinematic</option><option value="vivid">Vivid</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Monochrome</option><option value="vintage">Vintage</option></select></label>
+          <label class="ams-field">Brightness <output id="amsBrightnessValue">100%</output><input id="amsBrightness" type="range" min="50" max="160" value="100"></label>
+          <label class="ams-field">Contrast <output id="amsContrastValue">100%</output><input id="amsContrast" type="range" min="50" max="180" value="100"></label>
+          <label class="ams-field">Saturation <output id="amsSaturationValue">100%</output><input id="amsSaturation" type="range" min="0" max="200" value="100"></label>
+        </div>
+        <div class="ams-inspector-section" id="amsTextSection" hidden>
+          <b>Typography</b>
+          <label class="ams-field">Text<textarea id="amsText" rows="3" maxlength="240"></textarea></label>
+          <div class="ams-two-fields"><label class="ams-field">Color<input id="amsTextColor" type="color" value="#ffffff"></label><label class="ams-field">Size<input id="amsTextSize" type="number" min="16" max="180" value="64"></label></div>
+          <div class="ams-two-fields"><label class="ams-field">Alignment<select id="amsTextAlign"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></label><label class="ams-field">Animation<select id="amsTextAnimation"><option value="fade">Fade</option><option value="rise">Rise</option><option value="pop">Pop</option><option value="none">None</option></select></label></div>
+        </div>
+        <div class="ams-inspector-actions"><button type="button" id="amsDuplicate" class="ams-small-btn">Duplicate</button><button type="button" id="amsDelete" class="ams-small-btn ams-danger">Delete clip</button></div>
+      </div>
+      <div class="ams-inspector-foot">Changes are previewed locally. Export is rendered in your browser.</div>
+    </aside>
+  </div>
+
+  <section class="ams-timeline-panel">
+    <div class="ams-timeline-head">
+      <div><span class="ams-kicker">MULTI-LAYER EDITOR</span><b>Timeline</b><small id="amsTimelineSummary">4 tracks · 0 clips · 00:00</small></div>
+      <div class="ams-timeline-tools">
+        <button type="button" id="amsSplit" disabled title="Split at playhead">✂ Split</button>
+        <button type="button" id="amsAddOverlay" disabled>＋ Overlay</button>
+        <button type="button" id="amsZoomOut">−</button>
+        <input type="range" id="amsTimelineZoom" min="30" max="180" value="72" aria-label="Timeline zoom">
+        <button type="button" id="amsZoomIn">＋</button>
+      </div>
+    </div>
+    <div class="ams-timeline-scroll" id="amsTimelineScroll">
+      <div class="ams-timeline-inner" id="amsTimelineInner">
+        <div class="ams-ruler-row"><div class="ams-track-label">TIME</div><div class="ams-ruler" id="amsRuler"></div></div>
+        <div class="ams-tracks-wrap" id="amsTracksWrap">
+          <div class="ams-playhead" id="amsPlayhead"><i></i></div>
+          <div id="amsTracks">
+            <div class="ams-track-row"><div class="ams-track-label">V2 · OVERLAY</div><div class="ams-track-lane"></div></div>
+            <div class="ams-track-row"><div class="ams-track-label">V1 · MAIN VIDEO</div><div class="ams-track-lane"></div></div>
+            <div class="ams-track-row"><div class="ams-track-label">T1 · TITLES</div><div class="ams-track-lane"></div></div>
+            <div class="ams-track-row"><div class="ams-track-label">A1 · AUDIO MIX</div><div class="ams-track-lane"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ams-timeline-footer"><span>Drag clips to reposition · Select a clip to edit · Space to play/pause</span><span id="amsPlayheadLabel">00:00.00</span></div>
+  </section>
+
+  <footer class="ams-export-footer">
+    <div><span class="ams-kicker">RENDER ENGINE</span><b id="amsStatus">Ready when you are</b><small id="amsStatusDetail">Nothing is uploaded. Your project stays in this browser.</small></div>
+    <div class="ams-export-settings">
+      <label>Resolution<select id="amsExportResolution"><option value="720" selected>720p HD</option><option value="1080">1080p Full HD</option></select></label>
+      <label>Frame rate<select id="amsExportFps"><option value="24">24 FPS</option><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select></label>
+      <label>Quality<select id="amsExportQuality"><option value="4">Standard</option><option value="8" selected>High</option><option value="14">Very high</option></select></label>
+    </div>
+    <div class="ams-export-progress" id="amsExportProgress" hidden><span id="amsExportFill"></span></div>
+  </footer>
+
+  <dialog class="ams-dialog" id="amsProjectDialog">
+    <div class="ams-dialog-head"><div><span class="ams-kicker">LOCAL PROJECTS</span><b>Saved projects</b></div><button type="button" id="amsCloseProjects" aria-label="Close">×</button></div>
+    <div id="amsProjectList" class="ams-project-list"></div>
+    <p>Projects and imported media are stored in this browser's IndexedDB. Clearing site data removes them.</p>
+  </dialog>
+</div>

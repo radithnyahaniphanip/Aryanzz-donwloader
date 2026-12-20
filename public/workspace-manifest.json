@@ -39,9 +39,9 @@
       "features": [
         "tool search",
         "tool category filters and live category counts",
-        "44-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
+        "45-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
         "consistent back navigation for every tool screen",
-        "shared responsive navigation shell with 44 individual tool identities and page-specific visual systems",
+        "shared responsive navigation shell with 45 individual tool identities and page-specific visual systems",
         "per-tool theme registry, unique workspace palettes, ambient motion, and reduced-motion support"
       ]
     },
@@ -292,6 +292,19 @@
         "/toolbox-100.js"
       ],
       "purpose": "100 local browser tools across ten categories, each with a searchable step-by-step tutorial, sample input, optional parameter and one-click example runner. No remote processing required."
+    },
+    {
+      "root": "#motionStudio",
+      "css": [
+        "/motion-studio.css"
+      ],
+      "js": [
+        "/motion-studio.js"
+      ],
+      "html": [
+        "/motion-studio.html"
+      ],
+      "purpose": "ARYANZZ Motion Studio: browser-local multi-track video, overlay and title tracks, clip splitting and repositioning, trim, speed, motion keyframes, color grading, audio mixing, IndexedDB project save/load, and WebM export via Canvas capture and MediaRecorder."
     }
   ],
   "release": {

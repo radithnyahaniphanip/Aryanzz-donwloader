@@ -294,3 +294,18 @@
 #toolsArea[data-ary-tool-theme="exif"]{--ary-identity-surface:#101f28}
 #toolsArea[data-ary-tool-theme="chatmock"]{--ary-identity-surface:#16201b}
 #toolsArea[data-ary-tool-theme="theme"]{--ary-identity-surface:#1b1529}
+
+
+/* ARYANZZ Motion Studio — cinematic teal/lime identity, distinct from the basic editor. */
+#toolsArea[data-ary-tool-theme="motion"]{
+ --ary-identity-accent:#c5f477;
+ --ary-identity-glow:rgba(109,228,190,.2);
+ --ary-identity-line:rgba(129,220,191,.19);
+ --ary-identity-surface:#0d1b1b;
+ --ary-identity-radius:22px;
+}
+#toolsArea[data-ary-tool-theme="motion"]::before{
+ background:radial-gradient(ellipse at 8% 0%,rgba(96,228,188,.2),transparent 42%),radial-gradient(ellipse at 92% 18%,rgba(175,242,99,.15),transparent 38%),linear-gradient(145deg,rgba(9,20,25,.4),transparent 65%);
+}
+#toolsArea[data-ary-tool-theme="motion"]::after{background-size:28px 28px;opacity:.075}
+#toolsArea[data-ary-tool-theme="motion"]>.panel.active{border-radius:22px}
