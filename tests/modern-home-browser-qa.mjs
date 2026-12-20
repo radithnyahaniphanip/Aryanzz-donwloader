@@ -86,12 +86,18 @@ try{
     return {
       heroDisplay:getComputedStyle(hero).display,
       hero:box(hero),card:box(card),input:box(input),analyze:box(analyze),
+      homePaddingBottom:parseFloat(getComputedStyle(document.querySelector("#home")).paddingBottom),
+      nav:box(document.querySelector("body .nav")),
+      navPosition:getComputedStyle(document.querySelector("body .nav")).position,
       platformColumns:getComputedStyle(picker).gridTemplateColumns.split(" ").length,
       tabs:tabs.map(box),
       scrollWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth
     };
   });
   assert.equal(mobile.heroDisplay,"block","Mobile hero must stack cleanly.");
+  assert.ok(mobile.hero.height<=220,"Mobile hero must stay compact; actual height: "+mobile.hero.height);
+  assert.ok(mobile.homePaddingBottom>=120,"Mobile home must reserve scroll space above the fixed navigation dock.");
+  assert.equal(mobile.navPosition,"fixed","The navigation dock must remain fixed without covering the final content.");
   assert.equal(mobile.platformColumns,4,"Mobile platform picker must use four readable columns.");
   assert.equal(mobile.tabs.length,3);
   assert.ok(mobile.tabs.every(x=>x.width>0&&x.left>=0&&x.right<=390),"Every mode tab must fit inside the phone viewport.");
