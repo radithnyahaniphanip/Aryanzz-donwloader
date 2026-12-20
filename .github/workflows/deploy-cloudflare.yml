@@ -228,6 +228,14 @@ jobs:
         if: always()
         run: node tests/kaskuy-qris-fallback-smoke.mjs
 
+      - name: Run V2 backend documentation contract
+        if: always()
+        run: node tests/media-backend-documentation-smoke.mjs
+
+      - name: Run self-hosted YouTube Worker stream regression
+        if: always()
+        run: node tests/self-hosted-youtube-stream-smoke.mjs
+
       - name: Run full release regression suite
         if: always()
         run: npm run test:release
