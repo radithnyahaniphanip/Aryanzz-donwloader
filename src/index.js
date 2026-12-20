@@ -513,7 +513,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
   if(!scraprBridgeConfigured(env)||!platformEntry)return null;
   // Bound the complete bridge attempt, including catalogue lookup. Never
   // retry against a bridge that has already rejected auth or rate-limited us.
-  const deadline=Date.now()+(fast?12000:24000);
+  const deadline=Date.now()+(fast?9000:24000);
   const catalog=await scraprBridgeCatalog(env);
   if(!catalog.ok)return null;
   const candidates=scraprMethodCandidates(catalog.methods,platformEntry.id);
@@ -522,7 +522,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
     const remaining=deadline-Date.now();
     if(remaining<1000)break;
     const audioOnly=Array.isArray(platformEntry.mediaModes)&&platformEntry.mediaModes.includes("audio")&&!platformEntry.mediaModes.includes("video");
-    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:Math.min(remaining,fast?10000:16000)});
+    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:Math.min(remaining,fast?6000:16000)});
     if([401,403,429,503].includes(resolved.status))break;
     if(!resolved.ok||!resolved.data?.ok)continue;
     const data=resolved.data;
@@ -552,7 +552,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
       uploader:data.uploader||data.author||null,media
     }},rawUrl,requestUrl);
     if(!normalized?.formats?.length)continue;
-    const verified=await verifyPublicProviderFormats(normalized,requestUrl,fast?4:8);
+    const verified=await verifyPublicProviderFormats(normalized,requestUrl,fast?2:8);
     if(!verified.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true))continue;
     Object.assign(normalized,verified);
     normalized.providerName="@coflyn/scrapr";
@@ -629,7 +629,7 @@ async function platformMediaInfo(request,env){
     if(bridge)return bridge;
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
-  const bridgeAttemptedFirst=["tiktok","instagram","facebook"].includes(key);
+  const bridgeAttemptedFirst=["tiktok","instagram","facebook"].includes(key)&&body?.fast!==true&&!platformBackendConfigured(env);
   if(bridgeAttemptedFirst){
     const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
     if(bridge)return bridge;
@@ -681,7 +681,7 @@ async function platformMediaInfo(request,env){
   let primaryResponse=primary;
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
   if(primaryHasMedia){
-    const verifiedPrimary=await verifyPublicProviderFormats(primaryData,request.url,body?.fast===true?4:8);
+    const verifiedPrimary=await verifyPublicProviderFormats(primaryData,request.url,body?.fast===true?2:8);
     const verifiedMedia=verifiedPrimary.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true);
     if(verifiedMedia)return json(verifiedPrimary,primary.status);
     primaryData={...verifiedPrimary,error:String(primaryData.error||"Provider metadata ditemukan, tetapi URL file tidak lolos pemeriksaan byte MP4/MP3.").slice(0,260)};
@@ -690,6 +690,7 @@ async function platformMediaInfo(request,env){
   if(primaryData?.isLive||primaryData?.isUpcoming)return primaryResponse;
   // Explicit access restrictions are terminal, not reasons to try more extractors.
   if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primaryResponse;
+  if(body?.fast===true&&key!=="threads")return primaryResponse;
   // The full public cascade has already tried page extraction for these
   // sources. Do not repeat the identical HTML request before the bridge.
   const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
