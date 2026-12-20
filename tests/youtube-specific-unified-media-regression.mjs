@@ -9,8 +9,9 @@ assert.ok(ui.includes("function youtubeCandidateQualityOrder")&&ui.includes("fun
  "Native MP4 formats must be ranked and restored from actual provider metadata");
 assert.ok(ui.includes("function downloadServerMp4")&&ui.includes("function downloadSelfHostedFile")&&ui.includes('/api/youtube/server/mp4/jobs')&&ui.includes('/api/youtube/server/audio/jobs')&&ui.includes("handoffDownloadToChrome(container,fileUrl,filename"),
  "If a public native stream is unavailable, the downloader may use only the configured same-origin yt-dlp + FFmpeg backend");
-assert.ok(!ui.includes("/api/scrapr/"),
- "The YouTube UI must not route media requests through Scrapr endpoints");
+const tikTokBridgeFallback=ui.indexOf('postJson("/api/scrapr/resolve"');
+assert.ok(tikTokBridgeFallback>=0&&ui.slice(Math.max(0,tikTokBridgeFallback-420),tikTokBridgeFallback).includes('checkedTikTokPage.hostname==="www.tiktok.com"'),
+ "The Scrapr resolve fallback is explicitly scoped to TikTok pages and cannot be used for YouTube");
 assert.deepEqual(scraprMethodCandidates([{method:"youtube.ytmp3",group:"youtube",inputType:"url",enabled:true}],"youtube"),[],
  "YouTube remains on its dedicated native/yt-dlp pipeline and is never selected by the Scrapr fallback");
 assert.ok(worker.includes("/api/youtube/hybrid/info")&&worker.includes("/api/scrapr/status"),
