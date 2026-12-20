@@ -166,6 +166,21 @@ try{
    if(screenshots.has(card.slug)){
     await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+card.slug+".png",animations:"disabled"});
    }
+   if(card.slug==="aryanzz-motion-studio"){
+    await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
+    assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" Motion Studio must render all eight editing tracks");
+    await page.locator("#amsAddTitle").click();
+    await page.locator("#amsAddEffect").click();
+    assert.equal(await page.locator("#amsTracks .ams-clip").count(),2,viewport.name+" Motion Studio title and effect actions must create real timeline clips");
+    assert.equal(await page.locator("#amsTracks .ams-clip-trim-left").count(),2,viewport.name+" Motion Studio clips must expose trim-in handles");
+    assert.equal(await page.locator("#amsTracks .ams-clip-trim-right").count(),2,viewport.name+" Motion Studio clips must expose trim-out handles");
+   }
+   if(card.slug==="photo-studio"){
+    await page.locator("#imageFilterPreset").waitFor({state:"visible",timeout:15000});
+    await page.locator("#imageOverlayText").waitFor({state:"visible"});
+    await page.locator("#imageSticker").waitFor({state:"visible"});
+    await page.locator("#imageFrame").waitFor({state:"visible"});
+   }
   }
   await context.close();
   console.log("PASS "+viewport.name+": "+cards.length+" direct tool routes, page identities, metadata, active panels and horizontal-overflow checks.");
