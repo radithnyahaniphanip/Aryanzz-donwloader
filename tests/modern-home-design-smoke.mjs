@@ -30,6 +30,11 @@ assert.ok(css.includes("grid-template-columns:repeat(3,minmax(0,1fr))"),
   "The three downloader modes must be presented as equal tabs.");
 assert.ok(css.includes("grid-template-columns:repeat(4,minmax(0,1fr))!important"),
   "The platform picker must remain readable on mobile.");
+assert.ok(css.includes("body #home>.v89-welcome")&&css.includes("min-height:218px!important")&&
+  css.includes("body #home .v674-download .v674-mode-switch button.active")&&
+  css.includes("body #home .v674-download .v736-platform[aria-pressed=\"true\"]"),
+  "The final cascade must override older high-specificity purple theme rules.");
+
 assert.ok(modeController.includes('$("downloadLinkMode")')&&
   modeController.includes('$("downloadTitleMode")')&&
   modeController.includes('$("platformPicker")')&&
