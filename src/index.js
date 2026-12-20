@@ -1458,7 +1458,7 @@ async function platformStatus(env){
     mode:configured?"hybrid":"zero-server",
     engine:configured?"yt-dlp + FFmpeg · backend mandiri melalui Cloudflare Worker":"Cloudflare Worker + public free community extractor",
     selfHostedDownloader:configured,platformBackendConfigured:configured,
-    youtubeServerBackendConfigured:false,
+    youtubeServerBackendConfigured:configured,
     legacyBridge:{enabled:legacyBridgeConfigured,tokenConfigured:legacyBridgeTokenConfigured},
     platformCount:PLATFORM_CATALOG.length,dedicatedCount:dedicated,
     experimentalCount:PLATFORM_CATALOG.length-dedicated,platforms,
