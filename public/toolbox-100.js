@@ -271,7 +271,7 @@ const guideNotes=Object.freeze({
   "regex-replace":"Uji pola pada teks contoh dahulu sebelum memproses teks panjang."
 });
 
-const api=Object.freeze({groups:Object.freeze(groups.slice()),catalog:Object.freeze(tools.map(({id,group,title,desc})=>Object.freeze({id,group,title,desc,example:examples[id],note:guideNotes[id]||""}))),examples,guideNotes,run:toolRun});
+const api=Object.freeze({groups:Object.freeze(groups.slice()),catalog:Object.freeze(tools.map(({id,group,title,desc})=>Object.freeze({id,group,title,desc,example:examples[id],note:guideNotes[id]||""}))),examples,guideNotes,run:toolRun,select(id){const item=tools.find(tool=>tool.id===String(id||""));if(!item)return false;selectTool(item);return true;}});
 window.ARYANZZToolbox100=api;
 if(!document.getElementById("toolsArea")||document.getElementById("toolbox100"))return;
 const toolsArea=document.getElementById("toolsArea"),panel=document.createElement("section");
