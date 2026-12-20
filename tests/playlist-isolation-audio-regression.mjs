@@ -17,21 +17,20 @@ assert.ok(playlist.includes("window.aryanzzAutoSelectPlatform"),"Use platform AP
 assert.ok(down.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&down.includes("const requestedMediaMode=playlistMediaMode;"),"Bind playlist audio mode only to the clicked video, independently from automatic source-type detection");
 assert.ok(down.includes('requestedMediaMode==="audio"'),"Audio mode must have its own empty state");
 assert.ok(down.includes('"Audio belum tersedia dari penyedia"'),"Never show MP4-only error for audio");
-assert.ok(down.includes('mountInlinePlayer?.(playHost,info.externalUrl||url.href'),"Spotify playback opens the official in-page player");
-assert.ok(read("public/audio-direct-mp3.js").includes('"https://open.spotify.com/embed/"')&&read("public/audio-direct-mp3.js").includes("akses penuh dan durasi mengikuti akun"),"Spotify playback uses its official embed and clearly preserves account/region limits");
-assert.ok(!down.includes('const frame=make("iframe","ary-audio-v2-frame")'),"Do not construct an unverified Spotify iframe in the downloader");
+assert.ok(!read("public/audio-direct-mp3.js").includes('document.createElement("iframe")'));
+assert.ok(!playlist.includes('element("iframe"'),"No external playback on either playlist path");
 const spotifyStart=down.indexOf('if(selectedPlatform==="spotify"&&info?.embedUrl){');
 const spotifyEnd=down.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
 const spotifyCard=down.slice(spotifyStart,spotifyEnd);
 assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart&&
-  spotifyCard.includes("mountInlinePlayer")&&
-  spotifyCard.includes("Spotify diputar melalui pemutar resminya")&&
+  !spotifyCard.includes("mountInlinePlayer")&&
+  spotifyCard.includes("Spotify tidak menyediakan file audio")&&
   !spotifyCard.includes("downloadSmart")&&
   !spotifyCard.includes('"⬇ Download MP3"'),
- "Spotify playlist links retain official playback but never expose an unsupported MP3 action");
+ "Spotify playlist links retain metadata and collection navigation but never expose an unsupported MP3 action");
 assert.ok(style.includes('.ary-spotify-inline-frame')&&style.includes('#downloadResult[hidden]'));
 assert.ok(html.includes('id="downloadPlaylistMode"')&&html.includes('id="downloadResult"'));
-console.log("Playlist tab isolation, link redirect, honest audio inspection and on-demand Spotify playback passed");
+console.log("Playlist tab isolation, link redirect, honest audio inspection and Spotify no-embed handling passed");
 
 // Exercise the DOM controller with mocked public metadata, not just source anchors.
 const {runInNewContext}=await import("node:vm");

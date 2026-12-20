@@ -17,9 +17,9 @@ assert.ok(handoffStart>=0&&handoffEnd>handoffStart,"Title search must use one sh
 const handoff=search.slice(handoffStart,handoffEnd);
 assert.ok(handoff.includes('source.protocol!=="https:"')&&handoff.includes("source.username")&&handoff.includes("source.password")&&handoff.includes("source.port"),
  "Search handoff rejects non-HTTPS, credentialed and non-standard-port URLs");
-assert.ok(handoff.includes('setMode("link")')&&handoff.includes('window.ARYANZZMediaIntent={url:source.href,mode}')&&handoff.includes('analyze.click()'),
+assert.ok(handoff.includes('setMode("link")')&&handoff.includes('window.ARYANZZMediaIntent={url:source.href,mode,')&&handoff.includes('analyze.click()'),
  "Search result inspection uses the same full link checker and preserves audio/video intent for the exact URL");
-assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"video")'),
+assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,searchType?.value==="audio"?"audio":"video")'),
  "Every regular title-search video result opens the same downloader flow");
 assert.ok(search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
  "Unverified title-search audio results open the same downloader flow with audio intent");
@@ -146,7 +146,7 @@ assert.ok(playlistApi.includes("canInspectMp4:true,canInspectAudio:true")&&
 // Pasted links and title/playlist routes converge on the same intent-aware checker.
 assert.ok(downloader.includes("const pendingIntent=window.ARYANZZMediaIntent")&&
  downloader.includes("const playlistMediaMode=pendingIntent?.url===url.href")&&
- downloader.includes("const requestedMediaMode=playlistMediaMode"),
+ downloader.includes("const requestedMediaMode=forwardedMode||playlistMediaMode"),
  "Link checker consumes only the intent matching the exact submitted URL");
 assert.ok(downloader.includes('mode.value=\u0022audio\u0022')||downloader.includes('mode.value="audio"'),
  "Link checker supports the requested audio mode");

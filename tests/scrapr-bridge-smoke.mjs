@@ -117,3 +117,49 @@ assert.equal(platformData.formats.find(item=>item.mode==="video").verified,false
 
 
 console.log("Scrapr bridge auth, allowlist, provider discovery and Worker status routing PASS");
+
+/* Unified Railway bridge: keep the current bridge API and authentication while mounting the
+ * exact backend application. This test is a routing/auth fixture, not a live media extraction. */
+const unifiedToken="unit-test-token-unified-123456789";
+let backendCalls=0;
+const unified=createApp({library:mockLibrary,token:unifiedToken,platformApp:(req,res)=>{
+ backendCalls++;
+ res.writeHead(200,{"content-type":"application/json"});
+ res.end(JSON.stringify({ok:true,path:new URL(req.url,"http://internal").pathname}));
+}});
+await new Promise(resolve=>unified.listen(0,"127.0.0.1",resolve));
+const unifiedBase="http://127.0.0.1:"+unified.address().port;
+try{
+ const health=await (await fetch(unifiedBase+"/health")).json();
+ assert.equal(health.features.platformBackend,true);
+ assert.equal((await fetch(unifiedBase+"/api/health")).status,200);
+ assert.equal((await fetch(unifiedBase+"/api/info",{method:"POST"})).status,401);
+ assert.equal((await fetch(unifiedBase+"/api/download?url=test")).status,401);
+ assert.equal(backendCalls,1);
+ const auth={authorization:"Bearer "+unifiedToken};
+ assert.equal((await fetch(unifiedBase+"/api/info",{method:"POST",headers:auth})).status,200);
+ assert.equal((await fetch(unifiedBase+"/api/download?url=test",{headers:auth})).status,200);
+ assert.equal((await fetch(unifiedBase+"/api/search",{method:"POST",headers:auth})).status,200);
+ assert.equal((await fetch(unifiedBase+"/api/music/scan",{method:"POST",headers:auth})).status,404);
+ assert.equal(backendCalls,4);
+}finally{await new Promise(resolve=>unified.close(resolve));}
+const noTokenUnified=createApp({library:mockLibrary,token:"",platformApp:()=>{throw Error("Tokenless access to backend");}});
+await new Promise(resolve=>noTokenUnified.listen(0,"127.0.0.1",resolve));
+try{
+ const base="http://127.0.0.1:"+noTokenUnified.address().port;
+ assert.equal((await fetch(base+"/api/info",{method:"POST"})).status,401);
+ assert.equal((await (await fetch(base+"/health")).json()).features.platformBackend,false);
+}finally{await new Promise(resolve=>noTokenUnified.close(resolve));}
+const aliasEnv={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_TOKEN:unifiedToken,PLATFORM_USE_SCRAPR_BRIDGE:"true"};
+const savedFetch=globalThis.fetch;
+try{
+ globalThis.fetch=async(input,init={})=>{
+  assert.equal(String(input),"https://scrapr.example/api/info");
+  assert.equal(new Headers(init.headers).get("authorization"),"Bearer "+unifiedToken);
+  return new Response(JSON.stringify({ok:true,title:"Authorized fixture",audioAvailable:true,formats:[{mode:"video",height:720}]}),{headers:{"content-type":"application/json"}});
+ };
+ const response=await worker.fetch(new Request("https://aryanzz.example/api/info",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({url:"https://vimeo.com/11721242"})}),aliasEnv);
+ assert.equal(response.status,200);
+ assert.equal((await response.json()).backend,"self-hosted-yt-dlp-ffmpeg");
+}finally{globalThis.fetch=savedFetch;}
+console.log("Unified Railway route and authentication fixtures PASS");

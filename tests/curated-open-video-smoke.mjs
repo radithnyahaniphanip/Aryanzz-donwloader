@@ -111,7 +111,7 @@ for(const height of ["180","480","4320","2160&url=https://other.test/"])
 assert.equal((await getCuratedVideoFile(req(earthPath+"2160",{headers:{"sec-fetch-site":"cross-site"}}),{fetcher:never})).status,403);
 assert.equal(called,0);
 const nasaCall=await getCuratedVideoFile(req(earthPath+"2160"),{fetcher:async(url,options)=>{
-  assert.equal(url,"https://svs.gsfc.nasa.gov/vis/a000000/a004100/a004129/refl_2160p30.mp4");
+  assert.equal(url,"https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004100/a004129/refl_2160p30.mp4");
   assert.equal(options.redirect,"manual");
   return new Response(null,{status:302,headers:{location:"https://other.test/substitute.mp4"}});
 }});

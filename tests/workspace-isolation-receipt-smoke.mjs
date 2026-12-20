@@ -10,9 +10,9 @@ assert.ok(ui.includes("invalidateSearch()"),"Old asynchronous title searches mus
 assert.ok(!ui.includes("setPlatform(name,{preserveLink:true,preserveOutput:true,silent:true})"),"Pasting an unrelated URL must never silently switch selected platform");
 assert.ok(downloader.includes("Tautan kamu berasal dari media lain, perhatikan lagi untuk memeriksa tautan yg benar."),"Strict mismatch user feedback");
 assert.ok(downloader.includes('if(selectedPlatform!=="all"&&(isDirectFile||detectedKey!==selectedPlatform))'),"Cross-platform links rejected in URL checker");
-assert.ok(downloader.includes('preview.preload="auto"'),"Browser can buffer verified media beyond metadata");
+assert.ok(downloader.includes('preview.preload="metadata"')&&downloader.includes("preview.play()"),"Keep mobile preload small; fetch playback on user action");
 assert.ok(!downloader.includes("Memuat bagian video berikutnya"),"No misleading per-segment status while playing");
-assert.ok(downloader.includes("bufferRecoveryTimer"),"Slow proxy can fall back to original HTTPS media");
+assert.ok(downloader.includes("armPreviewWatchdog")&&downloader.includes("tryNextPreviewCandidate")&&downloader.includes("source.origin!==location.origin")&&!downloader.includes("showTikTokOfficialPlayer"),"Fallback remains in the same-origin player and never mounts an external embed");
 assert.ok(backend.includes("nativeTikTokPromise"),"TikTok search page and public index execute in parallel");
 assert.ok(backend.includes("searchTikTokPublicPage(term,desiredMode)"),"Search uses actual TikTok public page when available");
 const paidReceipt=membership.slice(membership.indexOf("function downloadReceipt("),membership.indexOf("function renderOrders("));

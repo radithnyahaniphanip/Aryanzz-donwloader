@@ -111,7 +111,7 @@ function authorize(req,token){
   const a=Buffer.from(h.slice(7)),b=Buffer.from(token);
   return a.length===b.length&&timingSafeEqual(a,b);
 }
-function createApp({library,token="",now=Date.now}){
+function createApp({library,token="",now=Date.now,platformApp=null}){
   if(!library||typeof library!=="object")throw Error("Scrapr library belum dimuat.");
   // API keys are optional. A missing token activates strict public rate limits
   // instead of leaking a secret to browser clients.
@@ -131,7 +131,14 @@ function createApp({library,token="",now=Date.now}){
     const path=new URL(req.url||"/","http://internal").pathname;
     if(path==="/health"&&req.method==="GET")
       return send(res,200,{ok:true,service:"ARYANZZ Scrapr Bridge",version:"1.6.0",
-        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"cloudflare-one-time-proof"}});
+        provider:"@coflyn/scrapr",license:"MIT",methodCount:methods.length,features:{platformBackend:typeof platformApp==="function"&&!!token,aiVideoStitch:true,ffmpegStitchModule:true,stitchAuthorization:token?"bridge-token":"cloudflare-one-time-proof"}});
+    // Expose only the existing media backend's explicit routes. Never publish them in tokenless mode.
+    if(path==="/api/health"&&req.method==="GET"&&typeof platformApp==="function"&&token)return platformApp(req,res);
+    const mediaRoute=(path==="/api/info"||path==="/api/search")&&req.method==="POST"||path==="/api/download"&&["GET","POST"].includes(req.method);
+    if(mediaRoute&&typeof platformApp==="function"){
+      if(!token||!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
+      return platformApp(req,res);
+    }
     if(token&&!authorize(req,token))return send(res,401,{ok:false,error:"Otorisasi internal ditolak."});
     if(path.startsWith("/creative/")){
       const result=await creative.handle(req,res,new URL(req.url,"http://internal"));
@@ -196,8 +203,16 @@ if(require.main===module){
   try{library=require("@coflyn/scrapr");}
   catch(error){console.error("Tidak bisa memuat @coflyn/scrapr:",error.message);process.exitCode=1;}
   if(library){
-    const server=createApp({library,token});
-    const port=Number(process.env.PORT)||8789;
-    server.listen(port,"0.0.0.0",()=>console.log("Scrapr Bridge aktif di port "+port+"; "+catalogue(library).length+" metode; mode "+(token?"internal":"publik terbatas")+"."));
+    (async()=>{
+      let platformApp=null;
+      if(process.env.ARYANZZ_UNIFIED_DOWNLOADER==="true"&&token.length>=24){
+        // Both layers use the same existing server-only token; never expose it to clients.
+        if(process.env.PLATFORM_API_TOKEN&&process.env.PLATFORM_API_TOKEN!==token)throw Error("Token platform dan bridge tidak cocok.");
+        ({app:platformApp}=await import("./platform-backend/index.mjs"));
+      }
+      const server=createApp({library,token,platformApp});
+      const port=Number(process.env.PORT)||8789;
+      server.listen(port,"0.0.0.0",()=>console.log("Scrapr Bridge aktif di port "+port+"; "+catalogue(library).length+" metode; mode "+(token?"internal":"publik terbatas")+"."));
+    })().catch(error=>{console.error("Bridge startup gagal:",error.message);process.exitCode=1;});
   }
 }

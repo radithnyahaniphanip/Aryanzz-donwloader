@@ -8,7 +8,32 @@ assert.match(worker,/async function fetchSocialHeaders[\s\S]*parent\?\.addEventL
 assert.match(worker,/const raceProfiles=async\(requestedRange\)=>[\s\S]*await Promise\.any\(tasks\)/,
  "CDN referer profiles must race instead of waiting through sequential provider failures");
 assert.match(worker,/fastProbe\?5500:11000/,"Provider response timeout must be bounded and parallel");
-assert.match(worker,/body\?\.fast===true\?24000:60000/,"Self-hosted provider must not block the free fallback for 90-120 seconds");
+assert.match(worker,/body\?\.fast===true\?7000:20000/,"Self-hosted metadata requests must be bounded");
+const proxyStart=worker.indexOf("async function proxyPlatform("),proxyEnd=worker.indexOf("async function proxyPlatformDownload(",proxyStart);
+assert.ok(proxyStart>=0&&proxyEnd>proxyStart);
+const proxySource=worker.slice(proxyStart,proxyEnd);
+for(const scenario of ["timeout","http503","emptyMetadata","validMetadata","youtubeRecovery","rateLimited"]){
+ const calls=[];
+ const youtube=scenario==="youtubeRecovery";
+ const result=new Function("isPlatformLink","parseMediaUrl","platformBackendConfigured","isYouTubeUrl","scraprBridgeConfigured","scraprYoutubeInfo","socialRateLimited","freePublicMediaInfo","platformBackendRequest","json",proxySource+";return proxyPlatform;")(
+ ()=>true,()=>{throw Error("not direct media")},()=>true,()=>youtube,()=>youtube,
+ async()=>{calls.push("youtube");return {providerReady:true,source:"bridge"};},
+ ()=>scenario==="rateLimited",
+ async(_url,_requestUrl,options)=>{calls.push(["fallback",options.fast]);return Response.json({source:"public"});},
+ async(_env,path,_body,timeout)=>{calls.push([path,timeout]);if(scenario==="validMetadata")return Response.json({ok:true,formats:[{height:720}]});if(scenario==="emptyMetadata")return Response.json({ok:true,formats:[]});if(scenario==="http503")return Response.json({error:"unavailable"},{status:503});return null;},
+ (data,status=200)=>Response.json(data,{status}));
+ for(const fast of [true,false]){
+ calls.length=0;
+ const response=await result(new Request("https://example.org/api/info",{method:"POST",body:JSON.stringify({url:youtube?"https://www.youtube.com/watch?v=abcdefghijk":"https://www.tiktok.com/@example/video/1234567890",fast})}),{},"/api/info");
+ const body=await response.json();
+ assert.deepEqual(calls[0],["/api/info",fast?7000:20000]);
+ if(scenario==="validMetadata"){assert.equal(body.providerReady,true);assert.equal(calls.length,1);}
+ else if(scenario==="youtubeRecovery"){assert.equal(body.source,"bridge");assert.equal(calls[1],"youtube");}
+ else if(scenario==="rateLimited"){assert.equal(response.status,429);assert.equal(calls.length,1);}
+ else {assert.equal(body.source,"public");assert.deepEqual(calls[1],["fallback",fast]);}
+ }
+}
+console.log("Bounded metadata timeouts and public recovery: 12 scenarios passed");
 const exactSocialStart=downloader.indexOf('if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)');
 const exactSocialEnd=downloader.indexOf('if(mode==="audio"&&requestedAudioFormat!=="mp3")',exactSocialStart);
 assert.ok(exactSocialStart>=0&&exactSocialEnd>exactSocialStart);
@@ -74,10 +99,12 @@ const cut=(start,end)=>{
 const validate=cut("  async function readBrowserChunk(", "  let aryanzzFfmpegPromise");
 const transfer=cut("  async function downloadStreamToBlob(", "  async function downloadSocialRanges(");
 const progress=downloader.slice(downloader.indexOf("  function updateDownloadProgress("),downloader.indexOf("  function duration("));
-const progressText={},progressMeta={},progressTrack={dataset:{exactPreparation:"true"},classList:{add(){},remove(){}},setAttribute(){}};
+const progressText={},progressMeta={},progressAttrs=new Map(),progressTrack={dataset:{exactPreparation:"true"},classList:{add(){},remove(){}},setAttribute(k,v){progressAttrs.set(k,v)}};
 new Function("sampleDownloadRate","formatDownloadSize","formatDownloadRate","formatDownloadEta","bar","text","meta",progress+"updateDownloadProgress(bar,text,meta,{received:5000,total:5000});")(
  ()=>({rate:1000}),String,String,String,{parentElement:progressTrack,style:{}},progressText,progressMeta);
-assert.match(progressText.textContent,/99%$/,"Last bytes must not claim verified readiness before inspection");
+assert.match(progressText.textContent,/Data tahap ini diterima · file belum siap/,"Last bytes must not claim verified readiness before inspection");
+assert.doesNotMatch(progressText.textContent,/100%|diserahkan ke Chrome/i);
+assert.equal(progressAttrs.get("aria-valuenow"),"95","Do not finish the progress bar before file inspection");
 const guards=new Function(validate+";return {canStageExactMp4,inspectExactPreparedMp4,youtubeExactProbedBytes};")();
 assert.equal(guards.canStageExactMp4(24*1024*1024,1080,2),true);
 assert.equal(guards.canStageExactMp4(24*1024*1024+1,1080,2),false);

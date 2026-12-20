@@ -89,54 +89,15 @@ function handoff(item,kind){
  analyze.click();
  const result=$("downloadResult");result?.scrollIntoView?.({behavior:"smooth",block:"start"});
 }
-// Official on-demand embeds work without an ARYANZZ API key. The provider
-// decides which public tracks are playable; embeds are never downloadable MP3.
-function officialEmbed(raw){
- let url;try{url=new URL(raw)}catch{return null}
- const host=url.hostname.toLowerCase().replace(/^www\./,"");
- if(["youtube.com","m.youtube.com","music.youtube.com","youtu.be"].includes(host)){
-  const id=String(url.searchParams.get("list")||"");
-  if(!/^[A-Za-z0-9_-]{10,90}$/.test(id))return null;
-  return {src:"https://www.youtube-nocookie.com/embed/videoseries?list="+encodeURIComponent(id),
-   label:"▶ Putar playlist YouTube (tanpa API key)",platform:"youtube"};
- }
- if(host==="open.spotify.com"){
-  const match=url.pathname.match(/^\/(?:intl-[a-z]{2}\/)?(playlist|album)\/([A-Za-z0-9]{22})(?:\/|$)/i);
-  if(!match)return null;
-  return {src:"https://open.spotify.com/embed/"+match[1].toLowerCase()+"/"+match[2],
-   label:"▶ Putar playlist Spotify (embed resmi)",platform:"spotify"};
- }
- return null;
-}
-function addOfficialPlayer(target,sourceUrl){
- const embed=officialEmbed(sourceUrl);if(!embed)return false;
- const wrap=element("div","ary-playlist-official-embed");
- const button=element("button","tag",embed.label);button.type="button";
- const note=element("small","muted","Pemutaran resmi tergantung akses sumber, wilayah, login, dan izin embed. Ini bukan file MP3/MP4 unduhan.");
- button.addEventListener("click",()=>{
-  const current=wrap.querySelector("iframe");
-  if(current){current.remove();button.textContent=embed.label;return;}
-  const frame=element("iframe","ary-playlist-player");
-  frame.src=embed.src;frame.loading="lazy";frame.title=embed.platform==="spotify"?"Pemutar Spotify resmi":"Pemutar playlist YouTube resmi";
-  frame.referrerPolicy="strict-origin-when-cross-origin";
-  frame.allow="encrypted-media; picture-in-picture; fullscreen";
-  frame.allowFullscreen=true;wrap.append(frame);button.textContent="Tutup pemutar";
- });
- wrap.append(button,note);target.append(wrap);return true;
-}
 function showMetadataFallback(sourceUrl,error){
  items.replaceChildren();next.hidden=true;
  const wrapper=element("div","ary-playlist-fallback");
  wrapper.append(element("b","","Daftar media belum tersedia dari penyedia."));
- wrapper.append(element("p","muted","Gunakan pemutar resmi yang disematkan di ARYANZZ. Format MP3/MP4 hanya muncul ketika file yang valid tersedia."));
- const offered=addOfficialPlayer(wrapper,sourceUrl);
- if(offered&&sourceOf(sourceUrl)!=="youtube"){
-  const link=element("a","tag","Buka playlist di platform resmi");
-  link.href=sourceUrl;link.target="_blank";link.rel="noopener noreferrer";wrapper.append(link);
- }
- items.append(wrapper);
- setStatus("Metadata playlist gagal dimuat: "+String(error?.message||error||"sumber tidak merespons").slice(0,150)+
-  (offered?" · Pemutar resmi tersedia sebagai alternatif.":""),true);
+ wrapper.append(element("p","muted","Format MP3 atau MP4 hanya muncul jika sumber memberikan file yang bisa diproses di Aryanzz."));
+ const retry=element("button","tag","Periksa playlist lagi");retry.type="button";
+ retry.addEventListener("click",()=>resolvePlaylist(sourceUrl),{once:true});
+ wrapper.append(retry);items.append(wrapper);
+ setStatus("Metadata playlist gagal dimuat: "+String(error?.message||error||"sumber tidak merespons").slice(0,150),true);
 }
 function renderItems(data,append=false){
  if(!append)items.replaceChildren();
@@ -149,7 +110,6 @@ function renderItems(data,append=false){
  const heading=element("h3","",data.title||"Daftar Playlist");
  if(!append){
   items.append(heading);
-  if(data.url)addOfficialPlayer(items,data.url);
   if(data.thumbnail&&/^https:\/\//.test(String(data.thumbnail))){
    const cover=element("img","ary-playlist-thumb");cover.src=String(data.thumbnail);
    cover.alt="Sampul playlist";cover.loading="lazy";
@@ -174,18 +134,7 @@ function renderItems(data,append=false){
   if(item.canInspectMp4){
    const video=element("button","tag","Periksa MP4");video.type="button";
    video.addEventListener("click",()=>handoff(item,"video"));actions.append(video);
-   const watch=element("button","tag","▶ Lihat video");watch.type="button";
-   watch.addEventListener("click",()=>{
-    const old=body.querySelector("iframe");
-    if(old){old.remove();watch.textContent="▶ Lihat video";return;}
-    const id=String(item.id||"");
-    if(!/^[A-Za-z0-9_-]{11}$/.test(id))return;
-    const frame=element("iframe","ary-playlist-player");
-    frame.src="https://www.youtube-nocookie.com/embed/"+id+"?rel=0";
-    frame.title="Pratinjau "+String(item.title||"video");frame.loading="lazy";
-    frame.allow="accelerometer; autoplay; encrypted-media; picture-in-picture; fullscreen";
-    frame.allowFullscreen=true;body.append(frame);watch.textContent="Tutup video";
-   });actions.append(watch);
+
   }
   if(item.canInspectAudio){
    const audio=element("button","tag","Periksa MP3 / Audio");audio.type="button";
@@ -225,7 +174,7 @@ async function resolvePlaylist(url,page=1,pageToken=""){
  }catch(error){
   if(id!==requestId||!modeOn)return;
   if(!append){showMetadataFallback(url,error);return;}
-  // Keep the previous page, player, and continuation token available for retry.
+  // Keep the previous page and continuation token available for retry.
   next.hidden=false;next.disabled=false;
   setStatus("Item berikutnya gagal dimuat. "+seenItems.size+" item sebelumnya tetap tampil. Tekan Muat lagu berikutnya untuk mencoba lagi.",true);
  }
@@ -277,7 +226,7 @@ async function findPlaylists(term){
   if(id!==requestId||!modeOn)return;
   setStatus("Pencarian otomatis belum tersedia dari penyedia saat ini. Kamu tetap bisa menemukan playlist di sumber resmi, kemudian tempel tautannya di sini.",true);
   searchResults.replaceChildren();
-  const note=element("small","muted","Salin tautan playlist publik dari layanan resmi, lalu tempel kembali ke kolom Playlist ARYANZZ. Pencarian YouTube eksternal tidak dibuka; pemutaran playlist YouTube tetap memakai embed resmi di dalam ARYANZZ.");
+  const note=element("small","muted","Coba judul lain atau tempel tautan playlist publik untuk memeriksa daftar item di Aryanzz.");
    if(selectedPlatform()==="spotify"){
     const searchLink=element("a","tag","Cari playlist di Spotify");
     searchLink.href="https://open.spotify.com/search/"+encodeURIComponent(term);

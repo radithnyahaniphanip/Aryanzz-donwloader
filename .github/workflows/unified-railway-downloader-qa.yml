@@ -1,0 +1,44 @@
+name: Unified Railway downloader QA
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  unified-railway:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'fix/media-download-validation-dec14'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+      - name: Verify bridge compatibility and auth
+        run: |
+          node --check server/index.js
+          node --check src/index.js
+          node --check integrations/scrapr-bridge/server.cjs
+          node tests/scrapr-bridge-smoke.mjs
+          node tests/railway-platform-image-smoke.mjs
+          node tests/platform-backend-connection-regression.mjs
+      - name: Build existing-service unified image
+        run: docker build -f integrations/scrapr-bridge/Dockerfile -t aryanzz-unified:qa integrations/scrapr-bridge
+      - name: Verify actual container health and authorization
+        run: |
+          set -euo pipefail
+          token="$(openssl rand -hex 24)"
+          echo "::add-mask::$token"
+          docker run --detach --rm --name unified-qa --init -p 127.0.0.1:39186:8789 -e SCRAPR_BRIDGE_TOKEN="$token" aryanzz-unified:qa
+          trap 'docker logs --tail 30 unified-qa || true; docker stop -t 5 unified-qa || true' EXIT
+          for attempt in $(seq 1 45); do
+            if curl -fsS --max-time 2 http://127.0.0.1:39186/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:39186/health | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{if(JSON.parse(s).features.platformBackend!==true)process.exit(1)})'
+          curl -fsS http://127.0.0.1:39186/api/health
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:39186/api/info)" = 401
+          test "$(curl -sS -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:39186/api/info)" = 400
+          test "$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:39186/api/download)" = 401

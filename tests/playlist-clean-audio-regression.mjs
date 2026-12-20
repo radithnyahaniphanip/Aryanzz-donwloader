@@ -24,10 +24,10 @@ const spotifyStart=downloader.indexOf('if(selectedPlatform==="spotify"&&info?.em
 const spotifyEnd=downloader.indexOf("const isTikTokResolvedPhotoPost",spotifyStart);
 const spotifyCard=downloader.slice(spotifyStart,spotifyEnd);
 assert.ok(spotifyStart>=0&&spotifyEnd>spotifyStart&&
-  spotifyCard.includes("mountInlinePlayer")&&
-  spotifyCard.includes("Spotify tidak menyediakan file MP3 unduhan")&&
+  !spotifyCard.includes("mountInlinePlayer")&&
+  spotifyCard.includes("Spotify tidak menyediakan file audio")&&
   !spotifyCard.includes("downloadSmart"),
-  "Spotify share links use the official in-page player and never invent a downloadable MP3");
+  "Spotify share links do not mount an embed or invent a downloadable MP3");
 assert.ok(downloader.includes('n<=(premiumResolutions?4320:1080)'));
 assert.ok(downloader.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(!downloader.includes('[2160,"2160p · 4K"]')&&!downloader.includes('[4320,"4320p · 8K"]'),
@@ -59,7 +59,7 @@ assert.ok(downloader.includes('if(canSaveOriginalAudio)audioChoices.push(["sourc
 assert.ok(downloader.includes("function downloadServerMp4")&&downloader.includes("function downloadSelfHostedFile")&&!downloader.includes("/api/scrapr/"),
  "Playlist video handoff uses a verified native stream or the configured same-origin yt-dlp backend; no unverified third-party job is used");
 assert.ok(ui.includes('Periksa MP3 / Audio'),"Playlist audio must use downloader real format validation");
-assert.ok(ui.includes("Periksa MP4")&&ui.includes("Lihat video"));
+assert.ok(ui.includes("Periksa MP4")&&!ui.includes("Lihat video")&&!ui.includes('element("iframe"'));
 assert.ok(ui.includes("aryanzz:platform-change"));
 const original=globalThis.fetch;
 try{
