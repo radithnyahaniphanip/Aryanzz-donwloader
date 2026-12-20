@@ -21,18 +21,19 @@ const routeBySlug=new Map(),routeByPanel=new Map();
 const slugify=value=>String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
 function registerToolRoutes(){
  routeBySlug.clear();routeByPanel.clear();
- toolsArea.querySelectorAll("#toolGrid .tool[data-panel]").forEach(card=>{
+ toolsArea.querySelectorAll("#toolGrid .tool").forEach(card=>{
   const panelId=String(card.dataset.panel||"").trim();
-  if(!panelId)return;
-  const title=card.querySelector("b")?.textContent?.trim()||panelId;
-  let slug=slugify(title)||slugify(panelId);
-  if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId)||"tool");
+  const guideId=String(card.dataset.guideOpen||"").trim();
+  if(!panelId&&!guideId)return;
+  const title=card.querySelector("b")?.textContent?.trim()||panelId||"Panduan";
+  let slug=slugify(title)||slugify(panelId||guideId);
+  if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId||guideId)||"tool");
   if(routeBySlug.has(slug))slug+="-"+String(routeBySlug.size+1);
-  const record={slug,title,panelId,toolId:String(card.dataset.v1ltOpen||"")};
+  const record={slug,title,panelId:panelId||"allTools",toolId:String(card.dataset.v1ltOpen||""),guideId};
   card.dataset.toolRoute=slug;
   card.dataset.toolTitle=title;
   routeBySlug.set(slug,record);
-  if(!routeByPanel.has(panelId))routeByPanel.set(panelId,record);
+  if(panelId&&!routeByPanel.has(panelId))routeByPanel.set(panelId,record);
  });
 }
 function setRouteMetadata(path,title){
@@ -84,6 +85,8 @@ function showPanel(id,options={}){
  const isHome=!panelId;
  if(options.toolId!==undefined)document.body.dataset.aryToolId=String(options.toolId||"");
  else if(panelId!=="v1LightTools")delete document.body.dataset.aryToolId;
+ if(options.guideId!==undefined)document.body.dataset.aryGuideId=String(options.guideId||"");
+ else if(isHome||panelId!=="allTools")delete document.body.dataset.aryGuideId;
  if(options.title)document.body.dataset.aryToolTitle=String(options.title);
  else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolTitle;
  if(options.slug)document.body.dataset.aryToolSlug=String(options.slug);
@@ -118,14 +121,18 @@ function showPanel(id,options={}){
   setRouteMetadata(path,actualRecord.title);
  }
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||"",toolSlug:options.slug||"",toolTitle:options.title||""}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||"",toolSlug:options.slug||"",toolTitle:options.title||"",guideId:options.guideId||""}}));
  return panelId||"home";
 }
 function activateToolRecord(record,mode="push"){
  if(!record)return showPanel("allTools");
  const path="/tools/"+record.slug;
  writePath(path,mode);
- const actual=showPanel(record.panelId,{skipUrl:true,toolId:record.toolId,title:record.title,slug:record.slug,record});
+ const actual=showPanel(record.panelId,{skipUrl:true,toolId:record.toolId,title:record.title,slug:record.slug,guideId:record.guideId,record});
+ if(record.guideId){
+  setRouteMetadata(path,record.title);
+  return actual;
+ }
  if(actual!==record.panelId){
   const fallback=routeByPanel.get(actual);
   if(fallback){
