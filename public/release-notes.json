@@ -3,6 +3,19 @@
   "date": "2026-11-30",
   "notes": [
     {
+      "id": "v2-20261221-creator-studio-and-dedicated-toolsites",
+      "type": "feature",
+      "title": "45 halaman alat tersendiri + ARYANZZ Creator Studio",
+      "body": "Setiap alat kini memiliki URL, identitas visual, dan halaman fokus tersendiri. Creator Studio menyatukan ruang kerja video, foto, audio, serta sticker dalam satu antarmuka.",
+      "date": "2026-12-21",
+      "details": [
+        "44 alat yang sudah ada tetap tersedia dengan rute langsung /tools/{slug}; Creator Studio menjadi halaman kreatif terpadu tambahan.",
+        "Setiap halaman mendukung tautan langsung, refresh, navigasi kembali/maju, metadata halaman, dan sitemap.",
+        "Creator Studio menyediakan timeline video multi-track, Photo Studio, Audio Tools, serta Stickers & Emotes melalui tab terpisah.",
+        "Editor menggunakan modul ARYANZZ yang berjalan di browser. Kapabilitas ekspor mengikuti dukungan codec dan kemampuan perangkat."
+      ]
+    },
+    {
       "id": "v2-20261130-tube-clean-fullscreen-player",
       "type": "update",
       "title": "ARYANZZ Tube: pemutar video bersih dan layar penuh",
