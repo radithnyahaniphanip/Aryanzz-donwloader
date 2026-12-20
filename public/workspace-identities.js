@@ -77,6 +77,8 @@ function apply(detail={}){
   delete body.dataset.aryToolIcon;
   delete root.dataset.aryToolTheme;
   root.dataset.view=body.dataset.view||"home";
+  const chromeTheme=document.querySelector('meta[name="theme-color"]');
+  if(chromeTheme)chromeTheme.content="#090a10";
   lastSlug="";
   return;
  }
@@ -90,6 +92,9 @@ function apply(detail={}){
  body.dataset.aryToolCategory=category;
  root.dataset.aryToolTheme=theme;
  root.dataset.view=body.dataset.view||"tool";
+ const chromeTheme=document.querySelector('meta[name="theme-color"]');
+ const chromeSurface=getComputedStyle(root).getPropertyValue("--ary-identity-surface").trim();
+ if(chromeTheme&&chromeSurface)chromeTheme.content=chromeSurface;
  body.dataset.aryToolTitle=title;
  body.dataset.aryToolIcon=icon;
  window.ARYANZZToolsWorkspace?.syncBackbar();
