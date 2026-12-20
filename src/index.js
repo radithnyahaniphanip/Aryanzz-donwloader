@@ -485,11 +485,35 @@ async function spotifyEmbedInfo(rawUrl,requestUrl){
   }catch{}
   return json({ok:true,platform:"spotify",type:"audio",mediaMode:"audio",title,artist,thumbnail,embedUrl,externalUrl,spotifyType:kind,spotifyId:id,providerName:"Spotify official embed",provider:"Spotify Embed Player",providerReady:true,directDownloadAvailable:false,formats:[],message:"Pemutar resmi Spotify siap. Login Spotify mungkin diperlukan; sebagian konten hanya menyediakan cuplikan sesuai kebijakan Spotify."});
 }
+async function verifyPublicProviderFormats(info,requestUrl,maxCandidates=6){
+  const formats=Array.isArray(info?.formats)?info.formats:[];
+  const mediaFormats=formats.filter(item=>item&&["video","audio"].includes(String(item.mode||"").toLowerCase())&&typeof item.downloadUrl==="string");
+  const nonMediaFormats=formats.filter(item=>!item||!["video","audio"].includes(String(item.mode||"").toLowerCase()));
+  const origin=(()=>{try{return new URL(requestUrl).origin}catch{return ""}})();
+  const candidates=mediaFormats.slice(0,Math.max(1,Math.min(12,Number(maxCandidates)||6)));
+  const checked=await Promise.all(candidates.map(async item=>{
+    try{
+      const target=safePublicMediaUrl(item.downloadUrl);
+      if(!target||!origin||target.origin!==origin||target.pathname!=="/api/social-file")return null;
+      target.searchParams.set("probe","1");
+      const response=await socialMediaFile(new Request(target.href,{method:"GET",headers:{accept:"application/json"}}));
+      const proof=await response.json().catch(()=>({}));
+      const mode=String(item.mode||"").toLowerCase(),mime=String(proof.mimeType||"").toLowerCase();
+      const valid=response.ok&&proof.valid===true&&proof.signature==="valid"&&
+        (mode==="video"?mime.startsWith("video/"):mime.startsWith("audio/"));
+      if(!valid)return null;
+      return {...item,verified:true,providerVerified:true,mimeType:mime,ext:proof.extension||item.ext,filesize:Number(proof.bytes)||item.filesize||null};
+    }catch{return null;}
+  }));
+  const verified=checked.filter(Boolean);
+  return {...info,formats:[...verified,...nonMediaFormats],directDownloadAvailable:verified.length>0,verifiedFormatCount:verified.length};
+}
+
 async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=false}={}) {
   if(!scraprBridgeConfigured(env)||!platformEntry)return null;
   // Bound the complete bridge attempt, including catalogue lookup. Never
   // retry against a bridge that has already rejected auth or rate-limited us.
-  const deadline=Date.now()+(fast?12000:24000);
+  const deadline=Date.now()+(fast?9000:24000);
   const catalog=await scraprBridgeCatalog(env);
   if(!catalog.ok)return null;
   const candidates=scraprMethodCandidates(catalog.methods,platformEntry.id);
@@ -498,7 +522,7 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
     const remaining=deadline-Date.now();
     if(remaining<1000)break;
     const audioOnly=Array.isArray(platformEntry.mediaModes)&&platformEntry.mediaModes.includes("audio")&&!platformEntry.mediaModes.includes("video");
-    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:Math.min(remaining,fast?10000:16000)});
+    const resolved=await scraprBridgeResolve(env,candidate.method,rawUrl,{format:audioOnly?"mp3":"mp4",timeoutMs:Math.min(remaining,fast?6000:16000)});
     if([401,403,429,503].includes(resolved.status))break;
     if(!resolved.ok||!resolved.data?.ok)continue;
     const data=resolved.data;
@@ -528,13 +552,16 @@ async function scraprBridgeMediaInfo(rawUrl,requestUrl,platformEntry,env,{fast=f
       uploader:data.uploader||data.author||null,media
     }},rawUrl,requestUrl);
     if(!normalized?.formats?.length)continue;
+    const verified=await verifyPublicProviderFormats(normalized,requestUrl,fast?2:8);
+    if(!verified.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true))continue;
+    Object.assign(normalized,verified);
     normalized.providerName="@coflyn/scrapr";
     normalized.provider="Scrapr Bridge";
     normalized.extractor=candidate.method;
     normalized.providerReady=true;
     normalized.scraprBridge=true;
-    normalized.formats=normalized.formats.map(item=>({...item,verified:false,providerVerified:false}));
-    normalized.message="Scrapr menemukan kandidat media publik. File MP4/MP3 tetap diperiksa melalui proxy ARYANZZ sebelum dinyatakan valid.";
+    normalized.formats=normalized.formats.map(item=>({...item,verified:item.verified===true,providerVerified:item.providerVerified===true}));
+    normalized.message="File media lolos pemeriksaan byte dan signature melalui proxy ARYANZZ.";
     return json(normalized);
   }
   return null;
@@ -602,6 +629,11 @@ async function platformMediaInfo(request,env){
     if(bridge)return bridge;
     return await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,body?.fast===true?5200:11000);
   }
+  const bridgeAttemptedFirst=["tiktok","instagram","facebook"].includes(key)&&body?.fast!==true&&!platformBackendConfigured(env);
+  if(bridgeAttemptedFirst){
+    const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
+    if(bridge)return bridge;
+  }
   if(platformBackendConfigured(env)){
     const response=await platformBackendRequest(env,"/api/info",{url:parsed.href},body?.fast===true?24000:60000);
     if(response&&response.ok){
@@ -645,12 +677,23 @@ async function platformMediaInfo(request,env){
   // Threads share URLs are multi-hop; always use the proven full extraction cascade.
   // The quick path routinely exits before the public post/embedding fallbacks finish.
   const primary=await freePublicMediaInfo(parsed.href,request.url,{fast:body?.fast===true&&key!=="threads"});
-  if(body?.fast===true&&key!=="threads")return primary;
-  const primaryData=await primary.clone().json().catch(()=>({}));
+  let primaryData=await primary.clone().json().catch(()=>({}));
+  let primaryResponse=primary;
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-  if(primaryHasMedia||primaryData?.isLive||primaryData?.isUpcoming)return primary;
+  // Keep existing provider contracts for other networks; this strict
+  // candidate filter targets the broken TikTok/Instagram/Facebook cascades.
+  if(primaryHasMedia&&!["tiktok","instagram","facebook"].includes(key))return primary;
+  if(primaryHasMedia){
+    const verifiedPrimary=await verifyPublicProviderFormats(primaryData,request.url,body?.fast===true?2:8);
+    const verifiedMedia=verifiedPrimary.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true);
+    if(verifiedMedia)return json(verifiedPrimary,primary.status);
+    primaryData={...verifiedPrimary,error:String(primaryData.error||"Provider metadata ditemukan, tetapi URL file tidak lolos pemeriksaan byte MP4/MP3.").slice(0,260)};
+    primaryResponse=json(primaryData,primary.status);
+  }
+  if(primaryData?.isLive||primaryData?.isUpcoming)return primaryResponse;
   // Explicit access restrictions are terminal, not reasons to try more extractors.
-  if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primary;
+  if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primaryResponse;
+  if(body?.fast===true&&key!=="threads")return primaryResponse;
   // The full public cascade has already tried page extraction for these
   // sources. Do not repeat the identical HTML request before the bridge.
   const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
@@ -658,14 +701,22 @@ async function platformMediaInfo(request,env){
     const fallback=await genericPublicPageMediaInfo(parsed.href,request.url,platformEntry,9500);
     const fallbackData=await fallback.clone().json().catch(()=>({}));
     const fallbackHasMedia=fallback.ok&&fallbackData?.ok!==false&&Array.isArray(fallbackData?.formats)&&fallbackData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
-    if(fallbackHasMedia)return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
+    if(fallbackHasMedia){
+      if(!["tiktok","instagram","facebook"].includes(key))
+        return json({...fallbackData,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
+      const verifiedFallback=await verifyPublicProviderFormats(fallbackData,request.url,body?.fast===true?4:8);
+      if(verifiedFallback.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true))
+        return json({...verifiedFallback,providerName:"Public page fallback",provider:"Public page metadata + direct media",fallbackUsed:true,primaryProviderError:String(primaryData?.error||"Provider utama belum mengirim stream.").slice(0,220)});
+    }
     if(fallbackData?.isLive||fallbackData?.isUpcoming)return fallback;
   }catch(error){
     console.warn("[ARYANZZ_MEDIA] generic_fallback_failed",key,error instanceof Error?error.name:"unknown");
   }
-  const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
-  if(bridge)return bridge;
-  return primary;
+  if(!bridgeAttemptedFirst){
+    const bridge=await scraprBridgeMediaInfo(parsed.href,request.url,platformEntry,env,{fast:body?.fast===true});
+    if(bridge)return bridge;
+  }
+  return primaryResponse;
 }
 async function snackVideoNativePageFallback(rawUrl,requestUrl,timeoutMs=8500){
   const response=await fetch(rawUrl,{
@@ -6874,9 +6925,11 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
-  const assetResponse=await env.ASSETS.fetch(request);
+  const toolRoute=request.method==="GET"&&/^\/tools\/[a-z0-9-]+\/?$/i.test(url.pathname);
+  const assetRequest=toolRoute?new Request(new URL("/",url),request):request;
+  const assetResponse=await env.ASSETS.fetch(assetRequest);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
-  if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
+  if(request.method==="GET"&&(canonicalHtmlPaths.has(url.pathname)||toolRoute)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
     const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");

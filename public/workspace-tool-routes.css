@@ -1,0 +1,114 @@
+/* ARYANZZ tool pages — focused, low-noise, responsive workspaces. */
+body.ary-tool-route{
+  min-height:100vh;
+  background:
+    radial-gradient(760px 420px at 8% -8%,rgba(72,139,185,.15),transparent 72%),
+    radial-gradient(640px 360px at 100% 0%,rgba(73,167,155,.10),transparent 70%),
+    #09111b;
+  color:#edf4fb;
+}
+body.ary-tool-route .app-shell.wrap{
+  width:100%;max-width:none;min-height:100vh;margin:0;padding:0 0 36px;
+  overflow:visible;
+}
+body.ary-tool-route #home,
+body.ary-tool-route .nav,
+body.ary-tool-route .app-shell>footer,
+body.ary-tool-route #toolsArea .ary-tools-backbar{display:none!important}
+body.ary-tool-route #toolsArea{
+  display:block!important;visibility:visible!important;position:relative;
+  width:100%;max-width:1160px;margin:0 auto;padding:24px clamp(14px,3vw,36px) 64px;
+  border:0!important;background:transparent!important;box-shadow:none!important;
+}
+body.ary-tool-route #toolsArea>.panel:not(.active){display:none!important}
+body.ary-tool-route #toolsArea>.panel.active{
+  display:block!important;width:100%;max-width:none;min-width:0;margin:0 auto;
+  padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;overflow:visible;
+  animation:aryToolPageEnter .24s ease-out both;
+}
+.ary-tool-routebar{
+  position:sticky;z-index:80;top:0;display:grid;grid-template-columns:auto auto minmax(0,1fr);
+  align-items:center;gap:clamp(12px,2.4vw,28px);min-height:66px;padding:10px clamp(14px,4vw,48px);
+  border-bottom:1px solid rgba(157,185,214,.13);
+  background:rgba(8,16,27,.88);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+}
+.ary-tool-routebar[hidden]{display:none!important}
+.ary-tool-route-back{
+  display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:0 12px;
+  border:1px solid rgba(160,190,220,.17);border-radius:12px;background:rgba(255,255,255,.035);
+  color:#c8d8e8;text-decoration:none;font-size:13px;font-weight:700;white-space:nowrap;
+}
+.ary-tool-route-back span:first-child{font-size:18px;line-height:1}
+.ary-tool-route-brand{display:inline-flex;align-items:center;gap:8px;color:#eaf3fc;text-decoration:none;font-size:12px;font-weight:900;letter-spacing:.13em}
+.ary-tool-route-brand img{width:27px;height:27px;object-fit:contain}
+.ary-tool-route-heading{display:flex;flex-direction:column;gap:2px;min-width:0;border-left:1px solid rgba(160,190,220,.15);padding-left:18px}
+.ary-tool-route-heading small{color:#7993aa;font-size:9px;font-weight:850;letter-spacing:.18em}
+.ary-tool-route-heading strong{overflow:hidden;color:#f0f6fc;font-size:15px;font-weight:800;letter-spacing:-.025em;text-overflow:ellipsis;white-space:nowrap}
+body.ary-tool-route #toolsArea>.panel.active>header:first-child>p,
+body.ary-tool-route #toolsArea>.panel.active>.ary-studio-header>p,
+body.ary-tool-route #toolsArea>.panel.active>.v674-tools-head p,
+body.ary-tool-route #toolsArea>.panel.active>.ary-apk-header p,
+body.ary-tool-route #toolsArea>.panel.active>.ary-privacy-heading>p,
+body.ary-tool-route #toolsArea>.panel.active>.ary-world-chat-header p,
+body.ary-tool-route #toolsArea>.panel.active>.ary-avatar-studio>header p{display:none!important}
+body.ary-tool-route #toolsArea>.panel.active>header:first-child h1,
+body.ary-tool-route #toolsArea>.panel.active>header:first-child h2,
+body.ary-tool-route #toolsArea>.panel.active>.ary-studio-header h2,
+body.ary-tool-route #toolsArea>.panel.active>.v674-tools-head h2,
+body.ary-tool-route #toolsArea>.panel.active>.ary-apk-header h2{display:none!important}
+body.ary-tool-route #toolsArea>.panel.active .back-home,
+body.ary-tool-route #toolsArea>.panel.active .v1lt-back,
+body.ary-tool-route #toolsArea>.panel.active [data-v1lt-back],
+body.ary-tool-route #toolsArea>.panel.active #waqBack,
+body.ary-tool-route #toolsArea>.panel.active>[data-panel="allTools"]{display:none!important}
+body.ary-tool-route #toolsArea>.panel.active :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),select,textarea){
+  max-width:100%;border-radius:12px;
+}
+body.ary-tool-route #toolsArea>.panel.active :is(input,select,textarea):focus-visible{
+  outline:2px solid rgba(115,190,215,.7);outline-offset:2px;
+}
+body.ary-tool-route #toolbox100{padding:0!important}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>.t100-head,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>.t100-toolbar,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>#t100GuideView,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-library,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-selected,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-note,
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100>.back-home{display:none!important}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-layout{display:block!important}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-work{
+  width:100%;max-width:920px;margin:0 auto;padding:clamp(16px,3vw,30px);
+  border:1px solid rgba(153,181,210,.16);border-radius:22px;
+  background:linear-gradient(155deg,rgba(18,31,47,.94),rgba(10,19,31,.96));
+  box-shadow:0 20px 54px rgba(0,0,0,.2),inset 0 1px 0 rgba(255,255,255,.04);
+}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-actions{display:flex;flex-wrap:wrap;gap:8px}
+body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-actions button{min-height:42px;border-radius:11px}
+body.ary-tool-route #allTools .v674-tools-head p{display:none}
+body.ary-tool-route #toolGrid .tool small,
+body.ary-tool-route #toolGrid .tool .v674-tool-category{display:none!important}
+#allTools .v674-tools-head p{display:none}
+#toolGrid .tool{
+  min-height:92px;border:1px solid rgba(151,182,214,.15);border-radius:16px;
+  background:linear-gradient(150deg,rgba(23,39,57,.82),rgba(11,22,35,.94));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
+  transition:transform .18s ease,border-color .18s ease,background .18s ease;
+}
+#toolGrid .tool:hover{transform:translateY(-2px);border-color:rgba(114,188,210,.38);background:linear-gradient(150deg,rgba(29,52,72,.94),rgba(13,29,44,.98))}
+#toolGrid .tool .ico{color:#9bd8df}
+#toolGrid .tool b{font-size:13px;line-height:1.35}
+@keyframes aryToolPageEnter{from{opacity:.75;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:640px){
+  .ary-tool-routebar{grid-template-columns:auto minmax(0,1fr);gap:10px;min-height:60px;padding:8px 12px}
+  .ary-tool-route-brand{display:none}
+  .ary-tool-route-heading{border-left:0;padding-left:2px}
+  .ary-tool-route-heading strong{font-size:14px}
+  body.ary-tool-route #toolsArea{padding:16px 12px 48px}
+  body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-work{padding:14px;border-radius:17px}
+  body.ary-tool-route[data-tool-route-kind="toolbox"] #toolbox100 .t100-actions button{flex:1 1 auto}
+}
+@media(prefers-reduced-motion:reduce){
+  body.ary-tool-route #toolsArea>.panel.active{animation:none}
+  #toolGrid .tool{transition:none}
+}
