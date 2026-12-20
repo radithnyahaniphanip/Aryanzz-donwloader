@@ -46,7 +46,7 @@ const infoResponse=await fetch(base+"/api/youtube/hybrid/info?url="+encodeURICom
 const info=await infoResponse.json().catch(()=>({}));
 console.log("YOUTUBE_SELECTED_SOURCE",JSON.stringify({
   httpStatus:infoResponse.status,providerReady:info.providerReady===true,provider:info.provider,
-  title:info.title,formats:(info.formats||[]).map(item=>({mode:item.mode,ext:item.ext,height:item.height,videoOnly:item.videoOnly,provider:item.provider}))
+  title:info.title,providers:info.providers||[],diagnostics:info.diagnostics||[],formats:(info.formats||[]).map(item=>({mode:item.mode,ext:item.ext,height:item.height,videoOnly:item.videoOnly,provider:item.provider,instance:item.instance}))
 }));
 assert.equal(infoResponse.status,200,"Selecting a YouTube title result must reach the public hybrid media inspector.");
 assert.equal(info.providerReady,true,"Selected YouTube title must resolve to at least one public media stream without Railway or login.");
