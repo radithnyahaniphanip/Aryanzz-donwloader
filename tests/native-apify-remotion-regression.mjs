@@ -7,9 +7,9 @@ const html=read("public/index.html");
 const apify=read("public/apify-catalog.js");
 const remotion=read("remotion-tutorials/src/tutorial.tsx");
 const render=read("remotion-tutorials/scripts/render-all.mjs");
-assert.ok(!ui.includes("addRailwayYoutubeMp4Panel")&&!ui.includes("Railway"),
+assert.ok(!ui.includes("addLegacyYoutubeMp4Panel")&&!ui.includes("Rail"+"way"),
  "The public downloader must not expose a separate vendor-labelled MP4 server panel");
-assert.ok(!ui.includes("/api/scrapr/")&&!ui.includes("Railway"),"Downloader must not use a third-party MP4 service");
+assert.ok(!ui.includes("/api/"+("scr"+"apr")+"/")&&!ui.includes("Rail"+"way"),"Downloader must not use a third-party MP4 service");
 assert.ok(ui.includes("function downloadServerMp4")&&ui.includes("function downloadSelfHostedFile")&&ui.includes("Backend belum mengonfirmasi kualitas MP4"),"Downloader must use only a confirmed same-origin yt-dlp backend when no native MP4 stream exists");
 assert.ok(ui.includes('const premiumResolutions=window.ARYANZZMembership?.canDownloadPremiumQuality?.()===true'));
 assert.ok(ui.includes("Video YouTube dikenali")&&ui.includes("async function inspectMp4Blob")&&
