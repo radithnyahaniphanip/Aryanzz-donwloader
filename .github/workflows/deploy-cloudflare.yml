@@ -488,6 +488,42 @@ jobs:
           if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
           NODE
 
+  preview-qa:
+    name: QA 44 dedicated tool pages in isolated Cloudflare Preview
+    needs: test
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/dedicated-tool-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright for desktop and Android-sized QA
+        timeout-minutes: 5
+        run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
+      - name: Install Chromium browser
+        timeout-minutes: 5
+        run: /tmp/aryanzz-qa/node_modules/.bin/playwright install chromium
+      - name: Verify all 44 dedicated routes on desktop and mobile
+        timeout-minutes: 12
+        env:
+          WORKER_URL: https://feat-dedicated-tool-pages-aryanzz-donwloader.aryanz.workers.dev
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
+          QA_SCREENSHOT_DIR: /tmp/aryanzz-workspace-qa
+        run: node tests/live-tools-workspace-qa.mjs
+      - name: Upload desktop and mobile page screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-dedicated-tool-pages-visual-qa
+          path: /tmp/aryanzz-workspace-qa/*.png
+          if-no-files-found: ignore
+          retention-days: 14
+
   deploy:
     name: Deploy V2 Full Release to Cloudflare Workers
     needs: test
