@@ -38,4 +38,39 @@ const youtubeAudio=await search("youtube","Tabola Bale","audio");
 assert.ok(youtubeAudio.some(item=>item.platform==="youtube"&&item.mediaMode==="audio"&&/tabola bale/i.test(String(item.title||""))),
   "Live YouTube Audio/MP3 title search did not return a selectable Tabola Bale source in audio mode.");
 
+const selected=youtube.find(item=>item.platform==="youtube"&&/tabola bale/i.test(String(item.title||"")));
+assert.ok(selected?.url,"A YouTube search result must expose its original source URL.");
+const infoResponse=await fetch(base+"/api/youtube/hybrid/info?url="+encodeURIComponent(selected.url),{
+  headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(90000)
+});
+const info=await infoResponse.json().catch(()=>({}));
+console.log("YOUTUBE_SELECTED_SOURCE",JSON.stringify({
+  httpStatus:infoResponse.status,providerReady:info.providerReady===true,provider:info.provider,
+  title:info.title,formats:(info.formats||[]).map(item=>({mode:item.mode,ext:item.ext,height:item.height,videoOnly:item.videoOnly,provider:item.provider}))
+}));
+assert.equal(infoResponse.status,200,"Selecting a YouTube title result must reach the public hybrid media inspector.");
+assert.equal(info.providerReady,true,"Selected YouTube title must resolve to at least one public media stream without Railway or login.");
+const formats=Array.isArray(info.formats)?info.formats:[];
+const mp4=formats.filter(item=>item.mode==="video"&&item.ext==="mp4"&&item.url).sort((a,b)=>(Number(b.height)||0)-(Number(a.height)||0))[0];
+const audio=formats.find(item=>item.mode==="audio"&&["m4a","mp3","aac","opus","ogg"].includes(String(item.ext||"").toLowerCase())&&item.url);
+assert.ok(mp4,"Selected YouTube title must expose a genuine MP4 stream.");
+const probe=async item=>{
+  const endpoint=new URL(base+"/api/youtube/hybrid/file");
+  endpoint.searchParams.set("url",item.url);
+  endpoint.searchParams.set("instance",item.instance||info.instance||"");
+  endpoint.searchParams.set("ext",item.ext);
+  endpoint.searchParams.set("title",info.title||selected.title);
+  endpoint.searchParams.set("probe","1");
+  const response=await fetch(endpoint,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(35000)});
+  const data=await response.json().catch(()=>({}));
+  assert.equal(response.status,200,"YouTube "+item.ext+" stream probe must return HTTP 200.");
+  assert.equal(data.ok,true,"YouTube "+item.ext+" stream must return a real media response.");
+  assert.equal(data.signatureValid,true,"YouTube "+item.ext+" stream bytes must match the declared media format.");
+  return data;
+};
+const mp4Probe=await probe(mp4);
+assert.ok(audio||mp4.videoOnly!==true,"Selected YouTube source must expose audio or a muxed MP4 stream so browser MP3 extraction can run.");
+if(audio)await probe(audio);
+console.log("PASS YouTube title selection resolves verified MP4 bytes and an audio source suitable for browser MP3 extraction.",JSON.stringify({mp4Height:mp4.height||0,mp4Provider:mp4.provider||info.provider,audioExt:audio?.ext||"extract-from-muxed-mp4",mp4Bytes:mp4Probe.totalBytes||null}));
+
 console.log("ARYANZZ live title-search diagnostics passed: YouTube video, YouTube Audio/MP3 and all-platform searches returned in-app Tabola Bale results.");
