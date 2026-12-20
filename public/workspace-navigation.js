@@ -17,7 +17,57 @@ function resetPanelScroll(){
   root.style.scrollBehavior=previous;
  });
 }
-function showPanel(id){
+const routeBySlug=new Map(),routeByPanel=new Map();
+const slugify=value=>String(value||"").normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
+function registerToolRoutes(){
+ routeBySlug.clear();routeByPanel.clear();
+ toolsArea.querySelectorAll("#toolGrid .tool[data-panel]").forEach(card=>{
+  const panelId=String(card.dataset.panel||"").trim();
+  if(!panelId)return;
+  const title=card.querySelector("b")?.textContent?.trim()||panelId;
+  let slug=slugify(title)||slugify(panelId);
+  if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId)||"tool");
+  if(routeBySlug.has(slug))slug+="-"+String(routeBySlug.size+1);
+  const record={slug,title,panelId,toolId:String(card.dataset.v1ltOpen||"")};
+  card.dataset.toolRoute=slug;
+  card.dataset.toolTitle=title;
+  routeBySlug.set(slug,record);
+  if(!routeByPanel.has(panelId))routeByPanel.set(panelId,record);
+ });
+}
+function setRouteMetadata(path,title){
+ const cleanTitle=String(title||"ARYANZZ");
+ document.title=cleanTitle+" · ARYANZZ";
+ const description=document.querySelector('meta[name="description"]');
+ if(description)description.content="Buka "+cleanTitle+" di ruang alat ARYANZZ. Antarmuka ringkas, fokus pada fitur, dan siap digunakan di browser.";
+ const canonical=document.querySelector('link[rel="canonical"]');
+ if(canonical)canonical.href=location.origin+path;
+ const ogTitle=document.querySelector('meta[property="og:title"]');
+ if(ogTitle)ogTitle.content=cleanTitle+" · ARYANZZ";
+ const ogUrl=document.querySelector('meta[property="og:url"]');
+ if(ogUrl)ogUrl.content=location.origin+path;
+}
+function writePath(path,mode="replace"){
+ if(location.pathname===path&&location.search==="")return;
+ history[mode+"State"]({aryanzzRoute:path},"",path);
+}
+function syncPanelLocation(panelId){
+ if(!panelId||panelId==="home"){
+  writePath("/");setRouteMetadata("/","ARYANZZ Downloader");return;
+ }
+ if(panelId==="allTools"){
+  writePath("/tools");setRouteMetadata("/tools","Pusat Alat");return;
+ }
+ const record=routeByPanel.get(panelId);
+ if(record){
+  const path="/tools/"+record.slug;writePath(path);setRouteMetadata(path,record.title);
+  document.body.dataset.aryToolSlug=record.slug;
+  document.body.dataset.aryToolTitle=record.title;
+ }else if(location.pathname.startsWith("/tools/")){
+  writePath("/");setRouteMetadata("/","ARYANZZ Downloader");
+ }
+}
+function showPanel(id,options={}){
  let panelId=String(id||"");
  if(panelId==="home")panelId="";
  if(panelId){
@@ -32,6 +82,12 @@ function showPanel(id){
   }
  }
  const isHome=!panelId;
+ if(options.toolId!==undefined)document.body.dataset.aryToolId=String(options.toolId||"");
+ else if(panelId!=="v1LightTools")delete document.body.dataset.aryToolId;
+ if(options.title)document.body.dataset.aryToolTitle=String(options.title);
+ else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolTitle;
+ if(options.slug)document.body.dataset.aryToolSlug=String(options.slug);
+ else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolSlug;
  const view=isHome?"home":panelId==="owner"?"owner":panelId==="profile"?"profile":panelId==="history"?"library":panelId==="allTools"?"tools":"tool";
  document.body.dataset.view=view;
  home.hidden=!isHome;
@@ -55,11 +111,51 @@ function showPanel(id){
   button.classList.toggle("active",active);
   button.setAttribute("aria-current",active?"page":"false");
  });
+ if(!options.skipUrl)syncPanelLocation(panelId);
+ const actualRecord=options.record||(routeByPanel.get(panelId)||null);
+ if(actualRecord&&!options.skipMetadata){
+  const path="/tools/"+actualRecord.slug;
+  setRouteMetadata(path,actualRecord.title);
+ }
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home"}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||"",toolSlug:options.slug||"",toolTitle:options.title||""}}));
  return panelId||"home";
 }
+function activateToolRecord(record,mode="push"){
+ if(!record)return showPanel("allTools");
+ const path="/tools/"+record.slug;
+ writePath(path,mode);
+ const actual=showPanel(record.panelId,{skipUrl:true,toolId:record.toolId,title:record.title,slug:record.slug,record});
+ if(actual!==record.panelId){
+  const fallback=routeByPanel.get(actual);
+  if(fallback){
+   const fallbackPath="/tools/"+fallback.slug;
+   writePath(fallbackPath,"replace");
+   document.body.dataset.aryToolSlug=fallback.slug;
+   document.body.dataset.aryToolTitle=fallback.title;
+   setRouteMetadata(fallbackPath,fallback.title);
+  }
+ }
+ return actual;
+}
+function restoreRoute(){
+ const path=location.pathname.replace(/\\/+$/,"")||"/";
+ if(path==="/tools"){
+  showPanel("allTools",{skipUrl:true});
+  setRouteMetadata("/tools","Pusat Alat");
+  return;
+ }
+ const match=path.match(/^\\/tools\\/([a-z0-9-]+)$/i);
+ if(match){
+  const record=routeBySlug.get(match[1]);
+  if(record){activateToolRecord(record,"replace");return;}
+  writePath("/tools","replace");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;
+ }
+ showPanel("",{skipUrl:true});
+ if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
+}
 window.aryanzzShowPanel=showPanel;
+
 
 // Small, delegated click feedback. It also covers platform tiles created after
 // the 200-item catalogue loads, without enabling continuous site-wide motion.
@@ -86,17 +182,39 @@ document.addEventListener("click",event=>{
 document.addEventListener("animationend",event=>{
  if(event.animationName==="aryTapPulse")event.target.classList.remove("ary-click-fx");
 },true);
+registerToolRoutes();
+const routeObserver=new MutationObserver(()=>registerToolRoutes());
+const toolGrid=document.getElementById("toolGrid");
+if(toolGrid)routeObserver.observe(toolGrid,{childList:true,subtree:true});
 document.addEventListener("click",event=>{
- const navButton=event.target.closest("[data-nav]");
- if(navButton&&nav.contains(navButton)){
-  showPanel(navButton.dataset.nav==="home"?"":navButton.dataset.nav);
+ const origin=event.target instanceof Element?event.target:null;
+ const card=origin?.closest("#toolGrid .tool[data-panel]");
+ if(card){
+  if(event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+  event.preventDefault();const record=routeBySlug.get(card.dataset.toolRoute);
+  if(record)activateToolRecord(record,"push");
   return;
  }
- const panelButton=event.target.closest("[data-panel]");
- if(panelButton)showPanel(panelButton.dataset.panel);
+ const navButton=origin?.closest("[data-nav]");
+ if(navButton&&nav.contains(navButton)){
+  const navId=navButton.dataset.nav||"home";
+  if(navId==="home"){writePath("/","push");showPanel("",{skipUrl:true});setRouteMetadata("/","ARYANZZ Downloader");}
+  else if(navId==="tools"||navId==="allTools"){writePath("/tools","push");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");}
+  else if(routeByPanel.has(navId))activateToolRecord(routeByPanel.get(navId),"push");
+  else showPanel(navId);
+  return;
+ }
+ const panelButton=origin?.closest("[data-panel]");
+ if(panelButton){
+  const panelId=panelButton.dataset.panel;
+  if(panelId==="allTools"){writePath("/tools","push");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;}
+  const record=routeByPanel.get(panelId);
+  if(record){activateToolRecord(record,"push");return;}
+  showPanel(panelId);
+ }
 });
-showPanel("home");
-if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
+window.addEventListener("popstate",restoreRoute);
+restoreRoute();
 
 const clearInputScript=document.createElement("script");clearInputScript.src="/clear-inputs.js?v=1";clearInputScript.defer=true;document.head.appendChild(clearInputScript);
 
