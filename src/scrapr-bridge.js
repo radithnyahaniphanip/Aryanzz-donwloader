@@ -93,11 +93,12 @@ export async function scraprBridgeCatalog(env, {refresh=false} = {}) {
 export function scraprMethodCandidates(methods, platformId) {
   const allowed = PLATFORM_METHODS[String(platformId||"").toLowerCase()] || [];
   if (!allowed.length || !Array.isArray(methods)) return [];
+  const limit=String(platformId||"").toLowerCase()==="instagram"?3:2;
   return methods.filter(item => {
     const id = String(item?.method || "");
     return item?.enabled === true && item?.inputType === "url" &&
       (allowed.includes(item.group) || allowed.includes(id));
-  }).slice(0,2);
+  }).slice(0,limit);
 }
 
 export async function scraprBridgeResolve(env, method, input, options = {}) {
