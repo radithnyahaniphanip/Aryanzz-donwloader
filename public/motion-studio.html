@@ -1,6 +1,6 @@
 <div class="ams-shell" id="amsApp">
   <header class="ams-topbar">
-    <div class="ams-brand"><span class="ams-brand-mark">A</span><div><b>ARYANZZ <em>MOTION</em></b><small>CREATIVE VIDEO WORKSPACE</small></div></div>
+    <div class="ams-brand"><span class="ams-brand-mark">A</span><div><b>ARYANZZ <em>CREATOR</em></b><small>VIDEO · PHOTO · AUDIO WORKSPACE</small></div></div>
     <label class="ams-project-name">PROJECT <input id="amsProjectName" maxlength="72" value="Untitled project" aria-label="Nama proyek"></label>
     <div class="ams-top-actions">
       <button type="button" id="amsUndo" class="ams-quiet" disabled title="Undo · Ctrl+Z">↶</button>
@@ -12,6 +12,13 @@
     </div>
   </header>
 
+  <nav class="ams-app-tabs" role="tablist" aria-label="Creator Studio workspace">
+    <button type="button" role="tab" aria-selected="true" class="active" data-ams-tab="video">▣ Video & Motion</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="photo">▧ Photo Editor</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="audio">♫ Audio Tools</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="stickers">✧ Stickers & Emotes</button>
+  </nav>
+  <div class="ams-workspace-view" id="amsVideoWorkspace" data-ams-workspace="video" role="tabpanel">
   <div class="ams-commandbar">
     <label class="ams-import"><span>＋</span> Import media<input id="amsImport" type="file" accept="video/*,audio/*,image/*" multiple></label>
     <button type="button" id="amsAddTitle" class="ams-tool-btn">T<span>+</span> Add title</button>
@@ -143,6 +150,10 @@
     <div class="ams-export-progress" id="amsExportProgress" hidden><span id="amsExportFill"></span></div>
   </footer>
 
+  </div>
+  <section class="ams-embedded-workspace" id="amsPhotoWorkspace" data-ams-workspace="photo" role="tabpanel" hidden><div class="ams-embedded-heading"><b>PHOTO STUDIO</b><span>Crop · color · text · stickers · export</span></div><iframe id="amsPhotoFrame" data-ams-frame="photo" data-src="/tools/photo-studio?embed=1" title="ARYANZZ Photo Studio" loading="lazy"></iframe></section>
+  <section class="ams-embedded-workspace" id="amsAudioWorkspace" data-ams-workspace="audio" role="tabpanel" hidden><div class="ams-embedded-heading"><b>AUDIO WORKSPACE</b><span>Audio conversion and local processing</span></div><iframe id="amsAudioFrame" data-ams-frame="audio" data-src="/tools/mp4-ke-mp3-converter?embed=1" title="ARYANZZ Audio Tools" loading="lazy"></iframe></section>
+  <section class="ams-embedded-workspace" id="amsStickerWorkspace" data-ams-workspace="stickers" role="tabpanel" hidden><div class="ams-embedded-heading"><b>STICKER & EMOTE STUDIO</b><span>Create stickers, overlays and animated assets</span></div><iframe id="amsStickerFrame" data-ams-frame="stickers" data-src="/tools/emote-studio?embed=1" title="ARYANZZ Sticker and Emote Studio" loading="lazy"></iframe></section>
   <dialog class="ams-dialog" id="amsProjectDialog">
     <div class="ams-dialog-head"><div><span class="ams-kicker">LOCAL PROJECTS</span><b>Saved projects</b></div><button type="button" id="amsCloseProjects" aria-label="Close">×</button></div>
     <div id="amsProjectList" class="ams-project-list"></div>
