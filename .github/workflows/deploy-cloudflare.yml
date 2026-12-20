@@ -534,9 +534,12 @@ jobs:
           const deployment=(deployments.result||[]).find(item=>String(item.annotations?.["workers/tag"]||"").toLowerCase()===expected.slice(0,7));
           if(!deployment)throw new Error("No isolated Preview deployment exists for PR commit "+expected.slice(0,7)+".");
           const uniqueUrl=deployment.urls?.[0];
-          if(!uniqueUrl||new URL(uniqueUrl).protocol!=="https:")throw new Error("The exact Preview deployment has no HTTPS URL.");
+          const previewUrl=preview.urls?.[0];
+          if(!uniqueUrl||new URL(uniqueUrl).protocol!=="https:"||!previewUrl||new URL(previewUrl).protocol!=="https:")throw new Error("The exact isolated Preview has no HTTPS URL.");
           if(!String(deployment.env?.ARYANZZ_BUILD_VERSION?.text||"").endsWith(expected.slice(0,8)))throw new Error("Preview build version does not match the PR commit.");
-          appendFileSync(process.env.GITHUB_ENV,"WORKER_URL="+uniqueUrl+"\n");
+          // Cloudflare's named Preview URL is the stable entry point. The
+          // immutable deployment URL is still checked above against this commit.
+          appendFileSync(process.env.GITHUB_ENV,"WORKER_URL="+previewUrl+"\n");
           const env=deployment.env||{};
           const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","AIRPAY_WEBHOOK_TEST_KEY","ARYANZZ_REDTEAM_ALLOWED_HOSTS","CLOUDFLARE_BUILDS_API_TOKEN","MEMBERSHIP_STORE","AI"];
           const present=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
