@@ -27,7 +27,8 @@ assert.match(engine,/function loadProject/,"Local project loading must be implem
 assert.match(engine,/createMediaStreamDestination/,"Audio must be routed to the local render stream");
 assert.match(engine,/canvas\.captureStream/,"Video export must capture the rendered canvas");
 assert.match(engine,/new MediaRecorder/,"Video export must use a browser recorder");
-assert.match(engine,/video\/webm/,"The supported export container must be explicit");
+assert.match(engine,/video\/webm/,"The WebM export container must be explicit");
+assert.match(engine,/video\/mp4/,"MP4 export must be selected only when the browser supports it");
 assert.match(styles,/@media\(max-width:720px\)/,"The workspace must adapt to mobile screens");
 assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/,"Reduced-motion preferences must be respected");
 assert.match(worker,/motion-studio\.html/,"The template must be included in the PWA shell cache");

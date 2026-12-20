@@ -268,7 +268,7 @@ function init(){
   const previousWidth=canvas.width,previousHeight=canvas.height;setCanvasSize($("amsExportResolution").value);
   const fps=Number($("amsExportFps").value)||30,bitrate=(Number($("amsExportQuality").value)||8)*1000000;
   const videoStream=canvas.captureStream(fps),tracks=[...videoStream.getVideoTracks(),...(state.audioDestination?.stream?.getAudioTracks()||[])],stream=new MediaStream(tracks);
-  const mime=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"].find(type=>MediaRecorder.isTypeSupported(type))||"";
+  const format=$("amsExportFormat").value;const webm=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"],mp4=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4"];const candidates=format==="mp4"?mp4:format==="webm"?webm:[...webm,...mp4];const mime=candidates.find(type=>MediaRecorder.isTypeSupported(type))||"";if(format==="mp4"&&!mime){setStatus("MP4 tidak didukung browser","Pilih Auto atau WebM, atau gunakan Chrome/Edge yang mendukung MP4 MediaRecorder.");videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;return}
   let recorder;try{recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:bitrate,audioBitsPerSecond:192000})}catch(error){setStatus("Export gagal dimulai",error.message);videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;return}
   const chunks=[];$("amsExportProgress").hidden=false;$("amsExportFill").style.width="0%";state.exporting=true;state.playhead=0;state.playing=true;updatePlayState();$("amsExport").disabled=true;updateHistoryButtons();
   setStatus("Rendering video…","Jangan tutup tab sampai proses ekspor selesai. Format keluaran WebM.");
@@ -276,9 +276,9 @@ function init(){
   recorder.onerror=event=>{state.exporting=false;pause();setStatus("Render mengalami error",event.error?.message||"MediaRecorder berhenti.");};
   recorder.onstop=()=>{
    state.exporting=false;state.playing=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;
-   const blob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});if(!blob.size){setStatus("File hasil kosong","Coba ulangi dengan resolusi atau durasi lebih rendah.");renderAll();return}
-   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=safeName($("amsProjectName").value)+".webm";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
-   $("amsExportProgress").hidden=true;state.playhead=0;renderAll();setStatus("Export selesai",bytes(blob.size)+" · WebM · "+fps+" FPS. Konversi MP4 belum diaktifkan pada tahap ini.");
+   const outputMime=recorder.mimeType||"video/webm",extension=outputMime.includes("mp4")?"mp4":"webm";const blob=new Blob(chunks,{type:outputMime});if(!blob.size){setStatus("File hasil kosong","Coba ulangi dengan resolusi atau durasi lebih rendah.");renderAll();return}
+   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=safeName($("amsProjectName").value)+"."+extension;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   $("amsExportProgress").hidden=true;state.playhead=0;renderAll();setStatus("Export selesai",bytes(blob.size)+" · "+extension.toUpperCase()+" · "+fps+" FPS. Format dipilih sesuai dukungan browser.");
   };
   try{recorder.start(500)}catch(error){state.exporting=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;setStatus("Tidak dapat merekam",error.message);renderAll();return}
   let last=performance.now();
