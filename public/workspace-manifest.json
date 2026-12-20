@@ -29,17 +29,21 @@
     "tools": {
       "root": "#toolsArea",
       "css": [
-        "/workspace-tools.css"
+        "/workspace-tools.css",
+        "/workspace-tool-routes.css"
       ],
       "js": [
-        "/workspace-tools.js"
+        "/workspace-tools.js",
+        "/workspace-tool-routes.js"
       ],
       "features": [
         "tool search",
         "tool category filters and live category counts",
         "38-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
         "consistent back navigation for every tool screen",
-        "unified responsive visual system for all internal tool panels"
+        "unified responsive visual system for all internal tool panels",
+        "Dedicated shareable /tools/{slug} pages for every top-level tool, all 14 Stage 1 tools, and each of the 100 local utilities.",
+        "Focused responsive tool workspaces with one consistent return path and direct URL restoration."
       ]
     },
     "library": {
