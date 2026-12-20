@@ -30,6 +30,7 @@ console.log("PASS isolated Cloudflare Preview is current: "+release.buildId+" ("
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 const results=[];
 const runtimeErrors=[];
+const pendingResources=new Map();
 const viewports=[
  {name:"desktop",width:1440,height:960,mobile:false,scale:1},
  {name:"mobile",width:390,height:844,mobile:true,scale:2}
@@ -62,8 +63,10 @@ try{
   page.setDefaultTimeout(20000);
   page.on("pageerror",error=>runtimeErrors.push({viewport:viewport.name,url:page.url(),message:String(error?.message||error).slice(0,240)}));
   page.on("console",message=>{if(message.type()==="error")runtimeErrors.push({viewport:viewport.name,url:page.url(),message:"console: "+message.text().slice(0,240)});});
-  page.on("response",response=>{if(/\\.js(?:\\?|$)/i.test(response.url())&&response.status()>=400)runtimeErrors.push({viewport:viewport.name,url:response.url(),message:"script HTTP "+response.status()});});
-  page.on("requestfailed",request=>runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)}));
+  page.on("request",request=>pendingResources.set(request.url(),request.resourceType()));
+  page.on("requestfinished",request=>pendingResources.delete(request.url()));
+  page.on("response",response=>{if(response.request().resourceType()==="script"&&response.status()>=400)runtimeErrors.push({viewport:viewport.name,url:response.url(),message:"script HTTP "+response.status()});});
+  page.on("requestfailed",request=>{pendingResources.delete(request.url());runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)}));
   // This is a visual-only test: never invoke account, membership, payment,
   // provider, or download APIs while checking page layout and route handling.
   await page.route("**/api/**",route=>route.fulfill({
@@ -109,9 +112,12 @@ try{
   ]);
   if(!firstToolWait.ok){
    console.error("HOME_DOM_DIAGNOSTICS",JSON.stringify({
-    url:page.url(),htmlToolClassCount:(String(homeBody||"").match(/class=["'][^"']*\\btool\\b/g)||[]).length,
+    url:page.url(),htmlToolClassCount:(String(homeBody||"").match(/class="tool(?:\\s|")/g)||[]).length,
     hasToolGrid:String(homeBody||"").includes('id="toolGrid"'),
-    runtimeErrors:runtimeErrors.slice(-30)
+    domToolCount:await page.locator("#toolGrid .tool").count().catch(()=>-1),
+    domGridStart:await page.locator("#toolGrid").evaluate(el=>el.innerHTML.slice(0,1200)).catch(()=>"<missing>"),
+    pendingResources:[...pendingResources.entries()].filter(([,type])=>type==="script"||type==="stylesheet").slice(0,25),
+    runtimeErrors:runtimeErrors.slice(-35)
    }));
    throw new Error("Tool catalogue did not initialize: "+firstToolWait.error);
   }
