@@ -67,7 +67,8 @@ const themeLabel={
 };
 let lastSlug="";
 function apply(detail={}){
- const slug=String(detail.toolSlug||body.dataset.aryToolSlug||"").toLowerCase();
+ const hasPanelContext=Object.prototype.hasOwnProperty.call(detail,"panelId");
+ const slug=String(detail.toolSlug||(!hasPanelContext?body.dataset.aryToolSlug:"")||"").toLowerCase();
  if(!slug||body.dataset.view==="home"||(body.dataset.view==="tools"&&!body.dataset.aryGuideId)){
   delete body.dataset.aryToolTheme;
   delete body.dataset.aryToolIdentity;
