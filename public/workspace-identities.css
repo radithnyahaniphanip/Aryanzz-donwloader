@@ -171,6 +171,19 @@
   50%{transform:translate3d(0,-7px,0) scale(1.025);background-position:8% 12%,92% 18%,55% 92%}
 }
 @keyframes aryIdentityGridDrift{0%,100%{background-position:0 0,0 0}50%{background-position:24px 12px,-24px -12px}}
+@keyframes aryIdentityPanelGlow{
+ 0%,100%{background-position:0% 0%,0 0;box-shadow:0 24px 70px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.045)}
+ 50%{background-position:100% 35%,0 0;box-shadow:0 28px 78px rgba(0,0,0,.24),0 0 32px var(--ary-identity-glow),inset 0 1px 0 rgba(255,255,255,.06)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #toolsArea[data-view="tool"]>.panel.active{
+  background-image:radial-gradient(ellipse at 90% 0%,var(--ary-identity-glow),transparent 38%),linear-gradient(155deg,color-mix(in srgb,var(--ary-identity-surface) 96%,white 4%),var(--ary-identity-surface))!important;
+  background-size:180% 180%,100% 100%;
+  animation:aryIdentityPanelGlow 18s ease-in-out infinite;
+ }
+ #toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):hover{transform:translateY(-2px) scale(1.008);box-shadow:0 10px 24px var(--ary-identity-glow)}
+ #toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):active{transform:translateY(0) scale(.985)}
+}
 @media(prefers-reduced-motion:no-preference){
  #toolsArea[data-view="tool"]::before{animation:aryIdentityAuroraDrift 17s ease-in-out infinite}
  #toolsArea[data-view="tool"]::after{animation:aryIdentityGridDrift 28s ease-in-out infinite}
