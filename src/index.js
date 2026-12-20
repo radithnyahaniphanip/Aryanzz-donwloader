@@ -1651,8 +1651,10 @@ function parseBingRssSocialResults(xml,platform,query,seen,desiredMode="video"){
    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/gi,"$1").replace(/<[^>]+>/g," ")).trim();
   const href=field("link"),title=field("title"),snippet=field("description");
   if(!href||!title)continue;
-  let link;try{link=new URL(href)}catch{continue}
-  if(link.protocol!=="https:"||!domains.some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain)))continue;
+  // Bing RSS may wrap the real public permalink in a /ck/a tracking URL.
+  // Decode the same safe redirect format used by the HTML result parser.
+  const link=decodeBingSocialResultUrl(href);
+  if(!link||link.protocol!=="https:"||!domains.some(domain=>link.hostname===domain||link.hostname.endsWith("."+domain)))continue;
   const key=freePlatformKey(link.href);if(!key)continue;
   if(key==="tiktok"&&!(desiredMode==="image"?/\/photo\//i.test(link.pathname):/\/video\//i.test(link.pathname)))continue;
   if(key==="instagram"&&!(desiredMode==="image"?/\/(?:p|share)\//i.test(link.pathname):/\/(?:p|reel|tv|share)\//i.test(link.pathname)))continue;
