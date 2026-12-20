@@ -155,7 +155,7 @@ function restoreRoute(){
  }
  const match=path.match(/^\/tools\/([a-z0-9-]+)$/i);
  if(match){
-  const record=routeBySlug.get(match[1]);
+  const record=routeBySlug.get(match[1].toLowerCase());
   if(record){activateToolRecord(record,"replace");return;}
   writePath("/tools","replace");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;
  }
