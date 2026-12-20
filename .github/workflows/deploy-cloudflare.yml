@@ -10,6 +10,7 @@ on:
 permissions:
   contents: read
   checks: read
+  issues: read
 
 concurrency:
   group: ${{ github.event_name == 'pull_request' && format('aryanzz-pr-{0}', github.event.pull_request.number) || (github.ref == 'refs/heads/main' && 'aryanzz-cloudflare-production' || format('aryanzz-{0}-{1}', github.ref_name, github.event_name)) }}
@@ -230,17 +231,61 @@ jobs:
         run: npm test
 
 
-      - name: Live production platform, search-engine, image and playlist matrix
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
+      - name: Resolve deployed Cloudflare preview for V2 repair
+        id: preview
+        if: always() && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          const repo=process.env.GITHUB_REPOSITORY;
+          const number=process.env.PR_NUMBER;
+          const sha=process.env.PR_HEAD_SHA||"";
+          const token=process.env.GITHUB_TOKEN;
+          const endpoint="https://api.github.com/repos/"+repo+"/issues/"+number+"/comments?per_page=100";
+          for(let attempt=0;attempt<30;attempt++){
+            const response=await fetch(endpoint,{headers:{
+              authorization:"Bearer "+token,accept:"application/vnd.github+json",
+              "x-github-api-version":"2022-11-28"
+            },cache:"no-store",signal:AbortSignal.timeout(15000)});
+            if(!response.ok)throw new Error("Cannot read PR preview status: HTTP "+response.status);
+            const comments=await response.json();
+            const comment=comments.find(item=>String(item.body||"").includes("Cloudflare builds and deploys previews")&&
+              String(item.body||"").includes(sha.slice(0,7)));
+            const match=String(comment?.body||"").match(/<a href="(https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev)">Preview<\/a>/i);
+            if(match){
+              const url=new URL(match[1]);
+              if(url.protocol!=="https:"||url.hostname.endsWith(".workers.dev")!==true)throw new Error("Cloudflare preview host failed validation.");
+              console.log("Cloudflare preview ready for commit "+sha.slice(0,7)+": "+url.origin);
+              process.stdout.write("url="+url.origin+"\n",process.env.GITHUB_OUTPUT);
+              process.exit(0);
+            }
+            await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          console.log("Cloudflare preview for this exact PR commit was not deployed within five minutes; live provider matrix will be skipped.");
+          NODE
+      - name: Live V2 repair preview platform, search-engine, image and playlist matrix
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
         continue-on-error: true
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
         run: node tests/live-platform-matrix.mjs
-      - name: Upload live platform matrix report
-        if: always() && github.event_name == 'pull_request' && (github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
+      - name: Upload live V2 repair preview platform matrix report
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
         uses: actions/upload-artifact@v4
         with:
-          name: aryanzz-live-platform-matrix
+          name: aryanzz-v2-repair-live-platform-matrix
           path: platform-matrix.json
           if-no-files-found: ignore
+      - name: Probe public TikTok sample on V2 repair preview
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        continue-on-error: true
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
+        run: node tests/live-tiktok-user-link.mjs
 
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
