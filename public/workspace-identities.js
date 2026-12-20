@@ -96,6 +96,12 @@ function apply(detail={}){
   if(panel){
    panel.classList.remove("ary-identity-enter");
    void panel.offsetWidth;
+   const finishEnter=event=>{
+    if(event.target!==panel)return;
+    panel.classList.remove("ary-identity-enter");
+    panel.removeEventListener("animationend",finishEnter);
+   };
+   panel.addEventListener("animationend",finishEnter);
    panel.classList.add("ary-identity-enter");
   }
   lastSlug=slug;
