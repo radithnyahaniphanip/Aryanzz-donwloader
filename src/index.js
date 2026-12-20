@@ -1400,25 +1400,38 @@ async function proxyPlatformDownload(request,env){
   const url=new URL(request.url),raw=String(url.searchParams.get("url")||"").trim();
   if(!isPlatformLink(raw))return null;
   try{parseMediaUrl(raw);return null}catch{}
-  if(!platformBackendConfigured(env))return json({error:"Backend yt-dlp + FFmpeg belum terhubung. Unduhan tautan platform belum tersedia melalui jalur server."},503);
+  if(!platformBackendConfigured(env))return json({ok:false,error:"Backend yt-dlp + FFmpeg belum terhubung. Unduhan tautan platform belum tersedia melalui jalur server."},503);
   const mode=url.searchParams.get("mode")==="audio"?"audio":"video";
   const quality=String(url.searchParams.get("quality")||"720");
   const title=String(url.searchParams.get("title")||"").slice(0,120);
   const requestedBitrate=Number(url.searchParams.get("bitrate"));
   const bitrate=String([128,192,256,320].includes(requestedBitrate)?requestedBitrate:192);
+  const origin=platformBackendOrigin(env),authorization="Bearer "+String(env.PLATFORM_API_TOKEN).trim();
+  if(url.searchParams.get("probe")==="1"){
+    try{
+      const infoResponse=await platformBackendRequest(env,"/api/info",{url:raw},60000);
+      if(!infoResponse)return json({ok:false,ready:false,error:"Backend ekstraksi tidak dapat dijangkau."},502);
+      const info=await infoResponse.json().catch(()=>({}));
+      if(!infoResponse.ok)return json({ok:false,ready:false,error:String(info.error||"Metadata sumber tidak tersedia.").slice(0,240)},infoResponse.status);
+      const heights=[...new Set((Array.isArray(info.formats)?info.formats:[]).map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))];
+      const audioAvailable=info.audioAvailable===true||(Array.isArray(info.formats)&&info.formats.some(item=>item?.mode==="audio"));
+      if(mode==="audio"&&!audioAvailable)return json({ok:false,ready:false,error:"Sumber ini tidak menyediakan audio yang dapat dikonversi."},422);
+      if(mode==="video"&&!heights.includes(Number(quality)))return json({ok:false,ready:false,error:"Kualitas "+quality+"p tidak tersedia dari sumber ini. Pilih kualitas yang benar-benar tersedia."},422);
+      return json({ok:true,ready:true,mode,quality:Number(quality)||720,bitrate:Number(bitrate),title:String(info.title||title||"Media").slice(0,180),availableHeights:heights,audioAvailable});
+    }catch{return json({ok:false,ready:false,error:"Pemeriksaan format backend gagal. Coba lagi."},502)}
+  }
   const params=new URLSearchParams({url:raw,mode,quality});
   if(mode==="audio")params.set("bitrate",bitrate);
   if(title)params.set("title",title);
-  const origin=platformBackendOrigin(env);
   try{
     const response=await fetch(origin+"/api/download?"+params.toString(),{
-      method:"GET",headers:{authorization:"Bearer "+String(env.PLATFORM_API_TOKEN).trim()},
+      method:"GET",headers:{authorization},
       signal:AbortSignal.timeout(300000),cache:"no-store"
     });
     const headers=new Headers({"cache-control":"no-store","x-content-type-options":"nosniff"});
     for(const name of ["content-type","content-disposition","content-length","accept-ranges","content-range","etag","last-modified"])if(response.headers.get(name))headers.set(name,response.headers.get(name));
     return new Response(response.body,{status:response.status,headers});
-  }catch{return json({error:"Backend unduhan tidak dapat dijangkau. Coba lagi setelah layanan aktif."},502)}
+  }catch{return json({ok:false,error:"Backend unduhan tidak dapat dijangkau. Coba lagi setelah layanan aktif."},502)}
 }
 async function platformStatus(env){
   const platforms=PLATFORM_CATALOG.map(platform=>{
