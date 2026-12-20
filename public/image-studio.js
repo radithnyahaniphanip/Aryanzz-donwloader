@@ -4,7 +4,6 @@
   const $ = id => document.getElementById(id);
   const state = { bitmap: null, file: null, rotation: 0, objectUrl: "", lastImageUrl: "" };
   const ratioValues = {"1:1":1,"4:3":4/3,"3:2":3/2,"16:9":16/9,"9:16":9/16,"6:8":6/8};
-  const MAX_INPUT = 30 * 1024 * 1024;
   const MAX_PIXELS = 24000000;
   const safeText = value => String(value == null ? "" : value);
   function status(message, bad) {
@@ -112,7 +111,6 @@
   async function loadImage(file) {
     if (!file) return;
     if (!/^image\/(jpeg|png|webp|gif|avif)$/i.test(file.type)) { status("Format gambar tidak didukung. Gunakan JPG, PNG, WEBP, GIF, atau AVIF.",true); return; }
-    if (file.size > MAX_INPUT) { status("Ukuran gambar melebihi 30 MB. Pilih file yang lebih kecil.",true); return; }
     try {
       if (state.bitmap && state.bitmap.close) state.bitmap.close();
       state.bitmap = await createImageBitmap(file); state.file = file; state.rotation = 0; resetAdvancedControls();
@@ -142,7 +140,7 @@
     const mime = String(response.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
     if (!/^image\/(?:jpeg|png|webp|gif|avif)$/i.test(mime)) throw new Error("Sumber tidak mengirim file gambar yang didukung.");
     const blob = await response.blob();
-    if (!blob.size || blob.size > MAX_INPUT) throw new Error("Ukuran gambar kosong atau melebihi 30 MB.");
+    if (!blob.size) throw new Error("File gambar kosong.");
     const extension = ({ "image/jpeg":"jpg", "image/png":"png", "image/webp":"webp", "image/gif":"gif", "image/avif":"avif" })[mime] || "jpg";
     const file = new File([blob], "aryanzz-photo-studio-" + Date.now() + "." + extension, { type: mime });
     await loadImage(file);

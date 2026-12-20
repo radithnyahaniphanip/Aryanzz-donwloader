@@ -10,7 +10,7 @@ function init(){
  const canvas=$("amsCanvas"),ctx=canvas.getContext("2d",{alpha:false});
  const state={assets:new Map(),clips:[],markers:[],selected:null,selectedAsset:null,playhead:0,playing:false,raf:0,lastTick:0,scale:72,ratio:"16:9",history:[],future:[],projectId:null,exporting:false,audioContext:null,audioDestination:null,masterGain:null,db:null,drag:null};
  const trackDefs=[{id:"V3",label:"V3 · TOP LAYER"},{id:"V2",label:"V2 · OVERLAY"},{id:"V1",label:"V1 · MAIN VIDEO"},{id:"T2",label:"T2 · CAPTIONS"},{id:"T1",label:"T1 · TITLES"},{id:"FX1",label:"FX · EFFECTS"},{id:"A2",label:"A2 · SFX"},{id:"A1",label:"A1 · AUDIO MIX"}];
- const maxFile=300*1024*1024,maxTotal=700*1024*1024,maxAssets=30;
+ 
  const id=()=>crypto.randomUUID?crypto.randomUUID():"ams-"+Date.now()+"-"+Math.random().toString(36).slice(2);
  const safeName=value=>String(value||"aryanzz-motion").replace(/[\\/:*?"<>|\u0000-\u001f]/g,"_").replace(/\s+/g," ").trim().slice(0,100)||"aryanzz-motion";
  const fmt=value=>{const n=Math.max(0,Number(value)||0),m=Math.floor(n/60),s=n%60;return String(m).padStart(2,"0")+":"+s.toFixed(2).padStart(5,"0")};
@@ -47,7 +47,6 @@ function init(){
  }
  async function makeAsset(file,existingId){
   if(!file)throw new Error("File tidak ditemukan.");
-  if(file.size>maxFile)throw new Error(file.name+" melebihi batas 300 MB.");
   const kind=file.type.startsWith("video/")?"video":file.type.startsWith("audio/")?"audio":file.type.startsWith("image/")?"image":(/\.(mp4|webm|mov|m4v|mkv)$/i.test(file.name)?"video":/\.(mp3|wav|m4a|aac|ogg|flac)$/i.test(file.name)?"audio":/\.(png|jpe?g|webp|gif|avif)$/i.test(file.name)?"image":"");
   if(!kind)throw new Error("Format "+file.name+" tidak didukung.");
   const url=URL.createObjectURL(file),asset={id:existingId||id(),file,name:file.name,type:file.type||kind,kind,url,duration:kind==="image"?5:0,el:null,sourceNode:null,gainNode:null};
@@ -76,9 +75,6 @@ function init(){
  }
  async function importFiles(files){
   const chosen=[...files];if(!chosen.length)return;
-  if(state.assets.size+chosen.length>maxAssets){setStatus("Batas media tercapai","Maksimal "+maxAssets+" aset per proyek.");return}
-  const total=[...state.assets.values()].reduce((n,a)=>n+a.file.size,0)+chosen.reduce((n,f)=>n+f.size,0);
-  if(total>maxTotal){setStatus("Ukuran proyek terlalu besar","Total media dibatasi 700 MB per proyek.");return}
   let added=0;
   for(const file of chosen){
    try{const asset=await makeAsset(file);added++;const track=asset.kind==="audio"?"A1":"V1";addClip(asset,track,endOnTrack(track))}

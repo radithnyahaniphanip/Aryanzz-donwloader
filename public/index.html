@@ -745,8 +745,8 @@ body #home>.v89-welcome .v89-welcome-mark img{
 
 <button class="tool" data-panel="mediaStudio" data-membership-min="pro" data-category="media"><div class="ico">▣</div><b>Media Studio Pro</b><small>Pustaka media lokal, pemutar video, antrean unduhan, dan penyimpanan.</small><span class="v674-tool-category">MEDIA · PRO</span></button>
 <button class="tool" data-panel="queue" data-membership-min="pro" data-category="media"><div class="ico">⇄</div><b>Smart Queue</b><small>Atur beberapa unduhan dalam antrean.</small><span class="v674-tool-category">MEDIA</span></button>
-<button class="tool" data-panel="editor" data-membership-min="ultra" data-category="video"><div class="ico">▶</div><b>Video Editor Studio</b><small>Trim, filter, teks, audio, subtitle, dan ekspor.</small><span class="v674-tool-category">CREATIVE</span></button>
-<button class="tool" data-panel="motionStudio" data-membership-min="ultra" data-category="video"><div class="ico">✦</div><b>ARYANZZ Motion Studio</b><small>Multi-track video, overlay, keyframe motion, color grading, audio mix, titles, and browser export.</small><span class="v674-tool-category">CREATIVE · MOTION</span></button>
+<button class="tool" data-panel="editor" data-category="video"><div class="ico">▶</div><b>Video Editor Studio</b><small>Trim, filter, teks, audio, subtitle, dan ekspor.</small><span class="v674-tool-category">CREATIVE</span></button>
+<button class="tool" data-panel="motionStudio" data-category="video"><div class="ico">✦</div><b>ARYANZZ Motion Studio</b><small>Multi-track video, overlay, keyframe motion, color grading, audio mix, titles, and browser export.</small><span class="v674-tool-category">CREATIVE · MOTION</span></button>
 <button class="tool" data-panel="musicFinder" data-membership-min="pro" data-category="media"><div class="ico">♫</div><b>Music Finder</b><small>Kenali lagu dari audio, video, atau mikrofon.</small><span class="v674-tool-category">MEDIA</span></button>
 <button class="tool" data-panel="audioStudio" data-membership-min="ultra" data-category="media"><div class="ico">♫</div><b>MP4 ke MP3 Converter</b><small>Ubah video MP4 menjadi audio MP3 langsung di perangkat.</small><span class="v674-tool-category">MEDIA</span></button>
 <button class="tool" data-panel="history" data-category="media"><div class="ico">◷</div><b>Library</b><small>Riwayat unduhan dan daftar favorit.</small><span class="v674-tool-category">MEDIA</span></button>
@@ -1016,7 +1016,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
   </div>
   <p class="editor-disclaimer">Editor mendukung multi-clip berurutan, trim, split, susun ulang, musik latar, volume, teks, filter, transisi fade-to-black, undo/redo, dan ekspor lokal. Proyek menyimpan susunan dan pengaturan, bukan file video sumber. Format ekspor bergantung pada dukungan browser; file tidak diunggah ke server.</p>
 </div>
-<section class="panel card ams-panel" id="motionStudio" data-membership-min="ultra" hidden><div id="amsMount"><div class="ams-loading">Menyiapkan ARYANZZ Motion Studio…</div></div></section>
+<section class="panel card ams-panel" id="motionStudio" hidden><div id="amsMount"><div class="ams-loading">Menyiapkan ARYANZZ Motion Studio…</div></div></section>
 <section class="panel card ary-ai-studio-panel" id="aiStudio" aria-labelledby="aryAiTitle" hidden>
 <div class="ary-ai-app">
  <header class="ary-ai-topbar">
@@ -1709,7 +1709,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <div class="image-studio-heading"><div><span class="section-kicker">ARYANZZ CREATIVE LAB</span><h3>▧ Photo Studio</h3></div><span class="image-studio-mark">✦</span></div>
   <div class="image-studio-tabs" role="tablist" aria-label="Mode Photo Studio"><button type="button" class="active" id="imageEditTab" aria-selected="true">✦ Editor gambar</button><button type="button" id="imageDownloadTab" aria-selected="false">↓ Photo Downloader</button></div>
   <section class="image-studio-view active" id="imageEditView">
-    <label class="image-upload-drop" for="imageStudioFile"><span class="image-upload-icon">＋</span><b>Pilih gambar dari perangkat</b><small>JPG · PNG · WEBP · GIF (frame pertama) · hingga 30 MB</small><input id="imageStudioFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
+    <label class="image-upload-drop" for="imageStudioFile"><span class="image-upload-icon">＋</span><b>Pilih gambar dari perangkat</b><small>JPG · PNG · WEBP · GIF (frame pertama) · ukuran mengikuti kapasitas browser dan perangkat</small><input id="imageStudioFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
     <div class="image-editor-preview"><canvas id="imageEditorCanvas" width="720" height="480" aria-label="Pratinjau hasil edit gambar"></canvas><div id="imageEditorEmpty" class="image-editor-empty">Pratinjau gambar akan muncul di sini</div></div>
     <div class="image-editor-fields">
       <label class="image-control"><span>RASIO / LAYOUT</span><select id="imageRatio" class="field"><option value="source">Asli · Ikuti gambar</option><option value="1:1">1:1 · Persegi</option><option value="4:3">4:3 · Landscape</option><option value="3:2">3:2 · Foto</option><option value="16:9">16:9 · Landscape</option><option value="9:16">9:16 · Story / Reels</option><option value="6:8">6:8 · Portrait</option><option value="custom">Custom · Bebas</option></select></label><div class="image-ratio-gallery" aria-label="Pratinjau pilihan rasio gambar">

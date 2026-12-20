@@ -14,6 +14,7 @@ const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoSt
 ]);
 
 assert.match(index,/data-panel="motionStudio"/,"Motion Studio must be discoverable in the tools menu");
+assert.doesNotMatch(index,/data-panel="motionStudio" data-membership-min=/,"Motion Studio local editing must not be membership-gated");
 assert.match(index,/id="motionStudio"/,"Motion Studio must own a dedicated panel");
 assert.match(index,/motion-studio\.css/,"Motion Studio stylesheet must be loaded");
 assert.match(index,/motion-studio\.js/,"Motion Studio engine must be loaded");
@@ -28,6 +29,7 @@ assert.match(template,/id="amsAddKeyframe"/,"Keyframe controls must be available
 assert.match(template,/id="amsAddTopOverlay"/,"A third video overlay track must be available");
 assert.match(template,/id="amsInspectorBody"/,"The clip inspector must exist");
 assert.match(template,/id="amsExport"/,"The export action must exist");
+assert.doesNotMatch(engine,/maxAssets|maxTotal|maxFile/,"Motion Studio must not impose artificial media count or aggregate-size quotas");
 assert.match(engine,/function splitSelected/,"Timeline splitting must be implemented");
 assert.match(engine,/function addEffect/,"Effect layers must be implemented");
 assert.match(engine,/function drawEffect/,"Effect rendering must be implemented");
@@ -50,6 +52,7 @@ assert.match(engine,/new MediaRecorder/,"Video export must use a browser recorde
 assert.match(engine,/video\/webm/,"The WebM export container must be explicit");
 assert.match(engine,/video\/mp4/,"MP4 export must be selected only when the browser supports it");
 assert.match(styles,/@media\(max-width:720px\)/,"The workspace must adapt to mobile screens");
+assert.doesNotMatch(photoEngine,/MAX_INPUT/,"Photo Studio must not impose an arbitrary file-size quota");
 assert.match(photoEngine,/function imageFilterString/,"Photo Studio color filters must be implemented");
 assert.match(photoEngine,/function drawImageOverlays/,"Photo Studio text and sticker overlays must be implemented");
 assert.match(photoEngine,/imageCropX/,"Photo Studio crop positioning must be implemented");
