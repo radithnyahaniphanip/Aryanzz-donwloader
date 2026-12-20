@@ -29,6 +29,10 @@ assert.match(template,/id="amsAddKeyframe"/,"Keyframe controls must be available
 assert.match(template,/id="amsAddTopOverlay"/,"A third video overlay track must be available");
 assert.match(template,/id="amsInspectorBody"/,"The clip inspector must exist");
 assert.match(template,/id="amsExport"/,"The export action must exist");
+assert.match(template,/option value="1440">1440p QHD/,"1440p export must be available");
+assert.match(template,/option value="2160">2160p 4K/,"4K export must be available");
+assert.match(template,/option value="40">4K · High bitrate/,"High-bitrate 4K export must be available");
+assert.match(engine,/Math\.min\(2160,/,"The renderer must support output up to 2160p");
 assert.doesNotMatch(engine,/maxAssets|maxTotal|maxFile/,"Motion Studio must not impose artificial media count or aggregate-size quotas");
 assert.match(engine,/function splitSelected/,"Timeline splitting must be implemented");
 assert.match(engine,/ams-clip-trim-left/,"Timeline clips must expose a draggable trim-in handle");
