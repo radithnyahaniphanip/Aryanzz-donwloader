@@ -118,7 +118,7 @@ const checks=[
   ["V77.0 verified social files use the detected extension with inline preview and attachment download headers",downloader.includes("if(filename)link.download=filename")&&workerSource.includes('(preview?"inline":"attachment")+"; filename*=UTF-8')],
   ["V77.0 social media files are saved only after source-size preflight and full browser transfer",downloader.includes("Memeriksa kualitas asli dan stream yang tersedia")&&downloader.includes("probeUrl.searchParams.set(\"probe\",\"1\")")&&downloader.includes("await saveBrowserBlob(blob")&&downloader.includes("response.headers.get(\"x-aryanzz-media-validation\")")],
   ["V77.0 custom output filename is honored by the public social provider",downloader.includes("info.outputName||info.title")&&downloader.includes("info.outputName||info.filename")],
-  ["V82.2 SEO page title",html.includes("<title>ARYANZZ Downloader V2 — Alat Media Kreatif Online</title>")],
+  ["V82.2 SEO page title",html.includes("<title>ARYANZZ Downloader V3 — Alat Media Kreatif Online</title>")],
   ["V93.0 homepage references the current feature modules with build-version cache busting",html.includes("/v15.js?v=59.5")&&html.includes("/owner.js?v=__ARYANZZ_VERSION__")&&html.includes("/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__")&&html.includes("/downloader.css?v=88.3&build=__ARYANZZ_VERSION__")&&html.includes("/v25.js?v=__ARYANZZ_VERSION__")&&html.includes("/v25.css?v=__ARYANZZ_VERSION__")&&html.includes("/v59.css?v=59.5")&&html.includes("/editor-pro.css?v=65.0")&&html.includes("/editor.js?v=65.0")],
   ["service worker cache and editor assets",html.includes("navigator.serviceWorker.register")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes("/editor.js?v=65.0")],
   ["downloader input and result; remove backend status badge",html.includes('id="analyze"')&&html.includes('id="downloadResult"')&&!html.includes('id="backendStatus"')],
@@ -208,14 +208,14 @@ const checks=[
   ["Music Finder uses local Whisper transcription and lyrics search",html.includes('id="musicFile"')&&html.includes('id="musicLocalAnalyze"')&&html.includes('id="musicLyricsInput"')&&html.includes('id="musicLyricSearch"')&&musicJs.includes("Xenova/whisper-tiny")&&musicJs.includes("Xenova/whisper-base")&&musicJs.includes('/api/music/lyrics-search')&&workerSource.includes('url.pathname==="/api/music/lyrics-search"')],
   ["Music Finder supports file selection, time-segment sampling and model selection",html.includes('id="musicFileOffset"')&&html.includes('id="musicSpeechQuality"')&&musicJs.includes("timeTools.parseSegment")&&musicJs.includes("musicLocalAnalyze")&&musicJs.includes("musicSpeechQuality")],
   ["Music recognition keeps provider authentication details server-side",workerSource.includes("function auddCanFallback")&&workerSource.includes('code:"recognition_unavailable"')&&!workerSource.includes("providerErrorCode")],
-  ["V2 Worker supports zero-server public extraction and optional self-hosted yt-dlp without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:downloaderBackendReady")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
+  ["V2 Worker supports zero-server public extraction and optional self-hosted yt-dlp without a paid extractor",workerSource.includes('version:"V3"')&&workerSource.includes('mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:downloaderBackendReady")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
   ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("auddCanFallback(data)")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
   ["DJ mix scans fall back to Shazam when AudD Enterprise errors",workerSource.includes("shazamScan(fallbackSource")&&serverSource.includes("/api/music/scan")&&serverSource.includes("scanShazamMedia")],
   ["Docker backend includes yt-dlp, FFmpeg and ShazamIO",file("../Dockerfile").includes("yt-dlp")&&file("../Dockerfile").includes("shazamio==0.9.0")&&serverSource.includes("ffprobe")],
   ["Music Finder responsive styling",musicCss.includes(".music-grid")&&musicCss.includes("@media(max-width:620px)")],
   ["Worker retains a direct AudD Enterprise video-scan endpoint for integrations",workerSource.includes('fetch("https://enterprise.audd.io/"')&&workerSource.includes('url.pathname==="/api/music/scan-video"')&&workerSource.includes("recognizeMusicVideo")],
   ["tool hub remains available",html.includes('id="allTools"')],
-  ["PWA manifest identifies the current ARYANZZ V2 app",manifest.name==="ARYANZZ"&&manifest.short_name==="ARYANZZ"&&manifest.version==="V2"&&manifest.display==="standalone"],
+  ["PWA manifest identifies the current ARYANZZ V2 app",manifest.name==="ARYANZZ"&&manifest.short_name==="ARYANZZ"&&manifest.version==="V3"&&manifest.display==="standalone"],
   ["V67.7 visual assets are loaded",html.includes("/v677.css?v=85.3")&&html.includes("/v677.js?v=67.7")&&sw.includes("/v677.css?v=85.3")&&sw.includes("/v677.js?v=67.7")],
   ["V67.7 home remains focused on the downloader",html.includes('id="home"')&&html.includes('id="downloadLinkMode"')&&!html.slice(html.indexOf('id="home"'),html.indexOf('id="toolsArea"')).includes('id="toolGrid"')],
   ["V67.7 feature identity map covers all tools",file("../public/v677.js").includes("const ICONS=")&&["speed","checker","queue","editor","musicFinder","history","imageTools","pdfTools","qrTools","securityTools","colorStudio","profile","owner","about","help"].every(id=>file("../public/v677.js").includes(id))],
@@ -305,7 +305,7 @@ const checks=[
   ["V80.1 image downloads use a validated same-origin image proxy and reject non-image content",workerSource.includes('url.pathname==="/api/image/file"')&&workerSource.includes('safePublicMediaUrl(raw)')&&workerSource.includes('image/jpeg')&&workerSource.includes('Sumber tidak mengirim file gambar yang didukung')],
   ["V80.1 Image Studio CSS and JavaScript are loaded and cached by the service worker",html.includes('/image-studio.css?v=81.4')&&html.includes('/image-studio.js?v=81.4')&&sw.includes('/image-studio.css?v=81.4')&&sw.includes('/image-studio.js?v=81.4')&&imageStudioCss.includes('.image-download-results')],
   ["V82.1 CapCut and SnackVideo marks use correct full-size SVG geometry",html.includes('aria-label="CapCut"')&&html.includes('M24.189 6.442')&&html.includes('aria-label="SnackVideo"')&&html.includes('viewBox="0 0 48 48"')&&html.includes('brand-refresh.css?v=82.1')],
-  ["V82.2 homepage exposes indexable SEO metadata, canonical URL and structured data",html.includes('name="robots" content="index,follow')&&html.includes('rel="canonical"')&&html.includes('application/ld+json')&&html.includes('property="og:title" content="ARYANZZ Downloader V2 — Alat Media Kreatif Online"')],
+  ["V82.2 homepage exposes indexable SEO metadata, canonical URL and structured data",html.includes('name="robots" content="index,follow')&&html.includes('rel="canonical"')&&html.includes('application/ld+json')&&html.includes('property="og:title" content="ARYANZZ Downloader V3 — Alat Media Kreatif Online"')],
   ["V82.2 crawler discovery files expose an open robots policy, sitemap and branded favicon",robots.includes("User-agent: *")&&robots.includes("Allow: /")&&robots.includes("/sitemap.xml")&&sitemap.includes("<urlset")&&sitemap.includes("https://aryanzz-donwloader.aryanz.workers.dev/")&&favicon.includes("<svg")],
   ["V82.2 web app manifest uses the ARYANZZ brand and Indonesian install description",manifest.name==="ARYANZZ"&&manifest.short_name==="ARYANZZ"&&manifest.description.includes("Unduh video, audio, dan gambar")],
   ["V2 compact Pustaka tabs and local favorites are included in the PWA shell",html.includes("aryLibraryHistoryTab")&&html.includes("aryLibraryFavoriteTab")&&workspaceLibraryJs.includes("function renderLibrary")&&workspaceLibraryJs.includes("aryanzz-library-favorites-v1")&&workspaceLibraryCss.includes(".ary-library-switch")&&sw.includes("/workspace-library.js?v=__ARYANZZ_VERSION__")&&sw.includes("/workspace-library.css?v=__ARYANZZ_VERSION__")],
@@ -578,7 +578,7 @@ console.log("✔ Image search validates short queries and image proxy blocks loc
 const healthResponse=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
 assert.equal(healthResponse.status,200);
 const health=await healthResponse.json();
-assert.equal(health.version,"V2");
+assert.equal(health.version,"V3");
 assert.equal(health.securityActive,true);
 assert.equal(health.selfHostedDownloader,false);
 assert.equal(health.youtubeDownloader,true);
@@ -587,7 +587,7 @@ assert.equal(health.platformBackend,"public-free-community-api");
 assert.equal(health.directMediaDownload,true);
 assert.equal(health.musicRecognitionConfigured,false);
 assert.equal(health.youtubeApiKeyConfigured,false);
-console.log("✔ V2 Worker health and zero-server status");
+console.log("✔ V3 Worker health and zero-server status");
 
 const securityHeadersResponse=await worker.fetch(new Request("https://aryanzz.example/api/health"),{});
 assert.equal(securityHeadersResponse.headers.get("x-content-type-options"),"nosniff");
@@ -1486,7 +1486,7 @@ try{
   assert.equal(healthData.version,"V2");
   assert.equal(healthData.cobalt,false);
   assert.equal(healthData.paidYoutubeProvider,false);
-  console.log("✔ V2 Worker health reports no Cobalt or paid YouTube provider");
+  console.log("✔ V3 Worker health reports no Cobalt or paid YouTube provider");
 
   const invalidImagePost=await worker.fetch(new Request("https://aryanzz.example/api/image/extract?url="+encodeURIComponent("http://127.0.0.1/private.png")),{}); 
   assert.equal(invalidImagePost.status,400);
