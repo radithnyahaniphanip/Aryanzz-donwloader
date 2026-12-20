@@ -400,9 +400,20 @@ function init(){
    if(event.key==="Delete"&&!editing&&selected())deleteSelected();
    if(event.key.toLowerCase()==="s"&&!editing)splitSelected();
   });
+  const workspaceTabs=[...mount.querySelectorAll("[data-ams-tab]")];
+  function selectCreatorWorkspace(key){
+   const active=String(key||"video");
+   workspaceTabs.forEach(tab=>{const selected=tab.dataset.amsTab===active;tab.classList.toggle("active",selected);tab.setAttribute("aria-selected",String(selected));});
+   mount.querySelectorAll("[data-ams-workspace]").forEach(view=>{view.hidden=view.dataset.amsWorkspace!==active;});
+   if(active!=="video")pause();
+   const frame=mount.querySelector("[data-ams-frame=\""+active+"\"]");
+   if(frame&&!frame.getAttribute("src"))frame.setAttribute("src",frame.dataset.src||"about:blank");
+  }
+  workspaceTabs.forEach(tab=>tab.addEventListener("click",()=>selectCreatorWorkspace(tab.dataset.amsTab)));
+  selectCreatorWorkspace("video");
   document.addEventListener("aryanzz:panel-opened",event=>{if(event.detail?.panelId!=="motionStudio")pause()});
   window.addEventListener("pagehide",()=>{pause();releaseAssets();if(state.db)state.db.close()},{once:true});
  }
- bind();setCanvasSize("720");renderAll();setStatus("Motion Studio ready","Import video, image, or audio. Start building your timeline.");
+ bind();setCanvasSize("720");renderAll();setStatus("Creator Studio ready","Video, photo, audio and sticker workspaces are available. Editing stays in this browser.");
 }
 })();
