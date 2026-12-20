@@ -101,8 +101,8 @@ try{
    routeResponses.push(...batch);
   }
   assert.equal(routeResponses.length,45,"All 45 dedicated server routes must be probed.");
-  assert.ok(routeResponses.every(item=>item.status===200&&/text\\/html/i.test(item.contentType)),
-   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!/text\\/html/i.test(item.contentType))));
+  assert.ok(routeResponses.every(item=>item.status===200&&/text\/html/i.test(item.contentType)),
+   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!/text\/html/i.test(item.contentType))));
 
   const authGate=page.locator("#aryAuthGate");
   if(await authGate.isVisible().catch(()=>false)){
