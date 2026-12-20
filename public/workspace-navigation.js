@@ -85,8 +85,8 @@ function showPanel(id,options={}){
  const isHome=!panelId;
  if(options.toolId!==undefined)document.body.dataset.aryToolId=String(options.toolId||"");
  else if(panelId!=="v1LightTools")delete document.body.dataset.aryToolId;
- if(options.guideId!==undefined)document.body.dataset.aryGuideId=String(options.guideId||"");
- else if(isHome||panelId!=="allTools")delete document.body.dataset.aryGuideId;
+ if(options.guideId)document.body.dataset.aryGuideId=String(options.guideId);
+ else delete document.body.dataset.aryGuideId;
  if(options.title)document.body.dataset.aryToolTitle=String(options.title);
  else if(isHome||panelId==="allTools")delete document.body.dataset.aryToolTitle;
  if(options.slug)document.body.dataset.aryToolSlug=String(options.slug);
