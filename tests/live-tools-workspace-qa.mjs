@@ -139,9 +139,9 @@ try{
  assert.ok(first,"Tools catalogue card did not expose its route");
  await navPage.locator("#toolGrid .tool").first().click();
  await navPage.waitForFunction(slug=>location.pathname==="/tools/"+slug&&document.body.dataset.aryToolSlug===slug,first,{timeout:15000});
- await navPage.goBack({waitUntil:"domcontentloaded"});
+ await navPage.evaluate(()=>history.back());
  await navPage.waitForFunction(()=>location.pathname==="/tools"&&document.body.dataset.view==="tools",{timeout:15000});
- await navPage.goForward({waitUntil:"domcontentloaded"});
+ await navPage.evaluate(()=>history.forward());
  await navPage.waitForFunction(slug=>location.pathname==="/tools/"+slug&&document.body.dataset.aryToolSlug===slug,first,{timeout:15000});
  await navContext.close();
  console.log("PASS browser back/forward and card navigation preserve dedicated tool routes.");
