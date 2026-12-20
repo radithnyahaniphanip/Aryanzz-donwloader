@@ -31,6 +31,10 @@ assert.match(template,/id="amsInspectorBody"/,"The clip inspector must exist");
 assert.match(template,/id="amsExport"/,"The export action must exist");
 assert.doesNotMatch(engine,/maxAssets|maxTotal|maxFile/,"Motion Studio must not impose artificial media count or aggregate-size quotas");
 assert.match(engine,/function splitSelected/,"Timeline splitting must be implemented");
+assert.match(engine,/ams-clip-trim-left/,"Timeline clips must expose a draggable trim-in handle");
+assert.match(engine,/ams-clip-trim-right/,"Timeline clips must expose a draggable trim-out handle");
+assert.match(engine,/drag\.mode==="trim-start"/,"Timeline trim-in must update source in and clip start");
+assert.match(engine,/drag\.mode==="trim-end"/,"Timeline trim-out must update source out");
 assert.match(engine,/function addEffect/,"Effect layers must be implemented");
 assert.match(engine,/function drawEffect/,"Effect rendering must be implemented");
 assert.match(engine,/function importCaptions/,"SRT caption import must be implemented");
@@ -39,6 +43,7 @@ assert.match(engine,/globalCompositeOperation=clip\.blendMode/,"Layer blend mode
 assert.match(engine,/function sourceOffsetAt/,"Variable speed curves must be integrated into media playback");
 assert.match(engine,/clip\.transitionIn==="wipe-left"/,"Clip transitions in must be implemented");
 assert.match(engine,/clip\.transitionOut==="wipe-right"/,"Clip transitions out must be implemented");
+assert.match(engine,/textAnimation:"fade",transitionIn:"none",transitionOut:"none"/,"New media clips must default to no transition out");
 assert.match(engine,/fadeAlpha\(clip,time\)/,"Audio fades must follow clip fade in/out settings");
 assert.match(template,/id="amsTransitionOut"/,"The inspector must expose transition-out presets");
 assert.match(engine,/id:"V3"/,"A third overlay track must be registered");

@@ -153,3 +153,10 @@
 #motionStudio .ams-keyframe-note{display:block;color:#8195a8;font-size:8px;line-height:1.5}
 #motionStudio .ams-inspector-section .ams-small-btn{min-height:30px}
 #motionStudio .ams-commandbar .ams-mini-import{padding:8px 10px;background:#182a31;border-color:#385c60;color:#d7eee9}
+
+#motionStudio .ams-clip{padding-left:10px;padding-right:10px}
+#motionStudio .ams-clip-trim{position:absolute;top:0;bottom:0;width:8px;z-index:4;background:rgba(224,247,185,.18);border:0;touch-action:none;cursor:ew-resize}
+#motionStudio .ams-clip-trim::after{content:"";position:absolute;top:10px;bottom:10px;left:3px;width:2px;border-radius:2px;background:rgba(229,248,211,.8)}
+#motionStudio .ams-clip-trim-left{left:0;border-radius:6px 0 0 6px}
+#motionStudio .ams-clip-trim-right{right:0;border-radius:0 6px 6px 0}
+#motionStudio .ams-clip-trim:hover{background:rgba(224,247,185,.42)}

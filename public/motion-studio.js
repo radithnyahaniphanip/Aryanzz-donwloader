@@ -70,7 +70,7 @@ function init(){
  }
  function addClip(asset,track,start){
   const duration=asset.kind==="image"?5:asset.duration;
-  const clip={id:id(),assetId:asset.id,name:asset.name,kind:asset.kind,track,start:Math.max(0,start),sourceIn:0,sourceOut:duration,speed:1,speedEnd:1,speedMode:"constant",volume:1,fadeIn:0,fadeOut:0,zoomStart:1,zoomEnd:1,panX:0,panY:0,rotation:0,opacity:100,blendMode:"source-over",keyframes:[],easing:"smooth",filter:"none",brightness:100,contrast:100,saturation:100,text:"Judul baru",textColor:"#ffffff",textSize:64,textAlign:"center",textY:track==="T2"?.88:.76,textBackground:track==="T2",textAnimation:"fade",transitionIn:"none"};
+  const clip={id:id(),assetId:asset.id,name:asset.name,kind:asset.kind,track,start:Math.max(0,start),sourceIn:0,sourceOut:duration,speed:1,speedEnd:1,speedMode:"constant",volume:1,fadeIn:0,fadeOut:0,zoomStart:1,zoomEnd:1,panX:0,panY:0,rotation:0,opacity:100,blendMode:"source-over",keyframes:[],easing:"smooth",filter:"none",brightness:100,contrast:100,saturation:100,text:"Judul baru",textColor:"#ffffff",textSize:64,textAlign:"center",textY:track==="T2"?.88:.76,textBackground:track==="T2",textAnimation:"fade",transitionIn:"none",transitionOut:"none"};
   recordUndo();state.clips.push(clip);state.selected=clip.id;state.playhead=clip.start;renderAll();setStatus("Clip ditambahkan",asset.name+" masuk ke track "+track+".");
  }
  async function importFiles(files){
@@ -215,11 +215,23 @@ function init(){
    lane.addEventListener("click",event=>{const rect=lane.getBoundingClientRect();seek((event.clientX-rect.left)/state.scale)});
    state.clips.filter(c=>c.track===track.id).forEach(clip=>{
     const block=document.createElement("button");block.type="button";block.className="ams-clip";block.dataset.track=clip.track;block.classList.toggle("selected",clip.id===state.selected);block.style.left=(clip.start*state.scale)+"px";block.style.width=Math.max(28,clipDuration(clip)*state.scale)+"px";block.textContent=clip.kind==="text"?"T · "+clip.name:clip.name;block.title=clip.name+" · "+fmt(clipDuration(clip));
+    const leftTrim=document.createElement("span");leftTrim.className="ams-clip-trim ams-clip-trim-left";leftTrim.setAttribute("aria-label","Trim clip start");leftTrim.title="Trim start";
+    const rightTrim=document.createElement("span");rightTrim.className="ams-clip-trim ams-clip-trim-right";rightTrim.setAttribute("aria-label","Trim clip end");rightTrim.title="Trim end";
+    const beginDrag=(event,mode)=>{if(event.button!==0)return;event.preventDefault();event.stopPropagation();state.selected=clip.id;recordUndo();state.drag={clipId:clip.id,mode,startX:event.clientX,start:clip.start,sourceIn:clip.sourceIn,sourceOut:clip.sourceOut,block};block.setPointerCapture?.(event.pointerId);renderInspector();block.classList.add("selected")};
+    leftTrim.addEventListener("pointerdown",event=>beginDrag(event,"trim-start"));
+    rightTrim.addEventListener("pointerdown",event=>beginDrag(event,"trim-end"));
+    block.append(leftTrim,rightTrim);
     block.addEventListener("click",event=>{event.stopPropagation();state.selected=clip.id;renderInspector();renderTimeline();drawFrame(state.playhead);});
-    block.addEventListener("pointerdown",event=>{if(event.button!==0)return;event.stopPropagation();state.selected=clip.id;recordUndo();state.drag={clipId:clip.id,startX:event.clientX,start:clip.start,block};block.setPointerCapture?.(event.pointerId);renderInspector();block.classList.add("selected")});
-    block.addEventListener("pointermove",event=>{if(!state.drag||state.drag.clipId!==clip.id)return;const dx=event.clientX-state.drag.startX;clip.start=Math.max(0,state.drag.start+dx/state.scale);block.style.left=(clip.start*state.scale)+"px";$("amsPlayhead").style.left=(112+state.playhead*state.scale)+"px"});
-    block.addEventListener("pointerup",()=>{if(state.drag?.clipId===clip.id){state.drag=null;renderTimeline();drawFrame(state.playhead)}});
-    block.addEventListener("pointercancel",()=>{state.drag=null;renderTimeline()});
+    block.addEventListener("pointerdown",event=>{if(event.button!==0)return;event.stopPropagation();state.selected=clip.id;recordUndo();state.drag={clipId:clip.id,mode:"move",startX:event.clientX,start:clip.start,sourceIn:clip.sourceIn,sourceOut:clip.sourceOut,block};block.setPointerCapture?.(event.pointerId);renderInspector();block.classList.add("selected")});
+    block.addEventListener("pointermove",event=>{
+     if(!state.drag||state.drag.clipId!==clip.id)return;const drag=state.drag,dx=(event.clientX-drag.startX)/state.scale,asset=state.assets.get(clip.assetId),speed=Math.max(.25,Number(clip.speed)||1);
+     if(drag.mode==="trim-start"){const nextIn=Math.max(0,Math.min(drag.sourceOut-.1,drag.sourceIn+dx*speed));clip.sourceIn=nextIn;clip.start=Math.max(0,drag.start+(nextIn-drag.sourceIn)/speed);block.style.left=(clip.start*state.scale)+"px"}
+     else if(drag.mode==="trim-end"){clip.sourceOut=Math.max(drag.sourceIn+.1,Math.min(asset?.duration||drag.sourceOut+dx*speed,drag.sourceOut+dx*speed))}
+     else clip.start=Math.max(0,drag.start+dx);
+     block.style.width=Math.max(28,clipDuration(clip)*state.scale)+"px";$("amsPlayhead").style.left=(112+state.playhead*state.scale)+"px";
+    });
+    block.addEventListener("pointerup",()=>{if(state.drag?.clipId===clip.id){state.drag=null;renderTimeline();renderInspector();drawFrame(state.playhead)}});
+    block.addEventListener("pointercancel",()=>{state.drag=null;renderTimeline();renderInspector()});
     lane.append(block);
    });
    row.append(label,lane);tracks.append(row);
