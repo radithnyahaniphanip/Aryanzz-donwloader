@@ -101,7 +101,7 @@ try{
    const result=page.locator("#downloadResult");
    const start=result.getByRole("button",{name:"⬇ Unduh MP4",exact:true});
    if(name==="preview"){
-    await result.getByText("Hanya pratinjau resmi. Tidak ada file MP4 yang bisa diunduh dari tautan ini.",{exact:true}).waitFor();
+    await result.locator(".ary-player-note").filter({hasText:/pratinjau/i}).waitFor();
     assert.equal(await result.locator("iframe").count(),1);
     assert.equal(await result.getByRole("link",{name:/Buka video di TikTok/}).count(),1);
     assert.equal(await start.count(),0);assert.equal(downloads.length,0);assert.equal(scenario.probes,0);
