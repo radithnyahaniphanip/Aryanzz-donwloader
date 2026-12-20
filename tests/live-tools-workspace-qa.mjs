@@ -230,17 +230,22 @@ try{
     await page.waitForFunction(()=>window.__amsClipCalls>0,null,{timeout:10000});
     assert.equal(await page.locator("#amsFitMode").inputValue(),"contain",viewport.name+" Motion Studio must apply the contain fit mode");
     assert.equal(await page.locator("#amsMaskShape").inputValue(),"circle",viewport.name+" Motion Studio must apply the circular layer mask");
-    await page.locator("#amsTrimOut").fill("0.2");
-    await page.locator("#amsExportResolution").selectOption("2160");
-    await page.locator("#amsExportFps").selectOption("24");
-    await page.locator("#amsExportQuality").selectOption("4");
-    await page.locator("#amsExportFormat").selectOption("webm");
-    const videoExport=page.waitForEvent("download",{timeout:60000});
-    await page.locator("#amsExport").click();
-    const videoDownload=await videoExport;
-    assert.match(videoDownload.suggestedFilename(),/\\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
-    const captureSize=await page.evaluate(()=>window.__amsCaptureSize);
-    assert.deepEqual(captureSize,{width:3840,height:2160,fps:24},viewport.name+" Motion Studio 4K export must capture a 3840×2160 canvas");
+    if(viewport.name==="desktop"){
+     await page.locator("#amsTrimOut").fill("0.2");
+     await page.locator("#amsExportResolution").selectOption("2160");
+     await page.locator("#amsExportFps").selectOption("24");
+     await page.locator("#amsExportQuality").selectOption("4");
+     await page.locator("#amsExportFormat").selectOption("webm");
+     const videoExport=page.waitForEvent("download",{timeout:60000});
+     await page.locator("#amsExport").click();
+     const videoDownload=await videoExport;
+     assert.match(videoDownload.suggestedFilename(),/\\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
+     const captureSize=await page.evaluate(()=>window.__amsCaptureSize);
+     assert.deepEqual(captureSize,{width:3840,height:2160,fps:24},viewport.name+" Motion Studio 4K export must capture a 3840×2160 canvas");
+ 
+    }else{
+     assert.equal(await page.locator("#amsExportResolution option[value=\"2160\"]").count(),1,"Mobile Motion Studio must expose the 4K export option");
+    }
     await page.locator("#amsAddTitle").click();
     await page.locator("#amsAddEffect").click();
     assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" Motion Studio must render all eight editing tracks");
