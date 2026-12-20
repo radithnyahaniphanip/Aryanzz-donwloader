@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+
+const modulePath=process.env.PLAYWRIGHT_MODULE||"/tmp/aryanzz-qa/node_modules/playwright/index.mjs";
+const {chromium}=await import(pathToFileURL(modulePath).href);
+const base=String(process.env.WORKER_URL||"").replace(/\\/+$/,"");
+const expectedCommit=String(process.env.EXPECTED_COMMIT||"").trim().toLowerCase().slice(0,8);
+const screenshotDir=process.env.QA_SCREENSHOT_DIR||"/tmp/aryanzz-workspace-qa";
+assert.ok(base,"WORKER_URL is required");
+assert.match(expectedCommit,/^[0-9a-f]{8}$/,"EXPECTED_COMMIT must identify the PR head");
+mkdirSync(screenshotDir,{recursive:true});
+
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let release=null,lastReleaseError=null;
+for(let attempt=0;attempt<30;attempt++){
+ try{
+  const response=await fetch(base+"/release.json?workspace-qa="+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(12000)});
+  if(response.ok){
+   const data=await response.json();
+   if(data.preview===true&&String(data.commit||"").toLowerCase().startsWith(expectedCommit)){release=data;break;}
+   lastReleaseError=new Error("Preview is serving "+String(data.commit||"unknown")+" (preview="+String(data.preview)+")");
+  }else lastReleaseError=new Error("Preview release manifest returned HTTP "+response.status);
+ }catch(error){lastReleaseError=error;}
+ await sleep(4000);
+}
+assert.ok(release,"Cloudflare branch Preview did not update to PR commit "+expectedCommit+": "+String(lastReleaseError?.message||"unknown error"));
+console.log("PASS isolated Cloudflare Preview is current: "+release.buildId+" ("+release.commit+").");
+
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const results=[];
+const runtimeErrors=[];
+const viewports=[
+ {name:"desktop",width:1440,height:960,mobile:false,scale:1},
+ {name:"mobile",width:390,height:844,mobile:true,scale:2}
+];
+const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter"]);
+
+try{
+ for(const viewport of viewports){
+  const context=await browser.newContext({
+   viewport:{width:viewport.width,height:viewport.height},
+   deviceScaleFactor:viewport.scale,
+   isMobile:viewport.mobile,
+   hasTouch:viewport.mobile,
+   serviceWorkers:"block"
+  });
+  const page=await context.newPage();
+  page.setDefaultTimeout(20000);
+  page.on("pageerror",error=>runtimeErrors.push({viewport:viewport.name,url:page.url(),message:String(error?.message||error).slice(0,240)}));
+
+  await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
+  await page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:30000});
+  await page.waitForFunction(()=>[...document.querySelectorAll("#toolGrid .tool")].filter(card=>card.dataset.toolRoute).length>=40,null,{timeout:30000});
+  const cards=await page.locator("#toolGrid .tool").evaluateAll(nodes=>nodes.map(card=>({
+   slug:card.dataset.toolRoute||"",
+   title:card.querySelector("b")?.textContent?.trim()||"",
+   panelId:card.dataset.panel||"",
+   guideId:card.dataset.guideOpen||""
+  })).filter(item=>item.slug));
+  assert.equal(cards.length,44,"The visible catalogue must register all 44 dedicated routes.");
+  assert.equal(new Set(cards.map(item=>item.slug)).size,44,"Dedicated route slugs must be unique.");
+
+  const authGate=page.locator("#aryAuthGate");
+  if(await authGate.isVisible().catch(()=>false)){
+   const close=page.locator("#aryAuthClose");
+   if(await close.isVisible().catch(()=>false)){
+    await close.click();
+    await authGate.waitFor({state:"hidden",timeout:10000});
+   }
+  }
+
+  for(const card of cards){
+   const target=base+"/tools/"+card.slug;
+   const response=await page.goto(target,{waitUntil:"domcontentloaded",timeout:45000});
+   assert.ok(response&&response.status()===200,viewport.name+" "+card.slug+" direct URL must return HTTP 200");
+   await page.waitForFunction(slug=>{
+    const root=document.getElementById("toolsArea");
+    const panel=root?.querySelector(":scope > .panel.active");
+    return document.body.dataset.aryToolSlug===slug&&!!panel&&!panel.hidden;
+   },card.slug,{timeout:20000});
+
+   const snapshot=await page.evaluate(()=> {
+    const root=document.getElementById("toolsArea");
+    const panel=root?.querySelector(":scope > .panel.active");
+    const rect=panel?.getBoundingClientRect();
+    const cssLink=document.querySelector('link[rel="stylesheet"][href*="workspace-identities.css"]');
+    const script=document.querySelector('script[src*="workspace-identities.js"]');
+    return {
+     title:document.title,
+     slug:document.body.dataset.aryToolSlug||"",
+     theme:root?.dataset.aryToolTheme||"",
+     view:root?.dataset.view||"",
+     panel:panel?.id||"",
+     panelWidth:rect?.width||0,
+     scrollWidth:document.documentElement.scrollWidth,
+     viewportWidth:innerWidth,
+     accent:getComputedStyle(root).getPropertyValue("--ary-identity-accent").trim(),
+     cssLoaded:!!cssLink,
+     jsLoaded:!!script,
+     canonical:document.querySelector('link[rel="canonical"]')?.href||""
+    };
+   });
+   assert.equal(snapshot.slug,card.slug,viewport.name+" "+card.slug+" route identity mismatch");
+   assert.ok(snapshot.title.startsWith(card.title+" · ARYANZZ"),viewport.name+" "+card.slug+" page title metadata mismatch: "+snapshot.title);
+   assert.ok(snapshot.theme,viewport.name+" "+card.slug+" has no visual identity theme");
+   assert.ok(snapshot.accent,viewport.name+" "+card.slug+" has no theme accent token");
+   assert.ok(snapshot.panel,viewport.name+" "+card.slug+" has no active tool panel");
+   assert.ok(snapshot.panelWidth>0,viewport.name+" "+card.slug+" active panel is not visible");
+   assert.ok(snapshot.cssLoaded&&snapshot.jsLoaded,viewport.name+" "+card.slug+" identity assets are missing");
+   assert.ok(snapshot.scrollWidth<=snapshot.viewportWidth+4,viewport.name+" "+card.slug+" horizontal overflow: "+snapshot.scrollWidth+"px > "+snapshot.viewportWidth+"px");
+   assert.equal(new URL(snapshot.canonical).pathname,"/tools/"+card.slug,viewport.name+" "+card.slug+" canonical URL mismatch");
+   results.push({viewport:viewport.name,slug:card.slug,theme:snapshot.theme,accent:snapshot.accent,panel:snapshot.panel});
+
+   if(screenshots.has(card.slug)){
+    await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+card.slug+".png",animations:"disabled"});
+   }
+  }
+  await context.close();
+  console.log("PASS "+viewport.name+": "+cards.length+" direct tool routes, page identities, metadata, active panels and horizontal-overflow checks.");
+ }
+
+ const accents=new Map();
+ for(const result of results.filter(item=>item.viewport==="desktop")){
+  const key=result.accent;
+  if(!accents.has(key))accents.set(key,[]);
+  accents.get(key).push(result.slug);
+ }
+ const shared=[...accents.entries()].filter(([,slugs])=>slugs.length>1);
+ assert.equal(shared.length,0,"Every dedicated tool should resolve to its own accent token: "+JSON.stringify(shared));
+ assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,44,
+  "Every tool must resolve to one of 44 unique visual themes.");
+
+ const navContext=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
+ const navPage=await navContext.newPage();
+ await navPage.goto(base+"/tools",{waitUntil:"domcontentloaded",timeout:45000});
+ await navPage.locator("#toolGrid .tool").first().waitFor({state:"visible",timeout:20000});
+ const first=await navPage.locator("#toolGrid .tool").first().getAttribute("data-tool-route");
+ assert.ok(first,"Tools catalogue card did not expose its route");
+ await navPage.locator("#toolGrid .tool").first().click();
+ await navPage.waitForFunction(slug=>location.pathname==="/tools/"+slug&&document.body.dataset.aryToolSlug===slug,first,{timeout:15000});
+ await navPage.goBack({waitUntil:"domcontentloaded"});
+ await navPage.waitForFunction(()=>location.pathname==="/tools"&&document.body.dataset.view==="tools",{timeout:15000});
+ await navPage.goForward({waitUntil:"domcontentloaded"});
+ await navPage.waitForFunction(slug=>location.pathname==="/tools/"+slug&&document.body.dataset.aryToolSlug===slug,first,{timeout:15000});
+ await navContext.close();
+ console.log("PASS browser back/forward and card navigation preserve dedicated tool routes.");
+
+ assert.equal(runtimeErrors.length,0,"Uncaught browser errors: "+JSON.stringify(runtimeErrors.slice(0,12)));
+ console.log("PASS no uncaught browser JavaScript errors across "+results.length+" desktop/mobile page loads.");
+ console.log("WORKSPACE_QA_RESULT "+JSON.stringify({
+  preview:base,
+  commit:release.commit,
+  buildId:release.buildId,
+  routes:44,
+  viewports:["desktop","mobile"],
+  pageLoads:results.length,
+  uniqueThemes:new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,
+  uniqueAccentTokens:accents.size,
+  screenshots:[...screenshots].flatMap(slug=>viewports.map(view=>view.name+"-"+slug+".png"))
+ }));
+}finally{
+ await browser.close();
+}
