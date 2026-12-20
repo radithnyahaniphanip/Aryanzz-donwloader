@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoStyles] = await Promise.all([
+const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoStyles,navigation] = await Promise.all([
   readFile(new URL("../public/index.html",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.js",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.html",import.meta.url),"utf8"),
@@ -10,7 +10,8 @@ const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoSt
   readFile(new URL("../public/workspace-identities.js",import.meta.url),"utf8"),
   readFile(new URL("../public/workspace-manifest.json",import.meta.url),"utf8"),
   readFile(new URL("../public/image-studio.js",import.meta.url),"utf8"),
-  readFile(new URL("../public/image-studio.css",import.meta.url),"utf8")
+  readFile(new URL("../public/image-studio.css",import.meta.url),"utf8"),
+  readFile(new URL("../public/workspace-navigation.js",import.meta.url),"utf8")
 ]);
 
 assert.match(index,/data-panel="motionStudio"/,"Motion Studio must be discoverable in the tools menu");
@@ -85,7 +86,13 @@ assert.match(photoStyles,/image-advanced-controls/,"Photo Studio advanced contro
 assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/,"Reduced-motion preferences must be respected");
 assert.match(worker,/motion-studio\.html/,"The template must be included in the PWA shell cache");
 assert.match(worker,/motion-studio\.js/,"The editor engine must be included in the PWA shell cache");
-assert.match(identity,/aryanzz-motion-studio/,"The page must have its own visual identity");
+assert.match(identity,/aryanzz-creator-studio/,"Creator Studio must have its own visual identity");
+assert.match(template,/data-ams-tab="photo"/,"Creator Studio must expose a dedicated Photo Editor tab");
+assert.match(template,/data-src="\\/tools\\/photo-studio\\?embed=1"/,"Photo Studio must open as an embedded standalone workspace");
+assert.match(template,/data-ams-tab="audio"/,"Creator Studio must expose Audio Tools");
+assert.match(template,/data-ams-tab="stickers"/,"Creator Studio must expose Stickers and Emotes");
+assert.match(engine,/function selectCreatorWorkspace/,"Creator Studio workspace tabs must switch real editing surfaces");
+assert.match(navigation,/data-tool-embed/,"Standalone embedded tool pages must hide duplicate application navigation");
 const parsed = JSON.parse(manifest);
 assert.ok(parsed.featureModules.some(module => module.root === "#motionStudio"),"Motion Studio must be registered in the module ownership manifest");
 console.log("PASS ARYANZZ Motion Studio 8-track editing, captions, effects, keyframes, speed ramps, transitions, blend modes, local project storage, browser-aware export, and Photo Studio advanced filters, crop positioning, text/sticker overlays, responsive styling, and PWA cache.");
