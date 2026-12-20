@@ -88,6 +88,13 @@
       ],
       "js": [
         "/workspace-navigation.js"
+      ],
+      "features": [
+        "shared responsive navigation shell with 45 individual tool identities and page-specific visual systems",
+        "dedicated /tools/:slug routes with title, description, canonical URL, and browser theme metadata",
+        "stable browser navigation API shared by catalogue clicks, direct-route restoration, and QA",
+        "searchable tool catalogue, direct links, refresh, browser back/forward, and consistent back navigation",
+        "per-tool theme registry, unique workspace palettes, ambient motion, and reduced-motion support"
       ]
     },
     "auth": {

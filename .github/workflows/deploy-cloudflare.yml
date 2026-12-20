@@ -551,7 +551,7 @@ jobs:
           console.log("PASS isolated Preview "+preview.name+" has no production D1, Durable Object, AI, payment, auth, or provider-secret bindings.");
           NODE
       - name: Verify all 45 dedicated routes on desktop and mobile
-        timeout-minutes: 12
+        timeout-minutes: 15
         env:
           EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs

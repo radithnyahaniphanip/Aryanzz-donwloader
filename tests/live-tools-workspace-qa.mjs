@@ -119,12 +119,13 @@ try{
    if(window.ARYANZZMembership)window.ARYANZZMembership.canAccess=()=>true;
   });
 
+  const registeredRoutes=await page.evaluate(()=>window.ARYANZZWorkspaceNavigation?.listRoutes()||[]);
+  assert.equal(registeredRoutes.length,45,viewport.name+" route API must register all 45 dedicated workspaces.");
+  assert.deepEqual(registeredRoutes.map(item=>item.slug).sort(),cards.map(item=>item.slug).sort(),viewport.name+" route API and visible catalogue must stay in sync.");
   for(const card of cards){
-   const target="/tools/"+card.slug;
-   await page.evaluate(path=>{
-    history.pushState({aryanzzRoute:path},"",path);
-    window.dispatchEvent(new PopStateEvent("popstate"));
-   },target);
+   console.log("ROUTE_QA_START",viewport.name,card.slug);
+   const opened=await page.evaluate(slug=>window.ARYANZZWorkspaceNavigation?.openRoute(slug,"replace")===true,card.slug);
+   assert.ok(opened,viewport.name+" "+card.slug+" route registry could not open its own workspace.");
    if(card.slug==="aryanzz-motion-studio")await page.locator("#amsApp").waitFor({state:"attached",timeout:15000});
    await page.waitForFunction(expected=>{
     const root=document.getElementById("toolsArea");
@@ -180,6 +181,7 @@ try{
    assert.equal(new URL(snapshot.canonical).pathname,"/tools/"+card.slug,viewport.name+" "+card.slug+" canonical URL mismatch");
    results.push({viewport:viewport.name,slug:card.slug,theme:snapshot.theme,accent:snapshot.accent,surface:snapshot.surface,panel:snapshot.panel});
 
+   console.log("ROUTE_QA_PASS",viewport.name,card.slug);
    if(screenshots.has(card.slug)){
     await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+card.slug+".png",animations:"disabled"});
    }
@@ -225,7 +227,7 @@ try{
     const downloadPromise=page.waitForEvent("download",{timeout:15000});
     await page.locator("#imageExport").click();
     const download=await downloadPromise;
-    assert.match(download.suggestedFilename(),/\\.(png|jpe?g|webp)$/i,viewport.name+" Photo Studio export must produce an image file");
+    assert.match(download.suggestedFilename(),/\.(png|jpe?g|webp)$/i,viewport.name+" Photo Studio export must produce an image file");
    }
    if(screenshots.has(slug))await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+slug+".png",animations:"disabled"});
   }

@@ -168,6 +168,19 @@ function restoreRoute(){
  if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
 }
 window.aryanzzShowPanel=showPanel;
+window.ARYANZZWorkspaceNavigation=Object.freeze({
+ openRoute:(slug,mode="push")=>{
+  const record=routeBySlug.get(String(slug||"").toLowerCase());
+  if(!record)return false;
+  activateToolRecord(record,mode==="replace"?"replace":"push");
+  return true;
+ },
+ restore:restoreRoute,
+ listRoutes:()=>Array.from(routeBySlug.values(),record=>({
+  slug:record.slug,title:record.title,description:record.description,panelId:record.panelId,
+  toolId:record.toolId,guideId:record.guideId,category:record.category,icon:record.icon
+ }))
+});
 
 
 // Small, delegated click feedback. It also covers platform tiles created after
