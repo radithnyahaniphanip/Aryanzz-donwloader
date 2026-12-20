@@ -6925,15 +6925,16 @@ function securityRateLimit(request,url){
 }
 // Keep this official iframe allowlist aligned with public/_headers (static and Pages).
 const OFFICIAL_FRAME_SOURCES=["'self'","https://challenges.cloudflare.com","https://open.spotify.com","https://platform.twitter.com","https://player.vimeo.com","https://w.soundcloud.com","https://www.dailymotion.com","https://www.instagram.com","https://www.openstreetmap.org","https://www.tiktok.com","https://www.youtube-nocookie.com"].join(" ");
-function securityHeaders(response,requestId){
+function securityHeaders(response,requestId,pathname=""){
   const headers=new Headers(response.headers);
+  const embeddableToolPage=/^\\/tools\\/[a-z0-9-]+\\/?$/i.test(String(pathname||""));
   headers.set("x-content-type-options","nosniff");
-  headers.set("x-frame-options","DENY");
+  headers.set("x-frame-options",embeddableToolPage?"SAMEORIGIN":"DENY");
   headers.set("referrer-policy","strict-origin-when-cross-origin");
   headers.set("permissions-policy","camera=(self), microphone=(self), geolocation=()");
   headers.set("strict-transport-security","max-age=15552000; includeSubDomains");
   headers.set("cross-origin-opener-policy","same-origin");
-  headers.set("content-security-policy","default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src "+OFFICIAL_FRAME_SOURCES+"; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'; upgrade-insecure-requests");
+  headers.set("content-security-policy","default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src "+OFFICIAL_FRAME_SOURCES+"; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors "+(embeddableToolPage?"'self'":"'none'")+"; upgrade-insecure-requests");
   headers.set("x-robots-tag",headers.get("x-robots-tag")||"index, follow");
   headers.set("x-request-id",requestId);
   headers.delete("server");
@@ -6995,7 +6996,7 @@ async function securityFetch(request,env){
   }
   try{
     const response=await workerHandler.fetch(request,env);
-    return securityHeaders(response,requestId);
+    return securityHeaders(response,requestId,url.pathname);
   }catch(error){
     const secret=String(env?.SCRAPR_BRIDGE_TOKEN||"");
     const rawDetail=String(error?.message||"");
