@@ -68,7 +68,7 @@ const themeLabel={
 let lastSlug="";
 function apply(detail={}){
  const slug=String(detail.toolSlug||body.dataset.aryToolSlug||"").toLowerCase();
- if(!slug||body.dataset.view==="home"||body.dataset.view==="tools"){
+ if(!slug||body.dataset.view==="home"||(body.dataset.view==="tools"&&!body.dataset.aryGuideId)){
   delete body.dataset.aryToolTheme;
   delete body.dataset.aryToolIdentity;
   lastSlug="";
