@@ -109,6 +109,8 @@ try{
      scrollWidth:document.documentElement.scrollWidth,
      viewportWidth:innerWidth,
      accent:getComputedStyle(root).getPropertyValue("--ary-identity-accent").trim(),
+     surface:getComputedStyle(root).getPropertyValue("--ary-identity-surface").trim(),
+     browserTheme:document.querySelector('meta[name="theme-color"]')?.content||"",
      cssLoaded:!!cssLink,
      jsLoaded:!!script,
      canonical:document.querySelector('link[rel="canonical"]')?.href||""
@@ -118,6 +120,7 @@ try{
    assert.ok(snapshot.title.startsWith(card.title+" · ARYANZZ"),viewport.name+" "+card.slug+" page title metadata mismatch: "+snapshot.title);
    assert.ok(snapshot.theme,viewport.name+" "+card.slug+" has no visual identity theme");
    assert.ok(snapshot.accent,viewport.name+" "+card.slug+" has no theme accent token");
+   assert.ok(snapshot.surface&&snapshot.browserTheme===snapshot.surface,viewport.name+" "+card.slug+" Android browser chrome does not match its workspace theme");
    assert.ok(snapshot.panel,viewport.name+" "+card.slug+" has no active tool panel");
    assert.ok(snapshot.panelWidth>0,viewport.name+" "+card.slug+" active panel is not visible");
    assert.ok(snapshot.cssLoaded&&snapshot.jsLoaded,viewport.name+" "+card.slug+" identity assets are missing");
