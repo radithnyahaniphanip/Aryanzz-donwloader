@@ -34,7 +34,7 @@ const viewports=[
  {name:"desktop",width:1440,height:960,mobile:false,scale:1},
  {name:"mobile",width:390,height:844,mobile:true,scale:2}
 ];
-const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab","aryanzz-motion-studio"]);
+const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab","aryanzz-creator-studio"]);
 
 try{
  for(const viewport of viewports){
@@ -72,8 +72,9 @@ try{
    body:JSON.stringify({ok:true,results:[],items:[],data:[]})
   }));
 
-  const homeResponse=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:45000});
+  const homeResponse=await page.goto(base+"/",{waitUntil:"commit",timeout:30000});
   const homeBody=await homeResponse?.text().catch(()=> "");
+   await page.locator("#toolGrid").waitFor({state:"attached",timeout:20000});
   console.log("HOME_RESPONSE",JSON.stringify({
    status:homeResponse?.status()??null,
    url:homeResponse?.url()||page.url(),
@@ -154,7 +155,7 @@ try{
    console.log("ROUTE_QA_START",viewport.name,card.slug);
    const opened=await page.evaluate(slug=>window.ARYANZZWorkspaceNavigation?.openRoute(slug,"replace")===true,card.slug);
    assert.ok(opened,viewport.name+" "+card.slug+" route registry could not open its own workspace.");
-   if(card.slug==="aryanzz-motion-studio")await page.locator("#amsApp").waitFor({state:"attached",timeout:15000});
+   if(card.slug==="aryanzz-creator-studio")await page.locator("#amsApp").waitFor({state:"attached",timeout:15000});
    await page.waitForFunction(expected=>{
     const root=document.getElementById("toolsArea");
     const panel=root?.querySelector(":scope > .panel.active");
@@ -213,7 +214,14 @@ try{
    if(screenshots.has(card.slug)){
     await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+card.slug+".png",animations:"disabled"});
    }
-   if(card.slug==="aryanzz-motion-studio"){
+   if(card.slug==="aryanzz-creator-studio"){
+    await page.locator("[data-ams-tab=photo]").click();
+    await page.waitForFunction(()=>document.querySelector("#amsPhotoFrame")?.getAttribute("src")==="/tools/photo-studio?embed=1",null,{timeout:10000});
+    await page.locator("[data-ams-tab=audio]").click();
+    await page.waitForFunction(()=>document.querySelector("#amsAudioFrame")?.getAttribute("src")==="/tools/mp4-ke-mp3-converter?embed=1",null,{timeout:10000});
+    await page.locator("[data-ams-tab=stickers]").click();
+    await page.waitForFunction(()=>document.querySelector("#amsStickerFrame")?.getAttribute("src")==="/tools/emote-studio?embed=1",null,{timeout:10000});
+    await page.locator("[data-ams-tab=video]").click();
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
     assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" Motion Studio must render all eight editing tracks");
     await page.locator("#amsAddTitle").click();
@@ -230,11 +238,11 @@ try{
    }
   }
   // Open the two flagship editors as real cold-start direct URLs as well.
-  for(const slug of ["aryanzz-motion-studio","photo-studio"]){
-   const direct=await page.goto(base+"/tools/"+slug,{waitUntil:"domcontentloaded",timeout:30000});
+  for(const slug of ["aryanzz-creator-studio","photo-studio"]){
+   const direct=await page.goto(base+"/tools/"+slug,{waitUntil:"commit",timeout:30000});
    assert.ok(direct&&direct.status()===200,viewport.name+" "+slug+" cold-start direct URL must return HTTP 200");
    await page.waitForFunction(expected=>document.body.dataset.aryToolSlug===expected&&document.querySelector("#toolsArea>.panel.active"),slug,{timeout:15000});
-   if(slug==="aryanzz-motion-studio"){
+   if(slug==="aryanzz-creator-studio"){
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
     const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64");
     await page.locator("#amsImport").setInputFiles({name:"qa-still.png",mimeType:"image/png",buffer:png});
