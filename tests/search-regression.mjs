@@ -61,6 +61,15 @@ globalThis.fetch=async(input,init={})=>{
     if(/green screen meme kucing/i.test(searchQuery))return new Response(videoSearchHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
     return new Response(videoSearchHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
   }
+  if(url.hostname==="www.bing.com"&&url.pathname==="/search"&&url.searchParams.get("format")==="rss"){
+    const query=String(url.searchParams.get("q")||"");
+    if(/site:facebook\\.com/i.test(query)){
+      const target="https://www.facebook.com/reel/123456789012345/";
+      const encoded=Buffer.from(target).toString("base64url");
+      return new Response('<rss><channel><item><title>Video lucu Indonesia Facebook Reel</title><link>https://www.bing.com/ck/a?u=a1'+encoded+'</link><description>Video lucu Indonesia dari Facebook Reel publik</description></item></channel></rss>',{status:200,headers:{"content-type":"application/rss+xml"}});
+    }
+    return new Response("<rss><channel></channel></rss>",{status:200,headers:{"content-type":"application/rss+xml"}});
+  }
   if(url.hostname==="www.bing.com"&&url.pathname==="/search")
     return new Response(videoSearchHtml,{status:200,headers:{"content-type":"text/html; charset=utf-8"}});
   if(url.hostname==="www.youtube.com"&&url.pathname==="/youtubei/v1/search"){
@@ -234,6 +243,18 @@ try{
   assert.ok(!publicSearchRequests.some(item=>item.query.startsWith("site:youtube.com")),"Selected Instagram search must not query YouTube");
   assert.ok(publicSearchRequests.some(item=>item.query.startsWith("site:instagram.com")),"Selected Instagram search must query Instagram directly");
   console.log("✔ Selected-platform keyword search stays on Instagram; cross-platform fallback is reserved for Smart Search");
+  const facebookSearch=await worker.fetch(new Request("https://aryanzz.example/api/social/search",{
+    method:"POST",
+    headers:{"content-type":"application/json","cf-connecting-ip":"198.51.100.43"},
+    body:JSON.stringify({query:"video lucu Indonesia",platform:"facebook",mediaType:"video"})
+  }),{});
+  assert.equal(facebookSearch.status,200,"Facebook title search must return a valid response");
+  const facebookData=await facebookSearch.json();
+  assert.ok(facebookData.results.some(item=>item.platform==="facebook"&&item.url==="https://www.facebook.com/reel/123456789012345/"),
+    "Facebook title search must decode Bing RSS tracking links into the original public Facebook permalink: "+JSON.stringify(facebookData.providerDiagnostics));
+  assert.ok(facebookData.results.every(item=>item.platform==="facebook"),"Selected Facebook search must not leak results from other platforms");
+  console.log("✔ Facebook title search decodes Bing RSS redirects and remains scoped to Facebook");
+
 
   const videoInfo=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
     method:"POST",
