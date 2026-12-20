@@ -114,3 +114,12 @@ try{
   reelReport.error=String(error?.message||error).slice(0,220);
   console.log("[INSTAGRAM-REEL-RESULT] "+JSON.stringify(reelReport));
 }
+
+const imageReady=report.downloadUrlAvailable===true&&report.signatureValid===true&&
+  Number(report.previewStatus)>=200&&Number(report.previewStatus)<300&&
+  String(report.previewMime||"").toLowerCase().startsWith("image/");
+const reelReady=reelReport.videoReady===true&&
+  [200,206].includes(Number(reelReport.previewStatus))&&
+  String(reelReport.previewMime||"").toLowerCase().startsWith("video/");
+console.log("INSTAGRAM_QA_ASSERTIONS",JSON.stringify({imageReady,reelReady}));
+if(!imageReady||!reelReady)process.exitCode=1;
