@@ -14,8 +14,8 @@ try{
   const response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
   assert.equal(response?.status(),200,"Cloudflare preview homepage must return HTTP 200.");
   await page.locator("#home").waitFor({state:"visible",timeout:30000});
-  await page.waitForFunction(()=>document.querySelector('link[href*="modern-home.css?v=1.1"]')?.sheet!==null,{timeout:20000});
-  await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector('link[href*="modern-home.css?v=1.1"]')?.sheet!==null,null,{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),null,{timeout:20000});
 
   const desktop=await page.evaluate(()=>{
     const hero=document.querySelector("#home>.v89-welcome");
