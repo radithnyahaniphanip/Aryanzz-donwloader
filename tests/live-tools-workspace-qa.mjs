@@ -56,7 +56,7 @@ try{
    body:JSON.stringify({ok:true,results:[],items:[],data:[]})
   }));
 
-  await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
+  await page.goto(base+"/",{waitUntil:"commit",timeout:45000});
   await page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:30000});
   await page.waitForFunction(()=>[...document.querySelectorAll("#toolGrid .tool")].filter(card=>card.dataset.toolRoute).length>=40,null,{timeout:30000});
   const cards=await page.locator("#toolGrid .tool").evaluateAll(nodes=>nodes.map(card=>({
@@ -87,7 +87,7 @@ try{
 
   for(const card of cards){
    const target=base+"/tools/"+card.slug;
-   const response=await page.goto(target,{waitUntil:"domcontentloaded",timeout:45000});
+   const response=await page.goto(target,{waitUntil:"commit",timeout:30000});
    assert.ok(response&&response.status()===200,viewport.name+" "+card.slug+" direct URL must return HTTP 200");
    await page.waitForFunction(expected=>{
     const root=document.getElementById("toolsArea");
@@ -171,7 +171,7 @@ try{
   contentType:"application/json",
   body:JSON.stringify({ok:true,results:[],items:[],data:[]})
  }));
- await navPage.goto(base+"/tools",{waitUntil:"domcontentloaded",timeout:45000});
+ await navPage.goto(base+"/tools",{waitUntil:"commit",timeout:30000});
  await navPage.locator("#toolGrid .tool").first().waitFor({state:"visible",timeout:20000});
  const first=await navPage.locator("#toolGrid .tool").first().getAttribute("data-tool-route");
  assert.ok(first,"Tools catalogue card did not expose its route");
