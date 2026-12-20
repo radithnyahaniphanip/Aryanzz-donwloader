@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+
+const base=String(process.env.WORKER_URL||"").replace(/\/$/,"");
+if(!/^https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev$/i.test(base)){
+  throw new Error("WORKER_URL must be the exact Cloudflare PR preview origin.");
+}
+if(!process.env.ARYANZZ_HOME_PLAYWRIGHT)throw new Error("ARYANZZ_HOME_PLAYWRIGHT is required.");
+const {chromium}=await import(process.env.ARYANZZ_HOME_PLAYWRIGHT);
+const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+const page=await browser.newPage({viewport:{width:1440,height:960},deviceScaleFactor:1});
+const pageErrors=[];
+page.on("pageerror",error=>pageErrors.push(error.message));
+try{
+  const response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
+  assert.equal(response?.status(),200,"Cloudflare preview homepage must return HTTP 200.");
+  await page.locator("#home").waitFor({state:"visible",timeout:30000});
+  await page.waitForFunction(()=>document.querySelector('link[href*="modern-home.css?v=1.1"]')?.sheet!==null,{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),{timeout:20000});
+
+  const desktop=await page.evaluate(()=>{
+    const hero=document.querySelector("#home>.v89-welcome");
+    const card=document.querySelector("#home .v674-download");
+    const tabs=[...document.querySelectorAll("#home .v674-mode-switch button")];
+    const picker=document.querySelector("#platformPicker");
+    const style=el=>getComputedStyle(el);
+    const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};};
+    return {
+      heroDisplay:style(hero).display,
+      hero:box(hero),card:box(card),
+      modeColumns:style(document.querySelector(".v674-mode-switch")).gridTemplateColumns.split(" ").length,
+      tabCount:tabs.length,allTabsVisible:tabs.every(x=>x.getBoundingClientRect().width>0),
+      platformColumns:style(picker).gridTemplateColumns.split(" ").length,
+      stylesheetLoaded:[...document.styleSheets].some(x=>x.href?.includes("modern-home.css?v=1.1")),
+      scrollWidth:document.documentElement.scrollWidth,
+      viewportWidth:innerWidth
+    };
+  });
+  assert.equal(desktop.heroDisplay,"flex","Desktop hero must use the new horizontal premium layout.");
+  assert.equal(desktop.modeColumns,3,"All three downloader modes must be visible as equal tabs.");
+  assert.equal(desktop.tabCount,3);
+  assert.equal(desktop.allTabsVisible,true);
+  assert.equal(desktop.platformColumns,6,"Desktop platform cards must use the new six-column grid.");
+  assert.equal(desktop.stylesheetLoaded,true);
+  assert.ok(desktop.scrollWidth<=desktop.viewportWidth+1,"Desktop layout must not overflow horizontally.");
+  assert.ok(desktop.hero.right<=desktop.viewportWidth+1&&desktop.card.right<=desktop.viewportWidth+1);
+
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForTimeout(150);
+  const mobile=await page.evaluate(()=>{
+    const hero=document.querySelector("#home>.v89-welcome");
+    const card=document.querySelector("#home .v674-download");
+    const picker=document.querySelector("#platformPicker");
+    const tabs=[...document.querySelectorAll("#home .v674-mode-switch button")];
+    const input=document.querySelector("#url"),analyze=document.querySelector("#analyze");
+    const box=el=>{const r=el.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,height:r.height};};
+    return {
+      heroDisplay:getComputedStyle(hero).display,
+      hero:box(hero),card:box(card),input:box(input),analyze:box(analyze),
+      platformColumns:getComputedStyle(picker).gridTemplateColumns.split(" ").length,
+      tabs:tabs.map(box),
+      scrollWidth:document.documentElement.scrollWidth,viewportWidth:innerWidth
+    };
+  });
+  assert.equal(mobile.heroDisplay,"block","Mobile hero must stack cleanly.");
+  assert.equal(mobile.platformColumns,4,"Mobile platform picker must use four readable columns.");
+  assert.equal(mobile.tabs.length,3);
+  assert.ok(mobile.tabs.every(x=>x.width>0&&x.left>=0&&x.right<=390),"Every mode tab must fit inside the phone viewport.");
+  assert.ok(mobile.hero.left>=0&&mobile.hero.right<=390);
+  assert.ok(mobile.card.left>=0&&mobile.card.right<=390);
+  assert.ok(mobile.input.left>=0&&mobile.input.right<=390);
+  assert.ok(mobile.analyze.left>=0&&mobile.analyze.right<=390);
+  assert.ok(mobile.scrollWidth<=mobile.viewportWidth+1,"Mobile layout must not overflow horizontally.");
+
+  console.log("PASS premium home browser QA",JSON.stringify({desktop,mobile,pageErrors:pageErrors.slice(0,5)}));
+}finally{
+  await browser.close();
+}
