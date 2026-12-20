@@ -691,6 +691,7 @@ async function platformMediaInfo(request,env){
   // Explicit access restrictions are terminal, not reasons to try more extractors.
   if(primary.status===401||primary.status===403||primaryData?.code==="CREATOR_DOWNLOAD_DISABLED"||primaryData?.errorType==="login_required")return primaryResponse;
   if(body?.fast===true&&key!=="threads")return primaryResponse;
+  if(body?.fast===true&&key!=="threads")return primaryResponse;
   // The full public cascade has already tried page extraction for these
   // sources. Do not repeat the identical HTML request before the bridge.
   const pageAlreadyChecked=primaryData?.fallbackTried===true&&key!=="facebook"&&key!=="snackvideo"&&key!=="youtube";
