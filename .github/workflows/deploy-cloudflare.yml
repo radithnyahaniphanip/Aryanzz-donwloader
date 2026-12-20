@@ -305,7 +305,6 @@ jobs:
           ARYANZZ_HOME_PLAYWRIGHT="$dir/node_modules/playwright/index.mjs" node tests/modern-home-browser-qa.mjs
       - name: Live V2 repair preview platform, search-engine, image and playlist matrix
         if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
-        continue-on-error: true
         env:
           WORKER_URL: ${{ steps.preview.outputs.url }}
         run: node tests/live-platform-matrix.mjs
@@ -324,7 +323,6 @@ jobs:
         run: node tests/live-tiktok-user-link.mjs
       - name: Probe the user's three TikTok short links on V2 repair preview
         if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
-        continue-on-error: true
         env:
           WORKER_URL: ${{ steps.preview.outputs.url }}
         run: node tests/live-tiktok-user-provided-links.mjs
