@@ -15,6 +15,8 @@ try{
   const response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
   assert.equal(response?.status(),200,"Cloudflare preview homepage must return HTTP 200.");
   await page.locator("#home").waitFor({state:"visible",timeout:30000});
+  await page.waitForFunction(()=>document.body.classList.contains("ary-public-access"),null,{timeout:20000});
+  assert.equal(await page.locator("#aryAuthGate").isVisible(),false,"First-time visitors must be able to use the downloader without a login modal.");
   await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home.css"));return !!link&&!!link.sheet;},null,{timeout:20000});
   await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home-motion.css"));return !!link&&!!link.sheet;},null,{timeout:20000});
   await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),null,{timeout:20000});
