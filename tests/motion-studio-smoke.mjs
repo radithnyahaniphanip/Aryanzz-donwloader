@@ -88,11 +88,12 @@ assert.match(worker,/motion-studio\.html/,"The template must be included in the 
 assert.match(worker,/motion-studio\.js/,"The editor engine must be included in the PWA shell cache");
 assert.match(identity,/aryanzz-creator-studio/,"Creator Studio must have its own visual identity");
 assert.match(template,/data-ams-tab="photo"/,"Creator Studio must expose a dedicated Photo Editor tab");
-assert.match(template,/data-src="\\/tools\\/photo-studio\\?embed=1"/,"Photo Studio must open as an embedded standalone workspace");
+assert.ok(template.includes('data-src="/tools/photo-studio?embed=1"'),"Photo Studio must open as an embedded standalone workspace");
 assert.match(template,/data-ams-tab="audio"/,"Creator Studio must expose Audio Tools");
 assert.match(template,/data-ams-tab="stickers"/,"Creator Studio must expose Stickers and Emotes");
 assert.match(engine,/function selectCreatorWorkspace/,"Creator Studio workspace tabs must switch real editing surfaces");
 assert.match(navigation,/data-tool-embed/,"Standalone embedded tool pages must hide duplicate application navigation");
+assert.match(navigation,/toolEmbedMode\?"\\?embed=1"/,"Embedded pages must preserve their embed query during route restoration");
 const parsed = JSON.parse(manifest);
 assert.ok(parsed.featureModules.some(module => module.root === "#motionStudio"),"Motion Studio must be registered in the module ownership manifest");
 console.log("PASS ARYANZZ Motion Studio 8-track editing, captions, effects, keyframes, speed ramps, transitions, blend modes, local project storage, browser-aware export, and Photo Studio advanced filters, crop positioning, text/sticker overlays, responsive styling, and PWA cache.");
