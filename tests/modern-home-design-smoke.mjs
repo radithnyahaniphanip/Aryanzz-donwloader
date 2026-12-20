@@ -6,9 +6,9 @@ const css=await readFile(new URL("../public/modern-home.css",import.meta.url),"u
 const downloader=await readFile(new URL("../public/downloader.js",import.meta.url),"utf8");
 const modeController=await readFile(new URL("../public/v674.js",import.meta.url),"utf8");
 
-assert.ok(html.includes('<link rel="stylesheet" href="/modern-home.css?v=1.0">'),
+assert.ok(html.includes('<link rel="stylesheet" href="/modern-home.css?v=1.1">'),
   "The new home stylesheet must be loaded from the existing public page.");
-assert.ok(html.indexOf('/modern-home.css?v=1.0')>html.lastIndexOf('<link rel="stylesheet"'),
+assert.ok(html.indexOf('/modern-home.css?v=1.1')>html.lastIndexOf('<link rel="stylesheet"'),
   "The home refresh must load after legacy styles so the new design wins the cascade.");
 for(const id of ["downloadLinkMode","downloadTitleMode","downloadPlaylistMode","platformPicker","url","analyze","titleSearch","titleSearchBtn","playlistModePanel","downloadResult"]){
   assert.match(html,new RegExp('id="'+id+'"'),"Existing downloader control must remain in the DOM: "+id);
