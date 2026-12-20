@@ -38,7 +38,7 @@
 <link rel="stylesheet" href="/audio-studio.css?v=92.0" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/media-studio.css?v=92.0" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/download-queue.css?v=92.0" media="print" onload="this.media='all'" fetchpriority="low">
-<link rel="stylesheet" href="/image-studio.css?v=81.4" media="print" onload="this.media='all'" fetchpriority="low">
+<link rel="stylesheet" href="/image-studio.css?v=81.5" media="print" onload="this.media='all'" fetchpriority="low">
 <link rel="stylesheet" href="/preview-fix.css?v=1.1">
 <link rel="stylesheet" href="/search-session-fix.css?v=94.12.2">
 <link rel="stylesheet" href="/membership.css?v=__ARYANZZ_VERSION__" media="print" onload="this.media='all'" fetchpriority="low">
@@ -1724,6 +1724,26 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <label class="image-control"><span>FORMAT</span><select id="imageOutputFormat" class="field"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WEBP</option></select></label>
       <label class="image-control"><span>LAYOUT GAMBAR</span><select id="imageFit" class="field"><option value="cover">Crop / Fill</option><option value="contain">Fit / Muat penuh</option></select></label>
     </div>
+    <section class="image-advanced-controls">
+      <div class="image-advanced-heading"><b>PHOTO LAB · ADVANCED EDIT</b><small>Filters · color grading · crop positioning · typography · stickers</small></div>
+      <div class="image-editor-fields">
+        <label class="image-control"><span>FILTER PRESET</span><select id="imageFilterPreset" class="field" data-image-adjust><option value="none">Original</option><option value="cinema">Cinematic</option><option value="vivid">Vivid</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Black & white</option><option value="vintage">Vintage</option><option value="dream">Dream</option></select></label>
+        <label class="image-control"><span>BRIGHTNESS <b id="imageBrightnessValue">100%</b></span><input id="imageBrightness" type="range" min="40" max="180" value="100" data-image-adjust></label>
+        <label class="image-control"><span>CONTRAST <b id="imageContrastValue">100%</b></span><input id="imageContrast" type="range" min="40" max="200" value="100" data-image-adjust></label>
+        <label class="image-control"><span>SATURATION <b id="imageSaturationValue">100%</b></span><input id="imageSaturation" type="range" min="0" max="220" value="100" data-image-adjust></label>
+        <label class="image-control"><span>SOFT BLUR <b id="imageBlurValue">0 px</b></span><input id="imageBlur" type="range" min="0" max="8" value="0" step="0.5" data-image-adjust></label>
+        <label class="image-control"><span>CROP HORIZONTAL <b id="imageCropXValue">50%</b></span><input id="imageCropX" type="range" min="0" max="100" value="50" data-image-adjust></label>
+        <label class="image-control"><span>CROP VERTICAL <b id="imageCropYValue">50%</b></span><input id="imageCropY" type="range" min="0" max="100" value="50" data-image-adjust></label>
+      </div>
+      <div class="image-editor-fields">
+        <label class="image-control"><span>TEXT OVERLAY</span><textarea id="imageOverlayText" class="field" rows="2" maxlength="180" placeholder="Tulis teks di foto…" data-image-adjust></textarea></label>
+        <label class="image-control"><span>TEXT COLOR</span><input id="imageOverlayColor" type="color" class="field" value="#ffffff" data-image-adjust></label>
+        <label class="image-control"><span>TEXT SIZE</span><input id="imageOverlaySize" type="range" min="18" max="120" value="54" data-image-adjust></label>
+        <label class="image-control"><span>TEXT POSITION</span><select id="imageOverlayPosition" class="field" data-image-adjust><option value="top">Top</option><option value="center">Center</option><option value="bottom" selected>Bottom</option></select></label>
+        <label class="image-control"><span>STICKER / EMOJI</span><select id="imageSticker" class="field" data-image-adjust><option value="">None</option><option value="✨">Sparkles ✨</option><option value="❤️">Heart ❤️</option><option value="★">Star ★</option><option value="✦">Shine ✦</option><option value="🌸">Flower 🌸</option><option value="🔥">Fire 🔥</option></select></label>
+        <label class="image-control"><span>FRAME</span><select id="imageFrame" class="field" data-image-adjust><option value="none">None</option><option value="white">Gallery white</option><option value="dark">Midnight</option><option value="soft">Soft shadow</option></select></label>
+      </div>
+    </section>
     <div class="image-custom-size" id="imageCustomSize" hidden><label class="image-control"><span>LEBAR (PX)</span><input class="field" id="imageCustomWidth" type="number" min="1" max="12000" value="1080"></label><label class="image-control"><span>TINGGI (PX)</span><input class="field" id="imageCustomHeight" type="number" min="1" max="12000" value="1080"></label></div>
     <div class="image-quality-row"><label for="imageOutputQuality">KUALITAS EKSPOR <b id="imageOutputQualityValue">90%</b></label><input id="imageOutputQuality" type="range" min="10" max="100" value="90"></div>
     <div class="image-editor-actions"><button type="button" class="tag" id="imageRotateLeft">↶ Putar kiri</button><button type="button" class="tag" id="imageRotateRight">↷ Putar kanan</button><button type="button" class="tag" id="imageReset">Reset</button><button type="button" class="primary" id="imageExport">↓ Ekspor gambar</button></div>
@@ -2235,7 +2255,7 @@ if('serviceWorker' in navigator)window.addEventListener('load',async()=>{
 },{once:true});
 
 </script><script src="/link-bypass.js?v=94.0" defer></script><script src="/audio-studio.js?v=92.5" defer></script><script src="/media-studio.js?v=92.0" defer></script>
-<script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.4" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/link-media-kinds.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/motion-studio.js?v=__ARYANZZ_VERSION__" defer></script><script src="/music-time-utils.js?v=__ARYANZZ_VERSION__" defer></script>
+<script src="/download-queue.js?v=92.0" defer></script><script src="/image-studio.js?v=81.5" defer></script><script src="/advanced.js?v=92.5" defer></script><script src="/v15.js?v=59.5" defer></script><script src="/v25.js?v=__ARYANZZ_VERSION__" defer></script><script src="/owner.js?v=__ARYANZZ_VERSION__" defer></script><script src="/network-mode.js?v=__ARYANZZ_VERSION__" defer></script><script src="/link-media-kinds.js?v=__ARYANZZ_VERSION__" defer></script><script src="/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__" defer></script><script src="/v59.js?v=59.5" defer></script><script src="/editor.js?v=65.0" defer></script><script src="/motion-studio.js?v=__ARYANZZ_VERSION__" defer></script><script src="/music-time-utils.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/music-lyrics-finder.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/music-finder-players.js?v=__ARYANZZ_VERSION__" defer></script><script src="/platform-catalog-fallback.js?v=__ARYANZZ_VERSION__" defer></script><script src="/audio-direct-mp3.js?v=__ARYANZZ_VERSION__" defer></script><script src="/v674.js?v=__ARYANZZ_VERSION__" defer id="aryTitleController"></script><script src="/v677.js?v=67.7" defer></script><script src="/v680.js?v=71.0" defer></script><script src="/theme-studio.js?v=__ARYANZZ_VERSION__" defer></script>
 <script src="/stage1-tools-core.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-video-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-image-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-file-tools.js?v=__ARYANZZ_VERSION__" defer></script><script src="/stage1-dev-tools.js?v=__ARYANZZ_VERSION__" defer></script>

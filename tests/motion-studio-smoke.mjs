@@ -1,25 +1,45 @@
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 
-const [index,engine,template,styles,worker,identity,manifest] = await Promise.all([
+const [index,engine,template,styles,worker,identity,manifest,photoEngine,photoStyles] = await Promise.all([
   readFile(new URL("../public/index.html",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.js",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.html",import.meta.url),"utf8"),
   readFile(new URL("../public/motion-studio.css",import.meta.url),"utf8"),
   readFile(new URL("../public/sw.js",import.meta.url),"utf8"),
   readFile(new URL("../public/workspace-identities.js",import.meta.url),"utf8"),
-  readFile(new URL("../public/workspace-manifest.json",import.meta.url),"utf8")
+  readFile(new URL("../public/workspace-manifest.json",import.meta.url),"utf8"),
+  readFile(new URL("../public/image-studio.js",import.meta.url),"utf8"),
+  readFile(new URL("../public/image-studio.css",import.meta.url),"utf8")
 ]);
 
 assert.match(index,/data-panel="motionStudio"/,"Motion Studio must be discoverable in the tools menu");
 assert.match(index,/id="motionStudio"/,"Motion Studio must own a dedicated panel");
 assert.match(index,/motion-studio\.css/,"Motion Studio stylesheet must be loaded");
 assert.match(index,/motion-studio\.js/,"Motion Studio engine must be loaded");
+assert.match(index,/imageBrightness/,"The Photo Studio must expose advanced image adjustments");
+assert.match(index,/imageOverlayText/,"The Photo Studio must expose text overlays");
+assert.match(index,/imageSticker/,"The Photo Studio must expose sticker overlays");
 assert.match(template,/id="amsCanvas"/,"The program monitor canvas must exist");
 assert.match(template,/id="amsTracks"/,"The multi-track timeline must exist");
+assert.match(template,/id="amsImportCaptions"/,"Subtitle import must be available");
+assert.match(template,/id="amsAddEffect"/,"The effects layer action must be available");
+assert.match(template,/id="amsAddKeyframe"/,"Keyframe controls must be available");
+assert.match(template,/id="amsAddTopOverlay"/,"A third video overlay track must be available");
 assert.match(template,/id="amsInspectorBody"/,"The clip inspector must exist");
 assert.match(template,/id="amsExport"/,"The export action must exist");
 assert.match(engine,/function splitSelected/,"Timeline splitting must be implemented");
+assert.match(engine,/function addEffect/,"Effect layers must be implemented");
+assert.match(engine,/function drawEffect/,"Effect rendering must be implemented");
+assert.match(engine,/function importCaptions/,"SRT caption import must be implemented");
+assert.match(engine,/function transformAt/,"Arbitrary transform keyframe interpolation must be implemented");
+assert.match(engine,/globalCompositeOperation=clip\.blendMode/,"Layer blend modes must be implemented");
+assert.match(engine,/function sourceOffsetAt/,"Variable speed curves must be integrated into media playback");
+assert.match(engine,/clip\.transitionIn==="wipe-left"/,"Clip transitions must be implemented");
+assert.match(engine,/id:"V3"/,"A third overlay track must be registered");
+assert.match(engine,/id:"T2"/,"A caption track must be registered");
+assert.match(engine,/id:"FX1"/,"An effects track must be registered");
+assert.match(engine,/id:"A2"/,"A second audio/SFX track must be registered");
 assert.match(engine,/function drawFrame/,"The preview renderer must be implemented");
 assert.match(engine,/function syncMedia/,"Media playback synchronization must be implemented");
 assert.match(engine,/function saveProject/,"Local project saving must be implemented");
@@ -30,10 +50,14 @@ assert.match(engine,/new MediaRecorder/,"Video export must use a browser recorde
 assert.match(engine,/video\/webm/,"The WebM export container must be explicit");
 assert.match(engine,/video\/mp4/,"MP4 export must be selected only when the browser supports it");
 assert.match(styles,/@media\(max-width:720px\)/,"The workspace must adapt to mobile screens");
+assert.match(photoEngine,/function imageFilterString/,"Photo Studio color filters must be implemented");
+assert.match(photoEngine,/function drawImageOverlays/,"Photo Studio text and sticker overlays must be implemented");
+assert.match(photoEngine,/imageCropX/,"Photo Studio crop positioning must be implemented");
+assert.match(photoStyles,/image-advanced-controls/,"Photo Studio advanced controls must be styled");
 assert.match(styles,/@media\(prefers-reduced-motion:reduce\)/,"Reduced-motion preferences must be respected");
 assert.match(worker,/motion-studio\.html/,"The template must be included in the PWA shell cache");
 assert.match(worker,/motion-studio\.js/,"The editor engine must be included in the PWA shell cache");
 assert.match(identity,/aryanzz-motion-studio/,"The page must have its own visual identity");
 const parsed = JSON.parse(manifest);
 assert.ok(parsed.featureModules.some(module => module.root === "#motionStudio"),"Motion Studio must be registered in the module ownership manifest");
-console.log("PASS ARYANZZ Motion Studio menu route, multi-track UI, editing engine, local project storage, WebM export, responsive design, and PWA cache.");
+console.log("PASS ARYANZZ Motion Studio 8-track editing, captions, effects, keyframes, speed ramps, transitions, blend modes, local project storage, browser-aware export, and Photo Studio advanced filters, crop positioning, text/sticker overlays, responsive styling, and PWA cache.");

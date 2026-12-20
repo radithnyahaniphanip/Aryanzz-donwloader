@@ -41,6 +41,41 @@
     }
     return {width:outW,height:outH,sourceWidth:w,sourceHeight:h,aspect:outW/outH};
   }
+  function imageFilterString() {
+    const preset = ({cinema:"contrast(1.15) saturate(.88) sepia(.08)",vivid:"contrast(1.08) saturate(1.38)",warm:"sepia(.18) saturate(1.12)",cool:"hue-rotate(12deg) saturate(.92)",mono:"grayscale(1)",vintage:"sepia(.3) contrast(1.08) saturate(.8)",dream:"saturate(1.12) brightness(1.06) blur(.25px)"})[$("imageFilterPreset")?.value] || "";
+    const brightness = Number($("imageBrightness")?.value || 100);
+    const contrast = Number($("imageContrast")?.value || 100);
+    const saturation = Number($("imageSaturation")?.value || 100);
+    const blur = Number($("imageBlur")?.value || 0);
+    return "brightness("+brightness+"%) contrast("+contrast+"%) saturate("+saturation+"%) blur("+blur+"px) "+preset;
+  }
+  function drawImageOverlays(ctx,width,height) {
+    const scale = width/1080;
+    const text = String($("imageOverlayText")?.value || "").trim();
+    const sticker = String($("imageSticker")?.value || "");
+    if(text) {
+      const size = Math.max(12,Number($("imageOverlaySize")?.value || 54)*scale);
+      const position = $("imageOverlayPosition")?.value || "bottom";
+      const y = position==="top" ? height*.13 : position==="center" ? height*.5 : height*.86;
+      ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="800 "+size+"px Inter,Arial,sans-serif";ctx.shadowColor="#000c";ctx.shadowBlur=size*.2;ctx.shadowOffsetY=size*.06;
+      const words=text.split(/\s+/),lines=[];let line="";const maxWidth=width*.84;
+      for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word}else line=next}if(line)lines.push(line);
+      const shown=lines.slice(0,5),lineHeight=size*1.18,startY=y-(shown.length-1)*lineHeight/2,boxW=Math.min(maxWidth,Math.max(...shown.map(value=>ctx.measureText(value).width))+size*.55),boxH=shown.length*lineHeight+size*.28;
+      ctx.fillStyle="rgba(0,0,0,.35)";ctx.beginPath();ctx.roundRect((width-boxW)/2,startY-lineHeight*.55,boxW,boxH,size*.12);ctx.fill();
+      ctx.fillStyle=$("imageOverlayColor")?.value || "#ffffff";shown.forEach((value,index)=>{ctx.strokeStyle="#0009";ctx.lineWidth=Math.max(2,size*.05);ctx.strokeText(value,width/2,startY+index*lineHeight,maxWidth);ctx.fillText(value,width/2,startY+index*lineHeight,maxWidth)});ctx.restore();
+    }
+    if(sticker){ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font=Math.max(24,width*.12)+"px system-ui";ctx.shadowColor="#000b";ctx.shadowBlur=18*scale;ctx.fillText(sticker,width*.86,height*.16);ctx.restore()}
+    const frame=$("imageFrame")?.value || "none";
+    if(frame!=="none"){ctx.save();ctx.lineWidth=Math.max(5,width*.012);ctx.strokeStyle=frame==="white"?"#fff":frame==="dark"?"#10131b":"rgba(255,255,255,.8)";ctx.shadowColor=frame==="soft"?"#0009":"transparent";ctx.shadowBlur=frame==="soft"?24*scale:0;ctx.strokeRect(ctx.lineWidth/2,ctx.lineWidth/2,width-ctx.lineWidth,height-ctx.lineWidth);ctx.restore()}
+  }
+  function resetAdvancedControls() {
+    const values={imageFilterPreset:"none",imageBrightness:"100",imageContrast:"100",imageSaturation:"100",imageBlur:"0",imageCropX:"50",imageCropY:"50",imageOverlayText:"",imageOverlayColor:"#ffffff",imageOverlaySize:"54",imageOverlayPosition:"bottom",imageSticker:"",imageFrame:"none"};
+    for(const [id,value] of Object.entries(values)){const node=$(id);if(node)node.value=value}
+    updateAdvancedReadouts();
+  }
+  function updateAdvancedReadouts() {
+    for(const [id,label,suffix] of [["imageBrightness","imageBrightnessValue","%"],["imageContrast","imageContrastValue","%"],["imageSaturation","imageSaturationValue","%"],["imageBlur","imageBlurValue"," px"],["imageCropX","imageCropXValue","%"],["imageCropY","imageCropYValue","%"]]){const node=$(label),input=$(id);if(node&&input)node.textContent=input.value+suffix}
+  }
   function drawPreview() {
     if (!state.bitmap) return;
     const canvas = $("imageEditorCanvas"), empty = $("imageEditorEmpty"), dims = getDimensions();
@@ -51,6 +86,7 @@
     canvas.height = Math.max(1, Math.round(dims.height * previewScale));
     ctx.clearRect(0,0,canvas.width,canvas.height);
     if ($("imageOutputFormat").value === "image/jpeg") { ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height); }
+    ctx.filter=imageFilterString();
     const rotated = document.createElement("canvas");
     rotated.width = dims.sourceWidth; rotated.height = dims.sourceHeight;
     const rctx = rotated.getContext("2d");
@@ -60,14 +96,15 @@
     const ratio = dims.aspect, sourceRatio = rotated.width/rotated.height;
     let sx=0, sy=0, sw=rotated.width, sh=rotated.height;
     if ($("imageFit").value === "cover") {
-      if (sourceRatio > ratio) { sw = rotated.height * ratio; sx = (rotated.width-sw)/2; }
-      else { sh = rotated.width / ratio; sy = (rotated.height-sh)/2; }
+      if (sourceRatio > ratio) { sw = rotated.height * ratio; sx = (rotated.width-sw)*Number($("imageCropX").value)/100; }
+      else { sh = rotated.width / ratio; sy = (rotated.height-sh)*Number($("imageCropY").value)/100; }
       ctx.drawImage(rotated,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
     } else {
       const scale = Math.min(canvas.width/rotated.width,canvas.height/rotated.height);
       const dw = rotated.width*scale, dh = rotated.height*scale;
       ctx.drawImage(rotated,0,0,rotated.width,rotated.height,(canvas.width-dw)/2,(canvas.height-dh)/2,dw,dh);
     }
+    ctx.filter="none";drawImageOverlays(ctx,canvas.width,canvas.height);
     if (empty) empty.hidden = true;
     const meta = $("imageEditorStatus");
     if (meta) meta.textContent = "Pratinjau siap · " + dims.width + " × " + dims.height + " px · sumber " + state.file.name;
@@ -78,7 +115,7 @@
     if (file.size > MAX_INPUT) { status("Ukuran gambar melebihi 30 MB. Pilih file yang lebih kecil.",true); return; }
     try {
       if (state.bitmap && state.bitmap.close) state.bitmap.close();
-      state.bitmap = await createImageBitmap(file); state.file = file; state.rotation = 0;
+      state.bitmap = await createImageBitmap(file); state.file = file; state.rotation = 0; resetAdvancedControls();
       $("imageEditorEmpty").hidden = true;
       $("imageRatio").value = "source";
       syncRatioGallery();
@@ -140,16 +177,18 @@
       const ctx = canvas.getContext("2d");
       const type = $("imageOutputFormat").value;
       if (type === "image/jpeg") { ctx.fillStyle="#fff"; ctx.fillRect(0,0,canvas.width,canvas.height); }
+      ctx.filter=imageFilterString();
       const ratio = dims.aspect, sourceRatio = source.width/source.height;
       let sx=0,sy=0,sw=source.width,sh=source.height;
       if ($("imageFit").value === "cover") {
-        if (sourceRatio > ratio) { sw=source.height*ratio; sx=(source.width-sw)/2; }
-        else { sh=source.width/ratio; sy=(source.height-sh)/2; }
+        if (sourceRatio > ratio) { sw=source.height*ratio; sx=(source.width-sw)*Number($("imageCropX").value)/100; }
+        else { sh=source.width/ratio; sy=(source.height-sh)*Number($("imageCropY").value)/100; }
         ctx.drawImage(source,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
       } else {
         const scale=Math.min(canvas.width/source.width,canvas.height/source.height),dw=source.width*scale,dh=source.height*scale;
         ctx.drawImage(source,0,0,source.width,source.height,(canvas.width-dw)/2,(canvas.height-dh)/2,dw,dh);
       }
+      ctx.filter="none";drawImageOverlays(ctx,canvas.width,canvas.height);
       const quality = Number($("imageOutputQuality").value)/100;
       const blob = await new Promise((resolve,reject)=>canvas.toBlob(result=>result?resolve(result):reject(new Error("Browser gagal membuat file gambar.")),type,quality));
       const ext = type==="image/png"?"png":type==="image/webp"?"webp":"jpg";
@@ -221,9 +260,10 @@
     $("imageStudioFile").addEventListener("change",event=>loadImage(event.target.files&&event.target.files[0]));
     ["imageRatio","imageResolution","imageFit","imageOutputFormat","imageCustomWidth","imageCustomHeight"].forEach(id=>$(id).addEventListener("change",()=>{updateCustomVisibility();syncRatioGallery();drawPreview();}));
     $("imageOutputQuality").addEventListener("input",()=>{$("imageOutputQualityValue").textContent=$("imageOutputQuality").value+"%";});
+    document.querySelectorAll("[data-image-adjust]").forEach(control=>{control.addEventListener("input",()=>{updateAdvancedReadouts();drawPreview()});control.addEventListener("change",()=>{updateAdvancedReadouts();drawPreview()})});
     $("imageRotateLeft").addEventListener("click",()=>{state.rotation=(state.rotation+270)%360;drawPreview();});
     $("imageRotateRight").addEventListener("click",()=>{state.rotation=(state.rotation+90)%360;drawPreview();});
-    $("imageReset").addEventListener("click",()=>{if(!state.bitmap)return;state.rotation=0;$("imageRatio").value="source";$("imageResolution").value="medium";$("imageFit").value="cover";$("imageOutputFormat").value="image/jpeg";$("imageOutputQuality").value="90";$("imageOutputQualityValue").textContent="90%";updateCustomVisibility();syncRatioGallery();drawPreview();});
+    $("imageReset").addEventListener("click",()=>{if(!state.bitmap)return;state.rotation=0;resetAdvancedControls();$("imageRatio").value="source";$("imageResolution").value="medium";$("imageFit").value="cover";$("imageOutputFormat").value="image/jpeg";$("imageOutputQuality").value="90";$("imageOutputQualityValue").textContent="90%";updateCustomVisibility();syncRatioGallery();drawPreview();});
     document.querySelectorAll("[data-image-ratio]").forEach(button=>button.addEventListener("click",()=>{$("imageRatio").value=button.dataset.imageRatio;updateCustomVisibility();syncRatioGallery();drawPreview();}));
     $("imageExport").addEventListener("click",exportImage);
     $("imageExtractButton").addEventListener("click",extractImages);
@@ -232,7 +272,7 @@
     $("imagePostUrl").addEventListener("keydown",event=>{if(event.key==="Enter")extractImages();});
     $("imageSearchPlatform").addEventListener("change",()=>setDownloadStatus("Platform pencarian: "+$("imageSearchPlatform").selectedOptions[0].textContent));
     $("imageResolution").addEventListener("change",updateCustomVisibility);
-    updateCustomVisibility();syncRatioGallery();
+    updateCustomVisibility();syncRatioGallery();updateAdvancedReadouts();
   }
   window.ARYANZZPhotoStudio = Object.freeze({ openRemoteImage });
   window.addEventListener("aryanzz:photo-studio:open", event => {

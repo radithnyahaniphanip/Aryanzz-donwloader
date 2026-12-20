@@ -15,6 +15,8 @@
   <div class="ams-commandbar">
     <label class="ams-import"><span>＋</span> Import media<input id="amsImport" type="file" accept="video/*,audio/*,image/*" multiple></label>
     <button type="button" id="amsAddTitle" class="ams-tool-btn">T<span>+</span> Add title</button>
+    <button type="button" id="amsAddEffect" class="ams-tool-btn">✧ Add effect</button>
+    <label class="ams-mini-import">＋ Subtitles<input id="amsImportCaptions" type="file" accept=".srt,text/plain"></label>
     <button type="button" id="amsAddMarker" class="ams-tool-btn">◇ Marker</button>
     <div class="ams-command-hint"><span class="ams-live-dot"></span> Local editing · files stay on this device</div>
     <div class="ams-spacer"></div>
@@ -54,7 +56,8 @@
         <div class="ams-inspector-section">
           <b>Timing & playback</b>
           <div class="ams-two-fields"><label class="ams-field">Source in (s)<input id="amsTrimIn" type="number" min="0" step="0.05"></label><label class="ams-field">Source out (s)<input id="amsTrimOut" type="number" min="0" step="0.05"></label></div>
-          <label class="ams-field">Speed <select id="amsSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label>
+          <label class="ams-field">Speed curve<select id="amsSpeedMode"><option value="constant">Constant speed</option><option value="ramp-up">Ramp up</option><option value="ramp-down">Ramp down</option><option value="smooth">Smooth ramp</option></select></label>
+          <div class="ams-two-fields"><label class="ams-field">Speed start<select id="amsSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label><label class="ams-field">Speed end<select id="amsSpeedEnd"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label></div>
           <label class="ams-field">Clip volume <output id="amsVolumeValue">100%</output><input id="amsClipVolume" type="range" min="0" max="150" value="100"></label>
           <div class="ams-two-fields"><label class="ams-field">Fade in <input id="amsFadeIn" type="number" min="0" max="5" step="0.1" value="0"></label><label class="ams-field">Fade out <input id="amsFadeOut" type="number" min="0" max="5" step="0.1" value="0"></label></div>
         </div>
@@ -63,6 +66,9 @@
           <label class="ams-field">Zoom start <output id="amsZoomStartValue">100%</output><input id="amsZoomStart" type="range" min="50" max="250" value="100"></label>
           <label class="ams-field">Zoom end <output id="amsZoomEndValue">100%</output><input id="amsZoomEnd" type="range" min="50" max="250" value="100"></label>
           <div class="ams-two-fields"><label class="ams-field">Pan X <input id="amsPanX" type="range" min="-100" max="100" value="0"></label><label class="ams-field">Pan Y <input id="amsPanY" type="range" min="-100" max="100" value="0"></label></div>
+          <div class="ams-two-fields"><label class="ams-field">Rotation °<input id="amsRotation" type="number" min="-360" max="360" value="0"></label><label class="ams-field">Opacity %<input id="amsOpacity" type="number" min="0" max="100" value="100"></label></div>
+          <label class="ams-field">Blend mode<select id="amsBlendMode"><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="lighter">Add / Lighten</option></select></label>
+          <label class="ams-field">Transition in<select id="amsTransitionIn"><option value="none">None</option><option value="dissolve">Dissolve</option><option value="wipe-left">Wipe left</option><option value="zoom-in">Zoom in</option><option value="flash">Flash</option></select></label>
           <label class="ams-field">Motion curve <select id="amsEasing"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option></select></label>
         </div>
         <div class="ams-inspector-section" id="amsGradeSection">
@@ -71,6 +77,16 @@
           <label class="ams-field">Brightness <output id="amsBrightnessValue">100%</output><input id="amsBrightness" type="range" min="50" max="160" value="100"></label>
           <label class="ams-field">Contrast <output id="amsContrastValue">100%</output><input id="amsContrast" type="range" min="50" max="180" value="100"></label>
           <label class="ams-field">Saturation <output id="amsSaturationValue">100%</output><input id="amsSaturation" type="range" min="0" max="200" value="100"></label>
+        </div>
+        <div class="ams-inspector-section" id="amsEffectSection" hidden>
+          <b>Effects layer</b>
+          <label class="ams-field">Effect preset<select id="amsEffectType"><option value="vignette">Cinematic vignette</option><option value="film-grain">Film grain</option><option value="light-leak">Light leak</option><option value="glitch">Digital glitch</option><option value="soft-glow">Soft glow</option></select></label>
+          <label class="ams-field">Intensity <output id="amsEffectStrengthValue">55%</output><input id="amsEffectStrength" type="range" min="0" max="100" value="55"></label>
+        </div>
+        <div class="ams-inspector-section" id="amsKeyframeSection" hidden>
+          <b>Animation keyframes</b>
+          <div class="ams-two-fields"><label class="ams-field">Keyframes <output id="amsKeyframeCount">0</output></label><button type="button" id="amsAddKeyframe" class="ams-small-btn">＋ Add at playhead</button></div>
+          <small class="ams-keyframe-note">Add transform points at different timeline positions to animate zoom, pan, rotation, and opacity.</small>
         </div>
         <div class="ams-inspector-section" id="amsTextSection" hidden>
           <b>Typography</b>
@@ -86,10 +102,11 @@
 
   <section class="ams-timeline-panel">
     <div class="ams-timeline-head">
-      <div><span class="ams-kicker">MULTI-LAYER EDITOR</span><b>Timeline</b><small id="amsTimelineSummary">4 tracks · 0 clips · 00:00</small></div>
+      <div><span class="ams-kicker">MULTI-LAYER EDITOR</span><b>Timeline</b><small id="amsTimelineSummary">8 tracks · 0 clips · 00:00</small></div>
       <div class="ams-timeline-tools">
         <button type="button" id="amsSplit" disabled title="Split at playhead">✂ Split</button>
         <button type="button" id="amsAddOverlay" disabled>＋ Overlay</button>
+        <button type="button" id="amsAddTopOverlay" disabled>＋ Top layer</button>
         <button type="button" id="amsZoomOut">−</button>
         <input type="range" id="amsTimelineZoom" min="30" max="180" value="72" aria-label="Timeline zoom">
         <button type="button" id="amsZoomIn">＋</button>

@@ -145,3 +145,11 @@
 #motionStudio .ams-marker{position:absolute;top:2px;z-index:6;padding:0;border:0;background:transparent;color:#d6ef8e;font-size:9px;transform:translateX(-50%)}
 #motionStudio .ams-preview-stage.ams-drop-active{outline:2px dashed #c5f477;outline-offset:-7px;box-shadow:inset 0 0 0 999px #b8f47712}
 #motionStudio .ams-asset-card.selected{border-color:#c5f477;box-shadow:0 0 0 1px #c5f47755}
+
+#motionStudio .ams-clip[data-track="V3"]{background:linear-gradient(110deg,#7a4b70,#4d456f);border-color:#ae78a4}
+#motionStudio .ams-clip[data-track="T2"]{background:linear-gradient(110deg,#76572e,#63422c);border-color:#b88a4e}
+#motionStudio .ams-clip[data-track="FX1"]{background:linear-gradient(110deg,#4f3b7c,#293d6b);border-color:#8874c3}
+#motionStudio .ams-clip[data-track="A2"]{background:linear-gradient(110deg,#5c3d62,#3d345c);border-color:#9875b2}
+#motionStudio .ams-keyframe-note{display:block;color:#8195a8;font-size:8px;line-height:1.5}
+#motionStudio .ams-inspector-section .ams-small-btn{min-height:30px}
+#motionStudio .ams-commandbar .ams-mini-import{padding:8px 10px;background:#182a31;border-color:#385c60;color:#d7eee9}

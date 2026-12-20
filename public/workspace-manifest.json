@@ -196,7 +196,8 @@
       ],
       "js": [
         "/image-studio.js"
-      ]
+      ],
+      "purpose": "ARYANZZ Photo Studio: local image editing with crop and positioning, rotation, aspect ratios, custom resolution, brightness/contrast/saturation, blur, cinematic filters, text overlays, emoji stickers, frames, and JPEG/PNG/WebP export; separate public image downloader/search mode remains isolated."
     },
     {
       "root": "#editor",
@@ -304,7 +305,7 @@
       "html": [
         "/motion-studio.html"
       ],
-      "purpose": "ARYANZZ Motion Studio: browser-local multi-track video, overlay and title tracks, clip splitting and repositioning, trim, speed, motion keyframes, color grading, audio mixing, IndexedDB project save/load, and WebM export via Canvas capture and MediaRecorder."
+      "purpose": "ARYANZZ Motion Studio: browser-local eight-track video editing (three video layers, titles, captions, effects, two audio tracks), SRT caption import, split/trim/reposition, speed ramps, transitions, arbitrary transform keyframes, blend modes, color grading, visual effects, audio mixing, IndexedDB project save/load, and browser-aware MP4/WebM export."
     }
   ],
   "release": {
