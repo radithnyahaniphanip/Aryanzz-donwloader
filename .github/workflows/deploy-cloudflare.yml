@@ -260,7 +260,8 @@ jobs:
               const url=new URL(match[1]);
               if(url.protocol!=="https:"||url.hostname.endsWith(".workers.dev")!==true)throw new Error("Cloudflare preview host failed validation.");
               console.log("Cloudflare preview ready for commit "+sha.slice(0,7)+": "+url.origin);
-              process.stdout.write("url="+url.origin+"\n",process.env.GITHUB_OUTPUT);
+              const {appendFile}=await import("node:fs/promises");
+              await appendFile(process.env.GITHUB_OUTPUT,"url="+url.origin+"\n");
               process.exit(0);
             }
             await new Promise(resolve=>setTimeout(resolve,10000));
