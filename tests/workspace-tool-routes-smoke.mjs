@@ -18,6 +18,7 @@ assert.ok(routeJs.includes('data-v1lt-open'),"Stage 1 tool cards must receive in
 assert.ok(routeJs.includes('ARYANZZToolbox100?.catalog'),"each of the 100 local tools must receive a dedicated route");
 assert.ok(routeJs.includes('toolboxRoutes.get(toolboxCard.dataset.toolId)'),"a direct 100-tool route must select its exact utility");
 assert.ok(routeJs.includes('history.pushState')&&routeJs.includes('popstate'),"tool URLs must support browser history and deep-link restoration");
+assert.ok(routeJs.includes('document.readyState==="interactive"' )&&routeJs.includes('DOMContentLoaded',routeJs.indexOf("function bootAfterParsing")),"deep links must wait for dynamically mounted panels before opening a route");
 assert.ok(routeJs.includes('setMeta(item)')&&routeJs.includes('canonical.href'),"each tool page must set its own title and canonical URL");
 assert.ok(routeCss.includes('.ary-tool-routebar')&&routeCss.includes('body.ary-tool-route'),"tool pages must use the focused route shell");
 assert.ok(routeCss.includes('#toolbox100 .t100-library'),"100 Tools pages must hide the catalogue rail and focus the selected tool");
