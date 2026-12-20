@@ -185,7 +185,7 @@ Online password recovery uses the server-side trusted-device registry: a device 
 
 ## V70.1 — Zero-server Free Edition
 
-ARYANZZ V70.1 removes the requirement for a self-hosted extraction server. Cloudflare Workers continues to host the website and handles direct media URLs only. No Render, Railway, VPS, Docker host, paid extractor, or private server is required.
+ARYANZZ V70.1 removes the requirement for a self-hosted extraction server. Cloudflare Workers hosts the website and API gateway. Platform extraction and media conversion run on the self-hosted ARYANZZ Media Engine (yt-dlp + FFmpeg) deployed as a Docker web service. The APK compiler runs as a separate isolated Docker service. Render is the current deployment host; the Worker no longer depends on Railway.
 
 ### Download behavior
 
