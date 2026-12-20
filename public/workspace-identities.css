@@ -163,3 +163,26 @@
 #toolsArea[data-ary-tool-theme="utility"]{--ary-identity-accent:#8fc5ff;--ary-identity-glow:rgba(91,161,240,.18);--ary-identity-line:rgba(118,174,237,.18);--ary-identity-surface:#101a28}
 #toolsArea[data-ary-tool-theme="image"]{--ary-identity-accent:#f0b4d4;--ary-identity-glow:rgba(226,132,183,.18);--ary-identity-line:rgba(226,156,194,.18);--ary-identity-surface:#1c1721}
 #toolsArea[data-ary-tool-theme="file"]{--ary-identity-accent:#9bc9d9;--ary-identity-glow:rgba(93,173,198,.17);--ary-identity-line:rgba(118,187,207,.17);--ary-identity-surface:#101b22}
+
+
+/* Slow ambient movement: visible atmosphere without expensive full-screen video. */
+@keyframes aryIdentityAuroraDrift{
+  0%,100%{transform:translate3d(0,0,0) scale(1);background-position:0% 0%,100% 0%,50% 100%}
+  50%{transform:translate3d(0,-7px,0) scale(1.025);background-position:8% 12%,92% 18%,55% 92%}
+}
+@keyframes aryIdentityGridDrift{0%,100%{background-position:0 0,0 0}50%{background-position:24px 12px,-24px -12px}}
+@media(prefers-reduced-motion:no-preference){
+ #toolsArea[data-view="tool"]::before{animation:aryIdentityAuroraDrift 17s ease-in-out infinite}
+ #toolsArea[data-view="tool"]::after{animation:aryIdentityGridDrift 28s ease-in-out infinite}
+ #toolsArea[data-view="profile"],#toolsArea[data-view="owner"],#toolsArea[data-view="library"]{position:relative;isolation:isolate}
+ #toolsArea:is([data-view="profile"],[data-view="owner"],[data-view="library"])::before{content:"";position:absolute;z-index:0;pointer-events:none;inset:0 0 auto;height:min(58vh,520px);border-radius:26px;opacity:.78;animation:aryIdentityAuroraDrift 19s ease-in-out infinite}
+}
+#toolsArea .ary-tools-crumb strong{max-width:min(52vw,440px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:420px){
+ #toolsArea .ary-tools-identity-kind{display:none}
+ #toolsArea .ary-tools-crumb strong{max-width:54vw}
+}
+@media(max-width:620px){
+ #toolsArea[data-view="tool"]::before{animation-duration:24s}
+ #toolsArea[data-view="tool"]::after{animation:none}
+}
