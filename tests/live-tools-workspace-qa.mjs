@@ -220,6 +220,7 @@ try{
    if(card.slug==="aryanzz-creator-studio"){
     await page.locator("[data-ams-tab=photo]").click();
     await page.waitForFunction(()=>document.querySelector("#amsPhotoFrame")?.getAttribute("src")==="/tools/photo-studio?embed=1",null,{timeout:10000});
+    await page.frameLocator("#amsPhotoFrame").locator("#imageTools").waitFor({state:"visible",timeout:20000});
     await page.locator("[data-ams-tab=audio]").click();
     await page.waitForFunction(()=>document.querySelector("#amsAudioFrame")?.getAttribute("src")==="/tools/mp4-ke-mp3-converter?embed=1",null,{timeout:10000});
     await page.locator("[data-ams-tab=stickers]").click();
