@@ -130,8 +130,8 @@ try{
    routeResponses.push(...batch);
   }
   assert.equal(routeResponses.length,45,"All 45 dedicated server routes must be probed.");
-  assert.ok(routeResponses.every(item=>item.status===200&&/text\\/html/i.test(item.contentType)),
-   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!/text\\/html/i.test(item.contentType))));
+  assert.ok(routeResponses.every(item=>item.status===200&&item.contentType.toLowerCase().includes("text/html")),
+   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!item.contentType.toLowerCase().includes("text/html"))));
   const photoRoute=routeResponses.find(item=>item.slug==="photo-studio");
   assert.ok(photoRoute?.framePolicy.includes("frame-ancestors 'self'"),"Photo Studio must allow embedding only from the same ARYANZZ origin");
   assert.equal(photoRoute?.xFrame,"SAMEORIGIN","Dedicated editor pages must retain same-origin clickjacking protection");
