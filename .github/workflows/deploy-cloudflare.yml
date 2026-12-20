@@ -113,6 +113,8 @@ jobs:
           node --check tests/pages-alternate-smoke.mjs
           node --check tests/live-platform-matrix.mjs
           node --check tests/live-tiktok-user-link.mjs
+          node --check tests/live-v2-facebook-qa.mjs
+          node --check tests/live-instagram-image-link.mjs
           node --check tests/live-threads-user-links.mjs
           node --check tests/live-tiktok-photo-diagnostics.mjs
           node --check tests/tiktok-native-fallback.mjs
@@ -437,7 +439,7 @@ jobs:
 
       - name: Verify isolated V2 QA bindings and test live TikTok MP4 and YouTube title search
         if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
-        timeout-minutes: 12
+        timeout-minutes: 15
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -465,7 +467,7 @@ jobs:
           if(!health.ok||healthData.ok!==true||!Array.isArray(healthData.platforms))throw new Error("QA Worker status API smoke failed with HTTP "+health.status+".");
           console.log("QA_WORKER_STATUS_SMOKE",JSON.stringify({httpStatus:health.status,ok:healthData.ok,platformCount:healthData.platforms.length,backend:healthData.backend,mode:healthData.mode}));
           let failed=false;
-          for(const [name,file] of [["TIKTOK","tests/live-tiktok-user-link.mjs"],["TITLE_SEARCH","tests/live-title-search-smoke.mjs"]]){
+          for(const [name,file] of [["TIKTOK","tests/live-tiktok-user-link.mjs"],["INSTAGRAM","tests/live-instagram-image-link.mjs"],["FACEBOOK","tests/live-v2-facebook-qa.mjs"],["TITLE_SEARCH","tests/live-title-search-smoke.mjs"]]){
             const {spawnSync}=await import("node:child_process");
             const result=spawnSync(process.execPath,[file],{encoding:"utf8",timeout:240000,env:{...process.env,WORKER_URL:origin.origin}});
             const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
@@ -473,7 +475,7 @@ jobs:
             console.log(name+"_QA_EXIT",String(result.status));
             if(result.error||result.status!==0){failed=true;console.error(name+"_QA_FAILED",String(result.error?.message||"exit "+result.status).slice(0,220));}
           }
-          if(failed)throw new Error("Live TikTok MP4 or YouTube title-search QA failed. See *_QA logs above.");
+          if(failed)throw new Error("Live TikTok, Instagram, Facebook or YouTube title-search QA failed. See *_QA logs above.");
           NODE
 
   deploy:
