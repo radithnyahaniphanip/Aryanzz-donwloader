@@ -88,11 +88,16 @@ try{
    const target=base+"/tools/"+card.slug;
    const response=await page.goto(target,{waitUntil:"domcontentloaded",timeout:45000});
    assert.ok(response&&response.status()===200,viewport.name+" "+card.slug+" direct URL must return HTTP 200");
-   await page.waitForFunction(slug=>{
+   await page.waitForFunction(expected=>{
     const root=document.getElementById("toolsArea");
     const panel=root?.querySelector(":scope > .panel.active");
-    return document.body.dataset.aryToolSlug===slug&&!!panel&&!panel.hidden;
-   },card.slug,{timeout:20000});
+    if(document.body.dataset.aryToolSlug!==expected.slug||!panel||panel.hidden)return false;
+    if(expected.toolId){
+     const subtool=panel.querySelector(".v1lt-view:not([hidden])");
+     return document.body.dataset.aryToolId===expected.toolId&&subtool?.dataset.v1ltView===expected.toolId;
+    }
+    return true;
+   },{slug:card.slug,toolId:card.toolId},{timeout:20000});
 
    const snapshot=await page.evaluate(()=> {
     const root=document.getElementById("toolsArea");
