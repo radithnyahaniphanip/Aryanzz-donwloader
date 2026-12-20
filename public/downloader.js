@@ -1426,7 +1426,7 @@
       cache:"no-store",signal:downloadTimeoutSignal(30000)
     });
     const startData=await startResponse.json().catch(()=>({}));
-    if(!startResponse.ok||!startData.id)throw new Error(startData.error||"Server Railway gagal memulai pekerjaan unduhan.");
+    if(!startResponse.ok||!startData.id)throw new Error(startData.error||"mesin ARYANZZ gagal memulai pekerjaan unduhan.");
     const statusUrl=endpoint+"/"+encodeURIComponent(startData.id);
     const deadline=Date.now()+(audio?240000:540000);
     let job=startData;
@@ -1441,7 +1441,7 @@
       const percent=Math.max(0,Math.min(98,Number(job.progress)||0));
       if(job.status!==lastStatus||percent>lastPercent){lastChange=Date.now();lastStatus=job.status;lastPercent=percent;}
       if(bar)bar.style.width=percent+"%";
-      if(progressText)progressText.textContent=audio?"Membuat MP3 di server Railway…":"Membuat MP4 "+quality+"p di server Railway…";
+      if(progressText)progressText.textContent=audio?"Membuat MP3 di mesin ARYANZZ…":"Membuat MP4 "+quality+"p di mesin ARYANZZ…";
       if(progressMeta)progressMeta.textContent=(job.status==="queued"?"Antrean server":job.status==="processing"?"Server sedang memproses":"Menunggu server")+" · "+percent+"%"+(Date.now()-lastChange>=30000?" · belum ada kemajuan baru; kamu bisa membatalkan penantian.":"");
     }
     if(job.status==="failed")throw new Error(job.error||"Server tidak dapat membuat file dari sumber ini.");
@@ -1453,9 +1453,9 @@
     const container=bar?.parentElement?.parentElement;
     if(bar)bar.style.width="100%";
     if(progressText)progressText.textContent=audio?"MP3 siap · mengirim file ke Chrome…":"MP4 siap · mengirim file ke Chrome…";
-    if(progressMeta)progressMeta.textContent="File sudah dibuat dan diverifikasi oleh server Railway.";
+    if(progressMeta)progressMeta.textContent="File sudah dibuat dan diverifikasi oleh mesin ARYANZZ.";
     handoffDownloadToChrome(container,fileUrl,filename,bar,progressText,progressMeta,{
-      reason:audio?"Server Railway membuat MP3 dan memeriksa tanda tangan file sebelum diunduh.":"Server Railway membuat MP4 dan memeriksa file sebelum diunduh."
+      reason:audio?"mesin ARYANZZ membuat MP3 dan memeriksa tanda tangan file sebelum diunduh.":"mesin ARYANZZ membuat MP4 dan memeriksa file sebelum diunduh."
     });
     remember(source.href,filename,mode,audio?bitrate:quality);
     return filename;
