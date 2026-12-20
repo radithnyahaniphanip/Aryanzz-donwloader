@@ -1,4 +1,4 @@
-/* ARYANZZ APK Builder proxy: only an isolated trusted Railway origin,
+/* ARYANZZ APK Builder proxy: only an isolated trusted Render origin,
  * and a secret stored on the Worker, may compile Android projects.
  * Never send secrets to the browser or allow arbitrary target hosts. */
 function result(data,status=200){
@@ -8,7 +8,7 @@ function target(env){
   const raw=String(env.ARYANZZ_APK_BUILD_URL||"").trim();
   try{
     const url=new URL(raw);
-    if(url.protocol!=="https:" || !url.hostname.endsWith(".up.railway.app") ||
+    if(url.protocol!=="https:" || !url.hostname.endsWith(".onrender.com") ||
       url.username||url.password||url.port||url.pathname!=="/"||url.search||url.hash) return null;
     return url.origin;
   }catch{return null}
