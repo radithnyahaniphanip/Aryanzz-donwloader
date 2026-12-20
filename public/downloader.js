@@ -2652,16 +2652,8 @@ function socialNetworkPlan(selected=0){
           }catch{}
           if(runId!==analysisRunId)return;
         }
-        if(!formats.some(f=>f.mode==="video")&&!info.scraprBridge&&checkedTikTokPage.hostname==="www.tiktok.com"){
-          intro.textContent="Memeriksa file video dan audio dari sumber kedua…";
-          try{
-            const other=await postJson("/api/scrapr/resolve",{url:checkedTikTokPage.href},12500);
-            if(runId!==analysisRunId)return;
-            const valid=await verifyTikTokDownloads(Array.isArray(other.formats)?other.formats:[]);
-            if(valid.length)formats=[...valid,...formats.filter(f=>!valid.some(v=>v.downloadUrl===f.downloadUrl))];
-          }catch{}
-          if(runId!==analysisRunId)return;
-        }
+        // All provider fallbacks, including the private Scrapr bridge, run inside
+        // the same-origin Worker. The browser never calls a provider-specific route.
         const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
         info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
       }
