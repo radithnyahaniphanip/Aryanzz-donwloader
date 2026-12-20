@@ -62,7 +62,8 @@ assert.match(template,/id="amsCropY"/,"The video inspector must expose vertical 
 assert.match(engine,/sx=\(iw-sw\).*clip\.cropX/,"Horizontal crop positioning must change the source frame");
 assert.match(engine,/sy=\(ih-sh\).*clip\.cropY/,"Vertical crop positioning must change the source frame");
 assert.match(engine,/ctx\.drawImage\(image,sx,sy,sw,sh/,"The renderer must draw the selected cropped source rectangle");
-assert.match(engine,/clip\.fitMode!=="cover";\$\("amsCropX"\)\.disabled/,"Crop sliders must enable and disable with the selected frame-fit mode");
+assert.match(engine,/clip\.fitMode!=="cover"/,"Crop controls must depend on cover mode");
+assert.match(engine,/\$\("amsCropX"\)\.disabled=clip\.kind/,"Crop controls must update their disabled state when the selected clip or fit mode changes");
 assert.match(engine,/fitMode==="contain"/,"Contain/letterbox rendering must be implemented");
 assert.match(engine,/mask==="circle"/,"Circular layer masking must be implemented");
 assert.match(engine,/mask==="ellipse"/,"Elliptical layer masking must be implemented");
