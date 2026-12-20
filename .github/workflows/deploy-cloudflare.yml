@@ -530,9 +530,12 @@ jobs:
           const deployment=(deployments.result||[])[0];
           if(!deployment)throw new Error("The isolated Preview has no deployment yet.");
           const env=deployment.env||{};
-          const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","MEMBERSHIP_STORE","AI"];
+          const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","AIRPAY_WEBHOOK_TEST_KEY","ARYANZZ_REDTEAM_ALLOWED_HOSTS","CLOUDFLARE_BUILDS_API_TOKEN","MEMBERSHIP_STORE","AI"];
           const present=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
           if(present.length)throw new Error("Preview still exposes production bindings or secrets: "+present.join(", "));
+          const allowed=["ASSETS","ARYANZZ_BUILD_VERSION","ARYANZZ_D1_SCHEMA_BOOTSTRAP","ARYANZZ_TUBE_PUBLIC_RELEASE","ARYANZZ_MUSIC_PUBLIC_RELEASE","ARYANZZ_MUSIC_MIN_PUBLIC_VERSION","ARYANZZ_EXTERNAL_IMAGE_ENABLED","ARYANZZ_VIDEO_ENABLED","ARYANZZ_LOCAL_VISUAL_ONLY","XAI_TOOLS_ENABLED","XAI_IMAGE_ENABLED","XAI_VIDEO_ENABLED","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED","ARYANZZ_EXTERNAL_AI_ENABLED","AUTH_LOGIN_CAPTCHA_ENABLED"];
+          const unexpected=Object.keys(env).filter(key=>!allowed.includes(key));
+          if(unexpected.length)throw new Error("Preview has undeclared bindings or variables: "+unexpected.join(", "));
           if(env.ARYANZZ_D1_SCHEMA_BOOTSTRAP?.text!=="disabled")throw new Error("Preview D1 schema bootstrap is not explicitly disabled.");
           console.log("PASS isolated Preview "+preview.name+" has no production D1, Durable Object, AI, payment, auth, or provider-secret bindings.");
           NODE
