@@ -139,13 +139,13 @@ function activateToolRecord(record,mode="push"){
  return actual;
 }
 function restoreRoute(){
- const path=location.pathname.replace(/\\/+$/,"")||"/";
+ const path=location.pathname.replace(/\/+$/,"")||"/";
  if(path==="/tools"){
   showPanel("allTools",{skipUrl:true});
   setRouteMetadata("/tools","Pusat Alat");
   return;
  }
- const match=path.match(/^\\/tools\\/([a-z0-9-]+)$/i);
+ const match=path.match(/^\/tools\/([a-z0-9-]+)$/i);
  if(match){
   const record=routeBySlug.get(match[1]);
   if(record){activateToolRecord(record,"replace");return;}
