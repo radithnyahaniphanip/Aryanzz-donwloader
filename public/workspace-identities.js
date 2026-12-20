@@ -71,6 +71,9 @@ function apply(detail={}){
  if(!slug||body.dataset.view==="home"||(body.dataset.view==="tools"&&!body.dataset.aryGuideId)){
   delete body.dataset.aryToolTheme;
   delete body.dataset.aryToolIdentity;
+  delete body.dataset.aryToolSlug;
+  delete body.dataset.aryToolCategory;
+  delete body.dataset.aryToolIcon;
   delete root.dataset.aryToolTheme;
   root.dataset.view=body.dataset.view||"home";
   lastSlug="";
@@ -82,6 +85,8 @@ function apply(detail={}){
  const icon=String(detail.icon||body.dataset.aryToolIcon||"✦");
  body.dataset.aryToolTheme=theme;
  body.dataset.aryToolIdentity=themeLabel[theme]||"ARYANZZ WORKSPACE";
+ body.dataset.aryToolSlug=slug;
+ body.dataset.aryToolCategory=category;
  root.dataset.aryToolTheme=theme;
  root.dataset.view=body.dataset.view||"tool";
  body.dataset.aryToolTitle=title;
