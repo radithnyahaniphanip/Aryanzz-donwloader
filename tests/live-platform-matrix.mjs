@@ -296,6 +296,20 @@ for(const [kind,query] of [["video","Tabola Bale"],["audio","lofi hip hop"],["im
   console.log("[GLOBAL-SEARCH] "+JSON.stringify({kind,...live.globalSearches[kind]}));
 }
 
+try{
+  const response=await fetch(base+"/api/social/search",{
+    method:"POST",headers:{"content-type":"application/json","accept":"application/json"},
+    body:JSON.stringify({platform:"youtube",query:"Tabola Bale",mediaType:"audio"}),
+    cache:"no-store",signal:AbortSignal.timeout(22000)
+  });
+  const data=await response.json().catch(()=>({}));
+  const items=Array.isArray(data.results)?data.results:[];
+  live.youtubeAudioSearch={http:response.status,ok:response.ok&&data.ok!==false,results:items.length,
+    source:data.source||null,platformCounts:items.reduce((acc,item)=>{const p=String(item?.platform||"unknown");acc[p]=(acc[p]||0)+1;return acc;},{}),
+    error:String(data.error||"").slice(0,180)};
+}catch(error){live.youtubeAudioSearch={error:String(error?.message||error).slice(0,180)}}
+console.log("[YOUTUBE-AUDIO-SEARCH] "+JSON.stringify(live.youtubeAudioSearch));
+
 live.imageLink=null;
 if(sampleLinks.instagram){
   try{
@@ -401,7 +415,7 @@ const summary={
   videoSearchOk:rows.filter(row=>row.searchMode==="video"&&row.searchStatus==="ok").length,
   videoSearchWithResults:rows.filter(row=>row.searchMode==="video"&&row.searchResults>0).length,
   audioSearchOk:rows.filter(row=>row.searchMode==="audio"&&row.searchStatus==="ok").length,
-  audioSearchWithResults:rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length,
+  audioSearchWithResults:rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length+(Number(live.youtubeAudioSearch?.results)>0?1:0),
   mediaExtractionOk:rows.filter(row=>row.extractStatus==="ok").length,
   videoExtractionOk:rows.filter(row=>row.searchMode==="video"&&row.extractStatus==="ok").length,
   audioExtractionOk:rows.filter(row=>row.searchMode==="audio"&&row.extractStatus==="ok").length,
@@ -429,7 +443,7 @@ const coreSearchFailures=requiredCoreVideoPlatforms.filter(platform=>{
   const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
   return !row||Number(row.searchResults||0)<1;
 });
-const audioSearchWithResults=rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length;
+const audioSearchWithResults=rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length+(Number(live.youtubeAudioSearch?.results)>0?1:0);
 const audioOutputReady=summary.verifiedAudioFiles>0||summary.backendAudioPreflightReady;
 const releaseBlockers=[];
 if(coreVideoFailures.length)releaseBlockers.push("Core MP4 extraction/format readiness missing: "+coreVideoFailures.join(", "));
@@ -468,6 +482,7 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   spotifyEmbedAvailable:summary.spotifyEmbedAvailable,
   platformStatus:summary.live.platformStatus,
   globalSearches:summary.live.globalSearches,
+  youtubeAudioSearch:summary.live.youtubeAudioSearch,
   playlists:summary.live.playlists,
   releaseGate:summary.releaseGate
 }));
