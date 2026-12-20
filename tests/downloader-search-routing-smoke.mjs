@@ -19,8 +19,8 @@ assert.ok(handoff.includes('source.protocol!=="https:"')&&handoff.includes("sour
  "Search handoff rejects non-HTTPS, credentialed and non-standard-port URLs");
 assert.ok(handoff.includes('setMode("link")')&&handoff.includes('window.ARYANZZMediaIntent={url:source.href,mode}')&&handoff.includes('analyze.click()'),
  "Search result inspection uses the same full link checker and preserves audio/video intent for the exact URL");
-assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"video")'),
- "Every regular title-search video result opens the same downloader flow");
+assert.ok(search.includes('pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,searchType?.value==="audio"?"audio":"video"))'),
+ "Every regular title-search result opens the same downloader flow with its selected audio/video intent");
 assert.ok(search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
  "Unverified title-search audio results open the same downloader flow with audio intent");
 
