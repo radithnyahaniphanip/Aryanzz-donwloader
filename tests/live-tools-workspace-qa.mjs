@@ -61,6 +61,8 @@ try{
   });
   page.setDefaultTimeout(20000);
   page.on("pageerror",error=>runtimeErrors.push({viewport:viewport.name,url:page.url(),message:String(error?.message||error).slice(0,240)}));
+  page.on("console",message=>{if(message.type()==="error")runtimeErrors.push({viewport:viewport.name,url:page.url(),message:"console: "+message.text().slice(0,240)});});
+  page.on("response",response=>{if(/\\.js(?:\\?|$)/i.test(response.url())&&response.status()>=400)runtimeErrors.push({viewport:viewport.name,url:response.url(),message:"script HTTP "+response.status()});});
   page.on("requestfailed",request=>runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)}));
   // This is a visual-only test: never invoke account, membership, payment,
   // provider, or download APIs while checking page layout and route handling.
@@ -70,7 +72,7 @@ try{
    body:JSON.stringify({ok:true,results:[],items:[],data:[]})
   }));
 
-  const homeResponse=await page.goto(base+"/",{waitUntil:"commit",timeout:45000});
+  const homeResponse=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:45000});
   const homeBody=await homeResponse?.text().catch(()=> "");
   console.log("HOME_RESPONSE",JSON.stringify({
    status:homeResponse?.status()??null,
@@ -82,15 +84,28 @@ try{
   }));
   assert.ok(homeResponse&&homeResponse.status()===200,"Preview home route must return HTTP 200");
   assert.match(homeResponse.headers()["content-type"]||"",/text\/html/i,"Preview home route must return HTML");
-  await page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:15000}).catch(async error=>{
+  console.log("HOME_DOMCONTENTLOADED",JSON.stringify({url:page.url(),runtimeErrors:runtimeErrors.slice(-8)}));
+  const firstToolWait=await Promise.race([
+   page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:12000}).then(()=>({ok:true})).catch(error=>({ok:false,error:String(error?.message||error).slice(0,300)})),
+   sleep(15000).then(()=>({ok:false,error:"Node watchdog: first tool card did not attach within 15 seconds"}))
+  ]);
+  if(!firstToolWait.ok){
    console.error("HOME_DOM_DIAGNOSTICS",JSON.stringify({
-    url:page.url(),title:await page.title().catch(()=> ""),
-    bodyStart:(await page.locator("body").innerText().catch(()=> "")).slice(0,700),
-    runtimeErrors:runtimeErrors.slice(-20)
+    url:page.url(),htmlToolClassCount:(String(homeBody||"").match(/class=["'][^"']*\\btool\\b/g)||[]).length,
+    hasToolGrid:String(homeBody||"").includes('id="toolGrid"'),
+    runtimeErrors:runtimeErrors.slice(-30)
    }));
-   throw error;
-  });
-  await page.waitForFunction(()=>[...document.querySelectorAll("#toolGrid .tool")].filter(card=>card.dataset.toolRoute).length>=40,null,{timeout:30000});
+   throw new Error("Tool catalogue did not initialize: "+firstToolWait.error);
+  }
+  const cardCountWait=await Promise.race([
+   page.waitForFunction(()=>[...document.querySelectorAll("#toolGrid .tool")].filter(card=>card.dataset.toolRoute).length>=40,null,{timeout:30000}).then(()=>({ok:true})).catch(error=>({ok:false,error:String(error?.message||error).slice(0,300)})),
+   sleep(35000).then(()=>({ok:false,error:"Node watchdog: tool route registration exceeded 35 seconds"}))
+  ]);
+  if(!cardCountWait.ok){
+   console.error("TOOL_GRID_DIAGNOSTICS",JSON.stringify({url:page.url(),runtimeErrors:runtimeErrors.slice(-30)}));
+   throw new Error("Tool route registry did not initialize: "+cardCountWait.error);
+  }
+  console.log("HOME_TOOL_CATALOG_READY",await page.locator("#toolGrid .tool").count());
   const cards=await page.locator("#toolGrid .tool").evaluateAll(nodes=>nodes.map(card=>({
    slug:card.dataset.toolRoute||"",
    title:card.querySelector("b")?.textContent?.trim()||"",
@@ -216,7 +231,7 @@ try{
   }
   // Open the two flagship editors as real cold-start direct URLs as well.
   for(const slug of ["aryanzz-motion-studio","photo-studio"]){
-   const direct=await page.goto(base+"/tools/"+slug,{waitUntil:"commit",timeout:30000});
+   const direct=await page.goto(base+"/tools/"+slug,{waitUntil:"domcontentloaded",timeout:30000});
    assert.ok(direct&&direct.status()===200,viewport.name+" "+slug+" cold-start direct URL must return HTTP 200");
    await page.waitForFunction(expected=>document.body.dataset.aryToolSlug===expected&&document.querySelector("#toolsArea>.panel.active"),slug,{timeout:15000});
    if(slug==="aryanzz-motion-studio"){
