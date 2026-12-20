@@ -74,7 +74,7 @@ assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
   worker.includes("detectSocialMediaSignature(prefix,mode)")&&
   worker.includes("x-aryanzz-media-validation")&&
   worker.includes('url.pathname==="/api/scrapr/resolve"')&&
-  worker.includes("verified:false,providerVerified:false"),
+  worker.includes("verifyPublicProviderFormats")&&worker.includes("providerVerified:true")&&worker.includes("verifiedFormatCount"),
   "Scrapr may supply candidates only; the Worker still validates actual MP4/MP3 bytes through the same-origin media proxy");
 assert.ok(downloader.includes("const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality}")&&downloader.includes("body:JSON.stringify(payload)"),
   "The selected MP3 bitrate must be included in the same-origin Railway job-creation POST body");
