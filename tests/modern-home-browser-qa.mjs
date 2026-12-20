@@ -8,6 +8,7 @@ if(!process.env.ARYANZZ_HOME_PLAYWRIGHT)throw new Error("ARYANZZ_HOME_PLAYWRIGHT
 const {chromium}=await import(process.env.ARYANZZ_HOME_PLAYWRIGHT);
 const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
 const page=await browser.newPage({viewport:{width:1440,height:960},deviceScaleFactor:1});
+await page.emulateMedia({reducedMotion:"no-preference"});
 const pageErrors=[];
 page.on("pageerror",error=>pageErrors.push(error.message));
 try{
@@ -47,9 +48,9 @@ try{
   assert.equal(desktop.platformColumns,6,"Desktop platform cards must use the new six-column grid.");
   assert.equal(desktop.stylesheetLoaded,true);
   assert.equal(desktop.motionStylesheetLoaded,true,"Premium motion stylesheet must load on the preview.");
-  assert.ok(desktop.heroAnimation.includes("ary-home-enter"),"Hero must use its entrance animation.");
-  assert.ok(desktop.markAnimation.includes("ary-home-float"),"Brand mark must use its subtle float animation.");
-  assert.ok(desktop.downloadAnimation.includes("ary-home-enter"),"Downloader card must use its entrance animation.");
+  assert.ok(desktop.heroAnimation.includes("ary-home-enter"),"Hero must use its entrance animation; actual: "+desktop.heroAnimation);
+  assert.ok(desktop.markAnimation.includes("ary-home-float"),"Brand mark must use its subtle float animation; actual: "+desktop.markAnimation);
+  assert.ok(desktop.downloadAnimation.includes("ary-home-enter"),"Downloader card must use its entrance animation; actual: "+desktop.downloadAnimation);
   assert.ok(desktop.scrollWidth<=desktop.viewportWidth+1,"Desktop layout must not overflow horizontally.");
   assert.ok(desktop.hero.right<=desktop.viewportWidth+1&&desktop.card.right<=desktop.viewportWidth+1);
 
