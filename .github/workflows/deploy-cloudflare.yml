@@ -486,6 +486,14 @@ jobs:
           for(const line of output.split(/\r?\n/))if(line.trim())console.log("TIKTOK_PREVIEW",line.slice(0,1400));
           console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
           if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
+          const search=spawnSync(process.execPath,["tests/live-title-search-smoke.mjs"],{
+            encoding:"utf8",timeout:240000,
+            env:{...process.env,WORKER_URL:url.origin}
+          });
+          const searchOutput=String(search.stdout||"")+"\n"+String(search.stderr||"");
+          for(const line of searchOutput.split(/\r?\n/))if(line.trim())console.log("TITLE_SEARCH_PREVIEW",line.slice(0,1400));
+          console.log("TITLE_SEARCH_PREVIEW_EXIT",String(search.status));
+          if(search.error)console.log("TITLE_SEARCH_PREVIEW_ERROR",String(search.error.message||search.error).slice(0,200));
           NODE
 
   deploy:
