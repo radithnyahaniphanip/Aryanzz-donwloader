@@ -32,7 +32,8 @@ export function scraprBridgeOrigin(env) {
 }
 
 export function scraprBridgeConfigured(env) {
-  return Boolean(scraprBridgeOrigin(env));
+  // The legacy Railway-hosted bridge is opt-in only. V2 must not depend on it.
+  return String(env?.SCRAPR_BRIDGE_ENABLED||"").trim().toLowerCase()==="true" && Boolean(scraprBridgeOrigin(env));
 }
 
 export async function scraprBridgeRequest(env, path, options = {}) {
