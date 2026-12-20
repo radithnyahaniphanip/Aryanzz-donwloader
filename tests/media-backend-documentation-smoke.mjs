@@ -20,7 +20,7 @@ assert.match(render,/key:\s*PLATFORM_API_TOKEN[\s\S]*?sync:\s*false/,"Backend to
 assert.match(docker,/ffmpeg/);
 assert.match(docker,/yt-dlp/);
 assert.equal(pkg.scripts.start,"node server/index.js");
-assert.ok(server.includes('app.get("/api/health"')&&server.includes('app.post("/api/info"')&&server.includes('app.get("/api/download"')),
+assert.ok(server.includes('app.get("/api/health"')&&server.includes('app.post("/api/info"')&&server.includes('app.get("/api/download"'),
   "The extraction backend must expose health, metadata preflight and file streaming routes.");
 assert.ok(server.includes("PLATFORM_API_TOKEN")&&server.includes("requirePlatformToken"),
   "All extraction endpoints must be protected by the private backend token.");
