@@ -154,6 +154,7 @@ function init(){
  }
  function wrapText(text,maxWidth,fontSize){const words=String(text||"").split(/\s+/),lines=[];let line="";for(const word of words){const next=line?line+" "+word:word;if(ctx.measureText(next).width>maxWidth&&line){lines.push(line);line=word}else line=next}if(line)lines.push(line);return lines.slice(0,5)}
  function drawText(clip,time){
+  if(!String(clip.text||"").trim())return;
   const local=time-clip.start,progress=Math.max(0,Math.min(1,local/.55));let alpha=fadeAlpha(clip,time),offset=0,scale=1;
   if(clip.textAnimation==="fade")alpha*=progress;else if(clip.textAnimation==="rise"){alpha*=progress;offset=(1-progress)*canvas.height*.035}else if(clip.textAnimation==="pop"){alpha*=progress;scale=.78+.22*progress}
   const size=Math.max(16,Math.min(180,Number(clip.textSize)||64)),margin=canvas.width*.08,maxWidth=canvas.width-margin*2;
