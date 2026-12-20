@@ -2641,8 +2641,8 @@ function socialNetworkPlan(selected=0){
           }catch{}
           if(runId!==analysisRunId)return;
         }
-        // All provider fallbacks, including the private Scrapr bridge, run inside
-        // the same-origin Worker. The browser never calls a provider-specific route.
+        // All provider fallbacks run inside the same-origin Worker.
+        // The browser never calls a provider-specific route.
         const player=new URL("https://www.tiktok.com/player/v1/"+tikTokVideoId);
         info={...info,formats,embedId:tikTokVideoId,embedUrl:player.href,downloadProbeChecked:true};
       }
