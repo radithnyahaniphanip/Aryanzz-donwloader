@@ -14,7 +14,7 @@ try{
   const response=await page.goto(base+"/",{waitUntil:"domcontentloaded",timeout:60000});
   assert.equal(response?.status(),200,"Cloudflare preview homepage must return HTTP 200.");
   await page.locator("#home").waitFor({state:"visible",timeout:30000});
-  await page.waitForFunction(()=>document.querySelector('link[href*="modern-home.css?v=1.1"]')?.sheet!==null,null,{timeout:20000});
+  await page.waitForFunction(()=>document.querySelector('link[href*="modern-home.css?v=1.2"]')?.sheet!==null,null,{timeout:20000});
   await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),null,{timeout:20000});
 
   const desktop=await page.evaluate(()=>{
@@ -30,7 +30,7 @@ try{
       modeColumns:style(document.querySelector(".v674-mode-switch")).gridTemplateColumns.split(" ").length,
       tabCount:tabs.length,allTabsVisible:tabs.every(x=>x.getBoundingClientRect().width>0),
       platformColumns:style(picker).gridTemplateColumns.split(" ").length,
-      stylesheetLoaded:[...document.styleSheets].some(x=>x.href?.includes("modern-home.css?v=1.1")),
+      stylesheetLoaded:[...document.styleSheets].some(x=>x.href?.includes("modern-home.css?v=1.2")),
       scrollWidth:document.documentElement.scrollWidth,
       viewportWidth:innerWidth
     };
