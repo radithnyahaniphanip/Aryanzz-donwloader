@@ -48,7 +48,7 @@ assert.ok(search.includes('link.searchParams.get("source")')&&
 assert.ok(search.includes('inspectSearchResultInDownloader(item,source,"video")')&&
   search.includes("MP4 langsung belum tersedia"),
   "A missing progressive MP4 must fall back to the full link checker, which can inspect adaptive streams");
-assert.ok(search.includes('inspectSearchResultInDownloader(item,item.platform,"video")')&&
+assert.ok(search.includes('pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,searchType?.value==="audio"?"audio":"video"))')&&
   search.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
   "Video and audio title-search results must use the same tested link handoff");
 
