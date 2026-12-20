@@ -1193,7 +1193,7 @@
     if(!allowed.has(ext)||!bytes?.byteLength)throw new Error("Sumber media tidak valid untuk konversi MP3.");
     const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
     const maxInput=lowMemory?24*1024*1024:80*1024*1024;
-    if(bytes.byteLength>maxInput)throw new Error("Audio terlalu besar untuk konversi MP3 di HP ini. Pilih format audio asli.");
+    if(bytes.byteLength>maxInput)throw new Error("Media sumber terlalu besar untuk konversi MP3 di HP ini. Pilih file audio asli jika tersedia.");
     const rate=Number(bitrate);
     if(![128,192,256,320].includes(rate))throw new Error("Bitrate MP3 yang dipilih tidak tersedia.");
     const signal=activeDownloadController?.signal;
@@ -1212,7 +1212,7 @@
       signal?.throwIfAborted();
       const track=bar?.parentElement;
       track?.classList.add("is-indeterminate");track?.removeAttribute("aria-valuenow");
-      progressText.textContent="Mengubah stream audio menjadi MP3…";
+      progressText.textContent="Mengekstrak trek audio menjadi MP3…";
       progressMeta.textContent="Sumber asli sudah diunduh. FFmpeg mengekstrak trek audio di perangkat tanpa layanan konversi eksternal.";
       await engine.writeFile(input,bytes);
       signal?.throwIfAborted();
@@ -1921,8 +1921,8 @@ function socialNetworkPlan(selected=0){
         updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh sumber audio/video",received:total,total:size,startedAt,base:0,span:65,target:"MP3"});
       }
     }catch(error){try{await reader.cancel();}catch{}throw error;}
-    if(size&&total!==size)throw new Error("Audio dari sumber terpotong.");
-    if(!total)throw new Error("Stream audio kosong.");
+    if(size&&total!==size)throw new Error("Media sumber terpotong.");
+    if(!total)throw new Error("Stream media kosong.");
     const input=new Uint8Array(total);let offset=0;
     for(const chunk of chunks){input.set(chunk,offset);offset+=chunk.byteLength;}
     return input;
