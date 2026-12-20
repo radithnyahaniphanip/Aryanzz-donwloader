@@ -81,12 +81,14 @@ ARYANZZ_D1_SCHEMA_BOOTSTRAP = "enabled"
 [ai]
 binding = "AI"
 
-# Branch previews intentionally do not inherit production D1, Durable Object,
-# AI bindings, secrets, or paid-provider settings. Public browse/search routes
-# can be smoke-tested without exposing or mutating production resources.
+# The branch-specific Workers Build trigger deploys previews with
+# --ignore-base-config. Only the settings below are present: no dashboard-
+# imported production D1, Durable Object, AI bindings, or production secrets.
+# UI-only preview tests must not write to production account or payment data.
 [previews]
 
 [previews.vars]
+ARYANZZ_D1_SCHEMA_BOOTSTRAP = "disabled"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
