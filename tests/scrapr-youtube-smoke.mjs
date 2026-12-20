@@ -5,7 +5,7 @@ import worker from "../src/index.js";
 
 const videoId="dQw4w9WgXcQ";
 const jobId="11111111-2222-3333-4444-555555555555";
-const env={SCRAPR_BRIDGE_URL:"https://scrapr-node-production.up.railway.app",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
+const env={SCRAPR_BRIDGE_URL:"https://scrapr.example",SCRAPR_BRIDGE_ALLOW_PUBLIC:"true",SCRAPR_BRIDGE_TOKEN:"unit-test-token-12345678901234567890"};
 
 assert.equal(youtubeVideoId("https://www.youtube.com/watch?v="+videoId),videoId);
 assert.equal(youtubeVideoId("https://youtu.be/"+videoId),videoId);
@@ -58,7 +58,7 @@ globalThis.fetch=async(input,init={})=>{
   if(url.pathname==="/youtube/audio/jobs/"+jobId+"/file"){
     return new Response(new Uint8Array([73,68,51,4,0,0,0,0]),{status:200,headers:{"content-type":"audio/mpeg","content-length":"8","accept-ranges":"bytes","content-disposition":"attachment; filename*=UTF-8''demo.mp3"}});
   }
-  throw new Error("Unexpected Railway route: "+url.pathname);
+  throw new Error("Unexpected external bridge route: "+url.pathname);
 };
 
 try {
@@ -131,4 +131,4 @@ try {
   globalThis.fetch=originalFetch;
 }
 
-console.log("Railway YouTube yt-dlp metadata, authenticated jobs, progress and ranged MP4/MP3 proxy PASS");
+console.log("External YouTube yt-dlp metadata, authenticated jobs, progress and ranged MP4/MP3 proxy PASS");
