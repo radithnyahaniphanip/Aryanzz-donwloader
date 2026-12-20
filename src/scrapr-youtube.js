@@ -39,9 +39,9 @@ function allowedBridgePath(pathname,method) {
 }
 async function bridgeFetch(env,path,options={}) {
   const origin = scraprBridgeOrigin(env);
-  if (!origin) return {response:null,status:503,error:"URL Railway Scrapr Bridge belum dikonfigurasi."};
+  if (!origin) return {response:null,status:503,error:"URL Scrapr Bridge belum dikonfigurasi."};
   const token = String(env?.SCRAPR_BRIDGE_TOKEN||"").trim();
-  if (token.length < 24) return {response:null,status:503,error:"Autentikasi Railway Scrapr Bridge belum dikonfigurasi."};
+  if (token.length < 24) return {response:null,status:503,error:"Autentikasi Scrapr Bridge belum dikonfigurasi."};
   const method = String(options.method||"GET").toUpperCase();
   let target;
   try { target = new URL(path,origin); } catch { return {response:null,status:400,error:"Rute backend tidak valid."}; }
@@ -59,7 +59,7 @@ async function bridgeFetch(env,path,options={}) {
     const response = await fetch(target.href,init);
     return {response,status:response.status,error:""};
   } catch (error) {
-    return {response:null,status:502,error:error?.name === "TimeoutError" ? "Backend yt-dlp melewati batas waktu respons." : "Backend yt-dlp Railway tidak dapat dijangkau."};
+    return {response:null,status:502,error:error?.name === "TimeoutError" ? "Backend yt-dlp melewati batas waktu respons." : "Backend yt-dlp eksternal tidak dapat dijangkau."};
   }
 }
 async function responseJson(result) {
@@ -91,8 +91,8 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     ok:true,videoId,title:String(mp4Data.title||"Video YouTube").slice(0,300),
     thumbnail:typeof mp4Data.thumbnail==="string"?mp4Data.thumbnail:null,
     duration:Number(mp4Data.duration)||null,type:"video",mediaMode:"video",
-    providerName:"Self-hosted yt-dlp",provider:"Railway yt-dlp + FFmpeg",
-    providerReady:true,backend:"railway-ytdlp-scrapr-bridge",
+    providerName:"Self-hosted yt-dlp",provider:"External yt-dlp + FFmpeg",
+    providerReady:true,backend:"external-ytdlp-scrapr-bridge",
     formats,serverMp4Heights:heights,serverMp3Available:audioAvailable,
     audioAvailable,serverMp4Error:mp4Error,
     serverMp4Code:String(mp4Data.code||"").slice(0,80),
@@ -100,7 +100,7 @@ export async function scraprYoutubeInfo(rawUrl,env) {
     serverMp4MaximumHeight:Number(mp4Data.maximumHeight)||Math.max(0,...heights),
     serverMp4MaxFileMB:380,serverMp3MaxFileMB:65,
     serverMaxDurationMinutes:30,
-    message:"YouTube diproses melalui yt-dlp + FFmpeg di Railway. Kualitas hanya ditampilkan jika server benar-benar mendeteksinya; file diperiksa sebelum dikirim."
+    message:"YouTube diproses melalui yt-dlp + FFmpeg di bridge eksternal yang dikonfigurasi. Kualitas hanya ditampilkan jika server benar-benar mendeteksinya; file diperiksa sebelum dikirim."
   };
 }
 
