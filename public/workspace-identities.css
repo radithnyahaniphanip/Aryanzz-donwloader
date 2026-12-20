@@ -286,3 +286,9 @@
  background-size:22px 22px;
  background-position:0 0,0 11px,11px -11px,-11px 0;
 }
+
+
+/* Keep the mobile browser chrome distinct even for neighboring tool families. */
+#toolsArea[data-ary-tool-theme="exif"]{--ary-identity-surface:#101f28}
+#toolsArea[data-ary-tool-theme="chatmock"]{--ary-identity-surface:#16201b}
+#toolsArea[data-ary-tool-theme="theme"]{--ary-identity-surface:#1b1529}
