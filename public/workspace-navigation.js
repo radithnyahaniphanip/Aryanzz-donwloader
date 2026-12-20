@@ -4,6 +4,8 @@ const toolsArea=document.getElementById("toolsArea");
 const nav=document.querySelector(".nav");
 if(!home||!toolsArea||!nav)return;
 nav.dataset.workspace="navigation";
+const toolEmbedMode=new URLSearchParams(location.search).get("embed")==="1";
+if(toolEmbedMode)document.body.dataset.toolEmbed="1";
 function resetPanelScroll(){
  const root=document.documentElement,body=document.body;
  const wrap=document.querySelector(".app-shell.wrap")||document.querySelector(".wrap");
@@ -50,8 +52,9 @@ function setRouteMetadata(path,title,summary=""){
  if(ogUrl)ogUrl.content=location.origin+path;
 }
 function writePath(path,mode="replace"){
- if(location.pathname===path&&location.search==="")return;
- history[mode+"State"]({aryanzzRoute:path},"",path);
+ const suffix=toolEmbedMode?"?embed=1":"";
+ if(location.pathname===path&&location.search===suffix)return;
+ history[mode+"State"]({aryanzzRoute:path},"",path+suffix);
 }
 function syncPanelLocation(panelId){
  if(!panelId||panelId==="home"){
