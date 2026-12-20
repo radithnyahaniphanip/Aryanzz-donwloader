@@ -164,7 +164,7 @@ export async function handleSelfHostedYoutubeRoute(request,env,pathname=new URL(
       if (!AUDIO_BITRATES.has(bitrate)) return json({ok:false,error:"Bitrate MP3 tidak valid."},400);
       payload = {videoId,bitrate};
     }
-    return forwardJson(await mediaEngineFetch(env,base,{method:"POST",body:payload,timeoutMs:30000}));
+    return forwardJson(await mediaEngineFetch(env,base,{method:"POST",body:payload,timeoutMs:30000,clientIp:request.headers.get("cf-connecting-ip")||""}));
   }
   if (request.method !== "GET") return json({ok:false,error:"Metode pemeriksaan job harus GET."},405,{"allow":"GET"});
   if (!JOB_ID.test(id)) return json({ok:false,error:"ID pekerjaan tidak valid."},400);
