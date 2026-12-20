@@ -1,5 +1,5 @@
-/* ARYANZZ APK Builder proxy: only an isolated trusted Render origin,
- * and a secret stored on the Worker, may compile Android projects.
+/* ARYANZZ APK Builder proxy: only the exact configured self-hosted HTTPS origin
+ * and a secret stored on the Worker may compile Android projects.
  * Never send secrets to the browser or allow arbitrary target hosts. */
 function result(data,status=200){
   return new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"}});
@@ -8,9 +8,10 @@ function target(env){
   const raw=String(env.ARYANZZ_APK_BUILD_URL||"").trim();
   try{
     const url=new URL(raw);
-    if(url.protocol!=="https:" || !url.hostname.endsWith(".onrender.com") ||
-      url.username||url.password||url.port||url.pathname!=="/"||url.search||url.hash) return null;
-    return url.origin;
+    const basePath=url.pathname.replace(/\/+$/,"");
+    if(url.protocol!=="https:"||!url.hostname||url.username||url.password||
+      url.port||url.search||url.hash||(basePath!==""&&basePath!=="/apk"))return null;
+    return {origin:url.origin,basePath};
   }catch{return null}
 }
 function route(request){
@@ -79,7 +80,7 @@ export async function handleApkBuilderRequest(request,env){
   };
   if(request.method==="POST")headers["content-type"]="application/json";
   try{
-    const resp=await fetch(upstream+path,{
+    const resp=await fetch(upstream.origin+upstream.basePath+path,{
       method:request.method,body,headers,redirect:"manual",signal:AbortSignal.timeout(path.startsWith("/download/")?120000:18000)
     });
     // Job ownership is represented by a cryptographically random UUID, never a user path.
