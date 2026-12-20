@@ -63,7 +63,7 @@ globalThis.fetch=async(input,init={})=>{
   }
   if(url.hostname==="www.bing.com"&&url.pathname==="/search"&&url.searchParams.get("format")==="rss"){
     const query=String(url.searchParams.get("q")||"");
-    if(/site:facebook\\.com/i.test(query)){
+    if(/site:facebook\.com/i.test(query)){
       const target="https://www.facebook.com/reel/123456789012345/";
       const encoded=Buffer.from(target).toString("base64url");
       return new Response('<rss><channel><item><title>Video lucu Indonesia Facebook Reel</title><link>https://www.bing.com/ck/a?u=a1'+encoded+'</link><description>Video lucu Indonesia dari Facebook Reel publik</description></item></channel></rss>',{status:200,headers:{"content-type":"application/rss+xml"}});
