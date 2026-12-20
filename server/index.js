@@ -36,7 +36,7 @@ app.use("/api", rateLimit({
   skip: req => req.originalUrl.split("?")[0] === "/api/health"
 }));
 
-const ALLOWED = ["youtube.com","youtu.be","youtube-nocookie.com","tiktok.com","instagram.com","threads.net","facebook.com","fb.watch","pinterest.com","pin.it","x.com","twitter.com","reddit.com","redd.it","vimeo.com","dailymotion.com","dai.ly","soundcloud.com","twitch.tv","streamable.com","tumblr.com","bilibili.com","b23.tv","vk.com","ok.ru","rutube.ru","likee.video","snapchat.com","imgur.com","bandcamp.com","mixcloud.com","ted.com","archive.org","loom.com","rumble.com","odysee.com","weibo.com","xiaohongshu.com"];
+const ALLOWED = ["youtube.com","youtu.be","youtube-nocookie.com","tiktok.com","vm.tiktok.com","vt.tiktok.com","instagram.com","instagr.am","threads.net","threads.com","facebook.com","fb.watch","pinterest.com","pin.it","x.com","twitter.com","reddit.com","redd.it","v.redd.it","vimeo.com","dailymotion.com","dai.ly","soundcloud.com","twitch.tv","streamable.com","tumblr.com","bilibili.com","b23.tv","vk.com","ok.ru","rutube.ru","likee.video","snapchat.com","imgur.com","bandcamp.com","mixcloud.com","ted.com","archive.org","loom.com","rumble.com","odysee.com","weibo.com","xiaohongshu.com","xhslink.com","drive.google.com","docs.google.com","mediafire.com","douyin.com","v.douyin.com","icocofun.com","kuaishou.com","v.kuaishou.com"];
 function validateUrl(raw) {
   let u;
   try { u = new URL(raw); } catch { throw new Error("URL tidak valid."); }
