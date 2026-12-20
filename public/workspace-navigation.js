@@ -163,7 +163,7 @@ function restoreRoute(){
   if(record){activateToolRecord(record,"replace");return;}
   writePath("/tools","replace");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;
  }
- showPanel("home",{skipUrl:true});
+ showPanel("home");
  if(new URLSearchParams(location.search).get("open")==="shiro")showPanel("aiStudio");
 }
 window.aryanzzShowPanel=showPanel;
