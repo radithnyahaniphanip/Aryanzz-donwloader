@@ -48,6 +48,7 @@ try{
   const page=await context.newPage();
   page.setDefaultTimeout(20000);
   page.on("pageerror",error=>runtimeErrors.push({viewport:viewport.name,url:page.url(),message:String(error?.message||error).slice(0,240)}));
+  page.on("requestfailed",request=>runtimeErrors.push({viewport:viewport.name,url:request.url(),message:"requestfailed: "+String(request.failure()?.errorText||"unknown").slice(0,180)}));
   // This is a visual-only test: never invoke account, membership, payment,
   // provider, or download APIs while checking page layout and route handling.
   await page.route("**/api/**",route=>route.fulfill({
@@ -56,8 +57,26 @@ try{
    body:JSON.stringify({ok:true,results:[],items:[],data:[]})
   }));
 
-  await page.goto(base+"/",{waitUntil:"commit",timeout:45000});
-  await page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:30000});
+  const homeResponse=await page.goto(base+"/",{waitUntil:"commit",timeout:45000});
+  const homeBody=await homeResponse?.text().catch(()=> "");
+  console.log("HOME_RESPONSE",JSON.stringify({
+   status:homeResponse?.status()??null,
+   url:homeResponse?.url()||page.url(),
+   contentType:homeResponse?.headers()["content-type"]||"",
+   title:await page.title().catch(()=> ""),
+   bodyStart:String(homeBody||"").slice(0,360),
+   hasToolGrid:String(homeBody||"").includes('id="toolGrid"')
+  }));
+  assert.ok(homeResponse&&homeResponse.status()===200,"Preview home route must return HTTP 200");
+  assert.match(homeResponse.headers()["content-type"]||"",/text\/html/i,"Preview home route must return HTML");
+  await page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:15000}).catch(async error=>{
+   console.error("HOME_DOM_DIAGNOSTICS",JSON.stringify({
+    url:page.url(),title:await page.title().catch(()=> ""),
+    bodyStart:(await page.locator("body").innerText().catch(()=> "")).slice(0,700),
+    runtimeErrors:runtimeErrors.slice(-20)
+   }));
+   throw error;
+  });
   await page.waitForFunction(()=>[...document.querySelectorAll("#toolGrid .tool")].filter(card=>card.dataset.toolRoute).length>=40,null,{timeout:30000});
   const cards=await page.locator("#toolGrid .tool").evaluateAll(nodes=>nodes.map(card=>({
    slug:card.dataset.toolRoute||"",
