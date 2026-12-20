@@ -58,7 +58,7 @@ const server=createServer((req,res)=>{
  }
  if(u.pathname==="/api/social-file"){
   const video=scenario.kind==="video",source=video?mp4:wav,mime=video?"video/mp4":"audio/wav",extension=video?"mp4":"wav";
-  if(u.searchParams.get("probe")==="1")return sendJson(res,{ok:true,valid:true,mimeType:mime,extension,bytes:source.length});
+  if(u.searchParams.get("probe")==="1")return sendJson(res,{ok:true,valid:true,mimeType:mime,extension,bytes:source.length,signature:"valid"});
   const task=scenario,bytes=task.corrupt?bad:source,half=Math.floor(bytes.length/2);
   task.receives++;
   res.writeHead(200,{"content-type":mime,"content-length":bytes.length,"connection":"close"});
