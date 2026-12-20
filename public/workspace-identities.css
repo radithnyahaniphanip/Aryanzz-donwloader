@@ -12,7 +12,7 @@
 #toolsArea[data-view="tool"]>.panel.active :is(h1,h2,h3){text-wrap:balance}
 #toolsArea[data-view="tool"]>.panel.active :is(button,input,select,textarea):focus-visible{outline-color:var(--ary-identity-accent)!important;box-shadow:0 0 0 3px var(--ary-identity-glow)!important}
 #toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]){transition:transform .22s cubic-bezier(.2,.8,.2,1),border-color .22s,box-shadow .22s,filter .22s}
-#toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):hover{border-color:var(--ary-identity-accent)!important;filter:brightness(1.07)}
+@media(hover:hover) and (pointer:fine){#toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):hover{border-color:var(--ary-identity-accent)!important;filter:brightness(1.07)}}
 #toolsArea[data-view="tool"]>.panel.active .ary-identity-enter{animation:none}
 #toolsArea[data-view="tool"]>.panel.active.ary-identity-enter{animation:aryIdentityFade .52s cubic-bezier(.2,.8,.2,1) both}
 @keyframes aryIdentityFade{from{opacity:.55;transform:translateY(13px) scale(.992);filter:blur(5px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
@@ -181,7 +181,9 @@
   background-size:180% 180%,100% 100%;
   animation:aryIdentityPanelGlow 18s ease-in-out infinite;
  }
- #toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):hover{transform:translateY(-2px) scale(1.008);box-shadow:0 10px 24px var(--ary-identity-glow)}
+ @media(hover:hover) and (pointer:fine){
+  #toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):hover{transform:translateY(-2px) scale(1.008);box-shadow:0 10px 24px var(--ary-identity-glow)}
+ }
  #toolsArea[data-view="tool"]>.panel.active :is(button:not(:disabled),a[href]):active{transform:translateY(0) scale(.985)}
 }
 @media(prefers-reduced-motion:no-preference){
