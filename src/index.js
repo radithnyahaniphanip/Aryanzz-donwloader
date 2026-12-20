@@ -1377,11 +1377,12 @@ async function proxyPlatform(request,env,path){
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
   if(!platformBackendConfigured(env)){
-    if(path==="/api/info"&&isYouTubeUrl(body.url)&&scraprBridgeConfigured(env)){
-      const serverInfo=await scraprYoutubeInfo(body.url,env);
-      if(serverInfo?.providerReady)return json(serverInfo);
+    if(path==="/api/info"&&isYouTubeUrl(body.url)){
+      const hybridUrl=new URL("/api/youtube/hybrid/info",request.url);
+      hybridUrl.searchParams.set("url",body.url);
+      return hybridYoutubeInfo(new Request(hybridUrl.href,{headers:request.headers}));
     }
-    if(path==="/api/download")return json({error:"Backend ekstraksi belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
+    if(path==="/api/download")return json({error:"Backend ekstraksi mandiri belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan provider publik yang berhasil atau backend yt-dlp aktif."},503);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
