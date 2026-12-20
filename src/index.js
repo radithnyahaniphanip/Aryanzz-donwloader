@@ -1429,9 +1429,9 @@ async function proxyPlatformDownload(request,env){
   if(mode==="audio")params.set("bitrate",bitrate);
   if(title)params.set("title",title);
   try{
-    const backendHeaders=new Headers({authorization});
+    const backendHeaders={authorization};
     const range=request.headers.get("range");
-    if(range)backendHeaders.set("range",range);
+    if(range)backendHeaders.range=range;
     const response=await fetch(origin+"/api/download?"+params.toString(),{
       method:"GET",headers:backendHeaders,
       signal:AbortSignal.timeout(300000),cache:"no-store"
