@@ -23,7 +23,10 @@ const files={
 
 for(const [name,source] of Object.entries(files)){
   assert.equal(source.toLowerCase().includes(oldProvider),false,name+" must not contain the retired provider");
-  assert.equal(source.toLowerCase().includes(oldHost),false,name+" must not contain the retired hosting vendor");
+  const denyRule=String.raw`    if(/(?:^|\.)${oldHost}\.(?:app|internal)$/.test(host))return "";`;
+  if(name==="youtubeProxy")assert.ok(source.includes(denyRule),"The old hosting vendor may only appear in the explicit origin deny rule");
+  const activeSource=name==="youtubeProxy"?source.replace(denyRule,""):source;
+  assert.equal(activeSource.toLowerCase().includes(oldHost),false,name+" must not reference the retired hosting vendor outside its deny rule");
 }
 for(const name of ["worker","downloader","audio","providers"]){
   assert.equal(files[name].includes(legacyPath),false,name+" must not call the retired API namespace");
@@ -51,7 +54,9 @@ assert.match(files.downloader,/\/api\/youtube\/server\/audio\/jobs/);
 assert.match(files.render,/aryanzz-downloader-engine/);
 assert.match(files.render,/aryanzz-apk-builder/);
 assert.doesNotMatch(files.render,/plan:\s*free/);
-assert.match(files.apkProxy,/\.onrender\.com/);
+assert.match(files.apkProxy,/ARYANZZ_APK_BUILD_URL/);
+assert.match(files.apkProxy,/return \{origin:url\.origin,basePath\}/);
+assert.match(files.apkProxy,/redirect:"manual"/);
 assert.doesNotMatch(files.apkServer,/internal\/github-actions\/secret/);
 assert.doesNotMatch(files.workflow,/github-actions\/secret/);
 
