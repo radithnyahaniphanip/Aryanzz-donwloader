@@ -1,8 +1,9 @@
 services:
   - type: web
-    name: aryanzz-downloader
+    name: aryanzz-downloader-engine
     runtime: docker
-    plan: free
+    region: singapore
+    plan: 1c-2g
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
@@ -10,3 +11,18 @@ services:
         sync: false
       - key: ALLOWED_ORIGINS
         value: https://aryanzz-donwloader.aryanz.workers.dev
+      - key: YTDLP_JS_RUNTIME
+        value: node
+
+  - type: web
+    name: aryanzz-apk-builder
+    runtime: docker
+    dockerfilePath: ./integrations/apk-builder/Dockerfile
+    dockerContext: .
+    region: singapore
+    plan: 1c-2g
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ARYANZZ_APK_BUILD_TOKEN
+        sync: false
