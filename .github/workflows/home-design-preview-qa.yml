@@ -1,0 +1,80 @@
+name: ARYANZZ premium home — desktop and mobile browser QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "public/index.html"
+      - "public/modern-home.css"
+      - "public/v674.js"
+      - "tests/modern-home-*.mjs"
+      - ".github/workflows/home-design-preview-qa.yml"
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: aryanzz-home-preview-qa-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    if: github.head_ref == 'fix/chrome-media-340e6ba1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Find the Cloudflare preview for this exact commit
+        id: preview
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const shortSha = context.payload.pull_request.head.sha.slice(0, 7);
+            const deadline = Date.now() + 10 * 60 * 1000;
+            const pattern = /<td><a href="(https:\/\/[a-z0-9-]+-aryanzz-donwloader\.aryanz\.workers\.dev)">Preview<\/a><\/td>/i;
+            while (Date.now() < deadline) {
+              const {data} = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                per_page: 100
+              });
+              const comment = [...data].reverse().find(item =>
+                item.user?.login === "cloudflare-workers-and-pages[bot]" &&
+                item.body?.includes("Cloudflare builds and deploys previews") &&
+                item.body?.includes(`<td>${shortSha}</td>`) &&
+                pattern.test(item.body)
+              );
+              if (comment) {
+                const url = comment.body.match(pattern)?.[1];
+                if (url) {
+                  core.setOutput("url", url);
+                  core.info(`Preview found for ${shortSha}: ${url}`);
+                  return;
+                }
+              }
+              core.info(`Waiting for Cloudflare preview for ${shortSha}...`);
+              await new Promise(resolve => setTimeout(resolve, 15000));
+            }
+            throw new Error(`Cloudflare preview for ${shortSha} was not reported within 10 minutes.`);
+
+      - name: Install Chromium browser harness
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/aryanzz-home-playwright"
+          npm install --prefix "$dir" --no-save playwright@1.62.1
+          "$dir/node_modules/.bin/playwright" install --with-deps chromium
+          echo "ARYANZZ_HOME_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+
+      - name: Verify desktop, mobile, tabs and platform picker on deployed preview
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
+        run: node tests/modern-home-browser-qa.mjs
