@@ -15,6 +15,7 @@ try{
   assert.equal(response?.status(),200,"Cloudflare preview homepage must return HTTP 200.");
   await page.locator("#home").waitFor({state:"visible",timeout:30000});
   await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home.css"));return !!link&&!!link.sheet;},null,{timeout:20000});
+  await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home-motion.css"));return !!link&&!!link.sheet;},null,{timeout:20000});
   await page.waitForFunction(()=>document.querySelector("#platformPicker .v736-platform"),null,{timeout:20000});
 
   const desktop=await page.evaluate(()=>{
@@ -31,6 +32,10 @@ try{
       tabCount:tabs.length,allTabsVisible:tabs.every(x=>x.getBoundingClientRect().width>0),
       platformColumns:style(picker).gridTemplateColumns.split(" ").length,
       stylesheetLoaded:(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home.css"));return !!link&&!!link.sheet;})(),
+      motionStylesheetLoaded:(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.includes("/modern-home-motion.css"));return !!link&&!!link.sheet;})(),
+      heroAnimation:style(hero).animationName,
+      markAnimation:style(document.querySelector("#home .v89-welcome-mark")).animationName,
+      downloadAnimation:style(card).animationName,
       scrollWidth:document.documentElement.scrollWidth,
       viewportWidth:innerWidth
     };
@@ -41,6 +46,10 @@ try{
   assert.equal(desktop.allTabsVisible,true);
   assert.equal(desktop.platformColumns,6,"Desktop platform cards must use the new six-column grid.");
   assert.equal(desktop.stylesheetLoaded,true);
+  assert.equal(desktop.motionStylesheetLoaded,true,"Premium motion stylesheet must load on the preview.");
+  assert.ok(desktop.heroAnimation.includes("ary-home-enter"),"Hero must use its entrance animation.");
+  assert.ok(desktop.markAnimation.includes("ary-home-float"),"Brand mark must use its subtle float animation.");
+  assert.ok(desktop.downloadAnimation.includes("ary-home-enter"),"Downloader card must use its entrance animation.");
   assert.ok(desktop.scrollWidth<=desktop.viewportWidth+1,"Desktop layout must not overflow horizontally.");
   assert.ok(desktop.hero.right<=desktop.viewportWidth+1&&desktop.card.right<=desktop.viewportWidth+1);
 
@@ -87,6 +96,16 @@ try{
   assert.ok(mobile.input.left>=0&&mobile.input.right<=390);
   assert.ok(mobile.analyze.left>=0&&mobile.analyze.right<=390);
   assert.ok(mobile.scrollWidth<=mobile.viewportWidth+1,"Mobile layout must not overflow horizontally.");
+
+  await page.emulateMedia({reducedMotion:"reduce"});
+  const reducedMotion=await page.evaluate(()=>({
+    hero:getComputedStyle(document.querySelector("#home>.v89-welcome")).animationName,
+    mark:getComputedStyle(document.querySelector("#home .v89-welcome-mark")).animationName,
+    download:getComputedStyle(document.querySelector("#home .v674-download")).animationName
+  }));
+  assert.equal(reducedMotion.hero,"none","Reduced-motion preference must disable the hero animation.");
+  assert.equal(reducedMotion.mark,"none","Reduced-motion preference must disable the floating mark.");
+  assert.equal(reducedMotion.download,"none","Reduced-motion preference must disable the download-card animation.");
 
   console.log("PASS premium home browser QA",JSON.stringify({desktop,mobile,pageErrors:pageErrors.slice(0,5)}));
 }finally{
