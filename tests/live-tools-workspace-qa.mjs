@@ -125,13 +125,16 @@ try{
   for(let offset=0;offset<cards.length;offset+=9){
    const batch=await Promise.all(cards.slice(offset,offset+9).map(async card=>{
     const response=await fetch(base+"/tools/"+card.slug,{redirect:"follow",signal:AbortSignal.timeout(20000)});
-    return {slug:card.slug,status:response.status,contentType:response.headers.get("content-type")||""};
+    return {slug:card.slug,status:response.status,contentType:response.headers.get("content-type")||"",framePolicy:response.headers.get("content-security-policy")||"",xFrame:response.headers.get("x-frame-options")||""};
    }));
    routeResponses.push(...batch);
   }
   assert.equal(routeResponses.length,45,"All 45 dedicated server routes must be probed.");
-  assert.ok(routeResponses.every(item=>item.status===200&&/text\/html/i.test(item.contentType)),
-   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!/text\/html/i.test(item.contentType))));
+  assert.ok(routeResponses.every(item=>item.status===200&&/text\\/html/i.test(item.contentType)),
+   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!/text\\/html/i.test(item.contentType))));
+  const photoRoute=routeResponses.find(item=>item.slug==="photo-studio");
+  assert.ok(photoRoute?.framePolicy.includes("frame-ancestors 'self'"),"Photo Studio must allow embedding only from the same ARYANZZ origin");
+  assert.equal(photoRoute?.xFrame,"SAMEORIGIN","Dedicated editor pages must retain same-origin clickjacking protection");
 
   const authGate=page.locator("#aryAuthGate");
   if(await authGate.isVisible().catch(()=>false)){
