@@ -139,7 +139,7 @@ try{
      assert.equal(await status.evaluate(el=>{const range=new Range();range.selectNodeContents(el);return range.getClientRects().length}),1,`Unbroken Chrome handoff at ${width}px`);
      assert.ok(await filename.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`Filename stays inside result at ${width}px`);
     }
-    assert.match(await result.locator(".download-progress-meta").textContent(),/Cek daftar Unduhan Chrome/);
+    assert.match(await result.locator(".download-progress-meta").textContent(),/Cek Unduhan Chrome/);
     assert.equal(await result.locator(".v851-complete-panel").count(),0);
     console.log("PASS native Chrome handoff, fixture SHA, long filename at 320/360/393px");continue;
    }
