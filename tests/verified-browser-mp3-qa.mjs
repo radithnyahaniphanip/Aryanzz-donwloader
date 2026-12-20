@@ -106,11 +106,13 @@ try{
    await page.locator("#url").fill(scenario.kind==="video"?videoPost:audioPost);
    await page.locator("#analyze").tap();
    const result=page.locator("#downloadResult");
-   if(await result.locator("#aryMode").count()===0){
+   try{
+    await result.locator("#aryMode").waitFor({state:"attached",timeout:12000});
+   }catch{
     throw new Error("Media inspector did not render: "+JSON.stringify({kind:scenario.kind,url:page.url(),
      ui:(await result.innerText()).slice(0,2600),diagnostics,requests:requests.slice(-18)}));
    }
-   await result.locator("#aryMode").selectOption("audio",{timeout:12000});
+   await result.locator("#aryMode").selectOption("audio");
    await result.locator("#aryAudioFormat").selectOption("mp3");
    await result.locator("#aryAudioBitrate").selectOption("320");
    await result.getByRole("button",{name:"⬇ Unduh MP3",exact:true}).tap();
