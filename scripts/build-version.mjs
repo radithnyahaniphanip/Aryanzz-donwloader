@@ -38,13 +38,15 @@ if (!wrangler.includes('ARYANZZ_BUILD_VERSION = "' + version + '"\n')) throw new
 writeFileSync(wranglerPath, wrangler);
 writeFileSync(resolve(root, "src/build-version.js"), 'export const BUILD_VERSION = "' + version + '";\nexport const BUILD_COMMIT = "' + commit + '";\n');
 
-const htmlPath = resolve(root, "public/index.html");
-let html = readFileSync(htmlPath, "utf8").replaceAll("__ARYANZZ_VERSION__", version);
-// Every local JS/CSS asset gets the same release query, preventing old browser
-// and service-worker caches from mixing assets from different releases.
-html = html.replace(/((?:src|href)=["']\/[^"']+\.(?:js|css))\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
-html = html.replace(/(serviceWorker\.register\(["']\/sw\.js)\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
-writeFileSync(htmlPath, html);
+for (const entry of ["index.html", "creator-studio.html"]) {
+  const htmlPath = resolve(root, "public", entry);
+  let html = readFileSync(htmlPath, "utf8").replaceAll("__ARYANZZ_VERSION__", version);
+  // Every local JS/CSS asset gets the same release query, preventing old browser
+  // and service-worker caches from mixing assets from different releases.
+  html = html.replace(/((?:src|href)=["']\/[^"']+\.(?:js|css))\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
+  html = html.replace(/(serviceWorker\.register\(["']\/sw\.js)\?v=[^"']+(["'])/g, "$1?v=" + version + "$2");
+  writeFileSync(htmlPath, html);
+}
 
 const swPath = resolve(root, "public/sw.js");
 let sw = readFileSync(swPath, "utf8").replaceAll("__ARYANZZ_VERSION__", version);
