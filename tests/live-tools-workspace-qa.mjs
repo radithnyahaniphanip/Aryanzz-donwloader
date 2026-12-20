@@ -74,17 +74,25 @@ try{
 
   const homeResponse=await page.goto(base+"/",{waitUntil:"commit",timeout:30000});
   const homeBody=await homeResponse?.text().catch(()=> "");
-   await page.locator("#toolGrid").waitFor({state:"attached",timeout:20000});
   console.log("HOME_RESPONSE",JSON.stringify({
    status:homeResponse?.status()??null,
    url:homeResponse?.url()||page.url(),
    contentType:homeResponse?.headers()["content-type"]||"",
    title:await page.title().catch(()=> ""),
-   bodyStart:String(homeBody||"").slice(0,360),
+   bodyStart:String(homeBody||"").slice(0,700),
    hasToolGrid:String(homeBody||"").includes('id="toolGrid"')
   }));
   assert.ok(homeResponse&&homeResponse.status()===200,"Preview home route must return HTTP 200");
   assert.match(homeResponse.headers()["content-type"]||"",/text\/html/i,"Preview home route must return HTML");
+  if(!String(homeBody||"").includes('id="toolGrid"')){
+   console.error("HOME_HTML_MISSING_TOOL_GRID",JSON.stringify({url:page.url(),bodyStart:String(homeBody||"").slice(0,1600),runtimeErrors:runtimeErrors.slice(-25)}));
+   throw new Error("Preview root HTML does not contain the ARYANZZ tool catalogue.");
+  }
+  try{await page.locator("#toolGrid").waitFor({state:"attached",timeout:20000});}
+  catch(error){
+   console.error("HOME_DOM_DIAGNOSTICS",JSON.stringify({url:page.url(),runtimeErrors:runtimeErrors.slice(-35)}));
+   throw error;
+  }
   console.log("HOME_DOMCONTENTLOADED",JSON.stringify({url:page.url(),runtimeErrors:runtimeErrors.slice(-8)}));
   const firstToolWait=await Promise.race([
    page.locator("#toolGrid .tool").first().waitFor({state:"attached",timeout:12000}).then(()=>({ok:true})).catch(error=>({ok:false,error:String(error?.message||error).slice(0,300)})),
