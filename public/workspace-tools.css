@@ -381,3 +381,35 @@
   #toolsArea #v1LightTools .v1lt-tool-card,
   #toolsArea #toolbox100 .t100-card{animation:none!important;transition:none!important}
 }
+
+
+/* Dedicated tool pages: one focused URL and one clean workspace per tool. */
+body[data-view="tool"] .app-shell.wrap{max-width:940px!important;padding:12px 16px calc(34px + env(safe-area-inset-bottom))!important}
+body[data-view="tool"] .nav{display:none!important}
+body[data-view="tool"] footer{display:none!important}
+body[data-view="tool"] #toolsArea{max-width:900px!important;margin:0 auto!important;padding-top:0!important}
+body[data-view="tool"] #toolsArea>.ary-tools-backbar{position:sticky;top:0;z-index:40;min-height:46px;margin:0 0 10px;padding:7px 0 10px;border-bottom:1px solid rgba(157,185,222,.13);background:linear-gradient(180deg,rgba(7,13,23,.97),rgba(7,13,23,.84));-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+body[data-view="tool"] #toolsArea .ary-tools-crumb{gap:0;font-size:11px;letter-spacing:.02em;text-transform:none}
+body[data-view="tool"] #toolsArea .ary-tools-crumb>span:not(:last-child){display:none}
+body[data-view="tool"] #toolsArea .ary-tools-crumb strong{font-size:12px;font-weight:850;color:#e8f1ff}
+body[data-view="tool"] #toolsArea .ary-tools-back{width:38px;min-height:38px;padding:0;border-radius:12px;background:rgba(21,39,61,.78);border-color:rgba(155,184,224,.16);font-size:0}
+body[data-view="tool"] #toolsArea .ary-tools-back span:first-child{font-size:20px}
+body[data-view="tool"] #toolsArea .ary-tools-back span:last-child{display:none}
+body[data-view="tool"] #toolsArea>.panel.active:not(.all-tools-panel){margin:0!important;padding:clamp(14px,2.4vw,22px)!important;border-radius:20px!important;border-color:rgba(154,183,224,.14)!important;background:linear-gradient(155deg,rgba(16,29,47,.98),rgba(9,17,29,.98))!important;box-shadow:0 14px 36px rgba(0,0,0,.16)!important}
+body[data-view="tool"] #toolsArea>.panel.active :is(.section-kicker,.v1lt-kicker,.waq-kicker,.music-card-kicker,.image-mini-kicker,.emote-kicker,.ary-apk-kicker){display:none!important}
+body[data-view="tool"] #toolsArea>.panel.active :is(.tool-intro,.tool-description,.panel-description,.panel-intro,.helper-copy){display:none!important}
+body[data-view="tool"] #toolsArea>.panel.active>h2+p,
+body[data-view="tool"] #toolsArea>.panel.active>h3+p,
+body[data-view="tool"] #toolsArea>.panel.active>header p{display:none!important}
+body[data-view="tool"] #toolsArea>.panel.active :is(.v1lt-hero,.emote-hero,.v93-bypass-hero,.ary-editorial-hero){margin:0 0 12px!important}
+body[data-view="tool"] #toolsArea>.panel.active :is(h1,h2){font-size:clamp(20px,4vw,27px)!important;line-height:1.18!important;margin-top:0}
+body[data-view="tool"] #toolsArea>.panel.active :is(button,input,select,textarea){max-width:100%;min-width:0}
+body[data-view="tool"] #toolsArea>.panel.active :is(.v1lt-tool-card,.t100-card,.v680-tool-card,.music-card,.emote-card){min-width:0}
+@media(max-width:620px){
+ body[data-view="tool"] .app-shell.wrap{padding:8px 10px calc(24px + env(safe-area-inset-bottom))!important}
+ body[data-view="tool"] #toolsArea>.ary-tools-backbar{margin-bottom:8px}
+ body[data-view="tool"] #toolsArea>.panel.active:not(.all-tools-panel){padding:13px!important;border-radius:17px!important}
+}
+@media(prefers-reduced-motion:reduce){
+ body[data-view="tool"] #toolsArea>.ary-tools-backbar{scroll-behavior:auto}
+}
