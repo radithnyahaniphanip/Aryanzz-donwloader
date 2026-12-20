@@ -6899,7 +6899,14 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
   const isDedicatedToolRoute=/^\/tools(?:\/[a-z0-9-]+)?\/?$/i.test(url.pathname);
-  const assetRequest=isDedicatedToolRoute?new Request(new URL("/",url),request):request;
+  const creatorPath="/tools/aryanzz-creator-studio";
+  const isCreatorEntry=/^\/tools\/(?:aryanzz-creator-studio|aryanzz-motion-studio)\/?$/i.test(url.pathname)&&(request.method==="GET"||request.method==="HEAD");
+  if(isCreatorEntry&&url.pathname!==creatorPath){
+    const canonical=new URL(creatorPath,url);
+    if(url.searchParams.get("embed")==="1")canonical.searchParams.set("embed","1");
+    return new Response(null,{status:308,headers:{location:canonical.href,"cache-control":"no-store"}});
+  }
+  const assetRequest=isDedicatedToolRoute?new Request(new URL(isCreatorEntry?"/creator-studio.html":"/",url),request):request;
   const assetResponse=await env.ASSETS.fetch(assetRequest);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
   if((request.method==="GET"||request.method==="HEAD")&&(canonicalHtmlPaths.has(url.pathname)||isDedicatedToolRoute)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){

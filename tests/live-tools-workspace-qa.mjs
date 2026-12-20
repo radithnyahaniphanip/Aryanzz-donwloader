@@ -72,6 +72,15 @@ try{
    body:JSON.stringify({ok:true,results:[],items:[],data:[]})
   }));
 
+  const creatorEntry=await page.goto(base+"/tools/aryanzz-motion-studio",{waitUntil:"domcontentloaded",timeout:30000});
+  assert.equal(creatorEntry?.status(),200,viewport.name+" standalone Creator Studio entry must return HTTP 200");
+  assert.equal(new URL(page.url()).pathname,"/tools/aryanzz-creator-studio",viewport.name+" old Motion Studio URL must redirect to Creator Studio");
+  await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"visible",timeout:15000});
+  assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" standalone editor must initialize eight editing tracks");
+  assert.equal(await page.locator("#toolGrid").count(),0,viewport.name+" standalone editor must not render the Downloader catalogue");
+  await page.screenshot({path:screenshotDir+"/"+viewport.name+"-creator-studio-standalone.png",animations:"disabled"});
+  console.log("PASS "+viewport.name+" standalone Creator Studio opens and initializes from the legacy route.");
+  
   const homeResponse=await page.goto(base+"/",{waitUntil:"commit",timeout:30000});
   const homeBody=await homeResponse?.text().catch(()=> "");
   console.log("HOME_RESPONSE",JSON.stringify({
@@ -255,7 +264,7 @@ try{
    const entrySlug=slug==="aryanzz-creator-studio"?"aryanzz-motion-studio":slug;
    const direct=await page.goto(base+"/tools/"+entrySlug,{waitUntil:"commit",timeout:30000});
    assert.ok(direct&&direct.status()===200,viewport.name+" "+slug+" cold-start direct URL must return HTTP 200");
-   await page.waitForFunction(expected=>document.body.dataset.aryToolSlug===expected&&document.querySelector("#toolsArea>.panel.active"),slug,{timeout:15000});
+   await page.waitForFunction(expected=>document.body.dataset.aryToolSlug===expected&&document.querySelector(expected==="aryanzz-creator-studio"?"#motionStudio.active":"#toolsArea>.panel.active"),slug,{timeout:15000});
    if(slug==="aryanzz-creator-studio"){
     assert.equal(new URL(page.url()).pathname,"/tools/aryanzz-creator-studio",viewport.name+" legacy Motion Studio link must resolve to the canonical Creator Studio URL");
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
