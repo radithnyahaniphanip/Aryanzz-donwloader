@@ -6925,7 +6925,7 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
-  const toolRoute=/^\/tools\/[a-z0-9-]+\/?$/i.test(url.pathname);
+  const toolRoute=request.method==="GET"&&/^\/tools\/[a-z0-9-]+\/?$/i.test(url.pathname);
   const assetRequest=toolRoute?new Request(new URL("/",url),request):request;
   const assetResponse=await env.ASSETS.fetch(assetRequest);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
