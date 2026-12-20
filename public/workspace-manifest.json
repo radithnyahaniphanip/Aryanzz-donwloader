@@ -312,7 +312,7 @@
       "html": [
         "/motion-studio.html"
       ],
-      "purpose": "ARYANZZ Motion Studio: browser-local eight-track video editing (three video layers, titles, captions, effects, two audio tracks), SRT caption import, split/trim/reposition, speed ramps, transition-in and transition-out presets, arbitrary transform keyframes, blend modes, color grading, visual effects, audio fades and mixing, IndexedDB project save/load, and browser-aware MP4/WebM export."
+      "purpose": "ARYANZZ Motion Studio: browser-local eight-track video editing (three video layers, titles, captions, effects, two audio tracks), SRT caption import, split/trim/reposition, speed ramps, transition-in and transition-out presets, arbitrary transform keyframes, blend modes, cover/contain/stretch fit, adjustable horizontal and vertical crop framing, rounded/circle/ellipse masks, color grading, visual effects, audio fades and mixing, IndexedDB project save/load, and browser-aware 720p/1080p/1440p/4K MP4/WebM export."
     }
   ],
   "release": {
