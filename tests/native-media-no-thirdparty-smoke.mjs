@@ -10,7 +10,8 @@ assert.doesNotMatch(audio,/\/api\/scrapr\/|scrapr-node-production|Railway/i,"The
 assert.doesNotMatch(providers,/scrapr|SCRAPR|scrapr-node-production/i,"Generic provider UI must not expose internal provider credentials or hostnames");
 assert.match(worker,/\/api\/scrapr\/status/,"Worker-side provider health is available for non-YouTube fallback");
 assert.match(worker,/scraprBridgeMediaInfo/,"Worker can use the bridge as a bounded fallback for mapped non-YouTube platforms");
-assert.match(worker,/verified:false,providerVerified:false/,"Provider metadata is never treated as a verified media file");
+assert.match(worker,/verifyPublicProviderFormats/,"Provider metadata must pass a real byte/signature preflight before it is exposed");
+assert.match(worker,/providerVerified:true/,"Only byte-verified provider formats may be marked as provider-verified");
 assert.match(worker,/url\.pathname==="\/api\/social-file"/,"Every provider candidate must still pass the same-origin media proxy");
 assert.match(worker,/detectSocialMediaSignature\(prefix,mode\)/,"The media proxy validates actual MP4/MP3 bytes before serving");
 assert.match(worker,/x-aryanzz-media-validation/,"Successful media responses carry the actual validation result");
