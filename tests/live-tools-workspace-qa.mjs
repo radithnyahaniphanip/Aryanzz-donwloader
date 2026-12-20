@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const modulePath=process.env.PLAYWRIGHT_MODULE||"/tmp/aryanzz-qa/node_modules/playwright/index.mjs";
 const {chromium}=await import(pathToFileURL(modulePath).href);
-const base=String(process.env.WORKER_URL||"").replace(/\\/+$/,"");
+const base=String(process.env.WORKER_URL||"").replace(/\/+$/,"");
 const expectedCommit=String(process.env.EXPECTED_COMMIT||"").trim().toLowerCase().slice(0,8);
 const screenshotDir=process.env.QA_SCREENSHOT_DIR||"/tmp/aryanzz-workspace-qa";
 assert.ok(base,"WORKER_URL is required");
