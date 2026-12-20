@@ -243,10 +243,13 @@ try{
   }
   // Open the two flagship editors as real cold-start direct URLs as well.
   for(const slug of ["aryanzz-creator-studio","photo-studio"]){
-   const direct=await page.goto(base+"/tools/"+slug,{waitUntil:"commit",timeout:30000});
+   // The editor used to be shared as Motion Studio; old links must cold-start the renamed workspace.
+   const entrySlug=slug==="aryanzz-creator-studio"?"aryanzz-motion-studio":slug;
+   const direct=await page.goto(base+"/tools/"+entrySlug,{waitUntil:"commit",timeout:30000});
    assert.ok(direct&&direct.status()===200,viewport.name+" "+slug+" cold-start direct URL must return HTTP 200");
    await page.waitForFunction(expected=>document.body.dataset.aryToolSlug===expected&&document.querySelector("#toolsArea>.panel.active"),slug,{timeout:15000});
    if(slug==="aryanzz-creator-studio"){
+    assert.equal(new URL(page.url()).pathname,"/tools/aryanzz-creator-studio",viewport.name+" legacy Motion Studio link must resolve to the canonical Creator Studio URL");
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
     const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64");
     await page.locator("#amsImport").setInputFiles({name:"qa-still.png",mimeType:"image/png",buffer:png});

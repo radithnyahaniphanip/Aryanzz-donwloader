@@ -163,7 +163,9 @@ function restoreRoute(){
  }
  const match=path.match(/^\/tools\/([a-z0-9-]+)$/i);
  if(match){
-  const record=routeBySlug.get(match[1].toLowerCase());
+  const slug=match[1].toLowerCase();
+  // Keep previously shared Motion Studio links working after its Creator Studio rename.
+  const record=routeBySlug.get(slug)||(slug==="aryanzz-motion-studio"?routeByPanel.get("motionStudio"):null);
   if(record){activateToolRecord(record,"replace");return;}
   writePath("/tools","replace");showPanel("allTools",{skipUrl:true});setRouteMetadata("/tools","Pusat Alat");return;
  }
