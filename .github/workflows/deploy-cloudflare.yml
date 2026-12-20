@@ -508,10 +508,38 @@ jobs:
       - name: Install Chromium browser
         timeout-minutes: 5
         run: /tmp/aryanzz-qa/node_modules/.bin/playwright install chromium
+      - name: Verify Preview has no production databases or provider secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'NODE'
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          if(!account||!token)throw new Error("Cloudflare read-only preview verification credentials are missing.");
+          const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/workers/aryanzz-donwloader/previews";
+          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
+          const listResponse=await fetch(base+"?per_page=100&name=feat-dedicated-tool-pages-safe",{headers});
+          const list=await listResponse.json();
+          if(!listResponse.ok||list.success!==true)throw new Error("Could not list isolated previews (HTTP "+listResponse.status+").");
+          const preview=(list.result||[]).find(item=>item.name==="feat-dedicated-tool-pages-safe");
+          if(!preview)throw new Error("The isolated Preview does not exist.");
+          const deploymentsResponse=await fetch(base+"/"+encodeURIComponent(preview.id)+"/deployments?per_page=1&page=1",{headers});
+          const deployments=await deploymentsResponse.json();
+          if(!deploymentsResponse.ok||deployments.success!==true)throw new Error("Could not inspect Preview deployment (HTTP "+deploymentsResponse.status+").");
+          const deployment=(deployments.result||[])[0];
+          if(!deployment)throw new Error("The isolated Preview has no deployment yet.");
+          const env=deployment.env||{};
+          const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","MEMBERSHIP_STORE","AI"];
+          const present=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
+          if(present.length)throw new Error("Preview still exposes production bindings or secrets: "+present.join(", "));
+          if(env.ARYANZZ_D1_SCHEMA_BOOTSTRAP?.text!=="disabled")throw new Error("Preview D1 schema bootstrap is not explicitly disabled.");
+          console.log("PASS isolated Preview "+preview.name+" has no production D1, Durable Object, AI, payment, auth, or provider-secret bindings.");
+          NODE
       - name: Verify all 44 dedicated routes on desktop and mobile
         timeout-minutes: 12
         env:
-          WORKER_URL: https://feat-dedicated-tool-pages-aryanzz-donwloader.aryanz.workers.dev
+          WORKER_URL: https://feat-dedicated-tool-pages-safe-aryanzz-donwloader.aryanz.workers.dev
           EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
           PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
           QA_SCREENSHOT_DIR: /tmp/aryanzz-workspace-qa
