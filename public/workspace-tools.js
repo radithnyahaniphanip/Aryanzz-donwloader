@@ -84,8 +84,9 @@ const label=document.createElement("span");label.textContent="Semua alat";
 back.append(arrow,label);backbar.append(crumb,back);root.insertBefore(backbar,root.firstChild);
 function syncBackbar(){
  const active=root.querySelector(":scope > .panel.active:not(.all-tools-panel)");
- const excluded=active&&(active.classList.contains("v25-profile-panel")||active.classList.contains("owner-panel")||active.classList.contains("ary-library-panel"));
- backbar.hidden=!active||!!excluded;
+ backbar.hidden=!active;
+ const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
+ current.textContent=title;
 }
 const panelObserver=new MutationObserver(syncBackbar);
 panelObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
