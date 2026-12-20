@@ -13,7 +13,7 @@ const originalFetch=globalThis.fetch;
 globalThis.fetch=async(input,init={})=>{
   const url=new URL(String(input));
   const headers=new Headers(init.headers||{});
-  calls.push({url:url.href,method:init.method||"GET",authorization:headers.get("authorization"),body:init.body?JSON.parse(init.body):null});
+  calls.push({url:url.href,method:init.method||"GET",authorization:headers.get("authorization"),range:headers.get("range"),body:init.body?JSON.parse(init.body):null});
   if(url.origin!=="https://platform-backend.example")throw new Error("Unexpected external provider request: "+url.origin);
   if(url.pathname==="/api/info"){
     return new Response(JSON.stringify({
@@ -32,6 +32,20 @@ globalThis.fetch=async(input,init={})=>{
     const bytes=audio
       ?new Uint8Array([73,68,51,4,0,0,0,0])
       :new Uint8Array([0,0,0,8,102,116,121,112,105,115,111,109]);
+    const range=headers.get("range");
+    if(range){
+      const match=/^bytes=(\\d+)-(\\d+)$/.exec(range);
+      if(!match)return new Response(null,{status:416});
+      const start=Number(match[1]),end=Math.min(bytes.length-1,Number(match[2]));
+      const chunk=bytes.slice(start,end+1);
+      return new Response(chunk,{status:206,headers:{
+        "content-type":audio?"audio/mpeg":"video/mp4",
+        "content-length":String(chunk.length),
+        "content-range":`bytes ${start}-${end}/${bytes.length}`,
+        "accept-ranges":"bytes",
+        "content-disposition":'attachment; filename="render-fixture.'+(audio?"mp3":"mp4")+'"'
+      }});
+    }
     return new Response(bytes,{status:200,headers:{
       "content-type":audio?"audio/mpeg":"video/mp4",
       "content-length":String(bytes.length),
@@ -76,6 +90,12 @@ try{
   const videoBytes=new Uint8Array(await videoResponse.arrayBuffer());
   assert.equal(String.fromCharCode(...videoBytes.slice(4,8)),"ftyp");
   assert.equal(calls.at(-1).authorization,"Bearer "+backendEnv.PLATFORM_API_TOKEN);
+
+  const rangedVideoResponse=await worker.fetch(new Request(videoDownloadUrl.href,{headers:{range:"bytes=0-7"}}),backendEnv);
+  assert.equal(rangedVideoResponse.status,206);
+  assert.equal(rangedVideoResponse.headers.get("content-range"),"bytes 0-7/12");
+  assert.equal((await rangedVideoResponse.arrayBuffer()).byteLength,8);
+  assert.equal(calls.at(-1).range,"bytes=0-7","The Worker must forward browser Range requests to the self-hosted backend.");
 
   const audioProbe=new URL("https://aryanzz.example/api/download");
   audioProbe.searchParams.set("url",sourceUrl);
