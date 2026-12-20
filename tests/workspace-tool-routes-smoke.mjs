@@ -13,6 +13,7 @@ const sw=read("../public/sw.js");
 assert.ok(html.includes('href="/workspace-tool-routes.css?v=__ARYANZZ_VERSION__"'));
 assert.ok(html.includes('src="/workspace-tool-routes.js?v=__ARYANZZ_VERSION__"'));
 assert.ok(routeJs.includes('#toolGrid .tool[data-panel]'),"top-level tool cards must receive dedicated routes");
+assert.ok(routeJs.includes('ary-guide-hub-card[data-guide-open]'),"the interactive guide hub must also have its own route");
 assert.ok(routeJs.includes('data-v1lt-open'),"Stage 1 tool cards must receive individual routes");
 assert.ok(routeJs.includes('ARYANZZToolbox100?.catalog'),"each of the 100 local tools must receive a dedicated route");
 assert.ok(routeJs.includes('toolboxRoutes.get(toolboxCard.dataset.toolId)'),"a direct 100-tool route must select its exact utility");
