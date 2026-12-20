@@ -184,3 +184,58 @@ body[data-motion="off"] #home .v89-welcome-mark::before,
 body[data-motion="off"] #home .v674-download{
   animation:none!important;
 }
+
+
+/* Override the legacy high-specificity home reset without changing its layout. */
+body #home>.v89-welcome{
+  animation:ary-home-enter .82s cubic-bezier(.2,.75,.25,1) both!important;
+}
+body #home>.v89-welcome::after{
+  display:block!important;
+  content:"";
+  position:absolute;
+  z-index:0;
+  inset:-55% -70%;
+  pointer-events:none;
+  background:linear-gradient(112deg,transparent 43%,rgba(173,220,255,.055) 49%,rgba(255,255,255,.13) 51%,rgba(143,190,255,.055) 53%,transparent 59%);
+  transform:translate3d(-45%,0,0) rotate(12deg);
+  animation:ary-home-sheen 14s ease-in-out infinite!important;
+}
+body #home>.v89-welcome .v89-welcome-copy{
+  animation:ary-home-copy .72s .1s cubic-bezier(.2,.75,.25,1) both!important;
+}
+body #home>.v89-welcome .v89-welcome-mark{
+  animation:ary-home-float 7s ease-in-out infinite!important;
+}
+body #home>.v89-welcome .v89-welcome-mark::before{
+  animation:ary-home-orbit 19s linear infinite!important;
+}
+body #home .v674-download{
+  animation:ary-home-enter .9s .1s cubic-bezier(.2,.75,.25,1) both!important;
+}
+@media(max-width:640px){
+  body #home>.v89-welcome::after{animation-duration:18s!important}
+  body #home>.v89-welcome .v89-welcome-mark{animation-duration:9s!important}
+}
+@media(prefers-reduced-motion:reduce){
+  body #home>.v89-welcome,
+  body #home>.v89-welcome::after,
+  body #home>.v89-welcome .v89-welcome-copy,
+  body #home>.v89-welcome .v89-welcome-mark,
+  body #home>.v89-welcome .v89-welcome-mark::before,
+  body #home .v674-download{
+    animation:none!important;
+    filter:none!important;
+    transform:none!important;
+  }
+}
+body[data-motion="off"] #home>.v89-welcome,
+body[data-motion="off"] #home>.v89-welcome::after,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-copy,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark::before,
+body[data-motion="off"] #home .v674-download{
+  animation:none!important;
+  filter:none!important;
+  transform:none!important;
+}
