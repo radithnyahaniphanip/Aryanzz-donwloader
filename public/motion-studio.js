@@ -139,9 +139,21 @@ function init(){
  }
  function drawVisual(clip,time){
   const asset=state.assets.get(clip.assetId);if(!asset)return;const image=asset.el;if(!image)return;if(asset.kind==="video"&&image.readyState<2)return;
-  const local=time-clip.start,motion=transformAt(clip,local),zoom=motion.zoom||1,w=canvas.width,h=canvas.height,iw=image.videoWidth||image.naturalWidth,ih=image.videoHeight||image.naturalHeight;if(!iw||!ih)return;
-  const progress=Math.max(0,Math.min(1,(time-clip.start)/Math.max(.1,clipDuration(clip))));let transitionZoom=zoom;if(clip.transitionIn==="zoom-in")transitionZoom*=.78+.22*progress;const scale=Math.max(w/iw,h/ih)*transitionZoom,dw=iw*scale,dh=ih*scale;
-  ctx.save();ctx.globalAlpha=fadeAlpha(clip,time)*Math.max(0,Math.min(1,motion.opacity/100))*(clip.transitionIn==="dissolve"?progress:1);ctx.globalCompositeOperation=clip.blendMode||"source-over";ctx.filter=filterString(clip);if(clip.transitionIn==="wipe-left"){ctx.beginPath();ctx.rect(0,0,w*progress,h);ctx.clip()}ctx.translate(w/2+(motion.panX||0)*w/200,h/2+(motion.panY||0)*h/200);ctx.rotate((motion.rotation||0)*Math.PI/180);ctx.drawImage(image,-dw/2,-dh/2,dw,dh);if(clip.transitionIn==="flash"&&progress<.5){ctx.globalCompositeOperation="screen";ctx.globalAlpha=(.5-progress)*1.5;ctx.fillStyle="#fff";ctx.fillRect(-w,-h,w*2,h*2)}ctx.restore();
+  const local=time-clip.start,duration=clipDuration(clip),motion=transformAt(clip,local),zoom=motion.zoom||1,w=canvas.width,h=canvas.height,iw=image.videoWidth||image.naturalWidth,ih=image.videoHeight||image.naturalHeight;if(!iw||!ih)return;
+  const transitionDuration=Math.min(.65,Math.max(.22,duration*.22)),enter=Math.max(0,Math.min(1,local/transitionDuration)),exit=Math.max(0,Math.min(1,(duration-local)/transitionDuration));
+  let transitionZoom=zoom,transitionAlpha=1;
+  if(clip.transitionIn==="zoom-in")transitionZoom*=.78+.22*enter;
+  if(clip.transitionOut==="zoom-out")transitionZoom*=.78+.22*exit;
+  if(clip.transitionIn==="dissolve")transitionAlpha=Math.min(transitionAlpha,enter);
+  if(clip.transitionOut==="dissolve")transitionAlpha=Math.min(transitionAlpha,exit);
+  const scale=Math.max(w/iw,h/ih)*transitionZoom,dw=iw*scale,dh=ih*scale;
+  ctx.save();ctx.globalAlpha=fadeAlpha(clip,time)*Math.max(0,Math.min(1,motion.opacity/100))*transitionAlpha;ctx.globalCompositeOperation=clip.blendMode||"source-over";ctx.filter=filterString(clip);
+  if(clip.transitionIn==="wipe-left"){ctx.beginPath();ctx.rect(0,0,w*enter,h);ctx.clip()}
+  if(clip.transitionOut==="wipe-right"){ctx.beginPath();ctx.rect(0,0,w*exit,h);ctx.clip()}
+  ctx.translate(w/2+(motion.panX||0)*w/200,h/2+(motion.panY||0)*h/200);ctx.rotate((motion.rotation||0)*Math.PI/180);ctx.drawImage(image,-dw/2,-dh/2,dw,dh);
+  if(clip.transitionIn==="flash"&&enter<.5){ctx.globalCompositeOperation="screen";ctx.globalAlpha=(.5-enter)*1.5;ctx.fillStyle="#fff";ctx.fillRect(-w,-h,w*2,h*2)}
+  if(clip.transitionOut==="flash"&&exit<.5){ctx.globalCompositeOperation="screen";ctx.globalAlpha=(.5-exit)*1.5;ctx.fillStyle="#fff";ctx.fillRect(-w,-h,w*2,h*2)}
+  ctx.restore();
  }
  function drawEffect(clip,time){
   const strength=Math.max(0,Math.min(1,(Number(clip.effectStrength)||0)/100))*fadeAlpha(clip,time);if(!strength)return;const w=canvas.width,h=canvas.height;ctx.save();ctx.globalAlpha=strength;
@@ -182,7 +194,7 @@ function init(){
    wireMedia(asset);
    if(Math.abs((el.currentTime||0)-target)>.45){try{el.currentTime=target}catch(error){}}
    el.playbackRate=Math.max(.25,Math.min(4,speedAt(clip,local)));
-   if(asset.gainNode&&state.audioContext){asset.gainNode.gain.setTargetAtTime(Math.max(0,Math.min(1.5,Number(clip.volume)||0)),state.audioContext.currentTime,.025)}
+   if(asset.gainNode&&state.audioContext){asset.gainNode.gain.setTargetAtTime(Math.max(0,Math.min(1.5,(Number(clip.volume)||0)*fadeAlpha(clip,time))),state.audioContext.currentTime,.025)}
    if(shouldPlay&&el.paused)el.play().catch(()=>{});
    if(!shouldPlay&&!el.paused)el.pause();
   }
@@ -244,7 +256,7 @@ function init(){
   const clip=selected(),empty=$("amsInspectorEmpty"),body=$("amsInspectorBody");empty.hidden=!!clip;body.hidden=!clip;$("amsSelectedKind").textContent=clip?clip.kind.toUpperCase()+" · "+clip.track:"NO SELECTION";
   if(!clip)return;
   const asset=state.assets.get(clip.assetId);$("amsClipName").value=clip.name||"";$("amsTrimIn").value=clip.sourceIn;$("amsTrimOut").value=clip.sourceOut;$("amsTrimIn").max=asset?.duration||clip.sourceOut;$("amsTrimOut").max=asset?.duration||clip.sourceOut;
-  $("amsSpeed").value=String(clip.speed||1);$("amsSpeedEnd").value=String(clip.speedEnd||clip.speed||1);$("amsSpeedMode").value=clip.speedMode||"constant";$("amsTransitionIn").value=clip.transitionIn||"none";$("amsClipVolume").value=Math.round((clip.volume??1)*100);$("amsVolumeValue").textContent=Math.round((clip.volume??1)*100)+"%";$("amsFadeIn").value=clip.fadeIn||0;$("amsFadeOut").value=clip.fadeOut||0;
+  $("amsSpeed").value=String(clip.speed||1);$("amsSpeedEnd").value=String(clip.speedEnd||clip.speed||1);$("amsSpeedMode").value=clip.speedMode||"constant";$("amsTransitionIn").value=clip.transitionIn||"none";$("amsTransitionOut").value=clip.transitionOut||"none";$("amsClipVolume").value=Math.round((clip.volume??1)*100);$("amsVolumeValue").textContent=Math.round((clip.volume??1)*100)+"%";$("amsFadeIn").value=clip.fadeIn||0;$("amsFadeOut").value=clip.fadeOut||0;
   $("amsZoomStart").value=Math.round((clip.zoomStart||1)*100);$("amsZoomEnd").value=Math.round((clip.zoomEnd||1)*100);$("amsZoomStartValue").textContent=$("amsZoomStart").value+"%";$("amsZoomEndValue").textContent=$("amsZoomEnd").value+"%";$("amsPanX").value=clip.panX||0;$("amsPanY").value=clip.panY||0;$("amsEasing").value=clip.easing||"smooth";
   $("amsFilter").value=clip.filter||"none";$("amsBrightness").value=clip.brightness||100;$("amsContrast").value=clip.contrast||100;$("amsSaturation").value=clip.saturation||100;
   $("amsBrightnessValue").textContent=$("amsBrightness").value+"%";$("amsContrastValue").textContent=$("amsContrast").value+"%";$("amsSaturationValue").textContent=$("amsSaturation").value+"%";
@@ -259,7 +271,7 @@ function init(){
    clip.sourceIn=Math.max(0,Number($("amsTrimIn").value)||0);
    clip.sourceOut=Math.max(clip.sourceIn+.1,Number($("amsTrimOut").value)||clip.sourceIn+.1);
   }else{clip.sourceOut=Math.max(.1,Number($("amsTrimOut").value)||4)}
-  clip.speed=Number($("amsSpeed").value)||1;clip.speedEnd=Number($("amsSpeedEnd").value)||clip.speed;clip.speedMode=$("amsSpeedMode").value;clip.transitionIn=$("amsTransitionIn").value;clip.volume=Number($("amsClipVolume").value)/100;clip.fadeIn=Math.max(0,Number($("amsFadeIn").value)||0);clip.fadeOut=Math.max(0,Number($("amsFadeOut").value)||0);
+  clip.speed=Number($("amsSpeed").value)||1;clip.speedEnd=Number($("amsSpeedEnd").value)||clip.speed;clip.speedMode=$("amsSpeedMode").value;clip.transitionIn=$("amsTransitionIn").value;clip.transitionOut=$("amsTransitionOut").value;clip.volume=Number($("amsClipVolume").value)/100;clip.fadeIn=Math.max(0,Number($("amsFadeIn").value)||0);clip.fadeOut=Math.max(0,Number($("amsFadeOut").value)||0);
   clip.zoomStart=Number($("amsZoomStart").value)/100;clip.zoomEnd=Number($("amsZoomEnd").value)/100;clip.panX=Number($("amsPanX").value)||0;clip.panY=Number($("amsPanY").value)||0;clip.rotation=Number($("amsRotation").value)||0;clip.opacity=Math.max(0,Math.min(100,Number($("amsOpacity").value)||0));clip.blendMode=$("amsBlendMode").value;clip.easing=$("amsEasing").value;
   clip.filter=$("amsFilter").value;clip.brightness=Number($("amsBrightness").value);clip.contrast=Number($("amsContrast").value);clip.saturation=Number($("amsSaturation").value);
   clip.text=$("amsText").value;clip.textColor=$("amsTextColor").value;clip.textSize=Number($("amsTextSize").value)||64;clip.textAlign=$("amsTextAlign").value;clip.textAnimation=$("amsTextAnimation").value;clip.effectType=$("amsEffectType").value;clip.effectStrength=Number($("amsEffectStrength").value)||0;
@@ -357,7 +369,7 @@ function init(){
   $("amsTimelineZoom").addEventListener("input",event=>{state.scale=Number(event.target.value);renderTimeline()});$("amsZoomOut").addEventListener("click",()=>{$("amsTimelineZoom").value=Math.max(30,Number($("amsTimelineZoom").value)-10);state.scale=Number($("amsTimelineZoom").value);renderTimeline()});$("amsZoomIn").addEventListener("click",()=>{$("amsTimelineZoom").value=Math.min(180,Number($("amsTimelineZoom").value)+10);state.scale=Number($("amsTimelineZoom").value);renderTimeline()});
   $("amsRatio").addEventListener("change",event=>setRatio(event.target.value));$("amsPreviewQuality").addEventListener("change",event=>{setCanvasSize(event.target.value);drawFrame(state.playhead)});
   $("amsPreviewVolume").addEventListener("input",event=>{if(state.audioContext&&state.masterGain)state.masterGain.gain.setTargetAtTime(Number(event.target.value)/100,state.audioContext.currentTime,.03)});
-  const inspectorIds=["amsClipName","amsTrimIn","amsTrimOut","amsSpeed","amsSpeedEnd","amsSpeedMode","amsTransitionIn","amsClipVolume","amsFadeIn","amsFadeOut","amsZoomStart","amsZoomEnd","amsPanX","amsPanY","amsRotation","amsOpacity","amsBlendMode","amsEasing","amsFilter","amsBrightness","amsContrast","amsSaturation","amsText","amsTextColor","amsTextSize","amsTextAlign","amsTextAnimation","amsEffectType","amsEffectStrength"];
+  const inspectorIds=["amsClipName","amsTrimIn","amsTrimOut","amsSpeed","amsSpeedEnd","amsSpeedMode","amsTransitionIn","amsTransitionOut","amsClipVolume","amsFadeIn","amsFadeOut","amsZoomStart","amsZoomEnd","amsPanX","amsPanY","amsRotation","amsOpacity","amsBlendMode","amsEasing","amsFilter","amsBrightness","amsContrast","amsSaturation","amsText","amsTextColor","amsTextSize","amsTextAlign","amsTextAnimation","amsEffectType","amsEffectStrength"];
   inspectorIds.forEach(key=>{const el=$(key);armUndo(el);el.addEventListener("input",applyInspector);el.addEventListener("change",applyInspector)});
   $("amsRuler").addEventListener("click",event=>{const rect=$("amsRuler").getBoundingClientRect();seek((event.clientX-rect.left)/state.scale)});
   $("amsTimelineScroll").addEventListener("wheel",event=>{if(event.shiftKey){event.preventDefault();$("amsTimelineScroll").scrollLeft+=event.deltaY}},{passive:false});
