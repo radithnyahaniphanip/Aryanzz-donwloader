@@ -43,14 +43,16 @@ function renderDetail(){const detail=$("aryGuideDetail"),g=guides.find(item=>ite
 function selectGuide(id){if(!knownIds.has(id))return;activeId=id;renderList();renderDetail();const detail=$("aryGuideDetail");if(detail)detail.scrollTop=0;}
 function toggleComplete(id){if(completed.has(id))completed.delete(id);else completed.add(id);saveProgress();renderProgress();renderList();renderDetail();}
 function openGuide(id){lastFocus=document.activeElement;activeId=knownIds.has(id)?id:(activeId||"speed");activeCategory="all";$("aryGuideSearch").value="";$("aryGuideFilters").querySelectorAll("button").forEach(b=>b.classList.toggle("active",b.dataset.guideFilter==="all"));renderProgress();renderList();renderDetail();previousOverflow=document.body.style.overflow;document.body.style.overflow="hidden";overlay.hidden=false;$("aryGuideClose").focus();}
-function closeGuide(restoreFocus=true){if(overlay.hidden)return;overlay.hidden=true;document.body.style.overflow=previousOverflow;if(restoreFocus&&lastFocus?.isConnected&&!lastFocus.closest("[hidden]"))lastFocus.focus();}
+function closeGuide(restoreFocus=true){if(overlay.hidden)return;overlay.hidden=true;document.body.style.overflow=previousOverflow;if(document.body.dataset.aryGuideId){delete document.body.dataset.aryGuideId;window.aryanzzShowPanel?.("allTools");}if(restoreFocus&&lastFocus?.isConnected&&!lastFocus.closest("[hidden]"))lastFocus.focus();}
 function openFeature(g){closeGuide(false);if(typeof window.aryanzzShowPanel==="function")window.aryanzzShowPanel(g.panel);else document.querySelector('.tool[data-panel="'+g.panel+'"]')?.click();}
 $("aryGuideSearch").addEventListener("input",()=>{renderList();const visible=filteredGuides();if(!visible.some(g=>g.id===activeId)&&visible[0])selectGuide(visible[0].id);});
 $("aryGuideFilters").addEventListener("click",event=>{const button=event.target.closest("[data-guide-filter]");if(!button)return;activeCategory=button.dataset.guideFilter;$("aryGuideFilters").querySelectorAll("button").forEach(b=>b.classList.toggle("active",b===button));renderList();const visible=filteredGuides();if(!visible.some(g=>g.id===activeId)&&visible[0])selectGuide(visible[0].id);});
 overlay.addEventListener("click",event=>{if(event.target===overlay||event.target.closest("[data-guide-close]"))closeGuide();});
 document.addEventListener("keydown",event=>{if(event.key==="Escape"&&!overlay.hidden)closeGuide();if(event.key==="Tab"&&!overlay.hidden){const items=[...overlay.querySelectorAll("button:not(:disabled),input:not(:disabled)")];if(!items.length)return;const first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}}});
 document.addEventListener("click",event=>{const trigger=event.target.closest("[data-guide-open]");if(!trigger)return;event.preventDefault();openGuide(trigger.dataset.guideOpen);});
+document.addEventListener("aryanzz:panel-opened",event=>{if(event.detail?.guideId)openGuide(event.detail.guideId);});
 // Contextual per-panel guide shortcuts are intentionally omitted from the workspace UI.
 window.ARYANZZGuides=Object.freeze({open:openGuide,close:closeGuide,total:guides.length,progress:()=>({completed:completed.size,total:guides.length})});
 renderProgress();renderList();renderDetail();
+if(document.body.dataset.aryGuideId)openGuide(document.body.dataset.aryGuideId);
 })();
