@@ -89,6 +89,21 @@ try{
   assert.equal(cards.length,45,"The visible catalogue must register all 45 dedicated routes.");
   assert.equal(new Set(cards.map(item=>item.slug)).size,45,"Dedicated route slugs must be unique.");
 
+  // Verify every server route without booting a fresh browser page 90 times.
+  // The browser then exercises each route through the real popstate restoration
+  // controller on both desktop and mobile.
+  const routeResponses=[];
+  for(let offset=0;offset<cards.length;offset+=9){
+   const batch=await Promise.all(cards.slice(offset,offset+9).map(async card=>{
+    const response=await fetch(base+"/tools/"+card.slug,{redirect:"follow",signal:AbortSignal.timeout(20000)});
+    return {slug:card.slug,status:response.status,contentType:response.headers.get("content-type")||""};
+   }));
+   routeResponses.push(...batch);
+  }
+  assert.equal(routeResponses.length,45,"All 45 dedicated server routes must be probed.");
+  assert.ok(routeResponses.every(item=>item.status===200&&/text\\/html/i.test(item.contentType)),
+   "Every dedicated route must return its own HTML app shell: "+JSON.stringify(routeResponses.filter(item=>item.status!==200||!/text\\/html/i.test(item.contentType))));
+
   const authGate=page.locator("#aryAuthGate");
   if(await authGate.isVisible().catch(()=>false)){
    const close=page.locator("#aryAuthClose");
@@ -105,9 +120,11 @@ try{
   });
 
   for(const card of cards){
-   const target=base+"/tools/"+card.slug;
-   const response=await page.goto(target,{waitUntil:"commit",timeout:30000});
-   assert.ok(response&&response.status()===200,viewport.name+" "+card.slug+" direct URL must return HTTP 200");
+   const target="/tools/"+card.slug;
+   await page.evaluate(path=>{
+    history.pushState({aryanzzRoute:path},"",path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+   },target);
    if(card.slug==="aryanzz-motion-studio")await page.locator("#amsApp").waitFor({state:"attached",timeout:15000});
    await page.waitForFunction(expected=>{
     const root=document.getElementById("toolsArea");
@@ -118,7 +135,7 @@ try{
      return document.body.dataset.aryToolId===expected.toolId&&subtool?.dataset.v1ltView===expected.toolId;
     }
     return true;
-   },{slug:card.slug,toolId:card.toolId},{timeout:20000});
+   },{slug:card.slug,toolId:card.toolId},{timeout:10000});
 
    const snapshot=await page.evaluate(()=> {
     const root=document.getElementById("toolsArea");
@@ -182,8 +199,38 @@ try{
     await page.locator("#imageFrame").waitFor({state:"visible"});
    }
   }
+  // Open the two flagship editors as real cold-start direct URLs as well.
+  for(const slug of ["aryanzz-motion-studio","photo-studio"]){
+   const direct=await page.goto(base+"/tools/"+slug,{waitUntil:"commit",timeout:30000});
+   assert.ok(direct&&direct.status()===200,viewport.name+" "+slug+" cold-start direct URL must return HTTP 200");
+   await page.waitForFunction(expected=>document.body.dataset.aryToolSlug===expected&&document.querySelector("#toolsArea>.panel.active"),slug,{timeout:15000});
+   if(slug==="aryanzz-motion-studio"){
+    await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
+    const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64");
+    await page.locator("#amsImport").setInputFiles({name:"qa-still.png",mimeType:"image/png",buffer:png});
+    await page.waitForFunction(()=>document.querySelectorAll("#amsTracks .ams-clip").length>=1,null,{timeout:15000});
+    await page.locator("#amsAddTitle").click();
+    await page.locator("#amsAddEffect").click();
+    assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" Motion Studio must render all eight editing tracks");
+    assert.equal(await page.locator("#amsTracks .ams-clip").count(),3,viewport.name+" importing media, adding a title and adding an effect must create three real timeline clips");
+    assert.equal(await page.locator("#amsTracks .ams-clip-trim-left").count(),3,viewport.name+" Motion Studio clips must expose trim-in handles");
+    assert.equal(await page.locator("#amsTracks .ams-clip-trim-right").count(),3,viewport.name+" Motion Studio clips must expose trim-out handles");
+   }else{
+    await page.locator("#imageStudioFile").setInputFiles({name:"qa-photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64")});
+    await page.waitForFunction(()=>document.getElementById("imageEditorEmpty")?.hidden===true&&document.getElementById("imageEditorStatus")?.textContent.includes("Gambar siap diedit"),null,{timeout:15000});
+    await page.locator("#imageFilterPreset").selectOption("cinema");
+    await page.locator("#imageOverlayText").fill("ARYANZZ QA");
+    await page.locator("#imageSticker").selectOption("★");
+    await page.locator("#imageFrame").selectOption("white");
+    const downloadPromise=page.waitForEvent("download",{timeout:15000});
+    await page.locator("#imageExport").click();
+    const download=await downloadPromise;
+    assert.match(download.suggestedFilename(),/\\.(png|jpe?g|webp)$/i,viewport.name+" Photo Studio export must produce an image file");
+   }
+   if(screenshots.has(slug))await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+slug+".png",animations:"disabled"});
+  }
   await context.close();
-  console.log("PASS "+viewport.name+": "+cards.length+" direct tool routes, page identities, metadata, active panels and horizontal-overflow checks.");
+  console.log("PASS "+viewport.name+": 45 tool routes, identities, metadata, responsive panels, and live Photo/Motion editing interactions.");
  }
 
  const accents=new Map();
