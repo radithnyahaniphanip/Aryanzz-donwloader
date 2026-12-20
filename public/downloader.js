@@ -1188,9 +1188,9 @@
     return !!source&&source.origin===location.origin&&source.pathname==="/api/social-file";
   }
   async function convertYoutubeAudioStreamToMp3(bytes,sourceExt,info,bar,progressText,progressMeta,bitrate=192){
-    const allowed=new Set(["m4a","aac","mp3","webm","opus","ogg","wav","flac","oga","wma","aiff","aif","mka"]);
+    const allowed=new Set(["m4a","aac","mp3","mp4","m4v","mov","avi","3gp","webm","opus","ogg","wav","flac","oga","wma","aiff","aif","mka"]);
     const ext=String(sourceExt||"").toLowerCase();
-    if(!allowed.has(ext)||!bytes?.byteLength)throw new Error("Stream audio tidak valid untuk konversi MP3.");
+    if(!allowed.has(ext)||!bytes?.byteLength)throw new Error("Sumber media tidak valid untuk konversi MP3.");
     const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
     const maxInput=lowMemory?24*1024*1024:80*1024*1024;
     if(bytes.byteLength>maxInput)throw new Error("Audio terlalu besar untuk konversi MP3 di HP ini. Pilih format audio asli.");
@@ -1208,12 +1208,12 @@
       proofUrl.searchParams.set("v",build);
       const {verifyExactMp3Output}=await import(proofUrl.href);
       signal?.throwIfAborted();
-      engine=await loadBrowserFfmpeg(progressText,progressMeta,bar,"Mengonversi audio asli "+formatDownloadSize(bytes.byteLength)+" menjadi MP3.");
+      engine=await loadBrowserFfmpeg(progressText,progressMeta,bar,"Mengekstrak audio dari media asli "+formatDownloadSize(bytes.byteLength)+" menjadi MP3.");
       signal?.throwIfAborted();
       const track=bar?.parentElement;
       track?.classList.add("is-indeterminate");track?.removeAttribute("aria-valuenow");
       progressText.textContent="Mengubah stream audio menjadi MP3…";
-      progressMeta.textContent="Audio asli sudah diunduh. Menggunakan encoder MP3 pada perangkat, tanpa mengambil video.";
+      progressMeta.textContent="Sumber asli sudah diunduh. FFmpeg mengekstrak trek audio di perangkat tanpa layanan konversi eksternal.";
       await engine.writeFile(input,bytes);
       signal?.throwIfAborted();
       const code=await engine.exec(["-v","error","-xerror","-i",input,"-map","0:a:0","-vn","-c:a","libmp3lame","-b:a",rate+"k","-ar","44100","-id3v2_version","3","-fs",String(maxInput),"-y",output],300000);
@@ -1901,12 +1901,12 @@ function socialNetworkPlan(selected=0){
   async function readSocialMp3Input(url,size,bar,progressText,progressMeta){
     const lowMemory=(Number(navigator.deviceMemory)||4)<=2;
     const limit=lowMemory?24*1024*1024:80*1024*1024;
-    if(size>limit)throw new Error("Audio terlalu besar untuk dikonversi ke MP3 di HP ini. Pilih format sumber.");
+    if(size>limit)throw new Error("Media sumber terlalu besar untuk dikonversi ke MP3 di HP ini. Pilih format audio asli.");
     const response=await fetch(url.href,{cache:"no-store",credentials:"same-origin",signal:downloadTimeoutSignal(90000)});
-    if(!response.ok)throw new Error("File audio asli tidak bisa diambil (HTTP "+response.status+").");
+    if(!response.ok)throw new Error("File sumber audio/video tidak bisa diambil (HTTP "+response.status+").");
     const contentType=String(response.headers.get("content-type")||"").toLowerCase();
     if(contentType.includes("text/html")||contentType.includes("application/json")||contentType.includes("text/plain"))
-      throw new Error("Sumber mengembalikan halaman atau respons JSON, bukan audio.");
+      throw new Error("Sumber mengembalikan halaman atau respons JSON, bukan file media.");
     const reader=response.body?.getReader();
     if(!reader)throw new Error("Browser ini tidak mendukung transfer audio aman untuk konversi MP3.");
     const chunks=[];let total=0;const startedAt=Date.now();
@@ -1916,9 +1916,9 @@ function socialNetworkPlan(selected=0){
         const part=await reader.read();
         if(part.done)break;
         total+=part.value.byteLength;
-        if(total>limit)throw new Error("Audio melewati batas memori untuk konversi MP3.");
+        if(total>limit)throw new Error("Media sumber melewati batas memori untuk konversi MP3.");
         chunks.push(part.value);
-        updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh audio asli",received:total,total:size,startedAt,base:0,span:65,target:"MP3"});
+        updateDownloadProgress(bar,progressText,progressMeta,{stage:"Mengunduh sumber audio/video",received:total,total:size,startedAt,base:0,span:65,target:"MP3"});
       }
     }catch(error){try{await reader.cancel();}catch{}throw error;}
     if(size&&total!==size)throw new Error("Audio dari sumber terpotong.");
@@ -1936,9 +1936,20 @@ function socialNetworkPlan(selected=0){
         const all=mode==="video"
           ?formats.filter(item=>item.mode==="video"&&item.downloadUrl&&["mp4","m4v","webm"].includes(String(item.ext||"").toLowerCase())&&(!item.videoOnly||providerAudioForVideo(item,formats)))
           :formats.filter(item=>item.mode===mode&&item.downloadUrl);
+        // If a public provider exposes only a muxed video file, reuse that exact
+        // verified source and extract its audio locally for MP3. Never use
+        // video-only tracks or invent an audio stream.
+        const embeddedAudioVideo=mode==="audio"&&requestedAudioFormat==="mp3"
+          ?formats.filter(item=>item?.mode==="video"&&item?.downloadUrl&&
+            ["mp4","m4v","mov","webm","avi","3gp"].includes(String(item.ext||"").toLowerCase())&&
+            item.videoOnly!==true&&(item.hasAudio===true||item.videoOnly===false||item.has_audio===true||item.audio===true))
+            .sort((a,b)=>(Number(a.filesize)||Infinity)-(Number(b.filesize)||Infinity)||
+              (Number(a.height)||0)-(Number(b.height)||0)).slice(0,1)
+          :[];
         let orderedCandidates=[];
         if(mode==="audio"){
-          orderedCandidates=[...all.filter(item=>item.ext===requestedAudioFormat),...all.filter(item=>item.ext!==requestedAudioFormat)];
+          const directAudio=[...all.filter(item=>item.ext===requestedAudioFormat),...all.filter(item=>item.ext!==requestedAudioFormat)].slice(0,2);
+          orderedCandidates=[...directAudio,...embeddedAudioVideo];
         }else{
           const wanted=Number(quality)||0;
           const eligible=wanted>0?all.filter(item=>Number(item.height)===wanted):all;
