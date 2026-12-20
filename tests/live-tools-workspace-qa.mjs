@@ -62,6 +62,7 @@ try{
   const cards=await page.locator("#toolGrid .tool").evaluateAll(nodes=>nodes.map(card=>({
    slug:card.dataset.toolRoute||"",
    title:card.querySelector("b")?.textContent?.trim()||"",
+   description:card.querySelector("small")?.textContent?.trim()||"",
    panelId:card.dataset.panel||"",
    toolId:card.dataset.v1ltOpen||"",
    guideId:card.dataset.guideOpen||""
@@ -107,6 +108,7 @@ try{
     const script=document.querySelector('script[src*="workspace-identities.js"]');
     return {
      title:document.title,
+     description:document.querySelector('meta[name="description"]')?.content||"",
      slug:document.body.dataset.aryToolSlug||"",
      theme:root?.dataset.aryToolTheme||"",
      view:root?.dataset.view||"",
@@ -126,6 +128,7 @@ try{
    });
    assert.equal(snapshot.slug,card.slug,viewport.name+" "+card.slug+" route identity mismatch");
    assert.ok(snapshot.title.startsWith(card.title+" · ARYANZZ"),viewport.name+" "+card.slug+" page title metadata mismatch: "+snapshot.title);
+   assert.equal(snapshot.description,card.description.slice(0,155),viewport.name+" "+card.slug+" page description metadata mismatch");
    assert.ok(snapshot.theme,viewport.name+" "+card.slug+" has no visual identity theme");
    assert.ok(snapshot.accent,viewport.name+" "+card.slug+" has no theme accent token");
    assert.ok(snapshot.surface&&snapshot.browserTheme===snapshot.surface,viewport.name+" "+card.slug+" Android browser chrome does not match its workspace theme");
