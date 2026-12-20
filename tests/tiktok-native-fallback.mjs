@@ -86,7 +86,7 @@ try{
   assert.equal(response.status,200,"public TikTok short link should fall back to hydration metadata");
   const info=await response.json();
   assert.equal(info.canonicalUrl,canonicalUrl,"canonical link should be extracted from TikTok page metadata");
-  assert.equal(info.providerName,"TikTok public page fallback");
+  assert.equal(info.providerName,"TikTok public page verified fallback");
   assert.equal(info.title,"TikTok native page fallback regression");
   assert.equal(info.duration,14);
   const readerResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
@@ -128,7 +128,7 @@ try{
   }),{});
   assert.equal(apiInfoResponse.status,200,"public item-detail endpoint should supply metadata when page hydration is unavailable");
   const apiInfo=await apiInfoResponse.json();
-  assert.equal(apiInfo.providerName,"TikTok public page fallback");
+  assert.equal(apiInfo.providerName,"TikTok public page verified fallback");
   assert.equal(apiInfo.title,"TikTok item detail API regression");
   assert.equal(apiInfo.duration,9);
   assert.ok(apiInfo.formats.some(item=>item.mode==="video"&&item.height===480));
