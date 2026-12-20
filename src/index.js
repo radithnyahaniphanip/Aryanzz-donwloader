@@ -680,6 +680,9 @@ async function platformMediaInfo(request,env){
   let primaryData=await primary.clone().json().catch(()=>({}));
   let primaryResponse=primary;
   const primaryHasMedia=primary.ok&&primaryData?.ok!==false&&Array.isArray(primaryData?.formats)&&primaryData.formats.some(item=>item?.mode==="video"||item?.mode==="audio");
+  // Threads has its own canonical-post and media-version cascade; keep that
+  // route intact instead of applying the single-file social proxy filter.
+  if(primaryHasMedia&&key==="threads")return primary;
   if(primaryHasMedia){
     const verifiedPrimary=await verifyPublicProviderFormats(primaryData,request.url,body?.fast===true?2:8);
     const verifiedMedia=verifiedPrimary.formats.some(item=>item&&["video","audio"].includes(item.mode)&&item.verified===true);
