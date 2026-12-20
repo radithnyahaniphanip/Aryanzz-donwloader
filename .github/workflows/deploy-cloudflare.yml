@@ -299,6 +299,12 @@ jobs:
         env:
           WORKER_URL: ${{ steps.preview.outputs.url }}
         run: node tests/live-tiktok-user-link.mjs
+      - name: Probe the user's three TikTok short links on V2 repair preview
+        if: always() && steps.preview.outputs.url != '' && github.event_name == 'pull_request' && github.head_ref == 'fix/chrome-media-340e6ba1'
+        continue-on-error: true
+        env:
+          WORKER_URL: ${{ steps.preview.outputs.url }}
+        run: node tests/live-tiktok-user-provided-links.mjs
 
       - name: Live production YouTube link probe (metadata only; no download)
         if: always() && github.event_name == 'pull_request' && (github.head_ref == 'fix/aryanzz-tube-native-donghua-player-20261127' || github.head_ref == 'feat/aryanzz-clean-feed-channel-shiro-trial-20261130' || github.head_ref == 'fix/aryanzz-tube-private-clean-player-20261130')
