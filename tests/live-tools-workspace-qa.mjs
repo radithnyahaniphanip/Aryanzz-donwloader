@@ -126,7 +126,7 @@ try{
    assert.ok(snapshot.cssLoaded&&snapshot.jsLoaded,viewport.name+" "+card.slug+" identity assets are missing");
    assert.ok(snapshot.scrollWidth<=snapshot.viewportWidth+4,viewport.name+" "+card.slug+" horizontal overflow: "+snapshot.scrollWidth+"px > "+snapshot.viewportWidth+"px");
    assert.equal(new URL(snapshot.canonical).pathname,"/tools/"+card.slug,viewport.name+" "+card.slug+" canonical URL mismatch");
-   results.push({viewport:viewport.name,slug:card.slug,theme:snapshot.theme,accent:snapshot.accent,panel:snapshot.panel});
+   results.push({viewport:viewport.name,slug:card.slug,theme:snapshot.theme,accent:snapshot.accent,surface:snapshot.surface,panel:snapshot.panel});
 
    if(screenshots.has(card.slug)){
     await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+card.slug+".png",animations:"disabled"});
@@ -146,6 +146,8 @@ try{
  assert.equal(shared.length,0,"Every dedicated tool should resolve to its own accent token: "+JSON.stringify(shared));
  assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,44,
   "Every tool must resolve to one of 44 unique visual themes.");
+ assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.surface)).size,44,
+  "Every tool must use a distinct mobile browser-chrome surface color.");
 
  const navContext=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
  const navPage=await navContext.newPage();
@@ -178,6 +180,7 @@ try{
   pageLoads:results.length,
   uniqueThemes:new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.theme)).size,
   uniqueAccentTokens:accents.size,
+  uniqueSurfaceTokens:new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.surface)).size,
   screenshots:[...screenshots].flatMap(slug=>viewports.map(view=>view.name+"-"+slug+".png"))
  }));
 }finally{
