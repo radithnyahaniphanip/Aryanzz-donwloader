@@ -207,6 +207,10 @@ body #home>.v89-welcome .v89-welcome-copy{
 body #home>.v89-welcome .v89-welcome-mark{
   animation:ary-home-float 7s ease-in-out infinite!important;
 }
+body #home>.v89-welcome .v89-welcome-mark img{
+  transform-origin:50% 50%;
+  animation:ary-home-float 7s ease-in-out infinite!important;
+}
 body #home>.v89-welcome .v89-welcome-mark::before{
   animation:ary-home-orbit 19s linear infinite!important;
 }
@@ -223,6 +227,7 @@ body #home .v674-download{
   body #home>.v89-welcome::after,
   body #home>.v89-welcome .v89-welcome-copy,
   body #home>.v89-welcome .v89-welcome-mark,
+  body #home>.v89-welcome .v89-welcome-mark img,
   body #home>.v89-welcome .v89-welcome-mark::before,
   body #home .v674-download{
     animation:none!important;
@@ -234,6 +239,7 @@ body[data-motion="off"] #home>.v89-welcome::after{display:none!important}
 body[data-motion="off"] #home>.v89-welcome,
 body[data-motion="off"] #home>.v89-welcome .v89-welcome-copy,
 body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark,
+body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark img,
 body[data-motion="off"] #home>.v89-welcome .v89-welcome-mark::before,
 body[data-motion="off"] #home .v674-download{
   animation:none!important;
