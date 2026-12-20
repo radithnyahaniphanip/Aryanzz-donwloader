@@ -530,3 +530,13 @@ body .nav button.active{
   }
   body #home .v674-download{margin-top:0!important;padding:16px!important;border-radius:20px!important}
 }
+
+/* Beat the legacy V1 grid's higher-specificity selector without changing its JS. */
+#home .v674-download[data-mode="link"] #platformPicker.v736-platforms{
+  grid-template-columns:repeat(6,minmax(0,1fr))!important;
+}
+@media(max-width:760px){
+  #home .v674-download[data-mode="link"] #platformPicker.v736-platforms{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  }
+}
