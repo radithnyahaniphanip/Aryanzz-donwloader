@@ -79,7 +79,8 @@ for(const row of rows){
     row.providerDiagnostics=data.providerDiagnostics||null;
     if(spotify&&search.status===404)row.detail="The current production Worker does not expose /api/music/search yet; the branch adds this route, but it is not deployed.";
     else if(!search.ok||data.ok===false)row.detail=String(data.error||"Title search failed").slice(0,180);
-    const candidate=row.platform==="youtube"&&sampleLinks.youtube?{url:sampleLinks.youtube,platform:"youtube"}:searchItems.find(item=>item?.url&&(item.platform||spotify))||(sampleLinks[row.platform]?{url:sampleLinks[row.platform],platform:row.platform}:null);
+    row.searchSamples=searchItems.slice(0,5).map(item=>({title:String(item?.title||"").slice(0,120),url:item?.url||null,platform:item?.platform||row.platform,verified:item?.verified===true,searchOnly:item?.searchOnly===true}));
+    const candidate=searchItems.find(item=>item?.url&&(item.platform||spotify))||(sampleLinks[row.platform]?{url:sampleLinks[row.platform],platform:row.platform}:null);
     if(candidate){
       row.sourceUrl=candidate.url;
       try{
