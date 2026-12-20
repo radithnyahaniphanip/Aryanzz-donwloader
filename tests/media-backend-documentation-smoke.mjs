@@ -7,7 +7,7 @@ const [readme,render,docker,packageJson,server,worker,legacy]=await Promise.all(
   read("server/index.js"),read("src/index.js"),read("integrations/scrapr-bridge/README.md")
 ]);
 const pkg=JSON.parse(packageJson);
-assert.ok(readme.includes("optional self-hosted backend")&&readme.includes("not considered live merely because the blueprint exists"),
+assert.ok(readme.toLowerCase().includes("optional self-hosted backend")&&readme.includes("not considered live merely because the blueprint exists"),
   "Documentation must distinguish optional backend code from a deployed, verified backend.");
 assert.ok(readme.includes("Render")&&readme.includes("Railway is not part of this architecture"),
   "V2 docs must describe Render as the optional backend and must not imply Railway is required.");
