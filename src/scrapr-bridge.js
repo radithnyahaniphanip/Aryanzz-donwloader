@@ -23,10 +23,15 @@ let cachedCatalog = null;
 let cachedCatalogUntil = 0;
 
 export function scraprBridgeOrigin(env) {
+  // External bridges are opt-in only. Existing Railway URLs are rejected so
+  // an old production secret cannot silently restore the retired dependency.
+  if (String(env?.SCRAPR_BRIDGE_ALLOW_PUBLIC || "").trim().toLowerCase() !== "true") return "";
   try {
     const url = new URL(String(env?.SCRAPR_BRIDGE_URL || "").trim());
+    const host = url.hostname.toLowerCase();
     if (url.protocol !== "https:" || url.username || url.password || url.port ||
-        url.pathname !== "/" || url.search || url.hash) return "";
+        url.pathname !== "/" || url.search || url.hash ||
+        host === "railway.app" || host.endsWith(".railway.app") || /railway/i.test(host)) return "";
     return url.origin;
   } catch { return ""; }
 }
