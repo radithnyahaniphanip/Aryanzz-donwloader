@@ -194,6 +194,6 @@ for(const unverified of [
   "https://test@www.tiktok.com/@sample/photo/7700245304691461383", "http://www.tiktok.com/@sample/photo/7700245304691461383",
   "https://www.tiktok.com/@sample/photo/not-an-item-id", undefined
 ]) assert.equal(officialPhotoSource(unverified),null,"Only a verified canonical photo post belongs in the official action: "+unverified);
-assert.ok(downloader.includes("verifiedTikTokPhotoSource(info.canonicalUrl)"));
+assert.ok(downloader.includes("verifiedTikTokPhotoSource(info.canonicalUrl||url.href)"));
 assert.ok(downloader.includes("Foto asli belum dapat diverifikasi. Unduhan foto dan pembuatan slideshow tidak tersedia"));
 assert.ok(!downloader.includes("Pastikan tautan Photo Mode dapat dibuka tanpa login"));
