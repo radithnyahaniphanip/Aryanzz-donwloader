@@ -29,17 +29,20 @@
     "tools": {
       "root": "#toolsArea",
       "css": [
-        "/workspace-tools.css"
+        "/workspace-tools.css",
+        "/workspace-identities.css"
       ],
       "js": [
-        "/workspace-tools.js"
+        "/workspace-tools.js",
+        "/workspace-identities.js"
       ],
       "features": [
         "tool search",
         "tool category filters and live category counts",
-        "38-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
+        "44-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
         "consistent back navigation for every tool screen",
-        "unified responsive visual system for all internal tool panels"
+        "shared responsive navigation shell with 44 individual tool identities and page-specific visual systems",
+        "per-tool theme registry, unique workspace palettes, ambient motion, and reduced-motion support"
       ]
     },
     "library": {
