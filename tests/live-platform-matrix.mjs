@@ -374,6 +374,23 @@ for(const platform of ["youtube","spotify"]){
   console.log("[PLAYLIST-SEARCH] "+JSON.stringify({platform,...live.playlists[platform]}));
 }
 
+const youtubeAudioSource=rows.find(row=>row.platform==="youtube"&&row.sourceUrl)?.sourceUrl||sampleLinks.youtube;
+if(youtubeAudioSource){
+  try{
+    const audioProbeUrl=new URL("/api/download",base);
+    audioProbeUrl.searchParams.set("url",youtubeAudioSource);
+    audioProbeUrl.searchParams.set("mode","audio");
+    audioProbeUrl.searchParams.set("bitrate","320");
+    audioProbeUrl.searchParams.set("probe","1");
+    const response=await fetch(audioProbeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(65000)});
+    const data=await response.json().catch(()=>({}));
+    live.backendAudioPreflight={http:response.status,ready:response.ok&&data.ready===true,
+      bitrate:Number(data.bitrate)||320,audioAvailable:data.audioAvailable===true,
+      error:String(data.error||"").slice(0,180)};
+  }catch(error){live.backendAudioPreflight={error:String(error?.message||error).slice(0,180)}}
+  console.log("[BACKEND-AUDIO-PREFLIGHT] "+JSON.stringify(live.backendAudioPreflight));
+}
+
 const summary={
   generatedAt:new Date().toISOString(),
   catalogPlatformCount:PLATFORM_CATALOG.length,
@@ -394,11 +411,30 @@ const summary={
   imageSearchOk:rows.filter(row=>row.imageSearchStatus==="ok").length,
   imageSearchWithResults:rows.filter(row=>row.imageResults>0).length,
   imageDownloadReady:rows.filter(row=>row.imageDownloadReady).length,
+  backendFormatReady:rows.filter(row=>row.backendPreflight?.ready===true).length,
+  backendVideoFormatsReady:rows.filter(row=>row.searchMode==="video"&&row.backendPreflight?.ready===true).length,
+  backendAudioFormatsReady:rows.filter(row=>row.searchMode==="audio"&&row.backendPreflight?.ready===true).length,
+  backendAudioPreflightReady:live.backendAudioPreflight?.ready===true,
   imageLink:live.imageLink,
   spotifyEmbedAvailable:rows.some(row=>row.platform==="spotify"&&row.embedAvailable),
   live,
   rows
 };
+const requiredCoreVideoPlatforms=["youtube","tiktok","instagram","facebook"];
+const coreVideoFailures=requiredCoreVideoPlatforms.filter(platform=>{
+  const row=rows.find(item=>item.platform===platform&&item.searchMode==="video");
+  return !row||!(row.mediaProbe?.valid===true||row.backendPreflight?.ready===true);
+});
+const audioSearchWithResults=rows.filter(row=>row.searchMode==="audio"&&row.searchResults>0).length;
+const audioOutputReady=summary.verifiedAudioFiles>0||summary.backendAudioPreflightReady;
+const releaseBlockers=[];
+if(coreVideoFailures.length)releaseBlockers.push("Core MP4 extraction/format readiness missing: "+coreVideoFailures.join(", "));
+if(audioSearchWithResults===0||!audioOutputReady)releaseBlockers.push("Cari Judul audio and MP3 320 kbps are not both verified.");
+if(!live.playlists.youtube?.ok)releaseBlockers.push("YouTube playlist search/resolve returned no usable playlist.");
+if(!summary.live.globalSearches.video?.results)releaseBlockers.push("Global video title search returned no results.");
+if(summary.imageDownloadReady===0)releaseBlockers.push("No real image preview/download passed signature verification.");
+summary.releaseGate={passed:releaseBlockers.length===0,coreVideoFailures,audioSearchWithResults,audioOutputReady,
+  youtubePlaylistReady:live.playlists.youtube?.ok===true,blockers:releaseBlockers};
 writeFileSync("platform-matrix.json",JSON.stringify(summary,null,2)+"\n");
 console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   catalogPlatformCount:summary.catalogPlatformCount,
@@ -419,9 +455,18 @@ console.log("[PLATFORM-MATRIX-SUMMARY] "+JSON.stringify({
   imageSearchOk:summary.imageSearchOk,
   imageSearchWithResults:summary.imageSearchWithResults,
   imageDownloadReady:summary.imageDownloadReady,
+  backendFormatReady:summary.backendFormatReady,
+  backendVideoFormatsReady:summary.backendVideoFormatsReady,
+  backendAudioFormatsReady:summary.backendAudioFormatsReady,
+  backendAudioPreflightReady:summary.backendAudioPreflightReady,
   imageLink:summary.imageLink,
   spotifyEmbedAvailable:summary.spotifyEmbedAvailable,
   platformStatus:summary.live.platformStatus,
   globalSearches:summary.live.globalSearches,
-  playlists:summary.live.playlists
+  playlists:summary.live.playlists,
+  releaseGate:summary.releaseGate
 }));
+if(!summary.releaseGate.passed){
+  console.error("[PLATFORM-MATRIX-RELEASE-BLOCKED] "+JSON.stringify(summary.releaseGate));
+  process.exitCode=1;
+}
