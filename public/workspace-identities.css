@@ -199,3 +199,58 @@
  #toolsArea[data-view="tool"]::before{animation-duration:24s}
  #toolsArea[data-view="tool"]::after{animation:none}
 }
+
+
+/* Functional layout signatures: preserve each tool's own controls and give its
+   existing workspace a layout that matches the job it performs. */
+#toolsArea[data-ary-tool-theme="shiro"] #aiStudio .ary-ai-app{border:1px solid var(--ary-identity-line);border-radius:24px;overflow:hidden;box-shadow:0 18px 50px rgba(0,0,0,.2)}
+#toolsArea[data-ary-tool-theme="shiro"] #aiStudio .ary-ai-topbar{background:rgba(15,14,29,.78);backdrop-filter:blur(18px);border-bottom:1px solid var(--ary-identity-line)}
+#toolsArea[data-ary-tool-theme="shiro"] #aiStudio .ary-ai-mark{box-shadow:0 0 24px var(--ary-identity-glow)}
+#toolsArea[data-ary-tool-theme="video"] #editor .editor-pro-head{padding:18px;border:1px solid var(--ary-identity-line);border-radius:15px;background:linear-gradient(120deg,rgba(174,210,69,.09),transparent 65%)}
+#toolsArea[data-ary-tool-theme="video"] #editor .editor-sourcebar{position:sticky;top:8px;z-index:4;padding:9px;border:1px solid var(--ary-identity-line);border-radius:13px;background:rgba(11,18,12,.88);backdrop-filter:blur(14px)}
+#toolsArea[data-ary-tool-theme="video"] #editor :is(.editor-timeline,.editor-track,.editor-preview){border-color:var(--ary-identity-line)}
+#toolsArea[data-ary-tool-theme="audio"] #audioStudio .audio-file-drop{border:1px dashed var(--ary-identity-accent);border-radius:22px;background:radial-gradient(ellipse at 50% 0%,var(--ary-identity-glow),transparent 72%),rgba(9,19,28,.68);transition:transform .24s,border-color .24s,box-shadow .24s}
+#toolsArea[data-ary-tool-theme="audio"] #audioStudio .audio-file-drop:hover{transform:translateY(-3px);box-shadow:0 14px 34px var(--ary-identity-glow)}
+#toolsArea[data-ary-tool-theme="audio"] #audioStudio .audio-studio-mark{color:var(--ary-identity-accent);filter:drop-shadow(0 0 18px var(--ary-identity-glow))}
+#toolsArea[data-ary-tool-theme="music"] #musicFinder .music-head{padding:18px;border:1px solid var(--ary-identity-line);border-radius:22px;background:linear-gradient(120deg,rgba(202,235,77,.1),transparent 68%)}
+#toolsArea[data-ary-tool-theme="music"] #musicFinder .music-head-mark{color:var(--ary-identity-accent);filter:drop-shadow(0 0 16px var(--ary-identity-glow))}
+#toolsArea[data-ary-tool-theme="media"] #mediaStudio .media-studio-hero{padding:20px;border:1px solid var(--ary-identity-line);border-radius:18px;background:linear-gradient(130deg,rgba(211,164,99,.12),transparent 72%)}
+#toolsArea[data-ary-tool-theme="media"] #mediaStudio .media-studio-stats>div{border:1px solid var(--ary-identity-line);border-radius:14px;background:rgba(10,15,20,.5)}
+#toolsArea[data-ary-tool-theme="queue"] #queue .queue-counts{padding:12px 15px;border:1px solid var(--ary-identity-line);border-radius:12px;background:var(--ary-identity-glow);color:var(--ary-identity-accent);font-variant-numeric:tabular-nums}
+#toolsArea[data-ary-tool-theme="queue"] #queue .queue-entry{border:1px solid var(--ary-identity-line);border-radius:16px;padding:15px;background:rgba(15,18,23,.52)}
+#toolsArea[data-ary-tool-theme="photo"] #imageTools .image-studio-heading{padding:16px 18px;border:1px solid var(--ary-identity-line);border-radius:20px;background:linear-gradient(110deg,rgba(242,166,111,.13),transparent 75%)}
+#toolsArea[data-ary-tool-theme="photo"] #imageTools .image-editor-preview{border:1px solid var(--ary-identity-line);border-radius:20px;background-color:#171313;background-image:linear-gradient(45deg,rgba(255,255,255,.035) 25%,transparent 25%),linear-gradient(-45deg,rgba(255,255,255,.035) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,rgba(255,255,255,.035) 75%),linear-gradient(-45deg,transparent 75%,rgba(255,255,255,.035) 75%);background-size:22px 22px;background-position:0 0,0 11px,11px -11px,-11px 0}
+#toolsArea[data-ary-tool-theme="avatar"] #avatarStudio .ary-studio-header{padding:18px;border:1px solid var(--ary-identity-line);border-radius:24px;background:linear-gradient(125deg,rgba(237,126,205,.12),rgba(138,123,255,.08),transparent)}
+#toolsArea[data-ary-tool-theme="avatar"] #avatarStudio .ary-avatar-preview{border:1px solid var(--ary-identity-line);border-radius:24px;background:radial-gradient(ellipse at 50% 15%,var(--ary-identity-glow),transparent 70%),rgba(15,12,23,.72)}
+#toolsArea[data-ary-tool-theme="document"] #pdfTools>h3{padding:15px 17px;border-left:3px solid var(--ary-identity-accent);background:linear-gradient(90deg,var(--ary-identity-glow),transparent);letter-spacing:-.3px}
+#toolsArea[data-ary-tool-theme="document"] #pdfTools :is(textarea,input,select){border-radius:9px!important;background:#0b1420!important}
+#toolsArea[data-ary-tool-theme="developer"] #codeToApk .ary-apk-header{padding:18px;border:1px solid var(--ary-identity-line);border-radius:13px;background:linear-gradient(115deg,rgba(67,181,108,.11),transparent 70%)}
+#toolsArea[data-ary-tool-theme="developer"] #codeToApk .ary-apk-section-title{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.5px}
+#toolsArea[data-ary-tool-theme="developer"] #codeToApk .ary-apk-source{border:1px solid rgba(100,210,140,.25);border-radius:10px;background:#07100d!important;color:#d1f6dc!important;line-height:1.65}
+#toolsArea[data-ary-tool-theme="speed"] #speed .speed-heading{padding:18px;border:1px solid var(--ary-identity-line);border-radius:24px;background:radial-gradient(ellipse at 90% 0%,var(--ary-identity-glow),transparent 55%)}
+#toolsArea[data-ary-tool-theme="speed"] #speed .speed-heading-icon{color:var(--ary-identity-accent);filter:drop-shadow(0 0 14px var(--ary-identity-glow))}
+#toolsArea[data-ary-tool-theme="bypass"] #linkBypass .v93-bypass-hero{padding:20px;border:1px solid var(--ary-identity-line);border-radius:18px;background:linear-gradient(120deg,rgba(238,139,72,.13),transparent 75%)}
+#toolsArea[data-ary-tool-theme="bypass"] #linkBypass .v93-bypass-mark{color:var(--ary-identity-accent);filter:drop-shadow(0 0 15px var(--ary-identity-glow))}
+#toolsArea[data-ary-tool-theme="chatmock"] #waQuoteTools .waq-hero{padding:18px;border:1px solid var(--ary-identity-line);border-radius:22px;background:linear-gradient(120deg,rgba(71,190,122,.13),transparent 72%)}
+#toolsArea[data-ary-tool-theme="chatmock"] #waQuoteTools .waq-mark{color:var(--ary-identity-accent);box-shadow:0 0 24px var(--ary-identity-glow)}
+#toolsArea[data-ary-tool-theme="gradient"] #gradientStudio .v680-tool-layout{gap:16px}
+#toolsArea[data-ary-tool-theme="gradient"] #gradientStudio .v680-tool-card{border-color:var(--ary-identity-line);border-radius:20px;background:rgba(15,13,25,.68)}
+#toolsArea[data-ary-tool-theme="qr"] #qrTools #qrCanvas{border:1px dashed var(--ary-identity-line);border-radius:16px;background:#fff!important}
+#toolsArea[data-ary-tool-theme="security"] #securityTools #passwordOutput{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.6px}
+#toolsArea[data-ary-tool-theme="camera"] #heart video{border:1px solid var(--ary-identity-line);border-radius:20px;background:#05090e;box-shadow:0 15px 38px rgba(0,0,0,.25)}
+#toolsArea[data-ary-tool-theme="lab"] #toolbox100 .t100-card{border-color:var(--ary-identity-line);background:linear-gradient(145deg,rgba(16,39,55,.86),rgba(9,21,33,.92))}
+#toolsArea[data-ary-tool-theme="lab"] #toolbox100 .t100-card:hover{box-shadow:0 12px 26px var(--ary-identity-glow)}
+#toolsArea[data-ary-tool-theme="emote"] #emoteStudio .v1lt-view{border-radius:24px;background:radial-gradient(ellipse at 85% 0%,var(--ary-identity-glow),transparent 60%)}
+#toolsArea[data-ary-tool-theme="videometa"] #v1LightTools .v1lt-tool-card{border-radius:10px}
+#toolsArea[data-ary-tool-theme="frame"] #v1LightTools .v1lt-tool-card{border-radius:16px;border-color:var(--ary-identity-line)}
+#toolsArea[data-ary-tool-theme="contactsheet"] #v1LightTools .v1lt-tool-card{border-radius:20px;background:linear-gradient(145deg,rgba(32,28,57,.8),rgba(16,15,30,.9))}
+#toolsArea[data-ary-tool-theme="exif"] #v1LightTools .v1lt-tool-card{border-radius:12px;border-left:2px solid var(--ary-identity-accent)}
+#toolsArea[data-ary-tool-theme="palette"] #v1LightTools .v1lt-tool-card{border-radius:24px;background:linear-gradient(135deg,rgba(241,125,187,.1),rgba(130,144,255,.1),rgba(86,211,193,.08))}
+#toolsArea[data-ary-tool-theme="blur"] #v1LightTools .v1lt-tool-card{border-radius:22px;background:rgba(17,26,39,.8)}
+#toolsArea[data-ary-tool-theme="zip"] #v1LightTools .v1lt-tool-card{border-radius:16px;border-style:dashed}
+#toolsArea[data-ary-tool-theme="rename"] #v1LightTools .v1lt-tool-card{border-radius:12px}
+#toolsArea[data-ary-tool-theme="duplicates"] #v1LightTools .v1lt-tool-card{border-radius:20px;border-left:2px solid var(--ary-identity-accent)}
+#toolsArea[data-ary-tool-theme="splitter"] #v1LightTools .v1lt-tool-card{border-radius:10px;border-style:double}
+#toolsArea[data-ary-tool-theme="spreadsheet"] #v1LightTools .v1lt-tool-card{border-radius:8px}
+#toolsArea[data-ary-tool-theme="jwt"] #v1LightTools .v1lt-tool-card{border-radius:12px;border-left:2px solid var(--ary-identity-accent)}
+#toolsArea[data-ary-tool-theme="regex"] #v1LightTools .v1lt-tool-card{border-radius:9px}
