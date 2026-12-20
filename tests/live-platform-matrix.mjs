@@ -129,18 +129,57 @@ for(const row of rows){
         row.extractor=info.extractor||info.providerName||null;
         const probeCandidate=(info.formats||[]).find(item=>{
           if(!item?.downloadUrl||item.mode!==row.searchMode)return false;
-          try{const candidateUrl=new URL(item.downloadUrl,base);return candidateUrl.origin===new URL(base).origin&&candidateUrl.pathname==="/api/social-file"}catch{return false}
+          try{
+            const candidateUrl=new URL(item.downloadUrl,base);
+            return candidateUrl.origin===new URL(base).origin&&
+              ["/api/social-file","/api/download"].includes(candidateUrl.pathname);
+          }catch{return false}
         });
         if(probeCandidate){
           try{
-            const probeUrl=new URL(probeCandidate.downloadUrl,base);probeUrl.searchParams.set("probe","1");
-            const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(18000)});
+            const probeUrl=new URL(probeCandidate.downloadUrl,base);
+            const backendRoute=probeUrl.pathname==="/api/download";
+            probeUrl.searchParams.set("probe","1");
+            if(backendRoute&&row.searchMode==="audio")probeUrl.searchParams.set("bitrate","320");
+            const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(65000)});
             const probeData=await probeResponse.json().catch(()=>({}));
-            row.mediaProbe={http:probeResponse.status,valid:probeResponse.ok&&probeData.valid===true,
-              mimeType:probeData.mimeType||null,extension:probeData.extension||null,
-              bytes:probeData.bytes||probeData.contentLength||null,
-              error:String(probeData.error||"").slice(0,180)};
-          }catch(error){row.mediaProbe={error:String(error?.message||error).slice(0,180)}}
+            if(backendRoute){
+              row.backendPreflight={http:probeResponse.status,ready:probeResponse.ok&&probeData.ready===true,
+                mode:probeData.mode||row.searchMode,quality:probeData.quality||null,bitrate:probeData.bitrate||null,
+                availableHeights:probeData.availableHeights||[],audioAvailable:probeData.audioAvailable===true,
+                error:String(probeData.error||"").slice(0,180)};
+            }else{
+              row.mediaProbe={http:probeResponse.status,valid:probeResponse.ok&&probeData.valid===true,
+                mimeType:probeData.mimeType||null,extension:probeData.extension||null,
+                bytes:probeData.bytes||probeData.contentLength||null,
+                error:String(probeData.error||"").slice(0,180)};
+            }
+          }catch(error){
+            if(String(probeCandidate.downloadUrl).includes("/api/download"))
+              row.backendPreflight={error:String(error?.message||error).slice(0,180)};
+            else row.mediaProbe={error:String(error?.message||error).slice(0,180)};
+          }
+        }else if(info.providerName==="Self-hosted yt-dlp"&&info.providerReady===true&&["video","audio"].includes(row.searchMode)){
+          try{
+            const heights=(Array.isArray(info.formats)?info.formats:[]).map(item=>Number(item?.height)).filter(Number.isFinite);
+            const quality=heights.includes(480)?480:heights.sort((a,b)=>a-b).at(-1)||0;
+            const mode=row.searchMode;
+            const ready=mode==="audio"?info.audioAvailable===true:quality>0;
+            if(ready){
+              const probeUrl=new URL("/api/download",base);
+              probeUrl.searchParams.set("url",candidate.url);
+              probeUrl.searchParams.set("mode",mode);
+              probeUrl.searchParams.set("probe","1");
+              if(mode==="audio")probeUrl.searchParams.set("bitrate","320");
+              else probeUrl.searchParams.set("quality",String(quality));
+              const probeResponse=await fetch(probeUrl,{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(65000)});
+              const probeData=await probeResponse.json().catch(()=>({}));
+              row.backendPreflight={http:probeResponse.status,ready:probeResponse.ok&&probeData.ready===true,
+                mode,quality:mode==="video"?quality:null,bitrate:mode==="audio"?320:null,
+                availableHeights:probeData.availableHeights||[],audioAvailable:probeData.audioAvailable===true,
+                error:String(probeData.error||"").slice(0,180)};
+            }
+          }catch(error){row.backendPreflight={error:String(error?.message||error).slice(0,180)}}
         }
         if(row.platform==="spotify"&&row.embedAvailable)row.detail=(row.detail?row.detail+" | ":"")+"Official Spotify embed only; direct MP3 export is not available.";
         else if(!response.ok||info.ok===false)row.detail=(row.detail?row.detail+" | ":"")+String(info.error||"Link extraction did not return media").slice(0,180);
