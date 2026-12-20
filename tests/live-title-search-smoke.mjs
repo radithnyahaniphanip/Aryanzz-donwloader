@@ -1,18 +1,18 @@
 import assert from "node:assert/strict";
 
 const base=(process.env.WORKER_URL||"https://aryanzz-donwloader.aryanz.workers.dev").replace(/\/$/,"");
-async function search(platform,query){
+async function search(platform,query,mediaType="video"){
   const response=await fetch(base+"/api/social/search",{
     method:"POST",
     headers:{"content-type":"application/json","accept":"application/json"},
-    body:JSON.stringify({query,platform,mediaType:"video"}),
+    body:JSON.stringify({query,platform,mediaType}),
     cache:"no-store",
     signal:AbortSignal.timeout(75000)
   });
   const data=await response.json().catch(()=>({}));
   const results=Array.isArray(data?.results)?data.results:[];
   console.log(JSON.stringify({
-    platform,query,httpStatus:response.status,ok:data?.ok,
+    platform,query,mediaType,httpStatus:response.status,ok:data?.ok,
     providerDiagnostics:data?.providerDiagnostics||null,
     candidateCount:data?.candidateCount||0,
     returnedPublicResults:results.length,
@@ -34,4 +34,8 @@ const all=await search("all","Tabola Bale");
 assert.ok(all.some(item=>item.platform==="youtube"&&/tabola bale/i.test(String(item.title||""))),
   "Live all-platform search did not include YouTube's Tabola Bale results.");
 
-console.log("ARYANZZ live title-search diagnostics passed: YouTube and all-platform searches returned in-app Tabola Bale results.");
+const youtubeAudio=await search("youtube","Tabola Bale","audio");
+assert.ok(youtubeAudio.some(item=>item.platform==="youtube"&&item.mediaMode==="audio"&&/tabola bale/i.test(String(item.title||""))),
+  "Live YouTube Audio/MP3 title search did not return a selectable Tabola Bale source in audio mode.");
+
+console.log("ARYANZZ live title-search diagnostics passed: YouTube video, YouTube Audio/MP3 and all-platform searches returned in-app Tabola Bale results.");
