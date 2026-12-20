@@ -54,7 +54,7 @@ const originalShowPanel=window.aryanzzShowPanel;
 const defaultTitle=document.title;
 let currentItem=null;
 function setMeta(item){
- const title=item?item.title+" · ARYANZZ":"ARYANZZ — Ruang Kreatif";
+ const title=item?item.title+" · ARYANZZ":defaultTitle;
  document.title=title;
  let description=document.querySelector('meta[name="description"]');
  if(!description){description=document.createElement("meta");description.name="description";document.head.append(description);}
@@ -75,12 +75,13 @@ function showRouteChrome(item){
  setMeta(item);
 }
 function clearRouteChrome(){
+ const wasRoute=!!currentItem||document.body.classList.contains("ary-tool-route");
  currentItem=null;
  document.body.classList.remove("ary-tool-route");
  delete document.body.dataset.toolRoute;
  delete document.body.dataset.toolRouteKind;
  routeBar.hidden=true;
- setMeta(null);
+ if(wasRoute)setMeta(null);
 }
 function activateItem(item,{push=false,alreadyShown=false}={}){
  if(!item)return false;
