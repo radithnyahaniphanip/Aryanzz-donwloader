@@ -19,5 +19,5 @@
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.0.0"
   },
-  "release": "V2"
+  "release": "V3"
 }
