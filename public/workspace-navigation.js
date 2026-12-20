@@ -29,18 +29,18 @@ function registerToolRoutes(){
   let slug=slugify(title)||slugify(panelId||guideId);
   if(routeBySlug.has(slug))slug+="-"+(slugify(card.dataset.v1ltOpen||panelId||guideId)||"tool");
   if(routeBySlug.has(slug))slug+="-"+String(routeBySlug.size+1);
-  const record={slug,title,panelId:panelId||"allTools",toolId:String(card.dataset.v1ltOpen||""),guideId,category:String(card.dataset.category||"tools"),icon:String(card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
+  const record={slug,title,description:String(card.querySelector("small")?.textContent||"").trim(),panelId:panelId||"allTools",toolId:String(card.dataset.v1ltOpen||""),guideId,category:String(card.dataset.category||"tools"),icon:String(card.querySelector(".ico")?.textContent||"✦").trim().slice(0,8)};
   card.dataset.toolRoute=slug;
   card.dataset.toolTitle=title;
   routeBySlug.set(slug,record);
   if(panelId&&!routeByPanel.has(panelId))routeByPanel.set(panelId,record);
  });
 }
-function setRouteMetadata(path,title){
+function setRouteMetadata(path,title,summary=""){
  const cleanTitle=String(title||"ARYANZZ");
  document.title=cleanTitle+" · ARYANZZ";
  const description=document.querySelector('meta[name="description"]');
- if(description)description.content="Buka "+cleanTitle+" di ruang alat ARYANZZ. Antarmuka ringkas, fokus pada fitur, dan siap digunakan di browser.";
+ if(description)description.content=String(summary||("Buka "+cleanTitle+" di ruang alat ARYANZZ. Antarmuka ringkas, fokus pada fitur, dan siap digunakan di browser.")).slice(0,155);
  const canonical=document.querySelector('link[rel="canonical"]');
  if(canonical)canonical.href=location.origin+path;
  const ogTitle=document.querySelector('meta[property="og:title"]');
@@ -61,7 +61,7 @@ function syncPanelLocation(panelId){
  }
  const record=routeByPanel.get(panelId);
  if(record){
-  const path="/tools/"+record.slug;writePath(path);setRouteMetadata(path,record.title);
+  const path="/tools/"+record.slug;writePath(path);setRouteMetadata(path,record.title,record.description);
   document.body.dataset.aryToolSlug=record.slug;
   document.body.dataset.aryToolTitle=record.title;
  }else if(location.pathname.startsWith("/tools/")){
@@ -123,10 +123,10 @@ function showPanel(id,options={}){
  if(options.toolId===undefined&&actualRecord?.toolId)document.body.dataset.aryToolId=actualRecord.toolId;
  if(actualRecord&&!options.skipMetadata){
   const path="/tools/"+actualRecord.slug;
-  setRouteMetadata(path,actualRecord.title);
+  setRouteMetadata(path,actualRecord.title,actualRecord.description);
  }
  resetPanelScroll();
- document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||actualRecord?.toolId||"",toolSlug:options.slug||actualRecord?.slug||"",toolTitle:options.title||actualRecord?.title||"",guideId:options.guideId||actualRecord?.guideId||"",category:options.category||actualRecord?.category||"tools",icon:options.icon||actualRecord?.icon||"✦"}}));
+ document.dispatchEvent(new CustomEvent("aryanzz:panel-opened",{detail:{panelId:panelId||"home",toolId:options.toolId||actualRecord?.toolId||"",toolSlug:options.slug||actualRecord?.slug||"",toolTitle:options.title||actualRecord?.title||"",toolDescription:actualRecord?.description||"",guideId:options.guideId||actualRecord?.guideId||"",category:options.category||actualRecord?.category||"tools",icon:options.icon||actualRecord?.icon||"✦"}}));
  return panelId||"home";
 }
 function activateToolRecord(record,mode="push"){
@@ -135,7 +135,7 @@ function activateToolRecord(record,mode="push"){
  writePath(path,mode);
  const actual=showPanel(record.panelId,{skipUrl:true,toolId:record.toolId,title:record.title,slug:record.slug,guideId:record.guideId,category:record.category,icon:record.icon,record});
  if(record.guideId){
-  setRouteMetadata(path,record.title);
+  setRouteMetadata(path,record.title,record.description);
   return actual;
  }
  if(actual!==record.panelId){
@@ -145,7 +145,7 @@ function activateToolRecord(record,mode="push"){
    writePath(fallbackPath,"replace");
    document.body.dataset.aryToolSlug=fallback.slug;
    document.body.dataset.aryToolTitle=fallback.title;
-   setRouteMetadata(fallbackPath,fallback.title);
+   setRouteMetadata(fallbackPath,fallback.title,fallback.description);
   }
  }
  return actual;
