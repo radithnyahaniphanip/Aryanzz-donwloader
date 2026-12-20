@@ -3139,6 +3139,33 @@ function normalizeTikTokFallbackPayload(data,rawUrl,requestUrl,providerName){
   normalized.author=data.author?.nickname||data.author?.username||data.author?.unique_id||data.author||null;
   return normalized;
 }
+async function verifyTikTokProviderFormats(normalized,requestUrl,providerName,maxFormats=8){
+  const candidates=(Array.isArray(normalized?.formats)?normalized.formats:[])
+    .filter(item=>item?.mode==="video"&&!item.videoOnly&&["mp4","m4v"].includes(String(item.ext||"").toLowerCase())&&item.downloadUrl)
+    .slice(0,Math.max(1,Math.min(8,maxFormats)));
+  if(!candidates.length)throw new Error(providerName+" tidak memberikan kandidat MP4 gabungan.");
+  const checked=await Promise.all(candidates.map(async item=>{
+    try{
+      const probe=new URL(item.downloadUrl);
+      const base=new URL(requestUrl);
+      if(probe.origin!==base.origin||probe.pathname!=="/api/social-file")return null;
+      probe.searchParams.set("probe","1");
+      const response=await socialMediaFile(new Request(probe.href,{headers:{accept:"application/json"}}));
+      const proof=await response.json().catch(()=>({}));
+      if(!response.ok||proof.valid!==true||proof.signature!=="valid"||String(proof.mimeType||"").toLowerCase()!=="video/mp4")return null;
+      return {...item,verified:true,providerVerified:true,mimeType:"video/mp4",ext:"mp4",verifiedBytes:Number(proof.bytes)||null};
+    }catch{return null;}
+  }));
+  const formats=checked.filter(Boolean);
+  if(!formats.length)throw new Error(providerName+" tidak mengirim MP4 yang lolos pemeriksaan byte dan signature.");
+  normalized.formats=[...formats,...(Array.isArray(normalized.formats)?normalized.formats.filter(item=>item?.mode==="audio"):[])];
+  normalized.providerName=providerName+" verified fallback";
+  normalized.provider=providerName+" public API";
+  normalized.providerReady=true;
+  normalized.capabilities={...(normalized.capabilities||{}),mp4:true,mp4Qualities:[...new Set(formats.map(item=>Number(item.height)||0).filter(Boolean))]};
+  normalized.verified=true;
+  return normalized;
+}
 async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options={}){
   const fast=options.fast===true;
   const providerTimeout=fast?Math.max(1200,Math.min(5000,Number(options.timeoutMs)||4800)):9000;
@@ -3176,23 +3203,7 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
     const attempts=tasks.map(task=>task.run().then(async value=>{
       const normalized=normalizeTikTokFallbackPayload(value,task.targetUrl,requestUrl,task.name);
       if(!normalized?.formats?.some(item=>item?.mode==="video"&&item?.downloadUrl))throw new Error(task.name+" tidak memberikan stream video.");
-      if(options.verifiedAlternates){
-        const candidates=normalized.formats.filter(i=>i.mode==="video"&&i.ext==="mp4"&&i.downloadUrl).slice(0,2);
-        const checked=await Promise.all(candidates.map(async item=>{
-          try{
-            const probe=new URL(item.downloadUrl);
-            if(probe.origin!==new URL(requestUrl).origin||probe.pathname!=="/api/social-file")return null;
-            probe.searchParams.set("probe","1");
-            const response=await socialMediaFile(new Request(probe.href));
-            const proof=await response.json();
-            return response.ok&&proof.valid===true&&proof.signature==="valid"&&proof.mimeType==="video/mp4"
-              ?{...item,verified:true,mimeType:proof.mimeType,ext:proof.extension||item.ext}:null;
-          }catch{return null;}
-        }));
-        normalized.formats=checked.filter(Boolean);
-        if(!normalized.formats.length)throw new Error(task.name+" tidak mengirim MP4 yang dapat dibaca.");
-      }
-      return normalized;
+      return await verifyTikTokProviderFormats(normalized,requestUrl,task.name,options.verifiedAlternates?2:8);
     }).catch(error=>{
       errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(error?.message||error).slice(0,100));
       throw error;
@@ -3204,14 +3215,21 @@ async function tikwmFallbackMediaInfo(rawUrl,requestUrl,alternateUrls=[],options
   for(let i=0;i<results.length;i++){
     const result=results[i],task=tasks[i];
     if(result.status!=="fulfilled"){errors.push(task.name+" ("+new URL(task.targetUrl).hostname+"): "+String(result.reason?.message||result.reason).slice(0,95));continue;}
-    try{return normalizeTikTokFallbackPayload(result.value,task.targetUrl,requestUrl,task.name)}
-    catch(error){errors.push(task.name+": "+String(error?.message||error).slice(0,95));}
+    try{
+      const normalized=normalizeTikTokFallbackPayload(result.value,task.targetUrl,requestUrl,task.name);
+      return await verifyTikTokProviderFormats(normalized,requestUrl,task.name,8);
+    }catch(error){errors.push(task.name+": "+String(error?.message||error).slice(0,120));}
   }
   const nativeErrors=[];
   const nativeResults=await Promise.allSettled(targets.slice(0,2).map(targetUrl=>tikTokNativePageFallback(targetUrl,requestUrl,8000)));
   for(let index=0;index<nativeResults.length;index++){
     const result=nativeResults[index],targetUrl=targets[index];
-    if(result.status==="fulfilled"){await verifyTikTokPhotoVideoFormats(result.value,targetUrl);return result.value;}
+    if(result.status==="fulfilled"){
+      try{
+        await verifyTikTokPhotoVideoFormats(result.value,targetUrl);
+        return await verifyTikTokProviderFormats(result.value,requestUrl,"TikTok public page",8);
+      }catch(error){nativeErrors.push(new URL(targetUrl).hostname+": "+String(error?.message||error).slice(0,180));continue;}
+    }
     nativeErrors.push(new URL(targetUrl).hostname+": "+String(result.reason?.message||result.reason).slice(0,180));
   }
   const providerSummary=errors.slice(0,8).join("; ").slice(0,260);
