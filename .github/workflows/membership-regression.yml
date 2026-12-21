@@ -1,0 +1,52 @@
+name: Membership regression
+on:
+  push:
+    branches:
+      - feat/dedicated-tool-pages
+    paths:
+      - "src/membership-store.js"
+      - "public/membership-ui.js"
+      - "public/workspace-library.js"
+      - "public/workspace-tools.js"
+      - "public/workspace-identities.js"
+      - "public/index.html"
+      - "tests/**"
+      - "package.json"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "src/membership-store.js"
+      - "public/membership-ui.js"
+      - "public/workspace-library.js"
+      - "public/workspace-tools.js"
+      - "public/workspace-identities.js"
+      - "public/index.html"
+      - "tests/**"
+      - "package.json"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  membership-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check changed JavaScript syntax
+        run: |
+          node --check src/membership-store.js
+          node --check public/membership-ui.js
+          node --check public/workspace-library.js
+          node --check public/workspace-tools.js
+          node --check public/workspace-identities.js
+      - name: Run membership regression suite
+        run: npm run test:membership
