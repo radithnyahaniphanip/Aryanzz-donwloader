@@ -1143,6 +1143,10 @@
     state.paymentConfig = config;
     const trakteerMode = String(config.provider || "").toLowerCase() === "trakteer";
     byId("membership")?.classList.toggle("is-trakteer", trakteerMode);
+    const providerIntro=byId("membershipProviderIntro");
+    if(providerIntro)providerIntro.textContent=trakteerMode
+      ?"Membership dibuka melalui Trakteer. Pilih paket, selesaikan dukungan dengan kode pesanan, lalu server mengaktifkan akses setelah webhook terverifikasi."
+      :"Aktifkan fasilitas member melalui pembayaran yang tersedia. Status transaksi diperiksa server sebelum paket diaktifkan.";
     if (trakteerMode) state.period = "monthly";
     if (config.rateLimited && !trakteerMode) showAirPayCooldown(config);
     if (state.catalog) restoreCart();
