@@ -38,13 +38,15 @@ Paste a random secret of at least 16 characters when Wrangler prompts for its va
 
 ## 3. Configure the Trakteer webhook
 
-In the Trakteer creator dashboard, open **Integrasi → Webhook** and configure:
+In the Trakteer creator dashboard, open **Integrasi → Webhook**:
 
-- Endpoint: `https://aryanzz-donwloader.aryanz.workers.dev/api/membership/trakteer/webhook`
-- Header token: the same value stored as `TRAKTEER_WEBHOOK_TOKEN`
-- Event: `tip`
+1. Register endpoint: `https://aryanzz-donwloader.aryanz.workers.dev/api/membership/trakteer/webhook`.
+2. Select the `tip` event if event selection is shown.
+3. Copy the webhook token displayed by Trakteer in the webhook settings. Do not invent a new token or put the token in GitHub.
+4. Store that exact token as the Cloudflare Worker secret `TRAKTEER_WEBHOOK_TOKEN` (see the next steps below).
+5. Save and enable the webhook. Use **Send Webhook Test**. Test notifications must never activate membership.
 
-Save and enable the webhook. Use **Send Webhook Test**. Test notifications must never activate membership.
+To set the token safely, run `npx wrangler secret put TRAKTEER_WEBHOOK_TOKEN` from the project directory and paste the token copied from Trakteer when Wrangler prompts for its value. Do not paste it into chat, source files, or a public issue.
 
 The Worker verifies the `X-Webhook-Token` header, exact gross `price`, unique ARYANZZ reference embedded in the supporter message, event time, and transaction ID before activating membership. Duplicate transactions and amount mismatches are ignored.
 
