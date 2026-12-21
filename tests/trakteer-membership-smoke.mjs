@@ -92,6 +92,12 @@ const config=await configResponse.json();
 assert.equal(config.provider,"Trakteer");
 assert.equal(config.checkoutEnabled,true);
 assert.equal(config.webhookReady,true);
+assert.equal(config.authReady,false,"Without the D1/session binding, Trakteer must report authReady false.");
+const boundStore=new MembershipStore({storage:new MemoryStorage()},{
+  ...env, AUTH_DB:{prepare(){return {bind(){return {first:async()=>null}}}}}, AUTH_SESSION_SECRET:"S".repeat(32)
+});
+const boundConfig=await (await boundStore.fetch(request("/api/membership/payment-config"))).json();
+assert.equal(boundConfig.authReady,true,"Trakteer must report the same initialized backend signal as AirPay.");
 assert.deepEqual(config.methods,[]);
 assert.equal(config.methodsDynamic,true);
 assert.ok(config.creatorUrl.endsWith("/aryanzz/tip"));

@@ -769,6 +769,7 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/payment-config" && method === "GET") {
+      const authReady = !!this.env.AUTH_DB && typeof this.env.AUTH_DB.prepare === "function" && String(this.env.AUTH_SESSION_SECRET || "").length >= 32;
       if(this.trakteerSelected()){
         const session=await this.session(request);
         const identityReady=!!session;
@@ -782,7 +783,7 @@ export class MembershipStore {
         if(!identityReady)missing.push("ID perangkat ARYANZZ belum tersedia");
         return json({
           ok:true,enabled:identityReady&&ready,checkoutEnabled:identityReady&&ready,
-          identityReady,identityMode:session?.deviceBound?"device":"account",
+          identityReady,authReady,identityMode:session?.deviceBound?"device":"account",
           provider:"Trakteer",mode:ready?"live":"not-configured",creatorUrl,webhookUrl,
           webhookReady,statusVerification:"trakteer-webhook",
           methods:[],methodsDynamic:true,
@@ -798,7 +799,6 @@ export class MembershipStore {
       const kaskuyFallbackReady=this.kaskuyAvailable();
       const session = await this.session(request);
       const identityReady = !!session;
-      const authReady = !!this.env.AUTH_DB && typeof this.env.AUTH_DB.prepare === "function" && String(this.env.AUTH_SESSION_SECRET || "").length >= 32;
       const sandboxBlocked = this.sandboxBlocked();
       const merchantBlocked = !!await this.activeMerchantBlock();
       const throttle = await this.airPayCooldown();
