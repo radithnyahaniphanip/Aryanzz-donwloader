@@ -1136,7 +1136,7 @@
       clearCart();
       closePaymentActions();
       byId("membershipPaymentExpiry").textContent = "Invoice dibatalkan atau kedaluwarsa.";
-      setMessage(order.paymentProvider === "trakteer" ? "Kode dukungan Trakteer kedaluwarsa. Silakan buat pesanan baru." : "Invoice dibatalkan. Silakan pilih paket lainnya.", "warning");
+      setMessage(order.paymentProvider === "trakteer" ? "Checkout Trakteer kedaluwarsa atau gagal. Silakan buat pembayaran baru." : "Invoice dibatalkan. Silakan pilih paket lainnya.", "warning");
       await refreshMe();
       state.activeOrderId = "";
       byId("membershipPaymentBack").hidden = false;
@@ -1254,7 +1254,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       const copy = make("div", "ary-membership-order-copy");
       copy.append(make("strong", "", (order.planName || order.planId || "Membership") + " · " +
         periodLabel(order.billingPeriod)));
-      copy.append(make("small", "", (order.paymentProvider==="trakteer"?"Nominal dukungan: ":"") + money(order.totalAmount || order.amount) + " · " + formatDate(order.createdAt)));
+      copy.append(make("small", "", (order.paymentProvider==="trakteer"?"Metode "+(trakteerMethodNames[order.paymentMethod]||"Trakteer")+": ":"") + money(order.totalAmount || order.amount) + " · " + formatDate(order.createdAt)));
       if(order.status==="paid"&&Number(order.accessStartsAt)>0&&Number(order.accessEndsAt)>0)
         copy.append(make("small","","Akses "+periodDuration(order.billingPeriod,order.planId,order.durationDays)+": "+formatDate(order.accessStartsAt)+" — "+formatDate(order.accessEndsAt)));
       if (order.transactionId) copy.append(make("small", "", "ID transaksi: " + order.transactionId));
@@ -1266,7 +1266,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       const chip = make("span", "ary-membership-order-status status-" + (shownStatus === "CANCELLED" ? "cancelled" : rawStatus), shownStatus);
       chip.title = expiredCheckout
         ? order.paymentProvider==="trakteer"
-          ? "Kode dukungan Trakteer kedaluwarsa. Buat kode pesanan baru."
+          ? "Checkout Trakteer kedaluwarsa. Buat pembayaran baru."
           : order.replacementAllowed
             ? "QR AirPay kedaluwarsa. Boleh membuat checkout baru, tetapi status lama tetap dipantau."
             : "Sesi checkout ARYANZZ berakhir. Menunggu hasil akhir AirPay."
@@ -1343,7 +1343,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
     byId("membership")?.classList.toggle("is-trakteer", trakteerMode);
     const providerIntro=byId("membershipProviderIntro");
     if(providerIntro)providerIntro.textContent=trakteerMode
-      ?"Membership dibuka melalui Trakteer. Pilih paket, selesaikan dukungan dengan kode pesanan, lalu server mengaktifkan akses setelah webhook terverifikasi."
+      ?"Membership dibuka melalui Trakteer. Pilih DANA, GoPay, OVO, atau QRIS, lihat rincian biaya, lalu bayar. Akses aktif setelah webhook terverifikasi."
       :"Aktifkan fasilitas member melalui pembayaran yang tersedia. Status transaksi diperiksa server sebelum paket diaktifkan.";
     if (config.rateLimited && !trakteerMode) showAirPayCooldown(config);
     if (state.catalog) restoreCart();
@@ -1476,6 +1476,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
   byId("membershipCheckoutForm").addEventListener("submit", submitCheckout);
   byId("membershipCheckoutRetry")?.addEventListener("click", () => state.paymentConfig?.provider === "Trakteer" ? submitCheckout({preventDefault(){}}) : checkAirPayReadiness());
   byId("membershipTrakteerStart")?.addEventListener("click", () => submitCheckout({preventDefault(){}}));
+  byId("membershipOvoPhone")?.addEventListener("input", syncTrakteerPayButton);
   byId("membershipTrakteerCopy")?.addEventListener("click", async () => {
     const value=byId("membershipTrakteerReference")?.textContent?.trim()||"";
     if(!value)return;
