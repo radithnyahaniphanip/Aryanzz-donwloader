@@ -793,7 +793,8 @@
     setCheckoutError("");
     byId("membershipCartToggle").setAttribute("aria-expanded", "false");
     if (isTrakteer) {
-      const payUrl = safeProviderLink(data.payUrl || order.payUrl);
+      const checkoutExpired = isTrakteerCheckoutExpired(order);
+      const payUrl = checkoutExpired ? "" : safeProviderLink(data.payUrl || order.payUrl);
       const method = String(order.paymentMethod || data.method || "qris").toLowerCase();
       const methodName = data.methodName || order.paymentBreakdown?.methodName || trakteerMethodNames[method] || "Trakteer";
       const breakdown = data.breakdown || order.paymentBreakdown || {
@@ -1086,6 +1087,12 @@
     stopPollCountdown();
   }
 
+  function isTrakteerCheckoutExpired(order, now = Date.now()) {
+    const deadline = Number(order?.checkoutExpiresAt);
+    return order?.paymentProvider === "trakteer" &&
+      (order.checkoutExpired === true || (Number.isFinite(deadline) && deadline > 0 && now >= deadline));
+  }
+
   async function pollOnce() {
     if (!state.activeOrderId) return false;
     const result = await api("/api/membership/orders/status?orderId=" + encodeURIComponent(state.activeOrderId), {
@@ -1152,8 +1159,14 @@
     }
     const checkoutExpired = order.checkoutExpired === true ||
       Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
-    if (order.paymentProvider === "trakteer" && !checkoutExpired) {
-      setMessage("Menunggu konfirmasi pembayaran Trakteer. Status diperiksa otomatis setiap 5 detik; membership aktif setelah webhook memverifikasi transaksi.", "pending");
+    if (order.paymentProvider === "trakteer") {
+      if (isTrakteerCheckoutExpired(order)) {
+        closePaymentActions();
+        byId("membershipPaymentExpiry").textContent = "Waktu bayar habis. Jika sudah membayar, tunggu konfirmasi Trakteer.";
+        setMessage("Checkout Trakteer ditutup. Pembayaran lama masih diperiksa.", "warning");
+      } else {
+        setMessage("Menunggu konfirmasi pembayaran Trakteer. Status diperiksa otomatis setiap 5 detik; membership aktif setelah webhook memverifikasi transaksi.", "pending");
+      }
       return true;
     }
     if (checkoutExpired) {
@@ -1268,11 +1281,12 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       const rawStatus = String(order.status || "pending").toLowerCase();
       const expiredCheckout = rawStatus === "pending" && (order.checkoutExpired ||
         Date.now() >= Number(order.checkoutExpiresAt || Number(order.createdAt || Date.now()) + 600000));
-      const shownStatus = terminal.has(rawStatus) || expiredCheckout ? "CANCELLED" : rawStatus.toUpperCase();
+      const awaitingTrakteer = rawStatus === "pending" && isTrakteerCheckoutExpired(order);
+      const shownStatus = awaitingTrakteer ? "MENUNGGU KONFIRMASI" : terminal.has(rawStatus) || expiredCheckout ? "CANCELLED" : rawStatus.toUpperCase();
       const chip = make("span", "ary-membership-order-status status-" + (shownStatus === "CANCELLED" ? "cancelled" : rawStatus), shownStatus);
       chip.title = expiredCheckout
         ? order.paymentProvider==="trakteer"
-          ? "Checkout Trakteer kedaluwarsa. Buat pembayaran baru."
+          ? "Waktu bayar habis. Cek konfirmasi sebelum membuat pembayaran baru."
           : order.replacementAllowed
             ? "QR AirPay kedaluwarsa. Boleh membuat checkout baru, tetapi status lama tetap dipantau."
             : "Sesi checkout ARYANZZ berakhir. Menunggu hasil akhir AirPay."

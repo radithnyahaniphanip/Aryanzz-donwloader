@@ -34,7 +34,7 @@ Set the webhook token as a Worker secret. Never commit it to GitHub or place it 
 npx wrangler secret put TRAKTEER_WEBHOOK_TOKEN
 ```
 
-Paste a random secret of at least 16 characters when Wrangler prompts for its value.
+When prompted, paste the exact webhook token issued by Trakteer (see step 3). A different token causes legitimate notifications to be rejected.
 
 ## 3. Configure the Trakteer webhook
 

@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { MembershipStore } from "../src/membership-store.js";
@@ -301,3 +302,30 @@ const raceMe=await (await raceStore.fetch(request("/api/membership/me"))).json()
 assert.equal(raceMe.membership.status,"active");
 
 console.log("Trakteer e-wallet checkout, quote, webhook, race, and expiry smoke tests passed.");
+
+
+// Run the real browser-side expiry classifier and status handler with a
+// mocked Trakteer order. An elapsed window must not imply payment failure.
+const ui = readFileSync(new URL("../public/membership-ui.js",import.meta.url),"utf8");
+const expiryStart = ui.indexOf("  function isTrakteerCheckoutExpired");
+const expiryEnd = ui.indexOf("  async function pollLoop",expiryStart);
+assert.ok(expiryStart>=0 && expiryEnd>expiryStart);
+const expiryHelpers = ui.slice(expiryStart,expiryEnd);
+assert.ok(expiryHelpers, "Checkout expiry UI must be covered");
+const pendingExpired = { paymentProvider:"trakteer", status:"pending", checkoutExpiresAt:Date.now()-1000 };
+const events = [];
+const clockLabel = { textContent:"" };
+const context = {
+  state:{activeOrderId:"test-order"},
+  api:async()=>({response:{ok:true},data:{ok:true,order:pendingExpired}}),
+  closePaymentActions:()=>events.push("closed"),
+  byId:()=>clockLabel,
+  setMessage:(message)=>events.push(message)
+};
+assert.equal(await runInNewContext(expiryHelpers+"\npollOnce()",context),true);
+assert.equal(events[0],"closed","No payment link remains after the checkout deadline");
+assert.match(events[1],/Trakteer/);
+assert.doesNotMatch(events[1],/AirPay|berhasil/i);
+assert.match(clockLabel.textContent,/Jika sudah membayar/);
+assert.match(ui,/const payUrl = checkoutExpired \? "" : safeProviderLink/);
+assert.match(ui,/awaitingTrakteer \? "MENUNGGU KONFIRMASI"/);
