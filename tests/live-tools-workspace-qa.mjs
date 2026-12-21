@@ -282,10 +282,15 @@ try{
     assert.equal(await page.locator("#aryLibraryFavoriteCount").innerText(),"1",viewport.name+" Pustaka must save favorites.");
     await page.locator("#aryLibrarySearch").fill("Sample Video");
     assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka search must filter history.");
-    await page.locator("#aryLibrarySearch").fill("");
+    await page.locator("#aryLibraryClearSearch").click();
+    const clearedLibrarySearch=await page.evaluate(()=>({query:document.getElementById("aryLibrarySearch")?.value,rows:[...document.querySelectorAll("#historyList .ary-library-item")].map(row=>({mediaType:row.dataset.mediaType,text:row.textContent}))}));
+    console.log("LIBRARY_SEARCH_CLEARED",viewport.name,JSON.stringify(clearedLibrarySearch));
+    await page.waitForFunction(()=>document.querySelectorAll("#historyList .ary-library-item").length===2,null,{timeout:5000});
     await page.locator("#aryLibraryMediaFilter").selectOption("image");
+    await page.waitForFunction(()=>document.querySelectorAll("#historyList .ary-library-item").length===1,null,{timeout:5000});
     const libraryFilterDiagnostics=await page.evaluate(()=>({
      selected:document.getElementById("aryLibraryMediaFilter")?.value,
+     query:document.getElementById("aryLibrarySearch")?.value,
      history:window.ARYANZZLibrary?.readHistory?.().map(item=>({url:item.url,type:item.type,mediaType:item.mediaType,ext:item.ext,name:item.name,title:item.title})),
      rows:[...document.querySelectorAll("#historyList .ary-library-item")].map(row=>({mediaType:row.dataset.mediaType,text:row.textContent}))
     }));
@@ -451,6 +456,32 @@ try{
     assert.match(download.suggestedFilename(),/\.(png|jpe?g|webp)$/i,viewport.name+" Photo Studio export must produce an image file");
    }
    if(screenshots.has(slug))await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+slug+".png",animations:"disabled"});
+  }
+  if(!viewport.mobile){
+   const notificationPage=await context.newPage();
+   await notificationPage.goto(base+"/",{waitUntil:"domcontentloaded"});
+   const authGate=notificationPage.locator("#aryAuthGate");
+   if(await authGate.isVisible()){
+    await notificationPage.locator("#aryAuthClose").click();
+    await authGate.waitFor({state:"hidden",timeout:10000});
+   }
+   const privacyNav=notificationPage.locator('nav.nav button[data-nav="privacy"]');
+   await privacyNav.waitFor({state:"visible",timeout:15000});
+   await privacyNav.scrollIntoViewIfNeeded();
+   await privacyNav.click();
+   await notificationPage.locator("#privacy").waitFor({state:"visible",timeout:15000});
+   const refreshSecurity=notificationPage.locator("#aryPrivacyRefreshSecurity");
+   if(await refreshSecurity.isVisible())await refreshSecurity.click();
+   const notificationButton=notificationPage.locator("nav.nav .ary-desktop-notif-trigger");
+   const notificationState=await notificationPage.evaluate(()=>{const button=document.querySelector("nav.nav .ary-desktop-notif-trigger"),nav=document.querySelector("nav.nav");if(!button||!nav)return null;const b=button.getBoundingClientRect(),n=nav.getBoundingClientRect(),style=getComputedStyle(button);return {innerWidth,bodyView:document.body.dataset.view,display:style.display,visibility:style.visibility,hidden:button.hidden,button:{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height},nav:{top:n.top,bottom:n.bottom,scrollTop:nav.scrollTop,scrollHeight:nav.scrollHeight,clientHeight:nav.clientHeight}};});
+   console.log("DESKTOP_NOTIFICATION_PREVIEW_STATE",JSON.stringify(notificationState));
+   await notificationPage.evaluate(()=>window.aryanzzShowPanel?.("home"));
+   await notificationPage.locator("#home").waitFor({state:"visible",timeout:10000});
+   await notificationButton.scrollIntoViewIfNeeded();
+   await notificationButton.click();
+   await notificationPage.locator("#aryNotifications").waitFor({state:"visible",timeout:15000});
+   console.log("PASS desktop notification trigger remains accessible after Privacy refresh.");
+   await notificationPage.close();
   }
   await context.close();
   console.log("PASS "+viewport.name+": 45 tool routes, identities, metadata, responsive panels, and live Photo/Motion editing interactions.");

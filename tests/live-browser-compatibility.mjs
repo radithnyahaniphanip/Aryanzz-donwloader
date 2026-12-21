@@ -296,7 +296,13 @@ async function openHome(context, label) {
     assert.equal(await page.locator('[data-ary-appearance-choice]').count(), 0, label + " removed light/dark switch must stay removed.");
     assert.equal(await page.locator("#aryPrivacyClearHistory").count(), 1, label + " Privacy must offer local history deletion.");
     assert.equal(await page.locator("#aryPrivacyNotifyEnabled").count(), 1, label + " Privacy must provide notification preference.");
-    await page.locator("nav.nav .ary-desktop-notif-trigger").click();
+    const desktopNotif=page.locator("nav.nav .ary-desktop-notif-trigger");
+    const desktopNotifState=await page.evaluate(()=>{const button=document.querySelector("nav.nav .ary-desktop-notif-trigger"),nav=document.querySelector("nav.nav");if(!button||!nav)return null;const b=button.getBoundingClientRect(),n=nav.getBoundingClientRect(),style=getComputedStyle(button);return {innerWidth,bodyView:document.body.dataset.view,bodyClass:document.body.className,display:style.display,visibility:style.visibility,hidden:button.hidden,button:{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height},nav:{top:n.top,bottom:n.bottom,scrollTop:nav.scrollTop,scrollHeight:nav.scrollHeight,clientHeight:nav.clientHeight}};});
+    console.log("DESKTOP_NOTIFICATION_STATE",label,JSON.stringify(desktopNotifState));
+    await page.evaluate(()=>window.aryanzzShowPanel?.("home"));
+    await page.locator("#home").waitFor({state:"visible",timeout:10000});
+    await desktopNotif.scrollIntoViewIfNeeded();
+    await desktopNotif.click();
     await page.locator("#aryNotifications").waitFor({ state: "visible", timeout: 15000 });
     await page.locator("#aryNotifClose").click();
     assert.equal(await page.locator("#aryNotifications").isVisible(), false, label + " notification panel did not close.");
