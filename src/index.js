@@ -15,7 +15,7 @@ import { playlistApi } from "./playlist-workspace.js";
 import { searchYouTubePlaylists } from "./ai-playlist-search.js";
 import { handleDonghuaApi } from "./donghua-catalog.js";
 import { fetchTikwmData } from "./tikwm-client.js";
-import {mediaEngineOrigin} from "./self-hosted-youtube.js";
+
 const MEDIA_EXT = new Set(["mp4","webm","mov","m4v","mkv","avi","mpeg","mpg","m2ts","mts","ts","3gp","ogv","asf","wmv","mp3","m4a","aac","wav","ogg","oga","flac","opus","wma","aiff","aif","mka"]);
 const MAX_BYTES = 100 * 1024 * 1024;
 const MUSIC_RELEASE_MANIFEST_CACHE_PATH = "/__aryanzz-internal/music-release-manifest-v1";
@@ -1217,6 +1217,15 @@ async function socialMediaFile(request){
   else headers.set("accept-ranges","none");
   if(responseIsPartial&&rangeHeader)headers.set("content-range",rangeHeader);
   return new Response(body,{status:responseIsPartial?206:200,headers});
+}
+function mediaEngineOrigin(env){
+  try{
+    const url=new URL(String(env?.PLATFORM_API_ORIGIN||"").trim());
+    if(url.protocol!=="https:"||url.username||url.password||url.port||url.pathname!=="/"||url.search||url.hash)return "";
+    const host=url.hostname.toLowerCase().replace(/\.$/,"");
+    if(/(?:^|\.)(?:railway\.(?:app|internal)|onrender\.com|render\.com)$/.test(host))return "";
+    return url.origin;
+  }catch{return ""}
 }
 function platformBackendOrigin(env){return mediaEngineOrigin(env);}
 function platformBackendConfigured(env){
