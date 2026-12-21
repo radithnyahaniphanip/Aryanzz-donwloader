@@ -1,20 +1,32 @@
 import assert from "node:assert/strict";
-import {youtubeVideoId} from "../src/self-hosted-youtube.js";
 import {readFileSync} from "node:fs";
 const read=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
 const ui=read("public/downloader.js");
 const worker=read("src/index.js");
-assert.ok(ui.includes("YOUTUBE_SERVER_VERIFICATION_REQUIRED"),"Server anti-bot verification must not be misreported as a private video");
+
 assert.ok(ui.includes("function youtubeCandidateQualityOrder")&&ui.includes("function youtubeRestoredMp4Formats"),
- "Native MP4 formats must be ranked and restored from actual provider metadata");
-assert.ok(ui.includes("function downloadServerMp4")&&ui.includes("function downloadSelfHostedFile")&&ui.includes('/api/youtube/server/mp4/jobs')&&ui.includes('/api/youtube/server/audio/jobs')&&ui.includes("handoffDownloadToChrome(container,fileUrl,filename"),
- "If a public native stream is unavailable, the downloader may use only the configured same-origin yt-dlp + FFmpeg backend");
+  "Native MP4 formats must be ranked and restored from actual public-provider metadata");
+assert.ok(ui.includes("async function downloadYoutubeProgressiveCandidate")&&
+  ui.includes("async function muxYoutubeMp4")&&ui.includes("convertYoutubeAudioStreamToMp3"),
+  "YouTube MP4 muxing and MP3 conversion must run in the browser");
+assert.ok(ui.includes("loadBrowserFfmpeg")&&ui.includes("libmp3lame")&&
+  ui.includes("handoffDownloadToChrome"),
+  "Local FFmpeg output must be validated before the browser download handoff");
+assert.ok(!ui.includes("/api/youtube/server/")&&!ui.includes("downloadServerMp4")&&
+  !ui.includes("downloadSelfHostedFile")&&!ui.includes("Self-hosted yt-dlp"),
+  "The YouTube UI must not depend on a self-hosted extraction backend");
 assert.ok(!ui.includes("/api/legacy-provider/"),
- "The YouTube UI must not route media requests through legacy provider endpoints");
-assert.equal(youtubeVideoId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"),"dQw4w9WgXcQ",
- "YouTube search results must be normalized to a canonical video ID before job creation");
-assert.ok(worker.includes("/api/youtube/hybrid/info")&&worker.includes("handleSelfHostedYoutubeRoute")&&worker.includes("selfHostedYoutubeInfo"),
- "The Worker routes YouTube through the dedicated ARYANZZ self-hosted engine");
-assert.ok(worker.includes("/api/youtube/hybrid/info")&&ui.includes("if(!hasAnyFormat&&!imageGallery)"),
- "YouTube links must use native metadata inspection and an honest empty state when no downloadable format is available");
-console.log("PASS: native YouTube metadata, exact source formats, honest bot-verification state, and no third-party bridge.");
+  "The YouTube UI must not route media requests through legacy provider endpoints");
+assert.ok(worker.includes("/api/youtube/hybrid/info")&&worker.includes("async function hybridYoutubeInfo(")&&
+  worker.includes("async function hybridYoutubeFile("),
+  "The Worker must expose the public hybrid YouTube metadata and verified media routes");
+assert.ok(worker.includes("currentHybridPipedInstances(")&&worker.includes("currentHybridInvidiousInstances("),
+  "YouTube must use public Piped and Invidious community instances");
+assert.ok(!worker.includes("handleSelfHostedYoutubeRoute")&&!worker.includes("selfHostedYoutubeInfo")&&
+  !worker.includes("/api/youtube/server/"),
+  "The Worker must not route YouTube through a self-hosted engine");
+assert.ok(worker.includes("hybridMediaSignatureMatches")&&ui.includes("directMediaSignatureMatches"),
+  "The final media response must be checked against its real container signature");
+assert.ok(ui.includes("if(!hasAnyFormat&&!imageGallery)"),
+  "YouTube links must show an honest empty state when no downloadable format is available");
+console.log("PASS: free public YouTube providers, local MP4/MP3 processing, verified media handoff, and no external downloader backend.");
