@@ -792,23 +792,37 @@
     setCheckoutError("");
     byId("membershipCartToggle").setAttribute("aria-expanded", "false");
     if (isTrakteer) {
-      const creatorPage = safeProviderLink(data.payUrl || order.payUrl);
-      byId("membershipPaymentTitle").textContent = "Selesaikan dukungan Trakteer";
-      byId("membershipPaymentAmountLabel").textContent = "NOMINAL DUKUNGAN";
-      byId("membershipPaymentAmount").textContent = money(order.amount);
-      byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly");
-      byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
-      byId("membershipSelectedMethod").textContent = "Metode pembayaran mengikuti opsi yang tersedia di halaman Trakteer.";
+      const payUrl = safeProviderLink(data.payUrl || order.payUrl);
+      const method = String(order.paymentMethod || data.method || "qris").toLowerCase();
+      const methodName = data.methodName || order.paymentBreakdown?.methodName || trakteerMethodNames[method] || "Trakteer";
+      const breakdown = data.breakdown || order.paymentBreakdown || {
+        baseAmount:order.amount,totalAmount:data.totalAmount||order.totalAmount||order.amount,
+        feeAmount:data.feeAmount??order.feeAmount??0
+      };
+      byId("membershipPaymentTitle").textContent = "Selesaikan pembayaran " + methodName;
+      byId("membershipPaymentAmountLabel").textContent = "TOTAL PEMBAYARAN";
+      byId("membershipPaymentAmount").textContent = money(data.totalAmount || order.totalAmount || order.amount);
+      byId("membershipPaymentBase").textContent = "Harga paket " + money(order.amount) +
+        (Number(data.feeAmount ?? order.feeAmount ?? 0) > 0 ? " · biaya " + money(data.feeAmount ?? order.feeAmount) : "");
+      byId("membershipPaymentExpiry").textContent = "Batas checkout ARYANZZ: " + formatDate(order.checkoutExpiresAt);
+      byId("membershipSelectedMethod").textContent = "Metode pembayaran: " + methodName;
       byId("membershipPaymentCountdown").textContent = "5 dtk";
       const caption=document.querySelector(".ary-membership-countdown-caption");
-      if(caption)caption.textContent="Pemeriksaan otomatis setiap 5 detik · menunggu webhook terverifikasi";
-      const reference=String(order.supportReference || data.supportReference || "");
+      if(caption)caption.textContent="Pemeriksaan otomatis setiap 5 detik · menunggu webhook Trakteer";
+      const summary=byId("membershipTrakteerPaymentSummary");
+      if(summary)summary.textContent="Invoice "+order.id+" · selesaikan pembayaran melalui "+methodName+". Setelah membayar, kembali ke halaman ARYANZZ.";
+      renderTrakteerBreakdown(byId("membershipTrakteerPaymentBreakdown"),breakdown);
+      const reference=String(order.id||"");
       byId("membershipTrakteerReference").textContent=reference;
       const open=byId("membershipTrakteerOpen");
-      if(open){open.hidden=!creatorPage;if(creatorPage)open.href=creatorPage;else open.removeAttribute("href");}
+      if(open){
+        open.hidden=!payUrl;
+        open.textContent="Buka pembayaran "+methodName+" ↗";
+        if(payUrl)open.href=payUrl;else open.removeAttribute("href");
+      }
       const copy=byId("membershipTrakteerCopy");
-      if(copy){copy.disabled=!reference;copy.textContent="Salin kode pesanan";}
-      byId("membershipCheckStatus").textContent="Periksa status dukungan";
+      if(copy){copy.disabled=!reference;copy.textContent="Salin ID invoice";}
+      byId("membershipCheckStatus").textContent="Periksa status pembayaran";
       byId("membershipPaymentBack").hidden=false;
       startPolling(order.id, "trakteer");
       byId("membershipPayment").scrollIntoView({behavior:"smooth",block:"nearest"});
