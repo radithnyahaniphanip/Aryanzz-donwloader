@@ -88,9 +88,13 @@ function syncBackbar(){
  const active=root.querySelector(":scope > .panel.active:not(.all-tools-panel)");
  backbar.hidden=!active;
  const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
- current.textContent=title;
- mark.textContent=document.body.dataset.aryToolIcon||"✦";
- kind.textContent=document.body.dataset.aryToolIdentity||"WORKSPACE";
+ // The observer covers this backbar too. Replacing identical text nodes
+ // would schedule another observer batch forever and stall route startup.
+ const icon=document.body.dataset.aryToolIcon||"✦";
+ const identity=document.body.dataset.aryToolIdentity||"WORKSPACE";
+ if(current.textContent!==title)current.textContent=title;
+ if(mark.textContent!==icon)mark.textContent=icon;
+ if(kind.textContent!==identity)kind.textContent=identity;
 }
 const panelObserver=new MutationObserver(syncBackbar);
 panelObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
