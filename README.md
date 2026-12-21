@@ -183,78 +183,46 @@ Online password recovery uses the server-side trusted-device registry: a device 
 - TikTok short URLs remain on the community-provider handoff path in the zero-server edition. A post URL is not the same as a direct MP4 file URL.
 - The supplied test links could not be fetched by the web inspection tool in this environment, so no claim is made that either real-world download succeeded. Automated tests use mocked provider responses and validate routing only.
 
-## V70.1 — Zero-server Free Edition
+## V2 — Free public-provider edition
 
-ARYANZZ V70.1 removes the requirement for a self-hosted extraction server. Cloudflare Workers hosts the website and API gateway. Platform extraction and media conversion run on the self-hosted ARYANZZ Media Engine (yt-dlp + FFmpeg) deployed as a Docker web service. The APK compiler runs as a separate isolated Docker service. Render is the current deployment host; the Worker uses the self-hosted engine rather than a third-party extraction service.
+ARYANZZ V2 uses Cloudflare Workers for the website, URL validation and same-origin media handoff. The public downloader does **not** require Render, Railway, a paid extractor, a private server, or an API subscription.
 
-### Download behavior
+### Download flow
 
-- **Direct media URLs:** supported media file links (for example MP4, WebM, MP3, M4A, WAV and other allowlisted formats) can be inspected and streamed through the Cloudflare Worker to the browser. Source host CORS does not apply to the server-side Worker fetch, but source host access controls, redirects, and anti-hotlink rules can still prevent a download.
-- **Social-media URLs:** ARYANZZ detects the platform and provides a handoff to the Cobalt community-instance directory. The user selects a currently active community frontend and pastes the same link there. ARYANZZ does not proxy community APIs or pretend those services are guaranteed. Instance owners control availability, supported platforms, rate limits, and privacy policies.
-- **Search by title:** works without an extractor by opening YouTube's own search results. The user copies the chosen video URL back into the Link URL tab.
-- **History and favorites:** remain local in the user's browser.
+- **Direct media URLs:** supported public MP4, WebM, MP3, M4A, WAV and other allowlisted media files are checked and streamed through the Worker to Chrome.
+- **Social-media links:** the Worker runs a bounded free-provider cascade using public community endpoints, platform-specific fallbacks (including TikWM for TikTok), and public-page metadata extraction. The selected media URL is then checked for a real media signature before the download action is enabled.
+- **YouTube links:** the free path checks YouTube InnerTube metadata and public Piped/Invidious instances. It prefers a verified progressive MP4; when a source exposes separate video and audio tracks, the browser can assemble them locally with FFmpeg WebAssembly. The same free provider path is used for MP3 when a compatible audio stream is available.
+- **MP3 from a muxed source:** if a provider exposes a video file that is confirmed to contain an audio track but no separate audio file, ARYANZZ can extract the audio locally in the browser and encode the requested MP3 bitrate. Video-only streams are never treated as audio.
+- **Cari judul and playlists:** search results are not presented as downloadable files until the chosen result passes the real media check. A search result or thumbnail alone is not proof that an MP4/MP3 is available.
+- **Chrome handoff:** completed media is handed to the browser as a real file with a verified content type and filename. The UI must not mark a file complete before the response has passed validation.
 
-### Important limitations
+### YouTube availability
 
-There is no reliable, permissionless, permanently free public API that ARYANZZ can use to extract every social-media platform from inside its own interface. Cobalt's public API documentation says there is no generally available pre-hosted API and hosted instances should only be used with permission. Community instances are independently operated and can go offline, require a challenge, or limit usage. Therefore social-media downloads are a community-provider handoff, not native one-click downloads inside ARYANZZ.
+The YouTube implementation is free and uses InnerTube plus community-operated Piped/Invidious instances. These are public services, not guaranteed infrastructure. Some instances may be offline, rate-limited, blocked from the Worker network, or unable to return a particular format. YouTube may also require login, age/region verification, or another access challenge.
 
-Cloudflare Workers Free currently provides 100,000 requests/day, 10 ms CPU time per invocation, and 50 external subrequests per invocation. It is suitable for lightweight URL validation and proxying direct media streams, not running yt-dlp/FFmpeg extraction itself.
+When no public instance returns a valid stream, ARYANZZ must say that the file is unavailable and offer the official source link. It must not fabricate a download, pretend an embed is a file, or claim that a protected or login-only video was bypassed.
 
-### Privacy and safety
+### Free-tier limits and honest behavior
 
+Cloudflare Workers Free is suitable for lightweight routing, validation and streaming. It cannot run a normal yt-dlp/FFmpeg server process. Browser-side FFmpeg is limited by the phone's or computer's memory, browser support, and available storage. Large adaptive streams may therefore fail on lower-memory phones even when the source is public.
+
+There is no reliable, permanently free public extractor that guarantees every social platform and every URL. Provider coverage and availability can change. ARYANZZ uses bounded fallbacks and reports real failures; it does not promise universal extraction.
+
+### Infrastructure policy
+
+- No Render service is provisioned or required.
+- No Railway service is used.
+- No paid YouTube API or paid extraction API is required for the public-provider path.
+- Keep the optional external media-engine origin/token unset for the free public-provider release.
+- The removed Render blueprint and Docker deployment file are not part of the V2 release path.
+
+### Privacy and permitted use
+
+- Media conversion in the browser stays on the user's device.
 - ARYANZZ does not store downloaded media on its own server.
 - Do not paste private links, login cookies, or account credentials into third-party community providers.
 - Download only content you own or are authorized to save.
-- Provider availability and supported formats can change at any time.
-
-## V68.1 — External extraction server
-
-The downloader now uses a separate Docker backend instead of Cloudflare Containers. Cloudflare Worker handles the website, URL validation and secure API proxy. The external server runs yt-dlp, FFmpeg and ShazamIO. The backend token stays in Cloudflare Worker secrets and is never sent to the browser.
-
-This setup is intended for a Docker host such as Render. The repository already includes `Dockerfile` and `render.yaml`. Render's free service may sleep while idle and can have execution, bandwidth and resource limits; a paid always-on service may be needed for frequent or large downloads. Do not assume every platform URL will work.
-
-### Music recognition fallback
-
-- AudD remains the first provider when its token and quota are available.
-- If AudD returns authentication/quota errors, the Worker can send the audio sample to the external server's ShazamIO endpoint.
-- DJ/video multi-segment scans use AudD Enterprise first, then the external ShazamIO service as a fallback.
-- ShazamIO is an open-source, reverse-engineered client for Shazam's recognition endpoint, not an official Shazam API. Availability and rate limits are controlled by the upstream service.
-
-### Deployment
-
-The GitHub Actions workflow deploys the Worker and static assets, and syncs the optional external backend secrets when both are configured. It no longer builds or provisions Cloudflare Containers. Without the backend, direct media files and public community extractors remain available on a best-effort basis; full self-hosted yt-dlp extraction is not active.
-
-Do not reuse the old Scrapr Bridge or Railway service. Railway-managed hostnames are rejected by the Downloader Worker; remove stale deployment variables for any custom domain that still points to the old service. Use an independent ARYANZZ Media Engine over HTTPS, or leave both platform variables unset to retain the no-backend public features. Metadata alone does not enable MP3.
-
-`PLATFORM_API_ORIGIN` can be configured as a GitHub Actions repository variable (recommended because the URL is not secret) or as a repository secret. `PLATFORM_API_TOKEN` must be a GitHub Actions repository secret and must match the token configured on the Render backend. The workflow validates the HTTPS origin and syncs both values to the Cloudflare Worker during deployment. A partial configuration is rejected.
-
-## Downloader
-
-The browser uses same-origin Worker routes for platform metadata and downloads. The Worker can use public community providers or, when configured, proxy to the self-hosted yt-dlp + FFmpeg service. The browser never receives the backend bearer token. The main downloader UI no longer uses the SaveNow wallet flow.
-
-The backend is powered by yt-dlp and FFmpeg. The current allowlist includes YouTube, TikTok, Instagram, Threads, Facebook, Pinterest, X/Twitter, Reddit, Vimeo, Dailymotion, SoundCloud, Twitch, Streamable, Tumblr, Bilibili, VK, OK.ru, Rutube, Likee, Snapchat, Imgur, Bandcamp, Mixcloud, TED, Internet Archive, Loom, Rumble, Odysee, Weibo and Xiaohongshu.
-
-**This is broad platform support, not a promise that every URL will work.** Availability depends on the platform's current extractor, public access, region, age/login restrictions and source changes. Private pages, DRM, login walls and access controls are not bypassed. Only download media you own or are authorized to save.
-
-Direct media URLs remain supported by the Cloudflare Worker without the extraction server when the URL points to a supported media file extension.
-
-## Self-hosted extraction backend setup
-
-The repository includes `Dockerfile` and `render.yaml` for a Docker host such as Render.
-
-1. Create a Web Service from this repository and deploy the Docker runtime using `render.yaml`.
-2. In the backend service environment, set `PLATFORM_API_TOKEN` to a long random secret. Keep it private.
-3. After the service deploys, copy its HTTPS service URL, for example `https://your-service.onrender.com`.
-4. In GitHub repository Settings → Secrets and variables → Actions, add:
-   - `PLATFORM_API_ORIGIN`: the backend HTTPS origin from step 3 (repository variable recommended; a secret is also accepted).
-   - `PLATFORM_API_TOKEN`: exactly the same secret configured in the backend.
-5. Keep the existing `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` GitHub secrets. A push to `main` will sync the platform values to the Worker and deploy the site.
-
-The Render service's `/api/health` endpoint is public for hosting health checks. Extraction routes require the bearer token. The Cloudflare Worker keeps that token server-side and does not expose it to the browser.
-
-Until both platform secrets are configured, `/api/platform/status` reports that the self-hosted extractor is not configured. The public community providers may still resolve some platform URLs, but their availability and format coverage are not guaranteed. Direct media-file URLs continue to work without the backend.
-
-The Render free plan may sleep when idle and may have CPU, memory, bandwidth and execution limits. A production service with frequent or large downloads may need a paid always-on host.
+- Private posts, DRM, login walls, age/region restrictions and other access controls are not bypassed.
 
 ## Video Editor — Ultimate Creative Studio V65.0
 
