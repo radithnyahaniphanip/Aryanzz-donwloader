@@ -385,3 +385,5 @@ body .nav button span:last-child{font-size:9px}
 @media(max-width:1000px){#membership .ary-membership-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:560px){#membership .ary-membership-plan-grid{grid-template-columns:1fr!important;gap:10px!important}#membership .ary-membership-plan{padding:15px!important}#membership .ary-membership-plan-summary{min-height:0}#membership .ary-trakteer-code-row{align-items:stretch;flex-direction:column}#membership .ary-trakteer-code-row button{width:100%}}
 @media(prefers-reduced-motion:reduce){#membership .ary-membership-plan{transition:none}#membership .ary-membership-plan:hover{transform:none}}
+
+#membership.is-trakteer .ary-pay-buyer-details,#membership.is-trakteer .ary-airpay-diagnostic,#membership.is-trakteer .ary-checkout-support{display:none!important}
