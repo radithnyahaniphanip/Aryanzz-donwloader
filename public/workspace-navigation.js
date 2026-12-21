@@ -77,7 +77,7 @@ function showPanel(id,options={}){
  if(panelId==="home")panelId="";
  if(panelId){
   const candidate=document.getElementById(panelId);
-  if(!candidate||candidate.parentElement!==toolsArea||!candidate.classList.contains("panel"))panelId="allTools";
+  if(!candidate||!candidate.classList.contains("panel")||![toolsArea,document.body].includes(candidate.parentElement))panelId="allTools";
   else if(candidate.dataset.membershipMin){
    const membership=window.ARYANZZMembership;
    if(!membership||!membership.canAccess(candidate.dataset.membershipMin)){
@@ -87,6 +87,8 @@ function showPanel(id,options={}){
   }
  }
  const isHome=!panelId;
+ const activePanel=panelId?document.getElementById(panelId):null;
+ const panelInToolsArea=!!activePanel&&activePanel.parentElement===toolsArea;
  if(options.toolId!==undefined)document.body.dataset.aryToolId=String(options.toolId||"");
  else if(panelId!=="v1LightTools")delete document.body.dataset.aryToolId;
  if(options.guideId)document.body.dataset.aryGuideId=String(options.guideId);
@@ -104,11 +106,13 @@ function showPanel(id,options={}){
  home.hidden=!isHome;
  home.inert=!isHome;
  home.setAttribute("aria-hidden",String(!isHome));
- toolsArea.hidden=isHome;
- toolsArea.inert=isHome;
- toolsArea.setAttribute("aria-hidden",String(isHome));
- toolsArea.classList.toggle("v8814-view-active",!isHome);
- toolsArea.querySelectorAll(":scope > .panel").forEach(panel=>{
+ const hideToolsArea=isHome||!panelInToolsArea;
+ toolsArea.hidden=hideToolsArea;
+ toolsArea.inert=hideToolsArea;
+ toolsArea.setAttribute("aria-hidden",String(hideToolsArea));
+ toolsArea.classList.toggle("v8814-view-active",!hideToolsArea);
+ const workspacePanels=[...toolsArea.querySelectorAll(":scope > .panel"),...document.body.querySelectorAll(":scope > .panel")];
+ workspacePanels.forEach(panel=>{
   const active=!isHome&&panel.id===panelId;
   panel.classList.toggle("active",active);
   panel.hidden=!active;
