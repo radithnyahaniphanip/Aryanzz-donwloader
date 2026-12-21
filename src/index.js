@@ -1277,7 +1277,7 @@ async function proxyPlatform(request,env,path){
   if(!isPlatformLink(body?.url))return null;
   try{parseMediaUrl(body.url);return null}catch{}
   if(!platformBackendConfigured(env)){
-    if(path==="/api/download")return json({error:"Mesin unduhan ARYANZZ belum terhubung. File media langsung tetap bisa diunduh; tautan platform memerlukan mesin yt-dlp + FFmpeg yang aktif."},503);
+    if(path==="/api/download")return json({error:"Tautan platform harus melalui pemeriksaan provider publik gratis di halaman utama. Endpoint ini hanya untuk URL file media langsung."},400);
     if(socialRateLimited(request))return json({error:"Batas unduhan gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
     return freePublicMediaInfo(body.url,request.url);
   }
@@ -1299,7 +1299,7 @@ async function proxyPlatformDownload(request,env){
   const url=new URL(request.url),raw=String(url.searchParams.get("url")||"").trim();
   if(!isPlatformLink(raw))return null;
   try{parseMediaUrl(raw);return null}catch{}
-  if(!platformBackendConfigured(env))return json({error:"Backend yt-dlp + FFmpeg belum terhubung. Unduhan tautan platform belum tersedia melalui jalur server."},503);
+  if(!platformBackendConfigured(env))return json({error:"Jalur ekstraksi server tidak aktif pada rilis gratis. Gunakan hasil pemeriksaan provider publik yang sudah diverifikasi."},503);
   const mode=url.searchParams.get("mode")==="audio"?"audio":"video";
   const quality=String(url.searchParams.get("quality")||"720");
   const title=String(url.searchParams.get("title")||"").slice(0,120);
