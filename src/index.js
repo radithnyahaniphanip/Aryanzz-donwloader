@@ -1246,7 +1246,7 @@ async function proxyPlatform(request,env,path){
   try{parseMediaUrl(body.url);return null}catch{}
   if(path==="/api/download")return json({error:"Tautan platform harus memakai URL media yang sudah lolos pemeriksaan provider publik. Endpoint ini hanya menerima file media langsung."},400);
   if(socialRateLimited(request))return json({error:"Batas pemeriksaan provider gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-  return freePublicMediaInfo(body.url,request.url);
+  return freePublicMediaInfo(body.url,request.url,{fast:body?.fast===true});
 }
 async function platformStatus(env){
   const platforms=PLATFORM_CATALOG.map(platform=>{
