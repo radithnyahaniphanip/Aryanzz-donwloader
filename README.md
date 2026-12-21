@@ -30,7 +30,7 @@ Online password recovery uses the server-side trusted-device registry: a device 
 | Release stage | Scope |
 | --- | --- |
 | V30–V34 | Premium visual refresh, animated Tools Hub banner, responsive navigation and status indicators |
-| V35–V39 | Unified downloader flow, self-hosted extraction route, expanded platform allowlist and download progress |
+| V35–V39 | Historical downloader work; the current V2 public release uses Cloudflare Worker routing and free public providers, not a self-hosted extraction route |
 | V40–V44 | Local Video Editor: import, preview, trim start/end, crop ratios, rotation and playback speed |
 | V45–V49 | Video filters, brightness/contrast/saturation, text overlays, mute and export controls |
 | V50–V54 | Creator workspace integration, mobile layout, local-only editing and clearer feature states |
@@ -40,9 +40,9 @@ Online password recovery uses the server-side trusted-device registry: a device 
 | V66.0 | Music Finder: single-track recognition from local video/audio and microphone, plus local search history |
 | V67.0 | AudD Enterprise multi-track DJ/video recognition |
 | V67.1 | AudD provider error-code diagnostics |
-| V67.2 | external backend for platform extraction; ShazamIO fallback for single-song recognition and multi-segment DJ scans when AudD quota/authentication fails |
+| V67.2 | Historical experiment with an external extraction backend; removed from the current V2 downloader. Shazam recognition remains a separate optional integration |
 | V67.4 | Premium mobile UI refresh, simplified downloader home, searchable Tools Center and Color Studio |
-| V67.6 | Backend health cleanup, title-based YouTube search routed through yt-dlp, clearer AudD/Shazam status, and DJ scan fallback fixes |
+| V67.6 | Historical title-search experiment through yt-dlp; current V2 title search uses public YouTube search/InnerTube paths and validates selected media separately |
 
 
 ## V92.5 — Full workspace handler audit
@@ -169,17 +169,17 @@ Online password recovery uses the server-side trusted-device registry: a device 
 
 ## V67.6 — Title search and recognition reliability
 
-- The downloader's **Cari judul** tab now queries YouTube through the configured external yt-dlp backend, displays up to eight results, and lets the user select a result to inspect downloadable formats. It does not use an extra search API key.
-- Search accepts plain text only (2–160 characters), runs a fixed `ytsearch8` extractor query, and returns a limited metadata response. It does not fetch arbitrary user-supplied URLs through the search route.
+- The downloader's **Cari judul** tab uses public YouTube search/InnerTube results, displays up to eight results, and lets the user select a result for a separate real-stream check. No external yt-dlp backend or paid search API is required.
+- Search accepts plain text only (2–160 characters) and returns limited public metadata. It does not fetch arbitrary user-supplied URLs through the search route.
 - Music Finder status distinguishes an installed AudD token from the configured Shazam fallback. A configured token does not imply remaining AudD quota; AudD usage is still controlled by the provider.
 - Shazam DJ fallback samples now honor the consecutive-sample setting and remain capped at 30 segments per scan to limit server load. AudD Enterprise can process up to 100 segments where the account permits it.
-- Removed the duplicate Express health route so the backend reports one current version and a consistent feature list.
+- Legacy Express health routes are not part of the public V2 Worker download path.
 
 ## V70.0 — YouTube flow and TikTok diagnostics
 
-- YouTube URLs now use the dedicated `/api/youtube/info`, `/api/youtube/download`, `/api/youtube/progress`, and `/api/youtube/file` endpoints rather than the generic direct-file endpoint.
-- If no downloader provider key is configured, the Worker attempts a public YouTube oEmbed preview and clearly marks downloading as unavailable. It does not silently configure or charge a third-party provider.
-- If a provider key is explicitly configured by the owner, the UI can start a job, poll progress, and stream the completed file through the Worker.
+- Historical SaveNow job endpoints are not used by the current V2 YouTube flow; V2 uses the free hybrid public-provider routes.
+- The current V2 Worker attempts free public YouTube InnerTube, Piped and Invidious providers; it does not require a downloader provider key.
+- No paid extractor job or server-side download queue is used in the public V2 downloader.
 - TikTok short URLs remain on the community-provider handoff path in the zero-server edition. A post URL is not the same as a direct MP4 file URL.
 - The supplied test links could not be fetched by the web inspection tool in this environment, so no claim is made that either real-world download succeeded. Automated tests use mocked provider responses and validate routing only.
 
@@ -314,7 +314,7 @@ The standard single-song and microphone modes still use the standard AudD endpoi
 - The Worker keeps AUDD_API_TOKEN server-side and applies a best-effort per-IP limit of 8 recognition requests per minute per Worker isolate.
 - ARYANZZ does not save uploaded or recorded audio. Audio samples are sent to AudD for recognition; review the provider's privacy and pricing terms before enabling the feature.
 - AudD currently advertises 300 free signup requests; after that, its standard plan starts at US$5/month for 1,000 requests (pricing may change). Cloudflare hosting does not make the external recognition API free.
-- Video URL recognition depends on the self-hosted yt-dlp/FFmpeg backend being online. Local uploads and microphone recognition do not require that extractor backend.
+- Video URL recognition for the downloader uses public community providers; local MP3 conversion and adaptive MP4 muxing run in the browser. Music Finder recognition is a separate feature with its own provider limits.
 ## Tools Hub
 
 The home banner links to:
@@ -333,34 +333,25 @@ Profile details, profile images, visual presets, history and favorites remain st
 - Frontend logic: `public/v15.js`, `public/v25.js`, `public/v59.js`, `public/editor.js` and `public/editor-pro.css`, `public/downloader.js`
 - Existing local tools/profile: `public/advanced.js`, `public/owner.js`
 - Cloudflare Worker: `src/index.js`
-- Self-hosted extraction service: `server/index.js`
-- Docker image: `Dockerfile`
-- Render blueprint: `render.yaml`
+- The public downloader does not deploy or call a self-hosted extraction service. Legacy local server code is not part of the Worker release path.
 - PWA cache: `public/sw.js`
 - Smoke tests: `tests/smoke.mjs`
 
-Run the local backend with Node.js 20+, yt-dlp and FFmpeg installed:
-
-```bash
-npm install
-PLATFORM_API_TOKEN="replace-with-a-long-random-secret" npm start
-```
-
-The API listens on port 3000 by default. Set `ALLOWED_ORIGINS` if browser clients need direct CORS access. When accessed through the Cloudflare Worker proxy, the backend token remains server-side.
+For local Worker development, use the Cloudflare Wrangler workflow configured in `wrangler.toml`. The public downloader does not need a separately hosted extraction API, Docker container, Render service, or Railway service.
 
 ## Legacy API note
 
-The older `/api/youtube/*` SaveNow endpoints remain in the Worker for backward compatibility with older clients. The V59.5 downloader page does not call those endpoints; the primary downloader uses the self-hosted yt-dlp backend. The editor UI is V60.0.
+The older SaveNow and self-hosted extraction notes above describe retired experiments. The current V2 downloader uses public providers and local browser processing; it does not call those legacy job endpoints.
 
 
 ## V70.1 — Native Chrome Download Studio
 
 - Direct media URLs now use a GET attachment endpoint so Chrome/Android receives a normal browser download instead of buffering the entire file in page JavaScript.
-- Completed YouTube jobs, when an explicitly enabled provider is available, are handed to Chrome through the attachment endpoint; the browser handles download progress.
-- Paid SaveNow extraction is disabled by default. It requires the explicit Worker flag `ALLOW_PAID_YOUTUBE_PROVIDER=true`; the deployment does not set this flag. This prevents accidental balance use.
-- YouTube metadata preview remains available via oEmbed. When no free extractor is configured, format choices are visible but the Download button is disabled with an honest explanation.
-- TikTok extraction/community routing is paused in this release to focus on YouTube and direct media files.
-- Formats offered by the UI are not a guarantee of source availability; actual resolutions depend on the extractor and source.
+- Verified YouTube streams are transferred through the hybrid public-provider route or directly handed to Chrome; the browser handles the actual download transfer.
+- Paid SaveNow extraction is not part of the current V2 release path.
+- YouTube download choices are shown only when a public provider returns actual stream formats; unavailable sources remain disabled with an honest explanation.
+- Social-platform links use the public provider cascade and only expose formats that pass media validation.
+- Formats offered by the UI are not a guarantee of source availability; actual resolutions depend on the public provider and source.
 
 
 ## V94.0 — Local Account & Color Studio
