@@ -220,7 +220,7 @@
       "id": "v2-20261122-apk-minigame-compiler-direct",
       "type": "fix",
       "title": "Code to APK: perbaikan error Gradle saat membuat mini game",
-      "body": "Kode HTML, CSS, dan JavaScript kini dibungkus menjadi APK debug melalui Android SDK langsung untuk menghindari masalah Java Permission denied di Railway.",
+      "body": "Kode HTML, CSS, dan JavaScript kini dibungkus menjadi APK debug melalui Android SDK langsung agar proses build tidak bergantung pada host kompilasi lama.",
       "details": [
         "Compiler HTML/mini game memakai AAPT2, ZIPALIGN, dan APKSIGNER; tidak memulai daemon Gradle saat pengguna membangun APK HTML.",
         "Pengujian rilis berhasil mengunduh APK yang dibuat sungguhan.",

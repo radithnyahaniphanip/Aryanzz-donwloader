@@ -685,7 +685,7 @@ if(searchType?.value==="audio"&&item.mediaMode==="audio"&&item.verified&&item.pr
 try{const audioUrl=new URL(item.previewUrl,location.origin);if(audioUrl.origin===location.origin&&audioUrl.pathname==="/api/social-file"){const player=document.createElement("audio");player.controls=true;player.preload="none";player.src=audioUrl.href;player.setAttribute("aria-label","Pratinjau audio "+(item.title||"hasil pencarian"));player.style.cssText="display:block;width:100%;margin:10px 0";card.append(player);}}catch{}
 }
 pick.type="button";pick.className="primary";pick.textContent=searchType?.value==="audio"?"Periksa MP3 asli":item.searchOnly===true?"Periksa tautan & unduh":"Lihat & unduh";
-pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,"video"));
+pick.addEventListener("click",()=>inspectSearchResultInDownloader(item,item.platform,searchType?.value==="audio"?"audio":"video"));
 info.append(title,meta,snippet,pick);
 const sourceKey=SEARCH_PLATFORM_ALIASES[item.platform]||item.platform;
 const oneClickSources=new Set(["tiktok","instagram","facebook","threads","x","pinterest","reddit","snackvideo","capcut","vimeo"]);

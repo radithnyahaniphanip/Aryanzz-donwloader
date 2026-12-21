@@ -15,12 +15,12 @@ const TTL=15*60*1000;
 const idValid=id=>/^[A-Za-z0-9_-]{11}$/.test(String(id||""));
 const heightValid=h=>HEIGHTS.includes(Number(h));
 // Distinguish server reputation/bot checks from a genuinely restricted user
-// video. A public browser thumbnail does not imply Railway can fetch bytes.
+// video. A public browser thumbnail does not imply ARYANZZ Media Engine can fetch bytes.
 function metadataAccessIssue(error){
  const msg=String(error?.message||error||"");
  if(/confirm you.?re not a bot|automated (?:queries|requests|traffic)|unusual traffic|bot.?check/i.test(msg))
   return {status:503,code:"YOUTUBE_SERVER_VERIFICATION_REQUIRED",retryable:true,
-   error:"YouTube meminta verifikasi keamanan dari koneksi server Railway. Link videomu mungkin normal dan bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4."};
+   error:"YouTube meminta verifikasi keamanan dari koneksi server ARYANZZ Media Engine. Link videomu mungkin normal dan bisa diputar di browser, tetapi server belum diizinkan membaca kualitas atau file MP4."};
  if(/private|members.only|age.restrict|unavailable in your|login required|video is unavailable|not available in your country/i.test(msg))
   return {status:422,code:"YOUTUBE_SOURCE_RESTRICTED",retryable:false,
    error:"Video ini memang memerlukan izin, login, atau memiliki pembatasan akses dari YouTube. ARYANZZ tidak menghapus pembatasan tersebut."};
@@ -53,6 +53,7 @@ function createYoutubeMp4Service(options={}){
   const jobs=new Map(),catalog=new Map(),buckets=new Map();
   const startProcess=options.spawn||spawn;
   const now=options.now||Date.now;
+  const trustedProxy=options.trustedProxy===true;
   let active=0,metadataActive=0;
   const metadataInflight=new Map();
   const send=(res,status,data)=>{
@@ -100,7 +101,7 @@ function createYoutubeMp4Service(options={}){
           if(matches.length)progress(Math.max(0,Math.min(99,Number(matches[matches.length-1][1]))));
         }
       });
-      child.on("error",()=>finish(new Error("yt-dlp belum tersedia pada backend Railway.")));
+      child.on("error",()=>finish(new Error("yt-dlp belum tersedia pada backend ARYANZZ Media Engine.")));
       child.on("close",code=>code===0?finish(null,output):
         finish(new Error(errors.trim().split("\n").slice(-2).join(" ").slice(0,350)||"Sumber YouTube menolak ekstraksi.")));
     });
@@ -165,6 +166,7 @@ function createYoutubeMp4Service(options={}){
     try{return await task}finally{metadataActive--;metadataInflight.delete(id);}
   }
   async function readJson(req,maxSize=1024){
+    if(req.body&&typeof req.body==="object"&&!Buffer.isBuffer(req.body))return req.body;
     let raw="",size=0;
     for await(const buf of req){
       size+=buf.length;if(size>maxSize)throw new Error("Ukuran permintaan melampaui batas.");
@@ -173,8 +175,8 @@ function createYoutubeMp4Service(options={}){
     return JSON.parse(raw);
   }
   function allow(req,limit){
-    // A tokenless bridge must not trust client-supplied x-forwarded-for.
-    const ip=String(req.socket?.remoteAddress||"unknown");
+    // Trust the source IP header only when the authenticated Worker proxy is enabled.
+    const ip=String(trustedProxy&&req.headers["x-aryanzz-ip"]?req.headers["x-aryanzz-ip"]:req.socket?.remoteAddress||"unknown");
     const bucket=buckets.get(ip)||{start:now(),reads:0,jobs:0};
     if(now()-bucket.start>=60000){bucket.start=now();bucket.reads=0;bucket.jobs=0;}
     if(limit==="job")bucket.jobs++;else bucket.reads++;
@@ -260,7 +262,7 @@ function createYoutubeMp4Service(options={}){
   async function handle(req,res,url){
     const pathname=url.pathname;
     if(pathname==="/youtube/mp4/health"&&req.method==="GET")
-      return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg (Railway)",maxDurationMinutes:30,
+      return send(res,200,{ok:true,engine:"yt-dlp + FFmpeg (ARYANZZ Media Engine)",maxDurationMinutes:30,
         maxFileMB:380,maxConcurrentJobs:1,activeJobs:active,jobLifetimeMinutes:15});
     if(pathname==="/youtube/mp4/qualities"&&req.method==="GET"){
       const videoId=url.searchParams.get("id");

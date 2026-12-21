@@ -1,0 +1,36 @@
+# Dedicated QA Worker for ARYANZZ Downloader V2.
+# This is a separate Worker script: it intentionally has no production
+# D1, Durable Object, AI, payment, auth, or provider-secret bindings.
+name = "aryanzz-donwloader-v2-qa"
+main = "src/index.js"
+compatibility_date = "2026-10-31"
+workers_dev = true
+keep_vars = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+[observability]
+enabled = true
+
+[vars]
+ARYANZZ_BUILD_VERSION = "2.0.0-v2-qa"
+ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader-v2-qa.aryanz.workers.dev"
+ARYANZZ_D1_SCHEMA_BOOTSTRAP = "disabled"
+ARYANZZ_TUBE_PUBLIC_RELEASE = "true"
+ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"
+ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
+ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"
+ARYANZZ_EXTERNAL_IMAGE_ENABLED = "false"
+ARYANZZ_VIDEO_ENABLED = "false"
+ARYANZZ_LOCAL_VISUAL_ONLY = "true"
+XAI_TOOLS_ENABLED = "false"
+XAI_IMAGE_ENABLED = "false"
+XAI_VIDEO_ENABLED = "false"
+ARYANZZ_VOICE_ENABLED = "false"
+ARYANZZ_MUSIC_ENABLED = "false"
+ARYANZZ_EXTERNAL_AI_ENABLED = "false"
+AUTH_LOGIN_CAPTCHA_ENABLED = "false"
+AUTH_PUBLIC_ACCOUNTS_ENABLED = "false"

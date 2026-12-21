@@ -12,7 +12,7 @@ permissions:
   contents: read
 jobs:
   exact-mp3-chrome:
-    if: github.head_ref == 'dot/verify-entitled-browser-mp3' && github.event.pull_request.head.repo.full_name == github.repository
+    if: (github.head_ref == 'dot/verify-entitled-browser-mp3' || github.head_ref == 'fix/v2-local-mp3-from-verified-video') && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -32,5 +32,5 @@ jobs:
           fi
           echo "ARYANZZ_TAP_PLAYWRIGHT=$dir/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
           echo "ARYANZZ_TEST_FFMPEG_PACKAGES=$dir/node_modules" >> "$GITHUB_ENV"
-      - name: Exercise synthetic WAV to exact native 320 kbps MP3
+      - name: Exercise WAV and muxed MP4 to exact native 320 kbps MP3
         run: node tests/verified-browser-mp3-qa.mjs

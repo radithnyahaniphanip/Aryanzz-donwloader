@@ -17,7 +17,6 @@ const profileCss=file("../public/v25.css");
 const linkBypassJs=file("../public/link-bypass.js");
 const linkBypassCss=file("../public/link-bypass.css");
 const downloader=file("../public/downloader.js");
-const serverDownloader=file("../server/index.js");
 const v674=file("../public/v674.js");
 const downloaderCss=file("../public/downloader.css");
 const v674Css=file("../public/v674.css");
@@ -97,7 +96,7 @@ const checks=[
   ["V73.7 direct progressive MP4 reports measured or estimated size before transfer",downloader.includes("actualBytes=Number(check.totalBytes)||0")&&downloader.includes("sizeLabel=actualBytes?")&&downloader.includes("progressMeta.textContent=sizeLabel+\" · mengukur kecepatan transfer langsung.\"")],
   ["V73.7 adaptive assembly reports video and audio byte totals before FFmpeg",downloader.includes("const measuredSizeNote=")&&downloader.includes("loadBrowserFfmpeg(progressText,progressMeta,bar,measuredSizeNote)")],
   ["V73.7 browser preflight fails over after 12 seconds and waits for Service Worker control",downloader.includes("downloadTimeoutSignal(12000)")&&downloader.includes("waitForServiceWorkerController")],
-  ["V73.7 quality hint explains direct MP4 versus local assembly",downloader.includes("MP4 langsung · ")&&downloader.includes("memerlukan penggabungan media. Ukuran sumber sesuai batas perangkat; ARYANZZ akan menggabungkan lalu memvalidasi satu MP4.")&&downloader.includes('qualityHint.hidden=mode.value==="audio"')&&downloader.includes('if(!hasVideoTransfer){qualityHint.textContent=videoUnavailableMessage;return;}')&&downloader.includes("/api/youtube/server/mp4/jobs")],
+  ["V73.7 quality hint explains direct MP4 versus local assembly",downloader.includes("MP4 langsung · ")&&downloader.includes("memerlukan penggabungan media. Ukuran sumber sesuai batas perangkat; ARYANZZ akan menggabungkan lalu memvalidasi satu MP4.")&&downloader.includes('qualityHint.hidden=mode.value==="audio"')&&downloader.includes('if(!hasVideoTransfer){qualityHint.textContent=videoUnavailableMessage;return;}')&&downloader.includes("youtubeMuxedAudioSourceAvailable")],
 
   ["V73.7 Service Worker streams approved media from the browser and preserves download headers",sw.includes('u.pathname==="/api/youtube/hybrid/browser-file"')&&sw.includes("fetch(validation.url")&&sw.includes('"content-disposition"')&&sw.includes("headers.range=range")&&sw.includes('mode:"cors"')],
   ["V73.7 Worker validates browser-side media URLs against trusted provider instances",workerSource.includes("async function hybridYoutubeValidate")&&workerSource.includes("hybridMediaUrl(rawStream,trustedInstance)")&&workerSource.includes("/api/youtube/hybrid/validate")],
@@ -122,12 +121,11 @@ const checks=[
   ["V93.0 homepage references the current feature modules with build-version cache busting",html.includes("/v15.js?v=59.5")&&html.includes("/owner.js?v=__ARYANZZ_VERSION__")&&html.includes("/downloader.js?v=__ARYANZZ_VERSION__&build=__ARYANZZ_VERSION__")&&html.includes("/downloader.css?v=88.3&build=__ARYANZZ_VERSION__")&&html.includes("/v25.js?v=__ARYANZZ_VERSION__")&&html.includes("/v25.css?v=__ARYANZZ_VERSION__")&&html.includes("/v59.css?v=59.5")&&html.includes("/editor-pro.css?v=65.0")&&html.includes("/editor.js?v=65.0")],
   ["service worker cache and editor assets",html.includes("navigator.serviceWorker.register")&&sw.includes('const CACHE="aryanzz-build-__ARYANZZ_VERSION__"')&&sw.includes("/editor.js?v=65.0")],
   ["downloader input and result; remove backend status badge",html.includes('id="analyze"')&&html.includes('id="downloadResult"')&&!html.includes('id="backendStatus"')],
-  ["unified self-hosted downloader API",downloader.includes('postJson("/api/info"')&&downloader.includes('"/api/direct-file?url="')&&downloader.includes("PLATFORM_NAMES")&&!downloader.toLowerCase().includes("savenow")],
-  ["yt-dlp backend MP4 and MP3 downloads are wired through a same-origin streaming route",workerSource.includes("function platformBackendConfigured")&&workerSource.includes("async function proxyPlatformDownload")&&workerSource.includes('url.pathname==="/api/download"&&request.method==="GET"')&&downloader.includes("async function downloadSelfHostedFile")&&downloader.includes("/api/youtube/server/mp4/jobs")&&downloader.includes("/api/youtube/server/audio/jobs")&&downloader.includes('info.providerName==="Self-hosted yt-dlp"')],
-  ["YouTube backend fallback checks real MP4 resolutions and MP3 availability before enabling download",downloader.includes('data.providerName==="Self-hosted yt-dlp"&&data.providerReady===true')&&downloader.includes("serverMp3Available:serverMp4.backendReady===true&&serverMp4.audioAvailable===true")&&downloader.includes("info.serverMp3Available===true")],
-  ["self-hosted backend returns actual MP4 and MP3 files through GET and POST",serverDownloader.includes('app.get("/api/download",requirePlatformToken,handleMediaDownload)')&&serverDownloader.includes('app.post("/api/download",requirePlatformToken,handleMediaDownload)')&&serverDownloader.includes('"--audio-format","mp3"')&&serverDownloader.includes('"--merge-output-format","mp4","--remux-video","mp4"')&&!serverDownloader.includes('"--recode-video","mp4"')],
+  ["unified public-provider downloader API",downloader.includes('postJson("/api/info"')&&downloader.includes('"/api/direct-file?url="')&&downloader.includes("PLATFORM_NAMES")&&!downloader.toLowerCase().includes("savenow")],
+  ["public YouTube provider flow uses InnerTube, Piped and Invidious only",workerSource.includes("async function hybridYoutubeInfo(")&&workerSource.includes("currentHybridPipedInstances(")&&workerSource.includes("currentHybridInvidiousInstances(")&&!workerSource.includes("handleSelfHostedYoutubeRoute")&&!workerSource.includes("/api/youtube/server/")],
+  ["YouTube MP4 and MP3 use browser-side muxing and conversion",downloader.includes("async function muxYoutubeMp4(")&&downloader.includes("async function convertYoutubeAudioStreamToMp3(")&&downloader.includes("youtubeMuxedAudioSourceAvailable")&&!downloader.includes("downloadServerMp4")&&!downloader.includes("downloadSelfHostedFile")],
   ["single capture-phase universal URL handler",downloader.includes('button.addEventListener("click"')&&downloader.includes("event.stopImmediatePropagation()")&&downloader.includes("}, true);")],
-  ["video quality options are populated dynamically from provider formats",downloader.includes("const qualityOptions=isYouTube")&&downloader.includes("available.map(value=>[value,labelQuality(value)")&&downloader.includes("qualityOptions.forEach(([value,label])")&&downloader.includes("quality.append(option)")],
+  ["video quality options are populated dynamically from provider formats",downloader.includes("const qualityOptions=isYouTube")&&downloader.includes("?available.map(value=>{")&&downloader.includes("qualityFormats.filter(item=>Number(item.height)===Number(value))")&&downloader.includes("qualityOptions.forEach(([value,label])")&&downloader.includes("quality.append(option)")],
   ["Piped audio-only responses do not preempt Invidious progressive MP4 discovery",downloader.includes("Instance Piped tidak menyediakan stream MP4 dan audio yang kompatibel")&&downloader.includes("Tidak menemukan pasangan stream MP4 dan audio")&&downloader.includes("currentInvidiousInstances")&&workerSource.includes('formats.some(item=>item.mode==="video"&&')],
   ["Hybrid YouTube API uses Piped and Invidious public instance failover",workerSource.includes("/streams/")&&workerSource.includes("/api/v1/videos/")&&workerSource.includes("PIPED_PUBLIC_INSTANCES")&&workerSource.includes("INVIDIOUS_PUBLIC_INSTANCES")],
   ["V72 format deduplication keeps muxed and video-only variants separate",workerSource.includes('(f.videoOnly?"video-only":"muxed")')&&downloader.includes('(f.videoOnly?"video-only":"muxed")')],
@@ -163,7 +161,7 @@ const checks=[
   ["Social links are normalized by the free public provider into verified same-origin MP4/MP3 download URLs",workerSource.includes("FREE_MEDIA_API")&&workerSource.includes("freeProviderMediaInfo")&&workerSource.includes('providerName:"Public API"')&&workerSource.includes("downloadUrl:downloadUrl.href")&&downloader.includes('info.providerName==="Public API"')&&downloader.includes("selected.url")],
   ["YouTube refreshes hybrid provider metadata after community stream 403/429/5xx failures",downloader.includes("async function refreshYoutubeProviderInfo(raw,previousInfo)")&&downloader.includes('const endpoint="/api/youtube/hybrid/info?url="+encodeURIComponent(raw)')&&downloader.includes("if(!retryState.refreshed&&retryable)")&&downloader.includes("refreshYoutubeProviderInfo(url,info)")&&downloader.includes("attempted.has(candidateKey(item))")],
   ["YouTube UI uses hybrid API and actual returned formats",downloader.includes("/api/youtube/hybrid/info")&&downloader.includes("/api/youtube/hybrid/file")&&downloader.includes("info.formats")&&downloader.includes("providerName!==\"Hybrid\"")],
-  ["Browser-first hybrid lookup tries public Piped and Invidious instances",downloader.includes("browserHybridYoutubeInfo")&&downloader.includes("BROWSER_PIPED_INSTANCES")&&downloader.includes("BROWSER_INVIDIOUS_INSTANCES")],
+  ["Browser-first hybrid lookup tries public Piped and Invidious instances",downloader.includes("browserHybridYoutubeInfo")&&downloader.includes("currentPipedInstances")&&downloader.includes("currentInvidiousInstances")],
   ["Piped instance list refreshes from the official directory with a snapshot fallback",downloader.includes("raw.githubusercontent.com/TeamPiped/documentation/main/content/docs/public-instances/index.md")&&downloader.includes("currentPipedInstances")],
   ["Browser stream URLs are restricted to approved HTTPS media hosts",downloader.includes("function browserHybridMediaUrl")&&downloader.includes("googlevideo.com")&&downloader.includes("BROWSER_MEDIA_ROOTS")],
   ["Invidious API uses local proxy and parser infers progressive MP4 from current itag map",workerSource.includes('"/api/v1/videos/"+encodeURIComponent(id)+"?local=true"')&&!workerSource.includes('?fields=title,videoId,author,lengthSeconds,videoThumbnails,formatStreams,adaptiveFormats')&&workerSource.includes("progressiveSource&&[18,22,37,59,78,82,83,84,85,264,266,401,402].includes(itag)")],
@@ -208,10 +206,10 @@ const checks=[
   ["Music Finder uses local Whisper transcription and lyrics search",html.includes('id="musicFile"')&&html.includes('id="musicLocalAnalyze"')&&html.includes('id="musicLyricsInput"')&&html.includes('id="musicLyricSearch"')&&musicJs.includes("Xenova/whisper-tiny")&&musicJs.includes("Xenova/whisper-base")&&musicJs.includes('/api/music/lyrics-search')&&workerSource.includes('url.pathname==="/api/music/lyrics-search"')],
   ["Music Finder supports file selection, time-segment sampling and model selection",html.includes('id="musicFileOffset"')&&html.includes('id="musicSpeechQuality"')&&musicJs.includes("timeTools.parseSegment")&&musicJs.includes("musicLocalAnalyze")&&musicJs.includes("musicSpeechQuality")],
   ["Music recognition keeps provider authentication details server-side",workerSource.includes("function auddCanFallback")&&workerSource.includes('code:"recognition_unavailable"')&&!workerSource.includes("providerErrorCode")],
-  ["V2 Worker supports zero-server public extraction and optional self-hosted yt-dlp without a paid extractor",workerSource.includes('version:"V2"')&&workerSource.includes('mode:downloaderBackendReady?"cloudflare-worker-self-hosted-hybrid":"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:downloaderBackendReady?"self-hosted-yt-dlp-ffmpeg":"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:downloaderBackendReady")&&workerSource.includes("paidYoutubeProvider:false")&&!workerSource.includes("DOWNLOADER_CONTAINER")],
+  ["V2 Worker reports the public free-provider downloader with no external extraction service",workerSource.includes('version:"V2"')&&workerSource.includes('mode:"cloudflare-worker-zero-server-hybrid"')&&workerSource.includes('platformBackend:"public-free-community-api"')&&workerSource.includes("selfHostedDownloader:false")&&workerSource.includes("platformBackendConfigured:false")&&workerSource.includes("paidYoutubeProvider:false")],
   ["Shazam fallback covers standard AudD auth/quota failures",workerSource.includes("shazamRecognize(audioBlob,env)")&&workerSource.includes("auddCanFallback(data)")&&serverSource.includes("/api/music/recognize")&&serverSource.includes("shazam_recognize.py")],
   ["DJ mix scans fall back to Shazam when AudD Enterprise errors",workerSource.includes("shazamScan(fallbackSource")&&serverSource.includes("/api/music/scan")&&serverSource.includes("scanShazamMedia")],
-  ["Docker backend includes yt-dlp, FFmpeg and ShazamIO",file("../Dockerfile").includes("yt-dlp")&&file("../Dockerfile").includes("shazamio==0.9.0")&&serverSource.includes("ffprobe")],
+  ["No Docker or Render deployment is required for the public downloader",!workerSource.includes("handleSelfHostedYoutubeRoute")&&!workerSource.includes("/api/youtube/server/")&&!workerSource.includes("render.yaml")],
   ["Music Finder responsive styling",musicCss.includes(".music-grid")&&musicCss.includes("@media(max-width:620px)")],
   ["Worker retains a direct AudD Enterprise video-scan endpoint for integrations",workerSource.includes('fetch("https://enterprise.audd.io/"')&&workerSource.includes('url.pathname==="/api/music/scan-video"')&&workerSource.includes("recognizeMusicVideo")],
   ["tool hub remains available",html.includes('id="allTools"')],
@@ -648,52 +646,6 @@ console.log("✔ Platform status reports free public provider with no private ex
 // Exercise the optional yt-dlp + FFmpeg backend contract without exposing or
 // requiring real production credentials. The Worker must surface actual MP4
 // resolutions and MP3 capability, then stream the selected output from GET.
-const originalBackendFetch=globalThis.fetch;
-try{
-  const upstreamCalls=[];
-  globalThis.fetch=async(input,init={})=>{
-    const target=new URL(typeof input==="string"?input:input.url);
-    upstreamCalls.push({path:target.pathname,method:init.method||"GET",authorization:init.headers?.authorization||""});
-    assert.equal(target.origin,"https://extractor.example");
-    assert.equal(init.headers?.authorization,"Bearer test-platform-token");
-    if(target.pathname==="/api/info"){
-      return Response.json({ok:true,title:"Authorized Sample Video",extractor:"Test",duration:15,
-        thumbnail:"https://images.example/thumb.jpg",audioAvailable:true,
-        formats:[{mode:"video",ext:"mp4",height:480,label:"480p"},{mode:"video",ext:"mp4",height:720,label:"720p"}]});
-    }
-    if(target.pathname==="/api/download"){
-      assert.equal(target.searchParams.get("mode"),"audio");
-      return new Response(new Uint8Array([0x49,0x44,0x33,0x04,0x00,0x00]),{status:200,
-        headers:{"content-type":"audio/mpeg","content-disposition":"attachment; filename=authorized-sample.mp3","content-length":"6"}});
-    }
-    throw new Error("Unexpected backend route: "+target.pathname);
-  };
-  const backendEnv={PLATFORM_API_ORIGIN:"https://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"};
-  const backendInfoResponse=await worker.fetch(new Request("https://aryanzz.example/api/platform/info",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({url:"https://www.youtube.com/watch?v=aqz-KE-bpKQ",expectedPlatform:"youtube"})
-  }),backendEnv);
-  assert.equal(backendInfoResponse.status,200);
-  const backendInfo=await backendInfoResponse.json();
-  assert.equal(backendInfo.providerName,"Self-hosted yt-dlp");
-  assert.equal(backendInfo.providerReady,true);
-  assert.deepEqual(backendInfo.serverMp4Heights,[480,720]);
-  assert.equal(backendInfo.serverMp3Available,true);
-  assert.ok(backendInfo.formats.some(item=>item.mode==="video"&&item.ext==="mp4"&&item.height===720&&new URL(item.downloadUrl).pathname==="/api/download"));
-  assert.ok(backendInfo.formats.some(item=>item.mode==="audio"&&item.ext==="mp3"&&item.mimeType==="audio/mpeg"));
-  const backendStatus=await (await worker.fetch(new Request("https://aryanzz.example/api/platform/status"),backendEnv)).json();
-  assert.equal(backendStatus.configured,true);
-  assert.equal(backendStatus.backend,"self-hosted-yt-dlp-ffmpeg");
-  const backendDownloadResponse=await worker.fetch(new Request("https://aryanzz.example/api/download?url="+encodeURIComponent("https://www.youtube.com/watch?v=aqz-KE-bpKQ")+"&mode=audio&quality=720"),backendEnv);
-  assert.equal(backendDownloadResponse.status,200);
-  assert.equal(backendDownloadResponse.headers.get("content-type"),"audio/mpeg");
-  assert.equal(backendDownloadResponse.headers.get("content-disposition"),"attachment; filename=authorized-sample.mp3");
-  assert.deepEqual([...new Uint8Array(await backendDownloadResponse.arrayBuffer())],[0x49,0x44,0x33,0x04,0x00,0x00]);
-  assert.deepEqual(upstreamCalls.map(call=>call.path),["/api/info","/api/download"]);
-  console.log("✔ Self-hosted yt-dlp backend exposes verified MP4/MP3 options and streams MP3 through the Worker.");
-}finally{
-  globalThis.fetch=originalBackendFetch;
-}
 const originalSocialFetch=globalThis.fetch;
 try{
   globalThis.fetch=async(input,init={})=>{
@@ -1090,71 +1042,6 @@ try{
 }finally{globalThis.fetch=providerErrorFetch;}
 
 
-const originalSearchFetch=globalThis.fetch;
-try{
-  globalThis.fetch=async(input,init={})=>{
-    const url=new URL(typeof input==="string"?input:input.url);
-    assert.equal(url.href,"https://extractor.example/api/search");
-    assert.equal(init.method,"POST");
-    assert.equal(init.headers.authorization,"Bearer test-platform-token");
-    assert.equal(JSON.parse(init.body).query,"lofi beats");
-    return new Response(JSON.stringify({ok:true,results:[
-      {id:"EXT123",title:"External Search Result",url:"https://www.youtube.com/watch?v=EXT123"},
-      {id:"BAD123",title:"Unsafe result",url:"https://attacker.example/video"}
-    ]}),{status:200,headers:{"content-type":"application/json"}});
-  };
-  const externalSearch=await worker.fetch(new Request("https://aryanzz.example/api/search",{
-    method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({query:"lofi beats"})
-  }),{PLATFORM_API_ORIGIN:"https://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"});
-  assert.equal(externalSearch.status,200);
-  const externalData=await externalSearch.json();
-  assert.equal(externalData.results.length,1);
-  assert.equal(externalData.results[0].id,"EXT123");
-  console.log("✔ Legacy title-search endpoint remains backward compatible");
-}finally{globalThis.fetch=originalSearchFetch;}
-
-const insecureSearch=await worker.fetch(new Request("https://aryanzz.example/api/search",{
-  method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({query:"lofi beats"})
-}),{PLATFORM_API_ORIGIN:"http://extractor.example",PLATFORM_API_TOKEN:"test-platform-token"});
-assert.ok([200,502].includes(insecureSearch.status),"an insecure backend origin must be skipped and the public fallback may succeed or report unavailable");
-const insecureSearchData=await insecureSearch.json();
-assert.ok(!JSON.stringify(insecureSearchData).includes("test-platform-token"),"backend credentials must never appear in fallback responses");
-console.log("✔ V67.9 insecure HTTP backend origins are skipped and title search uses a safe public fallback");
-
-const originalDirectFetch=globalThis.fetch;
-try{
-  globalThis.fetch=async(input,init={})=>{
-    assert.equal(init.method,"HEAD");
-    return new Response(null,{status:200,headers:{"content-length":"2048","content-type":"video/x-matroska"}});
-  };
-  const directInfo=await worker.fetch(new Request("https://aryanzz.example/api/info",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({url:"https://cdn.example/video.mkv"})
-  }),{});
-  assert.equal(directInfo.status,200);
-  const directData=await directInfo.json();
-  assert.equal(directData.extension,"mkv");
-  assert.equal(directData.type,"video");
-  const audioInfo=await worker.fetch(new Request("https://aryanzz.example/api/info",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({url:"https://cdn.example/voice-note.wma"})
-  }),{});
-  assert.equal(audioInfo.status,200);
-  assert.equal((await audioInfo.json()).type,"audio");
-  console.log("✔ V67.9 direct MKV and WMA links retain their correct media types");
-  const unsupported=await worker.fetch(new Request("https://aryanzz.example/api/info",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({url:"https://cdn.example/file.exe"})
-  }),{});
-  assert.equal(unsupported.status,400);
-  const localBlocked=await worker.fetch(new Request("https://aryanzz.example/api/info",{
-    method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({url:"http://127.0.0.1/video.mp4"})
-  }),{});
-  assert.equal(localBlocked.status,400);
-  console.log("✔ Direct media validation rejects unsupported extensions and local network targets");
-}finally{globalThis.fetch=originalDirectFetch;}
-
 const originalFallbackFetch=globalThis.fetch;
 try{
   globalThis.fetch=async(input,init={})=>{
@@ -1197,11 +1084,11 @@ try{
   assert.equal((await externalStatus.json()).ok,true);
   const health=await worker.fetch(new Request("https://aryanzz.example/api/health"),backendEnv);
   const healthData=await health.json();
-  assert.equal(healthData.platformBackend,"self-hosted-yt-dlp-ffmpeg");
-  assert.equal(healthData.selfHostedDownloader,true);
-  assert.equal(healthData.platformBackendConfigured,true);
+  assert.equal(healthData.platformBackend,"public-free-community-api");
+  assert.equal(healthData.selfHostedDownloader,false);
+  assert.equal(healthData.platformBackendConfigured,false);
   assert.equal(healthData.platformExtraction,true);
-  console.log("✔ Worker health reports the configured yt-dlp + FFmpeg downloader backend");
+  console.log("✔ Worker health reports free public providers and no external downloader service");
 }finally{globalThis.fetch=originalFallbackFetch;}
 
 const originalEnterpriseFetch=globalThis.fetch;

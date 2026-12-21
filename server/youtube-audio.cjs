@@ -55,6 +55,7 @@ function createYoutubeAudioService(options={}){
     return write?bucket.writes<=4:bucket.reads<=150;
   }
   async function readBody(req){
+    if(req.body&&typeof req.body==="object"&&!Buffer.isBuffer(req.body))return req.body;
     let raw="",length=0;
     for await(const chunk of req){length+=chunk.length;if(length>2048)throw Error("Permintaan terlalu besar");raw+=chunk.toString("utf8")}
     return JSON.parse(raw);

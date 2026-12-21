@@ -2,7 +2,7 @@ name: ARYANZZ — Validate and deploy V2 Full Release
 
 on:
   push:
-    branches: [main, 'feature/aryanzz-music-*', 'remove-scrapr-*']
+    branches: [main, 'feature/aryanzz-music-*', 'media-engine-*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -29,55 +29,6 @@ jobs:
           node-version: 22
       - name: Install project dependencies
         run: npm install --no-audit --no-fund
-      - name: Probe Render downloader backend (push events only; never print secrets)
-        if: github.event_name == 'push'
-        env:
-          PLATFORM_API_ORIGIN: ${{ vars.PLATFORM_API_ORIGIN || secrets.PLATFORM_API_ORIGIN }}
-          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
-        run: |
-          set -euo pipefail
-          if [ -z "${PLATFORM_API_ORIGIN:-}" ] && [ -z "${PLATFORM_API_TOKEN:-}" ]; then
-            echo "::warning::Self-hosted yt-dlp backend settings are not available to this GitHub Actions run. Continue deploying the website and official/public provider fallbacks; platform MP3/MP4 extraction remains unavailable until the existing backend settings are synchronized."
-            exit 0
-          fi
-          if [ -z "${PLATFORM_API_ORIGIN:-}" ] || [ -z "${PLATFORM_API_TOKEN:-}" ]; then
-            echo "::error::Set both PLATFORM_API_ORIGIN and PLATFORM_API_TOKEN; a partial backend configuration is invalid."
-            exit 1
-          fi
-          node --input-type=module <<'NODE'
-          const origin = new URL(process.env.PLATFORM_API_ORIGIN.trim());
-          if (origin.protocol !== "https:" || origin.username || origin.password ||
-              origin.pathname !== "/" || origin.search || origin.hash) {
-            throw new Error("PLATFORM_API_ORIGIN must be a clean HTTPS origin.");
-          }
-          const healthResponse = await fetch(origin.origin + "/api/health", {
-            headers: { accept: "application/json" },
-            cache: "no-store",
-            signal: AbortSignal.timeout(90000)
-          });
-          const health = await healthResponse.json().catch(() => ({}));
-          if (!healthResponse.ok || health.ok !== true) {
-            throw new Error("Render health probe failed with HTTP " + healthResponse.status + ".");
-          }
-          const infoResponse = await fetch(origin.origin + "/api/info", {
-            method: "POST",
-            headers: {
-              accept: "application/json",
-              "content-type": "application/json",
-              authorization: "Bearer " + process.env.PLATFORM_API_TOKEN
-            },
-            body: JSON.stringify({ url: "https://youtu.be/aqz-KE-bpKQ" }),
-            cache: "no-store",
-            signal: AbortSignal.timeout(120000)
-          });
-          const info = await infoResponse.json().catch(() => ({}));
-          if (!infoResponse.ok || info.ok !== true || info.audioAvailable !== true ||
-              !Array.isArray(info.formats) || !info.formats.some(item => item.mode === "video")) {
-            throw new Error("Authenticated yt-dlp metadata probe failed with HTTP " + infoResponse.status + ".");
-          }
-          console.log("PASS Render backend health and authenticated yt-dlp metadata probe at " +
-            origin.host + "; MP3 audio and MP4 video formats are available.");
-          NODE
       - name: Check every loaded JavaScript asset
         if: always()
         run: |
@@ -113,6 +64,8 @@ jobs:
           node --check tests/pages-alternate-smoke.mjs
           node --check tests/live-platform-matrix.mjs
           node --check tests/live-tiktok-user-link.mjs
+          node --check tests/live-v2-facebook-qa.mjs
+          node --check tests/live-instagram-image-link.mjs
           node --check tests/live-threads-user-links.mjs
           node --check tests/live-tiktok-photo-diagnostics.mjs
           node --check tests/tiktok-native-fallback.mjs
@@ -141,7 +94,6 @@ jobs:
           node tests/guest-access-smoke.mjs
           node tests/aryanzz-music-smoke.mjs
           node tests/arya-glass-bento-smoke.mjs
-          node tests/self-hosted-downloader-server-smoke.mjs
           node tests/donghua-api-smoke.mjs
           node tests/youtube-home-feed-smoke.mjs
           node tests/pages-alternate-smoke.mjs
@@ -424,68 +376,56 @@ jobs:
           }
           NODE
 
-      - name: Probe live TikTok MP4 provider and download proxy for downloader changes
-        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/downloader-backend-mp4-mp3-20261205') || (github.event_name == 'push' && github.ref_name == 'fix/downloader-backend-mp4-mp3-20261205')
-        continue-on-error: true
-        timeout-minutes: 5
+      - name: Deploy a separate V2 QA Worker with no production bindings
+        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
+        timeout-minutes: 8
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          GITHUB_TOKEN: ${{ github.token }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          echo "Deploying to a distinct QA Worker script, not the production Worker or its Preview base configuration."
+          npx wrangler deploy --config wrangler.v2-qa.toml
+
+      - name: Verify isolated V2 QA bindings and test live TikTok MP4 and YouTube title search
+        if: (github.event_name == 'pull_request' && github.head_ref == 'fix/v2-local-mp3-from-verified-video') || (github.event_name == 'push' && github.ref_name == 'fix/v2-local-mp3-from-verified-video')
+        timeout-minutes: 15
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          QA_WORKER_URL: "https://aryanzz-donwloader-v2-qa.aryanz.workers.dev"
         run: |
           node --input-type=module <<'NODE'
-          import {spawnSync} from "node:child_process";
           const account=process.env.CLOUDFLARE_ACCOUNT_ID;
           const token=process.env.CLOUDFLARE_API_TOKEN;
-          const repository=process.env.GITHUB_REPOSITORY;
-          const sha=process.env.PR_HEAD_SHA;
-          const githubToken=process.env.GITHUB_TOKEN;
-          if(!account||!token||!repository||!sha||!githubToken){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED missing diagnostic credentials");
-            process.exit(0);
-          }
-          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
-          const checksResponse=await fetch("https://api.github.com/repos/"+repository+"/commits/"+sha+"/check-runs?per_page=100",{
-            headers:{Authorization:"Bearer "+githubToken,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28"},
-            signal:AbortSignal.timeout(15000)
+          const worker="aryanzz-donwloader-v2-qa";
+          const origin=new URL(process.env.QA_WORKER_URL||"");
+          if(!account||!token||origin.protocol!=="https:"||origin.hostname!=="aryanzz-donwloader-v2-qa.aryanz.workers.dev")throw new Error("Dedicated QA Worker identity or credentials are missing.");
+          const response=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/scripts/"+encodeURIComponent(worker)+"/settings",{
+            headers:{Authorization:"Bearer "+token,Accept:"application/json"},signal:AbortSignal.timeout(20000)
           });
-          const checks=await checksResponse.json().catch(()=>({}));
-          const check=(checks.check_runs||[]).find(item=>String(item.name||"").includes("Workers Builds")&&item.details_url);
-          const match=String(check?.details_url||"").match(/\/builds\/([0-9a-f-]{36})(?:$|[?#])/i);
-          if(!checksResponse.ok||!match){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED",JSON.stringify({checksHttp:checksResponse.status,buildCheckFound:!!check}));
-            process.exit(0);
+          const payload=await response.json().catch(()=>({}));
+          if(!response.ok||payload.success!==true)throw new Error("Cannot inspect isolated QA Worker settings (HTTP "+response.status+").");
+          const bindings=Array.isArray(payload.result?.bindings)?payload.result.bindings:[];
+          const forbiddenNames=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","MEMBERSHIP_STORE","AI"];
+          const forbidden=bindings.filter(item=>forbiddenNames.includes(item.name)||!["assets","plain_text"].includes(item.type)).map(item=>item.name+" ("+item.type+")");
+          if(forbidden.length)throw new Error("QA Worker is not isolated; live provider tests blocked: "+forbidden.join(", "));
+          if(!bindings.some(item=>item.name==="ASSETS"&&item.type==="assets"))throw new Error("QA Worker static assets binding is missing.");
+          console.log("PASS QA Worker contains only static assets and non-secret plain-text flags.",JSON.stringify({worker,bindingCount:bindings.length,bindingNames:bindings.map(item=>item.name)}));
+          const health=await fetch(origin.origin+"/api/platform/status",{headers:{accept:"application/json"},cache:"no-store",signal:AbortSignal.timeout(20000)});
+          const healthData=await health.json().catch(()=>({}));
+          if(!health.ok||healthData.ok!==true||!Array.isArray(healthData.platforms))throw new Error("QA Worker status API smoke failed with HTTP "+health.status+".");
+          console.log("QA_WORKER_STATUS_SMOKE",JSON.stringify({httpStatus:health.status,ok:healthData.ok,platformCount:healthData.platforms.length,backend:healthData.backend,mode:healthData.mode}));
+          let failed=false;
+          for(const [name,file] of [["TIKTOK","tests/live-tiktok-user-link.mjs"],["INSTAGRAM","tests/live-instagram-image-link.mjs"],["FACEBOOK","tests/live-v2-facebook-qa.mjs"],["TITLE_SEARCH","tests/live-title-search-smoke.mjs"]]){
+            const {spawnSync}=await import("node:child_process");
+            const result=spawnSync(process.execPath,[file],{encoding:"utf8",timeout:240000,env:{...process.env,WORKER_URL:origin.origin}});
+            const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
+            for(const line of output.split(/\r?\n/))if(line.trim())console.log(name+"_QA",line.slice(0,1400));
+            console.log(name+"_QA_EXIT",String(result.status));
+            if(result.error||result.status!==0){failed=true;console.error(name+"_QA_FAILED",String(result.error?.message||"exit "+result.status).slice(0,220));}
           }
-          const buildId=match[1];
-          const metaResponse=await fetch("https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/builds/builds/"+buildId,{headers,signal:AbortSignal.timeout(15000)});
-          const meta=await metaResponse.json().catch(()=>({}));
-          const build=meta.result||{};
-          const trigger=build.build_trigger_metadata||{};
-          const preview=String(build.preview_url||"");
-          console.log("TIKTOK_PREVIEW_BUILD",JSON.stringify({
-            buildId,http:metaResponse.status,outcome:build.build_outcome||null,
-            branch:trigger.branch||null,commit:trigger.commit_hash||null,
-            previewAvailable:!!preview
-          }));
-          if(!metaResponse.ok||build.build_outcome!=="success"||!preview){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED preview build is not ready");
-            process.exit(0);
-          }
-          const url=new URL(preview);
-          if(url.protocol!=="https:"||!url.hostname.endsWith(".workers.dev")){
-            console.log("TIKTOK_PREVIEW_PROBE_SKIPPED untrusted preview host");
-            process.exit(0);
-          }
-          const result=spawnSync(process.execPath,["tests/live-tiktok-user-link.mjs"],{
-            encoding:"utf8",timeout:240000,
-            env:{...process.env,WORKER_URL:url.origin}
-          });
-          const output=String(result.stdout||"")+"\n"+String(result.stderr||"");
-          for(const line of output.split(/\r?\n/))if(line.trim())console.log("TIKTOK_PREVIEW",line.slice(0,1400));
-          console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
-          if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
+          if(failed)throw new Error("Live TikTok, Instagram, Facebook or YouTube title-search QA failed. See *_QA logs above.");
           NODE
 
   deploy:
@@ -590,18 +530,9 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           XAI_API_KEY: ${{ secrets.XAI_API_KEY }}
-          PLATFORM_API_ORIGIN: ${{ vars.PLATFORM_API_ORIGIN || secrets.PLATFORM_API_ORIGIN }}
-          PLATFORM_API_TOKEN: ${{ secrets.PLATFORM_API_TOKEN }}
         run: |
           set -euo pipefail
-          if { [ -n "${PLATFORM_API_ORIGIN:-}" ] && [ -z "${PLATFORM_API_TOKEN:-}" ]; } || { [ -z "${PLATFORM_API_ORIGIN:-}" ] && [ -n "${PLATFORM_API_TOKEN:-}" ]; }; then
-            echo "::error::Set both PLATFORM_API_ORIGIN and PLATFORM_API_TOKEN, or leave both unset. The downloader backend must not be partially configured."
-            exit 1
-          fi
-          if [ -n "${PLATFORM_API_ORIGIN:-}" ]; then
-            node --input-type=module -e 'const u=new URL(process.env.PLATFORM_API_ORIGIN); if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash) throw new Error("PLATFORM_API_ORIGIN must be an HTTPS origin without credentials, path, query or fragment.");'
-          fi
-          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY PLATFORM_API_ORIGIN PLATFORM_API_TOKEN; do
+          for name in AUTH_SESSION_SECRET RESEND_API_KEY AUTH_EMAIL_FROM TURNSTILE_SECRET_KEY AUTH_TURNSTILE_SITE_KEY AIRPAY_API_KEY YOUTUBE_DATA_API_KEY SPOTIFY_CLIENT_ID SPOTIFY_CLIENT_SECRET GROQ_API_KEY GEMINI_API_KEY OPENROUTER_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY XAI_API_KEY; do
             value="$(printenv "$name" || true)"
             if [ -n "$value" ]; then
               # Cloudflare may transiently return 10500 on a secret update.
@@ -791,38 +722,6 @@ jobs:
         env:
           WORKER_URL: https://aryanzz-donwloader.aryanz.workers.dev
         run: node tests/live-youtube-home-feed-smoke.mjs
-      - name: Securely pair APK compiler secret via signed GitHub OIDC
-        # Runner proves its repository/workflow/ref to Railway using a
-        # GitHub-signed JWT. Neither the token nor pairing key goes in Git.
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          set -euo pipefail
-          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL" || { echo "::warning::GitHub OIDC is unavailable."; exit 1; }
-          test -n "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" || exit 1
-          OIDC_URL="$(node -e 'const u = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL); u.searchParams.set("audience","aryanzz-apk-worker-sync"); console.log(u.toString())')"
-          OIDC_JSON="$(curl --fail --silent --show-error --max-time 12 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$OIDC_URL")"
-          OIDC_JWT="$(printf '%s' "$OIDC_JSON" | jq -er '.value | strings | select(length > 120)')"
-          unset OIDC_JSON OIDC_URL
-          BRIDGE_JSON=""
-          for attempt in 1 2 3 4 5 6 7 8; do
-            if BRIDGE_JSON="$(curl --fail --silent --show-error --max-time 15 \
-              -H "Authorization: Bearer $OIDC_JWT" \
-              "https://aryanzz-apk-builder-production.up.railway.app/internal/github-actions/secret")"; then
-              break
-            fi
-            echo "Compiler is still deploying (attempt $attempt)."
-            sleep 8
-          done
-          unset OIDC_JWT
-          BRIDGE_TOKEN="$(printf '%s' "$BRIDGE_JSON" | jq -er '.token | strings | select(length >= 32)')"
-          unset BRIDGE_JSON
-          echo "::add-mask::$BRIDGE_TOKEN"
-          printf '%s' "$BRIDGE_TOKEN" | wrangler secret put ARYANZZ_APK_BUILD_TOKEN >/dev/null
-          unset BRIDGE_TOKEN
-          echo "ARYANZZ APK compiler synchronized with Cloudflare Worker securely via GitHub OIDC."
       - name: Verify actual Gradle APK and downloadable binary
         if: contains(github.event.head_commit.message, 'test(apk-live)')
         continue-on-error: true

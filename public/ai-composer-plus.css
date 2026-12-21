@@ -221,7 +221,7 @@
 }
 
 
-/* Progress reflects the Railway media job; 100% is only set on fileReady. */
+/* Progress reflects the ARYANZZ media job; 100% is only set on fileReady. */
 #aiStudio .ary-ai-media-convert-progress[hidden]{display:none!important}
 #aiStudio .ary-ai-media-convert-progress{display:flex;gap:5px;flex-direction:column;
  margin:8px 0 2px;min-width:0}

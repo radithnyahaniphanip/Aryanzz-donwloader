@@ -213,7 +213,7 @@
  async function downloadFromCard(item,mode,button,feedback,progressBar,progressLabel,progressWrap){
   const extension=mode==="audio"?"MP3":"MP4";
   if(button.disabled)return;
-  // Reuse ARYANZZ's real Railway yt-dlp/FFmpeg MP3 job rather than looking
+  // Reuse ARYANZZ's self-hosted yt-dlp/FFmpeg MP3 engine rather than looking
   // only for an existing MP3 when the source audio is actually M4A/AAC.
   const mp3=window.ARYANZZAudioMP3;
   if(mode==="audio"&&mp3?.canDownload?.(item?.url)){

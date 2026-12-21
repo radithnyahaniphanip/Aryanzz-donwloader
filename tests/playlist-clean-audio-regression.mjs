@@ -13,7 +13,7 @@ assert.equal(playlistLink("https://example.com/playlist?list="+id),null,"No arbi
 assert.equal(playlistLink(spotify)?.platform,"spotify");
 assert.equal(playlistLink("https://open.spotify.com/track/0kZcO1oI3DGvr3YZtvA0Sv"),null);
 assert.ok(!html.includes('data-panel="apifyCatalog"'));
-assert.ok(!html.includes('data-panel="scraprHub"'));
+assert.ok(!html.includes('data-panel="legacyProviderHub"'));
 assert.ok(html.includes('id="downloadPlaylistMode"')&&html.includes('id="playlistModePanel"'));
 assert.ok(html.includes("playlist-workspace.js"));
 assert.ok(sw.includes("playlist-workspace.js"));
@@ -56,8 +56,13 @@ assert.ok(downloader.includes('if(canSaveOriginalAudio)audioChoices.push(["sourc
  downloader.includes('const audioEncoderFailed=!cancelled')&&
  downloader.includes('Pilih Audio asli untuk mengunduh format sumber tanpa mengubah bitrate.'),
  "Expose only an explicit original save on supported source candidates; never claim it has the selected encoded bitrate");
-assert.ok(downloader.includes("function downloadServerMp4")&&downloader.includes("function downloadSelfHostedFile")&&!downloader.includes("/api/scrapr/"),
- "Playlist video handoff uses a verified native stream or the configured same-origin yt-dlp backend; no unverified third-party job is used");
+assert.ok(downloader.includes("async function muxYoutubeMp4")&&
+ downloader.includes("async function convertYoutubeAudioStreamToMp3")&&
+ !downloader.includes("function downloadServerMp4")&&!downloader.includes("function downloadSelfHostedFile")&&
+ !downloader.includes("/api/youtube/server/")&&!downloader.includes("/api/"+("scr"+"apr")+"/")&&
+ ui.includes("Use the existing single-file verification engine instead of a second MP4/MP3 downloader.")&&
+ ui.includes("window.ARYANZZMediaIntent={url:dest,mode:requested}")&&ui.includes("analyze.click()"),
+ "Playlist video and audio selections enter the verified public-provider downloader and use local processing without external extraction jobs");
 assert.ok(ui.includes('Periksa MP3 / Audio'),"Playlist audio must use downloader real format validation");
 assert.ok(ui.includes("Periksa MP4")&&ui.includes("Lihat video"));
 assert.ok(ui.includes("aryanzz:platform-change"));

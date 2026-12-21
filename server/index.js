@@ -7,6 +7,10 @@ import { randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, unlinkSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { createRequire } from "node:module";
+const require=createRequire(import.meta.url);
+const {createYoutubeMp4Service}=require("./youtube-mp4.cjs");
+const {createYoutubeAudioService}=require("./youtube-audio.cjs");
 
 const app = express();
 const PORT = Number(process.env.PORT || 3000);
@@ -126,7 +130,7 @@ async function scanShazamMedia(inputPath,skip,every,limit){
 }
 
 app.get("/ping",(_req,res)=>res.status(200).send("ok"));
-app.get("/api/health",(_req,res)=>res.json({ok:true,service:"ARYANZZ Self-Hosted Downloader",version:"68.0",engine:"yt-dlp + FFmpeg + ShazamIO",maxFileMB:500,maxDurationMinutes:180,platforms:ALLOWED,features:["platform-info","title-search","mp4","mp3","quality-select","progress-stream","shazam-fallback","dj-mix-scan"]}));
+app.get("/api/health",(_req,res)=>res.json({ok:true,service:"ARYANZZ Self-Hosted Downloader",version:"68.0",engine:"yt-dlp + FFmpeg + ShazamIO",maxFileMB:500,maxDurationMinutes:180,platforms:ALLOWED,features:["platform-info","title-search","mp4","mp3","quality-select","progress-stream","verified-youtube-jobs","shazam-fallback","dj-mix-scan"]}));
 function requirePlatformToken(req,res,next){
   if(process.env.CONTAINER_INTERNAL_MODE==="true")return next();
   const supplied=String(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
@@ -135,6 +139,21 @@ function requirePlatformToken(req,res,next){
   if(a.length!==b.length||!timingSafeEqual(a,b))return res.status(401).json({error:"Token backend tidak valid."});
   next();
 }
+const youtubeMp4Jobs=createYoutubeMp4Service({trustedProxy:true});
+const youtubeAudioJobs=createYoutubeAudioService({trustedProxy:true});
+function mountEngineJobRoute(prefix,service){
+  app.use(prefix,requirePlatformToken,async(req,res)=>{
+    try{
+      const result=await service.handle(req,res,new URL(req.originalUrl,"http://localhost"));
+      if(result===false&&!res.headersSent)res.status(404).json({ok:false,error:"Rute mesin media tidak ditemukan."});
+    }catch(error){
+      if(!res.headersSent)res.status(502).json({ok:false,error:String(error?.message||"Pekerjaan media gagal.").slice(0,240)});
+    }
+  });
+}
+mountEngineJobRoute("/youtube/mp4",youtubeMp4Jobs);
+mountEngineJobRoute("/youtube/audio",youtubeAudioJobs);
+mountEngineJobRoute("/public/audio",youtubeAudioJobs);
 
 app.post("/api/search",requirePlatformToken,async(req,res)=>{
   try{
@@ -194,13 +213,25 @@ async function handleMediaDownload(req,res){
     const size=statSync(output).size;
     if(size<=0)throw new Error("File hasil kosong.");
     if(size>MAX_FILE_BYTES)throw new Error("File melebihi batas 500 MB.");
+    const probeRaw=await runBinary("ffprobe",[
+      "-v","error","-show_entries","format=format_name:stream=codec_type,codec_name,width,height",
+      "-of","json",output
+    ],30000);
+    let probeData;
+    try{probeData=JSON.parse(probeRaw.toString("utf8"));}catch{probeData=null;}
+    const streams=Array.isArray(probeData?.streams)?probeData.streams:[];
+    const formatName=String(probeData?.format?.format_name||"").toLowerCase();
     if(mode==="video"){
-      const probeRaw=await runBinary("ffprobe",["-v","error","-select_streams","v:0","-show_entries","stream=width,height","-of","json",output],30000);
-      let dimensions;
-      try{dimensions=JSON.parse(probeRaw.toString("utf8")).streams?.[0]||null;}catch{dimensions=null;}
-      const actualHeight=Number(dimensions?.height)||0;
-      if(!actualHeight)throw new Error("Resolusi video hasil tidak dapat diverifikasi oleh FFprobe.");
-      if(Math.abs(actualHeight-height)>3)throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
+      const video=streams.find(stream=>stream.codec_type==="video");
+      const actualHeight=Number(video?.height)||0;
+      if(!video||!actualHeight||!/(?:mp4|mov)/.test(formatName))
+        throw new Error("File hasil bukan MP4 yang dapat diverifikasi oleh FFprobe.");
+      if(Math.abs(actualHeight-height)>3)
+        throw new Error("Resolusi hasil "+actualHeight+"p tidak sesuai dengan kualitas "+height+"p yang dipilih. File tidak dikirim.");
+    }else{
+      const audio=streams.find(stream=>stream.codec_type==="audio");
+      if(!audio||String(audio.codec_name||"").toLowerCase()!=="mp3"||!/(?:mp3|mp2)/.test(formatName))
+        throw new Error("File hasil tidak memiliki stream MP3 yang valid. File tidak dikirim.");
     }
     const requestedTitle=String(req.body?.title||req.query?.title||"aryanzz-media").replace(/\.[a-z0-9]{2,8}$/i,"");
     const filename=cleanTitle(mode==="audio"?requestedTitle+".mp3":requestedTitle+"-"+height+"p.mp4");
