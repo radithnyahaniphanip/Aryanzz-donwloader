@@ -674,6 +674,10 @@
       if (!state.identityReady && !missing.includes("ID perangkat/sesi")) missing.push("ID perangkat/sesi");
       if (createButton) createButton.disabled = false;
       if (config.provider === "Trakteer") {
+        byId("membershipMethodGrid").hidden=true;
+        byId("membershipTrakteerStart").hidden=true;
+        byId("membershipTrakteerQuote").hidden=true;
+        byId("membershipOvoPhoneField").hidden=true;
         setCheckoutError("Checkout Trakteer belum siap.", "TRAKTEER_NOT_CONFIGURED");
         setMessage("Konfigurasi Trakteer belum lengkap: " + (missing.join(", ") || "TRAKTEER_CREATOR_URL dan TRAKTEER_WEBHOOK_TOKEN") + ".", "warning");
       } else if (config.merchantBlocked) {
@@ -686,13 +690,25 @@
       if (createButton) createButton.disabled = false;
       if (trakteerMode) {
         byId("membershipTrakteerStart").hidden = false;
-        byId("membershipMethodGrid").hidden = true;
-        byId("membershipCheckoutPaymentIntro").textContent = "Lanjutkan ke halaman Trakteer, pilih metode pembayaran, lalu masukkan nominal persis sesuai paket dan periode. Akses aktif sesuai durasi paket; pembayaran satu kali dan tidak diperpanjang otomatis.";
-        setMessage("Tekan Lanjut ke Trakteer untuk membuat kode pesanan. Tempel kode tersebut pada pesan dukungan agar membership dapat diaktifkan otomatis.", "info");
+        byId("membershipTrakteerStart").textContent = "Bayar Sekarang";
+        byId("membershipMethodGrid").hidden = false;
+        byId("membershipTrakteerQuote").hidden = false;
+        byId("membershipCheckoutPaymentIntro").textContent = "Pilih DANA, GoPay, OVO, atau QRIS. Rincian biaya dan pajak diperbarui sebelum kamu menekan Bayar Sekarang.";
+        byId("membershipOvoPhoneField").hidden = state.paymentMethod !== "ovo";
+        try{await loadTrakteerPaymentMethods();}
+        catch(error){
+          state.paymentMethods=[];state.paymentQuote=null;
+          byId("membershipTrakteerQuoteRows").replaceChildren(make("p","","Metode pembayaran belum dapat dimuat."));
+          byId("membershipTrakteerQuoteNote").textContent=error.message||"Coba lagi nanti.";
+          syncTrakteerPayButton();
+          setMessage(error.message||"Metode pembayaran Trakteer belum tersedia.","warning");
+        }
       } else {
         byId("membershipTrakteerStart").hidden = true;
         byId("membershipMethodGrid").hidden = false;
-        setMessage("Pilih DANA, GoPay, QRIS, atau m-banking. Setelah memilih metode, invoice dan QRIS dibuat otomatis oleh AirPay.", "info");
+        byId("membershipTrakteerQuote").hidden = true;
+        byId("membershipOvoPhoneField").hidden = true;
+        setMessage("Pilih metode QRIS. DANA, GoPay, OVO, dan aplikasi bank akan membayar melalui QRIS AirPay.", "info");
       }
     }
     if (!trakteerMode) syncAirPayCooldownUI();
@@ -703,7 +719,8 @@
     try {
       const url = new URL(String(value || ""));
       const host=url.hostname.toLowerCase();
-      const allowed=host === "airpaygateway.site" || host.endsWith(".airpaygateway.site") || host === "qris.kaskuy.com" || host === "trakteer.id" || host.endsWith(".trakteer.id");
+      const gatewayDomains=["midtrans.com","xendit.co","xendit.com","gopay.co.id","dana.id","ovo.id","ipay88.com"];
+      const allowed=host === "airpaygateway.site" || host.endsWith(".airpaygateway.site") || host === "qris.kaskuy.com" || host === "trakteer.id" || host.endsWith(".trakteer.id") || gatewayDomains.some(domain=>host===domain||host.endsWith("."+domain));
       return url.protocol === "https:" && allowed ? url.href : "";
     } catch {
       return "";
