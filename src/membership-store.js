@@ -1027,7 +1027,7 @@ export class MembershipStore {
       const gatewayDomains=["midtrans.com","xendit.co","xendit.com","gopay.co.id","dana.id","ovo.id","ipay88.com"];
       const allowed=host==="trakteer.id"||host.endsWith(".trakteer.id")||
         gatewayDomains.some(domain=>host===domain||host.endsWith("."+domain));
-      return url.protocol==="https:"&&allowed?url.href:"";
+      return url.protocol==="https:"&&!url.username&&!url.password&&allowed?url.href:"";
     } catch { return ""; }
   }
 
