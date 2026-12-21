@@ -345,9 +345,9 @@ try{
     const reopenedTracks=await page.locator("#amsTracks .ams-clip").evaluateAll(clips=>clips.map(clip=>clip.dataset.track).sort());
     assert.deepEqual(reopenedTracks,["FX1","T1","V1"],viewport.name+" reopening a project must preserve effect, title, and media clips.");
    }else{
+    await page.waitForFunction(()=>Boolean(window.aryanzzAuthReady),null,{timeout:15000});
     await page.evaluate(async()=>{await window.aryanzzAuthReady;});
-    const closeGuest=page.locator("#aryAuthClose");
-    if(await closeGuest.isVisible())await closeGuest.click();
+    assert.equal(await page.locator("#aryAuthGate").isVisible(),false,viewport.name+" Photo Studio must not interrupt a local edit with unsolicited signup");
     // Reject a corrupt image, then verify a known-good 32 × 24 PNG imports in the same session.
     await page.locator("#imageStudioFile").setInputFiles({name:"qa-corrupt.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64")});
     await page.waitForFunction(()=>document.getElementById("imageEditorStatus")?.textContent.includes("Gagal membuka gambar"),null,{timeout:15000});
