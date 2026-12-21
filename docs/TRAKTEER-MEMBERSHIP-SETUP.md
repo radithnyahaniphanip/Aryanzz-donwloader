@@ -66,6 +66,7 @@ Trakteer payments are one-time supports. ARYANZZ does not auto-renew membership;
 
 - The webhook `price` field is the gross support amount; `net_amount` is the amount received after deductions. ARYANZZ matches `price` to the package amount, not `net_amount`.
 - Trakteer currently lists a 5% platform fee. Payment gateway fees vary by method and can be configured to be borne by the supporter or the creator. The final amount at Trakteer may therefore differ from the ARYANZZ package amount.
+- Payment methods are determined by Trakteer and may vary by supporter, creator configuration, and available payment partners. ARYANZZ does not promise a fixed list of e-wallets or banks.
 - Mismatched amounts, missing order codes, invalid webhook tokens, old events, and duplicate transaction IDs must not activate membership.
 - Trakteer Tip transactions are non-refundable under its terms, except where required by law. Test with a small real payment only after the creator page and webhook are configured.
 - Preview Workers do not receive the production webhook secret and must not accept live payments.
