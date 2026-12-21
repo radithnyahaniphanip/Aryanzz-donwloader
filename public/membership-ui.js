@@ -12,6 +12,8 @@
     selectedPlan: null,
     activeOrderId: "",
     pollTimer: null,
+    pollCountdownTimer: null,
+    activeOrderProvider: "",
     countdownTimer: null,
     receiptTimer: null,
     expiryTimer: null,
@@ -662,9 +664,9 @@
       byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly");
       byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
       byId("membershipSelectedMethod").textContent = "Metode pembayaran mengikuti opsi yang tersedia di halaman Trakteer.";
-      byId("membershipPaymentCountdown").textContent = "MENUNGGU";
+      byId("membershipPaymentCountdown").textContent = "5 dtk";
       const caption=document.querySelector(".ary-membership-countdown-caption");
-      if(caption)caption.textContent="Status diperbarui otomatis setelah webhook Trakteer terverifikasi";
+      if(caption)caption.textContent="Pemeriksaan otomatis setiap 5 detik · menunggu webhook terverifikasi";
       const reference=String(order.supportReference || data.supportReference || "");
       byId("membershipTrakteerReference").textContent=reference;
       const open=byId("membershipTrakteerOpen");
@@ -673,7 +675,7 @@
       if(copy){copy.disabled=!reference;copy.textContent="Salin kode pesanan";}
       byId("membershipCheckStatus").textContent="Periksa status dukungan";
       byId("membershipPaymentBack").hidden=false;
-      startPolling(order.id);
+      startPolling(order.id, "trakteer");
       byId("membershipPayment").scrollIntoView({behavior:"smooth",block:"nearest"});
       renderCart();
       return;
@@ -894,9 +896,29 @@
     },Math.max(1,remaining));
   }
 
+  function stopPollCountdown() {
+    if (state.pollCountdownTimer) clearInterval(state.pollCountdownTimer);
+    state.pollCountdownTimer = null;
+  }
+
+  function startPollCountdown(seconds = 5) {
+    stopPollCountdown();
+    const display = byId("membershipPaymentCountdown");
+    if (!display) return;
+    const deadline = Date.now() + Math.max(1, Number(seconds) || 5) * 1000;
+    const update = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      display.textContent = remaining + " dtk";
+      if (remaining <= 0) stopPollCountdown();
+    };
+    update();
+    state.pollCountdownTimer = setInterval(update, 1000);
+  }
+
   function stopPolling() {
     if (state.pollTimer) clearTimeout(state.pollTimer);
     state.pollTimer = null;
+    stopPollCountdown();
   }
 
   async function pollOnce() {
@@ -961,7 +983,7 @@
     const checkoutExpired = order.checkoutExpired === true ||
       Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
     if (order.paymentProvider === "trakteer" && !checkoutExpired) {
-      setMessage("Menunggu konfirmasi pembayaran Trakteer. Membership akan aktif otomatis setelah webhook memverifikasi nominal dan kode pesanan.", "pending");
+      setMessage("Menunggu konfirmasi pembayaran Trakteer. Status diperiksa otomatis setiap 5 detik; membership aktif setelah webhook memverifikasi transaksi.", "pending");
       return true;
     }
     if (checkoutExpired) {
@@ -986,13 +1008,16 @@
       setMessage(error.message || "Gangguan saat memeriksa pembayaran.", "error");
     }
     if (keepGoing && state.activeOrderId) {
-      state.pollTimer = setTimeout(pollLoop, 6000);
+      const isTrakteer = state.activeOrderProvider === "trakteer";
+      if (isTrakteer) startPollCountdown(5);
+      state.pollTimer = setTimeout(pollLoop, isTrakteer ? 5000 : 6000);
     }
   }
 
-  function startPolling(orderId) {
+  function startPolling(orderId, provider = state.activeOrderProvider) {
     stopPolling();
     state.activeOrderId = orderId;
+    state.activeOrderProvider = String(provider || "").toLowerCase();
     pollLoop();
   }
 
