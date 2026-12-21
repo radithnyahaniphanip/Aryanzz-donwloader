@@ -112,7 +112,9 @@ try{
  const bad=details();bad.amount=1;
  assert.throws(()=>validateKaskuyPayment(bad,{id:invoice.invoice,amount:2000},env),/nominal/i);
  const publicUi=readFileSync(new URL("../public/membership-ui.js",import.meta.url),"utf8");
- assert.ok(publicUi.includes('url.hostname === "qris.kaskuy.com"'));
+ assert.ok(publicUi.includes('const host=url.hostname.toLowerCase();'));
+ assert.ok(publicUi.includes('host === "qris.kaskuy.com"'));
+ assert.ok(publicUi.includes('host === "trakteer.id"'));
  assert.ok(!publicUi.includes(key));
  console.log("PASS Kaskuy: fixed server origin, no secret leak, signed webhook, verified PAID, AirPay definitive fallback, anti-duplicate, TEST/live guard");
 }finally{globalThis.fetch=originalFetch;}
