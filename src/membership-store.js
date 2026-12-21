@@ -1166,7 +1166,7 @@ export class MembershipStore {
             candidate.status="failed";candidate.note="Pembuatan checkout Trakteer tidak selesai dalam batas waktu aman.";
             await this.ctx.storage.put("order:"+candidate.id,candidate);await this.saveOrderList(session.id,candidate);continue;
           }
-          return json({ok:false,code:"TRAKTEER_ORDER_CREATING",error:"Checkout sebelumnya masih sedang dibuat. Tunggu beberapa detik dan buka kembali halaman membership agar tidak membuat pembayaran ganda.",order:publicOrder(candidate)},409);
+          return json({ok:false,code:"TRAKTEER_ORDER_CREATING",error:"Checkout sebelumnya masih sedang dibuat. Tunggu beberapa detik dan buka kembali halaman membership agar tidak membuat pembayaran ganda."},409);
         }
         if(Date.now()>=Number(candidate.checkoutExpiresAt||0)){
           candidate.status="expired";candidate.note="Checkout Trakteer kedaluwarsa.";
@@ -1230,13 +1230,20 @@ export class MembershipStore {
       const created=await this.trakteerPaymentClient().createPayment(creatorId,paymentMethod,amount,config);
       const payUrl=this.safeTrakteerPaymentUrl(created?.url?.href||created?.url);
       if(!payUrl)throw new Error("Trakteer tidak mengembalikan tautan checkout HTTPS yang dikenal.");
+      const latest=await this.ctx.storage.get("order:"+id)||order;
       order.payUrl=payUrl;
       order.qrString=typeof created?.qrString==="string"?created.qrString:"";
-      order.status="pending";
-      order.note="Menunggu pembayaran "+quote.methodName+". Status membership aktif setelah webhook Trakteer memverifikasi transaksi.";
+      if(latest.status==="paid"){
+        order.status="paid";order.paidAt=latest.paidAt;order.transactionId=latest.transactionId;
+        order.providerTransactionId=latest.providerTransactionId;order.accessStartsAt=latest.accessStartsAt;
+        order.accessEndsAt=latest.accessEndsAt;order.note=latest.note;
+      }else{
+        order.status="pending";
+        order.note="Menunggu pembayaran "+quote.methodName+". Status membership aktif setelah webhook Trakteer memverifikasi transaksi.";
+      }
       await this.ctx.storage.put("order:"+id,order);
       await this.saveOrderList(session.id,order);
-      await this.scheduleStatusCheck(order);
+      if(order.status!=="paid")await this.scheduleStatusCheck(order);
       return json({
         ok:true,order:publicOrder(order),
         payment:{
@@ -1245,9 +1252,11 @@ export class MembershipStore {
           baseAmount:amount,totalAmount:quote.totalAmount,feeAmount:quote.feeAmount,
           breakdown:quote,expiryAt:new Date(order.checkoutExpiresAt).toISOString()
         },
-        message:"Checkout "+quote.methodName+" berhasil dibuat. Selesaikan pembayaran; ARYANZZ akan memeriksa status setiap 5 detik dan mengaktifkan membership setelah webhook terverifikasi."
+        message:order.status==="paid"?"Transaksi berhasil diverifikasi. Membership sudah aktif.":"Checkout "+quote.methodName+" berhasil dibuat. Selesaikan pembayaran; ARYANZZ akan memeriksa status setiap 5 detik dan mengaktifkan membership setelah webhook terverifikasi."
       },201);
     }catch(error){
+      const latest=await this.ctx.storage.get("order:"+id);
+      if(latest?.status==="paid")return json({ok:true,order:publicOrder(latest),message:"Transaksi berhasil diverifikasi. Membership sudah aktif."},201);
       order.status="failed";
       order.note="Checkout Trakteer tidak berhasil dibuat. Tidak ada tautan pembayaran yang dikonfirmasi.";
       await this.ctx.storage.put("order:"+id,order);
@@ -1286,7 +1295,7 @@ export class MembershipStore {
     }
     const withinWindow=Number.isFinite(createdAt)&&createdAt>=Number(order.createdAt||0)-60000&&
       createdAt<=Date.now()+5*60*1000&&createdAt<=Number(order.checkoutExpiresAt||0)+5*60*1000;
-    if(!order||order.paymentProvider!=="trakteer"||!["pending","expired"].includes(order.status)||
+    if(!order||order.paymentProvider!=="trakteer"||!["creating","pending","expired"].includes(order.status)||
       !withinWindow||!Number.isSafeInteger(amount)||amount!==Number(order.amount)){
       await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:!withinWindow?"outside_order_window":"amount_mismatch",orderId:order.id});
       return json({ok:true,ignored:true});
