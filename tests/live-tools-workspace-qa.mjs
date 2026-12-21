@@ -43,10 +43,13 @@ try{
    viewport:{width:viewport.width,height:viewport.height},
    deviceScaleFactor:viewport.scale,
    isMobile:viewport.mobile,
-   hasTouch:viewport.mobile,
-   serviceWorkers:"block"
+   hasTouch:viewport.mobile
   });
   const page=await context.newPage();
+  // Bypass the worker for fresh-page QA without Playwright injecting a
+  // navigator.serviceWorker read into opaque-origin editor previews.
+  const pageCDP=await context.newCDPSession(page);
+  await pageCDP.send("Network.setBypassServiceWorker",{bypass:true});
   await page.addInitScript(()=>{
    window.__amsCaptureSize=null;window.__amsClipCalls=0;
    const capture=HTMLCanvasElement.prototype.captureStream;
@@ -391,14 +394,17 @@ try{
  assert.equal(new Set(results.filter(item=>item.viewport==="desktop").map(item=>item.surface)).size,45,
   "Every tool must use a distinct mobile browser-chrome surface color.");
 
- const navContext=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:"block"});
+ const navContext=await browser.newContext({viewport:{width:1280,height:900}});
  const navPage=await navContext.newPage();
+ const navCDP=await navContext.newCDPSession(navPage);
+ await navCDP.send("Network.setBypassServiceWorker",{bypass:true});
  await navPage.route("**/api/**",route=>route.fulfill({
   status:200,
   contentType:"application/json",
   body:JSON.stringify({ok:true,results:[],items:[],data:[]})
  }));
  await navPage.goto(base+"/tools",{waitUntil:"commit",timeout:30000});
+ await navPage.waitForFunction(()=>Boolean(window.aryanzzAuthReady),null,{timeout:15000});
  await navPage.evaluate(async()=>{await window.aryanzzAuthReady;});
  const guestClose=navPage.locator("#aryAuthClose");
  if(await guestClose.isVisible())await guestClose.click();
