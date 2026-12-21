@@ -1078,7 +1078,11 @@ export class MembershipStore {
     if(!method||method.status!=="available")throw new Error("Metode "+methodId+" sedang tidak tersedia di Trakteer.");
     if(method.min_price!=null&&amount<method.min_price)throw new Error("Nominal paket berada di bawah batas minimum metode pembayaran ini.");
     if(method.max_price!=null&&amount>method.max_price)throw new Error("Nominal paket melebihi batas maksimum metode pembayaran ini.");
-    const raw=await this.trakteerPaymentClient().getTotalAmount(methodId,amount,this.trakteerPaymentFeeBySupporter());
+    const feeBySupporter=this.trakteerPaymentFeeBySupporter();
+    const quoteCacheKey="trakteer-quote:"+methodId+":"+amount+":"+(feeBySupporter?"supporter":"creator");
+    const cachedQuote=await this.ctx.storage.get(quoteCacheKey);
+    if(cachedQuote&&Number(cachedQuote.expiresAt)>Date.now()&&cachedQuote.quote)return cachedQuote.quote;
+    const raw=await this.trakteerPaymentClient().getTotalAmount(methodId,amount,feeBySupporter);
     const totalAmount=Number(raw?.total_price);
     if(!Number.isSafeInteger(totalAmount)||totalAmount<amount||totalAmount>20000000)
       throw new Error("Rincian total pembayaran dari Trakteer tidak valid.");
@@ -1091,7 +1095,7 @@ export class MembershipStore {
     ];
     const taxValue=taxCandidates.find(value=>moneyOrNull(value)!==null);
     const ppnRate=method.ppn;
-    return {
+    const quote={
       method:methodId,methodName:method.label,baseAmount:amount,
       paymentFee:moneyOrNull(raw?.payment_fee),
       transferFee:moneyOrNull(raw?.transfer_fee),
@@ -1102,6 +1106,8 @@ export class MembershipStore {
       totalAmount,feeAmount:totalAmount-amount,
       feePaidBySupporter:raw?.is_payment_fee_by_supporter===true
     };
+    await this.ctx.storage.put(quoteCacheKey,{expiresAt:Date.now()+30*1000,quote});
+    return quote;
   }
 
   async trakteerPaymentQuoteRequest(request) {
@@ -1153,8 +1159,15 @@ export class MembershipStore {
       return json({ok:false,code:"LOWER_TIER_WHILE_ACTIVE",error:"Membership yang lebih rendah hanya tersedia setelah masa aktif saat ini berakhir."},409);
 
     const priorOrders=await this.ctx.storage.get("orders:"+session.id)||[];
-    for(const candidate of priorOrders.filter(item=>item.status==="pending")){
+    for(const candidate of priorOrders.filter(item=>item.status==="pending"||item.status==="creating")){
       if(candidate.paymentProvider==="trakteer"){
+        if(candidate.status==="creating"){
+          if(Date.now()-Number(candidate.createdAt||0)>2*60*1000){
+            candidate.status="failed";candidate.note="Pembuatan checkout Trakteer tidak selesai dalam batas waktu aman.";
+            await this.ctx.storage.put("order:"+candidate.id,candidate);await this.saveOrderList(session.id,candidate);continue;
+          }
+          return json({ok:false,code:"TRAKTEER_ORDER_CREATING",error:"Checkout sebelumnya masih sedang dibuat. Tunggu beberapa detik dan buka kembali halaman membership agar tidak membuat pembayaran ganda.",order:publicOrder(candidate)},409);
+        }
         if(Date.now()>=Number(candidate.checkoutExpiresAt||0)){
           candidate.status="expired";candidate.note="Checkout Trakteer kedaluwarsa.";
           await this.ctx.storage.put("order:"+candidate.id,candidate);
