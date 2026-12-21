@@ -1052,6 +1052,7 @@ export class MembershipStore {
     };
     await this.ctx.storage.put("order:"+id,order);
     await this.saveOrderList(session.id,order);
+    await this.scheduleStatusCheck();
     return json({
       ok:true,order:publicOrder(order),
       payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,feeAmount:0,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"]},
