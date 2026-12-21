@@ -6977,6 +6977,11 @@ function securityError(message,status,requestId){
 }
 async function securityFetch(request,env){
   const url=new URL(request.url);
+  // Short, exact alias for creator setup. Keep validation and rate limits on the canonical route.
+  if(request.method==="POST"&&url.pathname==="/trakteer"){
+    url.pathname="/api/membership/trakteer/webhook";
+    request=new Request(url,request);
+  }
   const requestId=crypto.randomUUID();
   if(!["GET","HEAD","POST","OPTIONS"].includes(request.method)){
     SECURITY_EVENTS.blockedMethod++;
