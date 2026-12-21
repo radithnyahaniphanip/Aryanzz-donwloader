@@ -282,7 +282,7 @@ try{
     assert.equal(await page.locator("#aryLibraryFavoriteCount").innerText(),"1",viewport.name+" Pustaka must save favorites.");
     await page.locator("#aryLibrarySearch").fill("Sample Video");
     assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka search must filter history.");
-    await page.locator("#aryLibrarySearch").fill("");
+    await page.locator("#aryLibraryClearSearch").click();
     const clearedLibrarySearch=await page.evaluate(()=>({query:document.getElementById("aryLibrarySearch")?.value,rows:[...document.querySelectorAll("#historyList .ary-library-item")].map(row=>({mediaType:row.dataset.mediaType,text:row.textContent}))}));
     console.log("LIBRARY_SEARCH_CLEARED",viewport.name,JSON.stringify(clearedLibrarySearch));
     await page.waitForFunction(()=>document.querySelectorAll("#historyList .ary-library-item").length===2,null,{timeout:5000});
