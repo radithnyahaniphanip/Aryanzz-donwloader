@@ -2546,7 +2546,7 @@ function socialNetworkPlan(selected=0){
       const tikTokVideoId=checkedTikTokPage?.protocol==="https:"&&
         ["www.tiktok.com","tiktok.com","m.tiktok.com"].includes(checkedTikTokPage.hostname)
         ?checkedTikTokPage.pathname.match(/^\/@[^/]+\/video\/(\d{8,})\/?$/)?.[1]:null;
-      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
+      if(tikTokVideoId&&!info.isLive&&!info.isUpcoming&&![401,403,429].includes(info.httpStatus)&&info.code!=="CREATOR_DOWNLOAD_DISABLED"&&!["login_required","source_unavailable_or_restricted"].includes(info.errorType)){
         intro.textContent="Memeriksa file TikTok…";
         let formats=await verifyTikTokDownloads(Array.isArray(info.formats)?info.formats:[]);
         if(runId!==analysisRunId)return;
