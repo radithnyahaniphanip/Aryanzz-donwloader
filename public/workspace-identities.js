@@ -66,6 +66,15 @@ const themeLabel={
  regex:"PATTERN PLAYGROUND",creative:"CREATIVE WORKSPACE",personal:"PERSONAL WORKSPACE",
  utility:"UTILITY WORKSPACE",image:"IMAGE WORKSPACE",file:"FILE WORKSPACE"
 };
+// Composition follows the job, not the accent color. Creator has its own shell.
+const layoutFamilies={
+ focus:"privacy speed checker bypass qr security hash splitter",
+ console:"shiro developer videometa exif jwt regex",
+ gallery:"avatar camera emote photo frame contactsheet palette blur sticker gradient theme",
+ desk:"atlas music audio document zip rename duplicates spreadsheet chatmock",
+ dashboard:"community members membership media queue library profile owner lab video"
+};
+const layoutByTheme=Object.freeze(Object.fromEntries(Object.entries(layoutFamilies).flatMap(([layout,themes])=>themes.split(" ").map(theme=>[theme,layout]))));
 let lastSlug="";
 function apply(detail={}){
  const hasPanelContext=Object.prototype.hasOwnProperty.call(detail,"panelId");
@@ -77,6 +86,7 @@ function apply(detail={}){
   delete body.dataset.aryToolCategory;
   delete body.dataset.aryToolIcon;
   delete root.dataset.aryToolTheme;
+  delete root.dataset.aryToolLayout;
   root.dataset.view=body.dataset.view||"home";
   const chromeTheme=document.querySelector('meta[name="theme-color"]');
   if(chromeTheme)chromeTheme.content="#090a10";
@@ -92,6 +102,8 @@ function apply(detail={}){
  body.dataset.aryToolSlug=slug;
  body.dataset.aryToolCategory=category;
  root.dataset.aryToolTheme=theme;
+ if(theme==="motion")delete root.dataset.aryToolLayout;
+ else root.dataset.aryToolLayout=layoutByTheme[theme]||"desk";
  root.dataset.view=body.dataset.view||"tool";
  const chromeTheme=document.querySelector('meta[name="theme-color"]');
  const chromeSurface=getComputedStyle(root).getPropertyValue("--ary-identity-surface").trim();
@@ -118,5 +130,5 @@ function apply(detail={}){
 document.addEventListener("aryanzz:panel-opened",event=>apply(event.detail||{}));
 window.addEventListener("popstate",()=>requestAnimationFrame(()=>apply()));
 apply();
-window.ARYANZZToolIdentity=Object.freeze({apply,themeBySlug});
+window.ARYANZZToolIdentity=Object.freeze({apply,themeBySlug,layoutByTheme});
 })();

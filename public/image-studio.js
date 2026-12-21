@@ -253,8 +253,8 @@
     } catch(error) { setDownloadStatus(safeText(error.message),true); }
   }
   function bind() {
-    $("imageEditTab").addEventListener("click",()=>setMode("edit"));
-    $("imageDownloadTab").addEventListener("click",()=>setMode("download"));
+    $("imageEditTab")?.addEventListener("click",()=>setMode("edit"));
+    $("imageDownloadTab")?.addEventListener("click",()=>setMode("download"));
     $("imageStudioFile").addEventListener("change",event=>loadImage(event.target.files&&event.target.files[0]));
     ["imageRatio","imageResolution","imageFit","imageOutputFormat","imageCustomWidth","imageCustomHeight"].forEach(id=>$(id).addEventListener("change",()=>{updateCustomVisibility();syncRatioGallery();drawPreview();}));
     $("imageOutputQuality").addEventListener("input",()=>{$("imageOutputQualityValue").textContent=$("imageOutputQuality").value+"%";});
@@ -264,11 +264,11 @@
     $("imageReset").addEventListener("click",()=>{if(!state.bitmap)return;state.rotation=0;resetAdvancedControls();$("imageRatio").value="source";$("imageResolution").value="medium";$("imageFit").value="cover";$("imageOutputFormat").value="image/jpeg";$("imageOutputQuality").value="90";$("imageOutputQualityValue").textContent="90%";updateCustomVisibility();syncRatioGallery();drawPreview();});
     document.querySelectorAll("[data-image-ratio]").forEach(button=>button.addEventListener("click",()=>{$("imageRatio").value=button.dataset.imageRatio;updateCustomVisibility();syncRatioGallery();drawPreview();}));
     $("imageExport").addEventListener("click",exportImage);
-    $("imageExtractButton").addEventListener("click",extractImages);
-    $("imageSearchButton").addEventListener("click",searchImages);
-    $("imageSearchQuery").addEventListener("keydown",event=>{if(event.key==="Enter")searchImages();});
-    $("imagePostUrl").addEventListener("keydown",event=>{if(event.key==="Enter")extractImages();});
-    $("imageSearchPlatform").addEventListener("change",()=>setDownloadStatus("Platform pencarian: "+$("imageSearchPlatform").selectedOptions[0].textContent));
+    $("imageExtractButton")?.addEventListener("click",extractImages);
+    $("imageSearchButton")?.addEventListener("click",searchImages);
+    $("imageSearchQuery")?.addEventListener("keydown",event=>{if(event.key==="Enter")searchImages();});
+    $("imagePostUrl")?.addEventListener("keydown",event=>{if(event.key==="Enter")extractImages();});
+    $("imageSearchPlatform")?.addEventListener("change",()=>setDownloadStatus("Platform pencarian: "+$("imageSearchPlatform").selectedOptions[0].textContent));
     $("imageResolution").addEventListener("change",updateCustomVisibility);
     updateCustomVisibility();syncRatioGallery();updateAdvancedReadouts();
   }

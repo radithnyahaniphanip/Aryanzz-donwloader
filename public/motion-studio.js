@@ -523,17 +523,47 @@ function init(){
    if(event.key.toLowerCase()==="s"&&!editing)splitSelected();
   });
   bindLocalAudio();
+  const localWorkspaces={
+   photo:{id:"imageTools",css:"/image-studio.css",script:"/image-studio.js",template:"/creator-photo-editor.html",label:"Foto"},
+   stickers:{id:"emoteStudio",css:"/emote-studio.css",script:"/emote-studio.js",label:"Stiker"}
+  };
+  const localLoads=new Map();
+  function loadWorkspace(key){
+   const spec=localWorkspaces[key],view=mount.querySelector('[data-ams-workspace="'+key+'"]');
+   if(!spec||!view||localLoads.has(key))return;
+   if(document.getElementById(spec.id)){
+    const link=document.createElement("a");link.className="ams-local-link";link.href="/tools/aryanzz-creator-studio?tab="+key;link.textContent="Buka editor "+spec.label;
+    view.replaceChildren(link);return;
+   }
+   const statusNode=document.createElement("p");statusNode.className="ams-local-loading";statusNode.setAttribute("role","status");statusNode.textContent="Menyiapkan editor "+spec.label.toLowerCase()+"…";view.replaceChildren(statusNode);
+   const link=document.createElement("link");link.rel="stylesheet";link.href=spec.css;document.head.append(link);
+   const root=document.createElement("div");root.id=spec.id;root.dataset.creatorLocal="true";
+   const script=document.createElement("script");script.src=spec.script;
+   const job=(async()=>{
+    if(spec.template){
+     const reply=await fetch(spec.template,{cache:"no-cache"});if(!reply.ok)throw new Error("Editor tidak tersedia.");
+     const html=await reply.text();if(!html.includes('id="imageStudioFile"'))throw new Error("Editor tidak tersedia.");root.innerHTML=html;
+    }else root.append(statusNode);
+    view.replaceChildren(root);
+    await new Promise((resolve,reject)=>{script.onload=resolve;script.onerror=reject;document.head.append(script);});
+   })().catch(()=>{
+    localLoads.delete(key);link.remove();script.remove();
+    const retry=document.createElement("button");retry.type="button";retry.className="ams-local-link";retry.textContent="Coba muat lagi";
+    retry.addEventListener("click",()=>loadWorkspace(key));statusNode.textContent="Editor "+spec.label.toLowerCase()+" belum termuat.";view.replaceChildren(statusNode,retry);
+   });
+   localLoads.set(key,job);
+  }
   const workspaceTabs=[...mount.querySelectorAll("[data-ams-tab]")];
   function selectCreatorWorkspace(key){
    const active=String(key||"video");
    workspaceTabs.forEach(tab=>{const selected=tab.dataset.amsTab===active;tab.classList.toggle("active",selected);tab.setAttribute("aria-selected",String(selected));});
    mount.querySelectorAll("[data-ams-workspace]").forEach(view=>{view.hidden=view.dataset.amsWorkspace!==active;});
    if(active!=="video")pause();
-   const frame=mount.querySelector("[data-ams-frame=\""+active+"\"]");
-   if(frame&&!frame.getAttribute("src"))frame.setAttribute("src",frame.dataset.src||"about:blank");
+   loadWorkspace(active);
   }
   workspaceTabs.forEach(tab=>tab.addEventListener("click",()=>selectCreatorWorkspace(tab.dataset.amsTab)));
-  selectCreatorWorkspace("video");
+  const requested=new URLSearchParams(location.search).get("tab");
+  selectCreatorWorkspace(workspaceTabs.some(tab=>tab.dataset.amsTab===requested)?requested:"video");
   document.addEventListener("aryanzz:panel-opened",event=>{if(event.detail?.panelId!=="motionStudio")pause()});
   window.addEventListener("pagehide",()=>{pause();releaseAssets();if(state.db)state.db.close()},{once:true});
  }

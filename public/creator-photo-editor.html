@@ -1,0 +1,42 @@
+<h2 class="ams-photo-title">Edit foto</h2>
+<section class="image-studio-view active" id="imageEditView">
+    <label class="image-upload-drop" for="imageStudioFile"><span class="image-upload-icon">＋</span><b>Pilih foto</b><small>JPG, PNG, WebP, GIF</small><input id="imageStudioFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"></label>
+    <div class="image-editor-preview"><canvas id="imageEditorCanvas" width="720" height="480" aria-label="Pratinjau hasil edit gambar"></canvas><div id="imageEditorEmpty" class="image-editor-empty">Pratinjau gambar akan muncul di sini</div></div>
+    <div class="image-editor-fields">
+      <label class="image-control"><span>Rasio</span><select id="imageRatio" class="field"><option value="source">Asli · Ikuti gambar</option><option value="1:1">1:1 · Persegi</option><option value="4:3">4:3 · Landscape</option><option value="3:2">3:2 · Foto</option><option value="16:9">16:9 · Landscape</option><option value="9:16">9:16 · Story / Reels</option><option value="6:8">6:8 · Portrait</option><option value="custom">Custom · Bebas</option></select></label><div class="image-ratio-gallery" aria-label="Pratinjau pilihan rasio gambar">
+      <button type="button" data-image-ratio="1:1"><span class="image-ratio-shape ratio-square"></span><b>1:1</b><small>Square</small></button>
+      <button type="button" data-image-ratio="4:3"><span class="image-ratio-shape ratio-four-three"></span><b>4:3</b><small>Landscape</small></button>
+      <button type="button" data-image-ratio="3:2"><span class="image-ratio-shape ratio-three-two"></span><b>3:2</b><small>Photo</small></button>
+      <button type="button" data-image-ratio="16:9"><span class="image-ratio-shape ratio-wide"></span><b>16:9</b><small>Video</small></button>
+      <button type="button" data-image-ratio="9:16"><span class="image-ratio-shape ratio-tall"></span><b>9:16</b><small>Story</small></button>
+      <button type="button" data-image-ratio="6:8"><span class="image-ratio-shape ratio-portrait"></span><b>6:8</b><small>Portrait</small></button>
+    </div>
+      <label class="image-control"><span>RESOLUSI</span><select id="imageResolution" class="field"><option value="low">Low · 480 px</option><option value="medium" selected>Medium · 1080 px</option><option value="high">High · 1920 px</option><option value="ultra">Ultra · 3840 px</option><option value="custom">Custom pixel</option></select></label>
+      <label class="image-control"><span>FORMAT</span><select id="imageOutputFormat" class="field"><option value="image/jpeg">JPEG</option><option value="image/png">PNG</option><option value="image/webp">WEBP</option></select></label>
+      <label class="image-control"><span>Tata letak</span><select id="imageFit" class="field"><option value="cover">Crop / Fill</option><option value="contain">Fit / Muat penuh</option></select></label>
+    </div>
+    <details class="image-advanced-controls"><summary>Filter, warna, teks & stiker</summary>
+      <div class="image-editor-fields">
+        <label class="image-control"><span>Filter</span><select id="imageFilterPreset" class="field" data-image-adjust><option value="none">Original</option><option value="cinema">Cinematic</option><option value="vivid">Vivid</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Black & white</option><option value="vintage">Vintage</option><option value="dream">Dream</option></select></label>
+        <label class="image-control"><span>BRIGHTNESS <b id="imageBrightnessValue">100%</b></span><input id="imageBrightness" type="range" min="40" max="180" value="100" data-image-adjust></label>
+        <label class="image-control"><span>CONTRAST <b id="imageContrastValue">100%</b></span><input id="imageContrast" type="range" min="40" max="200" value="100" data-image-adjust></label>
+        <label class="image-control"><span>SATURATION <b id="imageSaturationValue">100%</b></span><input id="imageSaturation" type="range" min="0" max="220" value="100" data-image-adjust></label>
+        <label class="image-control"><span>SOFT BLUR <b id="imageBlurValue">0 px</b></span><input id="imageBlur" type="range" min="0" max="8" value="0" step="0.5" data-image-adjust></label>
+        <label class="image-control"><span>CROP HORIZONTAL <b id="imageCropXValue">50%</b></span><input id="imageCropX" type="range" min="0" max="100" value="50" data-image-adjust></label>
+        <label class="image-control"><span>CROP VERTICAL <b id="imageCropYValue">50%</b></span><input id="imageCropY" type="range" min="0" max="100" value="50" data-image-adjust></label>
+      </div>
+      <div class="image-editor-fields">
+        <label class="image-control"><span>TEXT OVERLAY</span><textarea id="imageOverlayText" class="field" rows="2" maxlength="180" placeholder="Tulis teks di foto…" data-image-adjust></textarea></label>
+        <label class="image-control"><span>TEXT COLOR</span><input id="imageOverlayColor" type="color" class="field" value="#ffffff" data-image-adjust></label>
+        <label class="image-control"><span>TEXT SIZE</span><input id="imageOverlaySize" type="range" min="18" max="120" value="54" data-image-adjust></label>
+        <label class="image-control"><span>TEXT POSITION</span><select id="imageOverlayPosition" class="field" data-image-adjust><option value="top">Top</option><option value="center">Center</option><option value="bottom" selected>Bottom</option></select></label>
+        <label class="image-control"><span>STICKER / EMOJI</span><select id="imageSticker" class="field" data-image-adjust><option value="">None</option><option value="✨">Sparkles ✨</option><option value="❤️">Heart ❤️</option><option value="★">Star ★</option><option value="✦">Shine ✦</option><option value="🌸">Flower 🌸</option><option value="🔥">Fire 🔥</option></select></label>
+        <label class="image-control"><span>FRAME</span><select id="imageFrame" class="field" data-image-adjust><option value="none">None</option><option value="white">Gallery white</option><option value="dark">Midnight</option><option value="soft">Soft shadow</option></select></label>
+      </div>
+    </details>
+    <div class="image-custom-size" id="imageCustomSize" hidden><label class="image-control"><span>LEBAR (PX)</span><input class="field" id="imageCustomWidth" type="number" min="1" max="12000" value="1080"></label><label class="image-control"><span>TINGGI (PX)</span><input class="field" id="imageCustomHeight" type="number" min="1" max="12000" value="1080"></label></div>
+    <div class="image-quality-row"><label for="imageOutputQuality">Kualitas ekspor <b id="imageOutputQualityValue">90%</b></label><input id="imageOutputQuality" type="range" min="10" max="100" value="90"></div>
+    <div class="image-editor-actions"><button type="button" class="tag" id="imageRotateLeft">↶ Putar kiri</button><button type="button" class="tag" id="imageRotateRight">↷ Putar kanan</button><button type="button" class="tag" id="imageReset">Reset</button><button type="button" class="primary" id="imageExport">↓ Ekspor gambar</button></div>
+    <div class="image-studio-status" id="imageEditorStatus" role="status" aria-live="polite">Pilih gambar untuk mulai mengedit.</div>
+    
+  </section>
