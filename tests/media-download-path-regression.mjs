@@ -7,10 +7,6 @@ const downloader=read("public/downloader.js");
 const playlist=read("public/playlist-workspace.js");
 const mp3=read("public/audio-direct-mp3.js");
 const worker=read("src/index.js");
-const backend=read("server/index.js");
-const youtubeEngine=read("src/self-hosted-youtube.js");
-const youtubeAudio=read("server/youtube-audio.cjs");
-const youtubeMp4=read("server/youtube-mp4.cjs");
 
 const helperStart=search.indexOf("function inspectSearchResultInDownloader(");
 const helperEnd=search.indexOf("// The Search result MP4 action",helperStart);
@@ -73,22 +69,23 @@ assert.ok(mp3.includes("async function downloadSmart")&&mp3.includes("publicAudi
   "MP3 downloads require a same-source public MP3 file, not a third-party conversion job");
 assert.ok(worker.includes('url.pathname==="/api/social-file"')&&
   worker.includes("detectSocialMediaSignature(prefix,mode)")&&
-  worker.includes("x-aryanzz-media-validation")&&
-  worker.includes("handleSelfHostedYoutubeRoute")&&worker.includes("PLATFORM_API_ORIGIN"),
-  "Platform media and YouTube jobs must use the authenticated same-origin ARYANZZ engine and byte-verified media proxy");
-assert.ok(downloader.includes("const payload=audio?{url:source.href,bitrate}:{url:source.href,height:quality}")&&downloader.includes("body:JSON.stringify(payload)"),
-  "The selected MP3 bitrate must be included in the same-origin ARYANZZ job-creation POST body");
-assert.ok(youtubeEngine.includes("payload = {videoId,bitrate}")&&youtubeEngine.includes("/youtube/audio/jobs"),
-  "The Cloudflare Worker must forward the selected MP3 bitrate to the authenticated self-hosted audio job");
-assert.ok(youtubeAudio.includes('job.bitrate+"K"')&&youtubeAudio.includes('--audio-format","mp3"'),
-  "The self-hosted audio worker must apply the selected bitrate when creating the MP3");
-assert.ok(worker.includes('if(mode==="audio")params.set("bitrate",bitrate)'),
-  "The configured ARYANZZ media backend must preserve the selected MP3 bitrate");
-assert.ok(youtubeMp4.includes("actualHeights")&&youtubeMp4.includes("fileReady")&&backend.includes('"--format","bestaudio/best"')&&backend.includes('"--audio-quality",audioBitrate+"K"'),
-  "The Render backend must extract audio-only and apply the requested MP3 bitrate");
-assert.ok(backend.includes('"--format",`bv[height=${height}]+ba/b[height=${height}]`')
-  &&backend.includes('"--remux-video","mp4"')&&!backend.includes('"--recode-video","mp4"'),
-  "The Render backend must select the exact requested MP4 resolution and remux without a slow full re-encode.");
+  worker.includes("x-aryanzz-media-validation"),
+  "Social-provider media must be verified by the free Worker proxy before download");
+assert.ok(worker.includes("async function freePublicMediaInfo(")&&
+  worker.includes("async function hybridYoutubeInfo(")&&
+  worker.includes("async function hybridYoutubeFile("),
+  "The Worker must use free public-provider cascades for social and YouTube links");
+assert.ok(!worker.includes("handleSelfHostedYoutubeRoute")&&!worker.includes("selfHostedYoutubeInfo")&&
+  !worker.includes("/api/youtube/server/"),
+  "The public download path must not depend on a self-hosted extractor");
+assert.ok(downloader.includes("async function downloadYoutubeProgressiveCandidate(")&&
+  downloader.includes("async function muxYoutubeMp4(")&&
+  downloader.includes("async function convertYoutubeAudioStreamToMp3(")&&
+  downloader.includes("libmp3lame"),
+  "YouTube MP4 muxing and MP3 conversion must use browser-side FFmpeg");
+assert.ok(!downloader.includes("downloadServerMp4")&&!downloader.includes("downloadSelfHostedFile")&&
+  !downloader.includes("Self-hosted yt-dlp"),
+  "The browser downloader must not call an external extraction service");
 assert.ok(mp3.includes("let data,deepAttempted=false")&&
   mp3.includes("try{data=await requestInfo(true);}")&&
   mp3.includes("catch{")&&mp3.includes("data=await requestInfo(false);")&&
