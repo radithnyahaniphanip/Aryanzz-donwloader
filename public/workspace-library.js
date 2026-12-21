@@ -179,6 +179,8 @@
       visible.forEach(item => {
         const row = document.createElement("div");
         row.className = "ary-library-item";
+        row.dataset.mediaType = mediaCategory(item);
+        row.dataset.collection = kind;
         const icon = document.createElement("span");
         icon.className = "ary-library-item-icon";
         const mediaType = mediaCategory(item);
