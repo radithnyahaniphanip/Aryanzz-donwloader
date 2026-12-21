@@ -9,7 +9,8 @@ This integration uses Trakteer **Stream Gift** for one-time membership payments.
 3. Set the Trakteer support unit to **Rp1,000**. All ARYANZZ package prices are multiples of Rp1,000.
 4. Enable the support message field.
 5. Set the support display to direct Rupiah amount, not a fixed unit count.
-6. Use the Stream Gift URL format: `https://trakteer.id/<creator-slug>/gift`.
+6. Set every Stream Gift support level's minimum to one unit (Rp1,000), or remove higher minimums that would force a package amount upward. Trakteer can adjust direct amounts to the selected unit/level minimum; ARYANZZ intentionally rejects any amount that differs from the order.
+7. Use the Stream Gift URL format: `https://trakteer.id/<creator-slug>/gift`.
 
 The Worker accepts `TRAKTEER_CREATOR_URL` as either `https://trakteer.id/<creator-slug>` or the complete `/gift` URL. It normalizes the URL to the Stream Gift page.
 
