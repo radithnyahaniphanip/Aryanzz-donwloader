@@ -25,8 +25,12 @@ stage.register("file-lightweight",(root,core)=>{
   const prefix=$("v1ltRenamePrefix").value,suffix=$("v1ltRenameSuffix").value,from=$("v1ltRenameFrom").value,to=$("v1ltRenameTo").value,used=new Set(),list=$("v1ltRenameList");list.replaceChildren();
   const names=renameFiles.map((file,index)=>{
    const dot=file.name.lastIndexOf("."),hasExt=dot>0,base=hasExt?file.name.slice(0,dot):file.name,ext=hasExt?file.name.slice(dot):"";
-   let next=base;if(from)next=next.split(from).join(to);next=core.safeName(prefix+next+suffix+ext,"file-"+(index+1));
-   const key=next.toLowerCase();if(used.has(key)){let n=2,candidate;do{candidate=core.safeName((next.slice(0,next.length-ext.length)||next)+"-"+n+ext);n++}while(used.has(candidate.toLowerCase()));next=candidate}
+   let next=base;if(from)next=next.split(from).join(to);
+   const stem=core.safeName(prefix+next+suffix,"file-"+(index+1));
+   const extension=ext.length>1?"."+core.safeName(ext.slice(1),"file").slice(0,32):"";
+   // Leave room for the collision suffix BEFORE safeName truncates to 120 chars.
+   const candidate=n=>{const marker=n>1?"-"+n:"";return stem.slice(0,120-extension.length-marker.length).trimEnd()+marker+extension};
+   next=candidate(1);for(let n=2;used.has(next.toLowerCase());n++)next=candidate(n);
    used.add(next.toLowerCase());return next;
   });
   names.forEach((name,index)=>list.append(core.fileRow(renameFiles[index].name+"  →  "+name,core.formatBytes(renameFiles[index].size))));

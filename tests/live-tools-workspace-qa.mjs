@@ -38,6 +38,24 @@ const viewports=[
 const screenshots=new Set(["shiro-aryanzz","video-editor-studio","photo-studio","code-to-apk","pdf-text-tools","mp4-ke-mp3-converter","sticker-maker","100-tools-lab","aryanzz-creator-studio"]);
 
 try{
+  const localContext=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,acceptDownloads:true});
+  try{
+   const localPage=await localContext.newPage();
+   await localPage.route("**/api/**",route=>route.fulfill({status:200,contentType:"application/json",body:JSON.stringify({ok:true})}));
+   await localPage.goto(base+"/tools/batch-file-renamer",{waitUntil:"domcontentloaded",timeout:40000});
+   const renameFiles=localPage.locator("#v1ltRenameFiles");
+   await renameFiles.waitFor({state:"visible",timeout:20000});
+   await localPage.evaluate(()=>window.aryanzzAuthReady);
+   assert.equal(await localPage.locator("#aryAuthGate").isVisible(),false,"fresh guest must not get unsolicited signup on the local renamer");
+   const long="a".repeat(130);
+   await renameFiles.setInputFiles([{name:long+".txt",mimeType:"text/plain",buffer:Buffer.from("One")},{name:long.toUpperCase()+".TXT",mimeType:"text/plain",buffer:Buffer.from("Two")}]);
+   assert.match(await localPage.locator("#v1ltRenameList").innerText(),/-2\.TXT/);
+   const [zip]=await Promise.all([localPage.waitForEvent("download"),localPage.locator("#v1ltRenameExport").click()]);
+   assert.match(zip.suggestedFilename(),/\.zip$/);
+   assert.equal(await zip.failure(),null);
+   console.log("PASS fresh mobile guest renamed long duplicate filenames and downloaded ZIP without signup.");
+  }finally{await localContext.close();}
+
  for(const viewport of viewports){
   const context=await browser.newContext({
    viewport:{width:viewport.width,height:viewport.height},
