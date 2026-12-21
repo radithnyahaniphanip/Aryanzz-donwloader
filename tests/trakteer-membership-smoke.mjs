@@ -35,7 +35,11 @@ const catalogResponse=await store.fetch(request("/api/membership/catalog"));
 const catalog=await catalogResponse.json();
 assert.equal(catalog.provider,"Trakteer");
 assert.equal(catalog.paymentEnabled,true);
-assert.ok(catalog.plans.every(plan=>plan.durationDays===30),"All Trakteer membership tiers must be 30 days.");
+assert.deepEqual(catalog.plans.map(plan=>plan.durationDays),[30,60,90,120],"Trakteer must preserve each tier's monthly access duration.");
+assert.deepEqual(catalog.plans.map(plan=>plan.weeklyDurationDays),[7,14,21,28],"Trakteer must preserve each tier's weekly access duration.");
+assert.ok(catalog.plans.every(plan=>plan.yearlyDurationDays===365),"Annual Trakteer packages must remain 365 days.");
+assert.equal(catalog.plans.find(plan=>plan.id==="starter").yearlyPrice,700000);
+assert.equal(catalog.plans.find(plan=>plan.id==="max").weeklyPrice,140000);
 
 const configResponse=await store.fetch(request("/api/membership/payment-config"));
 const config=await configResponse.json();
@@ -56,6 +60,7 @@ const created=await orderResponse.json();
 assert.equal(created.ok,true);
 assert.equal(created.order.paymentProvider,"trakteer");
 assert.equal(created.order.durationDays,30);
+assert.equal(created.order.billingPeriod,"monthly");
 assert.equal(created.payment.provider,"Trakteer");
 assert.equal(created.order.supportReference,created.payment.supportReference);
 assert.ok(created.payment.payUrl.startsWith("https://trakteer.id/"));
@@ -106,6 +111,40 @@ assert.equal(me.membership.tier,"starter");
 assert.equal(me.membership.durationDays,30);
 assert.equal(me.orders[0].status,"paid");
 assert.equal(me.orders[0].paymentProvider,"trakteer");
+
+const weeklyOrderResponse=await store.fetch(request("/api/membership/trakteer/orders",{
+  method:"POST",body:{planId:"pro",billingPeriod:"weekly"}
+}));
+assert.equal(weeklyOrderResponse.status,201);
+const weeklyOrder=await weeklyOrderResponse.json();
+assert.equal(weeklyOrder.order.amount,15000);
+assert.equal(weeklyOrder.order.durationDays,14);
+assert.equal(weeklyOrder.order.billingPeriod,"weekly");
+const weeklyEvent={...paidEvent,transaction_id:"trx-aryanzz-weekly",supporter_message:weeklyOrder.order.supportReference,price:weeklyOrder.order.amount,created_at:new Date(weeklyOrder.order.createdAt+1000).toISOString()};
+const weeklyWebhook=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
+  method:"POST",headers:{"content-type":"application/json","X-Webhook-Token":webhookToken},body:JSON.stringify(weeklyEvent)
+}));
+assert.equal((await weeklyWebhook.json()).status,"paid");
+const afterWeekly=await (await store.fetch(request("/api/membership/me"))).json();
+assert.equal(afterWeekly.membership.tier,"pro");
+assert.equal(afterWeekly.membership.durationDays,14);
+
+const yearlyOrderResponse=await store.fetch(request("/api/membership/trakteer/orders",{
+  method:"POST",body:{planId:"max",billingPeriod:"yearly"}
+}));
+assert.equal(yearlyOrderResponse.status,201);
+const yearlyOrder=await yearlyOrderResponse.json();
+assert.equal(yearlyOrder.order.amount,1700000);
+assert.equal(yearlyOrder.order.durationDays,365);
+assert.equal(yearlyOrder.order.billingPeriod,"yearly");
+const yearlyEvent={...paidEvent,transaction_id:"trx-aryanzz-yearly",supporter_message:yearlyOrder.order.supportReference,price:yearlyOrder.order.amount,created_at:new Date(yearlyOrder.order.createdAt+1000).toISOString()};
+const yearlyWebhook=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
+  method:"POST",headers:{"content-type":"application/json","X-Webhook-Token":webhookToken},body:JSON.stringify(yearlyEvent)
+}));
+assert.equal((await yearlyWebhook.json()).status,"paid");
+const afterYearly=await (await store.fetch(request("/api/membership/me"))).json();
+assert.equal(afterYearly.membership.tier,"max");
+assert.equal(afterYearly.membership.durationDays,365);
 
 const duplicateResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",
