@@ -269,6 +269,10 @@ try{
       return {
        preview:top("#motionStudio .ams-preview-column"),
        timeline:top("#motionStudio .ams-timeline-panel"),
+       firstFrame:top("#amsPreviewStage")+scrollY,
+       firstTimeline:top("#amsTimelineScroll")+scrollY,
+       height:innerHeight,
+       toolbar:top("#motionStudio .ams-commandbar"),
        media:top("#motionStudio .ams-media-library"),
        inspector:top("#motionStudio .ams-inspector"),
        viewport:innerWidth,
@@ -279,6 +283,8 @@ try{
      });
      assert.ok(flow.preview>=0&&flow.timeline>flow.preview&&flow.media>flow.timeline&&flow.inspector>flow.media,
       "Mobile Creator Studio must show preview, timeline, media library, then clip inspector: "+JSON.stringify(flow));
+     assert.ok(flow.firstFrame<230&&flow.firstTimeline<flow.height&&flow.toolbar>flow.timeline,
+      "Phone opening view must show canvas and timeline before the edit toolbar: "+JSON.stringify(flow));
      assert.ok(flow.document<=flow.viewport+2&&flow.tabsInside&&flow.toolbarFits,
       "Mobile Creator Studio must not clip tabs or overflow horizontally: "+JSON.stringify(flow));
     }
@@ -339,9 +345,11 @@ try{
     assert.equal(await page.locator("#amsTracks .ams-clip-trim-left").count(),3,viewport.name+" Motion Studio clips must expose trim-in handles");
     assert.equal(await page.locator("#amsTracks .ams-clip-trim-right").count(),3,viewport.name+" Motion Studio clips must expose trim-out handles");
     await page.locator("#amsProjectName").fill("Motion Studio QA");
+    if(viewport.mobile)await page.locator("#amsProjectMenuToggle").click();
     await page.locator("#amsSave").click();
     await page.waitForFunction(()=>document.querySelector("#amsStatus")?.textContent==="Project tersimpan");
     await page.reload({waitUntil:"commit",timeout:30000});
+    if(viewport.mobile)await page.locator("#amsProjectMenuToggle").click();
     await page.locator("#amsLoad").click();
     await page.locator("#amsProjectList").getByRole("button",{name:"Open",exact:true}).click();
     await page.waitForFunction(()=>document.querySelector("#amsStatus")?.textContent==="Project dibuka");

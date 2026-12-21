@@ -3,20 +3,23 @@
     <div class="ams-brand"><span class="ams-brand-mark">A</span><div><b>ARYANZZ <em>CREATOR</em></b><small>CREATIVE WORKSPACE</small></div></div>
     <label class="ams-project-name"><span>PROYEK</span><input id="amsProjectName" maxlength="72" value="Proyek tanpa judul" aria-label="Nama proyek"></label>
     <div class="ams-top-actions">
+      <button type="button" id="amsProjectMenuToggle" class="ams-project-menu-toggle" aria-label="Opsi proyek" aria-controls="amsProjectTools" aria-expanded="false">⋯</button>
+      <div id="amsProjectTools" class="ams-project-tools" role="group" aria-label="Aksi proyek">
       <button type="button" id="amsUndo" class="ams-quiet" disabled title="Urungkan · Ctrl+Z" aria-label="Urungkan">↶</button>
       <button type="button" id="amsRedo" class="ams-quiet" disabled title="Ulangi · Ctrl+Shift+Z" aria-label="Ulangi">↷</button>
       <button type="button" id="amsNewProject" class="ams-quiet">Baru</button>
       <button type="button" id="amsSave" class="ams-quiet">Simpan</button>
       <button type="button" id="amsLoad" class="ams-quiet">Proyek</button>
+      </div>
       <button type="button" id="amsExport" class="ams-export" disabled>Ekspor <span>↗</span></button>
     </div>
   </header>
 
   <nav class="ams-app-tabs" role="tablist" aria-label="Ruang kerja Creator Studio">
-    <button type="button" role="tab" aria-selected="true" class="active" data-ams-tab="video"><span>▣</span> Video</button>
-    <button type="button" role="tab" aria-selected="false" data-ams-tab="photo"><span>▧</span> Foto</button>
-    <button type="button" role="tab" aria-selected="false" data-ams-tab="audio"><span>♫</span> Audio</button>
-    <button type="button" role="tab" aria-selected="false" data-ams-tab="stickers"><span>✧</span> Stiker & Emote</button>
+    <button type="button" role="tab" aria-selected="true" class="active" data-ams-tab="video"><span aria-hidden="true">▣</span> Video</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="photo"><span aria-hidden="true">▧</span> Foto</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="audio"><span aria-hidden="true">♫</span> Audio</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="stickers"><span aria-hidden="true">✧</span> Stiker</button>
   </nav>
   <div class="ams-workspace-view" id="amsVideoWorkspace" data-ams-workspace="video" role="tabpanel">
   <div class="ams-commandbar" aria-label="Alat cepat">
@@ -46,7 +49,7 @@
       <div class="ams-preview-head"><div><span class="ams-kicker">MONITOR</span><b>Pratinjau langsung</b></div><span id="amsPreviewTime">00:00:00:00</span></div>
       <div class="ams-preview-stage" id="amsPreviewStage" data-ratio="16:9">
         <canvas id="amsCanvas" width="1280" height="720" aria-label="Pratinjau video"></canvas>
-        <div class="ams-preview-empty" id="amsPreviewEmpty"><span>✦</span><b>Mulai proyek kreatifmu</b><small>Masukkan video, foto, atau audio untuk mulai menyusun.</small><button type="button" id="amsEmptyImport">＋ Impor media</button></div>
+        <div class="ams-preview-empty" id="amsPreviewEmpty"><b>Mulai edit</b><small>Video, foto, atau audio</small><button type="button" id="amsEmptyImport">＋ Impor media</button></div>
       </div>
       <div class="ams-transport">
         <div class="ams-transport-group">

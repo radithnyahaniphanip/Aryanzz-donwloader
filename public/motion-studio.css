@@ -1036,3 +1036,66 @@
     min-width: 0;
   }
 }
+
+/* Editor-first phone layout. Desktop keeps the full three-panel workspace. */
+#motionStudio #amsProjectMenuToggle {display:none}
+#motionStudio .ams-project-tools {display:contents}
+@media (max-width:760px) {
+  .creator-page {padding:0!important}
+  .creator-page .creator-nav {margin:0;padding:2px 8px;min-height:38px;justify-content:space-between;background:#10121a;border-bottom:1px solid #262936}
+  .creator-page .creator-nav a {min-height:34px;color:#c9c7fb;font-size:12px}
+  .creator-page .creator-nav span {padding-inline-end:8px;font-size:11px}
+  .creator-page #motionStudio .ams-shell {border-inline:0;border-radius:0;box-shadow:none}
+  #motionStudio .ams-shell {--ams-accent:#c0b6ff;--ams-cyan:#98d7ff;--ams-line:#292d3b;background:#11131b;border-color:#292d3b}
+  #motionStudio .ams-topbar {
+    position:relative;z-index:4;
+    display:grid;grid-template-columns:minmax(0,1fr) 44px auto;align-items:center;
+    gap:6px;padding:6px 9px;background:#151720;
+  }
+  #motionStudio .ams-topbar .ams-brand {display:none}
+  #motionStudio .ams-project-name {display:block;order:0;min-width:0}
+  #motionStudio .ams-project-name span {display:none}
+  #motionStudio .ams-project-name input {min-height:44px;padding:8px 10px;background:#191c27;border-color:#303244;font-size:16px}
+  #motionStudio .ams-top-actions {display:contents}
+  #motionStudio #amsProjectMenuToggle {display:block;grid-column:2;min-height:44px;font-size:22px;line-height:1}
+  #motionStudio .ams-project-tools {
+    display:none;position:absolute;z-index:5;top:calc(100% + 4px);right:9px;width:min(268px,calc(100% - 18px));
+    padding:8px;gap:5px;background:#1c2030;border:1px solid #434869;border-radius:12px;box-shadow:0 12px 28px #0009;
+  }
+  #motionStudio #amsProjectMenuToggle[aria-expanded="true"] + .ams-project-tools {display:grid;grid-template-columns:1fr 1fr}
+  #motionStudio .ams-project-tools button {min-height:44px;font-size:12px}
+  #motionStudio .ams-project-tools #amsLoad {grid-column:1/-1}
+  #motionStudio #amsExport {grid-column:3;min-height:44px;padding:7px 12px;background:#c0b6ff;color:#16122e;font-size:12px}
+  #motionStudio #amsExport:disabled {background:#2a2b3e;color:#aaacc5;opacity:1}
+  #motionStudio #amsPlay:not(:disabled) {background:#c0b6ff;color:#1b1433;border-color:transparent}
+  #motionStudio #amsPlay:disabled {background:#242638;color:#8d91ab;opacity:1}
+  #motionStudio .ams-app-tabs {grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;padding:0 7px;background:#141620;border-color:#292d3b}
+  #motionStudio .ams-app-tabs button {min-height:44px;justify-content:center;padding:4px 2px;font-size:12px;border-radius:0;border:0;border-bottom:2px solid transparent;background:transparent}
+  #motionStudio .ams-app-tabs button span {display:none}
+  #motionStudio .ams-app-tabs button.active {color:#d5ccff;border-color:#b5a5ff;background:transparent}
+  #motionStudio .ams-preview-column {order:0;padding:8px 9px 4px;background:#10121a}
+  #motionStudio .ams-preview-head {display:none}
+  #motionStudio .ams-preview-stage {width:100%;max-height:min(36svh,260px);background:#090a10;border:1px solid #292c3a;border-radius:8px}
+  #motionStudio .ams-preview-stage[data-ratio="9:16"] {max-height:min(41svh,290px)}
+  #motionStudio .ams-preview-empty b {font-size:15px}
+  #motionStudio .ams-preview-empty small {font-size:11px}
+  #motionStudio #amsEmptyImport {min-height:44px;background:#c0b6ff;color:#1b1433;box-shadow:none}
+  #motionStudio .ams-transport {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px;padding:3px 0}
+  #motionStudio .ams-transport-group {justify-content:flex-start;gap:3px}
+  #motionStudio .ams-transport button {min-width:32px;height:42px;padding:3px;font-size:11px}
+  #motionStudio .ams-transport-volume {display:flex;grid-column:1/-1;justify-self:end;font-size:10px}
+  #motionStudio .ams-transport-volume input {width:82px}
+  #motionStudio .ams-time-readout {margin-right:2px;font-size:10px}
+  #motionStudio .ams-timeline-panel {order:1;padding:6px 8px 5px;background:#161922}
+  #motionStudio .ams-timeline-head {flex-direction:row;align-items:center;justify-content:space-between;gap:4px;margin-bottom:4px}
+  #motionStudio .ams-timeline-head .ams-kicker {display:none}
+  #motionStudio .ams-timeline-tools {width:auto;justify-content:flex-end}
+  #motionStudio .ams-timeline-tools button {min-height:32px;padding:4px 7px}
+  #motionStudio .ams-timeline-tools input {flex:0 1 46px;width:46px;min-width:34px}
+  #motionStudio .ams-timeline-scroll {max-height:min(21svh,154px)}
+  #motionStudio .ams-commandbar {order:2;padding:7px 8px;background:#151720}
+  #motionStudio .ams-commandbar .ams-import {background:#c0b6ff;color:#1b1433;box-shadow:none}
+  #motionStudio .ams-media-library {order:3}
+  #motionStudio .ams-inspector {order:4}
+  #motionStudio .ams-export-footer {order:5}
+}
