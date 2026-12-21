@@ -13,7 +13,7 @@ mkdirSync(screenshotDir,{recursive:true});
 
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 let release=null,lastReleaseError=null;
-for(let attempt=0;attempt<30;attempt++){
+for(let attempt=0;attempt<90;attempt++){
  try{
   const response=await fetch(base+"/release.json?workspace-qa="+Date.now(),{cache:"no-store",signal:AbortSignal.timeout(12000)});
   if(response.ok){
@@ -269,6 +269,38 @@ try{
    assert.ok(snapshot.cssLoaded&&snapshot.jsLoaded,viewport.name+" "+card.slug+" identity assets are missing");
    assert.ok(snapshot.scrollWidth<=snapshot.viewportWidth+4,viewport.name+" "+card.slug+" horizontal overflow: "+snapshot.scrollWidth+"px > "+snapshot.viewportWidth+"px");
    assert.equal(new URL(snapshot.canonical).pathname,"/tools/"+card.slug,viewport.name+" "+card.slug+" canonical URL mismatch");
+   if(card.slug==="library"){
+    await page.locator("#aryLibrarySearch").waitFor({state:"visible",timeout:10000});
+    await page.evaluate(()=>{
+     const api=window.ARYANZZLibrary;
+     if(!api)throw new Error("Pustaka module did not initialize.");
+     api.saveHistory({url:"https://example.com/aryanzz-qa-video.mp4",name:"Sample Video",platform:"YouTube",type:"video",at:Date.now()});
+     api.saveHistory({url:"https://example.com/aryanzz-qa-photo.jpg",name:"Sample Photo",platform:"Local",type:"image",at:Date.now()+1});
+     api.toggleFavorite({url:"https://example.com/aryanzz-qa-video.mp4",name:"Sample Video",platform:"YouTube",type:"video"});
+    });
+    assert.equal(await page.locator("#aryLibraryHistoryCount").innerText(),"2",viewport.name+" Pustaka must save media history.");
+    assert.equal(await page.locator("#aryLibraryFavoriteCount").innerText(),"1",viewport.name+" Pustaka must save favorites.");
+    await page.locator("#aryLibrarySearch").fill("Sample Video");
+    assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka search must filter history.");
+    await page.locator("#aryLibrarySearch").fill("");
+    await page.locator("#aryLibraryMediaFilter").selectOption("image");
+    assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka media filter must isolate images.");
+    await page.locator("#aryLibraryClearSearch").click();
+    await page.locator("#aryLibraryFavoriteTab").click();
+    assert.equal(await page.locator("#favoriteList .ary-library-item").count(),1,viewport.name+" Pustaka favorite tab must render saved items.");
+    const [libraryBackup]=await Promise.all([
+     page.waitForEvent("download",{timeout:15000}),
+     page.locator("#aryLibraryExport").click()
+    ]);
+    assert.equal(await libraryBackup.failure(),null,viewport.name+" Pustaka export must finish downloading.");
+    assert.match(libraryBackup.suggestedFilename(),/ARYANZZ-Pustaka-.*\.json$/);
+    await page.locator("#aryLibraryImport").setInputFiles({
+     name:"aryanzz-library-qa.json",mimeType:"application/json",
+     buffer:Buffer.from(JSON.stringify({format:"aryanzz-library-backup",version:1,history:[{url:"https://example.com/aryanzz-imported.mp4",name:"Imported Video",type:"video"}],favorites:[]}))
+    });
+    await page.waitForFunction(()=>document.getElementById("aryLibraryBackupStatus")?.textContent.includes("Berhasil memulihkan"),null,{timeout:10000});
+    assert.equal(await page.locator("#aryLibraryHistoryCount").innerText(),"3",viewport.name+" Pustaka import must merge a restored item.");
+   }
    results.push({viewport:viewport.name,slug:card.slug,theme:snapshot.theme,accent:snapshot.accent,surface:snapshot.surface,panel:snapshot.panel});
 
    console.log("ROUTE_QA_PASS",viewport.name,card.slug);
