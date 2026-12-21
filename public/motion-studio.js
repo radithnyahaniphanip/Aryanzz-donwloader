@@ -353,21 +353,24 @@ function init(){
   pause();const duration=projectDuration();if(duration<=0)return;
   const previousWidth=canvas.width,previousHeight=canvas.height;setCanvasSize($("amsExportResolution").value);
   const fps=Number($("amsExportFps").value)||30,bitrate=(Number($("amsExportQuality").value)||8)*1000000;
-  const videoStream=canvas.captureStream(fps),tracks=[...videoStream.getVideoTracks(),...(state.clips.some(c=>c.kind==="video"||c.kind==="audio")?(state.audioDestination?.stream?.getAudioTracks()||[]):[])],stream=new MediaStream(tracks);
+  drawFrame(0);
+  const videoStream=canvas.captureStream(fps),videoTrack=videoStream.getVideoTracks()[0],tracks=[...videoStream.getVideoTracks(),...(state.clips.some(c=>c.kind==="video"||c.kind==="audio")?(state.audioDestination?.stream?.getAudioTracks()||[]):[])],stream=new MediaStream(tracks);
   const format=$("amsExportFormat").value;const webm=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"],mp4=["video/mp4;codecs=avc1.42E01E,mp4a.40.2","video/mp4"];const candidates=format==="mp4"?mp4:format==="webm"?webm:[...webm,...mp4];const mime=candidates.find(type=>MediaRecorder.isTypeSupported(type))||"";if(format==="mp4"&&!mime){setStatus("MP4 tidak didukung browser","Pilih Auto atau WebM, atau gunakan Chrome/Edge yang mendukung MP4 MediaRecorder.");videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;return}
   let recorder;try{recorder=new MediaRecorder(stream,{...(mime?{mimeType:mime}:{}),videoBitsPerSecond:bitrate,audioBitsPerSecond:192000})}catch(error){setStatus("Export gagal dimulai",error.message);videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;return}
+  let warmupFrame=0,warmupTimeout=0,failedToStart=false,encoderFailed=false;
+  const cancelWarmup=()=>{cancelAnimationFrame(warmupFrame);clearTimeout(warmupTimeout);};
   const chunks=[];$("amsExportProgress").hidden=false;$("amsExportFill").style.width="0%";state.exporting=true;state.playhead=0;state.playing=true;updatePlayState();$("amsExport").disabled=true;updateHistoryButtons();
   setStatus("Rendering video…","Resolusi "+$("amsExportResolution").value+"p · "+fps+" FPS. Resolusi tinggi membutuhkan waktu dan memori lebih besar; jangan tutup tab sampai selesai. Format keluaran "+((mime||"").includes("mp4")?"MP4":"WebM")+".");
   recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};
-  recorder.onerror=event=>{state.exporting=false;pause();$("amsExportProgress").hidden=true;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;renderAll();setStatus("Render mengalami error",event.error?.message||"MediaRecorder berhenti.");};
+  recorder.onerror=event=>{encoderFailed=true;cancelWarmup();state.exporting=false;pause();$("amsExportProgress").hidden=true;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;renderAll();setStatus("Render mengalami error",event.error?.message||"MediaRecorder berhenti.");};
   recorder.onstop=()=>{
-   state.exporting=false;state.playing=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;
-   const outputMime=recorder.mimeType||"video/webm",extension=outputMime.includes("mp4")?"mp4":"webm";const blob=new Blob(chunks,{type:outputMime});if(!blob.size){setStatus("File hasil kosong","Coba ulangi dengan resolusi atau durasi lebih rendah.");renderAll();return}
+   cancelWarmup();state.exporting=false;state.playing=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;
+   if(encoderFailed)return;
+   const outputMime=recorder.mimeType||"video/webm",extension=outputMime.includes("mp4")?"mp4":"webm";const blob=new Blob(chunks,{type:outputMime});if(failedToStart||!blob.size){$("amsExportProgress").hidden=true;setStatus(failedToStart?"Perekam tidak siap":"File hasil kosong","Coba ulangi dengan resolusi lebih rendah atau format lain.");renderAll();return}
    const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=safeName($("amsProjectName").value)+"."+extension;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
    $("amsExportProgress").hidden=true;state.playhead=0;renderAll();setStatus("Export selesai",bytes(blob.size)+" · "+extension.toUpperCase()+" · "+fps+" FPS. Format dipilih sesuai dukungan browser.");
   };
-  try{recorder.start(500)}catch(error){state.exporting=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;$("amsExportProgress").hidden=true;setStatus("Tidak dapat merekam",error.message);renderAll();return}
-  let last=performance.now();
+  let last=0;
   const exportTick=now=>{
    if(!state.exporting)return;
    const delta=Math.min(.12,Math.max(0,(now-last)/1000));last=now;state.playhead=Math.min(duration,state.playhead+delta);syncMedia(state.playhead,true);drawFrame(state.playhead);
@@ -375,7 +378,19 @@ function init(){
    if(state.playhead>=duration){state.exporting=false;for(const asset of state.assets.values())if(asset.el&&asset.kind!=="image")asset.el.pause();recorder.stop();return}
    requestAnimationFrame(exportTick);
   };
-  syncMedia(0,true);drawFrame(0);requestAnimationFrame(exportTick);
+  recorder.onstart=()=>{
+   if(failedToStart||!state.exporting)return;
+   cancelWarmup();
+   last=performance.now();
+   syncMedia(0,true);
+   requestAnimationFrame(exportTick);
+  };
+  try{recorder.start(500)}catch(error){state.exporting=false;state.playing=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;$("amsExportProgress").hidden=true;setStatus("Tidak dapat merekam",error.message);renderAll();return}
+  // Keep a first frame available while the encoder initializes. A very short
+  // timeline must not reach the stop condition before recording has started.
+  const warmup=()=>{drawFrame(0);videoTrack?.requestFrame?.();warmupFrame=requestAnimationFrame(warmup);};
+  warmupTimeout=setTimeout(()=>{failedToStart=true;cancelWarmup();if(recorder.state!=="inactive")recorder.stop();},15000);
+  warmupFrame=requestAnimationFrame(warmup);
  }
  function bind(){
   ["amsImport","amsImportMore"].forEach(key=>$(key).addEventListener("change",event=>{importFiles(event.target.files);event.target.value=""}));

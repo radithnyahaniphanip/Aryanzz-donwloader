@@ -319,6 +319,9 @@ try{
     const reopenedTracks=await page.locator("#amsTracks .ams-clip").evaluateAll(clips=>clips.map(clip=>clip.dataset.track).sort());
     assert.deepEqual(reopenedTracks,["FX1","T1","V1"],viewport.name+" reopening a project must preserve effect, title, and media clips.");
    }else{
+    await page.evaluate(async()=>{await window.aryanzzAuthReady;});
+    const closeGuest=page.locator("#aryAuthClose");
+    if(await closeGuest.isVisible())await closeGuest.click();
     await page.locator("#imageStudioFile").setInputFiles({name:"qa-photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64")});
     await page.waitForFunction(()=>document.getElementById("imageEditorEmpty")?.hidden===true&&document.getElementById("imageEditorStatus")?.textContent.includes("Gambar siap diedit"),null,{timeout:15000});
     await page.locator("#imageFilterPreset").selectOption("cinema");
