@@ -494,7 +494,7 @@ jobs:
     needs: test
     if: github.event_name == 'pull_request' && github.head_ref == 'feat/dedicated-tool-pages'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout pull request
         uses: actions/checkout@v4
@@ -528,11 +528,15 @@ jobs:
           const preview=(list.result||[]).find(item=>item.name==="feat-dedicated-tool-pages-safe");
           if(!preview)throw new Error("The isolated Preview does not exist.");
           if(!/^[0-9a-f]{40}$/.test(expected))throw new Error("The expected pull-request commit is invalid.");
-          const deploymentsResponse=await fetch(base+"/"+encodeURIComponent(preview.id)+"/deployments?per_page=100&page=1",{headers});
-          const deployments=await deploymentsResponse.json();
-          if(!deploymentsResponse.ok||deployments.success!==true)throw new Error("Could not inspect Preview deployments (HTTP "+deploymentsResponse.status+").");
-          const deployment=(deployments.result||[]).find(item=>String(item.annotations?.["workers/tag"]||"").toLowerCase()===expected.slice(0,7));
-          if(!deployment)throw new Error("No isolated Preview deployment exists for PR commit "+expected.slice(0,7)+".");
+          let deployment=null;
+          for(let attempt=0;attempt<45&&!deployment;attempt++){
+            const deploymentsResponse=await fetch(base+"/"+encodeURIComponent(preview.id)+"/deployments?per_page=100&page=1",{headers,cache:"no-store"});
+            const deployments=await deploymentsResponse.json();
+            if(!deploymentsResponse.ok||deployments.success!==true)throw new Error("Could not inspect Preview deployments (HTTP "+deploymentsResponse.status+").");
+            deployment=(deployments.result||[]).find(item=>String(item.annotations?.["workers/tag"]||"").toLowerCase()===expected.slice(0,7));
+            if(!deployment&&attempt<44)await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          if(!deployment)throw new Error("No isolated Preview deployment exists for PR commit "+expected.slice(0,7)+" after waiting 7.5 minutes.");
           const uniqueUrl=deployment.urls?.[0];
           const previewUrl=preview.urls?.[0];
           if(!uniqueUrl||new URL(uniqueUrl).protocol!=="https:"||!previewUrl||new URL(previewUrl).protocol!=="https:")throw new Error("The exact isolated Preview has no HTTPS URL.");
