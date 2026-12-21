@@ -367,7 +367,23 @@ body .nav button span:last-child{font-size:9px}
 #membership .ary-membership-rail-controls{display:none!important}
 #membership .ary-membership-trakteer-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:12px 0 0;border:1px solid rgba(94,211,225,.55);border-radius:13px;background:linear-gradient(135deg,#087e91,#135c8c);color:#f4fdff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.2)}
 #membership .ary-membership-trakteer-start[hidden]{display:none!important}
-#membership.is-trakteer .ary-pay-method-grid{display:none!important}
+#membership.is-trakteer .ary-pay-method-grid{display:grid!important}
+#membership .ary-pay-method-grid[hidden]{display:none!important}
+#membership .ary-trakteer-ovo-field{display:grid;gap:6px;margin:12px 0;padding:13px;border:1px solid rgba(100,159,221,.35);border-radius:13px;background:rgba(8,24,40,.7)}
+#membership .ary-trakteer-ovo-field[hidden],#membership .ary-trakteer-quote[hidden]{display:none!important}
+#membership .ary-trakteer-ovo-field label{font-size:11px;font-weight:850;color:#d8ecfb}
+#membership .ary-trakteer-ovo-field input{width:100%;min-height:43px;padding:10px 12px;border:1px solid #52718c;border-radius:10px;background:#071a2b;color:#f2f8ff;font-size:14px}
+#membership .ary-trakteer-ovo-field small{font-size:10px;color:#9db9ce;line-height:1.5}
+#membership .ary-trakteer-quote{margin:12px 0;padding:14px;border:1px solid rgba(91,221,232,.3);border-radius:14px;background:linear-gradient(145deg,rgba(14,46,67,.9),rgba(8,23,39,.9))}
+#membership .ary-trakteer-quote h4{margin:0 0 7px;color:#e7f7ff;font-size:13px}
+#membership .ary-trakteer-quote .ary-auto-receipt-row{border-bottom:1px solid rgba(91,145,175,.22)}
+#membership .ary-trakteer-quote .ary-auto-receipt-row span{color:#a9c4d8}
+#membership .ary-trakteer-quote .ary-auto-receipt-row strong{color:#effaff}
+#membership .ary-trakteer-quote .ary-auto-receipt-row:last-child strong{color:#8ff0dd}
+#membership .ary-trakteer-quote p{margin:9px 0 0;color:#9fbcd0;font-size:10px;line-height:1.5}
+#membership .ary-trakteer-breakdown{margin:10px 0;padding:10px;border:1px solid rgba(123,194,223,.24);border-radius:12px;background:rgba(4,15,27,.55)}
+#membership .ary-trakteer-breakdown .ary-auto-receipt-row{border-bottom:1px solid rgba(123,194,223,.16)}
+#membership .ary-trakteer-breakdown .ary-auto-receipt-row:last-child{border:0;font-weight:900}
 #membership .ary-trakteer-instructions{margin:0 0 16px;padding:clamp(14px,2.5vw,22px);border:1px solid rgba(94,190,218,.28);border-radius:19px;background:radial-gradient(ellipse at 100% 0%,rgba(29,143,164,.15),transparent 55%),linear-gradient(145deg,#102b43,#0b1b2e)}
 #membership .ary-trakteer-instructions[hidden]{display:none!important}
 #membership .ary-trakteer-instructions-head{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
