@@ -4,6 +4,12 @@ function normalizeWorkspaceLayout(){
   const toolsArea=$('toolsArea'),profilePanel=$('profile'),libraryPanel=$('history');
   const colorPanel=$('colorStudio'),mediaStudio=$('mediaStudio');
   const waQuotePanel=$('waQuoteTools');
+  if(toolsArea){
+    /* Keep every top-level workspace panel inside the one navigation and identity root. */
+    document.body.querySelectorAll(":scope > .panel").forEach(panel=>{
+      if(panel.parentElement===document.body)toolsArea.appendChild(panel);
+    });
+  }
   if(toolsArea&&colorPanel&&colorPanel.parentElement!==toolsArea)toolsArea.insertBefore(colorPanel,profilePanel||null);
   if(toolsArea&&mediaStudio&&mediaStudio.parentElement!==toolsArea)toolsArea.insertBefore(mediaStudio,libraryPanel||null);
   /* WA Quote used to sit outside #toolsArea, so navigation rejected it and fell back to the tool catalog. */
