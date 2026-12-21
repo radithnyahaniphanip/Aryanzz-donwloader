@@ -2142,7 +2142,7 @@ function socialNetworkPlan(selected=0){
     out.append(title, note);
     let guidance="";
     if(/quota|not enough balance|insufficient balance|saldo/i.test(message))guidance="Batas penggunaan berasal dari penyedia layanan. Periksa paket atau saldo provider; ARYANZZ tidak dapat menambah kuota provider.";
-    else if(/backend|platform_api|cloudflare container|yt-dlp|belum dihubungkan|tidak dapat dijangkau|pencarian judul membutuhkan/i.test(message))guidance="Tautan platform dan pencarian judul memerlukan backend yt-dlp yang aktif. Gunakan Cloudflare Container atau backend HTTPS yang sudah dikonfigurasi. Tautan file media langsung tetap dapat diproses tanpa ekstraksi platform.";
+    else if(/backend|platform_api|cloudflare container|yt-dlp|belum dihubungkan|tidak dapat dijangkau|pencarian judul membutuhkan/i.test(message))guidance="Provider publik gratis sedang tidak mengembalikan file yang dapat diverifikasi. Coba lagi nanti atau buka sumber resminya. Tautan file media langsung tetap dapat diproses tanpa extractor tambahan.";
     else if(/429|batas pencarian|rate limit/i.test(message))guidance="Terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar sebelum mencoba lagi.";
     else if(/format|kualitas|file melebihi/i.test(message))guidance="Periksa format sumber dan batas ukuran file. Tidak semua platform menyediakan semua kualitas.";
     if(guidance)out.append(make("p","muted",guidance));
@@ -2520,10 +2520,9 @@ function socialNetworkPlan(selected=0){
           }
         };
       const imageExtractionPromise=shouldTryImageExtraction?requestImageExtraction():Promise.resolve(null);
-      // One server inspection per selection, shared by link, title and playlist.
-      // Reuse the result (including failure); never pay for an identical call twice.
-      let youtubeServerInfoPromise;
-      const loadYouTubeServerInfo=()=>youtubeServerInfoPromise??=(postJson("/api/info",{url:url.href},fast?22000:30000));
+      // One free public-provider fallback per selection; reuse the result.
+      let youtubePublicFallbackPromise;
+      const loadYouTubePublicFallback=()=>youtubePublicFallbackPromise??=(postJson("/api/info",{url:url.href},fast?22000:30000));
       let info;
       try{
         info=isDirectMediaUrl
@@ -2567,15 +2566,15 @@ function socialNetworkPlan(selected=0){
         else if(fast&&!isYouTube&&!isDirectMediaUrl)info=failure;
         else throw error;
       }
-      // Restore the stable two-source MP4 path: when the community YouTube
-      // hybrid only returns metadata, check the older public extraction route.
+      // Restore the V1 free-provider fallback: if the community YouTube
+      // hybrid returns metadata only, ask the Worker’s public provider cascade.
       // Do not substitute HTML/embed-only responses for a playable MP4 file.
       if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&
          !(Array.isArray(info?.formats)&&info.formats.some(item=>
            item?.mode==="video"&&(item.downloadUrl||item.url)))){
         intro.textContent="Jalur YouTube utama belum menyediakan MP4 · mencoba sumber cadangan yang dulu stabil…";
         try{
-          const recovered=await loadYouTubeServerInfo();
+          const recovered=await loadYouTubePublicFallback();
           const files=Array.isArray(recovered?.formats)?recovered.formats:[];
           if(recovered.providerName==="Self-hosted yt-dlp"&&recovered.providerReady===true){
             const heights=[...new Set(files.map(item=>Number(item?.height)).filter(height=>Number.isFinite(height)&&[144,180,240,360,480,720,1080,1440,2160,4320].includes(height)))].sort((a,b)=>a-b);
@@ -2587,20 +2586,6 @@ function socialNetworkPlan(selected=0){
           }
         }catch(error){
           info={...info,publicFallbackError:String(error?.message||error).slice(0,120)};
-        }
-      }
-      const hasHybridAudio=Array.isArray(info?.formats)&&info.formats.some(item=>item?.mode==="audio"&&(item.url||item.downloadUrl));
-      const needsServerMuxFallback=youtubeRestoredMp4Formats(info).some(item=>youtubeRequiresLocalMux(item)&&!youtubeAdaptiveMp4Safe(item,info.formats,info.duration,Number(navigator.deviceMemory)||4));
-      if(isYouTube&&!isDirectMediaUrl&&!info?.isLive&&!info?.isUpcoming&&info.providerName!=="Self-hosted yt-dlp"&&
-         (!youtubeRestoredMp4Formats(info).length||(!hasHybridAudio&&info.serverMp3Available!==true)||needsServerMuxFallback)){
-        intro.textContent="Sumber MP4 utama belum menyediakan file · memeriksa format MP4 tambahan…";
-        try{
-          const serverMp4=await inspectServerMp4(url.href,38000,loadYouTubeServerInfo);
-          info={...info,serverMp4Heights:serverMp4.heights,serverMp3Available:serverMp4.backendReady===true&&serverMp4.audioAvailable===true,serverMp4Error:serverMp4.error,
-            serverMp4Code:serverMp4.code,serverMp4RetryAfterSeconds:serverMp4.retryAfterSeconds};
-          if(serverMp4.heights.length)intro.textContent="Format MP4 asli tersedia · pilih kualitas untuk membuat file.";
-        }catch(error){
-          info={...info,serverMp4Heights:[],serverMp4Error:String(error?.message||error).slice(0,240)};
         }
       }
       if(runId!==analysisRunId)return;
