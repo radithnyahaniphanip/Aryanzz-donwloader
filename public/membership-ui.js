@@ -525,8 +525,7 @@
     }
     state.selectedPlan = plan;
     const trakteerMode = state.paymentConfig?.provider === "Trakteer";
-    state.period = trakteerMode ? "monthly" : state.cart.period;
-    if (trakteerMode && state.cart.period !== "monthly") { state.cart.period = "monthly"; persistCart(); renderCart(); }
+    state.period = state.cart.period;
     byId("membershipMonthly").classList.toggle("active", state.period === "monthly");
     byId("membershipWeekly").classList.toggle("active", state.period === "weekly");
     byId("membershipYearly").classList.toggle("active", state.period === "yearly");
@@ -659,9 +658,9 @@
       const creatorPage = safeProviderLink(data.payUrl || order.payUrl);
       byId("membershipPaymentTitle").textContent = "Selesaikan dukungan Trakteer";
       byId("membershipPaymentAmount").textContent = money(data.totalAmount || order.totalAmount || order.amount);
-      byId("membershipPaymentBase").textContent = "Membership 30 hari · " + money(order.amount);
+      byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly") + " · " + money(order.amount);
       byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
-      byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja";
+      byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja · Transfer Bank";
       byId("membershipPaymentCountdown").textContent = "MENUNGGU";
       const caption=document.querySelector(".ary-membership-countdown-caption");
       if(caption)caption.textContent="Status diperbarui otomatis setelah webhook Trakteer terverifikasi";
@@ -807,7 +806,7 @@
         method: "POST",
         body: JSON.stringify({
           planId: state.selectedPlan.id,
-          billingPeriod: trakteerMode ? "monthly" : state.period,
+          billingPeriod: state.period,
           paymentMethod: state.paymentMethod || "qris",
           customerName: byId("membershipCustomerName").value.trim(),
           customerEmail: byId("membershipCustomerEmail").value.trim()
@@ -1150,10 +1149,8 @@
     if(providerIntro)providerIntro.textContent=trakteerMode
       ?"Membership dibuka melalui Trakteer. Pilih paket, selesaikan dukungan dengan kode pesanan, lalu server mengaktifkan akses setelah webhook terverifikasi."
       :"Aktifkan fasilitas member melalui pembayaran yang tersedia. Status transaksi diperiksa server sebelum paket diaktifkan.";
-    if (trakteerMode) state.period = "monthly";
     if (config.rateLimited && !trakteerMode) showAirPayCooldown(config);
     if (state.catalog) restoreCart();
-    if (trakteerMode && state.cart) { state.cart.period = "monthly"; persistCart(); }
     state.checkoutEnabled = !!(configResult.response.ok && config.checkoutEnabled && config.identityReady);
     renderCart();
     if (!state.catalog) {
@@ -1211,7 +1208,6 @@
   }
 
   function setPeriod(period) {
-    if (state.paymentConfig?.provider === "Trakteer" && period !== "monthly") return;
     state.period = period;
     if (state.cart) {
       state.cart.period = period;
@@ -1333,8 +1329,7 @@
     },
     canDownloadPremiumQuality() {
       const tier=String(state.membership.tier||"").toLowerCase();
-      return membershipActive()&&["ultra","max"].includes(tier)&&
-        (state.paymentConfig?.provider==="Trakteer" || state.membership.billingPeriod==="yearly");
+      return membershipActive()&&state.membership.billingPeriod==="yearly"&&["ultra","max"].includes(tier);
     },
     setNotice(message) {
       setMessage(message, "warning");
