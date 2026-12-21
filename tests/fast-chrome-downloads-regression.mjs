@@ -9,11 +9,11 @@ assert.match(worker,/const raceProfiles=async\(requestedRange\)=>[\s\S]*await Pr
  "CDN referer profiles must race instead of waiting through sequential provider failures");
 assert.match(worker,/fastProbe\?5500:11000/,"Provider response timeout must be bounded and parallel");
 const freeMediaStart=worker.indexOf("async function freePublicMediaInfo(");
-const freeMediaEnd=worker.indexOf("\\nasync function ",freeMediaStart+10);
+const freeMediaEnd=worker.indexOf("function musicRateLimited(",freeMediaStart);
 assert.ok(freeMediaStart>=0&&freeMediaEnd>freeMediaStart,"Locate the free public-provider cascade");
 const freeMedia=worker.slice(freeMediaStart,freeMediaEnd);
-assert.match(freeMedia,/signal:AbortSignal\\.timeout\\(fast\\?5500:/,"Public provider requests must use a bounded fast/full timeout");
-assert.match(freeMedia,/timeoutMs:fast\\?4800:9000/,"TikWM fallback must honor bounded fast/full timeout values");
+assert.match(freeMedia,/signal:AbortSignal\.timeout\(fast\?5500:/,"Public provider requests must use a bounded fast/full timeout");
+assert.match(freeMedia,/timeoutMs:fast\?4800:9000/,"TikWM fallback must honor bounded fast/full timeout values");
 assert.doesNotMatch(freeMedia,/platformBackendRequest|PLATFORM_API_ORIGIN|PLATFORM_API_TOKEN/,"Social media inspection must not call an external extraction backend");
 const exactSocialStart=downloader.indexOf('if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)');
 const exactSocialEnd=downloader.indexOf('if(mode==="audio"&&requestedAudioFormat!=="mp3")',exactSocialStart);
