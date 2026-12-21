@@ -61,6 +61,7 @@ Trakteer payments are one-time supports. ARYANZZ does not auto-renew the package
 ## 5. Important safeguards
 
 - The amount must match exactly; mismatched payments do not activate membership.
+- The webhook's `price` field is the gross support amount; `net_amount` is the amount after platform/payment deductions. ARYANZZ matches `price` to the order amount, so fees do not change the membership amount check.
 - The unique order code must be included in the support message.
 - Webhook requests without the correct `X-Webhook-Token` are rejected.
 - Duplicate webhook transaction IDs are idempotently ignored.
