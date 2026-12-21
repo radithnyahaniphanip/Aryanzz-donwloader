@@ -54,9 +54,10 @@
       if(value!==null&&value!==undefined){rows.push([label,money(value)]);hasComponent=true;}
     });
     if(b.ppnAmount!==null&&b.ppnAmount!==undefined){
-      rows.push(["PPN",money(b.ppnAmount)]);
+      const taxLabel=Number(b.ppnRate)>0?"PPN ("+String(b.ppnRate)+"%)":"PPN";
+      rows.push([taxLabel,money(b.ppnAmount)]);
     }else if(Number(b.ppnRate)>0){
-      rows.push(["Tarif PPN",String(b.ppnRate)+"% · sesuai data Trakteer"]);
+      rows.push(["Tarif PPN",String(b.ppnRate)+"% · nominal tidak dirinci Trakteer"]);
     }
     if(!hasComponent&&Number(b.feeAmount)>0)rows.push(["Biaya pembayaran",money(b.feeAmount)]);
     rows.push(["Total pembayaran",money(b.totalAmount??b.baseAmount??0)]);
