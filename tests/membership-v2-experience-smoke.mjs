@@ -13,6 +13,7 @@ const profile = read("public/auth-profile-v1.css");
 
 assert.ok(html.includes('id="membershipClearFailed"'), "Remove failed history action must exist");
 assert.ok(html.includes('id="membershipTrakteerQuote"') && html.includes('id="membershipOvoPhone"'), "Trakteer checkout must show a live fee quote and an OVO phone field.");
+assert.ok(html.includes("MEMBERSHIP · QRIS &amp; E-WALLET"), "Membership tool card must advertise the configured QRIS and e-wallet payment options.");
 assert.ok(html.includes("Bayar Sekarang") && html.includes('id="membershipTrakteerOpen"'), "Trakteer checkout must provide a direct payment action.");
 assert.ok(ui.includes("/api/membership/payment-quote") && read("src/membership-store.js").includes("getTotalAmount"), "Trakteer fees must be quoted from the provider before checkout.");
 assert.ok(read("src/membership-store.js").includes("createPayment") && ui.includes('startPolling(order.id, "trakteer")'), "Selected wallet checkout and status polling must be automatic.");
