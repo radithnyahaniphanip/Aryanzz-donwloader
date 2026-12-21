@@ -746,17 +746,18 @@ export class MembershipStore {
     if (path === "/api/membership/trakteer/webhook") return this.trakteerWebhook(request);
 
     if (path === "/api/membership/catalog" && method === "GET") {
+      const trakteerSelected=this.trakteerSelected();
       const trakteerReady=this.trakteerReady();
       const plans=PLANS.map(p=>({
         ...p,
-        ...(trakteerReady?{weeklyPrice:p.monthlyPrice,yearlyPrice:p.monthlyPrice,weeklyDurationDays:30,durationDays:30,yearlyDurationDays:30}:{}),
+        ...(trakteerSelected?{weeklyPrice:p.monthlyPrice,yearlyPrice:p.monthlyPrice,weeklyDurationDays:30,durationDays:30,yearlyDurationDays:30}:{}),
         features:[...p.features]
       }));
       return json({
         ok: true,
         pricingStatus: "active",
-        provider: trakteerReady ? "Trakteer" : "AirPay QRIS",
-        paymentEnabled: trakteerReady || ((!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable()),
+        provider: trakteerSelected ? "Trakteer" : "AirPay QRIS",
+        paymentEnabled: trakteerSelected ? trakteerReady : ((!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable()),
         plans,
         free: {
           aiFreeQuestions:10,aiResetHours:5,
@@ -769,25 +770,29 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/payment-config" && method === "GET") {
-      if(this.trakteerReady()){
+      if(this.trakteerSelected()){
         const session=await this.session(request);
         const identityReady=!!session;
         const creatorUrl=this.trakteerCreatorUrl();
+        const webhookReady=this.trakteerWebhookToken().length>=16;
+        const ready=!!creatorUrl&&webhookReady;
         const webhookUrl=new URL("/api/membership/trakteer/webhook",url.origin).href;
         const missing=[];
         if(!creatorUrl)missing.push("TRAKTEER_CREATOR_URL · tautan halaman kreator");
-        if(!this.trakteerWebhookToken())missing.push("TRAKTEER_WEBHOOK_TOKEN · token webhook rahasia");
+        if(!webhookReady)missing.push("TRAKTEER_WEBHOOK_TOKEN · secret webhook");
         if(!identityReady)missing.push("ID perangkat ARYANZZ belum tersedia");
         return json({
-          ok:true,enabled:identityReady,checkoutEnabled:identityReady,
+          ok:true,enabled:identityReady&&ready,checkoutEnabled:identityReady&&ready,
           identityReady,identityMode:session?.deviceBound?"device":"account",
-          provider:"Trakteer",mode:"live",creatorUrl,webhookUrl,
-          webhookReady:true,statusVerification:"trakteer-webhook",
+          provider:"Trakteer",mode:ready?"live":"not-configured",creatorUrl,webhookUrl,
+          webhookReady,statusVerification:"trakteer-webhook",
           methods:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"],
           missing,
-          message:identityReady
-            ?"Trakteer siap. Pembayaran dicocokkan menggunakan kode pesanan dan diverifikasi melalui webhook."
-            :"ID perangkat ARYANZZ belum tersedia. Muat ulang halaman."
+          message:!identityReady
+            ?"ID perangkat ARYANZZ belum tersedia. Muat ulang halaman."
+            :ready
+              ?"Trakteer siap. Pembayaran dicocokkan menggunakan kode pesanan dan diverifikasi melalui webhook."
+              :"Trakteer belum siap. Pengelola harus melengkapi tautan kreator dan secret webhook di Cloudflare."
         });
       }
       const apiKeyReady = !!this.apiKey();
@@ -853,7 +858,7 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/payment-methods" && method === "GET") {
-      if(this.trakteerReady())return json({
+      if(this.trakteerSelected())return json({
         ok:true,provider:"Trakteer",
         methods:[
           {id:"dana",name:"DANA",description:"Pembayaran melalui halaman Trakteer."},
@@ -897,7 +902,7 @@ export class MembershipStore {
     if (path === "/api/membership/trakteer/orders" && method === "POST") return this.createTrakteerOrder(request);
 
     if (path === "/api/membership/orders" && method === "POST") {
-      return this.trakteerReady() ? this.createTrakteerOrder(request) : this.createOrder(request);
+      return this.trakteerSelected() ? this.createTrakteerOrder(request) : this.createOrder(request);
     }
 
     if (path === "/api/membership/orders/clear-failed" && method === "POST") {
@@ -977,6 +982,11 @@ export class MembershipStore {
 
   trakteerWebhookToken() {
     return String(this.env.TRAKTEER_WEBHOOK_TOKEN||"").trim();
+  }
+
+  trakteerSelected() {
+    return String(this.env.MEMBERSHIP_PAYMENT_PROVIDER||"").trim().toLowerCase()==="trakteer" ||
+      !!String(this.env.TRAKTEER_CREATOR_URL||"").trim() || !!String(this.env.TRAKTEER_WEBHOOK_TOKEN||"").trim();
   }
 
   trakteerReady() {
