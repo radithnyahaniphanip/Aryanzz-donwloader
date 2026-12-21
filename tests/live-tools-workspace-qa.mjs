@@ -283,9 +283,12 @@ try{
     await page.locator("#aryLibrarySearch").fill("Sample Video");
     assert.equal(await page.locator("#historyList .ary-library-item").count(),1,viewport.name+" Pustaka search must filter history.");
     await page.locator("#aryLibrarySearch").fill("");
+    await page.waitForFunction(()=>document.querySelectorAll("#historyList .ary-library-item").length===2,null,{timeout:5000});
     await page.locator("#aryLibraryMediaFilter").selectOption("image");
+    await page.waitForFunction(()=>document.querySelectorAll("#historyList .ary-library-item").length===1,null,{timeout:5000});
     const libraryFilterDiagnostics=await page.evaluate(()=>({
      selected:document.getElementById("aryLibraryMediaFilter")?.value,
+     query:document.getElementById("aryLibrarySearch")?.value,
      history:window.ARYANZZLibrary?.readHistory?.().map(item=>({url:item.url,type:item.type,mediaType:item.mediaType,ext:item.ext,name:item.name,title:item.title})),
      rows:[...document.querySelectorAll("#historyList .ary-library-item")].map(row=>({mediaType:row.dataset.mediaType,text:row.textContent}))
     }));
