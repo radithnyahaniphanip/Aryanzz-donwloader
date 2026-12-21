@@ -8,7 +8,13 @@ assert.match(worker,/async function fetchSocialHeaders[\s\S]*parent\?\.addEventL
 assert.match(worker,/const raceProfiles=async\(requestedRange\)=>[\s\S]*await Promise\.any\(tasks\)/,
  "CDN referer profiles must race instead of waiting through sequential provider failures");
 assert.match(worker,/fastProbe\?5500:11000/,"Provider response timeout must be bounded and parallel");
-assert.match(worker,/body\?\.fast===true\?24000:60000/,"Self-hosted provider must not block the free fallback for 90-120 seconds");
+const freeMediaStart=worker.indexOf("async function freePublicMediaInfo(");
+const freeMediaEnd=worker.indexOf("\\nasync function ",freeMediaStart+10);
+assert.ok(freeMediaStart>=0&&freeMediaEnd>freeMediaStart,"Locate the free public-provider cascade");
+const freeMedia=worker.slice(freeMediaStart,freeMediaEnd);
+assert.match(freeMedia,/signal:AbortSignal\\.timeout\\(fast\\?5500:/,"Public provider requests must use a bounded fast/full timeout");
+assert.match(freeMedia,/timeoutMs:fast\\?4800:9000/,"TikWM fallback must honor bounded fast/full timeout values");
+assert.doesNotMatch(freeMedia,/platformBackendRequest|PLATFORM_API_ORIGIN|PLATFORM_API_TOKEN/,"Social media inspection must not call an external extraction backend");
 const exactSocialStart=downloader.indexOf('if(mode==="video"&&check.extension==="mp4"&&!selected.videoOnly)');
 const exactSocialEnd=downloader.indexOf('if(mode==="audio"&&requestedAudioFormat!=="mp3")',exactSocialStart);
 assert.ok(exactSocialStart>=0&&exactSocialEnd>exactSocialStart);
@@ -37,7 +43,8 @@ assert.match(providerMp3,/convertYoutubeAudioStreamToMp3\(input,result\.check\.e
   "Forward the selected output bitrate to the encoder");
 assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\)\s*return nativeHandoff\("Audio asli tervalidasi\. Chrome mengunduh langsung/,
   "Keep selected original non-MP3 provider audio as native Chrome transfers");
-assert.match(downloader,/providerAudioChoices\.length\?providerAudioChoices:embeddedVideoAudioSourceAvailable\?\[\["mp3","MP3 · Ekstrak dari video"\]\]:\[\]/,
+assert.ok(downloader.includes('providerAudioChoices.length?providerAudioChoices:(embeddedVideoAudioSourceAvailable||youtubeMuxedAudioSourceAvailable)?[["mp3","MP3 · Ekstrak dari video"]]:[]'),
+  "A verified muxed YouTube or social video with audio must expose an MP3 choice even without a separate audio-only format");
   "A muxed video with audio must expose an MP3 choice even without a separate audio-only format");
 assert.match(downloader,/const embeddedVideoAudioSourceAvailable=!isYouTube/,
   "The audio format selector must enable MP3 when a verified muxed video has an audio track");
