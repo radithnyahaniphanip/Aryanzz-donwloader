@@ -45,7 +45,6 @@ assert.match(providerDownload,/if\(mode==="audio"&&requestedAudioFormat!=="mp3"\
   "Keep selected original non-MP3 provider audio as native Chrome transfers");
 assert.ok(downloader.includes('providerAudioChoices.length?providerAudioChoices:(embeddedVideoAudioSourceAvailable||youtubeMuxedAudioSourceAvailable)?[["mp3","MP3 · Ekstrak dari video"]]:[]'),
   "A verified muxed YouTube or social video with audio must expose an MP3 choice even without a separate audio-only format");
-  "A muxed video with audio must expose an MP3 choice even without a separate audio-only format");
 assert.match(downloader,/const embeddedVideoAudioSourceAvailable=!isYouTube/,
   "The audio format selector must enable MP3 when a verified muxed video has an audio track");
 assert.match(providerDownload,/const embeddedAudioVideo=mode==="audio"&&requestedAudioFormat==="mp3"/,
