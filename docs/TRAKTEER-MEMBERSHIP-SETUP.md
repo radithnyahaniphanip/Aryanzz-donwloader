@@ -14,7 +14,7 @@ The storefront offers only methods that the Trakteer endpoint reports as availab
 4. Configure the creator's payment-fee preference to match the Worker variable `TRAKTEER_PAYMENT_FEE_BY_SUPPORTER`.
    - `true`: quote assumes the supporter pays the payment-gateway fee.
    - `false`: quote assumes the creator pays the payment-gateway fee.
-5. If the creator has a separate platform-fee setting, verify the quote returned by Trakteer includes the fees actually charged at checkout.
+5. The selected setting controls **PG / transfer fees** only. Trakteer has a separate **Platform Fee by Supporter** setting in the creator dashboard. Keep that setting as configured on the account; the quote displays the supporter-paid platform fee only when Trakteer reports it. Do not treat the two fee settings as interchangeable.
 
 The integration resolves the creator ID from the first path segment of the URL, e.g. `https://trakteer.id/<creator-slug>`. An optional `TRAKTEER_CREATOR_ID` Worker variable can override automatic lookup. The `/tip` URL is accepted for compatibility but is not the checkout page used by the new direct flow.
 
@@ -74,7 +74,8 @@ Payments are one-time. ARYANZZ does not auto-renew membership.
 
 ## 5. Fees, tax, and receipt limitations
 
-- ARYANZZ uses the Trakteer quote response for the total. It stores the base package amount, fee components returned by the provider, PPN rate/amount if exposed, and total quote.
+- ARYANZZ uses the Trakteer quote response for the total. It stores the base package amount, PG/transfer fee, platform-fee components returned by the provider, PPN rate/amount if exposed, and total quote.
+- The owner-selected option A means the buyer pays the **payment-gateway / transfer fee**. Trakteer’s Platform Fee by Supporter is a separate creator-dashboard setting and is not changed by this Worker variable. Trakteer documents these as two separate settings.
 - Do not hardcode a PPN percentage. If Trakteer reports a rate but not a separate tax amount, the storefront shows the rate and explicitly says the amount was not separately exposed.
 - The amount verified by the webhook is the gross support `price` that corresponds to the package amount. Provider fees are recorded separately in the quote; they must not be added to the webhook's package-price comparison unless Trakteer changes its payload contract.
 - The fee-payer setting in Trakteer must match `TRAKTEER_PAYMENT_FEE_BY_SUPPORTER`. A mismatch can make the previewed total differ from the final checkout total. Confirm with a small real payment before opening sales.
