@@ -16,17 +16,38 @@ assert.ok(!(auth.missingLogin||[]).some(x=>String(x).includes("AUTH_DB")),"Produ
 assert.ok(!(auth.missingLogin||[]).some(x=>String(x).includes("AUTH_SESSION_SECRET")),"Production login must retain its private session secret");
 
 const payment=await read("/api/membership/payment-config");
-assert.equal(payment.provider,"AirPay QRIS","Membership checkout must use AirPay QRIS");
-assert.equal(payment.webhookAvailable,true,"Signed AirPay webhook route must be available");
-assert.equal(payment.statusVerification,"webhook-and-server-side-polling","Paid status must be verified by webhook and server-side status polling");
-assert.equal(typeof payment.apiKeyReady,"boolean","AirPay API key readiness must be reported without exposing the secret");
-assert.equal(typeof payment.authReady,"boolean","ARYANZZ identity database readiness must be reported");
-assert.equal(typeof payment.identityReady,"boolean","The current browser identity must be reported");
-assert.equal(typeof payment.checkoutEnabled,"boolean","Checkout readiness must be explicit");
+const strictTrakteer=process.env.ARYANZZ_REQUIRE_TRAKTEER_READY==="true";
+const expectedProvider=process.env.ARYANZZ_EXPECTED_PAYMENT_PROVIDER||
+  (strictTrakteer ? "Trakteer" : payment.provider);
+assert.ok(["Trakteer","AirPay QRIS"].includes(expectedProvider),"Only configured membership providers are allowed");
+assert.equal(payment.provider,expectedProvider,"Membership must use the configured payment provider");
+if(strictTrakteer)assert.equal(payment.provider,"Trakteer","Payment activation requires Trakteer");
 assert.equal(payment.identityReady,false,"Unauthenticated deployment smoke requests must not claim a device membership session");
-assert.equal(payment.checkoutEnabled,false,"An unauthenticated deployment smoke request must not receive checkout access");
-assert.ok(["sandbox","live","not-configured"].includes(payment.mode),"AirPay mode must be explicit");
-assert.equal(payment.webhookUrl,base+"/api/membership/webhook","AirPay webhook URL must follow the deployed ARYANZZ hostname");
-if(!payment.apiKeyReady)assert.ok(payment.missing.some(item=>String(item).includes("AIRPAY_API_KEY")),"A missing AirPay key must be clearly reported as a deployment prerequisite");
+assert.equal(payment.checkoutEnabled,false,"Unauthenticated deployment smoke requests must never receive checkout access");
+if(expectedProvider==="Trakteer"){
+  assert.equal(payment.statusVerification,"trakteer-webhook","Only a verified Trakteer webhook may mark an order paid");
+  assert.equal(payment.webhookUrl,base+"/api/membership/trakteer/webhook");
+  assert.equal(typeof payment.webhookReady,"boolean","Report webhook token readiness without exposing its value");
+  assert.equal(payment.methodsDynamic,true,"Show only payment methods reported available by Trakteer");
+  assert.ok(["live","not-configured"].includes(payment.mode),"Trakteer mode must be explicit");
+  if(payment.mode==="live"){
+    assert.equal(payment.webhookReady,true,"Live checkout requires the Trakteer webhook token");
+    assert.ok(String(payment.creatorUrl||"").startsWith("https://trakteer.id/"),"Live checkout requires an HTTPS Trakteer creator URL");
+  }else{
+    assert.ok((payment.missing||[]).some(item=>/TRAKTEER_CREATOR_URL|TRAKTEER_WEBHOOK_TOKEN/.test(String(item))),"Disabled checkout must report its configuration prerequisite");
+  }
+  if(process.env.ARYANZZ_REQUIRE_TRAKTEER_READY==="true"){
+    assert.equal(payment.mode,"live","A payment activation release must keep checkout disabled until configuration is complete");
+  }
+}else{
+  assert.equal(payment.provider,"AirPay QRIS");
+  assert.equal(payment.webhookAvailable,true,"Signed AirPay webhook route must be available");
+  assert.equal(payment.statusVerification,"webhook-and-server-side-polling");
+  assert.equal(typeof payment.apiKeyReady,"boolean");
+  assert.equal(typeof payment.authReady,"boolean");
+  assert.ok(["sandbox","live","not-configured"].includes(payment.mode));
+  assert.equal(payment.webhookUrl,base+"/api/membership/webhook");
+  if(!payment.apiKeyReady)assert.ok(payment.missing.some(item=>String(item).includes("AIRPAY_API_KEY")));
+}
 
-console.log("ARYANZZ production runtime bindings verified: AUTH_DB, Turnstile-protected login, AirPay QRIS, signed webhook, and device-bound membership.");
+console.log("ARYANZZ production runtime verified: AUTH_DB, protected login, "+expectedProvider+" and checkout fails closed without authentication.");

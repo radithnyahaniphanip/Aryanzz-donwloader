@@ -4,10 +4,16 @@ function normalizeWorkspaceLayout(){
   const toolsArea=$('toolsArea'),profilePanel=$('profile'),libraryPanel=$('history');
   const colorPanel=$('colorStudio'),mediaStudio=$('mediaStudio');
   const waQuotePanel=$('waQuoteTools');
-  if(toolsArea&&colorPanel&&colorPanel.parentElement!==toolsArea)toolsArea.insertBefore(colorPanel,profilePanel||null);
-  if(toolsArea&&mediaStudio&&mediaStudio.parentElement!==toolsArea)toolsArea.insertBefore(mediaStudio,libraryPanel||null);
+  if(toolsArea){
+    /* Keep every top-level workspace panel inside the one navigation and identity root. */
+    document.body.querySelectorAll(":scope > .panel").forEach(panel=>{
+      if(panel.parentElement===document.body)toolsArea.appendChild(panel);
+    });
+  }
+  if(toolsArea&&colorPanel&&profilePanel)toolsArea.insertBefore(colorPanel,profilePanel);
+  if(toolsArea&&mediaStudio&&libraryPanel)toolsArea.insertBefore(mediaStudio,libraryPanel);
   /* WA Quote used to sit outside #toolsArea, so navigation rejected it and fell back to the tool catalog. */
-  if(toolsArea&&waQuotePanel&&waQuotePanel.parentElement!==toolsArea)toolsArea.insertBefore(waQuotePanel,profilePanel||null);
+  if(toolsArea&&waQuotePanel&&profilePanel)toolsArea.insertBefore(waQuotePanel,profilePanel);
   if(profilePanel){
     const oldBackup=profilePanel.querySelector('.v25-backup-card');
     if(oldBackup&&libraryPanel){

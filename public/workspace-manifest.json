@@ -29,17 +29,20 @@
     "tools": {
       "root": "#toolsArea",
       "css": [
-        "/workspace-tools.css"
+        "/workspace-tools.css",
+        "/workspace-identities.css"
       ],
       "js": [
-        "/workspace-tools.js"
+        "/workspace-tools.js",
+        "/workspace-identities.js"
       ],
       "features": [
         "tool search",
         "tool category filters and live category counts",
-        "38-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
+        "45-tool discovery catalog, including the 100 Tools Lab and searchable step-by-step tutorials for all 100 local tools",
         "consistent back navigation for every tool screen",
-        "unified responsive visual system for all internal tool panels"
+        "shared responsive navigation shell with 45 individual tool identities and page-specific visual systems",
+        "per-tool theme registry, unique workspace palettes, ambient motion, and reduced-motion support"
       ]
     },
     "library": {
@@ -85,6 +88,13 @@
       ],
       "js": [
         "/workspace-navigation.js"
+      ],
+      "features": [
+        "shared responsive navigation shell with 45 individual tool identities and page-specific visual systems",
+        "dedicated /tools/:slug routes with title, description, canonical URL, and browser theme metadata",
+        "stable browser navigation API shared by catalogue clicks, direct-route restoration, and QA",
+        "searchable tool catalogue, direct links, refresh, browser back/forward, and consistent back navigation",
+        "per-tool theme registry, unique workspace palettes, ambient motion, and reduced-motion support"
       ]
     },
     "auth": {
@@ -193,7 +203,8 @@
       ],
       "js": [
         "/image-studio.js"
-      ]
+      ],
+      "purpose": "ARYANZZ Photo Studio: local image editing with crop and positioning, rotation, aspect ratios, custom resolution, brightness/contrast/saturation, blur, cinematic filters, text overlays, emoji stickers, frames, and JPEG/PNG/WebP export; separate public image downloader/search mode remains isolated."
     },
     {
       "root": "#editor",
@@ -289,6 +300,19 @@
         "/toolbox-100.js"
       ],
       "purpose": "100 local browser tools across ten categories, each with a searchable step-by-step tutorial, sample input, optional parameter and one-click example runner. No remote processing required."
+    },
+    {
+      "root": "#motionStudio",
+      "css": [
+        "/motion-studio.css"
+      ],
+      "js": [
+        "/motion-studio.js"
+      ],
+      "html": [
+        "/motion-studio.html"
+      ],
+      "purpose": "ARYANZZ Creator Studio: unified browser-local video, photo, audio and sticker workspaces. The video workspace provides eight-track editing (three video layers, titles, captions, effects, two audio tracks), SRT caption import, split/trim/reposition, speed ramps, transition-in and transition-out presets, arbitrary transform keyframes, blend modes, cover/contain/stretch fit, adjustable horizontal and vertical crop framing, rounded/circle/ellipse masks, color grading, visual effects, audio fades and mixing, IndexedDB project save/load, and browser-aware 720p/1080p/1440p/4K MP4/WebM export."
     }
   ],
   "release": {

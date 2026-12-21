@@ -8,7 +8,7 @@ const origin="https://aryanzz.test";
 const code='<!doctype html><html><body><p data-result>Localized preview</p><script>document.body.dataset.ran="1";try{void parent.document.title;}catch{document.body.dataset.isolated="1";}</script></body></html>';
 const html=assets("index.html").toString()
  .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi,"")
- .replace("</head>",["workspace-navigation.js","apk-source-parser.js","ai-preview-runtime.js","code-to-apk.js","auth-gate.js","ai-studio.js","music-finder-players.js","v25.js","membership-ui.js"].map(file=>'<script defer src="/'+file+'"></script>').join("")+"</head>");
+ .replace("</head>",["workspace-layout.js","workspace-navigation.js","apk-source-parser.js","ai-preview-runtime.js","code-to-apk.js","auth-gate.js","ai-studio.js","music-finder-players.js","v25.js","membership-ui.js"].map(file=>'<script defer src="/'+file+'"></script>').join("")+"</head>");
 const env={ASSETS:{async fetch(request){
  const path=new URL(request.url).pathname;
  if(path==="/")return new Response(html,{headers:{"content-type":"text/html; charset=utf-8"}});

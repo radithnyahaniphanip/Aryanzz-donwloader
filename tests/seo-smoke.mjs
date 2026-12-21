@@ -116,7 +116,13 @@ for (const page of landingPages) {
   assert.ok((page.html.match(/<details>/g) ?? []).length >= 4, page.path + " should include useful visible FAQs");
 }
 
-const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar"];
+const toolCards=[...home.matchAll(/<button\b(?=[^>]*class="tool\b)[^>]*>([\s\S]*?)<\/button>/g)].map(match=>{
+  const button=match[0],attrs=button.slice(0,button.indexOf(">")+1);
+  if(!/(?:data-panel|data-guide-open)=["']/.test(attrs))return null;
+  const title=(button.slice(button.indexOf(">")+1).match(/<b>([\s\S]*?)<\/b>/i)?.[1]||"").replace(/&amp;/g,"&").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+  return title.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
+}).filter(Boolean);
+const expectedUrls = [ORIGIN + "/", ORIGIN + "/panduan", ORIGIN + "/download-video", ORIGIN + "/download-mp3", ORIGIN + "/download-gambar", ORIGIN + "/tools", ...toolCards.map(slug=>ORIGIN+"/tools/"+slug)];
 const sitemapUrls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => match[1]);
 assert.deepEqual(sitemapUrls, expectedUrls, "Static sitemap must list every public SEO page.");
 for (const url of expectedUrls) assert.ok(sitemapTxt.includes(url), "Text sitemap must include " + url);
@@ -153,9 +159,12 @@ const sitemapStart = worker.indexOf('if(url.pathname==="/sitemap.xml"');
 const sitemapEnd = worker.indexOf('if(url.pathname==="/sitemap.txt"', sitemapStart);
 const sitemapRoute = worker.slice(sitemapStart, sitemapEnd);
 assert.ok(sitemapStart >= 0 && sitemapEnd > sitemapStart, "Worker must expose a dedicated XML sitemap route");
-for (const path of ["/", "/panduan", "/download-video", "/download-mp3", "/download-gambar"]) {
-  assert.ok(sitemapRoute.includes('"' + path + '"'), "Worker-generated sitemap must include " + path);
-}
+assert.ok(sitemapRoute.includes("await getPublicSitemapPaths(env,request,musicPublic)"),"Worker XML sitemap must use the shared live tool route registry");
+const sitemapTextStart=worker.indexOf("async function getPublicSitemapPaths");
+const sitemapTextEnd=worker.indexOf("const workerHandler",sitemapTextStart);
+const sitemapHelper=worker.slice(sitemapTextStart,sitemapTextEnd);
+assert.ok(sitemapTextStart>=0&&sitemapTextEnd>sitemapTextStart,"Worker must derive tool sitemap paths from the actual tool catalogue");
+assert.ok(sitemapHelper.includes('"/tools"')&&sitemapHelper.includes('data-guide-open')&&sitemapHelper.includes('data-panel'),"Worker sitemap must include the tools hub and every routed tool card");
 assert.ok(sitemapRoute.includes("?>\\n<urlset"), "Worker sitemap must use real newline escapes");
 assert.ok(!sitemapRoute.includes("?>\\\\n<urlset"), "Worker sitemap must not emit literal backslash-n text");
 const robotsStart = worker.indexOf('if(url.pathname==="/robots.txt"');
@@ -163,7 +172,7 @@ const robotsEnd = worker.indexOf('if(request.method==="OPTIONS"', robotsStart);
 const robotsRoute = worker.slice(robotsStart, robotsEnd);
 assert.ok(robotsRoute.includes("User-agent: *\\nAllow: /"), "Worker robots response must use newline escapes");
 assert.ok(robotsRoute.includes('(musicPublic?"":"Disallow: /youtube-app'), "Worker robots must allow the Music page only when public release mode is enabled.");
-assert.ok(sitemapRoute.includes('...(musicPublic?["/youtube-app.html"]:[])'), "Worker sitemap must list Music only when public release mode is enabled.");
+assert.ok(sitemapHelper.includes('...(musicPublic?["/youtube-app.html"]:[])'), "Worker sitemap must list Music only when public release mode is enabled.");
 assert.ok(robotsRoute.includes('(musicPublic?"":"Disallow: /youtube-app'), "Worker must block Music indexing while the release flag is false.");
 assert.ok(!robotsRoute.includes("User-agent: *\\\\n"), "Worker robots response must not emit literal backslash-n text");
 

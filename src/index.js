@@ -6317,7 +6317,7 @@ function maintenanceModeActive(env){
 }
 const MAINTENANCE_WHATSAPP_PATH="/api/maintenance/contact/whatsapp";
 const MAINTENANCE_SERVICE_PATHS=new Set(["/api/health",MAINTENANCE_WHATSAPP_PATH]);
-const MAINTENANCE_WEBHOOK_PATHS=new Set(["/api/membership/webhook","/api/membership/kaskuy/webhook"]);
+const MAINTENANCE_WEBHOOK_PATHS=new Set(["/api/membership/webhook","/api/membership/kaskuy/webhook","/api/membership/trakteer/webhook"]);
 function maintenanceResponse(request,url,env){
   if(!maintenanceModeActive(env))return null;
   if((request.method==="GET"||request.method==="HEAD")&&MAINTENANCE_SERVICE_PATHS.has(url.pathname))return null;
@@ -6335,6 +6335,30 @@ function maintenanceResponse(request,url,env){
   headers["content-type"]="text/html; charset=utf-8";
   const whatsapp=maintenanceWhatsAppNumber(env)?'<a class="wa" href="'+MAINTENANCE_WHATSAPP_PATH+'" target="_blank" rel="noopener noreferrer">Hubungi via WhatsApp</a>':"";
   return new Response(request.method==="HEAD"?null:'<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#080911"><title>Sedang dalam perbaikan · Aryanzz</title><style>*{box-sizing:border-box}html{color-scheme:dark}body{margin:0;background:#080911;color:#f8f8ff;font:16px/1.5 system-ui,sans-serif;min-height:100vh;isolation:isolate}.backdrop{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#0e1121}.backdrop::before{content:"";position:absolute;inset:-16px;background:radial-gradient(ellipse at 18% 18%,#7356df,transparent 44%),radial-gradient(ellipse at 88% 72%,#176671,transparent 37%);filter:blur(24px);opacity:.5}.shapes{position:absolute;inset:8% 7%;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:1fr 2fr 1fr;gap:24px;filter:blur(10px);opacity:.35}.shapes i{background:#4b568b;border:1px solid #a5b2ed;border-radius:30px}.shapes i:first-child,.shapes i:nth-child(2){grid-column:span 3}.shapes i:nth-child(2){background:linear-gradient(110deg,#6557b3,#20848e)}.backdrop::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.60)}main{display:grid;place-items:center;min-height:100vh;min-height:100svh;padding:24px 16px}.card{width:min(100%,475px);text-align:center;padding:clamp(24px,6vw,38px);border:1px solid #465076;border-radius:25px;background:#13182a;box-shadow:0 24px 85px #000b}.icon{display:grid;place-items:center;margin:0 auto 18px;width:54px;height:54px;border-radius:17px;background:#292348;color:#d1c2ff}.kicker{color:#b9a5ff;font-size:.76rem;font-weight:750;letter-spacing:.16em;text-transform:uppercase}h1{font-size:clamp(1.55rem,6vw,2.05rem);line-height:1.18;margin:8px 0 12px}p{margin:0 auto;color:#d1d6ea;max-width:36ch}.links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:24px}.links a{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:8px 14px;border-radius:11px;font-size:.93rem;font-weight:700;text-decoration:none;color:#f5f4ff;background:#242d46;border:1px solid #434d6a}.links .wa{background:#32305a;border-color:#655aa0}.links a:hover{filter:brightness(1.17)}.links a:focus-visible{outline:2px solid #c9bdff;outline-offset:3px}@media(max-width:360px){.links a{width:100%}}</style></head><body><div class="backdrop" aria-hidden="true"><div class="shapes"><i></i><i></i><i></i><i></i><i></i></div></div><main><section class="card" aria-labelledby="maintenance-title"><div class="icon" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14.4 6.2 3.4 3.4 3.4-3.4a6 6 0 0 1-7.7 8L6 21.7a2.5 2.5 0 0 1-3.5-3.5l7.5-7.5a6 6 0 0 1 8-7.8z"/></svg></div><div class="kicker">Aryanzz Downloader</div><h1 id="maintenance-title">Sedang dalam perbaikan</h1><p>Semua fitur sementara tidak tersedia. Terima kasih sudah menunggu.</p><div class="links">'+whatsapp+'<a href="https://www.youtube.com/@aryanz2855" target="_blank" rel="noopener noreferrer">YouTube</a></div></section></main></body></html>',{status:503,headers});
+}
+
+async function getPublicSitemapPaths(env,request,musicPublic){
+  const paths=["/","/panduan","/download-video","/download-mp3","/download-gambar","/tools",...(musicPublic?["/youtube-app.html"]:[])];
+  try{
+    const asset=await env.ASSETS.fetch(new Request(new URL("/",request.url)));
+    if(!asset.ok)return paths;
+    const html=await asset.text(),seen=new Set();
+    const cards=html.matchAll(/<button\b(?=[^>]*class="tool\b)[^>]*>[\s\S]*?<\/button>/gi);
+    const slugify=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,64);
+    for(const match of cards){
+      const end=match[0].indexOf(">"),attrs=match[0].slice(0,end+1);
+      if(!/(?:data-panel|data-guide-open)=["']/.test(attrs))continue;
+      const title=(match[0].slice(end+1).match(/<b>([\s\S]*?)<\/b>/i)?.[1]||"").replace(/&amp;/g,"&").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+      const panel=attrs.match(/data-panel=["']([^"']+)["']/i)?.[1]||attrs.match(/data-guide-open=["']([^"']+)["']/i)?.[1]||"tool";
+      const subtool=attrs.match(/data-v1lt-open=["']([^"']+)["']/i)?.[1]||"";
+      let slug=slugify(title)||slugify(panel);
+      if(seen.has(slug))slug+="-"+(slugify(subtool||panel)||"tool");
+      if(seen.has(slug))slug+="-"+(seen.size+1);
+      if(!slug||seen.has(slug))continue;
+      seen.add(slug);paths.push("/tools/"+slug);
+    }
+  }catch{}
+  return paths;
 }
 
 const workerHandler = {async fetch(request,env){
@@ -6410,12 +6434,12 @@ const workerHandler = {async fetch(request,env){
   // Serve crawler files explicitly so Google receives deterministic XML/plain-text MIME types.
   if(url.pathname==="/sitemap.xml"&&request.method==="GET"){
     const lastmod=new Date().toISOString().slice(0,10);
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar",...(musicPublic?["/youtube-app.html"]:[])];
+    const sitemapPaths=await getPublicSitemapPaths(env,request,musicPublic);
     const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+sitemapPaths.map(path=>'  <url>\n    <loc>'+publicOrigin+path+'</loc>\n    <lastmod>'+lastmod+'</lastmod>\n  </url>').join('\n')+'\n</urlset>\n';
     return new Response(xml,{status:200,headers:{"content-type":"application/xml; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
   if(url.pathname==="/sitemap.txt"&&request.method==="GET"){
-    const sitemapPaths=["/","/panduan","/download-video","/download-mp3","/download-gambar",...(musicPublic?["/youtube-app.html"]:[])];
+    const sitemapPaths=await getPublicSitemapPaths(env,request,musicPublic);
     const sitemap=sitemapPaths.map(path=>publicOrigin+path).join("\n")+"\n";
     return new Response(sitemap,{status:200,headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=3600","x-content-type-options":"nosniff"}});
   }
@@ -6874,9 +6898,18 @@ const workerHandler = {async fetch(request,env){
   if(url.pathname==="/api/download"&&request.method==="POST"){const proxied=await proxyPlatform(request,env,"/api/download");if(proxied)return proxied;return download(request);}
   if(url.pathname.startsWith("/api/"))return json({error:"Endpoint tidak ditemukan."},404);
 
-  const assetResponse=await env.ASSETS.fetch(request);
+  const isDedicatedToolRoute=/^\/tools(?:\/[a-z0-9-]+)?\/?$/i.test(url.pathname);
+  const creatorPath="/tools/aryanzz-creator-studio";
+  const isCreatorEntry=/^\/tools\/(?:aryanzz-creator-studio|aryanzz-motion-studio)\/?$/i.test(url.pathname)&&(request.method==="GET"||request.method==="HEAD");
+  if(isCreatorEntry&&url.pathname!==creatorPath){
+    const canonical=new URL(creatorPath,url);
+    if(url.searchParams.get("embed")==="1")canonical.searchParams.set("embed","1");
+    return new Response(null,{status:308,headers:{location:canonical.href,"cache-control":"no-store"}});
+  }
+  const assetRequest=isDedicatedToolRoute?new Request(new URL(isCreatorEntry?"/creator-studio":"/",url),request):request;
+  const assetResponse=await env.ASSETS.fetch(assetRequest);
   const canonicalHtmlPaths=new Set(["/","/index.html","/panduan","/download-video","/download-mp3","/download-gambar"]);
-  if(request.method==="GET"&&canonicalHtmlPaths.has(url.pathname)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
+  if((request.method==="GET"||request.method==="HEAD")&&(canonicalHtmlPaths.has(url.pathname)||isDedicatedToolRoute)&&assetResponse.ok&&(assetResponse.headers.get("content-type")||"").toLowerCase().includes("text/html")){
     const html=(await assetResponse.text()).replaceAll(DEFAULT_PUBLIC_ORIGIN,publicOrigin);
     const headers=new Headers(assetResponse.headers);
     headers.set("cache-control","no-store, no-cache, must-revalidate, max-age=0");
@@ -6923,15 +6956,16 @@ function securityRateLimit(request,url){
 }
 // Keep this official iframe allowlist aligned with public/_headers (static and Pages).
 const OFFICIAL_FRAME_SOURCES=["'self'","https://challenges.cloudflare.com","https://open.spotify.com","https://platform.twitter.com","https://player.vimeo.com","https://w.soundcloud.com","https://www.dailymotion.com","https://www.instagram.com","https://www.openstreetmap.org","https://www.tiktok.com","https://www.youtube-nocookie.com"].join(" ");
-function securityHeaders(response,requestId){
+function securityHeaders(response,requestId,pathname=""){
   const headers=new Headers(response.headers);
+  const embeddableToolPage=/^\/tools\/[a-z0-9-]+\/?$/i.test(String(pathname||""));
   headers.set("x-content-type-options","nosniff");
-  headers.set("x-frame-options","DENY");
+  headers.set("x-frame-options",embeddableToolPage?"SAMEORIGIN":"DENY");
   headers.set("referrer-policy","strict-origin-when-cross-origin");
   headers.set("permissions-policy","camera=(self), microphone=(self), geolocation=()");
   headers.set("strict-transport-security","max-age=15552000; includeSubDomains");
   headers.set("cross-origin-opener-policy","same-origin");
-  headers.set("content-security-policy","default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src "+OFFICIAL_FRAME_SOURCES+"; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors 'none'; upgrade-insecure-requests");
+  headers.set("content-security-policy","default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https: blob:; style-src 'self' 'unsafe-inline' https:; img-src 'self' https: data: blob:; media-src 'self' https: blob:; connect-src 'self' https: wss: blob:; worker-src 'self' blob:; frame-src "+OFFICIAL_FRAME_SOURCES+"; object-src 'none'; base-uri 'self'; form-action 'self' https:; frame-ancestors "+(embeddableToolPage?"'self'":"'none'")+"; upgrade-insecure-requests");
   headers.set("x-robots-tag",headers.get("x-robots-tag")||"index, follow");
   headers.set("x-request-id",requestId);
   headers.delete("server");
@@ -6993,7 +7027,7 @@ async function securityFetch(request,env){
   }
   try{
     const response=await workerHandler.fetch(request,env);
-    return securityHeaders(response,requestId);
+    return securityHeaders(response,requestId,url.pathname);
   }catch(error){
     const secret=String(env?.SCRAPR_BRIDGE_TOKEN||"");
     const rawDetail=String(error?.message||"");

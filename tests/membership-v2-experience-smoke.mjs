@@ -12,6 +12,14 @@ const guides = read("public/workspace-guides.css");
 const profile = read("public/auth-profile-v1.css");
 
 assert.ok(html.includes('id="membershipClearFailed"'), "Remove failed history action must exist");
+assert.ok(html.includes('id="membershipTrakteerQuote"') && html.includes('id="membershipOvoPhone"'), "Trakteer checkout must show a live fee quote and an OVO phone field.");
+assert.ok(html.includes("MEMBERSHIP · QRIS &amp; E-WALLET"), "Membership tool card must advertise the configured QRIS and e-wallet payment options.");
+assert.ok(html.includes("Bayar Sekarang") && html.includes('id="membershipTrakteerOpen"'), "Trakteer checkout must provide a direct payment action.");
+assert.ok(ui.includes("/api/membership/payment-quote") && read("src/membership-store.js").includes("getTotalAmount"), "Trakteer fees must be quoted from the provider before checkout.");
+assert.ok(ui.includes('"PPN ("+String(b.ppnRate)+"%)"') && ui.includes("nominal tidak dirinci Trakteer"), "Membership checkout must show the reported PPN rate and avoid inventing a tax amount.");
+assert.ok(read("src/membership-store.js").includes("createPayment") && ui.includes('startPolling(order.id, "trakteer")'), "Selected wallet checkout and status polling must be automatic.");
+assert.ok(!html.includes("Pada halaman /gift"), "Stream Gift must not be offered for membership rewards.");
+assert.ok(!html.includes("Tempel kode pesanan"), "Users should not have to manually copy a support reference into Trakteer.");
 assert.ok(!html.includes("Buka halaman pembayaran resmi AirPay"), "Unneeded provider redirect text must be removed");
 assert.ok(!html.includes("Di HP yang sama, buka halaman pembayaran AirPay"), "Checkout must remain compact");
 assert.ok(ui.includes('"CANCELLED"') && ui.includes("checkoutExpired"), "Expired local checkout should be labelled CANCELLED");
@@ -157,4 +165,5 @@ assert.ok(memberUi.includes("Mulai akses transaksi ini"),"Receipts disclose each
 assert.ok(!html.includes("Memuat katalog membership…"),"Unwanted catalog placeholder removed");
 
 assert.ok(!html.includes('data-panel="imageTools" data-membership-min="max"') && !html.includes('id="imageTools" data-membership-min="max"'), "Local Photo Studio should not require paid AI membership.");
+assert.ok(!html.includes('data-panel="motionStudio" data-membership-min="'), "Local Motion Studio editing should not require paid AI membership.");
 console.log("ARYANZZ V2 Membership history, exact weekly duration, expiry locks and receipt UI tests passed.");

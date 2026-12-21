@@ -105,6 +105,7 @@ jobs:
           node --check tests/live-runtime-config-smoke.mjs
           node --check tests/live-release-smoke.mjs
           node --check tests/live-browser-compatibility.mjs
+          node --check tests/live-tools-workspace-qa.mjs
           node --check tests/live-audio-player-playback.mjs
           node --check tests/live-ai-studio-layout.mjs
           node --check tests/live-guest-membership-readiness.mjs
@@ -487,6 +488,87 @@ jobs:
           console.log("TIKTOK_PREVIEW_PROBE_EXIT",String(result.status));
           if(result.error)console.log("TIKTOK_PREVIEW_PROBE_ERROR",String(result.error.message||result.error).slice(0,200));
           NODE
+
+  preview-qa:
+    name: QA 45 dedicated tool pages in isolated Cloudflare Preview
+    needs: test
+    if: github.event_name == 'pull_request' && github.head_ref == 'feat/dedicated-tool-pages'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout pull request
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright for desktop and Android-sized QA
+        timeout-minutes: 5
+        run: npm install --prefix /tmp/aryanzz-qa --no-save playwright@latest
+      - name: Install Chromium browser
+        timeout-minutes: 5
+        run: /tmp/aryanzz-qa/node_modules/.bin/playwright install chromium
+      - name: Verify Preview has no production databases or provider secrets
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import {appendFileSync} from "node:fs";
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID;
+          const token=process.env.CLOUDFLARE_API_TOKEN;
+          const expected=String(process.env.EXPECTED_COMMIT||"").toLowerCase();
+          if(!account||!token)throw new Error("Cloudflare read-only preview verification credentials are missing.");
+          const base="https://api.cloudflare.com/client/v4/accounts/"+encodeURIComponent(account)+"/workers/workers/aryanzz-donwloader/previews";
+          const headers={Authorization:"Bearer "+token,Accept:"application/json"};
+          const listResponse=await fetch(base+"?per_page=100&name=feat-dedicated-tool-pages-safe",{headers});
+          const list=await listResponse.json();
+          if(!listResponse.ok||list.success!==true)throw new Error("Could not list isolated previews (HTTP "+listResponse.status+").");
+          const preview=(list.result||[]).find(item=>item.name==="feat-dedicated-tool-pages-safe");
+          if(!preview)throw new Error("The isolated Preview does not exist.");
+          if(!/^[0-9a-f]{40}$/.test(expected))throw new Error("The expected pull-request commit is invalid.");
+          let deployment=null;
+          for(let attempt=0;attempt<45&&!deployment;attempt++){
+            const deploymentsResponse=await fetch(base+"/"+encodeURIComponent(preview.id)+"/deployments?per_page=100&page=1",{headers,cache:"no-store"});
+            const deployments=await deploymentsResponse.json();
+            if(!deploymentsResponse.ok||deployments.success!==true)throw new Error("Could not inspect Preview deployments (HTTP "+deploymentsResponse.status+").");
+            deployment=(deployments.result||[]).find(item=>String(item.annotations?.["workers/tag"]||"").toLowerCase()===expected.slice(0,7));
+            if(!deployment&&attempt<44)await new Promise(resolve=>setTimeout(resolve,10000));
+          }
+          if(!deployment)throw new Error("No isolated Preview deployment exists for PR commit "+expected.slice(0,7)+" after waiting 7.5 minutes.");
+          const uniqueUrl=deployment.urls?.[0];
+          const previewUrl=preview.urls?.[0];
+          if(!uniqueUrl||new URL(uniqueUrl).protocol!=="https:"||!previewUrl||new URL(previewUrl).protocol!=="https:")throw new Error("The exact isolated Preview has no HTTPS URL.");
+          if(!String(deployment.env?.ARYANZZ_BUILD_VERSION?.text||"").endsWith(expected.slice(0,8)))throw new Error("Preview build version does not match the PR commit.");
+          // Cloudflare's named Preview URL is the stable entry point. The
+          // immutable deployment URL is still checked above against this commit.
+          appendFileSync(process.env.GITHUB_ENV,"WORKER_URL="+previewUrl+"\n");
+          const env=deployment.env||{};
+          const forbidden=["AUTH_DB","aryanzz-auth-db","AUTH_SESSION_SECRET","AUTH_EMAIL_FROM","AUTH_EMAIL_TEST_RECIPIENT","GEMINI_API_KEY","GROQ_API_KEY","OPENAI_API_KEY","ANTHROPIC_API_KEY","XAI_API_KEY","KASKUY_QRIS_API_KEY","KASKUY_QRIS_WEBHOOK_SECRET","TURNSTILE_SECRET_KEY","RESEND_API_KEY","MAILTARGET_API_KEY","AIRPAY_API_KEY","AIRPAY_WEBHOOK_SECRET","AIRPAY_WEBHOOK_TEST_KEY","TRAKTEER_WEBHOOK_TOKEN","ARYANZZ_REDTEAM_ALLOWED_HOSTS","CLOUDFLARE_BUILDS_API_TOKEN","MEMBERSHIP_STORE","AI"];
+          const present=forbidden.filter(key=>Object.prototype.hasOwnProperty.call(env,key));
+          if(present.length)throw new Error("Preview still exposes production bindings or secrets: "+present.join(", "));
+          const allowed=["ASSETS","ARYANZZ_BUILD_VERSION","ARYANZZ_D1_SCHEMA_BOOTSTRAP","ARYANZZ_PUBLIC_ORIGIN","ARYANZZ_TUBE_MIN_PUBLIC_VERSION","ARYANZZ_TUBE_PUBLIC_RELEASE","ARYANZZ_MUSIC_PUBLIC_RELEASE","ARYANZZ_MUSIC_MIN_PUBLIC_VERSION","ARYANZZ_EXTERNAL_IMAGE_ENABLED","ARYANZZ_VIDEO_ENABLED","ARYANZZ_LOCAL_VISUAL_ONLY","ARYANZZ_APK_BUILD_URL","XAI_TOOLS_ENABLED","XAI_IMAGE_ENABLED","XAI_VIDEO_ENABLED","XAI_CHAT_MODEL","XAI_VIDEO_MODEL","ARYANZZ_VOICE_ENABLED","ARYANZZ_MUSIC_ENABLED","ARYANZZ_EXTERNAL_AI_ENABLED","AUTH_LOGIN_CAPTCHA_ENABLED","AUTH_PUBLIC_ACCOUNTS_ENABLED","AUTH_TURNSTILE_SITE_KEY","MEMBERSHIP_PAYMENT_PROVIDER","TRAKTEER_CREATOR_URL","TRAKTEER_PAYMENT_FEE_BY_SUPPORTER"];
+          const unexpected=Object.keys(env).filter(key=>!allowed.includes(key));
+          if(unexpected.length)throw new Error("Preview has undeclared bindings or variables: "+unexpected.join(", "));
+          if(env.ARYANZZ_D1_SCHEMA_BOOTSTRAP?.text!=="disabled")throw new Error("Preview D1 schema bootstrap is not explicitly disabled.");
+          console.log("PASS isolated Preview "+preview.name+" has no production D1, Durable Object, AI, payment, auth, or provider-secret bindings.");
+          NODE
+      - name: Verify all 45 dedicated routes on desktop and mobile
+        timeout-minutes: 15
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha }}
+          PLAYWRIGHT_MODULE: /tmp/aryanzz-qa/node_modules/playwright/index.mjs
+          QA_SCREENSHOT_DIR: /tmp/aryanzz-workspace-qa
+        run: node tests/live-tools-workspace-qa.mjs
+      - name: Upload desktop and mobile page screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aryanzz-dedicated-tool-pages-visual-qa
+          path: /tmp/aryanzz-workspace-qa/*.png
+          if-no-files-found: ignore
+          retention-days: 14
 
   deploy:
     name: Deploy V2 Full Release to Cloudflare Workers

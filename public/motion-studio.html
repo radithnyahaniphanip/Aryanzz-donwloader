@@ -1,0 +1,183 @@
+<div class="ams-shell" id="amsApp">
+  <header class="ams-topbar">
+    <div class="ams-brand"><span class="ams-brand-mark">A</span><div><b>ARYANZZ <em>CREATOR</em></b><small>CREATIVE WORKSPACE</small></div></div>
+    <label class="ams-project-name"><span>PROYEK</span><input id="amsProjectName" maxlength="72" value="Proyek tanpa judul" aria-label="Nama proyek"></label>
+    <div class="ams-top-actions">
+      <button type="button" id="amsProjectMenuToggle" class="ams-project-menu-toggle" aria-label="Opsi proyek" aria-controls="amsProjectTools" aria-expanded="false">⋯</button>
+      <div id="amsProjectTools" class="ams-project-tools" role="group" aria-label="Aksi proyek">
+      <button type="button" id="amsUndo" class="ams-quiet" disabled title="Urungkan · Ctrl+Z" aria-label="Urungkan">↶</button>
+      <button type="button" id="amsRedo" class="ams-quiet" disabled title="Ulangi · Ctrl+Shift+Z" aria-label="Ulangi">↷</button>
+      <button type="button" id="amsNewProject" class="ams-quiet">Baru</button>
+      <button type="button" id="amsSave" class="ams-quiet">Simpan</button>
+      <button type="button" id="amsLoad" class="ams-quiet">Proyek</button>
+      </div>
+      <button type="button" id="amsExport" class="ams-export" disabled>Ekspor <span>↗</span></button>
+    </div>
+  </header>
+
+  <nav class="ams-app-tabs" role="tablist" aria-label="Ruang kerja Creator Studio">
+    <button type="button" role="tab" aria-selected="true" class="active" data-ams-tab="video"><span aria-hidden="true">▣</span> Video</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="photo"><span aria-hidden="true">▧</span> Foto</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="audio"><span aria-hidden="true">♫</span> Audio</button>
+    <button type="button" role="tab" aria-selected="false" data-ams-tab="stickers"><span aria-hidden="true">✧</span> Stiker</button>
+  </nav>
+  <div class="ams-workspace-view" id="amsVideoWorkspace" data-ams-workspace="video" role="tabpanel">
+  <div class="ams-commandbar" aria-label="Alat cepat">
+    <label class="ams-import"><span>＋</span> Impor media<input id="amsImport" type="file" accept="video/*,audio/*,image/*" multiple></label>
+    <button type="button" id="amsAddTitle" class="ams-tool-btn">T<span>+</span> Judul</button>
+    <button type="button" id="amsAddEffect" class="ams-tool-btn">✧ Efek</button>
+    <label class="ams-mini-import">＋ Subtitle<input id="amsImportCaptions" type="file" accept=".srt,text/plain"></label>
+    <button type="button" id="amsAddMarker" class="ams-tool-btn">◇ Penanda</button>
+    <span class="ams-command-hint"><span class="ams-live-dot"></span> Edit lokal · file tetap di perangkat</span>
+    <span class="ams-spacer"></span>
+    <label class="ams-compact-select">Rasio <select id="amsRatio"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select></label>
+    <label class="ams-compact-select">Pratinjau <select id="amsPreviewQuality"><option value="720">720p</option><option value="1080">1080p</option></select></label>
+  </div>
+  <div class="ams-workspace">
+    <aside class="ams-media-library" aria-label="Pustaka media proyek">
+      <div class="ams-library-heading">
+        <span class="ams-kicker">MEDIA LIBRARY</span>
+        <b>File proyek</b>
+        <small>Semua media yang kamu impor</small>
+      </div>
+      <div class="ams-asset-panel">
+        <div class="ams-panel-heading"><div><span class="ams-kicker">ASET</span><b>Media</b><small id="amsAssetCount">Belum ada media</small></div><label class="ams-mini-import">＋ Tambah<input type="file" id="amsImportMore" accept="video/*,audio/*,image/*" multiple></label></div>
+        <div id="amsAssetGrid" class="ams-asset-grid"><div class="ams-empty-assets">Media yang diimpor akan muncul di sini.</div></div>
+      </div>
+    </aside>
+    <section class="ams-preview-column">
+      <div class="ams-preview-head"><div><span class="ams-kicker">MONITOR</span><b>Pratinjau langsung</b></div><span id="amsPreviewTime">00:00:00:00</span></div>
+      <div class="ams-preview-stage" id="amsPreviewStage" data-ratio="16:9">
+        <canvas id="amsCanvas" width="1280" height="720" aria-label="Pratinjau video"></canvas>
+        <div class="ams-preview-empty" id="amsPreviewEmpty"><b>Mulai edit</b><small>Video, foto, atau audio</small><button type="button" id="amsEmptyImport">＋ Impor media</button></div>
+      </div>
+      <div class="ams-transport">
+        <div class="ams-transport-group">
+          <button type="button" id="amsToStart" aria-label="Ke awal">|◀</button>
+          <button type="button" id="amsStepBack" aria-label="Frame sebelumnya">−1f</button>
+          <button type="button" id="amsPlay" class="ams-play" disabled aria-label="Putar">▶</button>
+          <button type="button" id="amsStepForward" aria-label="Frame berikutnya">+1f</button>
+          <button type="button" id="amsToEnd" aria-label="Ke akhir">▶|</button>
+        </div>
+        <div class="ams-time-readout"><b id="amsCurrentTime">00:00.00</b><span>/</span><span id="amsTotalTime">00:00.00</span></div>
+        <label class="ams-transport-volume">Suara <input id="amsPreviewVolume" type="range" min="0" max="100" value="80"></label>
+      </div>
+    </section>
+
+    <aside class="ams-inspector">
+      <div class="ams-inspector-head"><div><span class="ams-kicker">PROPERTI</span><b>Pengaturan klip</b></div><span id="amsSelectedKind">NO SELECTION</span></div>
+      <div id="amsInspectorEmpty" class="ams-inspector-empty"><span>◈</span><b>Pilih klip di timeline</b><small>Atur durasi, gerak, warna, dan lapisan di sini.</small></div>
+      <div id="amsInspectorBody" hidden>
+        <label class="ams-field">Clip name<input id="amsClipName" maxlength="80"></label>
+        <div class="ams-inspector-section">
+          <b>Timing & playback</b>
+          <div class="ams-two-fields"><label class="ams-field">Source in (s)<input id="amsTrimIn" type="number" min="0" step="0.05"></label><label class="ams-field">Source out (s)<input id="amsTrimOut" type="number" min="0" step="0.05"></label></div>
+          <label class="ams-field">Speed curve<select id="amsSpeedMode"><option value="constant">Constant speed</option><option value="ramp-up">Ramp up</option><option value="ramp-down">Ramp down</option><option value="smooth">Smooth ramp</option></select></label>
+          <div class="ams-two-fields"><label class="ams-field">Speed start<select id="amsSpeed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1">1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label><label class="ams-field">Speed end<select id="amsSpeedEnd"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option><option value="3">3×</option></select></label></div>
+          <label class="ams-field">Clip volume <output id="amsVolumeValue">100%</output><input id="amsClipVolume" type="range" min="0" max="150" value="100"></label>
+          <div class="ams-two-fields"><label class="ams-field">Fade in <input id="amsFadeIn" type="number" min="0" max="5" step="0.1" value="0"></label><label class="ams-field">Fade out <input id="amsFadeOut" type="number" min="0" max="5" step="0.1" value="0"></label></div>
+        </div>
+        <div class="ams-inspector-section">
+          <b>Motion & transform</b>
+          <label class="ams-field">Zoom start <output id="amsZoomStartValue">100%</output><input id="amsZoomStart" type="range" min="50" max="250" value="100"></label>
+          <label class="ams-field">Zoom end <output id="amsZoomEndValue">100%</output><input id="amsZoomEnd" type="range" min="50" max="250" value="100"></label>
+          <div class="ams-two-fields"><label class="ams-field">Pan X <input id="amsPanX" type="range" min="-100" max="100" value="0"></label><label class="ams-field">Pan Y <input id="amsPanY" type="range" min="-100" max="100" value="0"></label></div>
+          <div class="ams-two-fields"><label class="ams-field">Rotation °<input id="amsRotation" type="number" min="-360" max="360" value="0"></label><label class="ams-field">Opacity %<input id="amsOpacity" type="number" min="0" max="100" value="100"></label></div>
+          <label class="ams-field">Blend mode<select id="amsBlendMode"><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="lighter">Add / Lighten</option></select></label>
+          <div class="ams-two-fields"><label class="ams-field">Frame fit<select id="amsFitMode"><option value="cover">Fill · crop edges</option><option value="contain">Fit · letterbox</option><option value="stretch">Stretch</option></select></label><label class="ams-field">Layer mask<select id="amsMaskShape"><option value="none">No mask</option><option value="rounded">Rounded frame</option><option value="circle">Circle</option><option value="ellipse">Ellipse</option></select></label></div>
+          <div class="ams-two-fields"><label class="ams-field">Crop horizontal <span id="amsCropXValue">50%</span><input id="amsCropX" type="range" min="0" max="100" step="1" value="50"></label><label class="ams-field">Crop vertical <span id="amsCropYValue">50%</span><input id="amsCropY" type="range" min="0" max="100" step="1" value="50"></label></div>
+          <label class="ams-field">Transition in<select id="amsTransitionIn"><option value="none">None</option><option value="dissolve">Dissolve</option><option value="wipe-left">Wipe left</option><option value="zoom-in">Zoom in</option><option value="flash">Flash</option></select></label>
+          <label class="ams-field">Transition out<select id="amsTransitionOut"><option value="none">None</option><option value="dissolve">Dissolve</option><option value="wipe-right">Wipe right</option><option value="zoom-out">Zoom out</option><option value="flash">Flash</option></select></label>
+          <label class="ams-field">Motion curve <select id="amsEasing"><option value="smooth">Smooth</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option></select></label>
+        </div>
+        <div class="ams-inspector-section" id="amsGradeSection">
+          <b>Color & effects</b>
+          <label class="ams-field">Look preset <select id="amsFilter"><option value="none">Original</option><option value="cinema">Cinematic</option><option value="vivid">Vivid</option><option value="warm">Warm</option><option value="cool">Cool</option><option value="mono">Monochrome</option><option value="vintage">Vintage</option></select></label>
+          <label class="ams-field">Brightness <output id="amsBrightnessValue">100%</output><input id="amsBrightness" type="range" min="50" max="160" value="100"></label>
+          <label class="ams-field">Contrast <output id="amsContrastValue">100%</output><input id="amsContrast" type="range" min="50" max="180" value="100"></label>
+          <label class="ams-field">Saturation <output id="amsSaturationValue">100%</output><input id="amsSaturation" type="range" min="0" max="200" value="100"></label>
+        </div>
+        <div class="ams-inspector-section" id="amsEffectSection" hidden>
+          <b>Effects layer</b>
+          <label class="ams-field">Effect preset<select id="amsEffectType"><option value="vignette">Cinematic vignette</option><option value="film-grain">Film grain</option><option value="light-leak">Light leak</option><option value="glitch">Digital glitch</option><option value="soft-glow">Soft glow</option></select></label>
+          <label class="ams-field">Intensity <output id="amsEffectStrengthValue">55%</output><input id="amsEffectStrength" type="range" min="0" max="100" value="55"></label>
+        </div>
+        <div class="ams-inspector-section" id="amsKeyframeSection" hidden>
+          <b>Animation keyframes</b>
+          <div class="ams-two-fields"><label class="ams-field">Keyframes <output id="amsKeyframeCount">0</output></label><button type="button" id="amsAddKeyframe" class="ams-small-btn">＋ Add at playhead</button></div>
+          <small class="ams-keyframe-note">Add transform points at different timeline positions to animate zoom, pan, rotation, and opacity.</small>
+        </div>
+        <div class="ams-inspector-section" id="amsTextSection" hidden>
+          <b>Typography</b>
+          <label class="ams-field">Text<textarea id="amsText" rows="3" maxlength="240"></textarea></label>
+          <div class="ams-two-fields"><label class="ams-field">Color<input id="amsTextColor" type="color" value="#ffffff"></label><label class="ams-field">Size<input id="amsTextSize" type="number" min="16" max="180" value="64"></label></div>
+          <div class="ams-two-fields"><label class="ams-field">Alignment<select id="amsTextAlign"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select></label><label class="ams-field">Animation<select id="amsTextAnimation"><option value="fade">Fade</option><option value="rise">Rise</option><option value="pop">Pop</option><option value="none">None</option></select></label></div>
+        </div>
+        <div class="ams-inspector-actions"><button type="button" id="amsDuplicate" class="ams-small-btn">Duplicate</button><button type="button" id="amsDelete" class="ams-small-btn ams-danger">Delete clip</button></div>
+      </div>
+      <div class="ams-inspector-foot">Perubahan diproses lokal di browser. File proyek tidak diunggah.</div>
+    </aside>
+  </div>
+
+  <section class="ams-timeline-panel">
+    <div class="ams-timeline-head">
+      <div><span class="ams-kicker">PENGEDITAN MULTILAPIS</span><b>Timeline</b><small id="amsTimelineSummary">8 track · 0 klip · 00:00</small></div>
+      <div class="ams-timeline-tools">
+        <button type="button" id="amsSplit" disabled title="Potong pada posisi playhead">✂ Potong</button>
+        <button type="button" id="amsAddOverlay" disabled>＋ Lapisan</button>
+        <button type="button" id="amsAddTopOverlay" disabled>＋ Lapisan atas</button>
+        <button type="button" id="amsZoomOut">−</button>
+        <input type="range" id="amsTimelineZoom" min="30" max="180" value="72" aria-label="Timeline zoom">
+        <button type="button" id="amsZoomIn">＋</button>
+      </div>
+    </div>
+    <div class="ams-timeline-scroll" id="amsTimelineScroll">
+      <div class="ams-timeline-inner" id="amsTimelineInner">
+        <div class="ams-ruler-row"><div class="ams-track-label">TIME</div><div class="ams-ruler" id="amsRuler"></div></div>
+        <div class="ams-tracks-wrap" id="amsTracksWrap">
+          <div class="ams-playhead" id="amsPlayhead"><i></i></div>
+          <div id="amsTracks">
+            <div class="ams-track-row"><div class="ams-track-label">V2 · OVERLAY</div><div class="ams-track-lane"></div></div>
+            <div class="ams-track-row"><div class="ams-track-label">V1 · MAIN VIDEO</div><div class="ams-track-lane"></div></div>
+            <div class="ams-track-row"><div class="ams-track-label">T1 · TITLES</div><div class="ams-track-lane"></div></div>
+            <div class="ams-track-row"><div class="ams-track-label">A1 · AUDIO MIX</div><div class="ams-track-lane"></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ams-timeline-footer"><span>Geser klip untuk memindahkan · Pilih klip untuk mengedit · Spasi untuk putar/jeda</span><span id="amsPlayheadLabel">00:00.00</span></div>
+  </section>
+
+  <footer class="ams-export-footer">
+    <div><span class="ams-kicker">MESIN EKSPOR</span><b id="amsStatus">Siap digunakan</b><small id="amsStatusDetail">Proyek tersimpan di browser ini. Media tidak diunggah.</small></div>
+    <div class="ams-export-settings">
+      <label>Resolusi<select id="amsExportResolution"><option value="720" selected>720p HD</option><option value="1080">1080p Full HD</option><option value="1440">1440p QHD</option><option value="2160">2160p 4K</option></select></label>
+      <label>Frame rate<select id="amsExportFps"><option value="24">24 FPS</option><option value="30" selected>30 FPS</option><option value="60">60 FPS</option></select></label>
+      <label>Format<select id="amsExportFormat"><option value="auto" selected>Auto</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
+      <label>Kualitas<select id="amsExportQuality"><option value="4">Standard</option><option value="8" selected>High</option><option value="14">Very high</option><option value="24">4K · Balanced</option><option value="40">4K · High bitrate</option></select></label>
+    </div>
+    <div class="ams-export-progress" id="amsExportProgress" hidden><span id="amsExportFill"></span></div>
+  </footer>
+
+  </div>
+  <section class="ams-local-workspace" id="amsPhotoWorkspace" data-ams-workspace="photo" role="tabpanel" hidden><p class="ams-local-loading" role="status">Menyiapkan editor foto…</p></section>
+  <section class="ams-audio-local" id="amsAudioWorkspace" data-ams-workspace="audio" role="tabpanel" hidden>
+    <div class="ams-audio-top"><div><h2>Ekstrak audio</h2><p>Ambil suara dari video atau ubah format audio.</p></div><span aria-hidden="true">♫</span></div>
+    <input id="amsAudioFile" type="file" accept="video/*,audio/*,.mp4,.m4a,.mp3,.wav,.webm,.ogg,.flac" hidden>
+    <button id="amsAudioPick" type="button">＋ Pilih video atau audio</button>
+    <p id="amsAudioFileName" class="ams-audio-meta" hidden></p>
+    <div id="amsAudioControls" hidden>
+      <div class="ams-audio-options"><label>Format <select id="amsAudioFormat"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label><label id="amsAudioRateLabel">Kualitas <select id="amsAudioRate"><option value="128">128 kbps</option><option selected value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label></div>
+      <button id="amsAudioConvert" type="button">Buat MP3</button>
+    </div>
+    <progress id="amsAudioProgress" aria-label="Progres konversi audio" max="100" hidden></progress>
+    <p id="amsAudioStatus" role="status" hidden></p>
+    <div id="amsAudioResult" class="ams-audio-result" hidden><audio id="amsAudioPreview" controls preload="metadata"></audio><button id="amsAudioSave" type="button">Simpan file</button></div>
+  </section>
+  <section class="ams-local-workspace" id="amsStickerWorkspace" data-ams-workspace="stickers" role="tabpanel" hidden><p class="ams-local-loading" role="status">Menyiapkan editor stiker…</p></section>
+  <dialog class="ams-dialog" id="amsProjectDialog">
+    <div class="ams-dialog-head"><div><span class="ams-kicker">LOCAL PROJECTS</span><b>Proyek tersimpan</b></div><button type="button" id="amsCloseProjects" aria-label="Close">×</button></div>
+    <div id="amsProjectList" class="ams-project-list"></div>
+    <p>Proyek dan media tersimpan di browser ini. Menghapus data situs akan menghapusnya.</p>
+  </dialog>
+</div>

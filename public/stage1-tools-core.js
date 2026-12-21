@@ -189,7 +189,7 @@ function openTool(id){
  const view=q('[data-v1lt-view="'+CSS.escape(id)+'"]');
  if(view)view.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});
 }
-function back(){openTool("")}
+function back(){if(document.body.dataset.aryToolSlug&&typeof window.aryanzzShowPanel==="function"){window.aryanzzShowPanel("allTools");return}openTool("")}
 const api={q,qa,status,formatBytes,safeName,downloadBlob,resultPairs,fileRow,readFile,imageBitmap,canvasBlob,waitEvent,createZip,extractZip,parseCsv,csvString,openTool,back,MAX_FILE,MAX_TOTAL,MAX_ENTRIES};
 window.ARYANZZStage1Core=api;
 window.ARYANZZStage1={register(name,init){if(typeof init==="function")modules.push({name,init})},open:openTool,back};
@@ -197,6 +197,9 @@ document.addEventListener("click",event=>{
  const open=event.target.closest("[data-v1lt-open]");
  if(open){openTool(open.dataset.v1ltOpen);return}
  if(event.target.closest("[data-v1lt-back]")){back();return}
+});
+document.addEventListener("aryanzz:panel-opened",event=>{
+ if(event.detail?.panelId==="v1LightTools"&&event.detail?.toolId)openTool(event.detail.toolId);
 });
 async function boot(){
  try{
@@ -206,6 +209,8 @@ async function boot(){
   if(!markup.includes('id="v1ltApp"'))throw new Error("Struktur panel alat tidak valid.");
   root.innerHTML=markup;loaded=true;
   for(const item of modules){try{item.init(root,api)}catch(error){console.error("[ARYANZZ Stage1] module init failed:",item.name,error)}}
+  const routedTool=String(document.body.dataset.aryToolId||"");
+  if(routedTool)pendingTool=routedTool;
   if(pendingTool){const id=pendingTool;pendingTool="";openTool(id)}
  }catch(error){
   root.innerHTML='<div class="v1lt-view"><h3>Tools Studio belum dapat dimuat</h3><p class="v1lt-status" data-state="error"></p><button type="button" class="v1lt-secondary" id="v1ltRetry">Coba lagi</button></div>';

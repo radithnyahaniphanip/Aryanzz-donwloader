@@ -222,8 +222,13 @@
 
   /* V15 finish. */
   function init(){
-    bindNavigation();
-    goto("home");
+    // The dedicated workspace router already restored the incoming URL and
+    // owns navigation. Legacy listeners would replace deep links with Home
+    // on load, and could replace history before modern handlers run.
+    if(!window.ARYANZZWorkspaceNavigation){
+      bindNavigation();
+      goto("home");
+    }
     setupToolSearch();setupDownloader();setupImageLab();setupTextExtras();
     if("serviceWorker" in navigator)navigator.serviceWorker.ready.then(r=>r.update().catch(()=>{})).catch(()=>{});
     document.querySelector(".pill")?.setAttribute("title","ARYANZZ V25 Premium Experience");

@@ -60,7 +60,9 @@
 
   function safeLink(value) {
     try {
-      const url = new URL(String(value || ""), location.href);
+      const input = String(value || "").trim();
+      if (!input) return "";
+      const url = new URL(input);
       return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
     } catch { return ""; }
   }
@@ -179,6 +181,8 @@
       visible.forEach(item => {
         const row = document.createElement("div");
         row.className = "ary-library-item";
+        row.dataset.mediaType = mediaCategory(item);
+        row.dataset.collection = kind;
         const icon = document.createElement("span");
         icon.className = "ary-library-item-icon";
         const mediaType = mediaCategory(item);
@@ -212,9 +216,11 @@
           button(favorites.some(saved => saved.url === item.url) ? "★" : "☆","Tambah atau hapus favorit",()=>toggleFavorite(item));
         }
         button("⧉","Salin tautan",async event => {
+          const target=event.currentTarget;
           const ok=await copyMediaLink(item.url);
-          event.currentTarget.textContent=ok?"✓":"!";
-          event.currentTarget.title=ok?"Tautan disalin":"Browser memblokir penyalinan";
+          target.textContent=ok?"✓":"!";
+          target.title=ok?"Tautan disalin":"Browser memblokir penyalinan";
+          target.setAttribute("aria-label",target.title);
         });
         button("×",kind === "history"?"Hapus satu riwayat":"Hapus dari favorit",()=>{
           if(kind === "history") {
@@ -312,8 +318,18 @@
   $("aryLibraryHistoryTab")?.addEventListener("click", () => setLibraryTab("history"));
   $("aryLibraryFavoriteTab")?.addEventListener("click", () => setLibraryTab("favorite"));
   $("aryLibrarySearch")?.addEventListener("input", renderLibrary);
-  $("aryLibraryMediaFilter")?.addEventListener("change",renderLibrary);
-  $("aryLibrarySort")?.addEventListener("change",renderLibrary);
+  // Mobile Chromium may replace native select controls while opening its picker.
+  // Keep the direct listeners and delegate as a fallback so the visible control
+  // always refreshes the filtered list after a selection.
+  const rerenderLibraryFilters = event => {
+    if (event?.target?.matches?.("#aryLibraryMediaFilter,#aryLibrarySort")) renderLibrary();
+  };
+  ["aryLibraryMediaFilter","aryLibrarySort"].forEach(id => {
+    $(id)?.addEventListener("input", renderLibrary);
+    $(id)?.addEventListener("change", renderLibrary);
+  });
+  document.addEventListener("input", rerenderLibraryFilters);
+  document.addEventListener("change", rerenderLibraryFilters);
   $("aryLibraryClearSearch")?.addEventListener("click",()=>{
     if($("aryLibrarySearch"))$("aryLibrarySearch").value="";
     if($("aryLibraryMediaFilter"))$("aryLibraryMediaFilter").value="all";

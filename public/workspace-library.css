@@ -235,3 +235,33 @@
   #history .ary-library-stats b{font-size:15px!important}
   #history .ary-library-filter-row{gap:6px!important}
 }
+
+
+/* ARYANZZ Pustaka · media vault refresh */
+#history.ary-library-panel{border:1px solid rgba(103,165,213,.2)!important;border-radius:24px!important;background:linear-gradient(160deg,#0c1c30 0%,#0a1627 55%,#0d2034 100%)!important;box-shadow:0 20px 50px rgba(0,0,0,.2)}
+#history .ary-library-hero{border:1px solid rgba(106,188,219,.2)!important;border-radius:19px!important;background:radial-gradient(ellipse at 92% 5%,rgba(39,137,171,.2),transparent 48%),linear-gradient(135deg,#132f4a,#10243b)!important;padding:22px!important}
+#history .ary-library-hero h2{font-size:clamp(25px,3.5vw,34px)!important;letter-spacing:-.04em}
+#history .ary-library-hero p{max-width:55ch;line-height:1.6}
+#history .ary-library-mark{width:54px;height:54px;border-radius:16px;display:grid;place-items:center;background:rgba(80,180,206,.13);border:1px solid rgba(107,201,224,.28);font-size:27px;color:#a7eaf0}
+#history .ary-library-stats{gap:10px!important;margin:13px 0!important}
+#history .ary-library-stats>div{border:1px solid rgba(109,163,202,.2)!important;border-radius:15px!important;background:linear-gradient(145deg,rgba(20,48,73,.9),rgba(11,28,46,.95))!important;padding:13px!important}
+#history .ary-library-stats span{color:#86b7d4!important;font-size:9px!important;letter-spacing:.12em}
+#history .ary-library-stats b{color:#f2f8ff!important;font-size:21px!important}
+#history .ary-library-switch{padding:5px!important;border:1px solid rgba(103,168,206,.2)!important;border-radius:14px!important;background:rgba(5,17,31,.7)!important}
+#history .ary-library-switch button{border-radius:10px!important;min-height:42px!important;font-weight:850!important}
+#history .ary-library-toolbar{margin:13px 0!important;padding:13px!important;border:1px solid rgba(103,168,206,.18)!important;border-radius:16px!important;background:rgba(11,29,47,.8)!important}
+#history .ary-library-search{min-height:43px!important;border-radius:12px!important;border:1px solid rgba(115,174,211,.22)!important;background:#081a2c!important}
+#history .ary-library-filter-row{gap:10px!important}
+#history .ary-library-list{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px!important;max-height:none!important;overflow:visible!important}
+#history .ary-library-item{min-width:0!important;display:grid!important;grid-template-columns:42px minmax(0,1fr)!important;gap:10px!important;align-items:center!important;padding:13px!important;border:1px solid rgba(103,166,203,.19)!important;border-radius:15px!important;background:linear-gradient(145deg,rgba(19,43,66,.92),rgba(10,24,41,.96))!important;box-shadow:0 7px 20px rgba(0,0,0,.12)}
+#history .ary-library-item-icon{width:42px!important;height:42px!important;display:grid!important;place-items:center!important;border-radius:12px!important;background:linear-gradient(145deg,#174c66,#173454)!important;color:#c7f4f4!important;font-size:19px!important}
+#history .ary-library-item-main{min-width:0!important}
+#history .ary-library-item-main a{display:-webkit-box!important;-webkit-line-clamp:2!important;-webkit-box-orient:vertical!important;overflow:hidden!important;white-space:normal!important;color:#eaf5ff!important;font-size:12px!important;line-height:1.45!important;font-weight:800!important;text-decoration:none!important}
+#history .ary-library-item-main a:hover{color:#8fe5ee!important}
+#history .ary-library-item-main small{display:block;margin-top:5px;color:#8daec6!important;font-size:9px!important;line-height:1.5!important}
+#history .ary-library-item-actions{grid-column:2;display:flex!important;justify-content:flex-end!important;gap:6px!important;min-width:0}
+#history .ary-library-item-action{width:34px!important;height:34px!important;border:1px solid rgba(113,177,211,.22)!important;border-radius:10px!important;background:rgba(29,62,88,.72)!important;color:#c8e9f8!important;font-size:15px!important}
+#history .ary-library-empty-state{grid-column:1/-1;min-height:160px;border:1px dashed rgba(114,175,208,.28);border-radius:16px;background:rgba(10,26,43,.5);padding:22px}
+#history .ary-library-backup{margin-top:14px!important;padding:16px!important;border:1px solid rgba(111,171,205,.2)!important;border-radius:16px!important;background:linear-gradient(145deg,rgba(17,42,66,.9),rgba(9,24,41,.96))!important}
+#history .ary-library-note{border-radius:13px!important;background:rgba(8,24,40,.68)!important;border:1px solid rgba(111,171,205,.14)!important}
+@media(max-width:600px){#history .ary-library-list{grid-template-columns:1fr!important}#history .ary-library-item{grid-template-columns:36px minmax(0,1fr)!important;padding:11px!important}#history .ary-library-item-icon{width:36px!important;height:36px!important}#history .ary-library-item-actions{grid-column:2}#history .ary-library-hero{padding:15px!important}}

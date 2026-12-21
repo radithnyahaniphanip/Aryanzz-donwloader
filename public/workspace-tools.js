@@ -74,8 +74,10 @@ backbar.className="ary-tools-backbar";backbar.hidden=true;
 const crumb=document.createElement("div");crumb.className="ary-tools-crumb";
 const brand=document.createElement("span");brand.textContent="ARYANZZ";
 const slash=document.createElement("span");slash.textContent="/";
+const mark=document.createElement("span");mark.className="ary-tools-identity-mark";mark.setAttribute("aria-hidden","true");mark.textContent="✦";
 const current=document.createElement("strong");current.textContent="RUANG ALAT";
-crumb.append(brand,slash,current);
+const kind=document.createElement("span");kind.className="ary-tools-identity-kind";kind.textContent="WORKSPACE";
+crumb.append(brand,slash,mark,current,kind);
 const back=document.createElement("button");
 back.type="button";back.className="ary-tools-back";back.dataset.panel="allTools";
 back.setAttribute("aria-label","Kembali ke daftar semua alat");
@@ -84,8 +86,15 @@ const label=document.createElement("span");label.textContent="Semua alat";
 back.append(arrow,label);backbar.append(crumb,back);root.insertBefore(backbar,root.firstChild);
 function syncBackbar(){
  const active=root.querySelector(":scope > .panel.active:not(.all-tools-panel)");
- const excluded=active&&(active.classList.contains("v25-profile-panel")||active.classList.contains("owner-panel")||active.classList.contains("ary-library-panel"));
- backbar.hidden=!active||!!excluded;
+ backbar.hidden=!active;
+ const title=document.body.dataset.aryToolTitle||active?.querySelector("h1,h2,h3")?.textContent?.trim()||"RUANG ALAT";
+ // The observer covers this backbar too. Replacing identical text nodes
+ // would schedule another observer batch forever and stall route startup.
+ const icon=document.body.dataset.aryToolIcon||"✦";
+ const identity=document.body.dataset.aryToolIdentity||"WORKSPACE";
+ if(current.textContent!==title)current.textContent=title;
+ if(mark.textContent!==icon)mark.textContent=icon;
+ if(kind.textContent!==identity)kind.textContent=identity;
 }
 const panelObserver=new MutationObserver(syncBackbar);
 panelObserver.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});

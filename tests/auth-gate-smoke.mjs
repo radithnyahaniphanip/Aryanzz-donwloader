@@ -65,21 +65,25 @@ assert.match(unavailableLogin.nodes.get("aryAuthModeHint").textContent,/Server a
 
 console.log("ARYANZZ V2 guarded login Turnstile and existing local-account checks passed.");
 
-const engagementStart=client.indexOf("  function downloaderEngagedDuringOnboarding()");
+const engagementStart=client.indexOf("  function isStandaloneLocalEditor()");
 const engagementEnd=client.indexOf("  const startAuthInit=",engagementStart);
 assert.ok(engagementStart>=0&&engagementEnd>engagementStart);
 const onboardingOpen=client.match(/    if\(!window\.aryanzzAuthUser[^\n]+\{\n\s*openAccount\("register"\);\n\s*say\([^\n]+\);\n    \}/)?.[0];
 assert.ok(onboardingOpen,"the automatic onboarding branch must remain separately testable");
-function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden=false,accountOpen=false,hasUser=false,priorIdentity=""}={}){
+function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden=false,accountOpen=false,hasUser=false,priorIdentity="",pathname="/"}={}){
   const elements={linkModePanel:{hidden:panelHidden},url:{value},analyze:{},downloadResult:{hidden:!resultVisible}};
   let opened=0;
-  const sandbox={document:{activeElement:elements[focus]}, $:id=>elements[id],priorIdentity,
+  const sandbox={document:{activeElement:elements[focus]}, $:id=>elements[id],priorIdentity,location:{pathname},
     window:{aryanzzAuthUser:hasUser?{}:null,ARYANZZAccountOpen:accountOpen},
     openAccount:(mode)=>{assert.equal(mode,"register");opened++;},say(){}};
   runInNewContext(client.slice(engagementStart,engagementEnd)+"\n"+onboardingOpen,sandbox);
   return opened;
 }
 assert.equal(shouldAutoOpenSignup(),1,"untouched first visits retain optional onboarding");
+for(const pathname of ["/tools/library","/tools/photo-studio","/tools/photo-studio/","/tools/aryanzz-creator-studio","/tools/aryanzz-motion-studio"]){
+  assert.equal(shouldAutoOpenSignup({pathname}),0,"standalone local editors do not interrupt work with signup: "+pathname);
+}
+assert.equal(shouldAutoOpenSignup({pathname:"/tools/photo-studio-other"}),1,"unrelated tool paths are not exempt from onboarding");
 assert.equal(shouldAutoOpenSignup({value:"https://example.test/public.mp4"}),0,"late signup does not steal a pending link inspection");
 assert.equal(shouldAutoOpenSignup({focus:"url"}),0,"late signup does not interrupt typing");
 assert.equal(shouldAutoOpenSignup({focus:"analyze"}),0,"late signup does not steal a focused Periksa control");

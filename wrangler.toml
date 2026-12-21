@@ -61,6 +61,11 @@ ARYANZZ_VOICE_ENABLED = "true"
 ARYANZZ_MUSIC_ENABLED = "true"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
+# Keep the existing production QRIS flow until the owner configures the Trakteer webhook.
+MEMBERSHIP_PAYMENT_PROVIDER = "trakteer-when-ready"
+TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"
+# Trakteer creator profile supplied by the owner; webhook token remains a Worker secret.
+TRAKTEER_CREATOR_URL = "https://trakteer.id/Aryanz2855"
 # Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
@@ -81,14 +86,26 @@ ARYANZZ_D1_SCHEMA_BOOTSTRAP = "enabled"
 [ai]
 binding = "AI"
 
-# Branch previews intentionally do not inherit production D1, Durable Object,
-# AI bindings, secrets, or paid-provider settings. Public browse/search routes
-# can be smoke-tested without exposing or mutating production resources.
+# The branch-specific Workers Build trigger deploys previews with
+# --ignore-base-config. Only the settings below are present: no dashboard-
+# imported production D1, Durable Object, AI bindings, or production secrets.
+# UI-only preview tests must not write to production account or payment data.
 [previews]
 
 [previews.vars]
+ARYANZZ_D1_SCHEMA_BOOTSTRAP = "disabled"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
+ARYANZZ_PUBLIC_ORIGIN = "https://feat-dedicated-tool-pages-safe-aryanzz-donwloader.aryanz.workers.dev"
+MEMBERSHIP_PAYMENT_PROVIDER = "trakteer"
+TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"
+TRAKTEER_CREATOR_URL = ""
+ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
+ARYANZZ_APK_BUILD_URL = ""
+AUTH_PUBLIC_ACCOUNTS_ENABLED = "false"
+AUTH_TURNSTILE_SITE_KEY = ""
+XAI_CHAT_MODEL = "grok-4.7"
+XAI_VIDEO_MODEL = "grok-imagine-video-1.5"
 ARYANZZ_MUSIC_PUBLIC_RELEASE = "false"
 ARYANZZ_MUSIC_MIN_PUBLIC_VERSION = "200000"
 ARYANZZ_EXTERNAL_IMAGE_ENABLED = "false"
