@@ -1,4 +1,5 @@
 import {creditsForPlan,grantVerifiedMembershipCredits} from "./ai-membership.js";
+import {TrakteerPayment,TrakteerUser} from "@fomnn/trakteer";
 import {kaskuyMode,kaskuyReady,createKaskuyPayment,readKaskuyPayment,verifyKaskuyWebhook} from "./kaskuy-qris.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const STATUS_POLL_MS = 30 * 1000;
@@ -152,7 +153,8 @@ function publicOrder(order) {
     paymentProvider: order.paymentProvider || "airpay",
     amount: order.amount,
     totalAmount: order.totalAmount || order.amount,
-    feeAmount: order.paymentProvider==="trakteer" ? null : order.feeAmount || 0,
+    feeAmount: order.feeAmount == null ? (order.paymentProvider==="trakteer" ? null : 0) : order.feeAmount,
+    paymentBreakdown: order.paymentBreakdown || null,
     status: order.status,
     createdAt: order.createdAt,
     paidAt: order.paidAt || null,
@@ -854,19 +856,10 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/payment-methods" && method === "GET") {
-      if(this.trakteerSelected())return json({
-        ok:true,provider:"Trakteer",
-        methods:[
-          {id:"dana",name:"DANA",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"gopay",name:"GoPay",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"ovo",name:"OVO",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"qris",name:"QRIS",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"shopeepay",name:"ShopeePay",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"linkaja",name:"LinkAja",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"bank",name:"Transfer Bank",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"uob-ezpay",name:"UOB EZPAY",description:"Pembayaran melalui halaman Trakteer."}
-        ]
-      });
+      if(this.trakteerSelected()){
+        try{return json({ok:true,provider:"Trakteer",methods:await this.trakteerPaymentMethods()});}
+        catch(error){console.warn("[ARYANZZ_TRAKTEER] method_discovery_failed",error?.name||"unknown");return json({ok:false,error:"Metode pembayaran Trakteer belum dapat dimuat. Coba lagi sebentar."},502);}
+      }
       return json({
         ok: true,
         provider: this.kaskuyAvailable()?"AirPay + Kaskuy cadangan":"AirPay QRIS",
@@ -878,6 +871,8 @@ export class MembershipStore {
         }]
       });
     }
+
+    if (path === "/api/membership/payment-quote" && method === "POST") return this.trakteerPaymentQuoteRequest(request);
 
     if (path === "/api/membership/me" && method === "GET") {
       const session = await this.session(request);
@@ -995,22 +990,163 @@ export class MembershipStore {
     return !!this.trakteerCreatorUrl() && this.trakteerWebhookToken().length>=16;
   }
 
+  trakteerPaymentClient() {
+    return this.env.TRAKTEER_PAYMENT_API || TrakteerPayment;
+  }
+
+  trakteerUserClient() {
+    return this.env.TRAKTEER_USER_API || TrakteerUser;
+  }
+
+  trakteerPaymentFeeBySupporter() {
+    const value=String(this.env.TRAKTEER_PAYMENT_FEE_BY_SUPPORTER??"true").trim().toLowerCase();
+    return !["false","0","no","off"].includes(value);
+  }
+
+  trakteerCreatorSlug() {
+    try {
+      return new URL(this.trakteerCreatorUrl()).pathname.split("/").filter(Boolean)[0]||"";
+    } catch { return ""; }
+  }
+
+  async trakteerCreatorId() {
+    const configured=String(this.env.TRAKTEER_CREATOR_ID||"").trim();
+    if(configured)return configured;
+    const slug=this.trakteerCreatorSlug();
+    if(!slug)throw new Error("Slug kreator Trakteer tidak tersedia.");
+    const id=await this.trakteerUserClient().getUserId(slug);
+    if(!id)throw new Error("ID kreator Trakteer tidak ditemukan.");
+    return String(id);
+  }
+
+  safeTrakteerPaymentUrl(value) {
+    try {
+      const url=new URL(String(value||""));
+      const host=url.hostname.toLowerCase();
+      const allowed=host==="trakteer.id"||host.endsWith(".trakteer.id")||
+        ["app.midtrans.com","checkout.xendit.co","checkout.xendit.com","pay.xendit.co","pay.xendit.com",
+         "checkout.gopay.co.id","app.dana.id","link.dana.id","pay.ovo.id","checkout.ipay88.com","pay.ipay88.com"].includes(host);
+      return url.protocol==="https:"&&allowed?url.href:"";
+    } catch { return ""; }
+  }
+
+  async trakteerRawPaymentMethods() {
+    const cacheKey="trakteer-payment-methods-v1";
+    const cached=await this.ctx.storage.get(cacheKey);
+    if(cached&&Number(cached.expiresAt)>Date.now()&&cached.methods&&typeof cached.methods==="object")return cached.methods;
+    const raw=await this.trakteerPaymentClient().getPaymentMethods();
+    if(!raw||typeof raw!=="object")throw new Error("Daftar metode pembayaran Trakteer tidak valid.");
+    const methods={};
+    for(const id of ["dana","gopay","ovo","qris"]){
+      const item=raw[id];
+      if(!item||typeof item!=="object")continue;
+      methods[id]={
+        method:String(item.method||id),
+        label:String(item.label||({dana:"DANA",gopay:"GoPay",ovo:"OVO",qris:"QRIS"}[id])),
+        description:String(item.description||""),
+        status:String(item.status||"disabled").toLowerCase(),
+        min_price:Number.isFinite(Number(item.min_price))?Number(item.min_price):null,
+        max_price:Number.isFinite(Number(item.max_price))?Number(item.max_price):null,
+        ppn:Number.isFinite(Number(item.ppn))?Number(item.ppn):null,
+        login_required:item.login_required===true,
+        gateway:item.gateway==null?null:String(item.gateway),
+        message:String(item.message||"")
+      };
+    }
+    await this.ctx.storage.put(cacheKey,{expiresAt:Date.now()+5*60*1000,methods});
+    return methods;
+  }
+
+  async trakteerPaymentMethods() {
+    const raw=await this.trakteerRawPaymentMethods();
+    return ["dana","gopay","ovo","qris"].map(id=>{
+      const item=raw[id];
+      if(!item||item.status!=="available")return null;
+      return {
+        id,name:item.label,description:item.description,status:item.status,
+        minAmount:item.min_price,maxAmount:item.max_price,
+        ppnRate:item.ppn,loginRequired:item.login_required,gateway:item.gateway,
+        message:item.message
+      };
+    }).filter(Boolean);
+  }
+
+  async trakteerPaymentQuote(methodId, amount) {
+    const methods=await this.trakteerRawPaymentMethods();
+    const method=methods[methodId];
+    if(!method||method.status!=="available")throw new Error("Metode "+methodId+" sedang tidak tersedia di Trakteer.");
+    if(method.min_price!=null&&amount<method.min_price)throw new Error("Nominal paket berada di bawah batas minimum metode pembayaran ini.");
+    if(method.max_price!=null&&amount>method.max_price)throw new Error("Nominal paket melebihi batas maksimum metode pembayaran ini.");
+    const raw=await this.trakteerPaymentClient().getTotalAmount(methodId,amount,this.trakteerPaymentFeeBySupporter());
+    const totalAmount=Number(raw?.total_price);
+    if(!Number.isSafeInteger(totalAmount)||totalAmount<amount||totalAmount>20000000)
+      throw new Error("Rincian total pembayaran dari Trakteer tidak valid.");
+    const moneyOrNull=value=>value!==undefined&&value!==null&&value!==""&&Number.isFinite(Number(value))
+      ?Math.max(0,Math.round(Number(value))):null;
+    const taxCandidates=[
+      raw?.ppn_amount,raw?.tax_amount,raw?.vat_amount,
+      raw?.transfer_fee_info?.ppn_amount,raw?.transfer_fee_info?.tax_amount,
+      raw?.platform_fee_info?.ppn_amount,raw?.platform_fee_info?.tax_amount
+    ];
+    const taxValue=taxCandidates.find(value=>moneyOrNull(value)!==null);
+    const ppnRate=method.ppn;
+    return {
+      method:methodId,methodName:method.label,baseAmount:amount,
+      paymentFee:moneyOrNull(raw?.payment_fee),
+      transferFee:moneyOrNull(raw?.transfer_fee),
+      platformFee:moneyOrNull(raw?.supporter_platform_fee),
+      extraPlatformFee:moneyOrNull(raw?.extra_platform_fee),
+      ppnRate:ppnRate,
+      ppnAmount:moneyOrNull(taxValue),
+      totalAmount,feeAmount:totalAmount-amount,
+      feePaidBySupporter:raw?.is_payment_fee_by_supporter===true
+    };
+  }
+
+  async trakteerPaymentQuoteRequest(request) {
+    if(!this.trakteerSelected())return json({ok:false,error:"Metode pembayaran Trakteer tidak aktif."},409);
+    if(!this.trakteerReady())return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Konfigurasi Trakteer belum lengkap."},503);
+    const session=await this.session(request);
+    if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
+    let body;
+    try{body=await request.json();}catch{return json({ok:false,error:"Data perhitungan pembayaran tidak valid."},400);}
+    const plan=PLANS.find(item=>item.id===String(body?.planId||""));
+    const period=String(body?.billingPeriod||"monthly").toLowerCase();
+    const methodId=String(body?.paymentMethod||"").toLowerCase();
+    if(!plan||!["weekly","monthly","yearly"].includes(period)||!["dana","gopay","ovo","qris"].includes(methodId))
+      return json({ok:false,error:"Paket, periode, atau metode pembayaran tidak valid."},400);
+    const amount=Number(period==="weekly"?plan.weeklyPrice:period==="yearly"?plan.yearlyPrice:plan.monthlyPrice);
+    try{
+      const quote=await this.trakteerPaymentQuote(methodId,amount);
+      return json({ok:true,provider:"Trakteer",quote});
+    }catch(error){
+      console.warn("[ARYANZZ_TRAKTEER] quote_failed",error?.name||"unknown");
+      return json({ok:false,error:error?.message||"Rincian pembayaran belum dapat dimuat."},502);
+    }
+  }
+
   async createTrakteerOrder(request) {
     const creatorUrl=this.trakteerCreatorUrl();
     if(!creatorUrl||this.trakteerWebhookToken().length<16)
-      return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Trakteer belum siap. Pengelola perlu memasang URL halaman kreator Trakteer Simple Page (/tip) dan secret TRAKTEER_WEBHOOK_TOKEN di Cloudflare Worker."},503);
+      return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Trakteer belum siap. Pengelola perlu memasang URL kreator Simple Page dan secret TRAKTEER_WEBHOOK_TOKEN di Cloudflare Worker."},503);
     const session=await this.session(request);
     if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
     let body;
     try{body=await request.json();}catch{return json({ok:false,error:"Data checkout tidak valid."},400);}
     const plan=PLANS.find(item=>item.id===String(body?.planId||""));
     const billingPeriod=String(body?.billingPeriod||"monthly").toLowerCase();
-    if(!plan||!["weekly","monthly","yearly"].includes(billingPeriod))
-      return json({ok:false,error:"Pilih periode Membership yang tersedia."},400);
+    const paymentMethod=String(body?.paymentMethod||"qris").toLowerCase();
+    if(!plan||!["weekly","monthly","yearly"].includes(billingPeriod)||!["dana","gopay","ovo","qris"].includes(paymentMethod))
+      return json({ok:false,error:"Pilih paket, periode, dan metode pembayaran Trakteer yang tersedia."},400);
     const amount=Number(billingPeriod==="weekly"?plan.weeklyPrice:billingPeriod==="yearly"?plan.yearlyPrice:plan.monthlyPrice);
     const durationDays=Number(billingPeriod==="weekly"?plan.weeklyDurationDays:billingPeriod==="yearly"?plan.yearlyDurationDays:plan.durationDays);
     if(!Number.isSafeInteger(amount)||amount<1000||amount>10000000||!Number.isSafeInteger(durationDays)||durationDays<1||durationDays>366)
       return json({ok:false,error:"Nominal paket tidak valid."},400);
+    const customerName=String(body?.customerName||"").trim().slice(0,100);
+    const customerEmail=String(body?.customerEmail||"").trim().slice(0,254);
+    const ovoPhone=String(body?.ovoPhone||"").replace(/[\s-]/g,"");
+    if(paymentMethod==="ovo"&&!/^08\d{8,12}$/.test(ovoPhone))
+      return json({ok:false,code:"TRAKTEER_OVO_PHONE_REQUIRED",error:"Masukkan nomor HP OVO aktif dengan format 08xxxxxxxxxx."},400);
     const currentMembership=await this.membershipFor(session.id);
     if(currentMembership.status==="active"&&(TIER_RANK[plan.id]||0)<(TIER_RANK[currentMembership.tier]||0))
       return json({ok:false,code:"LOWER_TIER_WHILE_ACTIVE",error:"Membership yang lebih rendah hanya tersedia setelah masa aktif saat ini berakhir."},409);
@@ -1019,12 +1155,16 @@ export class MembershipStore {
     for(const candidate of priorOrders.filter(item=>item.status==="pending")){
       if(candidate.paymentProvider==="trakteer"){
         if(Date.now()>=Number(candidate.checkoutExpiresAt||0)){
-          candidate.status="expired";candidate.note="Kode dukungan Trakteer kedaluwarsa.";
+          candidate.status="expired";candidate.note="Checkout Trakteer kedaluwarsa.";
           await this.ctx.storage.put("order:"+candidate.id,candidate);
           await this.saveOrderList(session.id,candidate);
           continue;
         }
-        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada kode dukungan Trakteer yang belum selesai. Gunakan kode pesanan yang sama agar tidak terjadi pembayaran ganda.",order:publicOrder(candidate),payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference:candidate.supportReference,totalAmount:candidate.amount}},409);
+        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada pembayaran Trakteer yang belum selesai. Buka kembali transaksi yang sama agar tidak terjadi pembayaran ganda.",order:publicOrder(candidate),payment:{
+          provider:"Trakteer",method:candidate.paymentMethod,methodName:candidate.paymentBreakdown?.methodName,
+          payUrl:candidate.payUrl,supportReference:candidate.supportReference,totalAmount:candidate.totalAmount||candidate.amount,
+          feeAmount:candidate.feeAmount,breakdown:candidate.paymentBreakdown
+        }},409);
       }
       if(candidate.transactionId){
         try{await this.checkOrderStatus(candidate);}catch(error){console.warn("[ARYANZZ_MEMBERSHIP] prior_gateway_reconcile_failed",error?.name||"unknown");}
@@ -1037,31 +1177,70 @@ export class MembershipStore {
         return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada invoice pembayaran sebelumnya yang belum berstatus final. Selesaikan atau periksa invoice tersebut terlebih dahulu.",order:publicOrder(latest),payment:{provider:latest.paymentProvider==="kaskuy"?"Kaskuy QRIS":"AirPay QRIS",payUrl:latest.payUrl,qrUrl:latest.qrUrl,totalAmount:latest.totalAmount||latest.amount,feeAmount:latest.feeAmount||0}},409);
     }
 
+    let quote;
+    try{quote=await this.trakteerPaymentQuote(paymentMethod,amount);}
+    catch(error){return json({ok:false,code:"TRAKTEER_QUOTE_FAILED",error:error?.message||"Rincian biaya Trakteer belum tersedia."},502);}
     const localThrottle=await this.localCheckoutRateStatus(session.id);
-    if(localThrottle.retryAfterSeconds>0)return json({ok:false,code:"ARYANZZ_CHECKOUT_COOLDOWN",error:"Batas percobaan checkout ARYANZZ tercapai. Coba kembali setelah jeda keamanan.",retryAfterSeconds:localThrottle.retryAfterSeconds,rateLimitUntil:localThrottle.until,rateLimitSource:"aryanzz"},429,{"retry-after":String(localThrottle.retryAfterSeconds)});
+    if(localThrottle.retryAfterSeconds>0)return json({ok:false,code:"ARYANZZ_CHECKOUT_COOLDOWN",error:"Batas percobaan checkout ARYANZZ tercapai. Coba kembali setelah jeda keamanan.",retryAfterSeconds:localThrottle.retryAfterSeconds,rateLimitUntil:localThrottle.until,rateLimitSource:"aryanzz"},{headers:{"retry-after":String(localThrottle.retryAfterSeconds)}});
     await this.recordLocalCheckoutAttempt(session.id);
 
     const now=Date.now();
     const id="ARYM-"+now.toString(36).toUpperCase()+"-"+randomId().slice(0,8);
     const supportReference="ARYANZZ-"+randomId().replace(/[^a-z0-9]/gi,"").slice(0,16).toUpperCase();
+    let creatorId;
+    try{creatorId=await this.trakteerCreatorId();}
+    catch(error){return json({ok:false,code:"TRAKTEER_CREATOR_NOT_FOUND",error:"Akun kreator Trakteer belum dapat ditemukan. Periksa slug halaman kreator."},502);}
     const order={
       id,userId:session.id,planId:plan.id,planName:plan.name+" · "+durationDays+" Hari",
-      billingPeriod,durationDays,paymentMethod:"trakteer",
-      amount,totalAmount:amount,feeAmount:null,status:"pending",paymentProvider:"trakteer",
-      customerName:"",customerEmail:"",createdAt:now,checkoutExpiresAt:now+24*60*60*1000,
-      transactionId:null,providerTransactionId:null,qrUrl:null,payUrl:creatorUrl,
+      billingPeriod,durationDays,paymentMethod,
+      amount,totalAmount:quote.totalAmount,feeAmount:quote.feeAmount,paymentBreakdown:quote,
+      status:"creating",paymentProvider:"trakteer",
+      customerName,customerEmail,createdAt:now,checkoutExpiresAt:now+24*60*60*1000,
+      transactionId:null,providerTransactionId:null,qrUrl:null,payUrl:null,
       expiryAt:null,supportReference,
-      note:"Menunggu dukungan Trakteer dengan nominal dan kode pesanan yang sesuai."
+      note:"Menyiapkan checkout "+quote.methodName+" melalui Trakteer."
     };
     await this.ctx.storage.put("order:"+id,order);
     await this.ctx.storage.put("trakteer-reference:"+supportReference,id);
     await this.saveOrderList(session.id,order);
-    await this.scheduleStatusCheck(order);
-    return json({
-      ok:true,order:publicOrder(order),
-      payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),methodsDynamic:true},
-      message:"Buka halaman kreator Trakteer, pilih nominal sesuai periode paket, lalu tempel kode pesanan pada pesan dukungan. Membership aktif selama "+durationDays+" hari setelah webhook memverifikasi transaksi."
-    },201);
+    try{
+      const config={
+        display_name:customerName||"ARYANZZ Member",
+        is_private:true,
+        is_anonym:false,
+        is_showing_email:false,
+        support_message:"Membership ARYANZZ "+supportReference,
+        ...(customerEmail?{guest_email:customerEmail}:{}),
+        ...(paymentMethod==="ovo"?{ovo_phone:ovoPhone}:{})
+      };
+      const created=await this.trakteerPaymentClient().createPayment(creatorId,paymentMethod,amount,config);
+      const payUrl=this.safeTrakteerPaymentUrl(created?.url?.href||created?.url);
+      if(!payUrl)throw new Error("Trakteer tidak mengembalikan tautan checkout HTTPS yang dikenal.");
+      order.payUrl=payUrl;
+      order.qrString=typeof created?.qrString==="string"?created.qrString:"";
+      order.status="pending";
+      order.note="Menunggu pembayaran "+quote.methodName+". Status membership aktif setelah webhook Trakteer memverifikasi transaksi.";
+      await this.ctx.storage.put("order:"+id,order);
+      await this.saveOrderList(session.id,order);
+      await this.scheduleStatusCheck(order);
+      return json({
+        ok:true,order:publicOrder(order),
+        payment:{
+          provider:"Trakteer",method:paymentMethod,methodName:quote.methodName,
+          payUrl,qrString:order.qrString||null,supportReference,
+          baseAmount:amount,totalAmount:quote.totalAmount,feeAmount:quote.feeAmount,
+          breakdown:quote,expiryAt:new Date(order.checkoutExpiresAt).toISOString()
+        },
+        message:"Checkout "+quote.methodName+" berhasil dibuat. Selesaikan pembayaran; ARYANZZ akan memeriksa status setiap 5 detik dan mengaktifkan membership setelah webhook terverifikasi."
+      },201);
+    }catch(error){
+      order.status="failed";
+      order.note="Checkout Trakteer tidak berhasil dibuat. Tidak ada tautan pembayaran yang dikonfirmasi.";
+      await this.ctx.storage.put("order:"+id,order);
+      await this.saveOrderList(session.id,order);
+      console.warn("[ARYANZZ_TRAKTEER] create_payment_failed",error?.name||"unknown");
+      return json({ok:false,code:"TRAKTEER_CREATE_FAILED",error:error?.message||"Trakteer gagal membuat checkout. Coba lagi nanti."},502);
+    }
   }
 
   async trakteerWebhook(request) {
@@ -1105,7 +1284,6 @@ export class MembershipStore {
     order.transactionId=transactionId;
     order.providerTransactionId=transactionId;
     order.paymentProvider="trakteer";
-    order.paymentMethod="trakteer";
     await this.activateMembership(order,{transaction_id:transactionId,provider:"trakteer"});
     await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),orderId:order.id,status:"paid"});
     return json({ok:true,status:"paid",orderId:order.id});
