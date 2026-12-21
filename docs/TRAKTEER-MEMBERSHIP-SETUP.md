@@ -20,7 +20,7 @@ The integration resolves the creator ID from the first path segment of the URL, 
 
 ## 2. Configure the Cloudflare Worker
 
-The repository selects `MEMBERSHIP_PAYMENT_PROVIDER=trakteer` and sets `TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"` in `wrangler.toml`.
+Production uses `MEMBERSHIP_PAYMENT_PROVIDER=trakteer-when-ready` and `TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"`. The site keeps its existing QRIS provider when the Trakteer webhook token is absent; an unconfigured Trakteer checkout never creates an order. Preview still exercises Trakteer UI without production secrets.
 
 The owner-provided creator profile is configured as the non-secret Worker variable `TRAKTEER_CREATOR_URL = "https://trakteer.id/Aryanz2855"` in `wrangler.toml`. The isolated Preview intentionally keeps this value blank and has no production webhook secret. Do not add production credentials to Preview.
 

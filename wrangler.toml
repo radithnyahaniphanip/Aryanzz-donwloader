@@ -61,8 +61,8 @@ ARYANZZ_VOICE_ENABLED = "true"
 ARYANZZ_MUSIC_ENABLED = "true"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
-# Trakteer checkout page URL; keep the webhook token in a Worker secret.
-MEMBERSHIP_PAYMENT_PROVIDER = "trakteer"
+# Keep the existing production QRIS flow until the owner configures the Trakteer webhook.
+MEMBERSHIP_PAYMENT_PROVIDER = "trakteer-when-ready"
 TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"
 # Trakteer creator profile supplied by the owner; webhook token remains a Worker secret.
 TRAKTEER_CREATOR_URL = "https://trakteer.id/Aryanz2855"

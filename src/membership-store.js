@@ -892,7 +892,10 @@ export class MembershipStore {
       });
     }
 
-    if (path === "/api/membership/trakteer/orders" && method === "POST") return this.createTrakteerOrder(request);
+    if (path === "/api/membership/trakteer/orders" && method === "POST") {
+      if(!this.trakteerSelected())return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Checkout Trakteer belum aktif."},503);
+      return this.createTrakteerOrder(request);
+    }
 
     if (path === "/api/membership/orders" && method === "POST") {
       return this.trakteerSelected() ? this.createTrakteerOrder(request) : this.createOrder(request);
@@ -983,8 +986,10 @@ export class MembershipStore {
   }
 
   trakteerSelected() {
-    return String(this.env.MEMBERSHIP_PAYMENT_PROVIDER||"").trim().toLowerCase()==="trakteer" ||
-      !!String(this.env.TRAKTEER_CREATOR_URL||"").trim() || !!String(this.env.TRAKTEER_WEBHOOK_TOKEN||"").trim();
+    const mode=String(this.env.MEMBERSHIP_PAYMENT_PROVIDER||"").trim().toLowerCase();
+    if(mode==="trakteer-when-ready")return this.trakteerReady();
+    return mode==="trakteer" || !!String(this.env.TRAKTEER_CREATOR_URL||"").trim() ||
+      !!String(this.env.TRAKTEER_WEBHOOK_TOKEN||"").trim();
   }
 
   trakteerReady() {

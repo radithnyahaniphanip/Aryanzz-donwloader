@@ -329,3 +329,13 @@ assert.doesNotMatch(events[1],/AirPay|berhasil/i);
 assert.match(clockLabel.textContent,/Jika sudah membayar/);
 assert.match(ui,/const payUrl = checkoutExpired \? "" : safeProviderLink/);
 assert.match(ui,/awaitingTrakteer \? "MENUNGGU KONFIRMASI"/);
+
+// Keep existing QRIS for public site releases without a Trakteer token.
+const rolloutEnv={...env,MEMBERSHIP_PAYMENT_PROVIDER:"trakteer-when-ready",TRAKTEER_WEBHOOK_TOKEN:""};
+const notReadyStore=new MembershipStore({storage:new MemoryStorage()},rolloutEnv);
+const fallbackCatalog=await (await notReadyStore.fetch(request("/api/membership/catalog"))).json();
+assert.equal(fallbackCatalog.provider,"AirPay QRIS");
+const blockedDirect=await notReadyStore.fetch(request("/api/membership/trakteer/orders",{method:"POST",body:{planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"}}));
+assert.equal(blockedDirect.status,503);
+const readyRollout=new MembershipStore({storage:new MemoryStorage()},{...rolloutEnv,TRAKTEER_WEBHOOK_TOKEN:webhookToken});
+assert.equal((await (await readyRollout.fetch(request("/api/membership/catalog"))).json()).provider,"Trakteer");

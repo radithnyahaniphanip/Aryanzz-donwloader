@@ -753,7 +753,7 @@
   // Dedicated, local-only tools should not prompt for signup before use. This
   // only affects first-visit onboarding; explicit login and moderation remain.
   function isStandaloneLocalEditor(){
-    return /^\/tools\/(?:photo-studio|aryanzz-creator-studio|aryanzz-motion-studio|video-metadata-inspector|video-frame-extractor|video-contact-sheet|exif-inspector|color-palette-extractor|privacy-blur|sticker-maker|zip-creator-extractor|batch-file-renamer|duplicate-file-finder|file-splitter-joiner|csv-viewer-filter|jwt-decoder|regex-playground)\/?$/.test(location.pathname);
+    return /^\/tools\/(?:library|photo-studio|aryanzz-creator-studio|aryanzz-motion-studio|video-metadata-inspector|video-frame-extractor|video-contact-sheet|exif-inspector|color-palette-extractor|privacy-blur|sticker-maker|zip-creator-extractor|batch-file-renamer|duplicate-file-finder|file-splitter-joiner|csv-viewer-filter|jwt-decoder|regex-playground)\/?$/.test(location.pathname);
   }
   // Auth readiness may arrive between filling a URL and tapping Periksa.
   // Suppress only unsolicited onboarding; explicit account and moderation paths are unchanged.

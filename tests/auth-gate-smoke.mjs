@@ -80,7 +80,7 @@ function shouldAutoOpenSignup({value="",focus="",resultVisible=false,panelHidden
   return opened;
 }
 assert.equal(shouldAutoOpenSignup(),1,"untouched first visits retain optional onboarding");
-for(const pathname of ["/tools/photo-studio","/tools/photo-studio/","/tools/aryanzz-creator-studio","/tools/aryanzz-motion-studio"]){
+for(const pathname of ["/tools/library","/tools/photo-studio","/tools/photo-studio/","/tools/aryanzz-creator-studio","/tools/aryanzz-motion-studio"]){
   assert.equal(shouldAutoOpenSignup({pathname}),0,"standalone local editors do not interrupt work with signup: "+pathname);
 }
 assert.equal(shouldAutoOpenSignup({pathname:"/tools/photo-studio-other"}),1,"unrelated tool paths are not exempt from onboarding");

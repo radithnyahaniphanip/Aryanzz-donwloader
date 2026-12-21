@@ -16,8 +16,12 @@ assert.ok(!(auth.missingLogin||[]).some(x=>String(x).includes("AUTH_DB")),"Produ
 assert.ok(!(auth.missingLogin||[]).some(x=>String(x).includes("AUTH_SESSION_SECRET")),"Production login must retain its private session secret");
 
 const payment=await read("/api/membership/payment-config");
-const expectedProvider=process.env.ARYANZZ_EXPECTED_PAYMENT_PROVIDER||"Trakteer";
+const strictTrakteer=process.env.ARYANZZ_REQUIRE_TRAKTEER_READY==="true";
+const expectedProvider=process.env.ARYANZZ_EXPECTED_PAYMENT_PROVIDER||
+  (strictTrakteer ? "Trakteer" : payment.provider);
+assert.ok(["Trakteer","AirPay QRIS"].includes(expectedProvider),"Only configured membership providers are allowed");
 assert.equal(payment.provider,expectedProvider,"Membership must use the configured payment provider");
+if(strictTrakteer)assert.equal(payment.provider,"Trakteer","Payment activation requires Trakteer");
 assert.equal(payment.identityReady,false,"Unauthenticated deployment smoke requests must not claim a device membership session");
 assert.equal(payment.checkoutEnabled,false,"Unauthenticated deployment smoke requests must never receive checkout access");
 if(expectedProvider==="Trakteer"){
