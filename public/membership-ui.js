@@ -1038,8 +1038,8 @@
       ["Periode",periodLabel(order.billingPeriod)+" · "+periodDuration(order.billingPeriod,order.planId,order.durationDays)],
       ...(Number(order.accessStartsAt)>0?[["Mulai akses transaksi ini",formatDate(order.accessStartsAt)]]:[]),
       ...(Number(order.accessEndsAt)>0?[["Akhir akses transaksi ini",formatDate(order.accessEndsAt)]]:[]),
-      ...(isTrakteer?[["Nominal dukungan",money(order.amount)],["Biaya layanan","Ditentukan Trakteer"]]:[["Harga paket",money(order.amount)],["Biaya layanan",money(order.feeAmount||0)],["Total lunas",money(order.totalAmount||order.amount)]]),
-      ["Aplikasi dipilih",isTrakteer?"Trakteer":({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod]||"QRIS"],
+      ...(isTrakteer?trakteerBreakdownRows(order.paymentBreakdown||{baseAmount:order.amount,totalAmount:order.totalAmount||order.amount,feeAmount:order.feeAmount||0}):[["Harga paket",money(order.amount)],["Biaya layanan",money(order.feeAmount||0)],["Total lunas",money(order.totalAmount||order.amount)]]),
+      ["Aplikasi dipilih",({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod]||(isTrakteer?"Trakteer":"QRIS")],
       ["Waktu pembayaran",formatDate(order.paidAt)]
     ];
     rows.forEach(([label,value])=>{
@@ -1213,7 +1213,9 @@
     if (!order || order.status !== "paid" || !order.paidAt) return;
     const paidAt = formatDate(order.paidAt);
     const isTrakteer = order.paymentProvider==="trakteer";
-    const scanner = isTrakteer ? "Trakteer" : ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || "QRIS";
+    const scanner = ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || (isTrakteer?"Trakteer":"QRIS");
+    const trakteerRows=trakteerBreakdownRows(order.paymentBreakdown||{baseAmount:order.amount,totalAmount:order.totalAmount||order.amount,feeAmount:order.feeAmount||0});
+    const trakteerReceiptHtml=trakteerRows.map(([label,value],index)=>`<div class="line ${index===trakteerRows.length-1?"total":""}"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("");
     const html = `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bukti Transaksi ARYANZZ</title>
     <style>body{font:15px/1.6 Arial,sans-serif;color:#172033;margin:0;padding:28px;background:#f3f6fa}.receipt{max-width:620px;margin:auto;padding:28px;background:#fff;border:1px solid #dce4ee;border-radius:18px}.brand{font-size:12px;letter-spacing:2px;font-weight:900;color:#2766b4}.title{font-size:25px;margin:8px 0 3px}.status{display:inline-block;margin:14px 0;padding:6px 11px;border-radius:30px;background:#e6f8ef;color:#13784c;font-weight:800}.line{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #e7edf4}.line span{color:#66758b}.total{font-size:19px;font-weight:900}.foot{margin-top:22px;color:#78869a;font-size:11px}@media print{body{background:#fff;padding:0}.receipt{border:0;box-shadow:none}}</style>
     <main class="receipt"><div class="brand">ARYANZZ MEMBERSHIP</div><h1 class="title">Bukti Transaksi</h1><div>Dokumen pembayaran digital</div><div class="status">PEMBAYARAN BERHASIL</div>
@@ -1221,11 +1223,11 @@
     <div class="line"><span>Paket</span><b>${escapeHtml(order.planName || order.planId || "Membership")}</b></div>
     <div class="line"><span>Periode</span><b>${periodLabel(order.billingPeriod)} · ${periodDuration(order.billingPeriod,order.planId,order.durationDays)}</b></div>
 ${isTrakteer
-      ? `<div class="line"><span>Nominal dukungan</span><b>${escapeHtml(money(order.amount))}</b></div><div class="line"><span>Biaya layanan</span><b>Ditentukan Trakteer</b></div>`
+      ? trakteerReceiptHtml
       : `<div class="line"><span>Harga paket</span><b>${escapeHtml(money(order.amount))}</b></div><div class="line"><span>Biaya transaksi</span><b>${escapeHtml(money(order.feeAmount || 0))}</b></div><div class="line total"><span>Total dibayar</span><b>${escapeHtml(money(order.totalAmount || order.amount))}</b></div>`}
     <div class="line"><span>Waktu pembayaran</span><b>${escapeHtml(paidAt)}</b></div>
     <div class="line"><span>Aplikasi dipilih</span><b>${escapeHtml(scanner)}</b></div>
-${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ berdasarkan webhook Trakteer yang telah diverifikasi server. Nominal di atas adalah nominal dukungan; biaya platform atau pembayaran ditampilkan oleh Trakteer dan tidak direkam sebagai total di ARYANZZ.</p>` : `<p class="foot">Bukti ini dibuat oleh ARYANZZ berdasarkan status pembayaran yang telah diverifikasi oleh server. Simpan dokumen ini sebagai arsip transaksi.</p>`}<button onclick="window.print()">Cetak / Simpan PDF</button></main></html>`;
+${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Trakteer memverifikasi transaksi. Rincian biaya dan total mengikuti respons perhitungan pembayaran Trakteer pada saat checkout.</p>` : `<p class="foot">Bukti ini dibuat oleh ARYANZZ berdasarkan status pembayaran yang telah diverifikasi oleh server. Simpan dokumen ini sebagai arsip transaksi.</p>`}<button onclick="window.print()">Cetak / Simpan PDF</button></main></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = make("a", "");
