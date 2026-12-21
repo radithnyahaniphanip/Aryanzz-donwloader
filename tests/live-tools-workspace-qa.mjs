@@ -457,6 +457,21 @@ try{
    }
    if(screenshots.has(slug))await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+slug+".png",animations:"disabled"});
   }
+  if(!viewport.mobile){
+   const privacyNav=page.locator('nav.nav button[data-nav="privacy"]');
+   await privacyNav.scrollIntoViewIfNeeded();
+   await privacyNav.click();
+   await page.locator("#privacy").waitFor({state:"visible",timeout:15000});
+   const refreshSecurity=page.locator("#aryPrivacyRefreshSecurity");
+   if(await refreshSecurity.isVisible())await refreshSecurity.click();
+   const notificationButton=page.locator("nav.nav .ary-desktop-notif-trigger");
+   const notificationState=await page.evaluate(()=>{const button=document.querySelector("nav.nav .ary-desktop-notif-trigger"),nav=document.querySelector("nav.nav");if(!button||!nav)return null;const b=button.getBoundingClientRect(),n=nav.getBoundingClientRect(),style=getComputedStyle(button);return {innerWidth,display:style.display,visibility:style.visibility,hidden:button.hidden,button:{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height},nav:{top:n.top,bottom:n.bottom,scrollTop:nav.scrollTop,scrollHeight:nav.scrollHeight,clientHeight:nav.clientHeight}};});
+   console.log("DESKTOP_NOTIFICATION_PREVIEW_STATE",JSON.stringify(notificationState));
+   await notificationButton.scrollIntoViewIfNeeded();
+   await notificationButton.click();
+   await page.locator("#aryNotifications").waitFor({state:"visible",timeout:15000});
+   console.log("PASS desktop notification trigger remains accessible after Privacy refresh.");
+  }
   await context.close();
   console.log("PASS "+viewport.name+": 45 tool routes, identities, metadata, responsive panels, and live Photo/Motion editing interactions.");
  }
