@@ -577,7 +577,7 @@
         setMessage("Pilih DANA, GoPay, QRIS, atau m-banking. Setelah memilih metode, invoice dan QRIS dibuat otomatis oleh AirPay.", "info");
       }
     }
-    syncAirPayCooldownUI();
+    if (!trakteerMode) syncAirPayCooldownUI();
     byId("membershipCheckout").scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
@@ -760,7 +760,7 @@
     if (!state.selectedPlan || state.checkoutBusy || state.activeOrderId) return;
     // Never reach the create endpoint during a known provider cooldown.
     // Timer expiry only re-enables a manual readiness check / one user choice.
-    const trakteerMode = state.paymentConfig?.provider === "Trakteer";
+    let trakteerMode = state.paymentConfig?.provider === "Trakteer";
     if (!trakteerMode && syncAirPayCooldownUI()) {
       showAirPayCooldown({
         rateLimitUntil: state.rateLimitUntil,
@@ -772,14 +772,17 @@
       await refreshMe().catch(() => false);
       const status = await api("/api/membership/payment-config", { method: "GET" }).catch(() => null);
       if (status?.response?.ok) state.paymentConfig = status.data;
+      trakteerMode = state.paymentConfig?.provider === "Trakteer";
+      byId("membership")?.classList.toggle("is-trakteer", trakteerMode);
       state.checkoutEnabled = !!(status?.response?.ok && status.data?.checkoutEnabled && state.identityReady);
       if (!state.checkoutEnabled) {
         const config = state.paymentConfig || {};
-        const code = config.merchantBlocked ? "AIRPAY_MERCHANT_BLOCKED"
+        const code = config.provider === "Trakteer" ? "TRAKTEER_NOT_CONFIGURED"
+          : config.merchantBlocked ? "AIRPAY_MERCHANT_BLOCKED"
           : config.sandboxBlocked ? "AIRPAY_SANDBOX_PRODUCTION_BLOCKED"
           : !config.apiKeyReady ? "AIRPAY_KEY_NOT_CONFIGURED"
           : "ARYANZZ_IDENTITY_NOT_READY";
-        const missing = Array.isArray(config.missing) ? config.missing.join(", ") : "ID perangkat atau konfigurasi AirPay";
+        const missing = Array.isArray(config.missing) ? config.missing.join(", ") : config.provider === "Trakteer" ? "TRAKTEER_CREATOR_URL + TRAKTEER_WEBHOOK_TOKEN" : "ID perangkat atau konfigurasi AirPay";
         setCheckoutError("Tagihan belum dapat dibuat: " + missing, code);
         setMessage("", "error");
         return;
