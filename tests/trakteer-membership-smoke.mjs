@@ -10,6 +10,9 @@ class MemoryStorage {
     const entries=[...this.data.entries()].filter(([key])=>key.startsWith(prefix)).slice(0,limit);
     return new Map(entries.map(([key,value])=>[key,structuredClone(value)]));
   }
+  async getAlarm(){return null;}
+  async setAlarm(){return true;}
+  async deleteAlarm(){return true;}
 }
 
 const deviceToken="a".repeat(64);
@@ -64,6 +67,13 @@ const invalidTokenResponse=await store.fetch(new Request(base+"/api/membership/t
   body:JSON.stringify({type:"tip",transaction_id:"trx-invalid",supporter_message:created.order.supportReference,price:created.order.amount,created_at:new Date().toISOString()})
 }));
 assert.equal(invalidTokenResponse.status,401);
+
+const wrongAmountResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
+  method:"POST",
+  headers:{"content-type":"application/json","X-Webhook-Token":webhookToken},
+  body:JSON.stringify({type:"tip",transaction_id:"trx-wrong-amount",supporter_message:"wrong amount "+created.order.supportReference,price:created.order.amount+1,created_at:new Date(created.order.createdAt+500).toISOString()})
+}));
+assert.equal((await wrongAmountResponse.json()).ignored,true);
 
 const ignoredResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",
