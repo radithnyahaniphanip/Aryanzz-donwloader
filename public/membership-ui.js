@@ -661,7 +661,7 @@
       byId("membershipPaymentAmount").textContent = money(order.amount);
       byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly");
       byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
-      byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja · Transfer Bank · UOB EZPAY";
+      byId("membershipSelectedMethod").textContent = "Metode pembayaran mengikuti opsi yang tersedia di halaman Trakteer.";
       byId("membershipPaymentCountdown").textContent = "MENUNGGU";
       const caption=document.querySelector(".ary-membership-countdown-caption");
       if(caption)caption.textContent="Status diperbarui otomatis setelah webhook Trakteer terverifikasi";
