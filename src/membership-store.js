@@ -748,11 +748,7 @@ export class MembershipStore {
     if (path === "/api/membership/catalog" && method === "GET") {
       const trakteerSelected=this.trakteerSelected();
       const trakteerReady=this.trakteerReady();
-      const plans=PLANS.map(p=>({
-        ...p,
-        ...(trakteerSelected?{weeklyPrice:p.monthlyPrice,yearlyPrice:p.monthlyPrice,weeklyDurationDays:30,durationDays:30,yearlyDurationDays:30}:{}),
-        features:[...p.features]
-      }));
+      const plans=PLANS.map(p=>({...p,features:[...p.features]}));
       return json({
         ok: true,
         pricingStatus: "active",
@@ -786,12 +782,12 @@ export class MembershipStore {
           identityReady,identityMode:session?.deviceBound?"device":"account",
           provider:"Trakteer",mode:ready?"live":"not-configured",creatorUrl,webhookUrl,
           webhookReady,statusVerification:"trakteer-webhook",
-          methods:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"],
+          methods:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank","UOB EZPAY"],
           missing,
           message:!identityReady
             ?"ID perangkat ARYANZZ belum tersedia. Muat ulang halaman."
             :ready
-              ?"Trakteer siap. Pembayaran dicocokkan menggunakan kode pesanan dan diverifikasi melalui webhook."
+              ?"Trakteer siap. Pembayaran dicocokkan menggunakan kode pesanan dan diverifikasi melalui webhook. Durasi akses mengikuti paket dan periode yang dipilih."
               :"Trakteer belum siap. Pengelola harus melengkapi tautan kreator dan secret webhook di Cloudflare."
         });
       }
@@ -867,7 +863,8 @@ export class MembershipStore {
           {id:"qris",name:"QRIS",description:"Pembayaran melalui halaman Trakteer."},
           {id:"shopeepay",name:"ShopeePay",description:"Pembayaran melalui halaman Trakteer."},
           {id:"linkaja",name:"LinkAja",description:"Pembayaran melalui halaman Trakteer."},
-          {id:"bank",name:"Transfer Bank",description:"Pembayaran melalui halaman Trakteer."}
+          {id:"bank",name:"Transfer Bank",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"uob-ezpay",name:"UOB EZPAY",description:"Pembayaran melalui halaman Trakteer."}
         ]
       });
       return json({
@@ -1003,10 +1000,11 @@ export class MembershipStore {
     try{body=await request.json();}catch{return json({ok:false,error:"Data checkout tidak valid."},400);}
     const plan=PLANS.find(item=>item.id===String(body?.planId||""));
     const billingPeriod=String(body?.billingPeriod||"monthly").toLowerCase();
-    if(!plan||billingPeriod!=="monthly")
-      return json({ok:false,error:"Pilih paket Membership bulanan. Setiap reward Trakteer berlaku 30 hari."},400);
-    const amount=Number(plan.monthlyPrice);
-    if(!Number.isSafeInteger(amount)||amount<1000||amount>10000000)
+    if(!plan||!["weekly","monthly","yearly"].includes(billingPeriod))
+      return json({ok:false,error:"Pilih periode Membership yang tersedia."},400);
+    const amount=Number(billingPeriod==="weekly"?plan.weeklyPrice:billingPeriod==="yearly"?plan.yearlyPrice:plan.monthlyPrice);
+    const durationDays=Number(billingPeriod==="weekly"?plan.weeklyDurationDays:billingPeriod==="yearly"?plan.yearlyDurationDays:plan.durationDays);
+    if(!Number.isSafeInteger(amount)||amount<1000||amount>10000000||!Number.isSafeInteger(durationDays)||durationDays<1||durationDays>366)
       return json({ok:false,error:"Nominal paket tidak valid."},400);
     const currentMembership=await this.membershipFor(session.id);
     if(currentMembership.status==="active"&&(TIER_RANK[plan.id]||0)<(TIER_RANK[currentMembership.tier]||0))
@@ -1042,8 +1040,8 @@ export class MembershipStore {
     const id="ARYM-"+now.toString(36).toUpperCase()+"-"+randomId().slice(0,8);
     const supportReference="ARYANZZ-"+randomId().replace(/[^a-z0-9]/gi,"").slice(0,16).toUpperCase();
     const order={
-      id,userId:session.id,planId:plan.id,planName:plan.name+" · 30 Hari",
-      billingPeriod:"monthly",durationDays:30,paymentMethod:"trakteer",
+      id,userId:session.id,planId:plan.id,planName:plan.name+" · "+durationDays+" Hari",
+      billingPeriod,durationDays,paymentMethod:"trakteer",
       amount,totalAmount:amount,feeAmount:0,status:"pending",paymentProvider:"trakteer",
       customerName:"",customerEmail:"",createdAt:now,checkoutExpiresAt:now+24*60*60*1000,
       transactionId:null,providerTransactionId:null,qrUrl:null,payUrl:creatorUrl,
@@ -1057,7 +1055,7 @@ export class MembershipStore {
     return json({
       ok:true,order:publicOrder(order),
       payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,feeAmount:0,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"]},
-      message:"Buka halaman kreator Trakteer, pilih metode pembayaran, lalu tempel kode pesanan pada pesan dukungan. Membership aktif setelah webhook memverifikasi transaksi."
+      message:"Buka halaman kreator Trakteer, pilih nominal sesuai periode paket, lalu tempel kode pesanan pada pesan dukungan. Membership aktif selama "+durationDays+" hari setelah webhook memverifikasi transaksi."
     },201);
   }
 
