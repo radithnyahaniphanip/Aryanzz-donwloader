@@ -1084,17 +1084,29 @@ export class MembershipStore {
     if(cachedQuote&&Number(cachedQuote.expiresAt)>Date.now()&&cachedQuote.quote)return cachedQuote.quote;
     const raw=await this.trakteerPaymentClient().getTotalAmount(methodId,amount,feeBySupporter);
     const totalAmount=Number(raw?.total_price);
-    if(!Number.isSafeInteger(totalAmount)||totalAmount<amount||totalAmount>20000000)
+    if(!Number.isSafeInteger(totalAmount)||totalAmount<amount||totalAmount>20000000||raw?.price!=null&&Number(raw.price)!==amount)
       throw new Error("Rincian total pembayaran dari Trakteer tidak valid.");
     const moneyOrNull=value=>value!==undefined&&value!==null&&value!==""&&Number.isFinite(Number(value))
       ?Math.max(0,Math.round(Number(value))):null;
-    const taxCandidates=[
-      raw?.ppn_amount,raw?.tax_amount,raw?.vat_amount,
-      raw?.transfer_fee_info?.ppn_amount,raw?.transfer_fee_info?.tax_amount,
-      raw?.platform_fee_info?.ppn_amount,raw?.platform_fee_info?.tax_amount
-    ];
-    const taxValue=taxCandidates.find(value=>moneyOrNull(value)!==null);
-    const ppnRate=method.ppn;
+    const findTaxAmount=(value,depth=0)=>{
+      if(!value||typeof value!=="object"||depth>4)return null;
+      for(const [key,item] of Object.entries(value)){
+        if(/(?:ppn|tax|vat).*(?:amount|nominal|value)|(?:amount|nominal|value).*(?:ppn|tax|vat)/i.test(key)){
+          const amountValue=moneyOrNull(item);if(amountValue!==null)return amountValue;
+        }
+      }
+      for(const item of Object.values(value)){
+        if(item&&typeof item==="object"){const found=findTaxAmount(item,depth+1);if(found!==null)return found;}
+      }
+      return null;
+    };
+    const taxCandidates=[raw?.ppn_amount,raw?.tax_amount,raw?.vat_amount,
+      raw?.transfer_fee_info,raw?.platform_fee_info];
+    const directTax=taxCandidates.slice(0,3).find(value=>moneyOrNull(value)!==null);
+    const ppnAmount=moneyOrNull(directTax)??findTaxAmount(taxCandidates[3])??findTaxAmount(taxCandidates[4]);
+    const rawPpnRate=method.ppn;
+    const ppnRate=rawPpnRate!=null&&Number.isFinite(Number(rawPpnRate))
+      ?(Number(rawPpnRate)>0&&Number(rawPpnRate)<=1?Number(rawPpnRate)*100:Number(rawPpnRate)):null;
     const quote={
       method:methodId,methodName:method.label,baseAmount:amount,
       paymentFee:moneyOrNull(raw?.payment_fee),
@@ -1102,7 +1114,7 @@ export class MembershipStore {
       platformFee:moneyOrNull(raw?.supporter_platform_fee),
       extraPlatformFee:moneyOrNull(raw?.extra_platform_fee),
       ppnRate:ppnRate,
-      ppnAmount:moneyOrNull(taxValue),
+      ppnAmount:ppnAmount,
       totalAmount,feeAmount:totalAmount-amount,
       feePaidBySupporter:raw?.is_payment_fee_by_supporter===true
     };
