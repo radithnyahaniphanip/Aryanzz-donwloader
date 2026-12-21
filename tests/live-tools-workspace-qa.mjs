@@ -315,7 +315,7 @@ try{
      await page.locator("#amsExport").click();
      const videoDownload=await videoExport;
      assert.equal(await videoDownload.failure(),null,viewport.name+" Motion Studio export must finish saving in Chromium");
-     assert.match(videoDownload.suggestedFilename(),/\\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
+     assert.match(videoDownload.suggestedFilename(),/\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
      const captureSize=await page.evaluate(()=>window.__amsCaptureSize);
      assert.deepEqual(captureSize,{width:1280,height:720,fps:24},viewport.name+" Motion Studio must export a real 720p WebM file at the selected frame rate.");
  
