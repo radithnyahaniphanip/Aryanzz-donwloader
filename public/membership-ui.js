@@ -1421,6 +1421,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       const price = priceForPeriod(plan, period);
       byId("membershipCheckoutSummary").textContent =
         money(price) + " untuk " + periodDuration(period,plan.id) + ".";
+      if(state.paymentConfig?.provider==="Trakteer"&&!byId("membershipCheckout").hidden)void refreshTrakteerQuote();
     }
     renderPlans();
     byId("membershipPlans").scrollLeft = 0;
