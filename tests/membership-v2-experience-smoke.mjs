@@ -167,3 +167,16 @@ assert.ok(!html.includes("Memuat katalog membership…"),"Unwanted catalog place
 assert.ok(!html.includes('data-panel="imageTools" data-membership-min="max"') && !html.includes('id="imageTools" data-membership-min="max"'), "Local Photo Studio should not require paid AI membership.");
 assert.ok(!html.includes('data-panel="motionStudio" data-membership-min="'), "Local Motion Studio editing should not require paid AI membership.");
 console.log("ARYANZZ V2 Membership history, exact weekly duration, expiry locks and receipt UI tests passed.");
+
+
+// Trakteer instructions and the AirPay placeholders must remain in the hidden
+// invoice panel. Browsers repair a stray closing DIV by popping that panel.
+const invoiceMarkup=html.split('id="membershipPayment" hidden>')[1]?.split('</section>')[0]||"";
+const invoiceDepth={value:0};
+for(const token of invoiceMarkup.matchAll(/<\/?div\b[^>]*>/gi)){
+  invoiceDepth.value+=token[0].startsWith("</")?-1:1;
+  assert.ok(invoiceDepth.value>=0,"A stray closing DIV exposes QRIS before an invoice exists");
+}
+assert.equal(invoiceDepth.value,0);
+assert.match(invoiceMarkup,/id="membershipPaymentAmount"/);
+assert.match(invoiceMarkup,/id="membershipCheckStatus"/);
