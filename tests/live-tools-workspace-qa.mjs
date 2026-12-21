@@ -357,6 +357,9 @@ try{
   body:JSON.stringify({ok:true,results:[],items:[],data:[]})
  }));
  await navPage.goto(base+"/tools",{waitUntil:"commit",timeout:30000});
+ await navPage.evaluate(async()=>{await window.aryanzzAuthReady;});
+ const guestClose=navPage.locator("#aryAuthClose");
+ if(await guestClose.isVisible())await guestClose.click();
  await navPage.locator("#toolGrid .tool").first().waitFor({state:"visible",timeout:20000});
  const first=await navPage.locator("#toolGrid .tool").first().getAttribute("data-tool-route");
  assert.ok(first,"Tools catalogue card did not expose its route");
@@ -364,6 +367,7 @@ try{
  await navPage.waitForFunction(slug=>location.pathname==="/tools/"+slug&&document.body.dataset.aryToolSlug===slug,first,{timeout:15000});
  await navPage.evaluate(()=>history.back());
  await navPage.waitForFunction(()=>location.pathname==="/tools"&&document.body.dataset.view==="tools",{timeout:15000});
+ await navPage.locator("#aryGuideOverlay").waitFor({state:"hidden",timeout:5000});
  await navPage.evaluate(()=>history.forward());
  await navPage.waitForFunction(slug=>location.pathname==="/tools/"+slug&&document.body.dataset.aryToolSlug===slug,first,{timeout:15000});
  await navContext.close();
