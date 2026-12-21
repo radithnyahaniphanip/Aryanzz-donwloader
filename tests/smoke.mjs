@@ -35,6 +35,7 @@ const audioStudioJs=file("../public/audio-studio.js");
 const audioStudioCss=file("../public/audio-studio.css");
 const workspaceNavigationJs=file("../public/workspace-navigation.js");
 const workspaceHomeJs=file("../public/workspace-home.js");
+const workspaceLayoutJs=file("../public/workspace-layout.js");
 const workspaceLibraryJs=file("../public/workspace-library.js");
 const workspaceLibraryCss=file("../public/workspace-library.css");
 const ffmpegBootstrap=file("../public/ffmpeg-worker-bootstrap.js");
