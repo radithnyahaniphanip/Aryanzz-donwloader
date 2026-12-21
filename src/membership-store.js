@@ -1056,7 +1056,7 @@ export class MembershipStore {
     await this.ctx.storage.put("order:"+id,order);
     await this.ctx.storage.put("trakteer-reference:"+supportReference,id);
     await this.saveOrderList(session.id,order);
-    await this.scheduleStatusCheck();
+    await this.scheduleStatusCheck(order);
     return json({
       ok:true,order:publicOrder(order),
       payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank","UOB EZPAY"]},
@@ -1686,10 +1686,14 @@ export class MembershipStore {
     return order;
   }
 
-  async scheduleStatusCheck() {
+  async scheduleStatusCheck(order = null) {
     try {
       const current = await this.ctx.storage.getAlarm();
-      const next = Date.now() + STATUS_POLL_MS;
+      const now = Date.now();
+      const requested = order?.paymentProvider === "trakteer"
+        ? Number(order.checkoutExpiresAt || (Number(order.createdAt || now) + 24 * 60 * 60 * 1000))
+        : now + STATUS_POLL_MS;
+      const next = Number.isFinite(requested) && requested > now ? requested : now + STATUS_POLL_MS;
       if (!current || current > next) await this.ctx.storage.setAlarm(next);
     } catch (error) {
       console.warn("[ARYANZZ_MEMBERSHIP] alarm_schedule_failed", error && error.name || "unknown");
@@ -1701,6 +1705,11 @@ export class MembershipStore {
       const entries = await this.ctx.storage.list({ prefix: "order:", limit: 1000 });
       const now = Date.now();
       const pendingOrders = Array.from(entries.values()).filter(order => order && order.status === "pending");
+      const pendingGateway = pendingOrders.filter(order => order.paymentProvider !== "trakteer");
+      const pendingTrakteer = pendingOrders.filter(order => order.paymentProvider === "trakteer");
+      const trakteerExpiry = order => Number(order.checkoutExpiresAt || (Number(order.createdAt || now) + 24 * 60 * 60 * 1000));
+      const dueTrakteer = pendingTrakteer.filter(order => trakteerExpiry(order) <= now);
+
       // Expired AirPay invoices can still settle late. Check recent expired
       // invoices less frequently, for up to one day, even without a webhook.
       const recentExpired = Array.from(entries.values()).filter(order => {
@@ -1710,21 +1719,29 @@ export class MembershipStore {
           now - expiry < LATE_PAYMENT_RECHECK_WINDOW_MS &&
           now - Number(order.lastCheckedAt || 0) >= EXPIRED_RECHECK_MS;
       });
-      if (!pendingOrders.length && !recentExpired.length) {
-        // Keep a slower alarm for recent expired invoices whose next
-        // recheck is not yet due; otherwise the alarm can stop.
-        const stillWithinWindow = Array.from(entries.values()).some(order => {
-          const expiry = Date.parse(String(order?.expiryAt || ""));
-          return order && order.status === "expired" && Number.isFinite(expiry) &&
-            expiry <= now && now - expiry < LATE_PAYMENT_RECHECK_WINDOW_MS;
-        });
-        if (stillWithinWindow) await this.ctx.storage.setAlarm(now + EXPIRED_RECHECK_MS);
+      const stillWithinWindow = Array.from(entries.values()).some(order => {
+        const expiry = Date.parse(String(order?.expiryAt || ""));
+        return order && order.status === "expired" && Number.isFinite(expiry) &&
+          expiry <= now && now - expiry < LATE_PAYMENT_RECHECK_WINDOW_MS;
+      });
+
+      // Trakteer does not have a status-poll API. Its pending orders need only
+      // one alarm at expiry; the webhook activates paid orders immediately.
+      const orders = pendingGateway.concat(dueTrakteer, recentExpired);
+      if (!orders.length) {
+        const nextTrakteerExpiry = pendingTrakteer
+          .map(trakteerExpiry)
+          .filter(expiry => Number.isFinite(expiry) && expiry > now)
+          .reduce((min, expiry) => Math.min(min, expiry), Infinity);
+        const nextExpiredCheck = stillWithinWindow ? now + EXPIRED_RECHECK_MS : Infinity;
+        const next = Math.min(nextTrakteerExpiry, nextExpiredCheck);
+        if (Number.isFinite(next)) await this.ctx.storage.setAlarm(next);
         else await this.ctx.storage.deleteAlarm();
         return;
       }
 
-      // Serve pending payments first; old expired invoices are secondary.
-      const orders = pendingOrders.concat(recentExpired);
+      // Serve gateway payments first; due Trakteer expirations and old expired
+      // invoices are secondary and are processed in bounded batches.
       const cursor = String(await this.ctx.storage.get("membership-alarm-cursor") || "");
       let start = orders.findIndex(order => String(order.id) > cursor);
       if (start < 0) start = 0;
@@ -1743,7 +1760,17 @@ export class MembershipStore {
       }
 
       if (batch.length) await this.ctx.storage.put("membership-alarm-cursor", String(batch[batch.length - 1].id));
-      await this.ctx.storage.setAlarm(Date.now() + (pendingOrders.length ? STATUS_POLL_MS : EXPIRED_RECHECK_MS));
+      const hasDueTrakteer = pendingTrakteer.some(order => trakteerExpiry(order) <= Date.now());
+      const nextGatewayPoll = pendingGateway.length ? Date.now() + STATUS_POLL_MS : Infinity;
+      const nextTrakteerExpiry = hasDueTrakteer
+        ? Date.now() + STATUS_POLL_MS
+        : pendingTrakteer.map(trakteerExpiry)
+          .filter(expiry => Number.isFinite(expiry) && expiry > Date.now())
+          .reduce((min, expiry) => Math.min(min, expiry), Infinity);
+      const nextExpiredCheck = stillWithinWindow ? Date.now() + EXPIRED_RECHECK_MS : Infinity;
+      const next = Math.min(nextGatewayPoll, nextTrakteerExpiry, nextExpiredCheck);
+      if (Number.isFinite(next)) await this.ctx.storage.setAlarm(next);
+      else await this.ctx.storage.deleteAlarm();
     } catch (error) {
       console.error("[ARYANZZ_MEMBERSHIP] alarm_failed", error && error.name || "unknown");
       await this.ctx.storage.setAlarm(Date.now() + STATUS_POLL_MS).catch(() => {});
