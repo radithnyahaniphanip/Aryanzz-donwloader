@@ -460,6 +460,11 @@ try{
   if(!viewport.mobile){
    const notificationPage=await context.newPage();
    await notificationPage.goto(base+"/",{waitUntil:"domcontentloaded"});
+   const authGate=notificationPage.locator("#aryAuthGate");
+   if(await authGate.isVisible()){
+    await notificationPage.locator("#aryAuthClose").click();
+    await authGate.waitFor({state:"hidden",timeout:10000});
+   }
    const privacyNav=notificationPage.locator('nav.nav button[data-nav="privacy"]');
    await privacyNav.waitFor({state:"visible",timeout:15000});
    await privacyNav.scrollIntoViewIfNeeded();
