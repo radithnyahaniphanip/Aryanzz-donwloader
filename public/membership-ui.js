@@ -906,6 +906,17 @@
       });
       return;
     }
+    if (trakteerMode) {
+      const expectedAmount=priceForPeriod(state.selectedPlan,state.period);
+      if(!state.paymentQuote||state.paymentQuote.method!==state.paymentMethod||Number(state.paymentQuote.baseAmount)!==Number(expectedAmount))await refreshTrakteerQuote();
+      if(!state.paymentQuote)return;
+      const ovoPhone=String(byId("membershipOvoPhone")?.value||"").replace(/[\\s-]/g,"");
+      if(state.paymentMethod==="ovo"&&!/^08\\d{8,12}$/.test(ovoPhone)){
+        setMessage("Masukkan nomor HP OVO aktif dengan format 08xxxxxxxxxx sebelum melanjutkan.","warning");
+        byId("membershipOvoPhone")?.focus();
+        return;
+      }
+    }
     if (!state.checkoutEnabled) {
       await refreshMe().catch(() => false);
       const status = await api("/api/membership/payment-config", { method: "GET" }).catch(() => null);
@@ -930,15 +941,16 @@
     // One automatic gateway-create attempt per selected plan/period.
     // Tapping seven wallet preference cards must not produce seven
     // separate requests to the SAME AirPay QRIS endpoint.
-    state.gatewayAttemptedForCart = state.selectedPlan.id + ":" + state.period;
+    if (!trakteerMode) state.gatewayAttemptedForCart = state.selectedPlan.id + ":" + state.period;
     state.checkoutBusy = true;
     const button = byId("membershipCreateInvoice");
     button.disabled = true;
     byId("membershipTrakteerStart").disabled = true;
     const methodButtons = [...document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]")];
     methodButtons.forEach(item => item.disabled = true);
-    button.textContent = trakteerMode ? "Menyiapkan kode Trakteer…" : "Membuat invoice…";
-    setMessage(trakteerMode ? "Menyiapkan kode dukungan Trakteer…" : "Menyiapkan QRIS…", "info");
+    button.textContent = trakteerMode ? "Menyiapkan checkout…" : "Membuat invoice…";
+    byId("membershipTrakteerStart").textContent = trakteerMode ? "Memproses pembayaran…" : "Bayar Sekarang";
+    setMessage(trakteerMode ? "Membuat checkout "+(trakteerMethodNames[state.paymentMethod]||"Trakteer")+"…" : "Menyiapkan QRIS…", "info");
 
     try {
       const result = await api(trakteerMode ? "/api/membership/trakteer/orders" : "/api/membership/orders", {
@@ -948,7 +960,8 @@
           billingPeriod: state.period,
           paymentMethod: state.paymentMethod || "qris",
           customerName: byId("membershipCustomerName").value.trim(),
-          customerEmail: byId("membershipCustomerEmail").value.trim()
+          customerEmail: byId("membershipCustomerEmail").value.trim(),
+          ovoPhone: byId("membershipOvoPhone")?.value.trim()||""
         })
       });
 
@@ -986,9 +999,11 @@
       state.checkoutBusy = false;
       button.disabled = false;
       methodButtons.forEach(item => item.disabled = false);
-      button.textContent = trakteerMode ? "Buat kode dukungan" : "Buat invoice QRIS";
+      button.textContent = trakteerMode ? "Bayar Sekarang" : "Buat invoice QRIS";
+      byId("membershipTrakteerStart").textContent = "Bayar Sekarang";
       byId("membershipTrakteerStart").disabled = false;
       if (!trakteerMode) syncAirPayCooldownUI();
+      else syncTrakteerPayButton();
     }
   }
 
