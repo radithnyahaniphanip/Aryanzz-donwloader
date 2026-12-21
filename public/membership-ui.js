@@ -568,7 +568,7 @@
       if (trakteerMode) {
         byId("membershipTrakteerStart").hidden = false;
         byId("membershipMethodGrid").hidden = true;
-        byId("membershipCheckoutPaymentIntro").textContent = "Lanjutkan ke halaman Trakteer. Pilih DANA, GoPay, OVO, QRIS, atau metode lain yang tersedia di sana. Setiap paket berlaku 30 hari.";
+        byId("membershipCheckoutPaymentIntro").textContent = "Lanjutkan ke halaman Trakteer, pilih metode pembayaran, lalu masukkan nominal persis sesuai paket dan periode. Akses aktif sesuai durasi paket; pembayaran satu kali dan tidak diperpanjang otomatis.";
         setMessage("Tekan Lanjut ke Trakteer untuk membuat kode pesanan. Tempel kode tersebut pada pesan dukungan agar membership dapat diaktifkan otomatis.", "info");
       } else {
         byId("membershipTrakteerStart").hidden = true;
@@ -660,7 +660,7 @@
       byId("membershipPaymentAmount").textContent = money(data.totalAmount || order.totalAmount || order.amount);
       byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly") + " · " + money(order.amount);
       byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
-      byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja · Transfer Bank";
+      byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja · Transfer Bank · UOB EZPAY";
       byId("membershipPaymentCountdown").textContent = "MENUNGGU";
       const caption=document.querySelector(".ary-membership-countdown-caption");
       if(caption)caption.textContent="Status diperbarui otomatis setelah webhook Trakteer terverifikasi";
