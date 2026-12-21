@@ -1,26 +1,27 @@
-# ARYANZZ Membership — Trakteer setup
+# ARYANZZ Membership — Trakteer Simple Page setup
 
-This integration uses Trakteer **Stream Gift** for one-time membership payments. Trakteer is not a subscription manager or a direct payment gateway; payment processing is handled by Trakteer's payment partners.
+ARYANZZ uses Trakteer **Tip / Simple Page** (`/tip`) to receive one-time membership payments. Trakteer processes payments through its payment partners; ARYANZZ activates membership only after its webhook validates the payment.
 
-## 1. Configure the Trakteer creator page
+**Do not use Stream Gift (`/gift`) for membership checkout.** Trakteer documents Stream Gift as a live-stream support feature and says Stream Gift units cannot be used to claim rewards. ARYANZZ membership is a benefit, so use the regular Tip / Simple Page instead.
 
-1. Open the creator dashboard in Trakteer.
-2. Enable the Stream Gift page.
-3. Set the Trakteer support unit to **Rp1,000**. All ARYANZZ package prices are multiples of Rp1,000.
-4. Enable the support message field. If Trakteer offers a required-message setting, enable it; otherwise tell members not to leave the message blank.
-5. Set the support display to direct Rupiah amount, not a fixed unit count.
-6. For Stream Gift, set every support level's minimum to one unit (Rp1,000), or remove higher minimums that would force a package amount upward. Trakteer can adjust direct amounts to the selected unit/level minimum; ARYANZZ intentionally rejects any amount that differs from the order.
-7. Preferred page: `https://trakteer.id/<creator-slug>/gift` for direct Rupiah amount. If the creator account does not have Stream Gift, use the Simple Page `https://trakteer.id/<creator-slug>/tip`; set the unit price to Rp1,000 and let the supporter choose the quantity matching the exact package amount.
+## 1. Configure the creator page
 
-The Worker accepts `TRAKTEER_CREATOR_URL` as the base creator URL, a complete `/gift` URL, or a complete `/tip` URL. A base URL defaults to `/gift`; explicit `/tip` is preserved.
+1. Sign in to the Trakteer creator dashboard.
+2. Open **Edit Page** and configure the **Simple Page**.
+3. Set the Trakteer support unit to **Rp1,000**. All ARYANZZ package prices must be exact multiples of Rp1,000; the regression test checks this.
+4. Enable the supporter message field. Members must paste their unique ARYANZZ order code into this message.
+5. Remove any minimum tip amount above one unit, or otherwise make sure every ARYANZZ package can be paid at an exact amount.
+6. Use this page URL: `https://trakteer.id/<creator-slug>/tip`.
 
-## 2. Configure the Worker
+The Worker accepts `TRAKTEER_CREATOR_URL` as either the base creator URL (`https://trakteer.id/<creator-slug>`) or the complete `/tip` URL. A base URL is normalized to `/tip`. The `/gift` path is intentionally rejected for membership checkout.
 
-The repository already selects `MEMBERSHIP_PAYMENT_PROVIDER=trakteer` in `wrangler.toml`. Set the creator URL as a non-secret Worker variable in Cloudflare Dashboard:
+## 2. Configure the Cloudflare Worker
+
+The repository selects `MEMBERSHIP_PAYMENT_PROVIDER=trakteer` in `wrangler.toml`. Set the creator URL as a non-secret Worker variable in Cloudflare Dashboard:
 
 1. Open **Workers & Pages → aryanzz-donwloader → Settings → Variables and Secrets**.
 2. Add a text variable named `TRAKTEER_CREATOR_URL`.
-3. Set its value to `https://trakteer.id/<creator-slug>`. The Worker adds `/gift` automatically.
+3. Set it to `https://trakteer.id/<creator-slug>`. The Worker adds `/tip` automatically.
 
 Set the webhook token as a Worker secret. Never commit it to GitHub or place it in browser JavaScript:
 
@@ -38,15 +39,17 @@ In the Trakteer creator dashboard, open **Integrasi → Webhook** and configure:
 - Header token: the same value stored as `TRAKTEER_WEBHOOK_TOKEN`
 - Event: `tip`
 
-Save and enable the webhook. Use **Send Webhook Test**. The Worker acknowledges Trakteer test transaction IDs without activating a membership.
+Save and enable the webhook. Use **Send Webhook Test**. Test notifications must never activate membership.
 
-## 4. How a real purchase works
+Trakteer documents the `X-Webhook-Token` header for request verification and retries failed webhook delivery three times. After three failed deliveries, the webhook can be disabled automatically. Check the Trakteer webhook event history after testing.
+
+## 4. How a member pays
 
 1. The member chooses Starter, Pro, Ultra, or Max and selects weekly, monthly, or yearly.
 2. ARYANZZ creates a unique order code and displays the exact support amount.
-3. The member opens Stream Gift, enters the exact Rupiah amount, and pastes the order code into the support message.
-4. Trakteer sends a signed-by-token webhook event to the Worker.
-5. The Worker matches the unique order code, exact amount, event timestamp, and transaction ID before activating the package.
+3. The member opens the Simple Page `/tip`, selects the number of Rp1,000 units that equals the displayed package amount, and pastes the order code into the supporter message.
+4. The member checks the final amount shown by Trakteer and completes payment.
+5. Trakteer sends a `tip` webhook. The Worker validates the token, unique order code, exact gross `price`, event time, and transaction ID before activating membership.
 
 The current package durations are preserved:
 
@@ -57,15 +60,19 @@ The current package durations are preserved:
 | Ultra | 21 days | 90 days | 365 days |
 | Max | 28 days | 120 days | 365 days |
 
-Trakteer payments are one-time supports. ARYANZZ does not auto-renew the package. Members must purchase again to extend access.
+Trakteer payments are one-time supports. ARYANZZ does not auto-renew membership; members must purchase again to extend access.
 
-## 5. Important safeguards
+## 5. Fees and safeguards
 
-- The amount must match exactly; mismatched payments do not activate membership.
-- The webhook's `price` field is the gross support amount; `net_amount` is the amount after platform/payment deductions. ARYANZZ matches `price` to the order amount, so fees do not change the membership amount check.
-- The unique order code must be included in the support message.
-- Webhook requests without the correct `X-Webhook-Token` are rejected.
-- Duplicate webhook transaction IDs are idempotently ignored.
-- The support amount may be subject to Trakteer platform or payment fees. The ARYANZZ amount is the support amount, not a promise of the final amount shown by the payment provider.
-- Trakteer support transactions may be non-refundable under Trakteer's terms. Test with a small real payment only after the creator page and webhook are configured.
+- The webhook `price` field is the gross support amount; `net_amount` is the amount received after deductions. ARYANZZ matches `price` to the package amount, not `net_amount`.
+- Trakteer currently lists a 5% platform fee. Payment gateway fees vary by method and can be configured to be borne by the supporter or the creator. The final amount at Trakteer may therefore differ from the ARYANZZ package amount.
+- Mismatched amounts, missing order codes, invalid webhook tokens, old events, and duplicate transaction IDs must not activate membership.
+- Trakteer Tip transactions are non-refundable under its terms, except where required by law. Test with a small real payment only after the creator page and webhook are configured.
 - Preview Workers do not receive the production webhook secret and must not accept live payments.
+
+Official references:
+- [Trakteer Simple Page](https://help.trakteer.id/help-center/articles/62/x)
+- [Trakteer Stream Gift restrictions](https://help.trakteer.id/help-center/articles/87/stream-gift-page)
+- [Trakteer webhook payload and token](https://help.trakteer.id/help-center/articles/70/panduan-webhook)
+- [Trakteer fees](https://new.trakteer.id/feature-and-pricing)
+- [Trakteer terms](https://new.trakteer.id/terms)
