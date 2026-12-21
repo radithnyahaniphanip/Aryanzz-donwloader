@@ -458,6 +458,8 @@ try{
    if(screenshots.has(slug))await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+slug+".png",animations:"disabled"});
   }
   if(!viewport.mobile){
+   await page.evaluate(()=>window.aryanzzShowPanel?.("home"));
+   await page.locator("#home").waitFor({state:"visible",timeout:10000});
    const privacyNav=page.locator('nav.nav button[data-nav="privacy"]');
    await privacyNav.scrollIntoViewIfNeeded();
    await privacyNav.click();
