@@ -22,11 +22,9 @@ The integration resolves the creator ID from the first path segment of the URL, 
 
 The repository selects `MEMBERSHIP_PAYMENT_PROVIDER=trakteer` and sets `TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"` in `wrangler.toml`.
 
-Set `TRAKTEER_CREATOR_URL` as a non-secret Worker variable in Cloudflare Dashboard:
+The owner-provided creator profile is configured as the non-secret Worker variable `TRAKTEER_CREATOR_URL = "https://trakteer.id/Aryanz2855"` in `wrangler.toml`. The isolated Preview intentionally keeps this value blank and has no production webhook secret. Do not add production credentials to Preview.
 
-1. Open **Workers & Pages → aryanzz-donwloader → Settings → Variables and Secrets**.
-2. Add a text variable named `TRAKTEER_CREATOR_URL`.
-3. Set it to `https://trakteer.id/<creator-slug>`.
+For a different creator profile, change `TRAKTEER_CREATOR_URL` in the production `[vars]` section and deploy through the repository release workflow.
 
 If the creator account is configured so the creator pays the payment-gateway fee, change `TRAKTEER_PAYMENT_FEE_BY_SUPPORTER` to `false` in the Worker variables and redeploy. The quote flag must match the creator's actual Trakteer setting; it does not change that setting on Trakteer.
 
