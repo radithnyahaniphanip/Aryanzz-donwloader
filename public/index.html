@@ -1471,7 +1471,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
   <section class="ary-membership-checkout" id="membershipCheckout" hidden>
     <h3 id="membershipCheckoutTitle">Checkout membership</h3>
     <p id="membershipCheckoutSummary">Pilih paket untuk melanjutkan.</p>
-    <p class="ary-pay-method-intro">Pilih aplikasi pembayaran. Setelah dipilih, invoice dan QRIS AirPay dibuat otomatis oleh server—tidak perlu menekan tombol buat invoice lagi.</p>
+    <p class="ary-pay-method-intro" id="membershipCheckoutPaymentIntro">Pilih metode pembayaran yang tersedia untuk menyelesaikan membership.</p>
     <div class="ary-pay-method-grid" id="membershipMethodGrid" role="group" aria-label="Pilih metode pembayaran">
       <button type="button" class="ary-pay-method" data-ary-pay-method="qris"><strong>▦ QRIS</strong><small>Semua aplikasi QRIS</small></button>
       <button type="button" class="ary-pay-method" data-ary-pay-method="dana"><strong>DANA</strong><small>Bayar melalui QRIS</small></button>
@@ -1481,6 +1481,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <button type="button" class="ary-pay-method" data-ary-pay-method="shopeepay"><strong>ShopeePay</strong><small>Bayar melalui QRIS</small></button>
       <button type="button" class="ary-pay-method ary-pay-method-bank" data-ary-pay-method="mobile_banking"><strong>M-Banking</strong><small>BCA, BRI, Mandiri, BNI, dan bank QRIS lainnya</small></button>
     </div>
+    <button type="button" id="membershipTrakteerStart" class="ary-membership-trakteer-start" hidden>Lanjut ke Trakteer →</button>
     <details class="ary-pay-buyer-details"><summary>Informasi pembeli (opsional)</summary>
       <form class="ary-membership-form" id="membershipCheckoutForm">
         <label>Nama pemesan<input id="membershipCustomerName" type="text" maxlength="100" autocomplete="name" placeholder="Nama pemesan"></label>
@@ -1502,6 +1503,17 @@ body #home>.v89-welcome .v89-welcome-mark img{
   </section>
   <section class="ary-membership-payment" id="membershipPayment" hidden>
     <h3 id="membershipPaymentTitle">Selesaikan pembayaran</h3>
+    <div class="ary-trakteer-instructions" id="membershipTrakteerInstructions" hidden>
+      <div class="ary-trakteer-instructions-head"><span>TRAKTEER · VERIFIKASI OTOMATIS</span><b>Ikuti 3 langkah ini</b></div>
+      <ol>
+        <li>Buka halaman kreator Trakteer dan pilih salah satu metode pembayaran yang tersedia.</li>
+        <li>Masukkan nominal yang tertera di atas, lalu tempel kode pesanan berikut ke pesan dukungan.</li>
+        <li>Selesaikan pembayaran. ARYANZZ akan mengaktifkan membership setelah notifikasi Trakteer diverifikasi server.</li>
+      </ol>
+      <div class="ary-trakteer-code-row"><code id="membershipTrakteerReference"></code><button type="button" id="membershipTrakteerCopy">Salin kode pesanan</button></div>
+      <a id="membershipTrakteerOpen" class="ary-trakteer-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Buka halaman Trakteer ↗</a>
+      <p>Jangan menghapus atau mengubah kode pesanan. Nominal harus sama persis dengan jumlah yang ditampilkan.</p>
+    </div>
     <div class="ary-membership-payment-layout">
       <div class="ary-membership-qr-wrap">
         <div class="ary-qris-loading" id="membershipQrLoading" role="status"><span>▦</span><b>Menyiapkan QRIS…</b><small>QR pembayaran akan muncul setelah tagihan diterbitkan AirPay.</small></div>
