@@ -365,7 +365,7 @@ body .nav button span:last-child{font-size:9px}
 #membership .ary-membership-plan ul{padding-left:17px;line-height:1.6}
 #membership .ary-membership-select{width:100%;min-height:43px;border-radius:12px;font-weight:850}
 #membership .ary-membership-rail-controls{display:none!important}
-#membership .ary-membership-period{display:none!important}
+#membership.is-trakteer .ary-membership-period{display:none!important}
 #membership .ary-membership-trakteer-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:12px 0 0;border:1px solid rgba(94,211,225,.55);border-radius:13px;background:linear-gradient(135deg,#087e91,#135c8c);color:#f4fdff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.2)}
 #membership .ary-membership-trakteer-start[hidden]{display:none!important}
 #membership.is-trakteer .ary-pay-method-grid{display:none!important}
