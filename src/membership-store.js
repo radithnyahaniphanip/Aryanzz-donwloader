@@ -971,7 +971,7 @@ export class MembershipStore {
       const url=new URL(String(this.env.TRAKTEER_CREATOR_URL||"").trim());
       const host=url.hostname.toLowerCase();
       if(url.protocol!=="https:"||!(host==="trakteer.id"||host.endsWith(".trakteer.id"))||url.pathname==="/")return "";
-      return url.href.replace(/\\/+$/,"");
+      return url.href.replace(/\/+$/,"");
     } catch { return ""; }
   }
 
