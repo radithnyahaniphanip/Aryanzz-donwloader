@@ -1118,7 +1118,8 @@
       stopCountdown();
       closePaymentActions();
       clearCart();
-      setMessage("Pembayaran berhasil diverifikasi. Membership " + (order.planName || "") + " sudah aktif!", "success");
+      const paidMethod=trakteerMethodNames[order.paymentMethod]||String(order.paymentMethod||"").toUpperCase();
+      setMessage(order.paymentProvider==="trakteer"?"Transaksi berhasil! Pembayaran "+paidMethod+" telah diverifikasi. Membership "+(order.planName||"")+" sudah aktif.":"Pembayaran berhasil diverifikasi. Membership "+(order.planName||"")+" sudah aktif!","success");
       await refreshMe();
       renderAutoReceipt(order);
       byId("membershipPaymentExpiry").textContent = "Membership aktif sampai " + formatDate(state.membership.expiresAt);
