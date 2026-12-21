@@ -259,6 +259,24 @@ try{
     assert.equal(await page.locator("#amsTracks .ams-clip").count(),2,viewport.name+" Motion Studio title and effect actions must create real timeline clips");
     assert.equal(await page.locator("#amsTracks .ams-clip-trim-left").count(),2,viewport.name+" Motion Studio clips must expose trim-in handles");
     assert.equal(await page.locator("#amsTracks .ams-clip-trim-right").count(),2,viewport.name+" Motion Studio clips must expose trim-out handles");
+    if(viewport.name==="mobile"){
+     const flow=await page.evaluate(()=>{
+      const top=selector=>document.querySelector(selector)?.getBoundingClientRect().top??-1;
+      const tabs=[...document.querySelectorAll("#motionStudio .ams-app-tabs button")].map(node=>node.getBoundingClientRect());
+      return {
+       preview:top("#motionStudio .ams-preview-column"),
+       timeline:top("#motionStudio .ams-timeline-panel"),
+       inspector:top("#motionStudio .ams-inspector"),
+       viewport:innerWidth,
+       document:document.documentElement.scrollWidth,
+       tabsInside:tabs.every(rect=>rect.left>=0&&rect.right<=innerWidth+2)
+      };
+     });
+     assert.ok(flow.preview>=0&&flow.timeline>flow.preview&&flow.inspector>flow.timeline,
+      "Mobile Creator Studio must show preview, then timeline, then inspector: "+JSON.stringify(flow));
+     assert.ok(flow.document<=flow.viewport+2&&flow.tabsInside,
+      "Mobile Creator Studio must not clip tabs or overflow horizontally: "+JSON.stringify(flow));
+    }
    }
    if(card.slug==="photo-studio"){
     await page.locator("#imageFilterPreset").waitFor({state:"visible",timeout:15000});
@@ -288,7 +306,8 @@ try{
     assert.equal(await page.locator("#amsMaskShape").inputValue(),"circle",viewport.name+" Motion Studio must apply the circular layer mask");
     if(viewport.name==="desktop"){
      await page.locator("#amsTrimOut").fill("0.2");
-     await page.locator("#amsExportResolution").selectOption("2160");
+     await page.locator("#amsExportResolution").selectOption("720");
+     assert.equal(await page.locator("#amsExportResolution option[value=\"2160\"]").count(),1,"Motion Studio must retain the 4K export option.");
      await page.locator("#amsExportFps").selectOption("24");
      await page.locator("#amsExportQuality").selectOption("4");
      await page.locator("#amsExportFormat").selectOption("webm");
@@ -298,7 +317,7 @@ try{
      assert.equal(await videoDownload.failure(),null,viewport.name+" Motion Studio export must finish saving in Chromium");
      assert.match(videoDownload.suggestedFilename(),/\\.webm$/i,viewport.name+" Motion Studio must export a real WebM file");
      const captureSize=await page.evaluate(()=>window.__amsCaptureSize);
-     assert.deepEqual(captureSize,{width:3840,height:2160,fps:24},viewport.name+" Motion Studio 4K export must capture a 3840×2160 canvas");
+     assert.deepEqual(captureSize,{width:1280,height:720,fps:24},viewport.name+" Motion Studio must export a real 720p WebM file at the selected frame rate.");
  
     }else{
      assert.equal(await page.locator("#amsExportResolution option[value=\"2160\"]").count(),1,"Mobile Motion Studio must expose the 4K export option");
