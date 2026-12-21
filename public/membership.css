@@ -351,3 +351,37 @@ body .nav button span:last-child{font-size:9px}
  #membership .ary-membership-receipt{max-width:100%}
  #membership .ary-auto-receipt-row{gap:5px}
 }
+
+
+/* ARYANZZ V2 · modern package grid and Trakteer checkout */
+#membership .ary-membership-hero{border:1px solid rgba(93,175,230,.22);background:radial-gradient(ellipse at 90% 0%,rgba(50,127,195,.22),transparent 48%),linear-gradient(135deg,#0d1c31 0%,#102b46 58%,#10243a 100%);border-radius:24px;padding:clamp(18px,3vw,28px);box-shadow:0 18px 48px rgba(0,0,0,.22)}
+#membership .ary-membership-hero h2{letter-spacing:-.04em;font-size:clamp(25px,4vw,36px)}
+#membership .ary-membership-plan-grid{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:13px!important;overflow:visible!important;scroll-snap-type:none!important;padding:4px 0!important}
+#membership .ary-membership-plan{min-width:0!important;width:auto!important;max-width:none!important;border:1px solid rgba(114,169,211,.22)!important;border-radius:19px!important;background:linear-gradient(165deg,rgba(22,48,73,.98),rgba(10,24,41,.98))!important;padding:17px!important;box-shadow:0 12px 30px rgba(0,0,0,.16);transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease}
+#membership .ary-membership-plan:hover{transform:translateY(-3px);border-color:rgba(100,203,231,.55)!important;box-shadow:0 18px 36px rgba(0,0,0,.25)}
+#membership .ary-membership-plan.is-popular{border-color:rgba(86,209,224,.62)!important;background:radial-gradient(ellipse at 90% 0%,rgba(49,170,192,.2),transparent 52%),linear-gradient(165deg,#163c56,#0b2237)!important}
+#membership .ary-membership-plan-price{font-size:clamp(21px,2.2vw,29px)!important;letter-spacing:-.04em;overflow-wrap:anywhere}
+#membership .ary-membership-plan-summary{min-height:42px;line-height:1.55}
+#membership .ary-membership-plan ul{padding-left:17px;line-height:1.6}
+#membership .ary-membership-select{width:100%;min-height:43px;border-radius:12px;font-weight:850}
+#membership .ary-membership-rail-controls{display:none!important}
+#membership .ary-membership-period{display:none!important}
+#membership .ary-membership-trakteer-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:12px 0 0;border:1px solid rgba(94,211,225,.55);border-radius:13px;background:linear-gradient(135deg,#087e91,#135c8c);color:#f4fdff;font-size:13px;font-weight:900;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.2)}
+#membership .ary-membership-trakteer-start[hidden]{display:none!important}
+#membership.is-trakteer .ary-pay-method-grid{display:none!important}
+#membership .ary-trakteer-instructions{margin:0 0 16px;padding:clamp(14px,2.5vw,22px);border:1px solid rgba(94,190,218,.28);border-radius:19px;background:radial-gradient(ellipse at 100% 0%,rgba(29,143,164,.15),transparent 55%),linear-gradient(145deg,#102b43,#0b1b2e)}
+#membership .ary-trakteer-instructions[hidden]{display:none!important}
+#membership .ary-trakteer-instructions-head{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+#membership .ary-trakteer-instructions-head span{font-size:9px;letter-spacing:.15em;color:#78d7e6;font-weight:900}
+#membership .ary-trakteer-instructions-head b{font-size:18px;color:#f0f8ff}
+#membership .ary-trakteer-instructions ol{padding-left:21px;margin:10px 0;color:#d2e5f2;font-size:12px;line-height:1.75}
+#membership .ary-trakteer-code-row{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px;border:1px solid rgba(123,194,223,.24);border-radius:12px;background:rgba(4,15,27,.55)}
+#membership .ary-trakteer-code-row code{flex:1;min-width:180px;overflow-wrap:anywhere;color:#b8f1f3;font-size:13px;font-weight:900;letter-spacing:.04em}
+#membership .ary-trakteer-code-row button,.ary-trakteer-open{min-height:39px;padding:9px 13px;border:1px solid rgba(111,207,223,.42);border-radius:10px;background:#123e57;color:#e7fbff;font-size:11px;font-weight:850;cursor:pointer;text-decoration:none}
+#membership .ary-trakteer-open{display:inline-flex;align-items:center;margin-top:11px;background:#087e91}
+#membership .ary-trakteer-open[hidden]{display:none!important}
+#membership .ary-trakteer-instructions>p{margin:10px 0 0;color:#9ebed2;font-size:10px;line-height:1.55}
+#membership .ary-membership-payment-layout[hidden]{display:none!important}
+@media(max-width:1000px){#membership .ary-membership-plan-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:560px){#membership .ary-membership-plan-grid{grid-template-columns:1fr!important;gap:10px!important}#membership .ary-membership-plan{padding:15px!important}#membership .ary-membership-plan-summary{min-height:0}#membership .ary-trakteer-code-row{align-items:stretch;flex-direction:column}#membership .ary-trakteer-code-row button{width:100%}}
+@media(prefers-reduced-motion:reduce){#membership .ary-membership-plan{transition:none}#membership .ary-membership-plan:hover{transform:none}}
