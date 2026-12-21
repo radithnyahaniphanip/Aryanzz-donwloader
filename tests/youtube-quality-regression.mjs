@@ -45,7 +45,7 @@ assert.match(worker, /!\[144,180,240,360,480,720,1080,1440,2160,4320\]\.includes
 assert.match(downloader, /!\[144,180,240,360,480,720,1080,1440,2160,4320\]\.includes\(height\)/, "Browser format parser must accept 4320p");
 assert.match(downloader, /value===2160\?"4K \(2160p\)"/, "The quality selector must label genuine 4K sources.");
 assert.match(downloader, /value===4320\?"8K \(4320p\)"/, "The quality selector must label genuine 8K sources.");
-assert.match(downloader, /height<=\(premiumResolutions\?4320:1080\)/, "High resolutions remain gated by the existing Premium entitlement.");
+assert.match(downloader, /n<=\(premiumResolutions\?4320:1080\)/, "High resolutions remain gated by the existing Premium entitlement.");
 assert.match(downloader, /return await muxYoutubeMp4\(/, "Adaptive qualities must be combined locally with their matching audio stream.");
 assert.doesNotMatch(downloader, /needsServerMuxFallback|downloadServerMp4|serverMp4/, "The public YouTube flow must not depend on a server-side mux fallback.");
 assert.match(worker, /const \[piped,inv,innerTube\]=await Promise\.all\(/, "Official YouTube player and community directories must be checked concurrently");
