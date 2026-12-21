@@ -49,6 +49,10 @@ assert.equal(config.webhookReady,true);
 assert.ok(config.creatorUrl.endsWith("/aryanzz/gift"),"Creator URL should be normalized to the direct-amount Stream Gift page.");
 assert.match(config.webhookUrl,/\/api\/membership\/trakteer\/webhook$/);
 
+const tipStore=new MembershipStore({storage:new MemoryStorage()},{...env,TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz/tip"});
+const tipConfig=await (await tipStore.fetch(request("/api/membership/payment-config"))).json();
+assert.equal(tipConfig.creatorUrl,"https://trakteer.id/aryanzz/tip","Explicit Trakteer Simple Page URLs must be preserved.");
+
 const methodsResponse=await store.fetch(request("/api/membership/payment-methods"));
 const methods=await methodsResponse.json();
 assert.deepEqual(methods.methods.map(method=>method.id),["dana","gopay","ovo","qris","shopeepay","linkaja","bank","uob-ezpay"]);
