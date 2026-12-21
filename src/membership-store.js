@@ -782,7 +782,7 @@ export class MembershipStore {
           identityReady,identityMode:session?.deviceBound?"device":"account",
           provider:"Trakteer",mode:ready?"live":"not-configured",creatorUrl,webhookUrl,
           webhookReady,statusVerification:"trakteer-webhook",
-          methods:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank","UOB EZPAY"],
+          methods:[],methodsDynamic:true,
           missing,
           message:!identityReady
             ?"ID perangkat ARYANZZ belum tersedia. Muat ulang halaman."
@@ -1059,7 +1059,7 @@ export class MembershipStore {
     await this.scheduleStatusCheck(order);
     return json({
       ok:true,order:publicOrder(order),
-      payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank","UOB EZPAY"]},
+      payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),methodsDynamic:true},
       message:"Buka halaman kreator Trakteer, pilih nominal sesuai periode paket, lalu tempel kode pesanan pada pesan dukungan. Membership aktif selama "+durationDays+" hari setelah webhook memverifikasi transaksi."
     },201);
   }
