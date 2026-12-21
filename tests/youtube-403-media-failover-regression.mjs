@@ -116,8 +116,7 @@ try{
 // then use the verified replacement URL returned by the preflight response.
 assert.ok(downloader.includes('+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(item.height)||0)+"&mode="+encodeURIComponent(item.mode||"video")'),
   "Mux preflight must include exact source identity, height and mode");
-assert.ok(downloader.includes('const sourceMode=selected.mode==="video"?"video":mode;')&&
-  downloader.includes('+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(selected.height)||0)+"&mode="+encodeURIComponent(sourceMode)'),
+assert.ok(downloader.includes('+"&videoId="+encodeURIComponent(info.videoId||"")+"&height="+encodeURIComponent(Number(selected.height)||0)+"&mode="+encodeURIComponent(selected.mode==="video"?"video":mode)'),
   "Direct MP4/MP3 preflight must include exact source identity, height and mode");
 assert.ok(downloader.includes("resolvedUrl:check.resolvedUrl||")&&downloader.includes("resolvedInstance:check.resolvedInstance||"),
   "Adaptive mux preflight must retain the refreshed URL and trusted instance");
