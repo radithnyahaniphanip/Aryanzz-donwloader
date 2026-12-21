@@ -16,6 +16,7 @@ assert.ok(html.includes('id="membershipTrakteerQuote"') && html.includes('id="me
 assert.ok(html.includes("MEMBERSHIP · QRIS &amp; E-WALLET"), "Membership tool card must advertise the configured QRIS and e-wallet payment options.");
 assert.ok(html.includes("Bayar Sekarang") && html.includes('id="membershipTrakteerOpen"'), "Trakteer checkout must provide a direct payment action.");
 assert.ok(ui.includes("/api/membership/payment-quote") && read("src/membership-store.js").includes("getTotalAmount"), "Trakteer fees must be quoted from the provider before checkout.");
+assert.ok(ui.includes('"PPN ("+String(b.ppnRate)+"%)"') && ui.includes("nominal tidak dirinci Trakteer"), "Membership checkout must show the reported PPN rate and avoid inventing a tax amount.");
 assert.ok(read("src/membership-store.js").includes("createPayment") && ui.includes('startPolling(order.id, "trakteer")'), "Selected wallet checkout and status polling must be automatic.");
 assert.ok(!html.includes("Pada halaman /gift"), "Stream Gift must not be offered for membership rewards.");
 assert.ok(!html.includes("Tempel kode pesanan"), "Users should not have to manually copy a support reference into Trakteer.");
