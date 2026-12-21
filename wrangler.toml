@@ -63,6 +63,7 @@ ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Trakteer checkout page URL; keep the webhook token in a Worker secret.
 MEMBERSHIP_PAYMENT_PROVIDER = "trakteer"
+TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"
 # Set TRAKTEER_CREATOR_URL as a Worker dashboard variable; keep_vars=true preserves it.
 # Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
@@ -95,6 +96,7 @@ ARYANZZ_D1_SCHEMA_BOOTSTRAP = "disabled"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://feat-dedicated-tool-pages-safe-aryanzz-donwloader.aryanz.workers.dev"
 MEMBERSHIP_PAYMENT_PROVIDER = "trakteer"
+TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"
 TRAKTEER_CREATOR_URL = ""
 ARYANZZ_TUBE_MIN_PUBLIC_VERSION = "1103"
 ARYANZZ_TUBE_PUBLIC_RELEASE = "false"
