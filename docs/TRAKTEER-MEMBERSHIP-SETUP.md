@@ -7,7 +7,7 @@ This integration uses Trakteer **Stream Gift** for one-time membership payments.
 1. Open the creator dashboard in Trakteer.
 2. Enable the Stream Gift page.
 3. Set the Trakteer support unit to **Rp1,000**. All ARYANZZ package prices are multiples of Rp1,000.
-4. Enable the support message field.
+4. Enable the support message field. If Trakteer offers a required-message setting, enable it; otherwise tell members not to leave the message blank.
 5. Set the support display to direct Rupiah amount, not a fixed unit count.
 6. Set every Stream Gift support level's minimum to one unit (Rp1,000), or remove higher minimums that would force a package amount upward. Trakteer can adjust direct amounts to the selected unit/level minimum; ARYANZZ intentionally rejects any amount that differs from the order.
 7. Use the Stream Gift URL format: `https://trakteer.id/<creator-slug>/gift`.
