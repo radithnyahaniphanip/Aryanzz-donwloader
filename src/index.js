@@ -5852,37 +5852,7 @@ export async function searchYouTube(request,env={}){
     if(hybridResults.length)return json({ok:true,query,results:hybridResults.slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:item.verified===true&&item.downloadable===true,downloadable:item.downloadable===true,searchOnly:!(item.verified===true&&item.downloadable===true),searchProvider:item.searchProvider||item.provider||"YouTube public search"})),provider:"YouTube official search + public instances",fallbackUsed:true,searchOnlyCount:hybridResults.filter(item=>item.verified!==true||item.downloadable!==true).length});
     return freeYouTubeSearch(query,variants);
   };
-  if(!env.PLATFORM_API_ORIGIN||!env.PLATFORM_API_TOKEN){
-    if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
-    return publicFallback();
-  }
-  let origin;
-  try{
-    const parsed=new URL(env.PLATFORM_API_ORIGIN);
-    if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error("origin tidak aman");
-    origin=parsed.origin;
-  }catch{return publicFallback()}
-  try{
-    const response=await fetch(origin+"/api/search",{
-      method:"POST",
-      headers:{"content-type":"application/json","accept":"application/json","authorization":"Bearer "+env.PLATFORM_API_TOKEN},
-      body:JSON.stringify({query}),
-      signal:AbortSignal.timeout(18000),
-      cache:"no-store"
-    });
-    const data=await response.json().catch(()=>({}));
-    if(response.ok){
-      const results=Array.isArray(data.results)?data.results.filter(item=>item&&typeof item.title==="string"&&isYouTubeUrl(item.url)).slice(0,20).map(item=>({...item,platform:"youtube",mediaMode:"video",verified:item.verified===true&&item.downloadable===true,downloadable:item.downloadable===true,searchOnly:!(item.verified===true&&item.downloadable===true),searchProvider:item.searchProvider||"ARYANZZ extraction backend"})):[];
-      if(results.length){
-        const page=await hybridInnerTubeSearch(query);
-        const next=String(page?.continuation||"").trim();
-        return json({ok:true,query,results,continuation:next||null,hasMore:Boolean(next),
-          provider:"ARYANZZ extraction backend",searchOnlyCount:results.filter(item=>item.searchOnly).length});
-      }
-    }
-  }catch{}
-  // A configured backend can still be offline, rate-limited, or return an empty result.
-  // Do not leave title search at a dead end: try public Piped/Invidious and free API routes.
+  if(socialRateLimited(request))return json({error:"Batas pencarian gratis tercapai. Tunggu satu menit lalu coba lagi."},429);
   return publicFallback();
 }
 function musicRateLimited(request){
