@@ -347,7 +347,10 @@ try{
     await page.evaluate(async()=>{await window.aryanzzAuthReady;});
     const closeGuest=page.locator("#aryAuthClose");
     if(await closeGuest.isVisible())await closeGuest.click();
-    await page.locator("#imageStudioFile").setInputFiles({name:"qa-photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64")});
+    // Reject a corrupt image, then verify a known-good 32 × 24 PNG imports in the same session.
+    await page.locator("#imageStudioFile").setInputFiles({name:"qa-corrupt.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64")});
+    await page.waitForFunction(()=>document.getElementById("imageEditorStatus")?.textContent.includes("Gagal membuka gambar"),null,{timeout:15000});
+    await page.locator("#imageStudioFile").setInputFiles({name:"qa-photo.png",mimeType:"image/png",buffer:Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAMklEQVR42mP8fzqIgRSgvDqLJPVMDDQGoxaMWjBqwXCwgFGpbM9oEI1aMGrBqAUDbQEA6rQE1xT1N68AAAAASUVORK5CYII=","base64")});
     await page.waitForFunction(()=>document.getElementById("imageEditorEmpty")?.hidden===true&&document.getElementById("imageEditorStatus")?.textContent.includes("Gambar siap diedit"),null,{timeout:15000});
     await page.locator("#imageFilterPreset").selectOption("cinema");
     await page.locator("#imageOverlayText").fill("ARYANZZ QA");
@@ -356,6 +359,7 @@ try{
     const downloadPromise=page.waitForEvent("download",{timeout:15000});
     await page.locator("#imageExport").click();
     const download=await downloadPromise;
+    assert.equal(await download.failure(),null,viewport.name+" Photo Studio must finish saving the export");
     assert.match(download.suggestedFilename(),/\.(png|jpe?g|webp)$/i,viewport.name+" Photo Studio export must produce an image file");
    }
    if(screenshots.has(slug))await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+slug+".png",animations:"disabled"});
