@@ -270,12 +270,13 @@ try{
        inspector:top("#motionStudio .ams-inspector"),
        viewport:innerWidth,
        document:document.documentElement.scrollWidth,
-       tabsInside:tabs.every(rect=>rect.left>=0&&rect.right<=innerWidth+2)
+       tabsInside:tabs.every(rect=>rect.left>=0&&rect.right<=innerWidth+2),
+       toolbarFits:(()=>{const bar=document.querySelector("#motionStudio .ams-commandbar");return !!bar&&bar.scrollWidth<=bar.clientWidth+1;})()
       };
      });
      assert.ok(flow.preview>=0&&flow.timeline>flow.preview&&flow.media>flow.timeline&&flow.inspector>flow.media,
       "Mobile Creator Studio must show preview, timeline, media library, then clip inspector: "+JSON.stringify(flow));
-     assert.ok(flow.document<=flow.viewport+2&&flow.tabsInside,
+     assert.ok(flow.document<=flow.viewport+2&&flow.tabsInside&&flow.toolbarFits,
       "Mobile Creator Studio must not clip tabs or overflow horizontally: "+JSON.stringify(flow));
     }
    }
@@ -297,7 +298,7 @@ try{
     assert.equal(new URL(page.url()).pathname,"/tools/aryanzz-creator-studio",viewport.name+" legacy Motion Studio link must resolve to the canonical Creator Studio URL");
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
     await page.locator("#amsPreviewEmpty").waitFor({state:"visible",timeout:5000});
-    const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64");
+    const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAACAAAAAYCAIAAAAUMWhjAAAAMklEQVR42mP8fzqIgRSgvDqLJPVMDDQGoxaMWjBqwXCwgFGpbM9oEI1aMGrBqAUDbQEA6rQE1xT1N68AAAAASUVORK5CYII=","base64");
     const chooserPromise=page.waitForEvent("filechooser");
     await page.locator("#amsEmptyImport").click();
     const chooser=await chooserPromise;
@@ -356,9 +357,18 @@ try{
     await page.locator("#imageOverlayText").fill("ARYANZZ QA");
     await page.locator("#imageSticker").selectOption("★");
     await page.locator("#imageFrame").selectOption("white");
-    const downloadPromise=page.waitForEvent("download",{timeout:15000});
-    await page.locator("#imageExport").click();
-    const download=await downloadPromise;
+    const [download]=await Promise.all([
+     page.waitForEvent("download",{timeout:15000}),
+     page.locator("#imageExport").click({timeout:10000})
+    ]).catch(async error=>{
+     console.error("PHOTO_EXPORT_DIAGNOSTICS",viewport.name,await page.evaluate(()=>({
+      status:document.getElementById("imageEditorStatus")?.textContent,
+      guestGate:document.getElementById("aryAuthGate")?.className,
+      exportDisabled:document.getElementById("imageExport")?.disabled,
+      currentPath:location.pathname
+     })));
+     throw error;
+    });
     assert.equal(await download.failure(),null,viewport.name+" Photo Studio must finish saving the export");
     assert.match(download.suggestedFilename(),/\.(png|jpe?g|webp)$/i,viewport.name+" Photo Studio export must produce an image file");
    }
