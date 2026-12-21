@@ -294,6 +294,13 @@ try{
     await page.locator("#aryLibraryClearSearch").click();
     await page.locator("#aryLibraryFavoriteTab").click();
     assert.equal(await page.locator("#favoriteList .ary-library-item").count(),1,viewport.name+" Pustaka favorite tab must render saved items.");
+    await page.evaluate(()=>Object.defineProperty(navigator,"clipboard",{
+     configurable:true,value:{writeText:async text=>{window.__aryLibraryCopied=text}}
+    }));
+    const libraryCopy=page.locator("#favoriteList .ary-library-item button[aria-label='Salin tautan']").first();
+    await libraryCopy.click();
+    await page.waitForFunction(()=>document.querySelector("#favoriteList button[aria-label='Tautan disalin']")?.textContent==="✓");
+    assert.ok(await page.evaluate(()=>String(window.__aryLibraryCopied||"").startsWith("https://")),viewport.name+" Copy action writes a valid media URL.");
     const [libraryBackup]=await Promise.all([
      page.waitForEvent("download",{timeout:15000}),
      page.locator("#aryLibraryExport").click()
@@ -302,7 +309,7 @@ try{
     assert.match(libraryBackup.suggestedFilename(),/ARYANZZ-Pustaka-.*\.json$/);
     await page.locator("#aryLibraryImport").setInputFiles({
      name:"aryanzz-library-qa.json",mimeType:"application/json",
-     buffer:Buffer.from(JSON.stringify({format:"aryanzz-library-backup",version:1,history:[{url:"https://example.com/aryanzz-imported.mp4",name:"Imported Video",type:"video"}],favorites:[]}))
+     buffer:Buffer.from(JSON.stringify({format:"aryanzz-library-backup",version:1,history:[{name:"Missing URL"},{url:"/not-a-media-link",name:"Relative URL"},{url:"https://example.com/aryanzz-imported.mp4",name:"Imported Video",type:"video"},{url:"https://example.com/aryanzz-imported.mp4",name:"Duplicate"}],favorites:[]}))
     });
     await page.waitForFunction(()=>document.getElementById("aryLibraryBackupStatus")?.textContent.includes("Berhasil memulihkan"),null,{timeout:10000});
     assert.equal(await page.locator("#aryLibraryHistoryCount").innerText(),"3",viewport.name+" Pustaka import must merge a restored item.");

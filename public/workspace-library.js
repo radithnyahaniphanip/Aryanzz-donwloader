@@ -60,7 +60,9 @@
 
   function safeLink(value) {
     try {
-      const url = new URL(String(value || ""), location.href);
+      const input = String(value || "").trim();
+      if (!input) return "";
+      const url = new URL(input);
       return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
     } catch { return ""; }
   }
@@ -214,9 +216,11 @@
           button(favorites.some(saved => saved.url === item.url) ? "★" : "☆","Tambah atau hapus favorit",()=>toggleFavorite(item));
         }
         button("⧉","Salin tautan",async event => {
+          const target=event.currentTarget;
           const ok=await copyMediaLink(item.url);
-          event.currentTarget.textContent=ok?"✓":"!";
-          event.currentTarget.title=ok?"Tautan disalin":"Browser memblokir penyalinan";
+          target.textContent=ok?"✓":"!";
+          target.title=ok?"Tautan disalin":"Browser memblokir penyalinan";
+          target.setAttribute("aria-label",target.title);
         });
         button("×",kind === "history"?"Hapus satu riwayat":"Hapus dari favorit",()=>{
           if(kind === "history") {
