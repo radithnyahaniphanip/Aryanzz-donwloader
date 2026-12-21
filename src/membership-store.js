@@ -1051,6 +1051,7 @@ export class MembershipStore {
       note:"Menunggu dukungan Trakteer dengan nominal dan kode pesanan yang sesuai."
     };
     await this.ctx.storage.put("order:"+id,order);
+    await this.ctx.storage.put("trakteer-reference:"+supportReference,id);
     await this.saveOrderList(session.id,order);
     await this.scheduleStatusCheck();
     return json({
@@ -1077,20 +1078,20 @@ export class MembershipStore {
     const eventKey="trakteer-event:"+transactionId;
     if(await this.ctx.storage.get(eventKey))return json({ok:true,duplicate:true});
     const supporterMessage=String(event.supporter_message||"").slice(0,1000);
-    const amount=Math.round(Number(event.price));
+    const referenceMatch=supporterMessage.match(/ARYANZZ-[A-Z0-9]{16}/i);
+    const supportReference=referenceMatch?referenceMatch[0].toUpperCase():"";
+    const orderId=supportReference?await this.ctx.storage.get("trakteer-reference:"+supportReference):null;
+    const order=orderId?await this.ctx.storage.get("order:"+orderId):null;
+    const amount=Number(event.price);
     const createdAt=Date.parse(String(event.created_at||""));
-    const entries=await this.ctx.storage.list({prefix:"order:",limit:1000});
-    const order=Array.from(entries.values()).find(item=>
-      item&&item.paymentProvider==="trakteer"&&["pending","expired"].includes(item.status)&&
-      item.supportReference&&supporterMessage.includes(item.supportReference)
-    );
     if(!order){
       await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:"no_matching_order"});
       return json({ok:true,ignored:true});
     }
     const withinWindow=Number.isFinite(createdAt)&&createdAt>=Number(order.createdAt||0)-60000&&
       createdAt<=Date.now()+5*60*1000&&createdAt<=Number(order.checkoutExpiresAt||0)+5*60*1000;
-    if(!withinWindow||!Number.isSafeInteger(amount)||amount!==Number(order.amount)){
+    if(!order||order.paymentProvider!=="trakteer"||!["pending","expired"].includes(order.status)||
+      !withinWindow||!Number.isSafeInteger(amount)||amount!==Number(order.amount)){
       await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:!withinWindow?"outside_order_window":"amount_mismatch",orderId:order.id});
       return json({ok:true,ignored:true});
     }
