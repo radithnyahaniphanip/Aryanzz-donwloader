@@ -88,6 +88,15 @@ try{
   assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" standalone editor must initialize eight editing tracks");
   assert.equal(await page.locator("#toolGrid").count(),0,viewport.name+" standalone editor must not render the Downloader catalogue");
   await page.screenshot({path:screenshotDir+"/"+viewport.name+"-creator-studio-standalone.png",animations:"disabled"});
+
+  await page.locator("[data-ams-tab=photo]").click();
+  await page.locator("#amsPhotoWorkspace #imageTools").waitFor({state:"visible",timeout:15000});
+  await page.locator("[data-ams-tab=audio]").click();
+  await page.locator("#amsAudioPick").waitFor({state:"visible",timeout:10000});
+  await page.locator("[data-ams-tab=stickers]").click();
+  await page.locator("#amsStickerWorkspace #emoteCanvas").waitFor({state:"visible",timeout:15000});
+  assert.equal(await page.locator("#motionStudio iframe, #aryAuthGate").count(),0,viewport.name+" local Creator editors must not import a legacy iframe or auth dialog");
+  await page.locator("[data-ams-tab=video]").click();
   console.log("PASS "+viewport.name+" standalone Creator Studio opens and initializes from the legacy route.");
   
   const homeResponse=await page.goto(base+"/",{waitUntil:"commit",timeout:30000});
@@ -210,6 +219,7 @@ try{
      description:document.querySelector('meta[name="description"]')?.content||"",
      slug:document.body.dataset.aryToolSlug||"",
      theme:root?.dataset.aryToolTheme||"",
+     layout:root?.dataset.aryToolLayout||"",
      view:root?.dataset.view||"",
      panel:panel?.id||"",
      toolId:document.body.dataset.aryToolId||"",
@@ -229,6 +239,7 @@ try{
    assert.ok(snapshot.title.startsWith(card.title+" · ARYANZZ"),viewport.name+" "+card.slug+" page title metadata mismatch: "+snapshot.title);
    assert.equal(snapshot.description,card.description.slice(0,155),viewport.name+" "+card.slug+" page description metadata mismatch");
    assert.ok(snapshot.theme,viewport.name+" "+card.slug+" has no visual identity theme");
+   if(card.slug!=="aryanzz-creator-studio")assert.match(snapshot.layout,/^(focus|console|gallery|desk|dashboard)$/,viewport.name+" "+card.slug+" must use a dedicated layout family");
    assert.ok(snapshot.accent,viewport.name+" "+card.slug+" has no theme accent token");
    assert.ok(snapshot.surface&&snapshot.browserTheme===snapshot.surface,viewport.name+" "+card.slug+" Android browser chrome does not match its workspace theme");
    assert.equal(snapshot.panel,card.panelId||"allTools",viewport.name+" "+card.slug+" opened the wrong panel");
@@ -247,13 +258,6 @@ try{
     await page.screenshot({path:screenshotDir+"/"+viewport.name+"-"+card.slug+".png",animations:"disabled"});
    }
    if(card.slug==="aryanzz-creator-studio"){
-    await page.locator("[data-ams-tab=photo]").click();
-    await page.waitForFunction(()=>document.querySelector("#amsPhotoFrame")?.getAttribute("src")==="/tools/photo-studio?embed=1",null,{timeout:10000});
-    await page.frameLocator("#amsPhotoFrame").locator("#imageTools").waitFor({state:"visible",timeout:20000});
-    await page.locator("[data-ams-tab=audio]").click();
-    await page.waitForFunction(()=>document.querySelector("#amsAudioFrame")?.getAttribute("src")==="/tools/mp4-ke-mp3-converter?embed=1",null,{timeout:10000});
-    await page.locator("[data-ams-tab=stickers]").click();
-    await page.waitForFunction(()=>document.querySelector("#amsStickerFrame")?.getAttribute("src")==="/tools/emote-studio?embed=1",null,{timeout:10000});
     await page.locator("[data-ams-tab=video]").click();
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
     assert.equal(await page.locator("#amsTracks .ams-track-row").count(),8,viewport.name+" Motion Studio must render all eight editing tracks");

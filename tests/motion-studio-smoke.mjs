@@ -89,7 +89,11 @@ assert.match(worker,/motion-studio\.html/,"The template must be included in the 
 assert.match(worker,/motion-studio\.js/,"The editor engine must be included in the PWA shell cache");
 assert.match(identity,/aryanzz-creator-studio/,"Creator Studio must have its own visual identity");
 assert.match(template,/data-ams-tab="photo"/,"Creator Studio must expose a dedicated Photo Editor tab");
-assert.ok(template.includes('data-src="/tools/photo-studio?embed=1"'),"Photo Studio must open as an embedded standalone workspace");
+assert.match(template,/id="amsPhotoWorkspace"/,"Creator Studio must include a local Photo workspace");
+assert.match(template,/id="amsStickerWorkspace"/,"Creator Studio must include a local Sticker workspace");
+assert.match(template,/id="amsAudioFile"/,"Creator Studio must include local audio import");
+assert.doesNotMatch(template,/<iframe|data-ams-frame/,"Creator tabs must not load the legacy website and its signup modal");
+assert.ok(engine.includes('template:"/creator-photo-editor.html"')&&engine.includes('script:"/emote-studio.js"'),"Local Creator workspaces must load the real editor modules");
 assert.match(template,/data-ams-tab="audio"/,"Creator Studio must expose Audio Tools");
 assert.match(template,/data-ams-tab="stickers"/,"Creator Studio must expose Stickers and Emotes");
 assert.match(engine,/function selectCreatorWorkspace/,"Creator Studio workspace tabs must switch real editing surfaces");
