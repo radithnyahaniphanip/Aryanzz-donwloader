@@ -22,6 +22,9 @@
     identityReady: false,
     paymentConfig: null,
     paymentMethod: "qris",
+    paymentMethods: [],
+    paymentQuote: null,
+    quoteBusy: false,
     checkoutBusy: false,
     gatewayAttemptedForCart: "",
     rateLimitUntil: 0,
@@ -35,6 +38,120 @@
   const money = value => new Intl.NumberFormat("id-ID", {
     style: "currency", currency: "IDR", maximumFractionDigits: 0
   }).format(Number(value || 0));
+
+  const trakteerMethodNames={dana:"DANA",gopay:"GoPay",ovo:"OVO",qris:"QRIS"};
+  function trakteerBreakdownRows(breakdown) {
+    const b=breakdown||{};
+    const rows=[["Harga membership",money(b.baseAmount??0)]];
+    const components=[
+      ["Biaya pembayaran",b.paymentFee],
+      ["Biaya transfer",b.transferFee],
+      ["Biaya platform",b.platformFee],
+      ["Biaya platform tambahan",b.extraPlatformFee]
+    ];
+    let hasComponent=false;
+    components.forEach(([label,value])=>{
+      if(value!==null&&value!==undefined){rows.push([label,money(value)]);hasComponent=true;}
+    });
+    if(b.ppnAmount!==null&&b.ppnAmount!==undefined){
+      rows.push(["PPN",money(b.ppnAmount)]);
+    }else if(Number(b.ppnRate)>0){
+      rows.push(["Tarif PPN",String(b.ppnRate)+"% · sesuai data Trakteer"]);
+    }
+    if(!hasComponent&&Number(b.feeAmount)>0)rows.push(["Biaya pembayaran",money(b.feeAmount)]);
+    rows.push(["Total pembayaran",money(b.totalAmount??b.baseAmount??0)]);
+    return rows;
+  }
+
+  function renderTrakteerBreakdown(target, breakdown) {
+    if(!target)return;
+    target.replaceChildren();
+    trakteerBreakdownRows(breakdown).forEach(([label,value])=>{
+      const row=make("div","ary-auto-receipt-row");
+      row.append(make("span","",label),make("strong","",value));
+      target.append(row);
+    });
+  }
+
+  function syncTrakteerPayButton() {
+    const button=byId("membershipTrakteerStart");
+    if(!button)return;
+    const phone=String(byId("membershipOvoPhone")?.value||"").replace(/[\\s-]/g,"");
+    const validOvo=state.paymentMethod!=="ovo"||/^08\\d{8,12}$/.test(phone);
+    button.disabled=state.checkoutBusy||state.quoteBusy||!state.paymentQuote||!validOvo;
+    button.textContent=state.quoteBusy?"Menghitung total…":"Bayar Sekarang";
+  }
+
+  async function refreshTrakteerQuote() {
+    if(!state.selectedPlan||!state.paymentMethod)return;
+    const section=byId("membershipTrakteerQuote");
+    const rows=byId("membershipTrakteerQuoteRows");
+    const note=byId("membershipTrakteerQuoteNote");
+    state.quoteBusy=true;
+    state.paymentQuote=null;
+    if(section)section.hidden=false;
+    if(rows)rows.replaceChildren(make("p","","Mengambil rincian biaya terbaru dari Trakteer…"));
+    if(note)note.textContent="Total akan mengikuti tarif metode pembayaran yang dipilih.";
+    syncTrakteerPayButton();
+    try{
+      const result=await api("/api/membership/payment-quote",{
+        method:"POST",
+        body:JSON.stringify({planId:state.selectedPlan.id,billingPeriod:state.period,paymentMethod:state.paymentMethod})
+      });
+      if(!result.response.ok||!result.data?.ok)throw new Error(result.data?.error||"Rincian pembayaran belum tersedia.");
+      state.paymentQuote=result.data.quote;
+      renderTrakteerBreakdown(rows,state.paymentQuote);
+      if(note){
+        note.textContent=state.paymentQuote.ppnAmount!==null&&state.paymentQuote.ppnAmount!==undefined
+          ?"Biaya gateway, biaya transfer, dan PPN mengikuti rincian yang dikirim Trakteer."
+          :Number(state.paymentQuote.ppnRate)>0
+            ?"Trakteer melaporkan tarif PPN "+state.paymentQuote.ppnRate+"%; nilai pajak tidak dipisahkan sebagai nominal tersendiri pada respons."
+            :"Rincian pajak terpisah tidak dilaporkan untuk metode ini oleh Trakteer.";
+      }
+      setMessage("Total pembayaran "+money(state.paymentQuote.totalAmount)+" untuk "+(trakteerMethodNames[state.paymentMethod]||state.paymentMethod)+".","info");
+    }catch(error){
+      state.paymentQuote=null;
+      if(rows)rows.replaceChildren(make("p","","Rincian biaya gagal dimuat."));
+      if(note)note.textContent=error.message||"Coba pilih metode pembayaran kembali.";
+      setMessage(error.message||"Rincian pembayaran belum dapat dimuat.","warning");
+    }finally{
+      state.quoteBusy=false;
+      syncTrakteerPayButton();
+    }
+  }
+
+  async function loadTrakteerPaymentMethods() {
+    const grid=byId("membershipMethodGrid");
+    if(!grid)return;
+    grid.hidden=false;
+    grid.replaceChildren();
+    const result=await api("/api/membership/payment-methods",{method:"GET"});
+    if(!result.response.ok||!result.data?.ok)throw new Error(result.data?.error||"Metode pembayaran Trakteer belum dapat dimuat.");
+    state.paymentMethods=Array.isArray(result.data.methods)?result.data.methods:[];
+    if(!state.paymentMethods.length)throw new Error("DANA, GoPay, OVO, dan QRIS sedang tidak tersedia di Trakteer.");
+    if(!state.paymentMethods.some(item=>item.id===state.paymentMethod)){
+      state.paymentMethod=state.paymentMethods.some(item=>item.id==="qris")?"qris":state.paymentMethods[0].id;
+    }
+    state.paymentMethods.forEach(method=>{
+      const button=make("button","ary-pay-method"+(method.id===state.paymentMethod?" selected":""));
+      button.type="button";
+      button.dataset.aryPayMethod=method.id;
+      const title=make("strong","",method.name||trakteerMethodNames[method.id]||method.id.toUpperCase());
+      const description=make("small","",method.loginRequired?"Mungkin memerlukan login Trakteer":method.description||"Checkout langsung melalui Trakteer");
+      button.append(title,description);
+      button.addEventListener("click",async()=>{
+        if(state.checkoutBusy||state.quoteBusy)return;
+        state.paymentMethod=method.id;
+        state.paymentQuote=null;
+        grid.querySelectorAll("[data-ary-pay-method]").forEach(item=>item.classList.toggle("selected",item===button));
+        byId("membershipOvoPhoneField").hidden=method.id!=="ovo";
+        await refreshTrakteerQuote();
+      });
+      grid.append(button);
+    });
+    byId("membershipOvoPhoneField").hidden=state.paymentMethod!=="ovo";
+    await refreshTrakteerQuote();
+  }
   const priceForPeriod = (plan, period) => period === "yearly" ? plan.yearlyPrice : period === "weekly" ? (plan.weeklyPrice || Math.max(1000, Math.round(plan.monthlyPrice * 7 / 3000) * 1000)) : plan.monthlyPrice;
   const periodLabel = period => period === "yearly" ? "Tahunan" : period === "weekly" ? "Mingguan" : "Bulanan";
   const periodUnit = period => period === "yearly" ? "tahun" : period === "weekly" ? "minggu" : "bulan";
