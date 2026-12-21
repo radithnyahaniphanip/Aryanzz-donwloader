@@ -18,6 +18,7 @@ class MemoryStorage {
 const deviceToken="a".repeat(64);
 const webhookToken="trhook-test-secret-for-aryanzz-smoke";
 const createdPayments=[];
+let createPaymentHook=null;
 const paymentApi={
   async getPaymentMethods(){
     return {
@@ -45,6 +46,7 @@ const paymentApi={
   async createPayment(creatorId,method,amount,config){
     const record={creatorId,method,amount,config};
     createdPayments.push(record);
+    if(createPaymentHook)await createPaymentHook(record);
     return {
       url:new URL("https://trakteer.id/checkout/"+method+"/"+createdPayments.length),
       qrString:method==="qris"?"000201010212ARYANZZTEST":""
@@ -260,4 +262,36 @@ const expiredOrder=await expiryStore.ctx.storage.get("order:"+storedExpiryOrder.
 assert.equal(expiredOrder.status,"expired","The expiry alarm must expire a Trakteer order without an API poll.");
 assert.equal(await expiryStore.ctx.storage.getAlarm(),null,"The expiry alarm must clear after all Trakteer orders are final.");
 
-console.log("Trakteer e-wallet checkout, quote, webhook, and expiry smoke tests passed.");
+// A fast webhook can arrive before the createPayment HTTP request resolves.
+// It must activate membership without being overwritten back to pending.
+const raceStore=new MembershipStore({storage:new MemoryStorage()},env);
+createPaymentHook=async record=>{
+  const match=String(record.config.support_message||"").match(/ARYANZZ-[A-Z0-9]{16}/);
+  assert.ok(match,"The support reference must be embedded before payment creation.");
+  const orderId=await raceStore.ctx.storage.get("trakteer-reference:"+match[0]);
+  const pendingOrder=await raceStore.ctx.storage.get("order:"+orderId);
+  assert.equal(pendingOrder.status,"creating");
+  const earlyEvent={
+    type:"tip",transaction_id:"trx-early-webhook",
+    supporter_message:record.config.support_message,price:record.amount,
+    created_at:new Date(pendingOrder.createdAt+1000).toISOString()
+  };
+  const earlyResponse=await raceStore.fetch(new Request(base+"/api/membership/trakteer/webhook",{
+    method:"POST",headers:{"content-type":"application/json","X-Webhook-Token":webhookToken},
+    body:JSON.stringify(earlyEvent)
+  }));
+  assert.equal((await earlyResponse.json()).status,"paid");
+};
+const raceResponse=await raceStore.fetch(request("/api/membership/trakteer/orders",{
+  method:"POST",body:{planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"}
+}));
+createPaymentHook=null;
+assert.equal(raceResponse.status,201);
+const raceOrder=await raceResponse.json();
+assert.equal(raceOrder.order.status,"paid","A webhook received during checkout creation must remain paid.");
+assert.equal(raceOrder.order.paymentMethod,"qris");
+assert.equal((await raceStore.fetch(request("/api/membership/me"))).status,200);
+const raceMe=await (await raceStore.fetch(request("/api/membership/me"))).json();
+assert.equal(raceMe.membership.status,"active");
+
+console.log("Trakteer e-wallet checkout, quote, webhook, race, and expiry smoke tests passed.");
