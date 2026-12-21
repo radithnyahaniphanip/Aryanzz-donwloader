@@ -28,6 +28,7 @@ const request=(path,method="GET",body=null)=>new Request("https://aryanzz.test"+
  ...(body?{body:JSON.stringify(body)}:{})});
 const storage=new Storage(),store=new MembershipStore({storage},env);
 let gatewayState="PENDING",invoice=null,created=0,readCount=0,airPayCalls=0;
+let kaskuyRefusal=0;
 const originalFetch=globalThis.fetch;
 function details(status="PENDING"){
  return {payment_id:"PAY-TEST1234",invoice:invoice.invoice,amount:invoice.amount,
@@ -46,6 +47,7 @@ globalThis.fetch=async (input,options={})=>{
  assert.equal(url.hostname,"qris.kaskuy.com","Only real fixed Kaskuy API host may receive secret");
  assert.equal(options.headers.authorization,"Bearer "+key,"Secret is used only in server request");
  if(url.pathname==="/api/v1/payments"&&options.method==="POST"){
+  if(kaskuyRefusal)return new Response(JSON.stringify({success:false,error:{code:"MOCK_REJECTION"}}),{status:kaskuyRefusal});
   created++;const body=JSON.parse(options.body);invoice=body;
   assert.ok(/^ARYM-/.test(body.invoice));assert.equal(body.amount,2000);
   assert.equal(options.headers["idempotency-key"],body.invoice);
@@ -102,6 +104,27 @@ try{
  assert.equal((await r.json()).order.paymentProvider,"kaskuy");
  assert.equal(created,oldCount+1);
  assert.equal(airPayCalls,1);
+
+ // A configured primary produces only one chargeable invoice.
+ const primaryConfig={...env,AIRPAY_API_KEY:"ak_test_fake_test_only",MEMBERSHIP_QRIS_PRIMARY:"kaskuy",
+    MEMBERSHIP_PAYMENT_PROVIDER:"trakteer",TRAKTEER_CREATOR_URL:"https://trakteer.id/demo",
+    TRAKTEER_WEBHOOK_TOKEN:"mock-webhook-token-not-real"};
+ const primary=new MembershipStore({storage:new Storage()},primaryConfig);
+ primary.trakteerPaymentMethods=async()=>[{id:"gopay",name:"GoPay"}];
+ const rails=await (await primary.fetch(request("/api/membership/payment-methods"))).json();
+ assert.deepEqual(rails.methods.map(x=>x.id),["qris","gopay"]);
+ const primaryResponse=await primary.fetch(request("/api/membership/qris/orders","POST",{planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"}));
+ assert.equal(primaryResponse.status,201);
+ assert.equal((await primaryResponse.json()).order.paymentProvider,"kaskuy");
+ assert.equal(airPayCalls,1,"An available preferred QRIS provider prevents touching the other provider.");
+ for(const [refusal,expectedAirPayCalls,responseStatus] of [[502,1,502],[403,2,503]]){
+   kaskuyRefusal=refusal;
+   const refused=new MembershipStore({storage:new Storage()},primaryConfig);
+   const res=await refused.fetch(request("/api/membership/qris/orders","POST",{planId:"starter",billingPeriod:"weekly",paymentMethod:"qris"}));
+   assert.equal(res.status,responseStatus);
+   assert.equal(airPayCalls,expectedAirPayCalls,"An uncertain result must not be retried at the other provider; a definite refusal may be.");
+ }
+ kaskuyRefusal=0;
 
  // A TEST key is forbidden outside explicit staging.
  const disabled=new MembershipStore({storage:new Storage()},{

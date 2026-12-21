@@ -285,7 +285,7 @@ export class MembershipStore {
     return true;
   }
 
-  async createKaskuyOrder(order){
+  async createKaskuyOrder(order,allowDefiniteAuthFallback=false){
     order.paymentProvider="kaskuy";
     try{
       const result=await createKaskuyPayment(this.env,order);
@@ -304,6 +304,11 @@ export class MembershipStore {
         supportedApps:["DANA","GoPay","LinkAja","OVO","ShopeePay","Mobile Banking"]
       },message:"QRIS cadangan Kaskuy siap. Membership aktif setelah status PAID diverifikasi server."},201);
     }catch(error){
+      // Permission refusal means this provider did not create a payment.
+      if(allowDefiniteAuthFallback&&error?.code==="KASKUY_GATEWAY_FAILED"&&[401,403].includes(error.status)){
+        order.paymentProvider="airpay";
+        return null;
+      }
       // If a network timeout occurred AFTER Kaskuy created the payment,
       // leave this order unresolved for safe manual/idempotent reconciliation.
       order.note="Pembuatan QRIS Kaskuy belum terkonfirmasi: "+String(error?.message||"Gateway gagal.").slice(0,155);
@@ -1545,8 +1550,15 @@ export class MembershipStore {
     // Only switch providers if AirPay cannot be contacted/configured or is
     // definitively blocked/rate-limited BEFORE a create request is issued.
     // Never create another gateway invoice after an ambiguous timeout.
-    if(this.kaskuyAvailable()&&(configError||merchantBlockedPreflight||throttle.retryAfterSeconds>0))
-      return this.createKaskuyOrder(order);
+    const airPayCanStart=!configError&&!merchantBlockedPreflight&&throttle.retryAfterSeconds===0;
+    let kaskuyAttempted=false;
+    if(this.kaskuyAvailable()&&(String(this.env.MEMBERSHIP_QRIS_PRIMARY||"").trim().toLowerCase()==="kaskuy"||!airPayCanStart)){
+      kaskuyAttempted=true;
+      const result=await this.createKaskuyOrder(order,airPayCanStart);
+      if(result)return result;
+      // A definite authorization refusal permits one attempt on the other
+      // provider. A timeout, 5xx, bad response, or ambiguous result does not.
+    }
 
     const returnUrl = new URL("/", request.url);
     returnUrl.searchParams.set("membership", "return");
@@ -1710,7 +1722,7 @@ export class MembershipStore {
     } catch (error) {
       // Definitive AirPay rejections mean no payable invoice was created.
       // Retain the SAME ARYANZZ order ID for Kaskuy and preserve audit trail.
-      if(this.kaskuyAvailable()&&["AIRPAY_RATE_LIMITED","AIRPAY_API_FORBIDDEN",
+      if(!kaskuyAttempted&&this.kaskuyAvailable()&&["AIRPAY_RATE_LIMITED","AIRPAY_API_FORBIDDEN",
           "AIRPAY_MERCHANT_BLOCKED","AIRPAY_INVALID_API_KEY"].includes(error?.code))
         return this.createKaskuyOrder(order);
       if (error?.code === "AIRPAY_MERCHANT_BLOCKED") {
