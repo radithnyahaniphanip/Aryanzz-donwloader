@@ -524,7 +524,9 @@
       return;
     }
     state.selectedPlan = plan;
-    state.period = state.cart.period;
+    const trakteerMode = state.paymentConfig?.provider === "Trakteer";
+    state.period = trakteerMode ? "monthly" : state.cart.period;
+    if (trakteerMode && state.cart.period !== "monthly") { state.cart.period = "monthly"; persistCart(); renderCart(); }
     byId("membershipMonthly").classList.toggle("active", state.period === "monthly");
     byId("membershipWeekly").classList.toggle("active", state.period === "weekly");
     byId("membershipYearly").classList.toggle("active", state.period === "yearly");
@@ -550,10 +552,13 @@
     if (!state.checkoutEnabled) {
       const config = state.paymentConfig || {};
       const missing = Array.isArray(config.missing) ? config.missing.slice() : [];
-      if (!config.apiKeyReady && !missing.includes("AIRPAY_API_KEY")) missing.push("AIRPAY_API_KEY");
+      if (config.provider !== "Trakteer" && !config.apiKeyReady && !missing.includes("AIRPAY_API_KEY")) missing.push("AIRPAY_API_KEY");
       if (!state.identityReady && !missing.includes("ID perangkat/sesi")) missing.push("ID perangkat/sesi");
       if (createButton) createButton.disabled = false;
-      if (config.merchantBlocked) {
+      if (config.provider === "Trakteer") {
+        setCheckoutError("Checkout Trakteer belum siap.", "TRAKTEER_NOT_CONFIGURED");
+        setMessage("Konfigurasi Trakteer belum lengkap: " + (missing.join(", ") || "TRAKTEER_CREATOR_URL dan TRAKTEER_WEBHOOK_TOKEN") + ".", "warning");
+      } else if (config.merchantBlocked) {
         setCheckoutError("AirPay menolak izin merchant membuat invoice.", "AIRPAY_MERCHANT_BLOCKED");
         setMessage("QRIS belum tersedia. Pengelola harus memulihkan akses merchant AirPay.", "warning");
       } else {
@@ -561,7 +566,16 @@
       }
     } else {
       if (createButton) createButton.disabled = false;
-      setMessage("Pilih DANA, GoPay, QRIS, atau m-banking. Setelah memilih metode, invoice dan QRIS dibuat otomatis oleh AirPay.", "info");
+      if (trakteerMode) {
+        byId("membershipTrakteerStart").hidden = false;
+        byId("membershipMethodGrid").hidden = true;
+        byId("membershipCheckoutPaymentIntro").textContent = "Lanjutkan ke halaman Trakteer. Pilih DANA, GoPay, OVO, QRIS, atau metode lain yang tersedia di sana. Setiap paket berlaku 30 hari.";
+        setMessage("Tekan Lanjut ke Trakteer untuk membuat kode pesanan. Tempel kode tersebut pada pesan dukungan agar membership dapat diaktifkan otomatis.", "info");
+      } else {
+        byId("membershipTrakteerStart").hidden = true;
+        byId("membershipMethodGrid").hidden = false;
+        setMessage("Pilih DANA, GoPay, QRIS, atau m-banking. Setelah memilih metode, invoice dan QRIS dibuat otomatis oleh AirPay.", "info");
+      }
     }
     syncAirPayCooldownUI();
     byId("membershipCheckout").scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -570,7 +584,9 @@
   function safeProviderLink(value) {
     try {
       const url = new URL(String(value || ""));
-      return url.protocol === "https:" && (url.hostname === "airpaygateway.site" || url.hostname.endsWith(".airpaygateway.site") || url.hostname === "qris.kaskuy.com") ? url.href : "";
+      const host=url.hostname.toLowerCase();
+      const allowed=host === "airpaygateway.site" || host.endsWith(".airpaygateway.site") || host === "qris.kaskuy.com" || host === "trakteer.id" || host.endsWith(".trakteer.id");
+      return url.protocol === "https:" && allowed ? url.href : "";
     } catch {
       return "";
     }
@@ -588,7 +604,7 @@
     }
     const loading = byId("membershipQrLoading");
     if (loading) loading.hidden = true;
-    for (const id of ["membershipQrDownload", "membershipPayLink"]) {
+    for (const id of ["membershipQrDownload", "membershipPayLink", "membershipTrakteerOpen"]) {
       const link = byId(id);
       if (!link) continue;
       link.hidden = true;
@@ -628,6 +644,42 @@
   function showPayment(order, payment) {
     const data = payment || {};
     state.activeOrderId = order.id;
+    const isTrakteer = order.paymentProvider === "trakteer" || data.provider === "Trakteer";
+    const paymentLayout = byId("membershipPayment").querySelector(".ary-membership-payment-layout");
+    const trakteerBox = byId("membershipTrakteerInstructions");
+    if (paymentLayout) paymentLayout.hidden = isTrakteer;
+    if (trakteerBox) trakteerBox.hidden = !isTrakteer;
+    byId("membershipPayment").hidden = false;
+    byId("membershipCheckout").hidden = true;
+    byId("membershipCart").hidden = true;
+    byId("membershipPaymentBack").hidden = false;
+    setCheckoutError("");
+    byId("membershipCartToggle").setAttribute("aria-expanded", "false");
+    if (isTrakteer) {
+      const creatorPage = safeProviderLink(data.payUrl || order.payUrl);
+      byId("membershipPaymentTitle").textContent = "Selesaikan dukungan Trakteer";
+      byId("membershipPaymentAmount").textContent = money(data.totalAmount || order.totalAmount || order.amount);
+      byId("membershipPaymentBase").textContent = "Membership 30 hari · " + money(order.amount);
+      byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
+      byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja";
+      byId("membershipPaymentCountdown").textContent = "MENUNGGU";
+      const caption=document.querySelector(".ary-membership-countdown-caption");
+      if(caption)caption.textContent="Status diperbarui otomatis setelah webhook Trakteer terverifikasi";
+      const reference=String(order.supportReference || data.supportReference || "");
+      byId("membershipTrakteerReference").textContent=reference;
+      const open=byId("membershipTrakteerOpen");
+      if(open){open.hidden=!creatorPage;if(creatorPage)open.href=creatorPage;else open.removeAttribute("href");}
+      const copy=byId("membershipTrakteerCopy");
+      if(copy){copy.disabled=!reference;copy.textContent="Salin kode pesanan";}
+      byId("membershipCheckStatus").textContent="Periksa status dukungan";
+      byId("membershipPaymentBack").hidden=false;
+      startPolling(order.id);
+      byId("membershipPayment").scrollIntoView({behavior:"smooth",block:"nearest"});
+      renderCart();
+      return;
+    }
+    if (paymentLayout) paymentLayout.hidden = false;
+    if (trakteerBox) trakteerBox.hidden = true;
     byId("membershipPayment").hidden = false;
     byId("membershipCheckout").hidden = true;
     byId("membershipCart").hidden = true;
@@ -649,7 +701,7 @@
 
     const selected = String(order.paymentMethod || state.paymentMethod || "qris");
     const methodNames = { qris: "QRIS", dana: "DANA via QRIS", gopay: "GoPay via QRIS", linkaja: "LinkAja via QRIS", ovo: "OVO via QRIS", shopeepay: "ShopeePay via QRIS", mobile_banking: "M-Banking via QRIS" };
-    const provider=String(data.provider||"").includes("Kaskuy")||order.paymentProvider==="kaskuy"?"Kaskuy":"AirPay";
+    const provider=order.paymentProvider==="trakteer"?"Trakteer":String(data.provider||"").includes("Kaskuy")||order.paymentProvider==="kaskuy"?"Kaskuy":"AirPay";
     byId("membershipSelectedMethod").textContent = "Bayar dengan " + (methodNames[selected] || "QRIS") + " · "+provider;
     const payLink = byId("membershipPayLink");
     const providerPage = safeProviderLink(data.payUrl || order.payUrl);
@@ -708,7 +760,8 @@
     if (!state.selectedPlan || state.checkoutBusy || state.activeOrderId) return;
     // Never reach the create endpoint during a known provider cooldown.
     // Timer expiry only re-enables a manual readiness check / one user choice.
-    if (syncAirPayCooldownUI()) {
+    const trakteerMode = state.paymentConfig?.provider === "Trakteer";
+    if (!trakteerMode && syncAirPayCooldownUI()) {
       showAirPayCooldown({
         rateLimitUntil: state.rateLimitUntil,
         rateLimitAttempts: state.rateLimitAttempts
@@ -742,15 +795,15 @@
     button.disabled = true;
     const methodButtons = [...document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]")];
     methodButtons.forEach(item => item.disabled = true);
-    button.textContent = "Membuat invoice…";
-    setMessage("Menyiapkan QRIS…", "info");
+    button.textContent = trakteerMode ? "Menyiapkan kode Trakteer…" : "Membuat invoice…";
+    setMessage(trakteerMode ? "Menyiapkan kode dukungan Trakteer…" : "Menyiapkan QRIS…", "info");
 
     try {
-      const result = await api("/api/membership/orders", {
+      const result = await api(trakteerMode ? "/api/membership/trakteer/orders" : "/api/membership/orders", {
         method: "POST",
         body: JSON.stringify({
           planId: state.selectedPlan.id,
-          billingPeriod: state.period,
+          billingPeriod: trakteerMode ? "monthly" : state.period,
           paymentMethod: state.paymentMethod || "qris",
           customerName: byId("membershipCustomerName").value.trim(),
           customerEmail: byId("membershipCustomerEmail").value.trim()
@@ -890,7 +943,7 @@
       clearCart();
       closePaymentActions();
       byId("membershipPaymentExpiry").textContent = "Invoice dibatalkan atau kedaluwarsa.";
-      setMessage("Invoice dibatalkan. Silakan pilih paket lainnya.", "warning");
+      setMessage(order.paymentProvider === "trakteer" ? "Kode dukungan Trakteer kedaluwarsa. Silakan buat pesanan baru." : "Invoice dibatalkan. Silakan pilih paket lainnya.", "warning");
       await refreshMe();
       state.activeOrderId = "";
       byId("membershipPaymentBack").hidden = false;
@@ -900,6 +953,10 @@
     }
     const checkoutExpired = order.checkoutExpired === true ||
       Date.now() >= Number(order.checkoutExpiresAt || (Number(order.createdAt || Date.now()) + 10 * 60 * 1000));
+    if (order.paymentProvider === "trakteer" && !checkoutExpired) {
+      setMessage("Menunggu konfirmasi pembayaran Trakteer. Membership akan aktif otomatis setelah webhook memverifikasi nominal dan kode pesanan.", "pending");
+      return true;
+    }
     if (checkoutExpired) {
       byId("membershipPaymentBack").hidden = false;
       setMessage(result.data.checkError
@@ -959,7 +1016,7 @@
   function downloadReceipt(order) {
     if (!order || order.status !== "paid" || !order.paidAt) return;
     const paidAt = formatDate(order.paidAt);
-    const scanner = ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || "QRIS";
+    const scanner = order.paymentProvider==="trakteer" ? "Trakteer" : ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || "QRIS";
     const html = `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bukti Transaksi ARYANZZ</title>
     <style>body{font:15px/1.6 Arial,sans-serif;color:#172033;margin:0;padding:28px;background:#f3f6fa}.receipt{max-width:620px;margin:auto;padding:28px;background:#fff;border:1px solid #dce4ee;border-radius:18px}.brand{font-size:12px;letter-spacing:2px;font-weight:900;color:#2766b4}.title{font-size:25px;margin:8px 0 3px}.status{display:inline-block;margin:14px 0;padding:6px 11px;border-radius:30px;background:#e6f8ef;color:#13784c;font-weight:800}.line{display:flex;justify-content:space-between;gap:16px;padding:11px 0;border-bottom:1px solid #e7edf4}.line span{color:#66758b}.total{font-size:19px;font-weight:900}.foot{margin-top:22px;color:#78869a;font-size:11px}@media print{body{background:#fff;padding:0}.receipt{border:0;box-shadow:none}}</style>
     <main class="receipt"><div class="brand">ARYANZZ MEMBERSHIP</div><h1 class="title">Bukti Transaksi</h1><div>Dokumen pembayaran digital</div><div class="status">PEMBAYARAN BERHASIL</div>
@@ -1081,8 +1138,12 @@
     if (catalogResult.response.ok && catalogResult.data.ok) state.catalog = catalogResult.data;
     const config = configResult.data || {};
     state.paymentConfig = config;
-    if (config.rateLimited) showAirPayCooldown(config);
+    const trakteerMode = String(config.provider || "").toLowerCase() === "trakteer";
+    byId("membership")?.classList.toggle("is-trakteer", trakteerMode);
+    if (trakteerMode) state.period = "monthly";
+    if (config.rateLimited && !trakteerMode) showAirPayCooldown(config);
     if (state.catalog) restoreCart();
+    if (trakteerMode && state.cart) { state.cart.period = "monthly"; persistCart(); }
     state.checkoutEnabled = !!(configResult.response.ok && config.checkoutEnabled && config.identityReady);
     renderCart();
     if (!state.catalog) {
@@ -1103,18 +1164,18 @@
       return;
     }
     if (!state.checkoutEnabled) {
-      const missing = Array.isArray(config.missing) ? config.missing.join(", ") : "AIRPAY_API_KEY";
+      const missing = Array.isArray(config.missing) ? config.missing.join(", ") : config.provider === "Trakteer" ? "TRAKTEER_CREATOR_URL + TRAKTEER_WEBHOOK_TOKEN" : "AIRPAY_API_KEY";
       setMessage(config.merchantBlocked
         ? "Checkout sementara belum tersedia: AirPay menolak merchant (403). Pengelola perlu memulihkan akses sebelum menerima pembayaran."
         : "Paket sudah ditampilkan, tetapi checkout belum aktif. Konfigurasi yang diperlukan: " + missing + ".", "warning");
     }
 
-    if (config.rateLimited) {
+    if (config.rateLimited && !trakteerMode) {
       setMessage(config.rateLimitSource === "aryanzz"
         ? "Jeda keamanan ARYANZZ selama 20 detik setelah 5 percobaan checkout. Tidak ada permintaan QRIS otomatis."
         : "AirPay masih membatasi invoice QRIS (429). ARYANZZ tidak melakukan percobaan ulang otomatis.", "warning");
     }
-    const pending = state.orders.find(order => order.status === "pending" && order.transactionId && !order.replacementAllowed);
+    const pending = state.orders.find(order => order.status === "pending" && (order.transactionId || order.paymentProvider === "trakteer") && !order.replacementAllowed);
     if (!pending) {
       if (state.activeOrderId && state.orders.some(order => order.id === state.activeOrderId && order.replacementAllowed)) {
         stopPolling();
@@ -1140,6 +1201,7 @@
   }
 
   function setPeriod(period) {
+    if (state.paymentConfig?.provider === "Trakteer" && period !== "monthly") return;
     state.period = period;
     if (state.cart) {
       state.cart.period = period;
@@ -1210,7 +1272,14 @@
     });
   });
   byId("membershipCheckoutForm").addEventListener("submit", submitCheckout);
-  byId("membershipCheckoutRetry")?.addEventListener("click", checkAirPayReadiness);
+  byId("membershipCheckoutRetry")?.addEventListener("click", () => state.paymentConfig?.provider === "Trakteer" ? submitCheckout({preventDefault(){}}) : checkAirPayReadiness());
+  byId("membershipTrakteerStart")?.addEventListener("click", () => submitCheckout({preventDefault(){}}));
+  byId("membershipTrakteerCopy")?.addEventListener("click", async () => {
+    const value=byId("membershipTrakteerReference")?.textContent?.trim()||"";
+    if(!value)return;
+    try{await navigator.clipboard.writeText(value);byId("membershipTrakteerCopy").textContent="Kode disalin";}
+    catch{setMessage("Penyalinan otomatis tidak tersedia. Salin kode pesanan secara manual.", "warning");}
+  });
   byId("membershipAirPayCopyReport")?.addEventListener("click", async () => {
     const report = byId("membershipAirPayDiagnosticText")?.textContent || "";
     if (!report) return;
@@ -1233,7 +1302,7 @@
     byId("membershipCheckout").hidden = true;
     byId("membershipCart").hidden = true;
     if (state.activeOrderId) {
-      setMessage("Tampilan pembayaran ditutup. Status invoice lama tetap diperiksa di latar belakang; pesanan baru bisa dibuat setelah AirPay memberikan status akhir.", "warning");
+      setMessage("Tampilan pembayaran ditutup. Status pesanan lama tetap diperiksa di latar belakang; pesanan baru dapat dibuat setelah status sebelumnya final.", "warning");
     } else {
       setMessage("Pilih paket Membership dan periode pembayaran yang kamu inginkan.", "info");
     }
@@ -1253,8 +1322,9 @@
       return canAccessTier(requiredTier);
     },
     canDownloadPremiumQuality() {
-      return membershipActive()&&state.membership.billingPeriod==="yearly"&&
-        ["ultra","max"].includes(String(state.membership.tier||"").toLowerCase());
+      const tier=String(state.membership.tier||"").toLowerCase();
+      return membershipActive()&&["ultra","max"].includes(tier)&&
+        (state.paymentConfig?.provider==="Trakteer" || state.membership.billingPeriod==="yearly");
     },
     setNotice(message) {
       setMessage(message, "warning");
