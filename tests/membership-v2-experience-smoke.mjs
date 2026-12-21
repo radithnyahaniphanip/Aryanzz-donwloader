@@ -12,6 +12,10 @@ const guides = read("public/workspace-guides.css");
 const profile = read("public/auth-profile-v1.css");
 
 assert.ok(html.includes('id="membershipClearFailed"'), "Remove failed history action must exist");
+assert.ok(html.includes("Trakteer Simple Page /tip"), "Trakteer membership checkout must direct supporters to the Tip Simple Page.");
+assert.ok(!html.includes("Pada halaman /gift"), "Stream Gift must not be offered for membership rewards.");
+assert.ok(ui.includes("Metode pembayaran mengikuti opsi yang tersedia di halaman Trakteer."), "Trakteer payment methods must be provider-determined.");
+assert.ok(!ui.includes("DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja · Transfer Bank · UOB EZPAY"), "Do not promise payment methods that may not be available to every supporter.");
 assert.ok(!html.includes("Buka halaman pembayaran resmi AirPay"), "Unneeded provider redirect text must be removed");
 assert.ok(!html.includes("Di HP yang sama, buka halaman pembayaran AirPay"), "Checkout must remain compact");
 assert.ok(ui.includes('"CANCELLED"') && ui.includes("checkoutExpired"), "Expired local checkout should be labelled CANCELLED");
