@@ -394,6 +394,7 @@ function init(){
  }
  function bind(){
   ["amsImport","amsImportMore"].forEach(key=>$(key).addEventListener("change",event=>{importFiles(event.target.files);event.target.value=""}));
+  $("amsEmptyImport").addEventListener("click",()=>$("amsImport").click());
   const dropzone=$("amsPreviewStage");dropzone.addEventListener("dragover",event=>{event.preventDefault();dropzone.classList.add("ams-drop-active")});dropzone.addEventListener("dragleave",()=>dropzone.classList.remove("ams-drop-active"));dropzone.addEventListener("drop",event=>{event.preventDefault();dropzone.classList.remove("ams-drop-active");importFiles(event.dataTransfer?.files||[])});
   $("amsAddTitle").addEventListener("click",addTitle);$("amsAddEffect").addEventListener("click",addEffect);$("amsAddMarker").addEventListener("click",addMarker);$("amsAddKeyframe").addEventListener("click",addKeyframe);$("amsImportCaptions").addEventListener("change",event=>{importCaptions(event.target.files?.[0]);event.target.value="";});
   $("amsAddOverlay").addEventListener("click",()=>{const asset=state.assets.get(state.selectedAsset);if(asset&&asset.kind!=="audio")addClip(asset,"V2",state.playhead)});$("amsAddTopOverlay").addEventListener("click",()=>{const asset=state.assets.get(state.selectedAsset);if(asset&&asset.kind!=="audio")addClip(asset,"V3",state.playhead)});
