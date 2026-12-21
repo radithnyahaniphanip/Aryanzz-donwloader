@@ -297,7 +297,10 @@ try{
     await page.locator("#amsTracks .ams-track-row").first().waitFor({state:"attached",timeout:15000});
     await page.locator("#amsPreviewEmpty").waitFor({state:"visible",timeout:5000});
     const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jVxkAAAAASUVORK5CYII=","base64");
-    await page.locator("#amsImport").setInputFiles({name:"qa-still.png",mimeType:"image/png",buffer:png});
+    const chooserPromise=page.waitForEvent("filechooser");
+    await page.locator("#amsEmptyImport").click();
+    const chooser=await chooserPromise;
+    await chooser.setFiles({name:"qa-still.png",mimeType:"image/png",buffer:png});
     await page.waitForFunction(()=>document.querySelectorAll("#amsTracks .ams-clip").length>=1,null,{timeout:15000});
     await page.locator("#amsPreviewEmpty").waitFor({state:"hidden",timeout:5000});
     await page.locator("#amsTracks .ams-clip").first().click();
