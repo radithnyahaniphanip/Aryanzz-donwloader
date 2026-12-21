@@ -1095,6 +1095,16 @@ export class MembershipStore {
     }).filter(Boolean);
   }
 
+  async trakteerCheckoutQuantity(creatorId, amount) {
+    const summary=await this.trakteerUserClient().getUserDetails(creatorId);
+    const unitPrice=Number(summary?.active_unit?.data?.price);
+    if(!Number.isSafeInteger(unitPrice)||unitPrice<1)
+      throw new Error("Nominal metode ini belum bisa diverifikasi. Pilih QRIS.");
+    if(!Number.isSafeInteger(amount)||amount<unitPrice||amount%unitPrice!==0)
+      throw Object.assign(new Error("Nominal paket ini tidak tersedia untuk metode tersebut. Pilih QRIS."),{code:"WALLET_AMOUNT_UNAVAILABLE"});
+    return amount/unitPrice;
+  }
+
   async trakteerPaymentQuote(methodId, amount) {
     const methods=await this.trakteerRawPaymentMethods();
     const method=methods[methodId];
@@ -1177,10 +1187,11 @@ export class MembershipStore {
     const amount=Number(period==="weekly"?plan.weeklyPrice:period==="yearly"?plan.yearlyPrice:plan.monthlyPrice);
     try{
       const quote=await this.trakteerPaymentQuote(methodId,amount);
+      await this.trakteerCheckoutQuantity(await this.trakteerCreatorId(),amount);
       return json({ok:true,provider:"Trakteer",quote});
     }catch(error){
       console.warn("[ARYANZZ_TRAKTEER] quote_failed",error?.name||"unknown");
-      return json({ok:false,error:error?.message||"Rincian pembayaran belum dapat dimuat."},502);
+      return json({ok:false,code:error?.code==="WALLET_AMOUNT_UNAVAILABLE"?error.code:undefined,error:error?.message||"Rincian pembayaran belum dapat dimuat."},error?.code==="WALLET_AMOUNT_UNAVAILABLE"?422:502);
     }
   }
 
@@ -1256,6 +1267,12 @@ export class MembershipStore {
     let creatorId;
     try{creatorId=await this.trakteerCreatorId();}
     catch(error){return json({ok:false,code:"TRAKTEER_CREATOR_NOT_FOUND",error:"Akun kreator Trakteer belum dapat ditemukan. Periksa slug halaman kreator."},502);}
+    let quantity;
+    try{quantity=await this.trakteerCheckoutQuantity(creatorId,amount);}
+    catch(error){
+      const unavailable=error?.code==="WALLET_AMOUNT_UNAVAILABLE";
+      return json({ok:false,code:unavailable?error.code:"WALLET_UNIT_UNVERIFIED",error:unavailable?error.message:"Nominal metode ini belum bisa diverifikasi. Pilih QRIS."},unavailable?422:502);
+    }
     const order={
       id,userId:session.id,planId:plan.id,planName:plan.name+" · "+durationDays+" Hari",
       billingPeriod,durationDays,paymentMethod,
@@ -1279,7 +1296,7 @@ export class MembershipStore {
         ...(customerEmail?{guest_email:customerEmail}:{}),
         ...(paymentMethod==="ovo"?{ovo_phone:ovoPhone}:{})
       };
-      const created=await this.trakteerPaymentClient().createPayment(creatorId,paymentMethod,amount,config);
+      const created=await this.trakteerPaymentClient().createPayment(creatorId,paymentMethod,quantity,config);
       const payUrl=this.safeTrakteerPaymentUrl(created?.url?.href||created?.url);
       if(!payUrl)throw new Error("Trakteer tidak mengembalikan tautan checkout HTTPS yang dikenal.");
       const latest=await this.ctx.storage.get("order:"+id)||order;

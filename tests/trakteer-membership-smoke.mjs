@@ -66,6 +66,7 @@ const env={
   TRAKTEER_CREATOR_ID:"creator-aryanzz-test",
   TRAKTEER_PAYMENT_FEE_BY_SUPPORTER:"true",
   TRAKTEER_WEBHOOK_TOKEN:webhookToken,
+  TRAKTEER_USER_API:{async getUserDetails(){return {active_unit:{data:{price:"5000.00"}}};}},
   TRAKTEER_PAYMENT_API:paymentApi
 };
 const base="https://aryanzz.test";
@@ -134,6 +135,13 @@ assert.equal(quoted.quote.ppnRate,11);
 assert.equal(quoted.quote.ppnAmount,275);
 assert.equal(quoted.quote.totalAmount,172525);
 
+for(const route of ["/api/membership/payment-quote","/api/membership/trakteer/orders"]){
+  const invalid=await store.fetch(request(route,{method:"POST",body:{planId:"starter",billingPeriod:"weekly",paymentMethod:"gopay"}}));
+  assert.equal(invalid.status,422);
+  assert.equal((await invalid.json()).code,"WALLET_AMOUNT_UNAVAILABLE");
+}
+assert.equal(createdPayments.length,0,"Rp2,000 must never open a checkout when one unit costs Rp5,000.");
+
 const orderResponse=await store.fetch(request("/api/membership/trakteer/orders",{
   method:"POST",body:{planId:"starter",billingPeriod:"monthly",paymentMethod:"dana",customerName:"Member ARYANZZ",customerEmail:"member@example.com"}
 }));
@@ -155,7 +163,7 @@ assert.ok(created.payment.payUrl.endsWith("/checkout/dana/1"));
 assert.equal(created.order.status,"pending");
 assert.equal(createdPayments[0].creatorId,"creator-aryanzz-test");
 assert.equal(createdPayments[0].method,"dana");
-assert.equal(createdPayments[0].amount,created.order.amount);
+assert.equal(createdPayments[0].amount,created.order.amount/5000);
 assert.ok(createdPayments[0].config.support_message.includes(created.order.supportReference));
 assert.equal(createdPayments[0].config.display_name,"Member ARYANZZ");
 assert.equal(await store.ctx.storage.getAlarm(),created.order.checkoutExpiresAt);
@@ -286,7 +294,7 @@ createPaymentHook=async record=>{
   assert.equal(pendingOrder.status,"creating");
   const earlyEvent={
     type:"tip",transaction_id:"trx-early-webhook",
-    supporter_message:record.config.support_message,price:record.amount,
+    supporter_message:record.config.support_message,price:record.amount*5000,
     created_at:new Date(pendingOrder.createdAt+1000).toISOString()
   };
   const earlyResponse=await raceStore.fetch(new Request(base+"/api/membership/trakteer/webhook",{
