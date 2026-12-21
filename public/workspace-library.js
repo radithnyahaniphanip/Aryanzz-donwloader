@@ -314,8 +314,18 @@
   $("aryLibraryHistoryTab")?.addEventListener("click", () => setLibraryTab("history"));
   $("aryLibraryFavoriteTab")?.addEventListener("click", () => setLibraryTab("favorite"));
   $("aryLibrarySearch")?.addEventListener("input", renderLibrary);
-  $("aryLibraryMediaFilter")?.addEventListener("change",renderLibrary);
-  $("aryLibrarySort")?.addEventListener("change",renderLibrary);
+  // Mobile Chromium may replace native select controls while opening its picker.
+  // Keep the direct listeners and delegate as a fallback so the visible control
+  // always refreshes the filtered list after a selection.
+  const rerenderLibraryFilters = event => {
+    if (event?.target?.matches?.("#aryLibraryMediaFilter,#aryLibrarySort")) renderLibrary();
+  };
+  ["aryLibraryMediaFilter","aryLibrarySort"].forEach(id => {
+    $(id)?.addEventListener("input", renderLibrary);
+    $(id)?.addEventListener("change", renderLibrary);
+  });
+  document.addEventListener("input", rerenderLibraryFilters);
+  document.addEventListener("change", rerenderLibraryFilters);
   $("aryLibraryClearSearch")?.addEventListener("click",()=>{
     if($("aryLibrarySearch"))$("aryLibrarySearch").value="";
     if($("aryLibraryMediaFilter"))$("aryLibraryMediaFilter").value="all";
