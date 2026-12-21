@@ -20,5 +20,8 @@
     "helmet": "^8.0.0",
     "@fomnn/trakteer": "npm:@jsr/fomnn__trakteer@0.0.3"
   },
-  "release": "V2"
+  "release": "V2",
+  "overrides": {
+    "@zap-studio/cache": "npm:@jsr/zap-studio__cache@1.0.0"
+  }
 }
