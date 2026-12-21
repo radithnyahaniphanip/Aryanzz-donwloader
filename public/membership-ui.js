@@ -646,6 +646,7 @@
     const data = payment || {};
     state.activeOrderId = order.id;
     const isTrakteer = order.paymentProvider === "trakteer" || data.provider === "Trakteer";
+    state.activeOrderProvider = isTrakteer ? "trakteer" : String(order.paymentProvider || data.provider || "airpay").toLowerCase();
     const paymentLayout = byId("membershipPayment").querySelector(".ary-membership-payment-layout");
     const trakteerBox = byId("membershipTrakteerInstructions");
     if (paymentLayout) paymentLayout.hidden = isTrakteer;
