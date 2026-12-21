@@ -774,7 +774,7 @@ export class MembershipStore {
         const ready=!!creatorUrl&&webhookReady;
         const webhookUrl=new URL("/api/membership/trakteer/webhook",url.origin).href;
         const missing=[];
-        if(!creatorUrl)missing.push("TRAKTEER_CREATOR_URL · URL halaman Stream Gift /gift");
+        if(!creatorUrl)missing.push("TRAKTEER_CREATOR_URL · URL halaman kreator (/gift atau /tip)");
         if(!webhookReady)missing.push("TRAKTEER_WEBHOOK_TOKEN · secret webhook");
         if(!identityReady)missing.push("ID perangkat ARYANZZ belum tersedia");
         return json({
@@ -975,7 +975,7 @@ export class MembershipStore {
       if(url.protocol!=="https:"||!(host==="trakteer.id"||host.endsWith(".trakteer.id")))return "";
       const segments=url.pathname.split("/").filter(Boolean);
       if(segments.length===1)url.pathname="/"+segments[0]+"/gift";
-      else if(segments.length===2&&segments[1].toLowerCase()==="gift")url.pathname="/"+segments[0]+"/gift";
+      else if(segments.length===2&&["gift","tip"].includes(segments[1].toLowerCase()))url.pathname="/"+segments[0]+"/"+segments[1].toLowerCase();
       else return "";
       url.search="";url.hash="";
       return url.href.replace(/\/+$/,"");
@@ -998,7 +998,7 @@ export class MembershipStore {
   async createTrakteerOrder(request) {
     const creatorUrl=this.trakteerCreatorUrl();
     if(!creatorUrl||this.trakteerWebhookToken().length<16)
-      return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Trakteer belum siap. Pengelola perlu memasang URL halaman Stream Gift Trakteer dan secret TRAKTEER_WEBHOOK_TOKEN di Cloudflare Worker."},503);
+      return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Trakteer belum siap. Pengelola perlu memasang URL halaman kreator Trakteer (/gift atau /tip) dan secret TRAKTEER_WEBHOOK_TOKEN di Cloudflare Worker."},503);
     const session=await this.session(request);
     if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
     let body;
