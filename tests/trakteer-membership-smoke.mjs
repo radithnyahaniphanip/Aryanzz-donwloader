@@ -17,12 +17,48 @@ class MemoryStorage {
 
 const deviceToken="a".repeat(64);
 const webhookToken="trhook-test-secret-for-aryanzz-smoke";
+const createdPayments=[];
+const paymentApi={
+  async getPaymentMethods(){
+    return {
+      dana:{method:"dana",label:"DANA",description:"Bayar melalui DANA",status:"available",min_price:1000,max_price:null,ppn:11,login_required:false,gateway:"xendit"},
+      gopay:{method:"gopay",label:"GoPay",description:"Bayar melalui GoPay",status:"available",min_price:1000,max_price:null,ppn:11,login_required:false,gateway:"midtrans"},
+      ovo:{method:"ovo",label:"OVO",description:"Bayar melalui OVO",status:"available",min_price:1000,max_price:null,ppn:11,login_required:false,gateway:"xendit"},
+      qris:{method:"qris",label:"QRIS",description:"Bayar dengan QRIS",status:"available",min_price:1000,max_price:null,ppn:11,login_required:false,gateway:"xendit"},
+      shopeepay:{method:"shopeepay",label:"ShopeePay",description:"Not in ARYANZZ wallet selector",status:"available"},
+      linkaja:{method:"linkaja",label:"LinkAja",description:"Not in ARYANZZ wallet selector",status:"available"}
+    };
+  },
+  async getTotalAmount(method,amount,feeBySupporter){
+    assert.equal(feeBySupporter,true,"The configured quote mode must include supporter-paid gateway fees.");
+    const paymentFee=method==="ovo"?1500:1000;
+    const transferFee=500;
+    const platformFee=750;
+    const ppnAmount=275;
+    return {
+      payment_method:method,price:amount,payment_fee:paymentFee,transfer_fee:transferFee,
+      supporter_platform_fee:platformFee,extra_platform_fee:0,ppn_amount:ppnAmount,
+      total_price:amount+paymentFee+transferFee+platformFee+ppnAmount,
+      is_payment_fee_by_supporter:true
+    };
+  },
+  async createPayment(creatorId,method,amount,config){
+    const record={creatorId,method,amount,config};
+    createdPayments.push(record);
+    return {
+      url:new URL("https://trakteer.id/checkout/"+method+"/"+createdPayments.length),
+      qrString:method==="qris"?"000201010212ARYANZZTEST":""
+    };
+  }
+};
 const env={
   MEMBERSHIP_PAYMENT_PROVIDER:"trakteer",
   TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz",
-  TRAKTEER_WEBHOOK_TOKEN:webhookToken
+  TRAKTEER_CREATOR_ID:"creator-aryanzz-test",
+  TRAKTEER_PAYMENT_FEE_BY_SUPPORTER:"true",
+  TRAKTEER_WEBHOOK_TOKEN:webhookToken,
+  TRAKTEER_PAYMENT_API:paymentApi
 };
-const store=new MembershipStore({storage:new MemoryStorage()},env);
 const base="https://aryanzz.test";
 const cookie="aryanzz_device_lock="+deviceToken;
 const request=(path,{method="GET",body,headers={}}={})=>new Request(base+path,{
@@ -30,14 +66,15 @@ const request=(path,{method="GET",body,headers={}}={})=>new Request(base+path,{
   headers:{cookie,...(body?{"content-type":"application/json"}:{}),...headers},
   body:body?JSON.stringify(body):undefined
 });
+const store=new MembershipStore({storage:new MemoryStorage()},env);
 
 const catalogResponse=await store.fetch(request("/api/membership/catalog"));
 const catalog=await catalogResponse.json();
 assert.equal(catalog.provider,"Trakteer");
 assert.equal(catalog.paymentEnabled,true);
-assert.deepEqual(catalog.plans.map(plan=>plan.durationDays),[30,60,90,120],"Trakteer must preserve each tier's monthly access duration.");
-assert.deepEqual(catalog.plans.map(plan=>plan.weeklyDurationDays),[7,14,21,28],"Trakteer must preserve each tier's weekly access duration.");
-assert.ok(catalog.plans.every(plan=>plan.yearlyDurationDays===365),"Annual Trakteer packages must remain 365 days.");
+assert.deepEqual(catalog.plans.map(plan=>plan.durationDays),[30,60,90,120]);
+assert.deepEqual(catalog.plans.map(plan=>plan.weeklyDurationDays),[7,14,21,28]);
+assert.ok(catalog.plans.every(plan=>plan.yearlyDurationDays===365));
 assert.equal(catalog.plans.find(plan=>plan.id==="starter").yearlyPrice,700000);
 assert.equal(catalog.plans.find(plan=>plan.id==="max").weeklyPrice,140000);
 
@@ -46,42 +83,73 @@ const config=await configResponse.json();
 assert.equal(config.provider,"Trakteer");
 assert.equal(config.checkoutEnabled,true);
 assert.equal(config.webhookReady,true);
-assert.deepEqual(config.methods,[],"Trakteer payment methods must not be hardcoded as universally available.");
-assert.equal(config.methodsDynamic,true,"The actual methods are chosen by Trakteer for each supporter.");
-assert.ok(config.creatorUrl.endsWith("/aryanzz/tip"),"Creator URL should default to the membership-compatible Simple Page.");
+assert.deepEqual(config.methods,[]);
+assert.equal(config.methodsDynamic,true);
+assert.ok(config.creatorUrl.endsWith("/aryanzz/tip"));
 assert.match(config.webhookUrl,/\/api\/membership\/trakteer\/webhook$/);
 
 const tipStore=new MembershipStore({storage:new MemoryStorage()},{...env,TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz/tip"});
 const tipConfig=await (await tipStore.fetch(request("/api/membership/payment-config"))).json();
-assert.equal(tipConfig.creatorUrl,"https://trakteer.id/aryanzz/tip","Explicit Trakteer Simple Page URLs must be preserved.");
+assert.equal(tipConfig.creatorUrl,"https://trakteer.id/aryanzz/tip");
 
 const giftStore=new MembershipStore({storage:new MemoryStorage()},{...env,TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz/gift"});
 const giftConfig=await (await giftStore.fetch(request("/api/membership/payment-config"))).json();
-assert.equal(giftConfig.checkoutEnabled,false,"Stream Gift must not be offered for membership rewards.");
-assert.equal(giftConfig.creatorUrl,"","Stream Gift is not an allowed membership checkout page.");
+assert.equal(giftConfig.checkoutEnabled,false);
+assert.equal(giftConfig.creatorUrl,"");
 
-assert.ok(catalog.plans.every(plan=>[plan.weeklyPrice,plan.monthlyPrice,plan.yearlyPrice].every(price=>Number.isSafeInteger(price)&&price%1000===0)),"Every package price must be payable as an exact number of Rp1,000 Trakteer units.");
+assert.ok(catalog.plans.every(plan=>[plan.weeklyPrice,plan.monthlyPrice,plan.yearlyPrice].every(price=>Number.isSafeInteger(price)&&price%1000===0)));
 
 const methodsResponse=await store.fetch(request("/api/membership/payment-methods"));
 const methods=await methodsResponse.json();
-assert.deepEqual(methods.methods.map(method=>method.id),["dana","gopay","ovo","qris","shopeepay","linkaja","bank","uob-ezpay"]);
+assert.deepEqual(methods.methods.map(method=>method.id),["dana","gopay","ovo","qris"]);
+assert.ok(methods.methods.every(method=>method.status==="available"));
+assert.equal(methods.methods.find(method=>method.id==="ovo").ppnRate,11);
 
-const orderResponse=await store.fetch(request("/api/membership/orders",{
-  method:"POST",body:{planId:"starter",billingPeriod:"monthly"}
+const quoteResponse=await store.fetch(request("/api/membership/payment-quote",{
+  method:"POST",body:{planId:"starter",billingPeriod:"monthly",paymentMethod:"dana"}
+}));
+assert.equal(quoteResponse.status,200);
+const quoted=await quoteResponse.json();
+assert.equal(quoted.ok,true);
+assert.equal(quoted.quote.baseAmount,170000);
+assert.equal(quoted.quote.paymentFee,1000);
+assert.equal(quoted.quote.transferFee,500);
+assert.equal(quoted.quote.platformFee,750);
+assert.equal(quoted.quote.ppnRate,11);
+assert.equal(quoted.quote.ppnAmount,275);
+assert.equal(quoted.quote.totalAmount,172525);
+
+const orderResponse=await store.fetch(request("/api/membership/trakteer/orders",{
+  method:"POST",body:{planId:"starter",billingPeriod:"monthly",paymentMethod:"dana",customerName:"Member ARYANZZ",customerEmail:"member@example.com"}
 }));
 assert.equal(orderResponse.status,201);
 const created=await orderResponse.json();
 assert.equal(created.ok,true);
 assert.equal(created.order.paymentProvider,"trakteer");
-assert.equal(created.order.feeAmount,null,"Do not invent a zero Trakteer payment fee.");
+assert.equal(created.order.paymentMethod,"dana");
+assert.equal(created.order.feeAmount,2525);
+assert.equal(created.order.totalAmount,172525);
+assert.equal(created.order.paymentBreakdown.ppnAmount,275);
 assert.equal(created.order.durationDays,30);
 assert.equal(created.order.billingPeriod,"monthly");
 assert.equal(created.payment.provider,"Trakteer");
-assert.equal(created.payment.methodsDynamic,true,"Checkout must defer method availability to Trakteer.");
-assert.equal(created.order.supportReference,created.payment.supportReference);
-assert.ok(created.payment.payUrl.endsWith("/aryanzz/tip"));
+assert.equal(created.payment.method,"dana");
+assert.equal(created.payment.methodName,"DANA");
+assert.equal(created.payment.supportReference,created.order.supportReference);
+assert.ok(created.payment.payUrl.endsWith("/checkout/dana/1"));
 assert.equal(created.order.status,"pending");
-assert.equal(await store.ctx.storage.getAlarm(),created.order.checkoutExpiresAt,"Trakteer expiry should schedule one alarm at checkout expiry, not frequent status polling.");
+assert.equal(createdPayments[0].creatorId,"creator-aryanzz-test");
+assert.equal(createdPayments[0].method,"dana");
+assert.equal(createdPayments[0].amount,created.order.amount);
+assert.ok(createdPayments[0].config.support_message.includes(created.order.supportReference));
+assert.equal(createdPayments[0].config.display_name,"Member ARYANZZ");
+assert.equal(await store.ctx.storage.getAlarm(),created.order.checkoutExpiresAt);
+
+const invalidOvoResponse=await store.fetch(request("/api/membership/trakteer/orders",{
+  method:"POST",body:{planId:"pro",billingPeriod:"weekly",paymentMethod:"ovo",ovoPhone:"123"}
+}));
+assert.equal(invalidOvoResponse.status,400);
+assert.equal((await invalidOvoResponse.json()).code,"TRAKTEER_OVO_PHONE_REQUIRED");
 
 const invalidTokenResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",
@@ -128,15 +196,19 @@ assert.equal(me.membership.tier,"starter");
 assert.equal(me.membership.durationDays,30);
 assert.equal(me.orders[0].status,"paid");
 assert.equal(me.orders[0].paymentProvider,"trakteer");
+assert.equal(me.orders[0].paymentMethod,"dana");
+assert.equal(me.orders[0].totalAmount,172525);
 
 const weeklyOrderResponse=await store.fetch(request("/api/membership/trakteer/orders",{
-  method:"POST",body:{planId:"pro",billingPeriod:"weekly"}
+  method:"POST",body:{planId:"pro",billingPeriod:"weekly",paymentMethod:"gopay"}
 }));
 assert.equal(weeklyOrderResponse.status,201);
 const weeklyOrder=await weeklyOrderResponse.json();
 assert.equal(weeklyOrder.order.amount,15000);
 assert.equal(weeklyOrder.order.durationDays,14);
 assert.equal(weeklyOrder.order.billingPeriod,"weekly");
+assert.equal(weeklyOrder.order.paymentMethod,"gopay");
+assert.ok(weeklyOrder.payment.payUrl.endsWith("/checkout/gopay/2"));
 const weeklyEvent={...paidEvent,transaction_id:"trx-aryanzz-weekly",supporter_message:weeklyOrder.order.supportReference,price:weeklyOrder.order.amount,created_at:new Date(weeklyOrder.order.createdAt+1000).toISOString()};
 const weeklyWebhook=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",headers:{"content-type":"application/json","X-Webhook-Token":webhookToken},body:JSON.stringify(weeklyEvent)
@@ -145,15 +217,18 @@ assert.equal((await weeklyWebhook.json()).status,"paid");
 const afterWeekly=await (await store.fetch(request("/api/membership/me"))).json();
 assert.equal(afterWeekly.membership.tier,"pro");
 assert.equal(afterWeekly.membership.durationDays,14);
+assert.equal(afterWeekly.orders[0].paymentMethod,"gopay");
 
 const yearlyOrderResponse=await store.fetch(request("/api/membership/trakteer/orders",{
-  method:"POST",body:{planId:"max",billingPeriod:"yearly"}
+  method:"POST",body:{planId:"max",billingPeriod:"yearly",paymentMethod:"ovo",ovoPhone:"081234567890"}
 }));
 assert.equal(yearlyOrderResponse.status,201);
 const yearlyOrder=await yearlyOrderResponse.json();
 assert.equal(yearlyOrder.order.amount,1700000);
 assert.equal(yearlyOrder.order.durationDays,365);
 assert.equal(yearlyOrder.order.billingPeriod,"yearly");
+assert.equal(yearlyOrder.order.paymentMethod,"ovo");
+assert.equal(createdPayments.at(-1).config.ovo_phone,"081234567890");
 const yearlyEvent={...paidEvent,transaction_id:"trx-aryanzz-yearly",supporter_message:yearlyOrder.order.supportReference,price:yearlyOrder.order.amount,created_at:new Date(yearlyOrder.order.createdAt+1000).toISOString()};
 const yearlyWebhook=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",headers:{"content-type":"application/json","X-Webhook-Token":webhookToken},body:JSON.stringify(yearlyEvent)
@@ -162,6 +237,7 @@ assert.equal((await yearlyWebhook.json()).status,"paid");
 const afterYearly=await (await store.fetch(request("/api/membership/me"))).json();
 assert.equal(afterYearly.membership.tier,"max");
 assert.equal(afterYearly.membership.durationDays,365);
+assert.equal(afterYearly.orders[0].paymentMethod,"ovo");
 
 const duplicateResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",
@@ -170,11 +246,9 @@ const duplicateResponse=await store.fetch(new Request(base+"/api/membership/trak
 }));
 assert.equal((await duplicateResponse.json()).duplicate,true);
 
-// A Trakteer order has no payment-status API to poll. At expiry, its single
-// scheduled alarm must mark it expired and clear itself instead of polling.
 const expiryStore=new MembershipStore({storage:new MemoryStorage()},env);
 const expiryResponse=await expiryStore.fetch(request("/api/membership/trakteer/orders",{
-  method:"POST",body:{planId:"starter",billingPeriod:"monthly"}
+  method:"POST",body:{planId:"starter",billingPeriod:"monthly",paymentMethod:"qris"}
 }));
 assert.equal(expiryResponse.status,201);
 const expiryCreated=await expiryResponse.json();
@@ -186,4 +260,4 @@ const expiredOrder=await expiryStore.ctx.storage.get("order:"+storedExpiryOrder.
 assert.equal(expiredOrder.status,"expired","The expiry alarm must expire a Trakteer order without an API poll.");
 assert.equal(await expiryStore.ctx.storage.getAlarm(),null,"The expiry alarm must clear after all Trakteer orders are final.");
 
-console.log("Trakteer membership checkout/webhook and expiry alarm smoke tests passed.");
+console.log("Trakteer e-wallet checkout, quote, webhook, and expiry smoke tests passed.");
