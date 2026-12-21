@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { MembershipStore } from "../src/membership-store.js";
 
 class MemoryStorage {
@@ -53,6 +54,11 @@ const paymentApi={
     };
   }
 };
+const wrangler=readFileSync(new URL("../wrangler.toml",import.meta.url),"utf8");
+assert.match(wrangler,/\[vars\][\s\S]*?TRAKTEER_CREATOR_URL = "https:\/\/trakteer\.id\/Aryanz2855"/,"Production config must use the exact Trakteer creator profile supplied by the owner.");
+assert.match(wrangler,/\[vars\][\s\S]*?TRAKTEER_PAYMENT_FEE_BY_SUPPORTER = "true"/,"Trakteer checkout fees must be configured for supporter-paid mode.");
+assert.match(wrangler,/\[previews\.vars\][\s\S]*?TRAKTEER_CREATOR_URL = ""/,"Isolated Preview must not create real Trakteer payments.");
+
 const env={
   MEMBERSHIP_PAYMENT_PROVIDER:"trakteer",
   TRAKTEER_CREATOR_URL:"https://trakteer.id/aryanzz",
