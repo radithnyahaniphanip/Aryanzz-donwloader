@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { MembershipStore } from "../src/membership-store.js";
 
 class MemoryStorage {
-  constructor(){this.data=new Map();}
+  constructor(){this.data=new Map();this.alarm=null;}
   async get(key){return this.data.get(key);}
   async put(key,value){this.data.set(key,structuredClone(value));}
   async delete(key){return this.data.delete(key);}
@@ -10,9 +10,9 @@ class MemoryStorage {
     const entries=[...this.data.entries()].filter(([key])=>key.startsWith(prefix)).slice(0,limit);
     return new Map(entries.map(([key,value])=>[key,structuredClone(value)]));
   }
-  async getAlarm(){return null;}
-  async setAlarm(){return true;}
-  async deleteAlarm(){return true;}
+  async getAlarm(){return this.alarm;}
+  async setAlarm(value){this.alarm=value;return true;}
+  async deleteAlarm(){this.alarm=null;return true;}
 }
 
 const deviceToken="a".repeat(64);
@@ -71,6 +71,7 @@ assert.equal(created.payment.provider,"Trakteer");
 assert.equal(created.order.supportReference,created.payment.supportReference);
 assert.ok(created.payment.payUrl.endsWith("/aryanzz/gift"));
 assert.equal(created.order.status,"pending");
+assert.equal(await store.ctx.storage.getAlarm(),created.order.checkoutExpiresAt,"Trakteer expiry should schedule one alarm at checkout expiry, not frequent status polling.");
 
 const invalidTokenResponse=await store.fetch(new Request(base+"/api/membership/trakteer/webhook",{
   method:"POST",
