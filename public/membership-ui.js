@@ -657,8 +657,9 @@
     if (isTrakteer) {
       const creatorPage = safeProviderLink(data.payUrl || order.payUrl);
       byId("membershipPaymentTitle").textContent = "Selesaikan dukungan Trakteer";
-      byId("membershipPaymentAmount").textContent = money(data.totalAmount || order.totalAmount || order.amount);
-      byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly") + " · " + money(order.amount);
+      byId("membershipPaymentAmountLabel").textContent = "NOMINAL DUKUNGAN";
+      byId("membershipPaymentAmount").textContent = money(order.amount);
+      byId("membershipPaymentBase").textContent = "Akses " + periodDuration(order.billingPeriod||"monthly",order.planId,order.durationDays) + " · " + periodLabel(order.billingPeriod||"monthly");
       byId("membershipPaymentExpiry").textContent = "Kode pesanan berlaku sampai " + formatDate(order.checkoutExpiresAt);
       byId("membershipSelectedMethod").textContent = "DANA · GoPay · OVO · QRIS · ShopeePay · LinkAja · Transfer Bank · UOB EZPAY";
       byId("membershipPaymentCountdown").textContent = "MENUNGGU";
@@ -686,6 +687,7 @@
     setCheckoutError("");
     byId("membershipCartToggle").setAttribute("aria-expanded", "false");
     byId("membershipPaymentTitle").textContent = "Selesaikan pembayaran " + (order.planName || "membership");
+    byId("membershipPaymentAmountLabel").textContent = "TOTAL PEMBAYARAN";
     byId("membershipPaymentAmount").textContent = money(data.totalAmount || order.totalAmount || order.amount);
     byId("membershipPaymentBase").textContent = "Harga paket " + money(order.amount) +
       (Number(data.feeAmount || order.feeAmount || 0) > 0 ? " · biaya " + money(data.feeAmount || order.feeAmount) : "");
