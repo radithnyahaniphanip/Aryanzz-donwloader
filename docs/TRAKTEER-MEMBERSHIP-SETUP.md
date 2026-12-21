@@ -16,10 +16,11 @@ The Worker accepts `TRAKTEER_CREATOR_URL` as either `https://trakteer.id/<creato
 
 ## 2. Configure the Worker
 
-Set these non-secret variables on the intended Worker environment:
+The repository already selects `MEMBERSHIP_PAYMENT_PROVIDER=trakteer` in `wrangler.toml`. Set the creator URL as a non-secret Worker variable in Cloudflare Dashboard:
 
-- `MEMBERSHIP_PAYMENT_PROVIDER=trakteer`
-- `TRAKTEER_CREATOR_URL=https://trakteer.id/<creator-slug>`
+1. Open **Workers & Pages → aryanzz-donwloader → Settings → Variables and Secrets**.
+2. Add a text variable named `TRAKTEER_CREATOR_URL`.
+3. Set its value to `https://trakteer.id/<creator-slug>`. The Worker adds `/gift` automatically.
 
 Set the webhook token as a Worker secret. Never commit it to GitHub or place it in browser JavaScript:
 
