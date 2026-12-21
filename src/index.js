@@ -6317,7 +6317,7 @@ function maintenanceModeActive(env){
 }
 const MAINTENANCE_WHATSAPP_PATH="/api/maintenance/contact/whatsapp";
 const MAINTENANCE_SERVICE_PATHS=new Set(["/api/health",MAINTENANCE_WHATSAPP_PATH]);
-const MAINTENANCE_WEBHOOK_PATHS=new Set(["/api/membership/webhook","/api/membership/kaskuy/webhook"]);
+const MAINTENANCE_WEBHOOK_PATHS=new Set(["/api/membership/webhook","/api/membership/kaskuy/webhook","/api/membership/trakteer/webhook"]);
 function maintenanceResponse(request,url,env){
   if(!maintenanceModeActive(env))return null;
   if((request.method==="GET"||request.method==="HEAD")&&MAINTENANCE_SERVICE_PATHS.has(url.pathname))return null;
