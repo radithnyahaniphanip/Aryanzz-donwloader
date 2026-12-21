@@ -61,6 +61,8 @@ ARYANZZ_VOICE_ENABLED = "true"
 ARYANZZ_MUSIC_ENABLED = "true"
 ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
+# Trakteer checkout page URL; keep the webhook token in a Worker secret.
+TRAKTEER_CREATOR_URL = ""
 # Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
