@@ -63,7 +63,7 @@ ARYANZZ_BUILD_VERSION = "__ARYANZZ_VERSION__"
 ARYANZZ_PUBLIC_ORIGIN = "https://aryanzz-donwloader.aryanz.workers.dev"
 # Trakteer checkout page URL; keep the webhook token in a Worker secret.
 MEMBERSHIP_PAYMENT_PROVIDER = "trakteer"
-TRAKTEER_CREATOR_URL = ""
+# Set TRAKTEER_CREATOR_URL as a Worker dashboard variable; keep_vars=true preserves it.
 # Enable secret-backed upstream APIs only for active memberships or verified owner access.
 # An API key's own provider plan may still charge or throttle the owner.
 ARYANZZ_EXTERNAL_AI_ENABLED = "true"
