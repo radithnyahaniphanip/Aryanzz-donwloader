@@ -1005,3 +1005,34 @@
     text-align:left;
   }
 }
+
+/* Show all editing controls on phones without requiring a sideways swipe. */
+@media (max-width: 760px) {
+  #motionStudio .ams-commandbar {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    overflow: visible;
+    gap: 5px;
+  }
+  #motionStudio .ams-commandbar .ams-import { grid-column: span 2; }
+  #motionStudio .ams-commandbar .ams-tool-btn,
+  #motionStudio .ams-commandbar .ams-import,
+  #motionStudio .ams-commandbar .ams-mini-import,
+  #motionStudio .ams-commandbar .ams-compact-select {
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 3px;
+    justify-content: center;
+    font-size: 10px;
+    white-space: normal;
+  }
+  #motionStudio .ams-commandbar .ams-compact-select {
+    flex-direction: column;
+    gap: 2px;
+    font-size: 9px !important;
+  }
+  #motionStudio .ams-commandbar .ams-compact-select select {
+    max-width: 100%;
+    min-width: 0;
+  }
+}
