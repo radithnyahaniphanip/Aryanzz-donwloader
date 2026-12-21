@@ -5,6 +5,78 @@ if(!panel||!mount)return;
 const status=(message,detail)=>{const a=document.getElementById("amsStatus"),b=document.getElementById("amsStatusDetail");if(a)a.textContent=message;if(b)b.textContent=detail||""};
 fetch("/motion-studio.html",{cache:"no-cache"}).then(response=>{if(!response.ok)throw new Error("Motion Studio UI tidak dapat dimuat ("+response.status+").");return response.text()}).then(markup=>{if(!markup.includes('id="amsApp"'))throw new Error("Template Motion Studio tidak valid.");mount.innerHTML=markup;init()}).catch(error=>{mount.innerHTML='<div class="ams-loading">Motion Studio gagal dimuat. Muat ulang halaman untuk mencoba lagi.</div>';status("Studio belum siap",error.message)});
 
+async function saveStudioFile(blob,name){
+ if(typeof window.aryanzzSaveLocalFile==="function")return window.aryanzzSaveLocalFile(blob,name);
+ const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+}
+let mp3EncoderScript;
+function loadMp3Encoder(){
+ if(window.lamejs?.Mp3Encoder)return Promise.resolve();
+ if(!mp3EncoderScript)mp3EncoderScript=new Promise((resolve,reject)=>{
+  const el=document.createElement("script");el.src="/studio-lame.min.js?v=1.2.1";el.onload=()=>{if(window.lamejs?.Mp3Encoder){resolve();}else{mp3EncoderScript=null;reject(new Error("Mesin MP3 tidak tersedia."));}};el.onerror=()=>{el.remove();mp3EncoderScript=null;reject(new Error("Mesin MP3 belum bisa dimuat. Coba lagi atau pilih WAV."));};document.head.append(el);
+ });
+ return mp3EncoderScript;
+}
+function bindLocalAudio(){
+ const byId=id=>mount.querySelector("#amsAudio"+id);
+ const picker=byId("File"),pick=byId("Pick"),name=byId("FileName"),controls=byId("Controls"),format=byId("Format"),rate=byId("Rate"),rateLabel=byId("RateLabel"),convert=byId("Convert"),progress=byId("Progress"),notice=byId("Status"),result=byId("Result"),preview=byId("Preview"),save=byId("Save");
+ if(!picker)return;
+ let file,output,url,outputName,busy=false;
+ const tell=message=>{notice.textContent=message;notice.hidden=!message;};
+ const clear=()=>{if(url)URL.revokeObjectURL(url);url=null;output=null;preview.pause();preview.removeAttribute("src");result.hidden=true;};
+ function sync(){rateLabel.hidden=format.value!=="mp3";convert.textContent="Buat "+format.value.toUpperCase();}
+ pick.addEventListener("click",()=>picker.click());
+ picker.addEventListener("change",()=>{
+  const chosen=picker.files?.[0];picker.value="";if(!chosen||busy)return;clear();file=null;controls.hidden=true;name.hidden=true;progress.hidden=true;tell("");
+  if(chosen.size>50*1024*1024){tell("File terlalu besar. Pilih file maksimal 50 MB.");return;}
+  file=chosen;name.textContent=chosen.name;name.hidden=false;controls.hidden=false;sync();
+ });
+ format.addEventListener("change",sync);
+ save.addEventListener("click",async()=>{if(!output||save.disabled)return;save.disabled=true;try{await saveStudioFile(output,outputName);}catch{tell("File belum tersimpan. Coba simpan lagi.");}finally{save.disabled=false;}});
+ convert.addEventListener("click",async()=>{
+  if(!file||busy)return;
+  busy=true;clear();pick.disabled=convert.disabled=format.disabled=rate.disabled=true;progress.hidden=false;progress.removeAttribute("value");tell("Membaca audio…");
+  let context;
+  try{
+   const AudioContextType=window.AudioContext||window.webkitAudioContext;
+   if(!AudioContextType)throw new Error("Perangkat ini belum mendukung konversi audio.");
+   context=new AudioContextType({sampleRate:44100});
+   let buffer;
+   try{buffer=await context.decodeAudioData(await file.arrayBuffer());}catch{throw new Error("Trek suara tidak terbaca. Coba video MP4 dengan audio AAC, atau file MP3/WAV.");}
+   if(!buffer.length||buffer.duration>600)throw new Error("Pilih audio yang berdurasi maksimal 10 menit.");
+   const channels=Math.min(2,buffer.numberOfChannels), left=buffer.getChannelData(0), right=channels===2?buffer.getChannelData(1):null;
+   const pcm=n=>Math.round(Math.max(-1,Math.min(1,n))*(n<0?32768:32767));
+   const kind=format.value;progress.value=0;tell("Membuat file "+kind.toUpperCase()+"…");
+   if(kind==="mp3"){
+    await loadMp3Encoder();const enc=new window.lamejs.Mp3Encoder(channels,buffer.sampleRate,Number(rate.value)),parts=[];
+    const l=new Int16Array(1152),r=new Int16Array(1152);
+    for(let cursor=0;cursor<buffer.length;cursor+=1152){
+     const count=Math.min(1152,buffer.length-cursor);
+     for(let i=0;i<count;i++){l[i]=pcm(left[cursor+i]);if(right)r[i]=pcm(right[cursor+i]);}
+     const bytes=right?enc.encodeBuffer(l.subarray(0,count),r.subarray(0,count)):enc.encodeBuffer(l.subarray(0,count));if(bytes.length)parts.push(bytes);
+     if(cursor%36864===0){progress.value=Math.round(cursor/buffer.length*99);await new Promise(resolve=>setTimeout(resolve,0));}
+    }
+    const end=enc.flush();if(end.length)parts.push(end);output=new Blob(parts,{type:"audio/mpeg"});
+   }else{
+    const size=buffer.length*channels*2,header=new DataView(new ArrayBuffer(44)),parts=[header.buffer];
+    const word=(at,value)=>{for(let i=0;i<4;i++)header.setUint8(at+i,value.charCodeAt(i));};
+    word(0,"RIFF");header.setUint32(4,36+size,true);word(8,"WAVE");word(12,"fmt ");header.setUint32(16,16,true);header.setUint16(20,1,true);header.setUint16(22,channels,true);header.setUint32(24,buffer.sampleRate,true);header.setUint32(28,buffer.sampleRate*channels*2,true);header.setUint16(32,channels*2,true);header.setUint16(34,16,true);word(36,"data");header.setUint32(40,size,true);
+    for(let cursor=0;cursor<buffer.length;cursor+=16384){
+     const count=Math.min(16384,buffer.length-cursor),slice=new DataView(new ArrayBuffer(count*channels*2));
+     for(let i=0;i<count;i++){slice.setInt16(i*channels*2,pcm(left[cursor+i]),true);if(right)slice.setInt16(i*4+2,pcm(right[cursor+i]),true);}parts.push(slice.buffer);
+     if(cursor%131072===0){progress.value=Math.round(cursor/buffer.length*99);await new Promise(resolve=>setTimeout(resolve,0));}
+    }
+    output=new Blob(parts,{type:"audio/wav"});
+   }
+   if(!output.size)throw new Error("Hasil audio kosong.");
+   outputName=(file.name.replace(/\.[^.]+$/,"").slice(0,90)||"aryanzz-audio")+"."+kind;
+   url=URL.createObjectURL(output);preview.src=url;result.hidden=false;progress.value=100;tell("Audio siap diputar dan disimpan.");
+  }catch(error){clear();progress.hidden=true;tell(error?.message||"Konversi audio gagal.");}
+  finally{if(context)context.close().catch(()=>{});busy=false;pick.disabled=convert.disabled=format.disabled=rate.disabled=false;}
+ });
+ mount.querySelectorAll("[data-ams-tab]").forEach(tab=>tab.addEventListener("click",()=>{if(tab.dataset.amsTab!=="audio")preview.pause();}));
+ window.addEventListener("pagehide",clear,{once:true});
+}
 function init(){
  const $=id=>mount.querySelector("#"+id);
  const menuToggle=$("amsProjectMenuToggle"),projectTools=$("amsProjectTools");
@@ -397,11 +469,11 @@ function init(){
   setStatus("Rendering video…","Resolusi "+$("amsExportResolution").value+"p · "+fps+" FPS. Resolusi tinggi membutuhkan waktu dan memori lebih besar; jangan tutup tab sampai selesai. Format keluaran "+((mime||"").includes("mp4")?"MP4":"WebM")+".");
   recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data)};
   recorder.onerror=event=>{encoderFailed=true;cancelWarmup();state.exporting=false;pause();$("amsExportProgress").hidden=true;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;renderAll();setStatus("Render mengalami error",event.error?.message||"MediaRecorder berhenti.");};
-  recorder.onstop=()=>{
+  recorder.onstop=async()=>{
    cancelWarmup();state.exporting=false;state.playing=false;videoStream.getTracks().forEach(t=>t.stop());canvas.width=previousWidth;canvas.height=previousHeight;
    if(encoderFailed)return;
    const outputMime=recorder.mimeType||"video/webm",extension=outputMime.includes("mp4")?"mp4":"webm";const blob=new Blob(chunks,{type:outputMime});if(failedToStart||!blob.size){$("amsExportProgress").hidden=true;setStatus(failedToStart?"Perekam tidak siap":"File hasil kosong","Coba ulangi dengan resolusi lebih rendah atau format lain.");renderAll();return}
-   const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=safeName($("amsProjectName").value)+"."+extension;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   try{await saveStudioFile(blob,safeName($("amsProjectName").value)+"."+extension);}catch(error){$("amsExportProgress").hidden=true;renderAll();setStatus("File belum tersimpan",error?.message||"Coba ekspor lagi.");return}
    $("amsExportProgress").hidden=true;state.playhead=0;renderAll();setStatus("Export selesai",bytes(blob.size)+" · "+extension.toUpperCase()+" · "+fps+" FPS. Format dipilih sesuai dukungan browser.");
   };
   let last=0;
@@ -450,6 +522,7 @@ function init(){
    if(event.key==="Delete"&&!editing&&selected())deleteSelected();
    if(event.key.toLowerCase()==="s"&&!editing)splitSelected();
   });
+  bindLocalAudio();
   const workspaceTabs=[...mount.querySelectorAll("[data-ams-tab]")];
   function selectCreatorWorkspace(key){
    const active=String(key||"video");

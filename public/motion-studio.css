@@ -1099,3 +1099,21 @@
   #motionStudio .ams-inspector {order:4}
   #motionStudio .ams-export-footer {order:5}
 }
+
+/* Local audio: no legacy workspace, account prompt or iframe. */
+#motionStudio .ams-audio-local{width:min(100%,540px);min-height:0;margin:16px auto 24px;padding:20px;background:#111522;border:1px solid #292d44;border-radius:16px;color:#f1eefc}
+#motionStudio .ams-audio-local [hidden]{display:none!important}
+#motionStudio .ams-audio-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+#motionStudio .ams-audio-top h2{margin:0 0 5px;font-size:21px;letter-spacing:-.03em}
+#motionStudio .ams-audio-top p,#motionStudio .ams-audio-meta,#motionStudio #amsAudioStatus{margin:5px 0;font-size:13px;line-height:1.5;color:#b4b4cb;overflow-wrap:anywhere}
+#motionStudio .ams-audio-top>span{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;color:#d4c7ff;background:#282140;font-size:20px}
+#motionStudio .ams-audio-local button{width:100%;min-height:44px;padding:9px;border:1px solid #443760;border-radius:9px;background:#242036;color:#f4eeff;font:inherit;font-weight:650}
+#motionStudio #amsAudioConvert,#motionStudio #amsAudioSave{background:#d4c6fa;color:#1c132c;border-color:transparent}
+#motionStudio .ams-audio-local button:disabled{opacity:.58}
+#motionStudio .ams-audio-options{display:flex;gap:10px;margin:14px 0}
+#motionStudio .ams-audio-options label{display:grid;gap:5px;flex:1;min-width:0;font-size:12px;color:#c8c0da}
+#motionStudio .ams-audio-options select{width:100%;min-height:42px;border-radius:8px;border:1px solid #443760;color:inherit;background:#1a1728;padding:6px}
+#motionStudio #amsAudioProgress{width:100%;height:10px;margin:13px 0 2px;accent-color:#b397ff}
+#motionStudio .ams-audio-result{display:grid;gap:9px;margin-top:12px}
+#motionStudio .ams-audio-result audio{width:100%}
+@media(max-width:640px){#motionStudio .ams-audio-local{margin:10px 0 16px;padding:15px}}

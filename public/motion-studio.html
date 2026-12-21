@@ -161,7 +161,19 @@
 
   </div>
   <section class="ams-embedded-workspace" id="amsPhotoWorkspace" data-ams-workspace="photo" role="tabpanel" hidden><div class="ams-embedded-heading"><b>PHOTO STUDIO</b><span>Crop · color · text · stickers · export</span></div><iframe id="amsPhotoFrame" data-ams-frame="photo" data-src="/tools/photo-studio?embed=1" title="ARYANZZ Photo Studio" loading="lazy"></iframe></section>
-  <section class="ams-embedded-workspace" id="amsAudioWorkspace" data-ams-workspace="audio" role="tabpanel" hidden><div class="ams-embedded-heading"><b>AUDIO WORKSPACE</b><span>Audio conversion and local processing</span></div><iframe id="amsAudioFrame" data-ams-frame="audio" data-src="/tools/mp4-ke-mp3-converter?embed=1" title="ARYANZZ Audio Tools" loading="lazy"></iframe></section>
+  <section class="ams-audio-local" id="amsAudioWorkspace" data-ams-workspace="audio" role="tabpanel" hidden>
+    <div class="ams-audio-top"><div><h2>Ekstrak audio</h2><p>Ambil suara dari video atau ubah format audio.</p></div><span aria-hidden="true">♫</span></div>
+    <input id="amsAudioFile" type="file" accept="video/*,audio/*,.mp4,.m4a,.mp3,.wav,.webm,.ogg,.flac" hidden>
+    <button id="amsAudioPick" type="button">＋ Pilih video atau audio</button>
+    <p id="amsAudioFileName" class="ams-audio-meta" hidden></p>
+    <div id="amsAudioControls" hidden>
+      <div class="ams-audio-options"><label>Format <select id="amsAudioFormat"><option value="mp3">MP3</option><option value="wav">WAV</option></select></label><label id="amsAudioRateLabel">Kualitas <select id="amsAudioRate"><option value="128">128 kbps</option><option selected value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select></label></div>
+      <button id="amsAudioConvert" type="button">Buat MP3</button>
+    </div>
+    <progress id="amsAudioProgress" aria-label="Progres konversi audio" max="100" hidden></progress>
+    <p id="amsAudioStatus" role="status" hidden></p>
+    <div id="amsAudioResult" class="ams-audio-result" hidden><audio id="amsAudioPreview" controls preload="metadata"></audio><button id="amsAudioSave" type="button">Simpan file</button></div>
+  </section>
   <section class="ams-embedded-workspace" id="amsStickerWorkspace" data-ams-workspace="stickers" role="tabpanel" hidden><div class="ams-embedded-heading"><b>STICKER & EMOTE STUDIO</b><span>Create stickers, overlays and animated assets</span></div><iframe id="amsStickerFrame" data-ams-frame="stickers" data-src="/tools/emote-studio?embed=1" title="ARYANZZ Sticker and Emote Studio" loading="lazy"></iframe></section>
   <dialog class="ams-dialog" id="amsProjectDialog">
     <div class="ams-dialog-head"><div><span class="ams-kicker">LOCAL PROJECTS</span><b>Proyek tersimpan</b></div><button type="button" id="amsCloseProjects" aria-label="Close">×</button></div>
