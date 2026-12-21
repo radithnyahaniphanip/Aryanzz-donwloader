@@ -744,11 +744,16 @@
     // the first-visit onboarding; existing accounts restore via the cookie.
     let priorIdentity="";
     try{priorIdentity=localStorage.getItem("aryanzz.public.guest.id.v1")||"";}catch{}
-    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !downloaderEngagedDuringOnboarding()){
+    if(!window.aryanzzAuthUser && !window.ARYANZZAccountOpen && !/^ARY-[A-Z0-9]{10}$/.test(priorIdentity) && !downloaderEngagedDuringOnboarding() && !isStandaloneLocalEditor()){
       openAccount("register");
       say("Buat akun dengan ID ARYANZZ, atau pilih Masuk jika sudah memiliki akun.");
     }
     if (!window.crypto?.subtle || !window.crypto?.getRandomValues) say("Browser ini tidak mendukung Web Crypto. Gunakan Chrome terbaru melalui HTTPS.", true);
+  }
+  // Local editors should never open signup over an in-progress edit. This
+  // only affects first-visit onboarding; explicit login and moderation remain.
+  function isStandaloneLocalEditor(){
+    return /^\/tools\/(?:photo-studio|aryanzz-creator-studio|aryanzz-motion-studio)\/?$/.test(location.pathname);
   }
   // Auth readiness may arrive between filling a URL and tapping Periksa.
   // Suppress only unsolicited onboarding; explicit account and moderation paths are unchanged.
