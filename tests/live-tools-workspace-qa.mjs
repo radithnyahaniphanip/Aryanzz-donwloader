@@ -475,6 +475,8 @@ try{
    const notificationButton=notificationPage.locator("nav.nav .ary-desktop-notif-trigger");
    const notificationState=await notificationPage.evaluate(()=>{const button=document.querySelector("nav.nav .ary-desktop-notif-trigger"),nav=document.querySelector("nav.nav");if(!button||!nav)return null;const b=button.getBoundingClientRect(),n=nav.getBoundingClientRect(),style=getComputedStyle(button);return {innerWidth,bodyView:document.body.dataset.view,display:style.display,visibility:style.visibility,hidden:button.hidden,button:{left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height},nav:{top:n.top,bottom:n.bottom,scrollTop:nav.scrollTop,scrollHeight:nav.scrollHeight,clientHeight:nav.clientHeight}};});
    console.log("DESKTOP_NOTIFICATION_PREVIEW_STATE",JSON.stringify(notificationState));
+   await notificationPage.evaluate(()=>window.aryanzzShowPanel?.("home"));
+   await notificationPage.locator("#home").waitFor({state:"visible",timeout:10000});
    await notificationButton.scrollIntoViewIfNeeded();
    await notificationButton.click();
    await notificationPage.locator("#aryNotifications").waitFor({state:"visible",timeout:15000});
