@@ -46,6 +46,8 @@ const config=await configResponse.json();
 assert.equal(config.provider,"Trakteer");
 assert.equal(config.checkoutEnabled,true);
 assert.equal(config.webhookReady,true);
+assert.deepEqual(config.methods,[],"Trakteer payment methods must not be hardcoded as universally available.");
+assert.equal(config.methodsDynamic,true,"The actual methods are chosen by Trakteer for each supporter.");
 assert.ok(config.creatorUrl.endsWith("/aryanzz/tip"),"Creator URL should default to the membership-compatible Simple Page.");
 assert.match(config.webhookUrl,/\/api\/membership\/trakteer\/webhook$/);
 
@@ -75,6 +77,7 @@ assert.equal(created.order.feeAmount,null,"Do not invent a zero Trakteer payment
 assert.equal(created.order.durationDays,30);
 assert.equal(created.order.billingPeriod,"monthly");
 assert.equal(created.payment.provider,"Trakteer");
+assert.equal(created.payment.methodsDynamic,true,"Checkout must defer method availability to Trakteer.");
 assert.equal(created.order.supportReference,created.payment.supportReference);
 assert.ok(created.payment.payUrl.endsWith("/aryanzz/tip"));
 assert.equal(created.order.status,"pending");
