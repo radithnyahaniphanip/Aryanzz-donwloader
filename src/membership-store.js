@@ -1081,7 +1081,7 @@ export class MembershipStore {
     const createdAt=Date.parse(String(event.created_at||""));
     const entries=await this.ctx.storage.list({prefix:"order:",limit:1000});
     const order=Array.from(entries.values()).find(item=>
-      item&&item.paymentProvider==="trakteer"&&item.status==="pending"&&
+      item&&item.paymentProvider==="trakteer"&&["pending","expired"].includes(item.status)&&
       item.supportReference&&supporterMessage.includes(item.supportReference)
     );
     if(!order){
@@ -1089,7 +1089,7 @@ export class MembershipStore {
       return json({ok:true,ignored:true});
     }
     const withinWindow=Number.isFinite(createdAt)&&createdAt>=Number(order.createdAt||0)-60000&&
-      createdAt<=Date.now()+5*60*1000&&Date.now()<=Number(order.checkoutExpiresAt||0)+60*60*1000;
+      createdAt<=Date.now()+5*60*1000&&createdAt<=Number(order.checkoutExpiresAt||0)+5*60*1000;
     if(!withinWindow||!Number.isSafeInteger(amount)||amount!==Number(order.amount)){
       await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:!withinWindow?"outside_order_window":"amount_mismatch",orderId:order.id});
       return json({ok:true,ignored:true});
