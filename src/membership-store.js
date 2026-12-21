@@ -1748,10 +1748,13 @@ export class MembershipStore {
       const rotated = orders.slice(start).concat(orders.slice(0, start));
       const batch = rotated.slice(0, 20);
 
+      const processedIds = new Set(batch.map(order => String(order.id)));
+      const failedIds = new Set();
       for (const order of batch) {
         try {
           await this.checkOrderStatus(order);
         } catch (error) {
+          failedIds.add(String(order.id));
           order.lastCheckError = String(error && error.message || error).slice(0, 180);
           order.lastCheckedAt = Date.now();
           await this.ctx.storage.put("order:" + order.id, order);
@@ -1760,7 +1763,7 @@ export class MembershipStore {
       }
 
       if (batch.length) await this.ctx.storage.put("membership-alarm-cursor", String(batch[batch.length - 1].id));
-      const hasDueTrakteer = pendingTrakteer.some(order => trakteerExpiry(order) <= Date.now());
+      const hasDueTrakteer = dueTrakteer.some(order => !processedIds.has(String(order.id)) || failedIds.has(String(order.id)));
       const nextGatewayPoll = pendingGateway.length ? Date.now() + STATUS_POLL_MS : Infinity;
       const nextTrakteerExpiry = hasDueTrakteer
         ? Date.now() + STATUS_POLL_MS
