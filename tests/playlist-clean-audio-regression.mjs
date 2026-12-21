@@ -60,8 +60,8 @@ assert.ok(downloader.includes("async function muxYoutubeMp4")&&
  downloader.includes("async function convertYoutubeAudioStreamToMp3")&&
  !downloader.includes("function downloadServerMp4")&&!downloader.includes("function downloadSelfHostedFile")&&
  !downloader.includes("/api/youtube/server/")&&!downloader.includes("/api/"+("scr"+"apr")+"/")&&
- ui.includes('inspectSearchResultInDownloader(item,source,"video")')&&
- ui.includes('inspectSearchResultInDownloader(item,targetPlatform,"audio")'),
+ ui.includes("Use the existing single-file verification engine instead of a second MP4/MP3 downloader.")&&
+ ui.includes("window.ARYANZZMediaIntent={url:dest,mode:requested}")&&ui.includes("analyze.click()"),
  "Playlist video and audio selections enter the verified public-provider downloader and use local processing without external extraction jobs");
 assert.ok(ui.includes('Periksa MP3 / Audio'),"Playlist audio must use downloader real format validation");
 assert.ok(ui.includes("Periksa MP4")&&ui.includes("Lihat video"));
