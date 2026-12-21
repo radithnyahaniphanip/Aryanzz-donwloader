@@ -168,6 +168,7 @@ function publicOrder(order) {
     transactionId: order.transactionId || null,
     qrUrl: order.qrUrl || null,
     payUrl: order.payUrl || null,
+    supportReference: order.supportReference || null,
     note: order.note || ""
   };
 }
@@ -742,14 +743,21 @@ export class MembershipStore {
 
     if (path === "/api/membership/webhook") return this.webhook(request);
     if (path === "/api/membership/kaskuy/webhook") return this.kaskuyWebhook(request);
+    if (path === "/api/membership/trakteer/webhook") return this.trakteerWebhook(request);
 
     if (path === "/api/membership/catalog" && method === "GET") {
+      const trakteerReady=this.trakteerReady();
+      const plans=PLANS.map(p=>({
+        ...p,
+        ...(trakteerReady?{weeklyPrice:p.monthlyPrice,yearlyPrice:p.monthlyPrice,weeklyDurationDays:30,durationDays:30,yearlyDurationDays:30}:{}),
+        features:[...p.features]
+      }));
       return json({
         ok: true,
         pricingStatus: "active",
-        provider: "AirPay QRIS",
-        paymentEnabled: (!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable(),
-        plans: PLANS.map(p=>({...p,features:[...p.features]})),
+        provider: trakteerReady ? "Trakteer" : "AirPay QRIS",
+        paymentEnabled: trakteerReady || ((!!this.apiKey() && !this.sandboxBlocked() && !await this.activeMerchantBlock()) || this.kaskuyAvailable()),
+        plans,
         free: {
           aiFreeQuestions:10,aiResetHours:5,
           id: "free",
@@ -761,6 +769,27 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/payment-config" && method === "GET") {
+      if(this.trakteerReady()){
+        const session=await this.session(request);
+        const identityReady=!!session;
+        const creatorUrl=this.trakteerCreatorUrl();
+        const webhookUrl=new URL("/api/membership/trakteer/webhook",url.origin).href;
+        const missing=[];
+        if(!creatorUrl)missing.push("TRAKTEER_CREATOR_URL · tautan halaman kreator");
+        if(!this.trakteerWebhookToken())missing.push("TRAKTEER_WEBHOOK_TOKEN · token webhook rahasia");
+        if(!identityReady)missing.push("ID perangkat ARYANZZ belum tersedia");
+        return json({
+          ok:true,enabled:identityReady,checkoutEnabled:identityReady,
+          identityReady,identityMode:session?.deviceBound?"device":"account",
+          provider:"Trakteer",mode:"live",creatorUrl,webhookUrl,
+          webhookReady:true,statusVerification:"trakteer-webhook",
+          methods:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"],
+          missing,
+          message:identityReady
+            ?"Trakteer siap. Pembayaran dicocokkan menggunakan kode pesanan dan diverifikasi melalui webhook."
+            :"ID perangkat ARYANZZ belum tersedia. Muat ulang halaman."
+        });
+      }
       const apiKeyReady = !!this.apiKey();
       const kaskuyFallbackReady=this.kaskuyAvailable();
       const session = await this.session(request);
@@ -824,6 +853,18 @@ export class MembershipStore {
     }
 
     if (path === "/api/membership/payment-methods" && method === "GET") {
+      if(this.trakteerReady())return json({
+        ok:true,provider:"Trakteer",
+        methods:[
+          {id:"dana",name:"DANA",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"gopay",name:"GoPay",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"ovo",name:"OVO",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"qris",name:"QRIS",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"shopeepay",name:"ShopeePay",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"linkaja",name:"LinkAja",description:"Pembayaran melalui halaman Trakteer."},
+          {id:"bank",name:"Transfer Bank",description:"Pembayaran melalui halaman Trakteer."}
+        ]
+      });
       return json({
         ok: true,
         provider: this.kaskuyAvailable()?"AirPay + Kaskuy cadangan":"AirPay QRIS",
@@ -853,8 +894,10 @@ export class MembershipStore {
       });
     }
 
+    if (path === "/api/membership/trakteer/orders" && method === "POST") return this.createTrakteerOrder(request);
+
     if (path === "/api/membership/orders" && method === "POST") {
-      return this.createOrder(request);
+      return this.trakteerReady() ? this.createTrakteerOrder(request) : this.createOrder(request);
     }
 
     if (path === "/api/membership/orders/clear-failed" && method === "POST") {
@@ -921,6 +964,136 @@ export class MembershipStore {
     }
 
     return membership;
+  }
+
+  trakteerCreatorUrl() {
+    try {
+      const url=new URL(String(this.env.TRAKTEER_CREATOR_URL||"").trim());
+      const host=url.hostname.toLowerCase();
+      if(url.protocol!=="https:"||!(host==="trakteer.id"||host.endsWith(".trakteer.id"))||url.pathname==="/")return "";
+      return url.href.replace(/\\/+$/,"");
+    } catch { return ""; }
+  }
+
+  trakteerWebhookToken() {
+    return String(this.env.TRAKTEER_WEBHOOK_TOKEN||"").trim();
+  }
+
+  trakteerReady() {
+    return !!this.trakteerCreatorUrl() && this.trakteerWebhookToken().length>=16;
+  }
+
+  async createTrakteerOrder(request) {
+    const creatorUrl=this.trakteerCreatorUrl();
+    if(!creatorUrl||this.trakteerWebhookToken().length<16)
+      return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Trakteer belum siap. Pengelola perlu memasang TRAKTEER_CREATOR_URL dan secret TRAKTEER_WEBHOOK_TOKEN di Cloudflare Worker."},503);
+    const session=await this.session(request);
+    if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
+    let body;
+    try{body=await request.json();}catch{return json({ok:false,error:"Data checkout tidak valid."},400);}
+    const plan=PLANS.find(item=>item.id===String(body?.planId||""));
+    const billingPeriod=String(body?.billingPeriod||"monthly").toLowerCase();
+    if(!plan||billingPeriod!=="monthly")
+      return json({ok:false,error:"Pilih paket Membership bulanan. Setiap reward Trakteer berlaku 30 hari."},400);
+    const amount=Number(plan.monthlyPrice);
+    if(!Number.isSafeInteger(amount)||amount<1000||amount>10000000)
+      return json({ok:false,error:"Nominal paket tidak valid."},400);
+    const currentMembership=await this.membershipFor(session.id);
+    if(currentMembership.status==="active"&&(TIER_RANK[plan.id]||0)<(TIER_RANK[currentMembership.tier]||0))
+      return json({ok:false,code:"LOWER_TIER_WHILE_ACTIVE",error:"Membership yang lebih rendah hanya tersedia setelah masa aktif saat ini berakhir."},409);
+
+    const priorOrders=await this.ctx.storage.get("orders:"+session.id)||[];
+    for(const candidate of priorOrders.filter(item=>item.status==="pending")){
+      if(candidate.paymentProvider==="trakteer"){
+        if(Date.now()>=Number(candidate.checkoutExpiresAt||0)){
+          candidate.status="expired";candidate.note="Kode dukungan Trakteer kedaluwarsa.";
+          await this.ctx.storage.put("order:"+candidate.id,candidate);
+          await this.saveOrderList(session.id,candidate);
+          continue;
+        }
+        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada kode dukungan Trakteer yang belum selesai. Gunakan kode pesanan yang sama agar tidak terjadi pembayaran ganda.",order:publicOrder(candidate),payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference:candidate.supportReference,totalAmount:candidate.amount,feeAmount:0}},409);
+      }
+      if(candidate.transactionId){
+        try{await this.checkOrderStatus(candidate);}catch(error){console.warn("[ARYANZZ_MEMBERSHIP] prior_gateway_reconcile_failed",error?.name||"unknown");}
+      }else if(Date.now()-Number(candidate.createdAt||0)>2*60*1000){
+        candidate.status="rejected";candidate.note="Invoice lama tidak selesai dibuat.";
+        await this.ctx.storage.put("order:"+candidate.id,candidate);await this.saveOrderList(session.id,candidate);continue;
+      }
+      const latest=await this.ctx.storage.get("order:"+candidate.id)||candidate;
+      if(latest.status==="pending"&&!replacementAllowed(latest))
+        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada invoice pembayaran sebelumnya yang belum berstatus final. Selesaikan atau periksa invoice tersebut terlebih dahulu.",order:publicOrder(latest),payment:{provider:latest.paymentProvider==="kaskuy"?"Kaskuy QRIS":"AirPay QRIS",payUrl:latest.payUrl,qrUrl:latest.qrUrl,totalAmount:latest.totalAmount||latest.amount,feeAmount:latest.feeAmount||0}},409);
+    }
+
+    const localThrottle=await this.localCheckoutRateStatus(session.id);
+    if(localThrottle.retryAfterSeconds>0)return json({ok:false,code:"ARYANZZ_CHECKOUT_COOLDOWN",error:"Batas percobaan checkout ARYANZZ tercapai. Coba kembali setelah jeda keamanan.",retryAfterSeconds:localThrottle.retryAfterSeconds,rateLimitUntil:localThrottle.until,rateLimitSource:"aryanzz"},429,{"retry-after":String(localThrottle.retryAfterSeconds)});
+    await this.recordLocalCheckoutAttempt(session.id);
+
+    const now=Date.now();
+    const id="ARYM-"+now.toString(36).toUpperCase()+"-"+randomId().slice(0,8);
+    const supportReference="ARYANZZ-"+randomId().replace(/[^a-z0-9]/gi,"").slice(0,16).toUpperCase();
+    const order={
+      id,userId:session.id,planId:plan.id,planName:plan.name+" · 30 Hari",
+      billingPeriod:"monthly",durationDays:30,paymentMethod:"trakteer",
+      amount,totalAmount:amount,feeAmount:0,status:"pending",paymentProvider:"trakteer",
+      customerName:"",customerEmail:"",createdAt:now,checkoutExpiresAt:now+24*60*60*1000,
+      transactionId:null,providerTransactionId:null,qrUrl:null,payUrl:creatorUrl,
+      expiryAt:null,supportReference,
+      note:"Menunggu dukungan Trakteer dengan nominal dan kode pesanan yang sesuai."
+    };
+    await this.ctx.storage.put("order:"+id,order);
+    await this.saveOrderList(session.id,order);
+    return json({
+      ok:true,order:publicOrder(order),
+      payment:{provider:"Trakteer",payUrl:creatorUrl,supportReference,baseAmount:amount,totalAmount:amount,feeAmount:0,expiryAt:new Date(order.checkoutExpiresAt).toISOString(),supportedApps:["DANA","GoPay","OVO","QRIS","ShopeePay","LinkAja","Transfer Bank"]},
+      message:"Buka halaman kreator Trakteer, pilih metode pembayaran, lalu tempel kode pesanan pada pesan dukungan. Membership aktif setelah webhook memverifikasi transaksi."
+    },201);
+  }
+
+  async trakteerWebhook(request) {
+    if(request.method!=="POST")return json({ok:false,error:"Method tidak diizinkan."},405);
+    const expected=this.trakteerWebhookToken();
+    const supplied=String(request.headers.get("X-Webhook-Token")||"");
+    if(!expected||!constantTimeEqual(supplied,expected))return json({ok:false,error:"Token webhook Trakteer tidak valid."},401);
+    const raw=await request.text();
+    if(raw.length>64000)return json({ok:false,error:"Webhook terlalu besar."},413);
+    let event;
+    try{event=JSON.parse(raw);if(!event||typeof event!=="object"||Array.isArray(event))throw new Error("invalid");}
+    catch{return json({ok:false,error:"Payload webhook Trakteer tidak valid."},400);}
+    const type=String(event.type||"").trim().toLowerCase();
+    const transactionId=String(event.transaction_id||"").trim().slice(0,160);
+    if(type!=="tip"||!transactionId)return json({ok:true,ignored:true});
+    if(/^test-/i.test(transactionId))return json({ok:true,test:true});
+    const eventKey="trakteer-event:"+transactionId;
+    if(await this.ctx.storage.get(eventKey))return json({ok:true,duplicate:true});
+    const supporterMessage=String(event.supporter_message||"").slice(0,1000);
+    const amount=Math.round(Number(event.price));
+    const createdAt=Date.parse(String(event.created_at||""));
+    const entries=await this.ctx.storage.list({prefix:"order:",limit:1000});
+    const order=Array.from(entries.values()).find(item=>
+      item&&item.paymentProvider==="trakteer"&&item.status==="pending"&&
+      item.supportReference&&supporterMessage.includes(item.supportReference)
+    );
+    if(!order){
+      await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:"no_matching_order"});
+      return json({ok:true,ignored:true});
+    }
+    const withinWindow=Number.isFinite(createdAt)&&createdAt>=Number(order.createdAt||0)-60000&&
+      createdAt<=Date.now()+5*60*1000&&Date.now()<=Number(order.checkoutExpiresAt||0)+60*60*1000;
+    if(!withinWindow||!Number.isSafeInteger(amount)||amount!==Number(order.amount)){
+      await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:!withinWindow?"outside_order_window":"amount_mismatch",orderId:order.id});
+      return json({ok:true,ignored:true});
+    }
+    if(order.transactionId&&order.transactionId!==transactionId){
+      await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),ignored:true,reason:"transaction_already_bound",orderId:order.id});
+      return json({ok:true,ignored:true});
+    }
+    order.transactionId=transactionId;
+    order.providerTransactionId=transactionId;
+    order.paymentProvider="trakteer";
+    order.paymentMethod="trakteer";
+    await this.activateMembership(order,{transaction_id:transactionId,provider:"trakteer"});
+    await this.ctx.storage.put(eventKey,{receivedAt:Date.now(),orderId:order.id,status:"paid"});
+    return json({ok:true,status:"paid",orderId:order.id});
   }
 
   async createOrder(request) {
@@ -1346,6 +1519,15 @@ export class MembershipStore {
     // A final-looking QR expiry does not remove the need to verify a later
     // signed payment.success webhook or a recent expired status recheck.
     if (!order || !["pending", "expired"].includes(order.status)) return order;
+    if(order.paymentProvider==="trakteer"){
+      if(order.status==="pending"&&Number(order.checkoutExpiresAt||0)>0&&Date.now()>=Number(order.checkoutExpiresAt)){
+        order.status="expired";
+        order.note="Kode dukungan Trakteer kedaluwarsa sebelum pembayaran terverifikasi.";
+        await this.ctx.storage.put("order:"+order.id,order);
+        await this.saveOrderList(order.userId,order);
+      }
+      return await this.ctx.storage.get("order:"+order.id)||order;
+    }
     if (!order.transactionId) return order;
     if(order.paymentProvider==="kaskuy"){
       const verified=await readKaskuyPayment(this.env,order);
@@ -1447,7 +1629,9 @@ export class MembershipStore {
     const base = previous.status === "active" && previous.expiresAt
       ? Math.max(now, Number(previous.expiresAt))
       : now;
-    const durationDays = order.billingPeriod === "yearly" ? plan.yearlyDurationDays : order.billingPeriod === "weekly" ? plan.weeklyDurationDays : plan.durationDays;
+    const durationDays = Number.isSafeInteger(Number(order.durationDays)) && Number(order.durationDays) > 0
+      ? Number(order.durationDays)
+      : order.billingPeriod === "yearly" ? plan.yearlyDurationDays : order.billingPeriod === "weekly" ? plan.weeklyDurationDays : plan.durationDays;
     const expiresAt = base + durationDays * DAY_MS;
     // The verified invoice grants this tier's duration (weekly: 7/14/21/28,
     // monthly: 30/60/90/120, yearly: 365). Stack with previously paid
@@ -1459,7 +1643,7 @@ export class MembershipStore {
     order.status = "paid";
     order.paidAt = now;
     order.providerTransactionId = String(paymentData.transaction_id || order.transactionId || "");
-    order.note = order.paymentProvider==="kaskuy"?"Pembayaran QRIS terverifikasi oleh Kaskuy (API server).":"Pembayaran QRIS terverifikasi oleh AirPay (webhook/status server).";
+    order.note = order.paymentProvider==="trakteer" ? "Dukungan Trakteer terverifikasi melalui webhook." : order.paymentProvider==="kaskuy" ? "Pembayaran QRIS terverifikasi oleh Kaskuy (API server)." : "Pembayaran QRIS terverifikasi oleh AirPay (webhook/status server).";
     order.lastCheckedAt = now;
 
     const membership = {
