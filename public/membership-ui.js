@@ -40,26 +40,21 @@
   }).format(Number(value || 0));
 
   const trakteerMethodNames={dana:"DANA",gopay:"GoPay",ovo:"OVO",qris:"QRIS"};
+  const publicPaymentText=value=>String(value??"").replace(/\b(?:AIRPAY|TRAKTEER|KASKUY)_[A-Z0-9_]+\b/g,"konfigurasi pembayaran")
+    .replace(/\b(?:Trakteer|AirPay|Kaskuy)\b/gi,"penyedia pembayaran");
+
   function trakteerBreakdownRows(breakdown) {
     const b=breakdown||{};
     const rows=[["Harga membership",money(b.baseAmount??0)]];
-    const components=[
-      ["Biaya pembayaran",b.paymentFee],
-      ["Biaya transfer",b.transferFee],
-      ["Biaya platform",b.platformFee],
-      ["Biaya platform tambahan",b.extraPlatformFee]
-    ];
-    let hasComponent=false;
-    components.forEach(([label,value])=>{
-      if(value!==null&&value!==undefined){rows.push([label,money(value)]);hasComponent=true;}
-    });
-    if(b.ppnAmount!==null&&b.ppnAmount!==undefined){
-      const taxLabel=Number(b.ppnRate)>0?"PPN ("+String(b.ppnRate)+"%)":"PPN";
-      rows.push([taxLabel,money(b.ppnAmount)]);
-    }else if(Number(b.ppnRate)>0){
-      rows.push(["Tarif PPN",String(b.ppnRate)+"% · nominal tidak dirinci Trakteer"]);
+    const total=b.totalAmount==null?null:Number(b.totalAmount);
+    const fee=total===null?null:Math.max(0,total-Number(b.baseAmount??0));
+    if(fee>0)rows.push(["Biaya pembayaran",money(fee)]);
+    if(b.ppnAmount!=null&&Number(b.ppnAmount)>0){
+      const label=Number(b.ppnRate)>0?"PPN ("+String(b.ppnRate)+"%)":"PPN";
+      rows.push([label,money(b.ppnAmount)+" · termasuk dalam biaya di atas"]);
+    }else if(Number(b.ppnRate)>0&&b.ppnAmount==null){
+      rows.push(["Tarif PPN",String(b.ppnRate)+"% · nominal tidak dirinci penyedia pembayaran"]);
     }
-    if(!hasComponent&&Number(b.feeAmount)>0)rows.push(["Biaya pembayaran",money(b.feeAmount)]);
     rows.push(["Total pembayaran",money(b.totalAmount??b.baseAmount??0)]);
     return rows;
   }
@@ -74,13 +69,15 @@
     });
   }
 
+  function usesQrisGateway(){return state.paymentMethods.some(item=>item.id===state.paymentMethod&&item.rail==="qris-gateway");}
+
   function syncTrakteerPayButton() {
     const button=byId("membershipTrakteerStart");
     if(!button)return;
     const phone=String(byId("membershipOvoPhone")?.value||"").replace(/[\\s-]/g,"");
     const validOvo=state.paymentMethod!=="ovo"||/^08\\d{8,12}$/.test(phone);
     button.disabled=state.checkoutBusy||state.quoteBusy||!state.paymentQuote||!validOvo;
-    button.textContent=state.quoteBusy?"Menghitung total…":"Bayar Sekarang";
+    button.textContent=state.quoteBusy?"Menghitung total…":usesQrisGateway()?"Buat invoice QRIS":"Bayar Sekarang";
   }
 
   async function refreshTrakteerQuote() {
@@ -88,10 +85,22 @@
     const section=byId("membershipTrakteerQuote");
     const rows=byId("membershipTrakteerQuoteRows");
     const note=byId("membershipTrakteerQuoteNote");
+    if(usesQrisGateway()){
+      state.paymentQuote={method:"qris",baseAmount:priceForPeriod(state.selectedPlan,state.period),rail:"qris-gateway"};
+      if(section)section.hidden=false;
+      if(rows){
+        const row=make("div","ary-auto-receipt-row");
+        row.append(make("span","","Harga membership"),make("strong","",money(state.paymentQuote.baseAmount)));
+        rows.replaceChildren(row);
+      }
+      if(note)note.textContent="Total akhir dan biaya tampil di invoice QRIS sebelum dibayar.";
+      syncTrakteerPayButton();
+      return;
+    }
     state.quoteBusy=true;
     state.paymentQuote=null;
     if(section)section.hidden=false;
-    if(rows)rows.replaceChildren(make("p","","Mengambil rincian biaya terbaru dari Trakteer…"));
+    if(rows)rows.replaceChildren(make("p","","Menghitung rincian biaya…"));
     if(note)note.textContent="Total akan mengikuti tarif metode pembayaran yang dipilih.";
     syncTrakteerPayButton();
     try{
@@ -104,16 +113,16 @@
       renderTrakteerBreakdown(rows,state.paymentQuote);
       if(note){
         note.textContent=state.paymentQuote.ppnAmount!==null&&state.paymentQuote.ppnAmount!==undefined
-          ?"Biaya gateway, biaya transfer, dan PPN mengikuti rincian yang dikirim Trakteer."
+          ?"PPN termasuk dalam biaya pembayaran."
           :Number(state.paymentQuote.ppnRate)>0
-            ?"Trakteer melaporkan tarif PPN "+state.paymentQuote.ppnRate+"%; nilai pajak tidak dipisahkan sebagai nominal tersendiri pada respons."
-            :"Rincian pajak terpisah tidak dilaporkan untuk metode ini oleh Trakteer.";
+            ?"Tarif PPN "+state.paymentQuote.ppnRate+"%; nilai pajak tidak dipisahkan sebagai nominal tersendiri pada respons."
+            :"";
       }
       setMessage("Total pembayaran "+money(state.paymentQuote.totalAmount)+" untuk "+(trakteerMethodNames[state.paymentMethod]||state.paymentMethod)+".","info");
     }catch(error){
       state.paymentQuote=null;
       if(rows)rows.replaceChildren(make("p","","Rincian biaya gagal dimuat."));
-      if(note)note.textContent=error.message||"Coba pilih metode pembayaran kembali.";
+      if(note)note.textContent=publicPaymentText(error.message)||"Coba pilih metode pembayaran kembali.";
       setMessage(error.message||"Rincian pembayaran belum dapat dimuat.","warning");
     }finally{
       state.quoteBusy=false;
@@ -127,18 +136,18 @@
     grid.hidden=false;
     grid.replaceChildren();
     const result=await api("/api/membership/payment-methods",{method:"GET"});
-    if(!result.response.ok||!result.data?.ok)throw new Error(result.data?.error||"Metode pembayaran Trakteer belum dapat dimuat.");
+    if(!result.response.ok||!result.data?.ok)throw new Error(result.data?.error||"Metode pembayaran belum dapat dimuat.");
     state.paymentMethods=Array.isArray(result.data.methods)?result.data.methods:[];
-    if(!state.paymentMethods.length)throw new Error("DANA, GoPay, OVO, dan QRIS sedang tidak tersedia di Trakteer.");
+    if(!state.paymentMethods.length)throw new Error("Belum ada metode pembayaran yang tersedia.");
     if(!state.paymentMethods.some(item=>item.id===state.paymentMethod)){
-      state.paymentMethod=state.paymentMethods.some(item=>item.id==="qris")?"qris":state.paymentMethods[0].id;
+      state.paymentMethod=state.paymentMethods[0].id;
     }
     state.paymentMethods.forEach(method=>{
       const button=make("button","ary-pay-method"+(method.id===state.paymentMethod?" selected":""));
       button.type="button";
       button.dataset.aryPayMethod=method.id;
-      const title=make("strong","",method.name||trakteerMethodNames[method.id]||method.id.toUpperCase());
-      const description=make("small","",method.loginRequired?"Mungkin memerlukan login Trakteer":method.description||"Checkout langsung melalui Trakteer");
+      const title=make("strong","",trakteerMethodNames[method.id]||publicPaymentText(method.name)||method.id.toUpperCase());
+      const description=make("small","",method.loginRequired?"Mungkin perlu masuk di halaman pembayaran":publicPaymentText(method.description||"Bayar langsung lewat metode ini"));
       button.append(title,description);
       button.addEventListener("click",async()=>{
         if(state.checkoutBusy||state.quoteBusy)return;
@@ -213,7 +222,7 @@
   function setMessage(message, kind) {
     const target = byId("membershipStatus");
     if (!target) return;
-    target.textContent = String(message || "");
+    target.textContent = publicPaymentText(message);
     target.dataset.kind = kind || "info";
   }
 
@@ -231,42 +240,21 @@
     const rateLimited = code === "AIRPAY_RATE_LIMITED";
     const report = byId("membershipAirPayDiagnostic");
     if (report) { report.hidden = true; report.open = false; }
-    byId("membershipCheckoutErrorTitle").textContent = localCooldown ? "Jeda keamanan ARYANZZ (20 detik)" : rateLimited
-      ? "QRIS AirPay belum tersedia (429)" : merchantBlocked
-      ? "AirPay menolak merchant (403)" 
-      : apiForbidden
-        ? "Akses API QRIS AirPay ditolak (403)"
-      : sandboxBlocked
-        ? "Key sandbox tidak boleh dipakai untuk Membership live"
-        : invalidKey
-          ? "API Key AirPay tidak valid (401)"
-          : unconfigured
-            ? "Gateway pembayaran belum dikonfigurasi"
-            : noIdentity
-              ? "Identitas perangkat belum siap"
-              : "Invoice belum berhasil dibuat";
-    byId("membershipCheckoutErrorText").textContent = localCooldown
-      ? "Lima percobaan QRIS dalam waktu singkat. ARYANZZ memberi jeda 20 detik agar tombol tidak diklik berulang; ini berbeda dengan batas resmi AirPay."
-      : rateLimited
-      ? state.rateLimitOrigin === "provider"
-        ? "AirPay menolak penerbitan tagihan dan memberikan jeda resmi. Paket tetap tersimpan. Jangan mencoba ulang selama pembatasan berlaku."
-        : "AirPay menolak membuat QRIS. Tidak ada pembayaran yang terjadi dan paketmu tetap tersimpan. Percobaan berulang belum tentu berhasil; hubungi bantuan merchant AirPay bila terus ditolak." : merchantBlocked
-      ? "AirPay menolak pembuatan invoice (HTTP 403). Dokumentasi AirPay menyebut kode ini sebagai status merchant dibanned. Status akun/izin API perlu diperiksa oleh dukungan AirPay; masuk dasbor saja tidak memastikan API QRIS live sudah aktif."
-      : apiForbidden
-        ? "AirPay belum menerbitkan invoice (HTTP 403), jadi belum ada QRIS yang bisa dipindai. Error ini datang dari gateway, bukan karena akun ARYANZZ diblokir. Minta dukungan AirPay memeriksa izin API QRIS untuk API Key live yang terpasang. Key sandbox berawalan ak_test_ hanya untuk simulasi dan tidak dapat menerima pembayaran sungguhan."
-      : sandboxBlocked
-        ? "Kunci ak_test_ hanya untuk pengujian tanpa uang sungguhan pada Worker staging. Jangan menggunakannya untuk membership produksi."
-        : invalidKey
-          ? "AirPay menolak kunci server. Pengelola website perlu memasang API Key live valid melalui Secret Cloudflare. Jangan kirim kunci lewat chat."
-          : unconfigured
-            ? "AIRPAY_API_KEY live harus tersedia sebagai Secret pada server. Tidak ada QR yang bisa ditampilkan sebelum invoice resmi dibuat."
-            : noIdentity
-              ? "Sesi perangkat belum siap. Muat ulang website dan coba lagi setelah ID ARYANZZ tersedia."
-              : (error || "Ada kendala saat menghubungkan layanan pembayaran.");
+    byId("membershipCheckoutErrorTitle").textContent = localCooldown
+      ? "Tunggu sebelum mencoba lagi"
+      : rateLimited ? "QRIS sementara dibatasi"
+      : noIdentity ? "Sesi belum siap"
+      : "Pembayaran belum tersedia";
+    byId("membershipCheckoutErrorText").textContent = localCooldown||rateLimited
+      ? "Paketmu tetap tersimpan. Coba lagi setelah jeda."
+      : merchantBlocked||apiForbidden||invalidKey||sandboxBlocked||unconfigured||code==="TRAKTEER_NOT_CONFIGURED"
+        ? "Tagihan belum dibuat. Gunakan metode lain yang tersedia atau coba lagi nanti."
+        : noIdentity ? "Muat ulang halaman, lalu coba lagi."
+        : publicPaymentText(error||"Tagihan belum berhasil dibuat.");
     panel.hidden = !error;
     byId("membershipCheckoutRetry").hidden = invalidKey || merchantBlocked || apiForbidden || sandboxBlocked || unconfigured || noIdentity;
     const supportLink = byId("membershipCheckoutSupport");
-    if (supportLink) supportLink.hidden = !(merchantBlocked || apiForbidden || rateLimited);
+    if (supportLink) supportLink.hidden = true;
   }
 
   function showAirPayDiagnostic(details = {}) {
@@ -279,10 +267,9 @@
     const lines = [
       "Laporan masalah QRIS ARYANZZ",
       "Waktu (UTC): " + occurredAt,
-      "API: POST /api/qris/create",
       "HTTP: 429 (Too Many Requests)",
       "Referensi ARYANZZ: " + (clean(details.diagnosticId) || "tidak tersedia"),
-      "Referensi AirPay: " + (clean(details.gatewayRequestId) || "tidak diberikan"),
+      "Referensi pembayaran: " + (clean(details.gatewayRequestId) || "tidak diberikan"),
       "Kode provider: " + (clean(details.gatewayCode) || "tidak diberikan"),
       "Retry-After resmi: " + (details.rateLimitOrigin === "provider"
         ? Math.max(0, Number(details.retryAfterSeconds) || 0) + " detik"
@@ -306,7 +293,7 @@
       retry.hidden = false;
       retry.disabled = blocked || state.checkoutBusy || !!state.activeOrderId;
       retry.textContent = blocked
-        ? (state.rateLimitSource === "aryanzz" || state.rateLimitOrigin !== "provider" ? "Jeda keamanan " : "Jeda AirPay ") + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
+        ? (state.rateLimitSource === "aryanzz" || state.rateLimitOrigin !== "provider" ? "Jeda keamanan " : "Jeda pembayaran ") + Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0")
         : "Coba terbitkan QRIS";
       const errorText = byId("membershipCheckoutErrorText");
       if (!blocked && state.rateLimitUntil > 0 && errorText && !state.checkoutBusy) {
@@ -383,7 +370,7 @@
       // This performs at most one new create call from a deliberate tap.
       await submitCheckout({ preventDefault() {} });
     } catch (error) {
-      setCheckoutError(error.message || "Koneksi AirPay belum tersedia.", "AIRPAY_CREATE_FAILED");
+      setCheckoutError(error.message || "Layanan pembayaran belum tersedia.", "AIRPAY_CREATE_FAILED");
     } finally { syncAirPayCooldownUI(); }
   }
 
@@ -639,7 +626,7 @@
         renderCart();
         setMessage("Status tagihan sebelumnya: " + previous.status.toUpperCase() + ". Silakan lanjut checkout paket yang dipilih.", "info");
       } else {
-        setMessage("Tagihan sebelumnya masih diperiksa AirPay. Buka riwayat atau periksa statusnya sebelum checkout baru.", "warning");
+        setMessage("Tagihan sebelumnya masih diperiksa. Lihat statusnya di Riwayat.", "warning");
       }
       return;
     }
@@ -679,13 +666,13 @@
         byId("membershipTrakteerStart").hidden=true;
         byId("membershipTrakteerQuote").hidden=true;
         byId("membershipOvoPhoneField").hidden=true;
-        setCheckoutError("Checkout Trakteer belum siap.", "TRAKTEER_NOT_CONFIGURED");
-        setMessage("Konfigurasi Trakteer belum lengkap: " + (missing.join(", ") || "TRAKTEER_CREATOR_URL dan TRAKTEER_WEBHOOK_TOKEN") + ".", "warning");
+        setCheckoutError("Pembayaran belum siap.", "TRAKTEER_NOT_CONFIGURED");
+        setMessage("", "warning");
       } else if (config.merchantBlocked) {
         setCheckoutError("AirPay menolak izin merchant membuat invoice.", "AIRPAY_MERCHANT_BLOCKED");
-        setMessage("QRIS belum tersedia. Pengelola harus memulihkan akses merchant AirPay.", "warning");
+        setMessage("QRIS belum tersedia. Coba metode lain.", "warning");
       } else {
-        setMessage("Metode pembayaran tersedia, tetapi pembuatan tagihan memerlukan konfigurasi: " + (missing.join(", ") || "layanan pembayaran AirPay") + ". Periksa ID perangkat dan muat ulang apabila akun sudah dikonfigurasi.", "warning");
+        setMessage("Pembayaran belum tersedia. Coba lagi nanti.", "warning");
       }
     } else {
       if (createButton) createButton.disabled = false;
@@ -694,13 +681,13 @@
         byId("membershipTrakteerStart").textContent = "Bayar Sekarang";
         byId("membershipMethodGrid").hidden = false;
         byId("membershipTrakteerQuote").hidden = false;
-        byId("membershipCheckoutPaymentIntro").textContent = "Pilih DANA, GoPay, OVO, atau QRIS. Rincian biaya dan pajak diperbarui sebelum kamu menekan Bayar Sekarang.";
+        byId("membershipCheckoutPaymentIntro").textContent = "Pilih metode pembayaran.";
         byId("membershipOvoPhoneField").hidden = state.paymentMethod !== "ovo";
         try{await loadTrakteerPaymentMethods();}
         catch(error){
           state.paymentMethods=[];state.paymentQuote=null;
           byId("membershipTrakteerQuoteRows").replaceChildren(make("p","","Metode pembayaran belum dapat dimuat."));
-          byId("membershipTrakteerQuoteNote").textContent=error.message||"Coba lagi nanti.";
+          byId("membershipTrakteerQuoteNote").textContent=publicPaymentText(error.message)||"Coba lagi nanti.";
           syncTrakteerPayButton();
           setMessage(error.message||"Metode pembayaran Trakteer belum tersedia.","warning");
         }
@@ -709,7 +696,7 @@
         byId("membershipMethodGrid").hidden = false;
         byId("membershipTrakteerQuote").hidden = true;
         byId("membershipOvoPhoneField").hidden = true;
-        setMessage("Pilih metode QRIS. DANA, GoPay, OVO, dan aplikasi bank akan membayar melalui QRIS AirPay.", "info");
+        setMessage("Pindai QRIS lewat e-wallet atau m-banking.", "info");
       }
     }
     if (!trakteerMode) syncAirPayCooldownUI();
@@ -767,10 +754,10 @@
         stopCountdown();
         closePaymentActions();
         if (caption) caption.textContent = "Waktu checkout berakhir · status gateway tetap diperiksa";
-        byId("membershipPaymentExpiry").textContent = "Checkout berakhir. Menunggu hasil akhir AirPay.";
+        byId("membershipPaymentExpiry").textContent = "Waktu bayar habis. Status pembayaran masih diperiksa.";
         byId("membershipPaymentBack").hidden = false;
         clearCart();
-        setMessage("Checkout dibatalkan. Status akhir AirPay tetap diperiksa.", "warning");
+        setMessage("Waktu bayar habis. Status pembayaran masih diperiksa.", "warning");
       }
     };
     update();
@@ -796,7 +783,7 @@
       const checkoutExpired = isTrakteerCheckoutExpired(order);
       const payUrl = checkoutExpired ? "" : safeProviderLink(data.payUrl || order.payUrl);
       const method = String(order.paymentMethod || data.method || "qris").toLowerCase();
-      const methodName = data.methodName || order.paymentBreakdown?.methodName || trakteerMethodNames[method] || "Trakteer";
+      const methodName = trakteerMethodNames[method] || "Pembayaran online";
       const breakdown = data.breakdown || order.paymentBreakdown || {
         baseAmount:order.amount,totalAmount:data.totalAmount||order.totalAmount||order.amount,
         feeAmount:data.feeAmount??order.feeAmount??0
@@ -810,7 +797,7 @@
       byId("membershipSelectedMethod").textContent = "Metode pembayaran: " + methodName;
       byId("membershipPaymentCountdown").textContent = "5 dtk";
       const caption=document.querySelector(".ary-membership-countdown-caption");
-      if(caption)caption.textContent="Pemeriksaan otomatis setiap 5 detik · menunggu webhook Trakteer";
+      if(caption)caption.textContent="Menunggu konfirmasi pembayaran";
       const summary=byId("membershipTrakteerPaymentSummary");
       if(summary)summary.textContent="Invoice "+order.id+" · selesaikan pembayaran melalui "+methodName+". Setelah membayar, kembali ke halaman ARYANZZ.";
       renderTrakteerBreakdown(byId("membershipTrakteerPaymentBreakdown"),breakdown);
@@ -856,7 +843,7 @@
     const selected = String(order.paymentMethod || state.paymentMethod || "qris");
     const methodNames = { qris: "QRIS", dana: "DANA via QRIS", gopay: "GoPay via QRIS", linkaja: "LinkAja via QRIS", ovo: "OVO via QRIS", shopeepay: "ShopeePay via QRIS", mobile_banking: "M-Banking via QRIS" };
     const provider=order.paymentProvider==="trakteer"?"Trakteer":String(data.provider||"").includes("Kaskuy")||order.paymentProvider==="kaskuy"?"Kaskuy":"AirPay";
-    byId("membershipSelectedMethod").textContent = "Bayar dengan " + (methodNames[selected] || "QRIS") + " · "+provider;
+    byId("membershipSelectedMethod").textContent = "Bayar dengan " + (methodNames[selected] || "QRIS");
     const payLink = byId("membershipPayLink");
     const providerPage = safeProviderLink(data.payUrl || order.payUrl);
     if (payLink) { payLink.hidden = !providerPage || checkoutExpired; if (providerPage && !checkoutExpired) payLink.href = providerPage; else payLink.removeAttribute("href"); }
@@ -902,7 +889,7 @@
       if (caption) caption.textContent = "Waktu checkout berakhir · menunggu status final penyedia pembayaran";
       setMessage("Checkout berakhir. Menunggu status akhir penyedia pembayaran.", "warning");
     } else {
-      setMessage(provider==="Kaskuy"?"Menunggu pembayaran QRIS cadangan Kaskuy…":"Menunggu pembayaran…", "pending");
+      setMessage(provider==="Kaskuy"?"Menunggu pembayaran…":"Menunggu pembayaran…", "pending");
     }
     byId("membershipPayment").scrollIntoView({ behavior: "smooth", block: "nearest" });
     startPolling(order.id);
@@ -948,7 +935,7 @@
           : !config.apiKeyReady ? "AIRPAY_KEY_NOT_CONFIGURED"
           : "ARYANZZ_IDENTITY_NOT_READY";
         const missing = Array.isArray(config.missing) ? config.missing.join(", ") : config.provider === "Trakteer" ? "TRAKTEER_CREATOR_URL + TRAKTEER_WEBHOOK_TOKEN" : "ID perangkat atau konfigurasi AirPay";
-        setCheckoutError("Tagihan belum dapat dibuat: " + missing, code);
+        setCheckoutError("Tagihan belum dapat dibuat.", code);
         setMessage("", "error");
         return;
       }
@@ -966,10 +953,13 @@
     methodButtons.forEach(item => item.disabled = true);
     button.textContent = trakteerMode ? "Menyiapkan checkout…" : "Membuat invoice…";
     byId("membershipTrakteerStart").textContent = trakteerMode ? "Memproses pembayaran…" : "Bayar Sekarang";
-    setMessage(trakteerMode ? "Membuat checkout "+(trakteerMethodNames[state.paymentMethod]||"Trakteer")+"…" : "Menyiapkan QRIS…", "info");
+    setMessage(trakteerMode ? "Membuat checkout "+(trakteerMethodNames[state.paymentMethod]||"pembayaran online")+"…" : "Menyiapkan QRIS…", "info");
 
     try {
-      const result = await api(trakteerMode ? "/api/membership/trakteer/orders" : "/api/membership/orders", {
+      const orderPath=trakteerMode
+        ?usesQrisGateway()?"/api/membership/qris/orders":"/api/membership/trakteer/orders"
+        :"/api/membership/orders";
+      const result = await api(orderPath, {
         method: "POST",
         body: JSON.stringify({
           planId: state.selectedPlan.id,
@@ -1041,7 +1031,7 @@
       ...(Number(order.accessStartsAt)>0?[["Mulai akses transaksi ini",formatDate(order.accessStartsAt)]]:[]),
       ...(Number(order.accessEndsAt)>0?[["Akhir akses transaksi ini",formatDate(order.accessEndsAt)]]:[]),
       ...(isTrakteer?trakteerBreakdownRows(order.paymentBreakdown||{baseAmount:order.amount,totalAmount:order.totalAmount||order.amount,feeAmount:order.feeAmount||0}):[["Harga paket",money(order.amount)],["Biaya layanan",money(order.feeAmount||0)],["Total lunas",money(order.totalAmount||order.amount)]]),
-      ["Aplikasi dipilih",({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod]||(isTrakteer?"Trakteer":"QRIS")],
+      ["Aplikasi dipilih",({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod]||(isTrakteer?"Pembayaran online":"QRIS")],
       ["Waktu pembayaran",formatDate(order.paidAt)]
     ];
     rows.forEach(([label,value])=>{
@@ -1118,7 +1108,7 @@
       await refreshMe().catch(() => {});
       renderCart();
       renderPlans();
-      setMessage("QRIS lama sudah kedaluwarsa. Kamu bisa memilih paket dan membuat checkout baru. Status pembayaran lama tetap diperiksa AirPay.", "warning");
+      setMessage("QRIS sudah kedaluwarsa. Status pembayaran sebelumnya masih diperiksa.", "warning");
       return false;
     }
     if (order.status === "paid") {
@@ -1149,7 +1139,7 @@
       clearCart();
       closePaymentActions();
       byId("membershipPaymentExpiry").textContent = "Invoice dibatalkan atau kedaluwarsa.";
-      setMessage(order.paymentProvider === "trakteer" ? "Checkout Trakteer kedaluwarsa atau gagal. Silakan buat pembayaran baru." : "Invoice dibatalkan. Silakan pilih paket lainnya.", "warning");
+      setMessage(order.paymentProvider === "trakteer" ? "Pembayaran kedaluwarsa atau gagal. Buat pesanan baru." : "Invoice dibatalkan. Silakan pilih paket lainnya.", "warning");
       await refreshMe();
       state.activeOrderId = "";
       byId("membershipPaymentBack").hidden = false;
@@ -1162,21 +1152,21 @@
     if (order.paymentProvider === "trakteer") {
       if (isTrakteerCheckoutExpired(order)) {
         closePaymentActions();
-        byId("membershipPaymentExpiry").textContent = "Waktu bayar habis. Jika sudah membayar, tunggu konfirmasi Trakteer.";
-        setMessage("Checkout Trakteer ditutup. Pembayaran lama masih diperiksa.", "warning");
+        byId("membershipPaymentExpiry").textContent = "Waktu bayar habis. Jika sudah membayar, tunggu konfirmasi.";
+        setMessage("Waktu bayar habis. Status pembayaran masih diperiksa.", "warning");
       } else {
-        setMessage("Menunggu konfirmasi pembayaran Trakteer. Status diperiksa otomatis setiap 5 detik; membership aktif setelah webhook memverifikasi transaksi.", "pending");
+        setMessage("Menunggu konfirmasi pembayaran.", "pending");
       }
       return true;
     }
     if (checkoutExpired) {
       byId("membershipPaymentBack").hidden = false;
       setMessage(result.data.checkError
-        ? "QR lama ditutup. Status AirPay belum dapat dikonfirmasi: " + result.data.checkError
-        : "QR checkout sudah ditutup. Status akhir AirPay masih diperiksa.", "warning");
+        ? "QR lama ditutup. Status belum dapat dikonfirmasi: " + result.data.checkError
+        : "QR ditutup. Status pembayaran masih diperiksa.", "warning");
     } else {
       setMessage(result.data.checkError
-        ? "Pemeriksaan AirPay terganggu: " + result.data.checkError
+        ? "Pemeriksaan pembayaran terganggu: " + result.data.checkError
         : "Menunggu pembayaran…", result.data.checkError ? "warning" : "pending");
     }
     return true;
@@ -1232,7 +1222,7 @@
     if (!order || order.status !== "paid" || !order.paidAt) return;
     const paidAt = formatDate(order.paidAt);
     const isTrakteer = order.paymentProvider==="trakteer";
-    const scanner = ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || (isTrakteer?"Trakteer":"QRIS");
+    const scanner = ({qris:"QRIS",dana:"DANA",gopay:"GoPay",linkaja:"LinkAja",ovo:"OVO",shopeepay:"ShopeePay",mobile_banking:"M-Banking"})[order.paymentMethod] || (isTrakteer?"Pembayaran online":"QRIS");
     const trakteerRows=trakteerBreakdownRows(order.paymentBreakdown||{baseAmount:order.amount,totalAmount:order.totalAmount||order.amount,feeAmount:order.feeAmount||0});
     const trakteerReceiptHtml=trakteerRows.map(([label,value],index)=>`<div class="line ${index===trakteerRows.length-1?"total":""}"><span>${escapeHtml(label)}</span><b>${escapeHtml(value)}</b></div>`).join("");
     const html = `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bukti Transaksi ARYANZZ</title>
@@ -1246,7 +1236,7 @@ ${isTrakteer
       : `<div class="line"><span>Harga paket</span><b>${escapeHtml(money(order.amount))}</b></div><div class="line"><span>Biaya transaksi</span><b>${escapeHtml(money(order.feeAmount || 0))}</b></div><div class="line total"><span>Total dibayar</span><b>${escapeHtml(money(order.totalAmount || order.amount))}</b></div>`}
     <div class="line"><span>Waktu pembayaran</span><b>${escapeHtml(paidAt)}</b></div>
     <div class="line"><span>Aplikasi dipilih</span><b>${escapeHtml(scanner)}</b></div>
-${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Trakteer memverifikasi transaksi. Rincian biaya dan total mengikuti respons perhitungan pembayaran Trakteer pada saat checkout.</p>` : `<p class="foot">Bukti ini dibuat oleh ARYANZZ berdasarkan status pembayaran yang telah diverifikasi oleh server. Simpan dokumen ini sebagai arsip transaksi.</p>`}<button onclick="window.print()">Cetak / Simpan PDF</button></main></html>`;
+<p class="foot">Pembayaran terverifikasi. Simpan bukti ini untuk arsip.</p><button onclick="window.print()">Cetak / Simpan PDF</button></main></html>`;
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = make("a", "");
@@ -1273,7 +1263,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       const copy = make("div", "ary-membership-order-copy");
       copy.append(make("strong", "", (order.planName || order.planId || "Membership") + " · " +
         periodLabel(order.billingPeriod)));
-      copy.append(make("small", "", (order.paymentProvider==="trakteer"?"Metode "+(trakteerMethodNames[order.paymentMethod]||"Trakteer")+": ":"") + money(order.totalAmount || order.amount) + " · " + formatDate(order.createdAt)));
+      copy.append(make("small", "", (order.paymentProvider==="trakteer"?"Metode "+(trakteerMethodNames[order.paymentMethod]||"Pembayaran online")+": ":"") + money(order.totalAmount || order.amount) + " · " + formatDate(order.createdAt)));
       if(order.status==="paid"&&Number(order.accessStartsAt)>0&&Number(order.accessEndsAt)>0)
         copy.append(make("small","","Akses "+periodDuration(order.billingPeriod,order.planId,order.durationDays)+": "+formatDate(order.accessStartsAt)+" — "+formatDate(order.accessEndsAt)));
       if (order.transactionId) copy.append(make("small", "", "ID transaksi: " + order.transactionId));
@@ -1288,8 +1278,8 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
         ? order.paymentProvider==="trakteer"
           ? "Waktu bayar habis. Cek konfirmasi sebelum membuat pembayaran baru."
           : order.replacementAllowed
-            ? "QR AirPay kedaluwarsa. Boleh membuat checkout baru, tetapi status lama tetap dipantau."
-            : "Sesi checkout ARYANZZ berakhir. Menunggu hasil akhir AirPay."
+            ? "QRIS kedaluwarsa. Status sebelumnya tetap diperiksa."
+            : "Waktu bayar habis. Menunggu konfirmasi."
         : "";
       row.append(chip);
       if (order.status === "paid") {
@@ -1361,10 +1351,6 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
     state.paymentConfig = config;
     const trakteerMode = String(config.provider || "").toLowerCase() === "trakteer";
     byId("membership")?.classList.toggle("is-trakteer", trakteerMode);
-    const providerIntro=byId("membershipProviderIntro");
-    if(providerIntro)providerIntro.textContent=trakteerMode
-      ?"Membership dibuka melalui Trakteer. Pilih DANA, GoPay, OVO, atau QRIS, lihat rincian biaya, lalu bayar. Akses aktif setelah webhook terverifikasi."
-      :"Aktifkan fasilitas member melalui pembayaran yang tersedia. Status transaksi diperiksa server sebelum paket diaktifkan.";
     if (config.rateLimited && !trakteerMode) showAirPayCooldown(config);
     if (state.catalog) restoreCart();
     state.checkoutEnabled = !!(configResult.response.ok && config.checkoutEnabled && config.identityReady);
@@ -1389,7 +1375,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
     if (!state.checkoutEnabled) {
       const missing = Array.isArray(config.missing) ? config.missing.join(", ") : config.provider === "Trakteer" ? "TRAKTEER_CREATOR_URL + TRAKTEER_WEBHOOK_TOKEN" : "AIRPAY_API_KEY";
       setMessage(config.merchantBlocked
-        ? "Checkout sementara belum tersedia: AirPay menolak merchant (403). Pengelola perlu memulihkan akses sebelum menerima pembayaran."
+        ? "QRIS sementara tidak tersedia. Coba metode lain atau kembali nanti."
         : "Paket sudah ditampilkan, tetapi checkout belum aktif. Konfigurasi yang diperlukan: " + missing + ".", "warning");
     }
 
@@ -1488,7 +1474,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       state.paymentMethod = method;
       document.querySelectorAll("#membershipMethodGrid [data-ary-pay-method]").forEach(item => item.classList.toggle("selected", item === button));
       if (state.gatewayAttemptedForCart === state.selectedPlan?.id + ":" + state.period) {
-        setMessage("DANA, GoPay, OVO dan bank menggunakan QRIS AirPay yang sama. Mengganti pilihan tidak membuat invoice baru; gunakan tombol di panel error bila ingin mencoba ulang.", "info");
+        setMessage("Pilihan aplikasi tidak membuat invoice QRIS baru.", "info");
         return;
       }
       await submitCheckout({ preventDefault() {} });
@@ -1512,7 +1498,7 @@ ${isTrakteer ? `<p class="foot">Bukti ini dibuat oleh ARYANZZ setelah webhook Tr
       const button = byId("membershipAirPayCopyReport");
       if (button) button.textContent = "Laporan disalin";
     } catch {
-      setMessage("Tidak dapat menyalin otomatis. Buka Detail untuk dukungan AirPay dan salin isi laporannya.", "warning");
+      setMessage("Salin rincian dari laporan secara manual.", "warning");
     }
   });
   byId("membershipCheckStatus").addEventListener("click", async () => {

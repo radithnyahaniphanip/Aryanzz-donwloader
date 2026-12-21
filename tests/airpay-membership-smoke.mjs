@@ -78,7 +78,7 @@ assert.doesNotMatch(aryHtmlSection(html), /AirPay yang terpasang mendukung QRIS,
 assert.doesNotMatch(aryHtmlSection(html), /Akses Pro membuka Media Studio Pro, Ultra membuka/);
 assert.doesNotMatch(aryHtmlSection(html), /nomor rekening pembeli/);
 assert.match(ui, /membershipPaymentBack/);
-assert.match(ui, /Checkout dibatalkan\. Status akhir AirPay tetap diperiksa\./);
+assert.match(ui, /Waktu bayar habis\. Status pembayaran masih diperiksa\./);
 assert.match(ui, /renderCart\(\);[\s\S]*?renderPlans\(\);/);
 assert.match(membership, /aryanzz_device_lock/);
 assert.match(membership, /auth_device_lock_accounts/);
@@ -112,10 +112,10 @@ assert.match(html, /data-membership-min="max"/);
 
 assert.match(membership,/error\.code = blocked \? "AIRPAY_MERCHANT_BLOCKED" : "AIRPAY_API_FORBIDDEN"/,
   "AirPay 403 must distinguish explicit merchant ban from generic API access rejection");
-assert.match(ui,/Akses API QRIS AirPay ditolak \(403\)/,
+assert.match(ui,/Tagihan belum dibuat\. Gunakan metode lain yang tersedia atau coba lagi nanti\./,
   "UI must explain QRIS permission refusal without inventing a payment");
 assert.match(membership,/if \(error\?\.code === "AIRPAY_MERCHANT_BLOCKED"\)/,
   "Only explicitly classified merchant blocks should activate the temporary 2-minute circuit breaker");
-assert.match(ui,/supportLink\.hidden = !\(merchantBlocked \|\| apiForbidden \|\| rateLimited\)/,
-  "Merchant dashboard must stay accessible after AirPay 403 and unconfirmed 429 without Retry-After");
+assert.match(ui,/supportLink\.hidden = true/,
+  "Do not offer an internal merchant dashboard in public checkout");
 console.log("ARYANZZ AirPay membership smoke tests passed.");

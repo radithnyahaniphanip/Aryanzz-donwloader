@@ -1441,7 +1441,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
 </div>
 <div class="panel card ary-membership-panel" id="membership" hidden>
   <div class="ary-membership-hero">
-    <div><span class="ary-membership-kicker">ARYANZZ · MEMBERSHIP</span><h2>Pilih level keanggotaanmu</h2><p id="membershipProviderIntro">Aktifkan fasilitas member melalui pembayaran yang tersedia. Status transaksi diperiksa server sebelum paket diaktifkan.</p></div>
+    <div><span class="ary-membership-kicker">ARYANZZ · MEMBERSHIP</span><h2>Pilih level keanggotaanmu</h2></div>
     <div class="ary-membership-hero-actions">
       <span class="ary-membership-current" id="membershipCurrentBadge">FREE</span>
       <button class="ary-membership-cart-toggle" id="membershipCartToggle" type="button" aria-expanded="false" aria-controls="membershipCart">♧ Keranjang <b id="membershipCartCount">0</b></button>
@@ -1489,7 +1489,7 @@ body #home>.v89-welcome .v89-welcome-mark img{
     <section class="ary-trakteer-quote" id="membershipTrakteerQuote" hidden aria-live="polite">
       <h4>Rincian pembayaran</h4>
       <div id="membershipTrakteerQuoteRows"></div>
-      <p id="membershipTrakteerQuoteNote">Biaya dan pajak mengikuti perhitungan terbaru dari Trakteer.</p>
+      <p id="membershipTrakteerQuoteNote"></p>
     </section>
     <button type="button" id="membershipTrakteerStart" class="ary-membership-trakteer-start" hidden>Bayar Sekarang</button>
     <details class="ary-pay-buyer-details"><summary>Informasi pembeli (opsional)</summary>
@@ -1504,11 +1504,11 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <p id="membershipCheckoutErrorText">Tagihan belum berhasil diterbitkan.</p>
       <button type="button" id="membershipCheckoutRetry">Coba buat QRIS lagi</button>
       <details id="membershipAirPayDiagnostic" class="ary-airpay-diagnostic" hidden>
-        <summary>Detail untuk dukungan AirPay</summary>
+        <summary>Rincian masalah pembayaran</summary>
         <pre id="membershipAirPayDiagnosticText"></pre>
         <button type="button" id="membershipAirPayCopyReport">Salin laporan masalah</button>
       </details>
-      <a id="membershipCheckoutSupport" class="ary-checkout-support" href="https://airpaygateway.site/masuk" target="_blank" rel="noopener noreferrer" hidden>Buka bantuan merchant AirPay</a>
+      <a id="membershipCheckoutSupport" class="ary-checkout-support" href="https://airpaygateway.site/masuk" target="_blank" rel="noopener noreferrer" hidden>Bantuan pembayaran</a>
     </div>
   </section>
   <section class="ary-membership-payment" id="membershipPayment" hidden>
@@ -1519,11 +1519,11 @@ body #home>.v89-welcome .v89-welcome-mark img{
       <div class="ary-trakteer-breakdown" id="membershipTrakteerPaymentBreakdown"></div>
       <div class="ary-trakteer-code-row"><code id="membershipTrakteerReference"></code><button type="button" id="membershipTrakteerCopy">Salin ID invoice</button></div>
       <a id="membershipTrakteerOpen" class="ary-trakteer-open" href="#" target="_blank" rel="noopener noreferrer" hidden>Buka pembayaran ↗</a>
-      <p>Setelah membayar, kembali ke tab ARYANZZ. Status diperiksa setiap 5 detik. Membership hanya aktif setelah webhook Trakteer memverifikasi transaksi dan nominal.</p>
+      <p>Setelah membayar, kembali ke Aryanzz untuk melihat status.</p>
     </div>
     <div class="ary-membership-payment-layout">
       <div class="ary-membership-qr-wrap">
-        <div class="ary-qris-loading" id="membershipQrLoading" role="status"><span>▦</span><b>Menyiapkan QRIS…</b><small>QR pembayaran akan muncul setelah tagihan diterbitkan AirPay.</small></div>
+        <div class="ary-qris-loading" id="membershipQrLoading" role="status"><span>▦</span><b>Menyiapkan QRIS…</b><small></small></div>
         <img class="ary-membership-qr" id="membershipQr" alt="QRIS pembayaran ARYANZZ" hidden>
         <p class="ary-qris-image-error" id="membershipQrError" hidden>Gambar QRIS tidak dapat ditampilkan. Periksa status transaksi atau coba simpan gambar QRIS.</p>
       </div>

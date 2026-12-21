@@ -223,6 +223,7 @@ export class MembershipStore {
   constructor(ctx, env) {
     this.ctx = ctx;
     this.env = env;
+    this.creatingCheckouts=new Set();
   }
 
   async session(request) {
@@ -858,8 +859,15 @@ export class MembershipStore {
 
     if (path === "/api/membership/payment-methods" && method === "GET") {
       if(this.trakteerSelected()){
-        try{return json({ok:true,provider:"Trakteer",methods:await this.trakteerPaymentMethods()});}
-        catch(error){console.warn("[ARYANZZ_TRAKTEER] method_discovery_failed",error?.name||"unknown");return json({ok:false,error:"Metode pembayaran Trakteer belum dapat dimuat. Coba lagi sebentar."},502);}
+        const methods=[];
+        try{methods.push(...await this.trakteerPaymentMethods());}
+        catch(error){console.warn("[ARYANZZ_TRAKTEER] method_discovery_failed",error?.name||"unknown");}
+        if(!methods.some(item=>item.id==="qris")&&await this.qrisGatewayReady()){
+          methods.unshift({id:"qris",name:"QRIS",rail:"qris-gateway",
+            description:"Pindai dengan DANA, GoPay, OVO, ShopeePay, LinkAja, atau m-banking."});
+        }
+        return methods.length?json({ok:true,provider:"Trakteer",methods})
+          :json({ok:false,error:"Belum ada metode pembayaran yang tersedia. Coba lagi sebentar."},502);
       }
       return json({
         ok: true,
@@ -894,11 +902,16 @@ export class MembershipStore {
 
     if (path === "/api/membership/trakteer/orders" && method === "POST") {
       if(!this.trakteerSelected())return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Checkout Trakteer belum aktif."},503);
-      return this.createTrakteerOrder(request);
+      return this.withCheckoutLock(request,session=>this.createTrakteerOrder(request,session));
+    }
+
+    if (path === "/api/membership/qris/orders" && method === "POST") {
+      return this.withCheckoutLock(request,session=>this.createOrder(request,session,true));
     }
 
     if (path === "/api/membership/orders" && method === "POST") {
-      return this.trakteerSelected() ? this.createTrakteerOrder(request) : this.createOrder(request);
+      return this.withCheckoutLock(request,session=>this.trakteerSelected()
+        ?this.createTrakteerOrder(request,session):this.createOrder(request,session));
     }
 
     if (path === "/api/membership/orders/clear-failed" && method === "POST") {
@@ -1127,6 +1140,23 @@ export class MembershipStore {
     return quote;
   }
 
+  async qrisGatewayReady() {
+    if(this.kaskuyAvailable())return true;
+    if(this.paymentConfigError()||await this.activeMerchantBlock())return false;
+    return (await this.airPayCooldown()).retryAfterSeconds<=0;
+  }
+
+  async withCheckoutLock(request,create) {
+    const session=await this.session(request);
+    if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
+    if(this.creatingCheckouts.has(session.id)){
+      return json({ok:false,code:"CHECKOUT_IN_PROGRESS",error:"Pembayaran sebelumnya masih disiapkan. Tunggu sebentar."},409);
+    }
+    this.creatingCheckouts.add(session.id);
+    try{return await create(session);}
+    finally{this.creatingCheckouts.delete(session.id);}
+  }
+
   async trakteerPaymentQuoteRequest(request) {
     if(!this.trakteerSelected())return json({ok:false,error:"Metode pembayaran Trakteer tidak aktif."},409);
     if(!this.trakteerReady())return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Konfigurasi Trakteer belum lengkap."},503);
@@ -1149,11 +1179,11 @@ export class MembershipStore {
     }
   }
 
-  async createTrakteerOrder(request) {
+  async createTrakteerOrder(request,verifiedSession) {
     const creatorUrl=this.trakteerCreatorUrl();
     if(!creatorUrl||this.trakteerWebhookToken().length<16)
       return json({ok:false,code:"TRAKTEER_NOT_CONFIGURED",error:"Trakteer belum siap. Pengelola perlu memasang URL profil kreator dan secret TRAKTEER_WEBHOOK_TOKEN di Cloudflare Worker."},503);
-    const session=await this.session(request);
+    const session=verifiedSession||await this.session(request);
     if(!session)return json({ok:false,error:"ID ARYANZZ belum tersinkron pada perangkat ini."},401);
     let body;
     try{body=await request.json();}catch{return json({ok:false,error:"Data checkout tidak valid."},400);}
@@ -1329,7 +1359,7 @@ export class MembershipStore {
     return json({ok:true,status:"paid",orderId:order.id});
   }
 
-  async createOrder(request) {
+  async createOrder(request, verifiedSession, qrisOnly=false) {
     const configError = this.paymentConfigError();
     if (configError && !this.kaskuyAvailable()) {
       return json({
@@ -1339,7 +1369,7 @@ export class MembershipStore {
       }, 503);
     }
 
-    const session = await this.session(request);
+    const session = verifiedSession || await this.session(request);
     if (!session) {
       return json({ ok: false, error: "ID ARYANZZ belum tersinkron. Muat ulang halaman dan tunggu identitas perangkat siap." }, 401);
     }
@@ -1380,7 +1410,7 @@ export class MembershipStore {
     // AirPay currently exposes QRIS only. Wallet and m-banking options on the
     // frontend are scanner preferences, not unsupported direct-transfer rails.
     const paymentMethod = String(body.paymentMethod || "qris").trim().toLowerCase();
-    if (!["qris","dana","gopay","linkaja","ovo","shopeepay","mobile_banking"].includes(paymentMethod)) {
+    if ((qrisOnly&&paymentMethod!=="qris")||!["qris","dana","gopay","linkaja","ovo","shopeepay","mobile_banking"].includes(paymentMethod)) {
       return json({ ok: false, error: "Metode QRIS tidak dikenali." }, 400);
     }
     const customerName = String(body.customerName || "").trim().replace(/\s+/g, " ").slice(0, 100);
@@ -1406,7 +1436,24 @@ export class MembershipStore {
 
     const priorOrders = await this.ctx.storage.get("orders:" + session.id) || [];
     let pending = null;
-    for (const candidate of priorOrders.filter(order => order.status === "pending")) {
+    for (const candidate of priorOrders.filter(order => order.status === "pending" || order.status === "creating")) {
+      if(candidate.paymentProvider==="trakteer"){
+        if(candidate.status==="creating"){
+          if(Date.now()-Number(candidate.createdAt||0)<=2*60*1000)
+            return json({ok:false,code:"CHECKOUT_IN_PROGRESS",error:"Checkout sebelumnya masih disiapkan."},409);
+          candidate.status="failed";
+          candidate.note="Pembuatan checkout sebelumnya tidak selesai.";
+          await this.ctx.storage.put("order:"+candidate.id,candidate);
+          await this.saveOrderList(session.id,candidate);
+          continue;
+        }
+        if(Date.now()>=Number(candidate.checkoutExpiresAt||0))continue;
+        return json({ok:false,code:"PENDING_ORDER_EXISTS",error:"Masih ada checkout yang menunggu pembayaran.",order:publicOrder(candidate),payment:{
+          provider:"Trakteer",method:candidate.paymentMethod,payUrl:candidate.payUrl,
+          supportReference:candidate.supportReference,totalAmount:candidate.totalAmount,
+          feeAmount:candidate.feeAmount,breakdown:candidate.paymentBreakdown
+        }},409);
+      }
       if (candidate.transactionId) {
         try {
           // Reconcile with AirPay before allowing another invoice. The local

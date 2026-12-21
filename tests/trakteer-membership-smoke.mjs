@@ -330,8 +330,8 @@ const context = {
 };
 assert.equal(await runInNewContext(expiryHelpers+"\npollOnce()",context),true);
 assert.equal(events[0],"closed","No payment link remains after the checkout deadline");
-assert.match(events[1],/Trakteer/);
-assert.doesNotMatch(events[1],/AirPay|berhasil/i);
+assert.match(events[1],/Status pembayaran masih diperiksa/);
+assert.doesNotMatch(events[1],/AirPay|Trakteer|Kaskuy|berhasil/i);
 assert.match(clockLabel.textContent,/Jika sudah membayar/);
 assert.match(ui,/const payUrl = checkoutExpired \? "" : safeProviderLink/);
 assert.match(ui,/awaitingTrakteer \? "MENUNGGU KONFIRMASI"/);
@@ -345,3 +345,31 @@ const blockedDirect=await notReadyStore.fetch(request("/api/membership/trakteer/
 assert.equal(blockedDirect.status,503);
 const readyRollout=new MembershipStore({storage:new MemoryStorage()},{...rolloutEnv,TRAKTEER_WEBHOOK_TOKEN:webhookToken});
 assert.equal((await (await readyRollout.fetch(request("/api/membership/catalog"))).json()).provider,"Trakteer");
+
+const hybridStore=new MembershipStore({storage:new MemoryStorage()},env);
+hybridStore.trakteerPaymentMethods=async()=>[{id:"gopay",name:"GoPay"}];
+hybridStore.qrisGatewayReady=async()=>true;
+const hybrid=await (await hybridStore.fetch(request("/api/membership/payment-methods"))).json();
+assert.deepEqual(hybrid.methods.map(m=>m.id),["qris","gopay"]);
+assert.equal(hybrid.methods[0].rail,"qris-gateway");
+hybridStore.trakteerPaymentMethods=async()=>[{id:"qris",name:"QRIS"},{id:"gopay",name:"GoPay"}];
+const noDuplicate=await (await hybridStore.fetch(request("/api/membership/payment-methods"))).json();
+assert.equal(noDuplicate.methods.filter(m=>m.id==="qris").length,1);
+assert.equal(noDuplicate.methods[0].rail,undefined);
+hybridStore.trakteerPaymentMethods=async()=>[{id:"gopay",name:"GoPay"}];
+hybridStore.qrisGatewayReady=async()=>false;
+const noLegacy=await (await hybridStore.fetch(request("/api/membership/payment-methods"))).json();
+assert.deepEqual(noLegacy.methods.map(m=>m.id),["gopay"]);
+let enteredResolve,releaseResolve;
+const entered=new Promise(r=>{enteredResolve=r;});
+const release=new Promise(r=>{releaseResolve=r;});
+hybridStore.createOrder=async(_request,session,qrisOnly)=>{
+  assert.ok(session?.id);assert.equal(qrisOnly,true);enteredResolve();
+  await release;return new Response("QRIS");
+};
+const first=hybridStore.fetch(request("/api/membership/qris/orders",{method:"POST",body:{paymentMethod:"qris"}}));
+await entered;
+const concurrent=await hybridStore.fetch(request("/api/membership/trakteer/orders",{method:"POST",body:{paymentMethod:"gopay"}}));
+assert.equal(concurrent.status,409,"Concurrent checkouts on different rails must not make two invoices.");
+releaseResolve();assert.equal(await (await first).text(),"QRIS");
+console.log("QRIS and GoPay coexist, direct options are not invented, cross-provider checkout is serialized.");
