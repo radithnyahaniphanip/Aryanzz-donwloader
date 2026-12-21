@@ -51,7 +51,7 @@ assert.match(config.webhookUrl,/\/api\/membership\/trakteer\/webhook$/);
 
 const methodsResponse=await store.fetch(request("/api/membership/payment-methods"));
 const methods=await methodsResponse.json();
-assert.deepEqual(methods.methods.map(method=>method.id),["dana","gopay","ovo","qris","shopeepay","linkaja","bank"]);
+assert.deepEqual(methods.methods.map(method=>method.id),["dana","gopay","ovo","qris","shopeepay","linkaja","bank","uob-ezpay"]);
 
 const orderResponse=await store.fetch(request("/api/membership/orders",{
   method:"POST",body:{planId:"starter",billingPeriod:"monthly"}
