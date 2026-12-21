@@ -17,7 +17,10 @@ for(const token of [
   "/api/youtube/server/",
   "Self-hosted yt-dlp",
   "serverMp4Heights",
-  "serverMp3Available"
+  "serverMp3Available",
+  "function mediaEngineOrigin(",
+  "function platformBackendConfigured(",
+  "async function platformBackendRequest("
 ]){
   assert.equal(worker.includes(token),false,"Worker must not depend on external downloader token: "+token);
   assert.equal(downloader.includes(token),false,"Browser downloader must not depend on external downloader token: "+token);
